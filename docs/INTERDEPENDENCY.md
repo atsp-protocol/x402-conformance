@@ -112,10 +112,10 @@ graph LR
   XC_124["XC-124<br/>The live pacing test derives its request count i..."]
   XC_125["XC-125<br/>The vv job is sharded by task across a matrix an..."]
   XC_126["XC-126<br/>vv shards are balanced by measured task cost ins..."]
-  XC_128("XC-128<br/>P1 keeps the evidence of a non-402 answer")
-  XC_129("XC-129<br/>P1: a route that answers 3xx or 4xx with no x402...")
-  XC_130("XC-130<br/>R24's request count in the help text comes from...")
-  XC_131("XC-131<br/>C5: a client never delivers a payment-required a...")
+  XC_128["XC-128<br/>P1 keeps the evidence of a non-402 answer"]
+  XC_129["XC-129<br/>P1: a route that answers 3xx or 4xx with no x402..."]
+  XC_130["XC-130<br/>R24's request count in the help text comes from..."]
+  XC_131["XC-131<br/>C5: a client never delivers a payment-required a..."]
   XC_M1["XC-M1<br/>M1 Devnet runner: F1-F6 over real x402 V2 /verif..."]
   XC_M2["XC-M2<br/>M2 Facilitator matrix: >= 3 devnet facilitator r..."]
   XC_M3["XC-M3<br/>M3 Lean models: timeouts, settlement_pending rec..."]
@@ -379,7 +379,6 @@ graph LR
   classDef done fill:#e6f4ea,stroke:#2e7d32
   classDef proposed stroke-dasharray: 4 3
   class XC_00,XC_01,XC_02,XC_03,XC_04,XC_05,XC_06,XC_07,XC_08,XC_09,XC_10,XC_11,XC_12,XC_13,XC_14,XC_15,XC_16,XC_17,XC_18,XC_19,XC_20,XC_21,XC_22,XC_23,XC_24,XC_25,XC_26,XC_27,XC_28,XC_29,XC_30,XC_31,XC_39,XC_40,XC_41,XC_42,XC_43,XC_44,XC_45,XC_46,XC_48,XC_49,XC_50,XC_123,XC_124,XC_125,XC_M1,XC_M3,XC_M4 done
-  class XC_128,XC_129,XC_130,XC_131 proposed
 ```
 
 Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
@@ -492,10 +491,10 @@ Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
 | XC-124 The live pacing test derives its request count instead of asserting 7 | implement | done | XC-88 | XC-90 | R-SAFE-GET, R-R24 | 5 (command 3, pushed 1, scope 1) | `ts/test/pace.test.ts`; `CHANGELOG.md` |
 | XC-125 The vv job is sharded by task across a matrix and the shard receipts merge into one strict verdict | implement | done | XC-05 | XC-126 | R-CI | 9 (command 5, grep 1, metric 1, pushed 1, scope 1) | `tools/vv.py`; `tests/test_vv_shard.py`; `.github/workflows/ci.yml`; `docs/VV.md`; `docs/ARCHITECTURE.md`; `docs/INTERDEPENDENCY.md`; `CHANGELOG.md`; `evidence/XC-125.json` |
 | XC-126 vv shards are balanced by measured task cost instead of contract position | implement | signed | XC-125 | - | R-CI | 11 (command 6, grep 1, metric 2, pushed 1, scope 1) | `tools/vv.py`; `tests/test_vv_shard.py`; `vv/costs.json`; `tools/interdeps.py`; `docs/VV.md`; `docs/ARCHITECTURE.md`; `docs/INTERDEPENDENCY.md`; `CHANGELOG.md`; `evidence/XC-126.json` |
-| XC-128 P1 keeps the evidence of a non-402 answer | implement | proposed | - | XC-129 | P1 | 3 (command 3) | `ts/src/resource.ts`; `ts/test/resource.test.ts`; `src/x402conf/harness.py`; `tests/test_offline.py`; `docs/SPEC.md`; `CHANGELOG.md` |
-| XC-129 P1: a route that answers 3xx or 4xx with no x402 data is not a paid route at this time | implement | proposed | XC-128 | - | P1 | 3 (command 3) | `ts/src/resource.ts`; `ts/src/report.ts`; `ts/test/resource.test.ts`; `src/x402conf/harness.py`; `tests/test_offline.py`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
-| XC-130 R24's request count in the help text comes from the list it sends | implement | proposed | XC-90 | - | R24 | 2 (command 2) | `ts/src/cli.ts`; `ts/src/header.ts`; `ts/test/cli.test.ts`; `src/x402conf/cli.py`; `src/x402conf/header.py`; `tests/test_offline.py`; `README.md`; `docs/USING.md`; `CHANGELOG.md` |
-| XC-131 C5: a client never delivers a payment-required answer as content | implement | proposed | - | - | C5 | 4 (command 4) | `ts/src/client-content.ts`; `ts/src/index.ts`; `ts/src/catalog.ts`; `ts/test/client-content.test.ts`; `ts/README.md`; `src/x402conf/spec.py`; `tools/build_coverage.py`; `tools/mutation_matrix.py`; `docs/COVERAGE.md`; `docs/SPEC.md`; `docs/FIXES.md`; `docs/TRACEABILITY.md`; `docs/check-ids.json`; `docs/site/mutation-matrix.json`; `docs/site/index.html`; `README.md`; `CHANGELOG.md`; `corpus/cases/**` |
+| XC-128 P1 keeps the evidence of a non-402 answer | implement | signed | - | XC-129 | P1 | 3 (command 3) | `ts/src/resource.ts`; `ts/test/resource.test.ts`; `src/x402conf/harness.py`; `tests/test_offline.py`; `docs/SPEC.md`; `CHANGELOG.md` |
+| XC-129 P1: a route that answers 3xx or 4xx with no x402 data is not a paid route at this time | implement | signed | XC-128 | - | P1 | 3 (command 3) | `ts/src/resource.ts`; `ts/src/report.ts`; `ts/test/resource.test.ts`; `src/x402conf/harness.py`; `tests/test_offline.py`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
+| XC-130 R24's request count in the help text comes from the list it sends | implement | signed | XC-90 | - | R24 | 2 (command 2) | `ts/src/cli.ts`; `ts/src/header.ts`; `ts/test/cli.test.ts`; `src/x402conf/cli.py`; `src/x402conf/header.py`; `tests/test_offline.py`; `README.md`; `docs/USING.md`; `CHANGELOG.md` |
+| XC-131 C5: a client never delivers a payment-required answer as content | implement | signed | - | - | C5 | 4 (command 4) | `ts/src/client-content.ts`; `ts/src/index.ts`; `ts/src/catalog.ts`; `ts/test/client-content.test.ts`; `ts/README.md`; `src/x402conf/spec.py`; `tools/build_coverage.py`; `tools/mutation_matrix.py`; `docs/COVERAGE.md`; `docs/SPEC.md`; `docs/FIXES.md`; `docs/TRACEABILITY.md`; `docs/check-ids.json`; `docs/site/mutation-matrix.json`; `docs/site/index.html`; `README.md`; `CHANGELOG.md`; `corpus/cases/**` |
 | XC-M1 M1 Devnet runner: F1-F6 over real x402 V2 /verify and /settle on Solana devnet | implement | done | XC-05 | XC-51 | R-GRANT | 5 (command 1, file_exists 1, grep 1, pushed 1, scope 1) | `src/x402conf/devnet/**`; `tests/test_devnet.py`; `evidence/devnet/**` |
 | XC-M2 M2 Facilitator matrix: >= 3 devnet facilitator reports, with operator permission | verify | signed | XC-05 | - | R-GRANT | 4 (command 1, grep 1, pushed 1, scope 1) | `evidence/matrix/**`; `docs/MATRIX.md` |
 | XC-M3 M3 Lean models: timeouts, settlement_pending reconciliation, concurrent settles | verify | done | XC-05 | XC-24 | R-GRANT | 4 (file_exists 1, grep 1, pushed 1, scope 1) | `lean/X402Conformance/Pending.lean` |
@@ -596,7 +595,7 @@ Built checks are the entries in `src/x402conf/spec.py` CATALOG (and `ts/src/cata
 | C2 | built | security-profile | given several offers a client pays one within its own networks and maximum amount, not the first; V2 12.1: spending controls are implementation-specific | - | XC-44, XC-87, XC-91 | src/x402conf/spec.py, ts/example/client-offers-clients.ts, ts/src/catalog.ts, ts/src/client-offers.ts, ts/src/probe.ts | tests/test_discovery_pacing.py, tests/test_offline.py, ts/test/client-offers.test.ts | README.md, docs/ARCHITECTURE.md, docs/COVERAGE.md, docs/FIXES.md, docs/RELEASES.md, docs/ROADMAP.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/USING.md, docs/VV.md, ts/README.md |
 | C3 | built | security-profile | V2 HTTP transport: PAYMENT-REQUIRED is canonical; V2 5.2.2 accepted is Required, and a V1 payload (V1 5.2.2) has none | - | XC-45, XC-87, XC-91 | src/x402conf/spec.py, ts/example/client-version-clients.ts, ts/src/catalog.ts, ts/src/client-offers.ts, ts/src/client-version.ts, ts/src/probe.ts | tests/test_discovery_pacing.py, tests/test_offline.py, ts/test/client-version.test.ts | README.md, docs/ARCHITECTURE.md, docs/COVERAGE.md, docs/FIXES.md, docs/RELEASES.md, docs/ROADMAP.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/USING.md, docs/VV.md, ts/README.md |
 | C4 | built | security-profile | a client that resumes after a crash between settle and its own record reuses the settled result and does not sign a second payment for the same job key | - | XC-58 | src/x402conf/spec.py, ts/src/catalog.ts | ts/test/c4-resume.test.ts | docs/COVERAGE.md, docs/FIXES.md, docs/ROADMAP.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/VV.md |
-| C5 | planned | - | - | - | XC-131 | - | - | - |
+| C5 | planned | - | - | - | XC-131 | - | - | docs/VV.md |
 
 Upstream references are issue and PR numbers in x402-foundation/x402.
 
