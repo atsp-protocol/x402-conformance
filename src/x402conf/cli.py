@@ -3,7 +3,8 @@
     x402conf live <facilitator-base-url> ... [--evidence DIR] [--fail-on-error]   S0-S4, GET /supported only
     x402conf resource <paid-url> ... [--fail-on-error] [--share] [--well-known]   P1-P7 and P9, one unpaid GET per URL;
              [--malformed-header] [--unpaid-head --operator-permission REF]      P10 with --well-known; R24 (one unpaid
-                                                                                  GET per malformed value); R16a (one unpaid HEAD)
+                                                                                  GET per malformed value); R16a (one unpaid
+                                                                                  HEAD)
     live and resource take --min-interval SECONDS (default 5, live targets only) and --max-requests N
     x402conf offline                                                F1-F12 and S5 against the reference and faulty doubles
     x402conf devnet [--faults] [--evidence DIR] ...                  F1-F6 over real /verify and /settle on Solana devnet
@@ -368,8 +369,8 @@ def parser() -> argparse.ArgumentParser:
     rs.add_argument("--well-known", action="store_true",
                     help="also GET each origin's /.well-known/x402 once and check it against the live 402 (P10)")
     rs.add_argument("--malformed-header", action="store_true",
-                    help=f"also R24: one unpaid GET per malformed PAYMENT-SIGNATURE value ({len(EXT.MALFORMED_HEADERS)} values), "
-                         "after a 402")
+                    help=f"also R24: one unpaid GET per malformed PAYMENT-SIGNATURE value "
+                         f"({len(EXT.MALFORMED_HEADERS)} values), after a 402")
     rs.add_argument("--unpaid-head", action="store_true",
                     help="also R16a: one unpaid HEAD after a 402. HEAD is not a GET: off loopback it is sent only with "
                          "--operator-permission, and skipped without it")
