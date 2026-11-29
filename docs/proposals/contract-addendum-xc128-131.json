@@ -1,5 +1,5 @@
 {
- "about": "PROPOSED, UNSIGNED. Four Proofline tasks, XC-128 to XC-131, from a consented live run of 2026-11-28 against a seller endpoint and its client SDK (both given by their operator), where the suite itself fell short: P1 kept no evidence of why a URL did not answer 402 (XC-128); a route that has stopped charging was graded a P1 error (XC-129); the live and resource help text gave R24's request count from before XC-90 (XC-130); and no client check caught a client that returned a payment-required body as content (XC-131, new check C5). A fifth item is recorded as a candidate only. Nothing here is binding and CI does not read this file; a task becomes part of the contract only when the owner key signs it into proofline.json.",
+ "about": "PROPOSED, UNSIGNED. Four Proofline tasks, XC-128 to XC-131: P1 keeps the evidence of a non-402 answer (XC-128); a route that answers 3xx or 4xx with no x402 data is graded not a paid route at this time (XC-129); R24's request count in the help text comes from the list it sends (XC-130); and a new client check, C5, a client never delivers a payment-required answer as content (XC-131). A fifth item is recorded as a candidate only. Nothing here is binding and CI does not read this file; a task becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
  "status": "proposed",
  "proposed_by": "mgillr",
@@ -17,7 +17,7 @@
    "requirements": [
     "P1"
    ],
-   "description": "When an unpaid GET does not answer 402, P1's detail today holds only the status ({\"http\": 409}). An operator reading the result cannot tell a broken paywall from a route that no longer charges without sending another request. P1's detail on a non-402 answer also records the content type, whether a PAYMENT-REQUIRED header was present, whether the body is an x402 object (x402Version with accepts, or an error member), and the first 512 bytes of the body as text. The same fields in the TypeScript (ts/src/resource.ts) and Python (src/x402conf/harness.py) checks, so both CLIs report one shape. Nothing extra is sent: the fields come from the answer the check already has.",
+   "description": "When an unpaid GET does not answer 402, P1's detail today holds only the status ({\"http\": <status>}). An operator reading the result cannot tell a broken paywall from a route that no longer charges without sending another request. P1's detail on a non-402 answer also records the content type, whether a PAYMENT-REQUIRED header was present, whether the body is an x402 object (x402Version with accepts, or an error member), and the first 512 bytes of the body as text. The same fields in the TypeScript (ts/src/resource.ts) and Python (src/x402conf/harness.py) checks, so both CLIs report one shape. Nothing extra is sent: the fields come from the answer the check already has.",
    "scope": {
     "allow": [
      "ts/src/resource.ts",
@@ -69,7 +69,7 @@
    "requirements": [
     "P1"
    ],
-   "description": "A URL that answers a 3xx or a 4xx other than 402, carries no PAYMENT-REQUIRED header and has no x402 object in its body is graded P1 not_applicable with the warning 'not a paid route at this time' (for example a unit that has become free, a moved route or a 404), and the run's summary counts it as not applicable, not as a failure. Everything else stays a P1 error: a 2xx (the content may be served without payment), a 5xx, and any answer that carries x402 data with a status other than 402. The other P and R checks stay skipped after it, as now. Both CLIs.",
+   "description": "A URL that answers a 3xx or a 4xx other than 402, carries no PAYMENT-REQUIRED header and has no x402 object in its body is graded P1 not_applicable with the warning 'not a paid route at this time' (for example a route that has stopped charging, a moved route or a 404), and the run's summary counts it as not applicable, not as a failure. Everything else stays a P1 error: a 2xx (the content may be served without payment), a 5xx, and any answer that carries x402 data with a status other than 402. The other P and R checks stay skipped after it, as now. Both CLIs.",
    "scope": {
     "allow": [
      "ts/src/resource.ts",
@@ -167,7 +167,7 @@
    "requirements": [
     "C5"
    ],
-   "description": "A new client check, security-profile. A client given a 2xx whose body is an x402 payment-required object (a V2 error body, or a V1 body with accepts) or that carries a PAYMENT-REQUIRED header must surface an error to its caller, not return the answer as the resource. HTTP calls a 200 a success, so this is hardening against a misconfigured paywall or proxy, not a spec MUST. It came from a client SDK whose model type defaults every field, so a 200 with the server's payment-required JSON came back as a successful, empty object. Runs through the C family's recording proxy on loopback, like C1, with checkClientRejectsPaymentRequiredContent from x402-conformance-svm. A client that never receives the answer, or a route that cannot serve it, grades nothing.",
+   "description": "A new client check, security-profile. A client given a 2xx whose body is an x402 payment-required object (a V2 error body, or a V1 body with accepts) or that carries a PAYMENT-REQUIRED header must surface an error to its caller, not return the answer as the resource. HTTP calls a 200 a success, so this is hardening against a misconfigured paywall or proxy, not a spec MUST. Runs through the C family's recording proxy on loopback, like C1, with checkClientRejectsPaymentRequiredContent from x402-conformance-svm. A client that never receives the answer, or a route that cannot serve it, grades nothing.",
    "scope": {
     "allow": [
      "ts/src/client-content.ts",
@@ -233,7 +233,7 @@
  "candidates": [
   {
    "title": "A client that reports a price on a 402 reports the offer's",
-   "note": "In the same run a client's payment-required error reported its price and pay link from the body only, so when the offer moved to a mainnet network or its amount rose 1000x, the caller could not see either. A check would grade that a client which reports a price reports PAYMENT-REQUIRED accepts[].amount and network. Not proposed as a task yet: few clients report a price at all, so its reach needs measuring first."
+   "note": "A client's payment-required error can report its price and pay link from the body only, so when an offer moves to another network or its amount changes, the caller cannot see either. A check would grade that a client which reports a price reports PAYMENT-REQUIRED accepts[].amount and network. Not proposed as a task yet: few clients report a price at all, so its reach needs measuring first."
   }
  ]
 }
