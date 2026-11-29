@@ -1,0 +1,220 @@
+{
+ "about": "PROPOSED, UNSIGNED. Six Proofline tasks, XC-132 to XC-137, where the suite's records or grades fall short of its own checks: S0 is written only on a failure (XC-132); a resource run cut short by its budget drops the R24 cases it sent (XC-133); the pacing record has no status (XC-134); P4 fails a network the pinned spec does not document (XC-135); the payment-identifier checks are graded on routes that do not declare it (XC-136); R18 misses a transaction carried in PAYMENT-RESPONSE (XC-137). Nothing here is binding and vv does not read this file. It becomes part of the contract only when the owner merges it into proofline.json and re-signs it with the owner key pinned in guard/owner.pub.",
+ "schema": "proofline/1",
+ "status": "proposed",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks[]",
+ "applies_after": [
+  "XC-90"
+ ],
+ "tasks": [
+  {
+   "id": "XC-132",
+   "title": "S0 is written to the results on a pass, not only on a failure",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-90"
+   ],
+   "requirements": [
+    "S0"
+   ],
+   "description": "run_live (src/x402conf/harness.py) adds an S0 result only when GET /supported fails to answer HTTP 200 with a JSON object. On a pass the results carry S1 to S4 and no S0 line, so a reader of the raw file cannot show that S0 passed. run_live writes S0 on every run, pass or fail, with the HTTP status and the body type as its detail.",
+   "scope": {
+    "allow": [
+     "src/x402conf/harness.py",
+     "tests/test_offline.py",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-132-AC01",
+     "mandatory": true,
+     "statement": "x402conf live against a loopback /supported that answers 200 with a JSON object has an S0 result with pass true",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_offline.S0OnPass"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-133",
+   "title": "A resource run cut short by --max-requests keeps the R24 cases it sent",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-90"
+   ],
+   "requirements": [
+    "R24"
+   ],
+   "description": "When --max-requests is reached part-way through x402conf resource --malformed-header, the run records only 'skipped' and drops the malformed-header requests it did send, with their statuses. The R24 result keeps every case sent before the budget ran out, each with its status, marks the result incomplete with the number of values not sent, and is not graded as a pass.",
+   "scope": {
+    "allow": [
+     "src/x402conf/external.py",
+     "src/x402conf/cli.py",
+     "tests/test_offline.py",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-133-AC01",
+     "mandatory": true,
+     "statement": "A resource --malformed-header run against a loopback 402 route with a budget below the value count records the cases sent, each with its status, and an incomplete R24",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_offline.R24BudgetKeepsCases"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-134",
+   "title": "The pacing record carries each request's status",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-90"
+   ],
+   "requirements": [
+    "P1",
+    "R24"
+   ],
+   "description": "pacing.requests in run.json and the CLI's JSON output records time, method, URL and wait for every request but not the answer. Each entry also records the HTTP status, or the error when there was no answer, so the record of what was sent to a host shows what came back.",
+   "scope": {
+    "allow": [
+     "src/x402conf/pacing.py",
+     "src/x402conf/external.py",
+     "src/x402conf/harness.py",
+     "ts/src/pace.ts",
+     "tests/test_offline.py",
+     "ts/test/pace.test.ts",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-134-AC01",
+     "mandatory": true,
+     "statement": "Every pacing.requests entry of a Python resource run against loopback has a status or an error",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_offline.PacingRecordsStatus"
+     }
+    },
+    {
+     "id": "XC-134-AC02",
+     "mandatory": true,
+     "statement": "Every request recorded by the TypeScript paced fetch has a status or an error",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^paced fetch records status' dist/test/pace.test.js"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-135",
+   "title": "P4's amount rule names the network when the pinned spec has no scheme document for it",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-90"
+   ],
+   "requirements": [
+    "P4"
+   ],
+   "description": "P4 applies V2's general rule (amount in atomic token units) to every accepts[] entry. For a network whose scheme the pinned spec snapshot does not document, an amount format that the network itself defines (for example a decimal issued-currency value) is reported on its own line that names the network and says the pinned spec has no scheme document for it, at warning severity, and does not fail P4. Entries on documented networks are graded as before.",
+   "scope": {
+    "allow": [
+     "src/x402conf/harness.py",
+     "ts/src/resource.ts",
+     "tests/test_offline.py",
+     "ts/test/resource.test.ts",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-135-AC01",
+     "mandatory": true,
+     "statement": "A 402 whose only failing amount is a decimal on a network with no scheme document in the snapshot passes P4 with a warning naming that network, and a decimal amount on eip155 still fails",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_offline.P4UndocumentedNetwork"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-136",
+   "title": "Payment-identifier checks are not graded on a route that does not declare the extension",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-90"
+   ],
+   "requirements": [
+    "R12",
+    "R13",
+    "R20a",
+    "R20c"
+   ],
+   "description": "R12, R13, R20a and R20c grade how a server deduplicates one payment identifier, but they are graded as failures on a route that does not declare the payment-identifier extension, while R19 and R21 return 'unsupported' when a route does not offer what they test. When the route's 402 does not declare payment-identifier, these four return 'unsupported' with that reason; when it does, they are graded as before.",
+   "scope": {
+    "allow": [
+     "ts/src/concurrency.ts",
+     "ts/src/retry.ts",
+     "ts/test/concurrency.test.ts",
+     "ts/test/retry.test.ts",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-136-AC01",
+     "mandatory": true,
+     "statement": "Against a loopback route that does not declare payment-identifier, R12, R13, R20a and R20c are 'unsupported'; against one that declares it and charges twice, they fail",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^payment-identifier not declared' dist/test/concurrency.test.js dist/test/retry.test.js"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-137",
+   "title": "R18 counts a transaction carried in PAYMENT-RESPONSE as surfacing the payment",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-90"
+   ],
+   "requirements": [
+    "R18"
+   ],
+   "description": "probePending (ts/src/pending.ts) decodes PAYMENT-RESPONSE into the answer's ref but tests 'surfaced' by searching the raw header text, where the transaction is base64-encoded, so an answer that names the transaction in PAYMENT-RESPONSE is graded as not surfacing it. 'surfaced' also counts the decoded transaction.",
+   "scope": {
+    "allow": [
+     "ts/src/pending.ts",
+     "ts/test/pending.test.ts",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-137-AC01",
+     "mandatory": true,
+     "statement": "A pending answer whose PAYMENT-RESPONSE header carries the transaction is graded as surfacing it",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^R18 decoded PAYMENT-RESPONSE' dist/test/pending.test.js"
+     }
+    }
+   ]
+  }
+ ]
+}
