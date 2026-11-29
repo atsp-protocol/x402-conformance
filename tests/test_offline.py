@@ -790,5 +790,16 @@ class Extensions(unittest.TestCase):
         }))
 
 
+class R24HelpCount(unittest.TestCase):
+    """XC-130-AC02. The --malformed-header help names the length of the list the Python R24 sends."""
+
+    def test_resource_help_names_the_value_count(self):
+        from x402conf import external
+        sub = next(a for a in cli.parser()._actions if isinstance(a, __import__("argparse")._SubParsersAction))
+        text = sub.choices["resource"].format_help()
+        self.assertIn(f"({len(external.MALFORMED_HEADERS)} values)", " ".join(text.split()))
+        self.assertNotIn("(five)", text)
+
+
 if __name__ == "__main__":
     unittest.main()

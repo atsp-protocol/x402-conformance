@@ -18,7 +18,7 @@ import { makeReport, VIAS, type Kind, type Via } from "./report.js";
 import { check402, checkPaymentRequired, fetch402 } from "./resource.js";
 import { createPacedFetch, DEFAULT_MIN_INTERVAL_MS, RequestBudgetExceeded, type PacedFetch } from "./pace.js";
 import { headNeedsPermission, probeUnpaidHead } from "./head-unpaid.js";
-import { probeMalformedHeader } from "./header.js";
+import { liveRequestCount, MALFORMED_HEADERS, probeMalformedHeader } from "./header.js";
 import { checkMcpSeller } from "./mcp-seller.js";
 import { probeBinding, type BindingTargets } from "./binding.js";
 import { probeRetry } from "./retry.js";
@@ -67,9 +67,11 @@ usage:
   --network   which offered network to pay on (default auto: the first of ${NETWORKS.join(", ")})
   --out       also write the results JSON here (written on errors too)
   --url       (resource) a paid URL; one unpaid GET checks its 402 answer (P1-P7), on any network
-              (live) a paid URL on a server you may test: one unpaid GET (P1-P7), one unpaid HEAD (R16a) and one GET per
-              malformed PAYMENT-SIGNATURE (R24, five values): 7 requests. Nothing is paid or signed. HEAD is not a
-              GET: off loopback R16a runs only with --operator-permission, and is skipped without it
+              (live) a paid URL on a server you may test: one unpaid GET (P1-P7), one unpaid HEAD (R16a), then R24: its
+              own unpaid GET, one GET per malformed payment header (R24, ${Object.keys(MALFORMED_HEADERS).length} values) and an unpaid control after them:
+              ${liveRequestCount({ head: true, v1: false, v2: true })} requests on a V2 route, ${liveRequestCount({ head: true, v1: true, v2: true })} when it advertises V1 and V2 (one fewer without the HEAD).
+              Nothing is paid or signed. HEAD is not a GET: off loopback R16a runs only with --operator-permission, and
+              is skipped without it
   --operator-permission  (live) a reference to the operator's written permission for the unpaid HEAD off loopback,
               for example the matrix row's consent issue URL; recorded in the results
               (mcp) an MCP server over Streamable HTTP, e.g. https://host/mcp: one unpaid tools/call of --tool (X1, and
@@ -235,9 +237,9 @@ async function resourceMain(o: Record<string, string>): Promise<number> {
   return report.summary.failed ? 1 : 0;
 }
 
-/** live: P1-P7 from one unpaid GET, then R16a (one HEAD, on loopback or with --operator-permission) and R24 (five
- * malformed headers) on the same URL, every request paced and logged. The first GET is shared, so R16a and R24 do not
- * send their own. Never pays or signs. */
+/** live: P1-P7 from one unpaid GET, then R16a (one HEAD, on loopback or with --operator-permission) and R24 (its own
+ * unpaid GET, the malformed headers and a control after them) on the same URL, every request paced and logged; the
+ * count is liveRequestCount. Never pays or signs. */
 async function liveMain(o: Record<string, string>): Promise<number> {
   const f = pacedFetch(o);
   const doc: Record<string, unknown> = { tool: `x402-conformance-svm ${VERSION}`, evidence: EVIDENCE_FORMAT, provenance: provenance(VERSION),
