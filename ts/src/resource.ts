@@ -86,9 +86,24 @@ function extraProblems(a: Record<string, any>): string[] {
 const r = (check: string, pass: boolean, detail: unknown, severity: "error" | "warning" = "error"): CheckResult =>
   ({ check, pass, status: pass ? "pass" : "fail", severity, detail });
 
+/** XC-128: what a non-402 answer was, from the answer already in hand (no extra request): its content type, whether a
+ *  PAYMENT-REQUIRED header came with it, whether its body is an x402 object (x402Version with accepts or an error member)
+ *  and the body's first 512 bytes as text. The Python check (harness.py _p1_evidence) records the same five fields. */
+export const P1_EXCERPT_BYTES = 512;
+export function p1Evidence(resp: Answer): Record<string, unknown> {
+  let x402 = false;
+  try {
+    const b = JSON.parse(resp.body);
+    x402 = obj(b) && "x402Version" in b && (Array.isArray(b.accepts) || "error" in b);
+  } catch { /* not JSON: not an x402 object */ }
+  return { http: resp.status, content_type: resp.headers["content-type"] ?? null,
+    payment_required_header: "payment-required" in resp.headers, x402_body: x402,
+    body_excerpt: Buffer.from(resp.body, "utf8").subarray(0, P1_EXCERPT_BYTES).toString("utf8") };
+}
+
 /** Grade one unpaid answer. Pure: no network. */
 export function check402(resp: Answer): CheckResult[] {
-  const out: CheckResult[] = [r(P1, resp.status === 402, { http: resp.status })];
+  const out: CheckResult[] = [r(P1, resp.status === 402, resp.status === 402 ? { http: resp.status } : p1Evidence(resp))];
   if (resp.status !== 402) return out;
   let pr: unknown = null;
   let where: string | null = null, err: string | null = null;
