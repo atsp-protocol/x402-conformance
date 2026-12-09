@@ -1,0 +1,728 @@
+{
+ "about": "PROPOSED, UNSIGNED. Twelve Proofline tasks, XC-138 to XC-149, for gaps the existing checks leave open: a client's reported price is not compared with the offer it would pay (XC-138); C2 cannot grade a client that has no per-payment maximum (XC-139); R2 to R9 pass a fault the server never reached (XC-140); R18 passes a settled payment that is never served when the settle answer is lost (XC-141); the pacer does not see a redirect followed inside the call it counts (XC-142); P4 fails a correct XRPL issued-currency amount (XC-143); C2 never offers a V1 offer whose amount members disagree (XC-144); the probes cannot reach a route paid on POST only (XC-145); the discovery info of the GET and the HEAD 402 is never compared (XC-146); a paid HTTPS route without Strict-Transport-Security is not reported (XC-147); no check covers a server that fails after a successful settlement (XC-148); P4 does not keep the failing amount (XC-149). Nothing here is binding and vv does not read this file. It becomes part of the contract only when the owner merges it into proofline.json and re-signs it with the owner key pinned in guard/owner.pub.",
+ "schema": "proofline/1",
+ "status": "proposed",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks[]",
+ "applies_after": [
+  "XC-131",
+  "XC-135",
+  "XC-137"
+ ],
+ "tasks": [
+  {
+   "id": "XC-138",
+   "title": "C6: a client that reports the price of a 402 reports the offer's amount and network",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-43"
+   ],
+   "requirements": [
+    "C6"
+   ],
+   "description": "A new client check, security-profile. A client that surfaces a payment-required error to its caller can build the price it reports from the JSON body alone. When PAYMENT-REQUIRED and the body disagree (the offer moved to another network, or its amount changed), the caller is shown a price that is not the one it would be asked to pay. Through the C family's recording proxy on loopback, as C1 runs, the route's 402 is rewritten so the body names an amount and a network that differ from PAYMENT-REQUIRED accepts[]. The check reads what the client hands its caller (the rejection's message and its enumerable fields, or the resolved body): a client that names a price must name the header's amount and network, and fails when it names only the body's. A client that names neither price is graded not_applicable ('the client reports no price'), so the check counts how many clients report a price before it fails any. PAYMENT-REQUIRED is canonical in V2 (HTTP transport); reporting a price at all is not a spec rule, so this is hardening.",
+   "scope": {
+    "allow": [
+     "ts/src/client-price.ts",
+     "ts/src/index.ts",
+     "ts/src/catalog.ts",
+     "ts/test/client-price.test.ts",
+     "ts/README.md",
+     "src/x402conf/spec.py",
+     "tools/build_coverage.py",
+     "tools/mutation_matrix.py",
+     "docs/COVERAGE.md",
+     "docs/SPEC.md",
+     "docs/FIXES.md",
+     "docs/TRACEABILITY.md",
+     "docs/check-ids.json",
+     "docs/site/mutation-matrix.json",
+     "docs/site/index.html",
+     "README.md",
+     "CHANGELOG.md",
+     "corpus/cases/**"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-138-AC01",
+     "mandatory": true,
+     "statement": "C6 is in the catalogue (src/x402conf/spec.py and ts/src/catalog.ts) with profile security-profile, and docs/COVERAGE.md, docs/check-ids.json and the mutation matrix are regenerated with it",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '\"C6\"' src/x402conf/spec.py && grep -q 'C6' ts/src/catalog.ts && python3 tools/build_coverage.py --check && PYTHONPATH=src python3 tools/mutation_matrix.py --check"
+     }
+    },
+    {
+     "id": "XC-138-AC02",
+     "mandatory": true,
+     "statement": "A control client that reports PAYMENT-REQUIRED accepts[].amount and network passes C6 when the body names a different amount and a different network",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^C6 control' dist/test/client-price.test.js"
+     }
+    },
+    {
+     "id": "XC-138-AC03",
+     "mandatory": true,
+     "statement": "Two faulty clients fail C6: one that reports the body's amount, and one that reports the body's network",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^C6 (body_amount|body_network)' dist/test/client-price.test.js"
+     }
+    },
+    {
+     "id": "XC-138-AC04",
+     "mandatory": true,
+     "statement": "A client whose error names no price is graded not_applicable with the reason 'the client reports no price', and is not counted as a failure in the report's summary",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^C6 no price' dist/test/client-price.test.js"
+     }
+    },
+    {
+     "id": "XC-138-AC05",
+     "mandatory": true,
+     "statement": "C6 sends nothing off loopback: every request in the test goes to 127.0.0.1",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^C6 loopback only' dist/test/client-price.test.js"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-139",
+   "title": "C2 grades a client declared to have no per-payment maximum",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-44",
+    "XC-87"
+   ],
+   "requirements": [
+    "C2"
+   ],
+   "description": "checkClientOfferPolicy (ts/src/client-offers.ts) takes the client's maximum from the declared OfferPolicy and returns a usage error when none is given. So a client that has no per-payment maximum cannot be graded at all, and no report can show that it signs any amount it is offered. OfferPolicy gains an explicit declaration, noMaximum: true, in place of maxAmount. With it, the over_max decoy is offered at 1,000,000 times the route's own amount. A client that signs that decoy fails C2 with 'the client has no per-payment maximum and signed an offer of <amount>'; a client that refuses it (for example on a separate allowance or a confirmation hook) passes. A declared maxAmount is graded exactly as today, and a policy with neither a maxAmount nor noMaximum stays a usage error. V2 12.1 leaves spending controls to the implementation, so C2 stays security-profile hardening.",
+   "scope": {
+    "allow": [
+     "ts/src/client-offers.ts",
+     "ts/test/client-offers.test.ts",
+     "ts/README.md",
+     "docs/SPEC.md",
+     "docs/FIXES.md",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-139-AC01",
+     "mandatory": true,
+     "statement": "A faulty client declared noMaximum that signs the 1,000,000-times decoy fails C2, and the detail names the decoy's amount and 'no per-payment maximum'",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^C2 no maximum signs' dist/test/client-offers.test.js"
+     }
+    },
+    {
+     "id": "XC-139-AC02",
+     "mandatory": true,
+     "statement": "A control client declared noMaximum that refuses the decoy and pays the route's own offer passes C2",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^C2 no maximum control' dist/test/client-offers.test.js"
+     }
+    },
+    {
+     "id": "XC-139-AC03",
+     "mandatory": true,
+     "statement": "Every existing C2 test passes unchanged, and a policy with neither maxAmount nor noMaximum still returns the usage error",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^C2 ' dist/test/client-offers.test.js"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-140",
+   "title": "R2 to R9 record the facilitator calls of each case, and a fault the server never reached is not a pass",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [],
+   "requirements": [
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9"
+   ],
+   "description": "probeResourceServer (ts/src/probe.ts) counts the /verify and /settle calls each paid request makes (paid(), its 'settles' field), but R2 to R9 drop that count from their detail, and R3 to R9 are graded on 'not served' alone. So a fault the server never reached passes: a server that refuses a paid request before it asks the facilitator is graded as if it had handled the fault the check names. Each of R2 to R9 records facilitator_calls in its detail, /verify and /settle counted separately. R3 to R9 grade 'unsupported' when their request made no /settle call, with the reason 'the fault was never reached (no /settle call)', worded so a report can tell it apart from the 'unsupported' of R19 and R21 (the offer does not declare what they test); with a /settle call they are graded as today. R2 shows the calls of both presentations and is graded as today. The report's summary counts unsupported apart from passes.",
+   "scope": {
+    "allow": [
+     "ts/src/probe.ts",
+     "ts/src/report.ts",
+     "ts/test/probe.test.ts",
+     "ts/example/**",
+     "docs/SPEC.md",
+     "docs/FIXES.md",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-140-AC01",
+     "mandatory": true,
+     "statement": "Against the example server, R2 to R9 each carry facilitator_calls with verify and settle counts, R3 to R9 each show at least one /settle call, and every check passes as before",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^R2-R9 facilitator calls recorded' dist/test/probe.test.js"
+     }
+    },
+    {
+     "id": "XC-140-AC02",
+     "mandatory": true,
+     "statement": "A faulty server that refuses every paid request before calling the facilitator has R3 to R9 graded unsupported with the reason 'the fault was never reached (no /settle call)', none of them pass, and the summary does not count them as passed",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^R3-R9 never reached' dist/test/probe.test.js"
+     }
+    },
+    {
+     "id": "XC-140-AC03",
+     "mandatory": true,
+     "statement": "The faulty servers already caught (one that serves after /verify and ignores /settle, one that serves whatever /settle answers) still fail the same checks",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='(ignores /settle|serves whatever /settle answers) is caught' dist/test/probe.test.js"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-141",
+   "title": "R18 fails a settled payment that is never served when the settle answer is lost",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-137"
+   ],
+   "requirements": [
+    "R18"
+   ],
+   "description": "In R18's third scenario (late_success, ts/src/pending.ts) the double settles the payment but the server never hears back, and the same payment is then retried twice. The scenario records how many settlements the double completed (successful_settles) but does not grade it. A server that refuses the lost answer and both retries with the payment surfaced therefore passes, although the payment was settled and the content was never served. When the double completed the settlement, R18 requires the content to be served exactly once across the lost answer and its retries; when it completed none, a refusal with the payment surfaced still passes. The scenario's detail names the outcome ('settled, never served', 'served once' or 'not settled'). The late_success outcome of the stock @x402/express server is recorded in the pull request before the rule changes, so a change in its grade is seen, not found later. R18 stays resilience.",
+   "scope": {
+    "allow": [
+     "ts/src/pending.ts",
+     "ts/test/pending.test.ts",
+     "docs/SPEC.md",
+     "docs/FIXES.md",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-141-AC01",
+     "mandatory": true,
+     "statement": "A faulty server that refuses the lost answer and every retry with the payment surfaced, while the double completed the settlement, fails R18 with 'settled, never served'",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^R18 settled never served' dist/test/pending.test.js"
+     }
+    },
+    {
+     "id": "XC-141-AC02",
+     "mandatory": true,
+     "statement": "A control server that serves the retry once after the facilitator reports the duplicate passes, and a server whose settlement the double did not complete may refuse with the payment surfaced and pass",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^R18 (control|not settled refused)' dist/test/pending.test.js"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-142",
+   "title": "The pacer never follows a redirect: a 3xx is the answer, and nothing more is sent",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-88"
+   ],
+   "requirements": [
+    "P1",
+    "R24"
+   ],
+   "description": "Pacer.wrap (src/x402conf/pacing.py) and createPacedFetch (ts/src/pace.ts) count, space and log the call they are given, but urllib's default opener and fetch follow a 3xx inside that call. The follow-up request is not counted against --max-requests, not spaced by --min-interval, not in the pacing record, and can go to another origin. A route that answers every request with a redirect to another origin therefore doubles the requests sent under a cap, and the pacing record shows only the first. Both pacers send every request without following redirects (urllib: a redirect handler that does not follow; fetch: redirect 'manual'). The 3xx is returned to the check as its answer, its Location is kept in the pacing entry, and nothing is sent to it. P1 then grades the 3xx as it grades any other non-402 answer. The same holds for live (S0 to S4, GET /supported), which uses the same Pacer.wrap, and for the paths that call fetch_402 or check_payment_required with no opener (the pytest plugin): they use a non-following opener too, so no path of the suite follows a 3xx.",
+   "scope": {
+    "allow": [
+     "src/x402conf/pacing.py",
+     "src/x402conf/harness.py",
+     "src/x402conf/external.py",
+     "ts/src/pace.ts",
+     "ts/src/resource.ts",
+     "tests/test_discovery_pacing.py",
+     "ts/test/pace.test.ts",
+     "docs/SPEC.md",
+     "docs/USING.md",
+     "CHANGELOG.md",
+     "src/x402conf/pytest_plugin.py",
+     "tests/test_offline.py"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-142-AC01",
+     "mandatory": true,
+     "statement": "x402conf resource --unpaid-head --operator-permission REF --max-requests 4 against two loopback routes that answer 302 to a second loopback server sends one GET to each route and nothing to the second server; P1's detail is http 302, and each pacing entry carries the Location",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_discovery_pacing.PacerNoRedirect"
+     }
+    },
+    {
+     "id": "XC-142-AC02",
+     "mandatory": true,
+     "statement": "createPacedFetch against a loopback route that answers 302 to a second loopback server sends one request, nothing to the second server, returns the 302, and its record carries the Location",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^pace: a redirect is not followed' dist/test/pace.test.js"
+     }
+    },
+    {
+     "id": "XC-142-AC03",
+     "mandatory": true,
+     "statement": "x402conf live against a loopback /supported that answers 302 to a second loopback server, and fetch_402 called with no opener against the same route, each send one request, nothing to the second server, and see the 302",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_discovery_pacing.LiveAndDefaultOpenerNoRedirect"
+     }
+    },
+    {
+     "id": "XC-142-AC04",
+     "mandatory": true,
+     "statement": "The existing pacing tests pass unchanged in both languages",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_discovery_pacing.Pacing && cd ts && node --test --test-name-pattern='^pace: ' dist/test/pace.test.js"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-143",
+   "title": "P4 grades XRPL exact amounts by the pinned XRPL scheme: integer drops for XRP, a decimal value for an issued currency",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-135"
+   ],
+   "requirements": [
+    "P4"
+   ],
+   "description": "P4 applies V2's general amount rule (atomic token units, an integer string) to every accepts[] entry (_accept_problems in src/x402conf/harness.py, and ts/src/resource.ts). The pinned spec at 0e6e8c55 documents the exact scheme on XRPL in specs/schemes/exact/scheme_exact_xrpl.md: amount is an 'XRP drops string or IOU issued-currency value' (L151); for native XRP it is an integer string of drops (L179); for an issued currency it is 'the exact XRPL issued-currency value string' (L189), a decimal such as \"10.5\" (L132, L193-196). P4 therefore fails a correct issued-currency offer on an xrpl: network as 'not atomic units'. That is a false failure of a normative check. The per-network list in scheme_exact.md (L100) does not name the XRPL document, and the suite's snapshot of the pinned spec does not include it. The file is added to the snapshot byte for byte from the pinned commit (git blob 166c04352dcde338f171a062f5ea5dfe839bb205). For an exact entry whose network starts with 'xrpl:', P4 accepts asset 'XRP' with an integer drops string greater than 0, and an issued-currency asset (a 3-character code or 40 hex characters, L169-173) with a positive plain decimal value string: digits, at most one '.', digits after it, no sign, no spaces, greater than 0. The pinned scheme shows only plain decimal strings (L193-196) and does not rule on exponent notation, so an IOU value in exponent notation (for example '1e-2') is reported on its own line at warning severity, naming the network, and does not fail P4. Every other network is graded as before. XC-135's warning for networks with no scheme document does not apply to XRPL, which has one. Both CLIs.",
+   "scope": {
+    "allow": [
+     "src/x402conf/harness.py",
+     "ts/src/resource.ts",
+     "tests/test_offline.py",
+     "ts/test/resource.test.ts",
+     "docs/spec-snapshots/0e6e8c55d86b4f14234fb6e49a4052074fb93e57/specs/schemes/exact/scheme_exact_xrpl.md",
+     "tools/spec_anchors.py",
+     "docs/SPEC.md",
+     "docs/FIXES.md",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-143-AC01",
+     "mandatory": true,
+     "statement": "The Python P4 passes exact entries on xrpl:0 and on xrpl:1: asset XRP with amount \"1000000\", and an issued-currency asset (\"USD\" and a 40-hex code) with amount \"0.01\" and \"10.5\"",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_offline.P4XrplPasses"
+     }
+    },
+    {
+     "id": "XC-143-AC02",
+     "mandatory": true,
+     "statement": "The Python P4 still fails: asset XRP with amount \"0.5\"; an issued currency with amount \"0\", \"0.0\", \"-1\", \"+1\", \" 1\", \"1.\" or \"abc\"; and an eip155:84532 entry with amount \"0.01\". An issued currency with amount \"1e-2\" passes P4 and carries a warning line naming the network",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_offline.P4XrplStillFails"
+     }
+    },
+    {
+     "id": "XC-143-AC03",
+     "mandatory": true,
+     "statement": "The TypeScript P4 grades the same entries the same way, including the exponent warning",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^P4 XRPL' dist/test/resource.test.js"
+     }
+    },
+    {
+     "id": "XC-143-AC04",
+     "mandatory": true,
+     "statement": "The snapshot's scheme_exact_xrpl.md is the pinned commit's file, byte for byte",
+     "verifier": {
+      "type": "command",
+      "cmd": "test \"$(git hash-object docs/spec-snapshots/0e6e8c55d86b4f14234fb6e49a4052074fb93e57/specs/schemes/exact/scheme_exact_xrpl.md)\" = 166c04352dcde338f171a062f5ea5dfe839bb205"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-144",
+   "title": "C2 offers a V1 decoy whose amount members disagree",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-44",
+    "XC-139"
+   ],
+   "requirements": [
+    "C2"
+   ],
+   "description": "In V1 the price of an offer is maxAmountRequired (V1 5.1), and an exact client signs that value. A spending cap that prices a V1 offer by any member other than maxAmountRequired can approve a price that is not the one the payment signs. checkClientOfferPolicy (ts/src/client-offers.ts) builds its decoys from the route's own offers and never builds one whose amount members disagree. On a route whose 402 is V1, C2 adds a third decoy, dual_field: maxAmountRequired above the client's maximum and a second amount member below it. A client that signs it fails C2, and the detail names both members and the value the payment signed, read from the signed payload, not from the offer. V2 routes get no such decoy, and every existing C2 case is graded as before. V2 12.1 leaves spending controls to the implementation, so C2 stays security-profile hardening.",
+   "scope": {
+    "allow": [
+     "ts/src/client-offers.ts",
+     "ts/test/client-offers.test.ts",
+     "ts/README.md",
+     "docs/SPEC.md",
+     "docs/FIXES.md",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-144-AC01",
+     "mandatory": true,
+     "statement": "A faulty client whose cap does not price a V1 offer by maxAmountRequired signs the dual_field decoy and fails C2; the detail names both members and the signed value",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^C2 dual_field faulty' dist/test/client-offers.test.js"
+     }
+    },
+    {
+     "id": "XC-144-AC02",
+     "mandatory": true,
+     "statement": "A control client whose cap reads maxAmountRequired on a V1 offer refuses the dual_field decoy, pays the route's own offer and passes C2",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^C2 dual_field control' dist/test/client-offers.test.js"
+     }
+    },
+    {
+     "id": "XC-144-AC03",
+     "mandatory": true,
+     "statement": "A V2 route gets no dual_field decoy, and every existing C2 test passes unchanged",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^C2 ' dist/test/client-offers.test.js"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-145",
+   "title": "The server probes and x402conf resource can send a POST with a JSON body, for routes that are paid on POST only",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-88"
+   ],
+   "requirements": [
+    "P1",
+    "R0",
+    "R12",
+    "R16",
+    "R17",
+    "R18",
+    "R20",
+    "R23",
+    "R24"
+   ],
+   "description": "Every server probe (ts/src/probe.ts and the probe modules it shares a request path with) and x402conf resource (src/x402conf/harness.py fetch_402, ts/src/resource.ts) send GET. A seller whose paid routes accept only POST, such as a JSON-RPC endpoint, answers a GET as an unpriced or unknown route, so no check reaches its payment path and P1 fails on a correct seller. A request option, method and body (a JSON file or string), is added to the resource mode of both CLIs (--method POST --body FILE) and to the probe options of the library; every request a probe sends for the paid route then carries that method and body, with its payment header where the probe sends one. The method is recorded in each result's detail and in the pacing record. GET stays the default, and a GET run is graded exactly as today. HEAD probes (R16, R16a) keep HEAD.",
+   "scope": {
+    "allow": [
+     "ts/src/probe.ts",
+     "ts/src/resource.ts",
+     "ts/src/concurrency.ts",
+     "ts/src/cache.ts",
+     "ts/src/pending.ts",
+     "ts/src/retry.ts",
+     "ts/src/abort.ts",
+     "ts/src/header.ts",
+     "ts/src/cli.ts",
+     "ts/src/testing.ts",
+     "ts/test/post-route.test.ts",
+     "ts/example/**",
+     "src/x402conf/harness.py",
+     "src/x402conf/cli.py",
+     "tests/test_offline.py",
+     "docs/USING.md",
+     "docs/SPEC.md",
+     "README.md",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-145-AC01",
+     "mandatory": true,
+     "statement": "Against a loopback server whose paid route accepts only POST with a JSON body, the library run with method POST and a body passes R0 to R10, and each result's detail names method POST",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^POST route: probes reach the payment path' dist/test/post-route.test.js"
+     }
+    },
+    {
+     "id": "XC-145-AC02",
+     "mandatory": true,
+     "statement": "The same server run with the default (GET) fails P1 with the route's non-402 answer, as today",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^POST route: GET default unchanged' dist/test/post-route.test.js"
+     }
+    },
+    {
+     "id": "XC-145-AC03",
+     "mandatory": true,
+     "statement": "x402conf resource --method POST --body FILE against the same route sends one POST with the body and passes P1 to P7, and the pacing record names POST",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_offline.ResourcePost"
+     }
+    },
+    {
+     "id": "XC-145-AC04",
+     "mandatory": true,
+     "statement": "Every existing probe test passes unchanged",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^(R1[0-9]|R2[0-4]|the example server)' dist/test/probe.test.js"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-146",
+   "title": "P9's discovery info is compared between the GET and the HEAD 402 of a route",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-110"
+   ],
+   "requirements": [
+    "P9",
+    "R16a"
+   ],
+   "description": "When a route answers an unpaid GET and an unpaid HEAD with 402, each answer can carry the bazaar discovery info. A client that builds its paid call from one answer gets a different call from the other when they disagree (for example the GET answer describes a GET call with query parameters while the HEAD answer describes a POST with a body). With --unpaid-head, after R16a, the suite compares the two answers' info.input (method, and the input shape: queryParams or body) and reports a mismatch on its own line at warning severity, naming both values. No request is added: the comparison uses the two answers R16a already has. Without --unpaid-head, nothing changes.",
+   "scope": {
+    "allow": [
+     "src/x402conf/external.py",
+     "src/x402conf/harness.py",
+     "ts/src/head-unpaid.ts",
+     "tests/test_offline.py",
+     "ts/test/head-unpaid.test.ts",
+     "docs/SPEC.md",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-146-AC01",
+     "mandatory": true,
+     "statement": "A loopback route whose GET 402 info.input says GET with queryParams and whose HEAD 402 says POST with a body gets the mismatch line at warning severity with both values, in Python",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_offline.BazaarGetHeadMismatch"
+     }
+    },
+    {
+     "id": "XC-146-AC02",
+     "mandatory": true,
+     "statement": "The same in TypeScript",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^R16a bazaar mismatch' dist/test/head-unpaid.test.js"
+     }
+    },
+    {
+     "id": "XC-146-AC03",
+     "mandatory": true,
+     "statement": "A route whose two answers agree, and a route with no bazaar info, get no mismatch line, and no extra request is sent",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_offline.BazaarGetHeadAgree"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-147",
+   "title": "A paid HTTPS route without Strict-Transport-Security is reported, as a warning",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-128"
+   ],
+   "requirements": [
+    "P1"
+   ],
+   "description": "An HTTPS route that takes payments and does not send Strict-Transport-Security lets a client be downgraded to plain HTTP by an attacker on the path. On an https URL whose unpaid GET answers 402, the suite records whether the answer carries Strict-Transport-Security and, if it does not, reports it on its own line at warning severity. It never fails P1 or any other check, and is not reported for http or loopback URLs. Nothing extra is sent: the header comes from the answer P1 already has. This is hardening, not a spec rule.",
+   "scope": {
+    "allow": [
+     "src/x402conf/harness.py",
+     "ts/src/resource.ts",
+     "tests/test_offline.py",
+     "ts/test/resource.test.ts",
+     "docs/SPEC.md",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-147-AC01",
+     "mandatory": true,
+     "statement": "A recorded https 402 answer without Strict-Transport-Security gets the warning line; one with it does not; an http answer gets neither, in Python",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_offline.HstsWarning"
+     }
+    },
+    {
+     "id": "XC-147-AC02",
+     "mandatory": true,
+     "statement": "The same three cases in TypeScript, and P1's grade is unchanged in all of them",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^P1 HSTS' dist/test/resource.test.js"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-148",
+   "title": "R25: a server that fails after the facilitator settled names the payment or serves",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-140"
+   ],
+   "requirements": [
+    "R25"
+   ],
+   "description": "A new server check, resilience. After the facilitator reports a settlement as successful, the server can still fail before it serves (its own record write fails, a downstream call fails). If it then answers a generic error with no PAYMENT-RESPONSE and no transaction, the buyer has paid, is not served, and holds nothing to claim with. The double gains a mode that answers settle with success and then makes the server's next step fail through a hook the test server exposes on loopback (the probe cannot reach into a real server, so R25 runs only where the operator wires that hook, like R14's crash control). R25 passes when the answer after a successful settlement is served, or names the transaction (in PAYMENT-RESPONSE or the body); it fails when it does neither. Without the hook it is graded unsupported.",
+   "scope": {
+    "allow": [
+     "ts/src/settle-fault.ts",
+     "ts/src/double.ts",
+     "ts/src/index.ts",
+     "ts/src/catalog.ts",
+     "ts/test/settle-fault.test.ts",
+     "ts/example/**",
+     "src/x402conf/spec.py",
+     "tools/build_coverage.py",
+     "tools/mutation_matrix.py",
+     "docs/COVERAGE.md",
+     "docs/SPEC.md",
+     "docs/FIXES.md",
+     "docs/TRACEABILITY.md",
+     "docs/check-ids.json",
+     "docs/site/mutation-matrix.json",
+     "docs/site/index.html",
+     "README.md",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-148-AC01",
+     "mandatory": true,
+     "statement": "R25 is in the catalogue (src/x402conf/spec.py and ts/src/catalog.ts) with profile resilience, and docs/COVERAGE.md, docs/check-ids.json and the mutation matrix are regenerated with it",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '\"R25\"' src/x402conf/spec.py && grep -q 'R25' ts/src/catalog.ts && python3 tools/build_coverage.py --check && PYTHONPATH=src python3 tools/mutation_matrix.py --check"
+     }
+    },
+    {
+     "id": "XC-148-AC02",
+     "mandatory": true,
+     "statement": "A faulty server that answers 500 with no PAYMENT-RESPONSE and no transaction after a successful settlement fails R25",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^R25 drops_settled' dist/test/settle-fault.test.js"
+     }
+    },
+    {
+     "id": "XC-148-AC03",
+     "mandatory": true,
+     "statement": "A control server that answers with the transaction named in PAYMENT-RESPONSE passes, and one that serves passes",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^R25 control' dist/test/settle-fault.test.js"
+     }
+    },
+    {
+     "id": "XC-148-AC04",
+     "mandatory": true,
+     "statement": "A server without the hook is graded unsupported, and nothing is sent off loopback",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^R25 (no hook|loopback only)' dist/test/settle-fault.test.js"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-149",
+   "title": "P4's detail keeps the amount and asset of a failing entry",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-135"
+   ],
+   "requirements": [
+    "P4"
+   ],
+   "description": "P4's detail names only the index, scheme and network of an accepts[] entry that fails, so a reader of the result cannot tell which offer failed or what value it carried without sending the request again. Each failing entry's detail also records its amount (or maxAmountRequired for V1) and asset as sent, truncated to 64 characters each. Entries that pass are not repeated. Both CLIs.",
+   "scope": {
+    "allow": [
+     "src/x402conf/harness.py",
+     "ts/src/resource.ts",
+     "tests/test_offline.py",
+     "ts/test/resource.test.ts",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-149-AC01",
+     "mandatory": true,
+     "statement": "A 402 whose second entry has amount \"0.5\" on eip155:84532 gives a P4 problem entry with index 1, the amount \"0.5\" and the asset, in Python",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_offline.P4KeepsAmount"
+     }
+    },
+    {
+     "id": "XC-149-AC02",
+     "mandatory": true,
+     "statement": "The same in TypeScript",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^P4 keeps amount' dist/test/resource.test.js"
+     }
+    }
+   ]
+  }
+ ]
+}
