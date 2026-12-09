@@ -1,7 +1,7 @@
 {
   "about": "PROPOSED, UNSIGNED. One Proofline task, XC-51, named in docs/ROADMAP.md and docs/MATRIX.md: the verify-only F checks (F1, F2, F12, F13, F14) over real /verify on Base Sepolia (eip155:84532) against each launchable self-hosted open-source facilitator column, run on 127.0.0.1 as the owner's own instance with throwaway testnet keys and no /settle. Nothing here is binding and vv does not read this file. The task becomes part of the contract only when the owner merges it into proofline.json and re-signs it with the owner key pinned in guard/owner.pub. Every criterion except the regression guard (AC09: the offline suite and the Solana devnet tests pass unchanged), scope and pushed fails on the v1.6.0 tree and passes at the commit that lands the work (checked against a local clone of v1.6.0 on 2026-10-25). Evidence goes to evidence/self-hosted/, never evidence/matrix/, so it cannot be counted towards XC-M2 (operator-permission reports).",
   "schema": "proofline/1",
-  "status": "proposed",
+  "status": "merged into proofline.json (signed)",
   "proposed_by": "mgillr",
   "target": "proofline.json tasks[]",
   "not_contract_tasks": {

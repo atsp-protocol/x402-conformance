@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. One new Proofline task, XC-125: split the vv job by task across a CI matrix and merge the shard receipts into one strict verdict, because the single vv job is at its 30-minute limit and raising the limit is forbidden by this contract. Nothing here is binding and CI does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[] (XC-125)",
  "applies_after": [

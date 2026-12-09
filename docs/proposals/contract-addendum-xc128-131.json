@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. Four Proofline tasks, XC-128 to XC-131: P1 keeps the evidence of a non-402 answer (XC-128); a route that answers 3xx or 4xx with no x402 data is graded not a paid route at this time (XC-129); R24's request count in the help text comes from the list it sends (XC-130); and a new client check, C5, a client never delivers a payment-required answer as content (XC-131). A fifth item is recorded as a candidate only. Nothing here is binding and CI does not read this file; a task becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[]",
  "applies_after": [

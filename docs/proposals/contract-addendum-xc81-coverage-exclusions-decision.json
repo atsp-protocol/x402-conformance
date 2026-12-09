@@ -1,7 +1,7 @@
 {
   "about": "PROPOSED, UNSIGNED. One Proofline task, XC-81, part of the addendum XC-79 to XC-84 drafted on 2026-10-25. It extends the 'cover ALL' decomposition proposed as XC-54 to XC-78 (pull request #80) without changing any of its files. Nothing here is binding and vv does not read this file. It becomes part of the contract only when the owner merges it into proofline.json and re-signs it with the owner key pinned in guard/owner.pub, after XC-51 to XC-53 and XC-54 to XC-78. Every criterion except scope, pushed and the unchanged-suite guards fails on today's tree and passes only on committed evidence. Evidence is testnet-only, loopback-only and verify-only unless the task says otherwise; hosted facilitators are never called. Estimated effort: 1 days.",
   "schema": "proofline/1",
-  "status": "proposed",
+  "status": "merged into proofline.json (signed)",
   "proposed_by": "mgillr",
   "target": "proofline.json tasks[]",
   "not_contract_tasks": {

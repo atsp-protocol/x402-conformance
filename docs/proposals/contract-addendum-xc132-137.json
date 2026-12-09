@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. Six Proofline tasks, XC-132 to XC-137, where the suite's records or grades fall short of its own checks: S0 is written only on a failure (XC-132); a resource run cut short by its budget drops the R24 cases it sent (XC-133); the pacing record has no status (XC-134); P4 fails a network the pinned spec does not document (XC-135); the payment-identifier checks are graded on routes that do not declare it (XC-136); R18 misses a transaction carried in PAYMENT-RESPONSE (XC-137). Nothing here is binding and vv does not read this file. It becomes part of the contract only when the owner merges it into proofline.json and re-signs it with the owner key pinned in guard/owner.pub.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[]",
  "applies_after": [

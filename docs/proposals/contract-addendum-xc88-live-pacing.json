@@ -1,7 +1,7 @@
 {
   "about": "PROPOSED, UNSIGNED. One Proofline task, XC-88: built-in polite pacing for live targets, and `x402conf-svm live`. Two live runs on 2026-10-25 had to wrap fetch by hand to keep checks at least 5 s apart and under a request cap the operators had agreed to. This makes that the default: --min-interval (default 5 s, non-loopback only) and --max-requests on every live CLI mode, one log line per request, and the log in the JSON. `x402conf-svm live` runs P1-P7, R16a and R24 on one paid URL from one shared unpaid GET (7 requests), unpaid; it is for servers the operator lets you test. Owner's go, 2026-10-25T12:48Z, in chat: 'fix mcp and endpoints and then test'. Under D-AUTO-4 sys may batch-sign contracts covered by an owner go; nothing here binds until the owner key signs it into proofline.json.",
   "schema": "proofline/1",
-  "status": "proposed",
+  "status": "merged into proofline.json (signed)",
   "proposed_by": "mgillr",
   "target": "proofline.json tasks[]",
   "applies_after": [

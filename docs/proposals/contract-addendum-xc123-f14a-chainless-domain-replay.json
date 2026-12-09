@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. One Proofline task, XC-123: F14a, an offline facilitator check that closes the gap F14 (XC-50) left open. A throwaway key generated per run signs a real EIP-3009 TransferWithAuthorization over an EIP-712 domain with chainId omitted, on network A; the same signature is replayed on network B in the facilitator doubles, and a conforming facilitator must reject it on both /verify and /settle. No live signature, no funded key and no network call is needed. Owner's go, 2026-10-25. Nothing here is binding and CI does not read this file; the task becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[]",
  "applies_after": [

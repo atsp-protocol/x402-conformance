@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. Eight Proofline tasks, XC-91 to XC-98, for an opt-in matrix: a .NET / C# SDK harness run locally against testnet fixtures, rows on opt-in (XC-91); a passive unpaid 402-challenge check for merchants and paid APIs that accepted (XC-92); one row format with Environment, passed/run counts, version, release alignment, date and evidence, and a compact docs/MATRIX.md (XC-93); self-serve tooling so a project can run the suite on itself and send its row (XC-94); attribution and credit: the badge, CC BY 4.0 for public results, provenance in every run, NOTICE and CITATION.cff (XC-95); and the opt-in matrix itself: the form, schema and validating workflow to a PR, the Pages table, an example row, badges and weekly freshness (XC-96); and the free run program: a free initial run and release reruns for six months, the notify hook, a run queue with caps and zero spend, and full results privately first (XC-97); and two tiers: External-verified runs of the unpaid external checks from the queue, and Full suite (self-hosted) listed from a verified, signed attestation of the project's own CI run (XC-98). Owner's go 2026-10-25T17:55Z, attribution 18:11Z, matrix rows 18:43Z, opt-in 18:53Z, freshness 18:57Z, free runs 19:11Z to 19:19Z, two tiers 20:18Z. Nothing here is binding and vv does not read this file. It becomes part of the contract only when the owner key signs it into proofline.json. Evidence is testnet-only, loopback-only or passive read-only; hosted facilitators are never called and nothing is paid. Estimated effort: 25-28 days.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[]",
  "applies_after": [
