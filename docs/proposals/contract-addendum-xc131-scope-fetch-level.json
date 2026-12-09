@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. Two amendments to the signed task XC-131 (C5), measured before the build. (1) SCOPE: adding a check to the catalogue makes CI require five regenerated files that XC-131's scope.allow does not list: docs/INTERDEPENDENCY.md (interdeps --check), docs/MATRIX.md, docs/site/matrix/index.html and docs/site/matrix/rows.json (matrix_rows --check: the catalogue count), and docs/traceability.json (traceability --check; only docs/TRACEABILITY.md was listed). Each is generated; verifiers unchanged. (2) FETCH-LEVEL CLIENTS: run through C5 as built, the stock @x402/fetch wrapper fails all three shapes, because a fetch wrapper hands its caller the 2xx Response by design and leaves the body to the layer above. Grading that as a failure would be a false fail on the official client. A declaration like C2 and C3's signsPayments (returnsResponse: true) makes it not_applicable with a warning; a new criterion pins it. Nothing here is binding and CI does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[XC-131]",
  "applies_after": [

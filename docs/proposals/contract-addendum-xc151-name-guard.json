@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. A new task, XC-151 (tools/name_guard.mjs), and the rewrite of every node --test verifier of the signed tasks XC-128 to XC-131 through it. Each verifier change carries the signed text in 'from' and the sha256 of its cmd in 'from_sha256'. Measured on 10 Dec 2026: the old verifiers of XC-128 and XC-129 passed on the base commit before each feature was merged, where the tests they name did not exist; each rewritten verifier fails there and passes on the feature commit (docs/proposals/xc151-base-proofs.md). Nothing here is binding and vv does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[] (new XC-151) and tasks[XC-128..XC-131] verifiers",
  "applies_after": [
