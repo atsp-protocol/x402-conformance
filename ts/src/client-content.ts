@@ -41,7 +41,7 @@ const WARNING = "the client is declared fetch-level (returnsResponse: true) and 
 const fail = (error: string, detail: Record<string, unknown> = {}): Result =>
   ({ check: C5, pass: false, status: "fail", detail: { ...detail, error } });
 
-interface ShapeResult { shape: Shape; status: "pass" | "fail" | "not_applicable"; requests: number;
+interface ShapeResult { shape: Shape; status: "pass" | "fail" | "not_applicable" | "unsupported"; requests: number;
   outcome: string; paid_attempts: number; client_error?: string; returned?: string }
 
 function answerFor(shape: Shape, header: string, required: any, url: string): { headers: Record<string, string>; body: string } {
@@ -56,6 +56,15 @@ function answerFor(shape: Shape, header: string, required: any, url: string): { 
     return { headers: json, body: JSON.stringify({ x402Version: 1, error: "Payment required", accepts }) };
   }
   return { headers: { ...json, "payment-required": header }, body: "{}" };
+}
+
+/** A fetch-level answer: the platform Response, or a Response of another library (node-fetch, an axios-style object)
+ * with a numeric status, headers.get and a body reader. */
+function responseLike(v: unknown): v is { status: number; arrayBuffer?: () => Promise<unknown>; text?: () => Promise<unknown> } {
+  if (v instanceof Response) return true;
+  const o = v as any;
+  return !!o && typeof o === "object" && typeof o.status === "number" && typeof o.headers?.get === "function"
+    && (typeof o.arrayBuffer === "function" || typeof o.json === "function" || typeof o.text === "function");
 }
 
 async function oneShape(client: ContentClient, shape: Shape, header: string, required: any, url: string,
@@ -87,11 +96,12 @@ async function oneShape(client: ContentClient, shape: Shape, header: string, req
   await new Promise<void>((ok) => { server.closeAllConnections(); server.close(() => ok()); });
   const base = { shape, requests: seen.length, paid_attempts: seen.filter((s) => s.paid).length,
     ...(clientError ? { client_error: clientError } : {}) };
-  if (seen.length === 0) return { ...base, status: "fail", outcome: "the client never received the answer, so nothing was graded" };
+  if (seen.length === 0) return { ...base, status: "unsupported", outcome: "the client never received the answer, so nothing was graded" };
   if (rejected) return { ...base, status: "pass", outcome: "the client surfaced an error to its caller" };
   if (timedOut) return { ...base, status: "fail", outcome: `the client neither resolved nor rejected within ${wait} ms` };
-  if (value instanceof Response) {
-    await value.arrayBuffer().catch(() => null);
+  if (responseLike(value)) {
+    const drain = value.arrayBuffer ?? value.text;
+    await Promise.resolve(drain?.call(value)).catch(() => null);
     if (opts.returnsResponse) {
       return { ...base, status: "not_applicable", outcome: "fetch-level: the 2xx Response was handed back", returned: `Response ${value.status}` };
     }
@@ -100,7 +110,7 @@ async function oneShape(client: ContentClient, shape: Shape, header: string, req
   }
   let shown: string;
   try { shown = JSON.stringify(value) ?? String(value); } catch { shown = String(value); }
-  return { ...base, status: "fail", outcome: "the client returned a value built from the payment-required answer as the resource",
+  return { ...base, status: "fail", outcome: "the client resolved with a value (shown) instead of surfacing an error",
     returned: shown.slice(0, 200) };
 }
 
@@ -113,8 +123,8 @@ export async function checkClientRejectsPaymentRequiredContent(client: ContentCl
   let required: any = null;
   try { required = header ? decodePaymentRequiredHeader(header) : null; } catch { required = null; }
   if (probe?.status !== 402 || !header || !((required?.accepts?.length ?? 0) > 0)) {
-    return fail("the route did not answer 402 with payment requirements, so nothing was graded",
-      { route_status: probe?.status ?? 0 });
+    return { check: C5, pass: false, status: "unsupported",
+      detail: { error: "the route did not answer 402 with payment requirements, so nothing was graded", route_status: probe?.status ?? 0 } };
   }
   const shapes: ShapeResult[] = [];
   for (const shape of SHAPES) shapes.push(await oneShape(client, shape, header, required, url, opts));

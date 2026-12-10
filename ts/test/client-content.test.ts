@@ -58,7 +58,7 @@ test("C5 defaults_every_field: a client whose model type defaults every field is
   assert.equal(r.status, "fail", JSON.stringify(r));
   for (const shape of SHAPES) {
     assert.equal(shapeOf(r, shape).status, "fail", JSON.stringify(shapeOf(r, shape)));
-    assert.match(shapeOf(r, shape).outcome, /built from the payment-required answer/);
+    assert.match(shapeOf(r, shape).outcome, /resolved with a value \(shown\) instead of surfacing an error/);
   }
 });
 
@@ -103,8 +103,34 @@ test("C5 fetch-level undeclared fails: the same wrapper, not declared, returning
   for (const shape of SHAPES) assert.match(shapeOf(r, shape).outcome, /returned the payment-required answer/);
 });
 
-test("C5 gate: a URL that is not a paid route fails the check and grades nothing", async () => {
+test("C5 gate: a URL that is not a paid route is unsupported and grades nothing", async () => {
   const r = await run(shapeChecking, {}, "/free");
-  assert.equal(r.status, "fail", JSON.stringify(r));
+  assert.equal(r.status, "unsupported", JSON.stringify(r));
+  assert.equal(r.pass, false);
   assert.match((r.detail as any).error, /nothing was graded/);
+});
+
+// A fetch wrapper whose answer is its own Response-like class (node-fetch v2 or an axios-style object), not the platform
+// Response: status, ok, headers.get and a body reader. Found in review: such a wrapper declared fetch-level was graded fail.
+class OwnResponse {
+  constructor(readonly status: number, readonly ok: boolean, private readonly raw: Headers, private readonly buf: ArrayBuffer) {}
+  headers = { get: (k: string) => this.raw.get(k) };
+  async arrayBuffer() { return this.buf; }
+  async json() { return JSON.parse(new TextDecoder().decode(this.buf)); }
+}
+const ownClassClient: ContentClient = async (url) => {
+  const r = await fetch(url);
+  return new OwnResponse(r.status, r.ok, r.headers, await r.arrayBuffer());
+};
+
+test("C5 fetch-level own Response class declared is not applicable: a wrapper returning a Response-like object", async () => {
+  const r = await run(ownClassClient, { returnsResponse: true });
+  assert.equal(r.status, "not_applicable", JSON.stringify(r));
+  for (const shape of SHAPES) assert.equal(shapeOf(r, shape).status, "not_applicable", JSON.stringify(shapeOf(r, shape)));
+});
+
+test("C5 fetch-level own Response class undeclared fails: the same wrapper, not declared", async () => {
+  const r = await run(ownClassClient);
+  assert.equal(r.status, "fail", JSON.stringify(r));
+  for (const shape of SHAPES) assert.match(shapeOf(r, shape).outcome, /returned the payment-required answer/);
 });
