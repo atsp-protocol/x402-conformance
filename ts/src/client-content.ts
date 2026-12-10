@@ -131,6 +131,12 @@ export async function checkClientRejectsPaymentRequiredContent(client: ContentCl
   const detail: Record<string, unknown> = { shapes, returns_response_declared: opts.returnsResponse === true };
   const failed = shapes.filter((s) => s.status === "fail");
   if (failed.length) return fail(failed.map((s) => `${s.shape}: ${s.outcome}`).join("; "), detail);
+  // A shape the client never received grades nothing, so the check grades nothing: it never passes on a shape it did not see.
+  const ungraded = shapes.filter((s) => s.status === "unsupported");
+  if (ungraded.length) {
+    return { check: C5, pass: false, status: "unsupported",
+      detail: { ...detail, error: ungraded.map((s) => `${s.shape}: ${s.outcome}`).join("; ") } };
+  }
   if (shapes.some((s) => s.status === "not_applicable")) {
     return { check: C5, pass: false, status: "not_applicable", detail: { ...detail, warning: WARNING } };
   }

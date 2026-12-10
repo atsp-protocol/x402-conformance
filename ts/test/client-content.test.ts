@@ -134,3 +134,10 @@ test("C5 fetch-level own Response class undeclared fails: the same wrapper, not 
   assert.equal(r.status, "fail", JSON.stringify(r));
   for (const shape of SHAPES) assert.match(shapeOf(r, shape).outcome, /returned the payment-required answer/);
 });
+
+test("C5 gate: a client that throws before it sends any request is unsupported, never a pass", async () => {
+  const r = await run(async () => { throw new Error("not configured"); });
+  assert.equal(r.status, "unsupported", JSON.stringify(r));
+  assert.equal(r.pass, false);
+  for (const shape of SHAPES) assert.equal(shapeOf(r, shape).status, "unsupported", JSON.stringify(shapeOf(r, shape)));
+});
