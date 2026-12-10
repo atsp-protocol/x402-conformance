@@ -236,6 +236,26 @@ describe("P1 not a paid route", () => {
     });
   }
 });
+describe("P1 not a paid route (pure)", () => {
+  // fetch follows redirects, so a loopback route cannot show a 3xx to the check; check402 grades the answer itself
+  test("P1 not a paid route: a 301 with no x402 data is not_applicable", () => {
+    const p1 = check402({ status: 301, headers: { location: "/elsewhere" }, body: "" })[0]!;
+    assert.deepEqual([p1.status, p1.severity, (p1.detail as Record<string, unknown>).warning],
+      ["not_applicable", "warning", "not a paid route at this time"]);
+  });
+});
+describe("P1 still fails (pure)", () => {
+  test("P1 still fails: a 301 with a PAYMENT-REQUIRED header stays a P1 error", () => {
+    const p1 = check402({ status: 301, headers: { "payment-required": b64(v2([evm])) }, body: "" })[0]!;
+    assert.deepEqual([p1.status, p1.severity], ["fail", "error"]);
+  });
+  test("P1 still fails: a 299 (the 2xx edge) and a 600 stay P1 errors", () => {
+    for (const status of [299, 600]) {
+      const p1 = check402({ status, headers: {}, body: "" })[0]!;
+      assert.deepEqual([p1.status, p1.severity], ["fail", "error"], String(status));
+    }
+  });
+});
 describe("P1 still fails", () => {
   const s = p1Server(); let base = "";
   before(async () => { base = await s.listen(); });

@@ -944,6 +944,18 @@ class P1StillFails(unittest.TestCase):
     """XC-129-AC02. A 200 with content, a 500, a 409 with PAYMENT-REQUIRED, a 200 with a V1 body with accepts, and a
     409 with an x402 body stay P1 errors."""
 
+    def test_redirects_graded_from_the_answer(self):
+        # urllib follows redirects, so a loopback route cannot show a 3xx to the check; check_402 grades the answer
+        na = H.check_402({"status": 301, "headers": {"location": "/elsewhere"}, "body": b""})[0]
+        self.assertEqual((na["status"], na["severity"]), ("not_applicable", "warning"))
+        import base64
+        hdr = base64.b64encode(json.dumps({"x402Version": 2, "accepts": []}).encode()).decode()
+        err = H.check_402({"status": 301, "headers": {"payment-required": hdr}, "body": b""})[0]
+        self.assertEqual((err.get("status", "fail"), err["severity"]), ("fail", "error"))
+        for status in (299, 600):
+            e = H.check_402({"status": status, "headers": {}, "body": b""})[0]
+            self.assertEqual((e.get("status", "fail"), e["severity"]), ("fail", "error"), status)
+
     def test_each_stays_a_p1_error(self):
         base = _p1_routes(self)
         for route in ("/free200", "/broken500", "/pr409", "/v1body200", "/x402body409"):
