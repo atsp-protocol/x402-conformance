@@ -19,7 +19,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import Any, cast
 
 from . import __version__, eip712
 from . import mock as M
@@ -278,12 +278,28 @@ def _p1_evidence(resp: Json) -> Json:
             "body_excerpt": raw[:P1_EXCERPT_BYTES].decode("utf-8", "replace")}
 
 
+P1_NOT_A_PAID_ROUTE = "not a paid route at this time"
+
+
+def not_a_paid_route(status: int, ev: Json) -> bool:
+    """XC-129: a 3xx, or a 4xx other than 402, with no PAYMENT-REQUIRED header and no x402 object in its body is not a
+    paid route at this time (a unit that became free, a moved route, a 404). A 2xx, a 5xx, and any non-402 answer with
+    x402 data stay P1 errors. The TypeScript check (resource.ts notAPaidRoute) grades the same."""
+    redirect_or_client_error = 300 <= status < 400 or (400 <= status < 500 and status != 402)
+    return redirect_or_client_error and ev["payment_required_header"] is False and ev["x402_body"] is False
+
+
 def check_402(resp: Json) -> list[CheckResult]:
     out: list[CheckResult] = []
     status = resp["status"]
-    out.append(result(P1, status == 402, {"http": status} if status == 402 else _p1_evidence(resp)))
     if status != 402:
-        return out
+        ev = _p1_evidence(resp)
+        if not_a_paid_route(status, ev):
+            # make_report reads an optional "status"; CheckResult (types.py) does not declare it, hence the cast
+            na = {**result(P1, False, {**ev, "warning": P1_NOT_A_PAID_ROUTE}, severity="warning"), "status": "not_applicable"}
+            return [cast(CheckResult, na)]
+        return [result(P1, False, ev)]
+    out.append(result(P1, True, {"http": status}))
     pr: Any = None
     where, err = None, None
     hv = resp["headers"].get("payment-required")
