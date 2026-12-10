@@ -168,8 +168,11 @@ describe("P1 evidence", () => {
     const rep = await checkPaymentRequired(`${url}/gone`);
     const p1 = rep.results.find((c) => c.check.startsWith("P1 "))!;
     assert.equal(p1.pass, false);
-    assert.deepEqual(p1.detail, { http: 409, content_type: "application/json", payment_required_header: false,
-      x402_body: false, body_excerpt: Buffer.from(P1_EVIDENCE_BODY).subarray(0, 512).toString("utf8") });
+    // "holds" (XC-128-AC01): the five fields, whatever else XC-129 adds beside them (its not-a-paid-route warning)
+    const d = p1.detail as Record<string, unknown>;
+    assert.deepEqual({ http: d.http, content_type: d.content_type, payment_required_header: d.payment_required_header,
+      x402_body: d.x402_body, body_excerpt: d.body_excerpt }, { http: 409, content_type: "application/json",
+      payment_required_header: false, x402_body: false, body_excerpt: Buffer.from(P1_EVIDENCE_BODY).subarray(0, 512).toString("utf8") });
     assert.equal(hits, 1);
   });
   test("P1 evidence: x402_body is true only for x402Version with accepts or error", () => {
@@ -191,4 +194,59 @@ describe("P1 evidence", () => {
     assert.equal(p1.pass, true);
     assert.equal(hits, 1);
   });
+});
+
+// XC-129: a 3xx or 4xx other than 402 with no x402 data is not a paid route at this time (P1 not_applicable, a warning);
+// a 2xx, a 5xx and any non-402 answer that carries x402 data stay P1 errors. tests/test_offline.py serves the same routes.
+const P1_NA_BODY = JSON.stringify({ error: "this route does not charge at this time" });
+const P1_V1_BODY = JSON.stringify({ x402Version: 1, accepts: v1.accepts });
+function p1Server(): { listen: () => Promise<string>; close: () => Promise<void> } {
+  const srv = http.createServer((rq, rs) => {
+    const route = rq.url ?? "";
+    const send = (status: number, body: string, headers: Record<string, string> = {}) => {
+      rs.writeHead(status, { "content-type": "application/json", ...headers }); rs.end(body);
+    };
+    if (route === "/gone409") return send(409, P1_NA_BODY);
+    if (route === "/missing404") return send(404, JSON.stringify({ error: "not found" }));
+    if (route === "/free200") return send(200, JSON.stringify({ content: "served without payment" }));
+    if (route === "/broken500") return send(500, JSON.stringify({ error: "internal" }));
+    if (route === "/pr409") return send(409, P1_NA_BODY, { "payment-required": b64(v2([evm])) });
+    if (route === "/v1body200") return send(200, P1_V1_BODY);
+    if (route === "/x402body409") return send(409, JSON.stringify({ x402Version: 2, accepts: [evm] }));
+    send(418, "{}");
+  });
+  return {
+    listen: () => new Promise((ok) => srv.listen(0, "127.0.0.1", () => ok(`http://127.0.0.1:${(srv.address() as AddressInfo).port}`))),
+    close: () => new Promise((ok) => srv.close(() => ok())),
+  };
+}
+describe("P1 not a paid route", () => {
+  const s = p1Server(); let base = "";
+  before(async () => { base = await s.listen(); });
+  after(() => s.close());
+  for (const route of ["/gone409", "/missing404"]) {
+    test(`P1 not a paid route: ${route} is not_applicable with the warning, and summary.failed is 0`, async () => {
+      const rep = await checkPaymentRequired(base + route);
+      const p1 = rep.results.find((c) => c.check.startsWith("P1 "))!;
+      assert.equal(p1.status, "not_applicable");
+      assert.equal(p1.severity, "warning");
+      assert.equal((p1.detail as Record<string, unknown>).warning, "not a paid route at this time");
+      assert.equal(rep.summary.failed, 0);
+      assert.deepEqual(rep.summary.not_applicable, ["P1"]);
+    });
+  }
+});
+describe("P1 still fails", () => {
+  const s = p1Server(); let base = "";
+  before(async () => { base = await s.listen(); });
+  after(() => s.close());
+  for (const route of ["/free200", "/broken500", "/pr409", "/v1body200", "/x402body409"]) {
+    test(`P1 still fails: ${route} stays a P1 error`, async () => {
+      const rep = await checkPaymentRequired(base + route);
+      const p1 = rep.results.find((c) => c.check.startsWith("P1 "))!;
+      assert.equal(p1.status, "fail");
+      assert.equal(p1.severity, "error");
+      assert.deepEqual(rep.summary.failed_ids, ["P1"]);
+    });
+  }
 });
