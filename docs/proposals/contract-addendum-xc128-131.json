@@ -1,0 +1,239 @@
+{
+ "about": "PROPOSED, UNSIGNED. Four Proofline tasks, XC-128 to XC-131: P1 keeps the evidence of a non-402 answer (XC-128); a route that answers 3xx or 4xx with no x402 data is graded not a paid route at this time (XC-129); R24's request count in the help text comes from the list it sends (XC-130); and a new client check, C5, a client never delivers a payment-required answer as content (XC-131). A fifth item is recorded as a candidate only. Nothing here is binding and CI does not read this file; a task becomes part of the contract only when the owner key signs it into proofline.json.",
+ "schema": "proofline/1",
+ "status": "proposed",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks[]",
+ "applies_after": [
+  "XC-90"
+ ],
+ "tasks": [
+  {
+   "id": "XC-128",
+   "title": "P1 keeps the evidence of a non-402 answer",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [],
+   "requirements": [
+    "P1"
+   ],
+   "description": "When an unpaid GET does not answer 402, P1's detail today holds only the status ({\"http\": <status>}). An operator reading the result cannot tell a broken paywall from a route that no longer charges without sending another request. P1's detail on a non-402 answer also records the content type, whether a PAYMENT-REQUIRED header was present, whether the body is an x402 object (x402Version with accepts, or an error member), and the first 512 bytes of the body as text. The same fields in the TypeScript (ts/src/resource.ts) and Python (src/x402conf/harness.py) checks, so both CLIs report one shape. Nothing extra is sent: the fields come from the answer the check already has.",
+   "scope": {
+    "allow": [
+     "ts/src/resource.ts",
+     "ts/test/resource.test.ts",
+     "src/x402conf/harness.py",
+     "tests/test_offline.py",
+     "docs/SPEC.md",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-128-AC01",
+     "mandatory": true,
+     "statement": "Against a loopback route that answers 409 application/json with a body and no PAYMENT-REQUIRED, the TypeScript P1 detail holds http 409, content_type, payment_required_header false, x402_body false and body_excerpt with the body's first 512 bytes",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^P1 evidence' dist/test/resource.test.js"
+     }
+    },
+    {
+     "id": "XC-128-AC02",
+     "mandatory": true,
+     "statement": "The Python P1 records the same five fields for the same answer",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_offline.P1Evidence"
+     }
+    },
+    {
+     "id": "XC-128-AC03",
+     "mandatory": true,
+     "statement": "On a 402 answer P1's detail is unchanged ({\"http\": 402}), and no check sends an extra request to collect the fields",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^P1 evidence unchanged on 402' dist/test/resource.test.js"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-129",
+   "title": "P1: a route that answers 3xx or 4xx with no x402 data is not a paid route at this time",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-128"
+   ],
+   "requirements": [
+    "P1"
+   ],
+   "description": "A URL that answers a 3xx or a 4xx other than 402, carries no PAYMENT-REQUIRED header and has no x402 object in its body is graded P1 not_applicable with the warning 'not a paid route at this time' (for example a route that has stopped charging, a moved route or a 404), and the run's summary counts it as not applicable, not as a failure. Everything else stays a P1 error: a 2xx (the content may be served without payment), a 5xx, and any answer that carries x402 data with a status other than 402. The other P and R checks stay skipped after it, as now. Both CLIs.",
+   "scope": {
+    "allow": [
+     "ts/src/resource.ts",
+     "ts/src/report.ts",
+     "ts/test/resource.test.ts",
+     "src/x402conf/harness.py",
+     "tests/test_offline.py",
+     "docs/SPEC.md",
+     "docs/FIXES.md",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-129-AC01",
+     "mandatory": true,
+     "statement": "A loopback route answering 409 with a JSON error body and no x402 data, and one answering 404, are graded P1 not_applicable with the warning, and summary.failed is 0, in the TypeScript and Python CLIs",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^P1 not a paid route' dist/test/resource.test.js && cd .. && PYTHONPATH=src python3 -m unittest tests.test_offline.P1NotAPaidRoute"
+     }
+    },
+    {
+     "id": "XC-129-AC02",
+     "mandatory": true,
+     "statement": "Faulty builds stay P1 errors: a route that answers 200 with the content and no x402 data, one that answers 500, one that answers 409 with a PAYMENT-REQUIRED header, and one that answers 200 with a V1 body with accepts",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^P1 still fails' dist/test/resource.test.js && cd .. && PYTHONPATH=src python3 -m unittest tests.test_offline.P1StillFails"
+     }
+    },
+    {
+     "id": "XC-129-AC03",
+     "mandatory": true,
+     "statement": "docs/SPEC.md and docs/FIXES.md row P1 state the not-applicable rule and the four cases that still fail",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -n 'P1' docs/SPEC.md | grep -q 'not a paid route' && grep -n -i 'not a paid route' docs/FIXES.md | grep -q ."
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-130",
+   "title": "R24's request count in the help text comes from the list it sends",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-90"
+   ],
+   "requirements": [
+    "R24"
+   ],
+   "description": "x402conf-svm live --help (ts/src/cli.ts) says R24 sends 'five values: 7 requests' and x402conf resource --malformed-header (src/x402conf/cli.py) says '(five)'. Since XC-90 the list has twelve values, so live sends 14 requests to a V2 route, and an operator who sets --max-requests from the help text cuts R24 short and quotes the wrong load to the server's operator. Both help texts state the count computed from the list the probe sends (MALFORMED_HEADERS, and the Python list), and the live total including the GET and the HEAD.",
+   "scope": {
+    "allow": [
+     "ts/src/cli.ts",
+     "ts/src/header.ts",
+     "ts/test/cli.test.ts",
+     "src/x402conf/cli.py",
+     "src/x402conf/header.py",
+     "tests/test_offline.py",
+     "README.md",
+     "docs/USING.md",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-130-AC01",
+     "mandatory": true,
+     "statement": "The live help text names R24's value count equal to Object.keys(MALFORMED_HEADERS).length and a request total of that count plus 2, and no help text or README line says 'five values' for R24",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^R24 help count' dist/test/cli.test.js && ! grep -rn 'five values' src/cli.ts ../src/x402conf/cli.py ../README.md"
+     }
+    },
+    {
+     "id": "XC-130-AC02",
+     "mandatory": true,
+     "statement": "The Python --malformed-header help names the length of the list the Python R24 sends",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_offline.R24HelpCount"
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-131",
+   "title": "C5: a client never delivers a payment-required answer as content",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [],
+   "requirements": [
+    "C5"
+   ],
+   "description": "A new client check, security-profile. A client given a 2xx whose body is an x402 payment-required object (a V2 error body, or a V1 body with accepts) or that carries a PAYMENT-REQUIRED header must surface an error to its caller, not return the answer as the resource. HTTP calls a 200 a success, so this is hardening against a misconfigured paywall or proxy, not a spec MUST. Runs through the C family's recording proxy on loopback, like C1, with checkClientRejectsPaymentRequiredContent from x402-conformance-svm. A client that never receives the answer, or a route that cannot serve it, grades nothing.",
+   "scope": {
+    "allow": [
+     "ts/src/client-content.ts",
+     "ts/src/index.ts",
+     "ts/src/catalog.ts",
+     "ts/test/client-content.test.ts",
+     "ts/README.md",
+     "src/x402conf/spec.py",
+     "tools/build_coverage.py",
+     "tools/mutation_matrix.py",
+     "docs/COVERAGE.md",
+     "docs/SPEC.md",
+     "docs/FIXES.md",
+     "docs/TRACEABILITY.md",
+     "docs/check-ids.json",
+     "docs/site/mutation-matrix.json",
+     "docs/site/index.html",
+     "README.md",
+     "CHANGELOG.md",
+     "corpus/cases/**"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-131-AC01",
+     "mandatory": true,
+     "statement": "C5 is in the catalogue (src/x402conf/spec.py and ts/src/catalog.ts) with profile security-profile, and docs/COVERAGE.md, docs/check-ids.json and the mutation matrix are regenerated with it",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '\"C5\"' src/x402conf/spec.py && grep -q 'C5' ts/src/catalog.ts && python3 tools/build_coverage.py --check && PYTHONPATH=src python3 tools/mutation_matrix.py --check"
+     }
+    },
+    {
+     "id": "XC-131-AC02",
+     "mandatory": true,
+     "statement": "A control client that checks the body's shape passes C5 for a 200 with a V2 payment-required error body, a 200 with a V1 body with accepts, and a 200 carrying a PAYMENT-REQUIRED header",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^C5 control' dist/test/client-content.test.js"
+     }
+    },
+    {
+     "id": "XC-131-AC03",
+     "mandatory": true,
+     "statement": "Two faulty clients fail C5: one whose model type defaults every field (it returns an empty object as the resource), and one that returns any 2xx body unchecked",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^C5 (defaults_every_field|returns_any_2xx)' dist/test/client-content.test.js"
+     }
+    },
+    {
+     "id": "XC-131-AC04",
+     "mandatory": true,
+     "statement": "C5 sends nothing off loopback: every request in the test goes to 127.0.0.1",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && node --test --test-name-pattern='^C5 loopback only' dist/test/client-content.test.js"
+     }
+    }
+   ]
+  }
+ ],
+ "candidates": [
+  {
+   "title": "A client that reports a price on a 402 reports the offer's",
+   "note": "A client's payment-required error can report its price and pay link from the body only, so when an offer moves to another network or its amount changes, the caller cannot see either. A check would grade that a client which reports a price reports PAYMENT-REQUIRED accepts[].amount and network. Not proposed as a task yet: few clients report a price at all, so its reach needs measuring first."
+  }
+ ]
+}

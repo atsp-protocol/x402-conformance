@@ -43,6 +43,15 @@ export const MALFORMED_HEADERS: Record<string, string> = {
 
 export type PaymentHeaderName = "PAYMENT-SIGNATURE" | "X-PAYMENT";
 
+/** The requests `x402conf-svm live` sends to a route that answers 402: the GET for P1-P7, the HEAD for R16a (when it
+ * runs), then R24: its own unpaid GET, one GET per malformed value in each header the route advertises, and the unpaid
+ * control after the batch. The help text and the docs take their numbers from here, so they follow the list. */
+export function liveRequestCount(opts: { head: boolean; v1: boolean; v2: boolean },
+    values: number = Object.keys(MALFORMED_HEADERS).length): number {
+  const headers = (opts.v1 ? 1 : 0) + (opts.v2 ? 1 : 0) || 1;
+  return 1 + (opts.head ? 1 : 0) + 1 + values * headers + 1;
+}
+
 const res = (pass: boolean, detail: unknown): Result => ({ check: CHECK, pass, status: pass ? "pass" : "fail", detail });
 
 function json(body: string): any {

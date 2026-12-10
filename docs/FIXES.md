@@ -140,8 +140,14 @@ nothing. Record the transaction, nonce and requirements hash in `/settle` only.
 
 ## P1
 **What failed.** An unpaid `GET` of your paid URL wasn't answered with HTTP 402. A 200 means content is served without
-payment; a 404 or 5xx means the probe didn't reach a paid route.
+payment; a 5xx means the route is broken; and a 409, 404 or other answer that still carries a `PAYMENT-REQUIRED` header or
+an x402 body is a paywall that answers with the wrong status.
 **How to fix it.** Put the payment middleware in front of the route and check the URL.
+**Not a paid route at this time.** A 3xx, or a 4xx other than 402, with no `PAYMENT-REQUIRED` header and no x402 object in
+its body (no `x402Version` with `accepts` or `error`) is graded not applicable, with the warning "not a paid route at this
+time": the route has stopped charging, moved, or does not exist. The run's summary does not count it as a failure. The
+detail keeps the status, content type and the first 512 bytes of the body, so you can see which it was. Still P1 errors:
+a 2xx, a 5xx, a non-402 answer with a `PAYMENT-REQUIRED` header, and a non-402 answer whose body is an x402 object.
 
 ## P2
 **What failed.** The 402 carried no `PAYMENT-REQUIRED` header (V2) and no V1 `PaymentRequired` JSON body, or the header

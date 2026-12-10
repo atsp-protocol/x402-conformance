@@ -23,7 +23,7 @@ Release map: [RELEASES.md](RELEASES.md). What the suite covers, check by check: 
 How the project is run: [GOVERNANCE.md](GOVERNANCE.md).
 
 <!-- docs-aligned:counts -->
-The catalogue has 84 checks in 11 families: 41 normative, 28 security profile and 15 resilience ([docs/COVERAGE.md](docs/COVERAGE.md)). The contract, `proofline.json`, has 110 tasks and 777 acceptance criteria; 49 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](docs/VV.md)). 1 more are proposed in unsigned addenda (XC-127).
+The catalogue has 84 checks in 11 families: 41 normative, 28 security profile and 15 resilience ([docs/COVERAGE.md](docs/COVERAGE.md)). The contract, `proofline.json`, has 114 tasks and 789 acceptance criteria; 49 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](docs/VV.md)). 7 more are proposed in unsigned addenda (XC-127, XC-132 to XC-137).
 <!-- /docs-aligned:counts -->
 
 ## 60-second quickstart
@@ -104,7 +104,7 @@ report everywhere. Failures you choose to share build the public
 Live targets are paced: at least 5 s between requests to a non-loopback host (`--min-interval`), an optional cap on the
 whole run (`--max-requests`), and one line per request on stderr. `x402conf-svm live --url <paid-url>` adds R16a and
 R24 to P1-P7 against a server you may test, unpaid, in 16 requests (28 when the route advertises both V1 and V2);
-`x402conf resource --malformed-header --unpaid-head` does the same in Python with R24's original five values, in 7. HEAD is not a GET, so off loopback R16a runs only with `--operator-permission <ref>` (the
+`x402conf resource --malformed-header --unpaid-head` does the same in Python, in 14 (one GET per value, with no control after them). HEAD is not a GET, so off loopback R16a runs only with `--operator-permission <ref>` (the
 operator's written permission) and is skipped without it. `x402conf-svm mcp --url <mcp-endpoint> --tool <name>`
 calls a paid MCP tool once, unpaid, and grades X1 and P3-P5 and P7 on the offer in its result (`--no-initialize` for a
 server that needs no session: one request).
