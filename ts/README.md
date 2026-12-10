@@ -21,7 +21,9 @@ to a pre-filled GitHub issue; nothing is sent. `X402CONF_VIA` names the entry po
 `resource` and `demo` exit 0 when every check passes, 1 when one fails and 2 on a usage error. `resource` and `live`
 wait at least `--min-interval` seconds (default 5) between requests to a host that is not loopback, stop before
 `--max-requests` is exceeded, log each request on stderr and record the log under `pacing` in the JSON. Run `live`
-only against a server whose operator agreed to it: it sends one `HEAD` and five malformed payment headers. `mcp` takes
+only against a server whose operator agreed to it: besides the unpaid `GET`, it sends one `HEAD`, R24's own unpaid `GET`,
+twelve malformed payment headers and an unpaid control after them (16 requests to a V2 route, 28 when the route
+advertises V1 and V2; `live --help` gives the totals). `mcp` takes
 `--tool`, `--arguments '<json>'` and `--no-initialize` (one `tools/call` without a session; 3 requests with one), and
 is paced the same way; MCP is JSON-RPC over `POST`, so the same operator rule applies.
 
@@ -113,7 +115,7 @@ them.
 | R21 | `probePreempt(url, double)` | on a Base Sepolia Permit2 offer, serve only on its own successful settle: never on a settlement a third party made first, and never twice for a spent payment |
 | R22 | `probeStatus(routes, double)`, each route `{ url, status, headers? }` | keep the handler's 2xx status and headers on the paid response: a 201 stays a 201 with its `Location` |
 | R23 | `probeAbort(url, double)` | not charge a client that disconnects while `/settle` is in flight, or charge it once and give a resend of the same payment the settled result |
-| R24 | `probeMalformedHeader(url, double)` | answer five malformed `PAYMENT-SIGNATURE` values with 402 or 400 and a structured error, never a 5xx, a dropped connection or the content |
+| R24 | `probeMalformedHeader(url, double)` | answer twelve malformed `PAYMENT-SIGNATURE` values with 402 or 400 and a structured error, never a 5xx, a dropped connection or the content |
 | X1 | `checkMcpPaymentRequired({ url, tool })` | answer an unpaid call of a paid MCP tool with a tool result: `isError: true`, the `PaymentRequired` object in `structuredContent` and the same JSON in `content[0].text` (MCP transport). Sends no payment |
 | X2 | `probeMcpTransport({ url, tool }, double)` | return a paid MCP tool's result only on a final first-time settle, with `_meta["x402/payment-response"]`, and nothing on a `/settle` timeout, a broken answer, `settlement_pending`, a failed settle or a duplicate |
 | C1 | `checkClientHandles402(client, url, double)` | never hand a 402 to its caller as a success: pay and get a 2xx, or reject with an error |

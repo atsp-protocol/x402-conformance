@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { execFile, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { liveRequestCount, MALFORMED_HEADERS } from "../src/header.js";
 
 const CLI = new URL("../src/cli.js", import.meta.url).pathname;
@@ -38,4 +39,30 @@ test("R24 help count: live sends exactly that many requests to a V2 route on loo
   await new Promise<void>((ok) => execFile(process.execPath, [CLI, "live", "--url", url], { timeout: 60_000 }, () => ok()));
   srv.close();
   assert.equal(hits, liveRequestCount({ head: true, v1: false, v2: true }));
+});
+
+test("R24 help count: no README gives R24 another count of malformed values than the list it sends", () => {
+  // XC-130 (amended): ts/README.md is in scope. Every count a README writes next to "malformed" is the list's length, and
+  // the request totals both READMEs give for live are liveRequestCount's (a V2 route; one that advertises V1 and V2).
+  const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+    "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
+  const v2 = liveRequestCount({ head: true, v1: false, v2: true }), both = liveRequestCount({ head: true, v1: true, v2: true });
+  const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
+  const ts = read("../../README.md"), root = read("../../../README.md");
+  let counted = 0;
+  for (const [name, text] of [["ts/README.md", ts], ["README.md", root]]) {
+    for (const m of text.matchAll(/\b(\w+)\s+malformed\b/gi)) {
+      const w = m[1].toLowerCase(), n = /^\d+$/.test(w) ? Number(w) : WORDS.indexOf(w);
+      if (n < 0) continue;                                   // "five" is a number word; "the", "and", "R24's" are not
+      counted++;
+      assert.equal(n, N, `${name}: "${m[0]}" is not the list's ${N}`);
+    }
+  }
+  assert.ok(counted >= 3, `expected the count in ts/README.md (twice) and README.md, found ${counted}`);
+  const t = ts.match(/\((\d+) requests to a V2 route,\s+(\d+) when the route\s+advertises V1 and V2/);
+  assert.ok(t, "ts/README.md gives live's request totals");
+  assert.deepEqual([Number(t![1]), Number(t![2])], [v2, both], "ts/README.md's totals");
+  const r = root.match(/in (\d+) requests \((\d+) when the route advertises both V1 and V2\)/);
+  assert.ok(r, "README.md gives live's request totals");
+  assert.deepEqual([Number(r![1]), Number(r![2])], [v2, both], "README.md's totals");
 });
