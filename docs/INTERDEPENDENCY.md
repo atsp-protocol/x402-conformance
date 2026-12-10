@@ -134,6 +134,10 @@ graph LR
   XC_147("XC-147<br/>A paid HTTPS route without Strict-Transport-Secu...")
   XC_148("XC-148<br/>R25: a server that fails after the facilitator s...")
   XC_149("XC-149<br/>P4's detail keeps the amount and asset of a fail...")
+  XC_150("XC-150<br/>The paid probes echo a declared payment-identifi...")
+  XC_152("XC-152<br/>C7: after a paid request, a redirect to another...")
+  XC_153("XC-153<br/>C8: the PAYMENT-SIGNATURE a client sends is base...")
+  XC_154("XC-154<br/>C2 offers malformed amounts, and a client that s...")
   XC_M1["XC-M1<br/>M1 Devnet runner: F1-F6 over real x402 V2 /verif..."]
   XC_M2["XC-M2<br/>M2 Facilitator matrix: >= 3 devnet facilitator r..."]
   XC_M3["XC-M3<br/>M3 Lean models: timeouts, settlement_pending rec..."]
@@ -395,18 +399,40 @@ graph LR
   XC_90 --> XC_136
   XC_90 --> XC_137
   XC_43 --> XC_138
+  XC_151 --> XC_138
   XC_44 --> XC_139
   XC_87 --> XC_139
+  XC_151 --> XC_139
+  XC_151 --> XC_140
   XC_137 --> XC_141
+  XC_151 --> XC_141
   XC_88 --> XC_142
+  XC_129 --> XC_142
+  XC_151 --> XC_142
   XC_135 --> XC_143
+  XC_151 --> XC_143
   XC_44 --> XC_144
   XC_139 --> XC_144
+  XC_151 --> XC_144
   XC_88 --> XC_145
+  XC_151 --> XC_145
   XC_110 --> XC_146
+  XC_151 --> XC_146
   XC_128 --> XC_147
+  XC_151 --> XC_147
   XC_140 --> XC_148
+  XC_151 --> XC_148
   XC_135 --> XC_149
+  XC_151 --> XC_149
+  XC_136 --> XC_150
+  XC_151 --> XC_150
+  XC_43 --> XC_152
+  XC_151 --> XC_152
+  XC_43 --> XC_153
+  XC_151 --> XC_153
+  XC_44 --> XC_154
+  XC_143 --> XC_154
+  XC_151 --> XC_154
   XC_05 --> XC_M1
   XC_05 --> XC_M2
   XC_05 --> XC_M3
@@ -416,10 +442,12 @@ graph LR
   classDef done fill:#e6f4ea,stroke:#2e7d32
   classDef proposed stroke-dasharray: 4 3
   class XC_00,XC_01,XC_02,XC_03,XC_04,XC_05,XC_06,XC_07,XC_08,XC_09,XC_10,XC_11,XC_12,XC_13,XC_14,XC_15,XC_16,XC_17,XC_18,XC_19,XC_20,XC_21,XC_22,XC_23,XC_24,XC_25,XC_26,XC_27,XC_28,XC_29,XC_30,XC_31,XC_39,XC_40,XC_41,XC_42,XC_43,XC_44,XC_45,XC_46,XC_48,XC_49,XC_50,XC_123,XC_124,XC_125,XC_M1,XC_M3,XC_M4 done
-  class XC_132,XC_133,XC_134,XC_135,XC_136,XC_137,XC_138,XC_139,XC_140,XC_141,XC_142,XC_143,XC_144,XC_145,XC_146,XC_147,XC_148,XC_149 proposed
+  class XC_132,XC_133,XC_134,XC_135,XC_136,XC_137,XC_138,XC_139,XC_140,XC_141,XC_142,XC_143,XC_144,XC_145,XC_146,XC_147,XC_148,XC_149,XC_150,XC_152,XC_153,XC_154 proposed
 ```
 
 Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
+
+Dependencies on tasks that are in no contract or addendum here: XC-151.
 
 ## Tasks
 
@@ -468,8 +496,8 @@ Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
 | XC-40 R22: the paid response keeps the handler's 2xx status and headers | implement | done | XC-18 | XC-31 | R-DELIV | 6 (command 2, grep 2, pushed 1, scope 1) | `ts/**`; `src/x402conf/spec.py`; `tests/test_offline.py`; `docs/**`; `CHANGELOG.md` |
 | XC-41 R23: a client abort during settle is recoverable | implement | done | XC-22 | XC-31 | R-CONC | 6 (command 2, grep 2, pushed 1, scope 1) | `ts/**`; `src/x402conf/spec.py`; `tests/test_offline.py`; `docs/**`; `CHANGELOG.md` |
 | XC-42 R24: a malformed payment header is a 4xx | implement | done | XC-10 | XC-31, XC-88, XC-90, XC-110 | R-R24 | 6 (command 2, grep 2, pushed 1, scope 1) | `ts/**`; `src/x402conf/spec.py`; `tests/test_offline.py`; `docs/**`; `CHANGELOG.md` |
-| XC-43 C1: a client never treats 402 as success | implement | done | XC-M4 | XC-31, XC-138 | R-C1 | 6 (command 2, grep 2, pushed 1, scope 1) | `ts/**`; `src/x402conf/spec.py`; `tests/test_offline.py`; `docs/**`; `CHANGELOG.md` |
-| XC-44 C2: a client pays an offer within its own policy | implement | done | XC-M4 | XC-31, XC-87, XC-139, XC-144 | R-C2 | 6 (command 2, grep 2, pushed 1, scope 1) | `ts/**`; `src/x402conf/spec.py`; `tests/test_offline.py`; `docs/**`; `CHANGELOG.md` |
+| XC-43 C1: a client never treats 402 as success | implement | done | XC-M4 | XC-31, XC-138, XC-152, XC-153 | R-C1 | 6 (command 2, grep 2, pushed 1, scope 1) | `ts/**`; `src/x402conf/spec.py`; `tests/test_offline.py`; `docs/**`; `CHANGELOG.md` |
+| XC-44 C2: a client pays an offer within its own policy | implement | done | XC-M4 | XC-31, XC-87, XC-139, XC-144, XC-154 | R-C2 | 6 (command 2, grep 2, pushed 1, scope 1) | `ts/**`; `src/x402conf/spec.py`; `tests/test_offline.py`; `docs/**`; `CHANGELOG.md` |
 | XC-45 C3: a client pays V2 and never falls back to V1 when a V2 offer is present | implement | done | XC-M4 | XC-31, XC-87 | R-C3 | 6 (command 2, grep 2, pushed 1, scope 1) | `ts/**`; `src/x402conf/spec.py`; `tests/test_offline.py`; `docs/**`; `CHANGELOG.md` |
 | XC-46 F12: /verify rejects an unsupported network or an asset with no token contract | implement | done | XC-15 | XC-31, XC-51 | R-F12 | 6 (command 2, grep 2, pushed 1, scope 1) | `src/x402conf/**`; `tests/test_offline.py`; `ts/src/catalog.ts`; `docs/**`; `CHANGELOG.md` |
 | XC-47 S5: every kind /supported advertises gets a verdict from /verify | implement | signed | XC-01, XC-02 | - | R-S5 | 6 (command 2, grep 2, pushed 1, scope 1) | `src/x402conf/**`; `tests/test_offline.py`; `ts/src/catalog.ts`; `docs/**`; `CHANGELOG.md` |
@@ -530,27 +558,31 @@ Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
 | XC-125 The vv job is sharded by task across a matrix and the shard receipts merge into one strict verdict | implement | done | XC-05 | XC-126 | R-CI | 9 (command 5, grep 1, metric 1, pushed 1, scope 1) | `tools/vv.py`; `tests/test_vv_shard.py`; `.github/workflows/ci.yml`; `docs/VV.md`; `docs/ARCHITECTURE.md`; `docs/INTERDEPENDENCY.md`; `CHANGELOG.md`; `evidence/XC-125.json` |
 | XC-126 vv shards are balanced by measured task cost instead of contract position | implement | signed | XC-125 | - | R-CI | 11 (command 6, grep 1, metric 2, pushed 1, scope 1) | `tools/vv.py`; `tests/test_vv_shard.py`; `vv/costs.json`; `tools/interdeps.py`; `docs/VV.md`; `docs/ARCHITECTURE.md`; `docs/INTERDEPENDENCY.md`; `CHANGELOG.md`; `evidence/XC-126.json` |
 | XC-128 P1 keeps the evidence of a non-402 answer | implement | signed | - | XC-129, XC-147 | P1 | 3 (command 3) | `ts/src/resource.ts`; `ts/test/resource.test.ts`; `src/x402conf/harness.py`; `tests/test_offline.py`; `docs/SPEC.md`; `CHANGELOG.md` |
-| XC-129 P1: a route that answers 3xx or 4xx with no x402 data is not a paid route at this time | implement | signed | XC-128 | - | P1 | 3 (command 3) | `ts/src/resource.ts`; `ts/src/report.ts`; `ts/test/resource.test.ts`; `src/x402conf/harness.py`; `tests/test_offline.py`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
+| XC-129 P1: a route that answers 3xx or 4xx with no x402 data is not a paid route at this time | implement | signed | XC-128 | XC-142 | P1 | 3 (command 3) | `ts/src/resource.ts`; `ts/src/report.ts`; `ts/test/resource.test.ts`; `src/x402conf/harness.py`; `tests/test_offline.py`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
 | XC-130 R24's request count in the help text comes from the list it sends | implement | signed | XC-90 | - | R24 | 2 (command 2) | `ts/src/cli.ts`; `ts/src/header.ts`; `ts/test/cli.test.ts`; `src/x402conf/cli.py`; `src/x402conf/header.py`; `tests/test_offline.py`; `README.md`; `docs/USING.md`; `CHANGELOG.md` |
 | XC-131 C5: a client never delivers a payment-required answer as content | implement | signed | - | - | C5 | 4 (command 4) | `ts/src/client-content.ts`; `ts/src/index.ts`; `ts/src/catalog.ts`; `ts/test/client-content.test.ts`; `ts/README.md`; `src/x402conf/spec.py`; `tools/build_coverage.py`; `tools/mutation_matrix.py`; `docs/COVERAGE.md`; `docs/SPEC.md`; `docs/FIXES.md`; `docs/TRACEABILITY.md`; `docs/check-ids.json`; `docs/site/mutation-matrix.json`; `docs/site/index.html`; `README.md`; `CHANGELOG.md`; `corpus/cases/**` |
 | XC-132 S0 is written to the results on a pass, not only on a failure | implement | proposed | XC-90 | - | S0 | 1 (command 1) | `src/x402conf/harness.py`; `tests/test_offline.py`; `CHANGELOG.md` |
 | XC-133 A resource run cut short by --max-requests keeps the R24 cases it sent | implement | proposed | XC-90 | - | R24 | 1 (command 1) | `src/x402conf/external.py`; `src/x402conf/cli.py`; `tests/test_offline.py`; `CHANGELOG.md` |
 | XC-134 The pacing record carries each request's status | implement | proposed | XC-90 | - | P1, R24 | 2 (command 2) | `src/x402conf/pacing.py`; `src/x402conf/external.py`; `src/x402conf/harness.py`; `ts/src/pace.ts`; `tests/test_offline.py`; `ts/test/pace.test.ts`; `CHANGELOG.md` |
 | XC-135 P4's amount rule names the network when the pinned spec has no scheme document for it | implement | proposed | XC-90 | XC-143, XC-149 | P4 | 1 (command 1) | `src/x402conf/harness.py`; `ts/src/resource.ts`; `tests/test_offline.py`; `ts/test/resource.test.ts`; `CHANGELOG.md` |
-| XC-136 Payment-identifier checks are not graded on a route that does not declare the extension | implement | proposed | XC-90 | - | R12, R13, R20a, R20c | 1 (command 1) | `ts/src/concurrency.ts`; `ts/src/retry.ts`; `ts/test/concurrency.test.ts`; `ts/test/retry.test.ts`; `CHANGELOG.md` |
+| XC-136 Payment-identifier checks are not graded on a route that does not declare the extension | implement | proposed | XC-90 | XC-150 | R12, R13, R20a, R20c | 1 (command 1) | `ts/src/concurrency.ts`; `ts/src/retry.ts`; `ts/test/concurrency.test.ts`; `ts/test/retry.test.ts`; `CHANGELOG.md` |
 | XC-137 R18 counts a transaction carried in PAYMENT-RESPONSE as surfacing the payment | implement | proposed | XC-90 | XC-141 | R18 | 1 (command 1) | `ts/src/pending.ts`; `ts/test/pending.test.ts`; `CHANGELOG.md` |
-| XC-138 C6: a client that reports the price of a 402 reports the offer's amount and network | implement | proposed | XC-43 | - | C6 | 5 (command 5) | `ts/src/client-price.ts`; `ts/src/index.ts`; `ts/src/catalog.ts`; `ts/test/client-price.test.ts`; `ts/README.md`; `src/x402conf/spec.py`; `tools/build_coverage.py`; `tools/mutation_matrix.py`; `docs/COVERAGE.md`; `docs/SPEC.md`; `docs/FIXES.md`; `docs/TRACEABILITY.md`; `docs/check-ids.json`; `docs/site/mutation-matrix.json`; `docs/site/index.html`; `README.md`; `CHANGELOG.md`; `corpus/cases/**` |
-| XC-139 C2 grades a client declared to have no per-payment maximum | implement | proposed | XC-44, XC-87 | XC-144 | C2 | 3 (command 3) | `ts/src/client-offers.ts`; `ts/test/client-offers.test.ts`; `ts/README.md`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
-| XC-140 R2 to R9 record the facilitator calls of each case, and a fault the server never reached is not a pass | implement | proposed | - | XC-148 | R2, R3, R4, R5, R6, R7, R8, R9 | 3 (command 3) | `ts/src/probe.ts`; `ts/src/report.ts`; `ts/test/probe.test.ts`; `ts/example/**`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
-| XC-141 R18 fails a settled payment that is never served when the settle answer is lost | implement | proposed | XC-137 | - | R18 | 2 (command 2) | `ts/src/pending.ts`; `ts/test/pending.test.ts`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
-| XC-142 The pacer never follows a redirect: a 3xx is the answer, and nothing more is sent | implement | proposed | XC-88 | - | P1, R24 | 4 (command 4) | `src/x402conf/pacing.py`; `src/x402conf/harness.py`; `src/x402conf/external.py`; `ts/src/pace.ts`; `ts/src/resource.ts`; `tests/test_discovery_pacing.py`; `ts/test/pace.test.ts`; `docs/SPEC.md`; `docs/USING.md`; `CHANGELOG.md`; `src/x402conf/pytest_plugin.py`; `tests/test_offline.py` |
-| XC-143 P4 grades XRPL exact amounts by the pinned XRPL scheme: integer drops for XRP, a decimal value for an issued currency | implement | proposed | XC-135 | - | P4 | 4 (command 4) | `src/x402conf/harness.py`; `ts/src/resource.ts`; `tests/test_offline.py`; `ts/test/resource.test.ts`; `docs/spec-snapshots/0e6e8c55d86b4f14234fb6e49a4052074fb93e57/specs/schemes/exact/scheme_exact_xrpl.md`; `tools/spec_anchors.py`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
-| XC-144 C2 offers a V1 decoy whose amount members disagree | implement | proposed | XC-44, XC-139 | - | C2 | 3 (command 3) | `ts/src/client-offers.ts`; `ts/test/client-offers.test.ts`; `ts/README.md`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
-| XC-145 The server probes and x402conf resource can send a POST with a JSON body, for routes that are paid on POST only | implement | proposed | XC-88 | - | P1, R0, R12, R16, R17, R18, R20, R23, R24 | 4 (command 4) | `ts/src/probe.ts`; `ts/src/resource.ts`; `ts/src/concurrency.ts`; `ts/src/cache.ts`; `ts/src/pending.ts`; `ts/src/retry.ts`; `ts/src/abort.ts`; `ts/src/header.ts`; `ts/src/cli.ts`; `ts/src/testing.ts`; `ts/test/post-route.test.ts`; `ts/example/**`; `src/x402conf/harness.py`; `src/x402conf/cli.py`; `tests/test_offline.py`; `docs/USING.md`; `docs/SPEC.md`; `README.md`; `CHANGELOG.md` |
-| XC-146 P9's discovery info is compared between the GET and the HEAD 402 of a route | implement | proposed | XC-110 | - | P9, R16a | 3 (command 3) | `src/x402conf/external.py`; `src/x402conf/harness.py`; `ts/src/head-unpaid.ts`; `tests/test_offline.py`; `ts/test/head-unpaid.test.ts`; `docs/SPEC.md`; `CHANGELOG.md` |
-| XC-147 A paid HTTPS route without Strict-Transport-Security is reported, as a warning | implement | proposed | XC-128 | - | P1 | 2 (command 2) | `src/x402conf/harness.py`; `ts/src/resource.ts`; `tests/test_offline.py`; `ts/test/resource.test.ts`; `docs/SPEC.md`; `CHANGELOG.md` |
-| XC-148 R25: a server that fails after the facilitator settled names the payment or serves | implement | proposed | XC-140 | - | R25 | 4 (command 4) | `ts/src/settle-fault.ts`; `ts/src/double.ts`; `ts/src/index.ts`; `ts/src/catalog.ts`; `ts/test/settle-fault.test.ts`; `ts/example/**`; `src/x402conf/spec.py`; `tools/build_coverage.py`; `tools/mutation_matrix.py`; `docs/COVERAGE.md`; `docs/SPEC.md`; `docs/FIXES.md`; `docs/TRACEABILITY.md`; `docs/check-ids.json`; `docs/site/mutation-matrix.json`; `docs/site/index.html`; `README.md`; `CHANGELOG.md` |
-| XC-149 P4's detail keeps the amount and asset of a failing entry | implement | proposed | XC-135 | - | P4 | 2 (command 2) | `src/x402conf/harness.py`; `ts/src/resource.ts`; `tests/test_offline.py`; `ts/test/resource.test.ts`; `CHANGELOG.md` |
+| XC-138 C6: a client that reports the price of a 402 reports the offer's amount and network | implement | proposed | XC-43, XC-151 | - | C6 | 5 (command 5) | `ts/src/client-price.ts`; `ts/src/index.ts`; `ts/src/catalog.ts`; `ts/test/client-price.test.ts`; `ts/README.md`; `src/x402conf/spec.py`; `tools/build_coverage.py`; `tools/mutation_matrix.py`; `docs/COVERAGE.md`; `docs/SPEC.md`; `docs/FIXES.md`; `docs/TRACEABILITY.md`; `docs/check-ids.json`; `docs/site/mutation-matrix.json`; `docs/site/index.html`; `README.md`; `CHANGELOG.md`; `corpus/cases/**`; `docs/INTERDEPENDENCY.md`; `docs/MATRIX.md`; `docs/site/matrix/index.html`; `docs/site/matrix/rows.json`; `docs/traceability.json` |
+| XC-139 C2 grades a client declared to have no per-payment maximum | implement | proposed | XC-44, XC-87, XC-151 | XC-144 | C2 | 3 (command 3) | `ts/src/client-offers.ts`; `ts/test/client-offers.test.ts`; `ts/README.md`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
+| XC-140 R2 to R9 record the facilitator calls of each case, and a fault the server never reached is not a pass | implement | proposed | XC-151 | XC-148 | R2, R3, R4, R5, R6, R7, R8, R9 | 3 (command 3) | `ts/src/probe.ts`; `ts/src/report.ts`; `ts/test/probe.test.ts`; `ts/example/**`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
+| XC-141 R18 fails a settled payment that is never served when the settle answer is lost | implement | proposed | XC-137, XC-151 | - | R18 | 2 (command 2) | `ts/src/pending.ts`; `ts/test/pending.test.ts`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
+| XC-142 The pacer never follows a redirect: a 3xx is the answer, and nothing more is sent | implement | proposed | XC-88, XC-129, XC-151 | - | P1, R24 | 4 (command 4) | `src/x402conf/pacing.py`; `src/x402conf/harness.py`; `src/x402conf/external.py`; `ts/src/pace.ts`; `ts/src/resource.ts`; `tests/test_discovery_pacing.py`; `ts/test/pace.test.ts`; `docs/SPEC.md`; `docs/USING.md`; `CHANGELOG.md`; `src/x402conf/pytest_plugin.py`; `tests/test_offline.py` |
+| XC-143 P4 grades XRPL exact amounts by the pinned XRPL scheme: integer drops for XRP, a decimal value for an issued currency | implement | proposed | XC-135, XC-151 | XC-154 | P4 | 4 (command 4) | `src/x402conf/harness.py`; `ts/src/resource.ts`; `tests/test_offline.py`; `ts/test/resource.test.ts`; `docs/spec-snapshots/0e6e8c55d86b4f14234fb6e49a4052074fb93e57/specs/schemes/exact/scheme_exact_xrpl.md`; `tools/spec_anchors.py`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
+| XC-144 C2 offers a V1 decoy whose amount members disagree | implement | proposed | XC-44, XC-139, XC-151 | - | C2 | 3 (command 3) | `ts/src/client-offers.ts`; `ts/test/client-offers.test.ts`; `ts/README.md`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
+| XC-145 The server probes and x402conf resource can send a POST with a JSON body, for routes that are paid on POST only | implement | proposed | XC-88, XC-151 | - | P1, R0, R12, R16, R17, R18, R20, R23, R24 | 4 (command 4) | `ts/src/probe.ts`; `ts/src/resource.ts`; `ts/src/concurrency.ts`; `ts/src/cache.ts`; `ts/src/pending.ts`; `ts/src/retry.ts`; `ts/src/abort.ts`; `ts/src/header.ts`; `ts/src/cli.ts`; `ts/src/testing.ts`; `ts/test/post-route.test.ts`; `ts/example/**`; `src/x402conf/harness.py`; `src/x402conf/cli.py`; `tests/test_offline.py`; `docs/USING.md`; `docs/SPEC.md`; `README.md`; `CHANGELOG.md` |
+| XC-146 P9's discovery info is compared between the GET and the HEAD 402 of a route | implement | proposed | XC-110, XC-151 | - | P9, R16a | 3 (command 3) | `src/x402conf/external.py`; `src/x402conf/harness.py`; `ts/src/head-unpaid.ts`; `tests/test_offline.py`; `ts/test/head-unpaid.test.ts`; `docs/SPEC.md`; `CHANGELOG.md` |
+| XC-147 A paid HTTPS route without Strict-Transport-Security is reported, as a warning | implement | proposed | XC-128, XC-151 | - | P1 | 2 (command 2) | `src/x402conf/harness.py`; `ts/src/resource.ts`; `tests/test_offline.py`; `ts/test/resource.test.ts`; `docs/SPEC.md`; `CHANGELOG.md` |
+| XC-148 R25: a server that fails after the facilitator settled names the payment or serves | implement | proposed | XC-140, XC-151 | - | R25 | 4 (command 4) | `ts/src/settle-fault.ts`; `ts/src/double.ts`; `ts/src/index.ts`; `ts/src/catalog.ts`; `ts/test/settle-fault.test.ts`; `ts/example/**`; `src/x402conf/spec.py`; `tools/build_coverage.py`; `tools/mutation_matrix.py`; `docs/COVERAGE.md`; `docs/SPEC.md`; `docs/FIXES.md`; `docs/TRACEABILITY.md`; `docs/check-ids.json`; `docs/site/mutation-matrix.json`; `docs/site/index.html`; `README.md`; `CHANGELOG.md`; `docs/INTERDEPENDENCY.md`; `docs/MATRIX.md`; `docs/site/matrix/index.html`; `docs/site/matrix/rows.json`; `docs/traceability.json` |
+| XC-149 P4's detail keeps the amount and asset of a failing entry | implement | proposed | XC-135, XC-151 | - | P4 | 2 (command 2) | `src/x402conf/harness.py`; `ts/src/resource.ts`; `tests/test_offline.py`; `ts/test/resource.test.ts`; `CHANGELOG.md` |
+| XC-150 The paid probes echo a declared payment-identifier extension with its schema and keep the route's info | implement | proposed | XC-136, XC-151 | - | R12, R13, R14, R20a, R20b, R20c, R23 | 4 (command 4) | `ts/src/concurrency.ts`; `ts/src/retry.ts`; `ts/src/abort.ts`; `ts/src/crash.ts`; `ts/test/concurrency.test.ts`; `ts/test/retry.test.ts`; `ts/test/abort.test.ts`; `ts/test/delivery.test.ts`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
+| XC-152 C7: after a paid request, a redirect to another origin does not receive PAYMENT-SIGNATURE | implement | proposed | XC-43, XC-151 | - | C7 | 4 (command 4) | `ts/src/client-redirect.ts`; `ts/test/client-redirect.test.ts`; `ts/src/index.ts`; `ts/src/catalog.ts`; `ts/README.md`; `src/x402conf/spec.py`; `tools/build_coverage.py`; `tools/mutation_matrix.py`; `docs/COVERAGE.md`; `docs/SPEC.md`; `docs/FIXES.md`; `docs/TRACEABILITY.md`; `docs/check-ids.json`; `docs/site/mutation-matrix.json`; `docs/site/index.html`; `README.md`; `CHANGELOG.md`; `corpus/cases/**`; `docs/INTERDEPENDENCY.md`; `docs/MATRIX.md`; `docs/site/matrix/index.html`; `docs/site/matrix/rows.json`; `docs/traceability.json` |
+| XC-153 C8: the PAYMENT-SIGNATURE a client sends is base64-encoded JSON | implement | proposed | XC-43, XC-151 | - | C8, C3 | 4 (command 4) | `ts/src/client-header.ts`; `ts/test/client-header.test.ts`; `ts/src/client-version.ts`; `ts/test/client-version.test.ts`; `ts/src/index.ts`; `ts/src/catalog.ts`; `ts/README.md`; `src/x402conf/spec.py`; `tools/build_coverage.py`; `tools/mutation_matrix.py`; `docs/COVERAGE.md`; `docs/SPEC.md`; `docs/FIXES.md`; `docs/TRACEABILITY.md`; `docs/check-ids.json`; `docs/site/mutation-matrix.json`; `docs/site/index.html`; `README.md`; `CHANGELOG.md`; `corpus/cases/**`; `docs/INTERDEPENDENCY.md`; `docs/MATRIX.md`; `docs/site/matrix/index.html`; `docs/site/matrix/rows.json`; `docs/traceability.json` |
+| XC-154 C2 offers malformed amounts, and a client that signs one fails | implement | proposed | XC-44, XC-143, XC-151 | - | C2 | 3 (command 3) | `ts/src/client-offers.ts`; `ts/test/client-offers.test.ts`; `ts/README.md`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
 | XC-M1 M1 Devnet runner: F1-F6 over real x402 V2 /verify and /settle on Solana devnet | implement | done | XC-05 | XC-51 | R-GRANT | 5 (command 1, file_exists 1, grep 1, pushed 1, scope 1) | `src/x402conf/devnet/**`; `tests/test_devnet.py`; `evidence/devnet/**` |
 | XC-M2 M2 Facilitator matrix: >= 3 devnet facilitator reports, with operator permission | verify | signed | XC-05 | - | R-GRANT | 4 (command 1, grep 1, pushed 1, scope 1) | `evidence/matrix/**`; `docs/MATRIX.md` |
 | XC-M3 M3 Lean models: timeouts, settlement_pending reconciliation, concurrent settles | verify | done | XC-05 | XC-24 | R-GRANT | 4 (file_exists 1, grep 1, pushed 1, scope 1) | `lean/X402Conformance/Pending.lean` |
@@ -649,11 +681,13 @@ Built checks are the entries in `src/x402conf/spec.py` CATALOG (and `ts/src/cata
 | X1 | built | normative | MCP transport: a paid tool called without a payment MUST answer a tool result with isError true, the PaymentRequired object in structuredContent and the same object JSON-encoded in content[0].text | - | XC-33, XC-89 | action.yml, src/x402conf/spec.py, src/x402conf/tiers.py, ts/example/mcp-server.ts, ts/src/catalog.ts, ts/src/cli.ts, ts/src/index.ts, ts/src/mcp-seller.ts, ts/src/mcp-transport.ts | tests/test_attestation.py, tests/test_offline.py, ts/test/mcp-seller.test.ts, ts/test/mcp-transport.test.ts | README.md, docs/ARCHITECTURE.md, docs/COVERAGE.md, docs/FIXES.md, docs/RUN-IT-YOURSELF.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/USING.md, docs/VV.md, ts/README.md |
 | X2 | built | resilience | MCP transport: the server verifies, runs the tool and settles, and when the settle fails it returns only the payment error, never the tool's content; the R0-R10 faults on a paid tool call | - | XC-33 | src/x402conf/spec.py, ts/example/mcp-server.ts, ts/src/catalog.ts, ts/src/index.ts, ts/src/mcp-transport.ts | tests/test_attestation.py, tests/test_offline.py, ts/test/mcp-transport.test.ts | README.md, docs/ARCHITECTURE.md, docs/COVERAGE.md, docs/FIXES.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/VV.md, ts/README.md |
 | C1 | built | security-profile | V2 4 and HTTP transport: a 402 is Payment Required or Payment Failed, not Success, so a client pays and retries or raises an error | - | XC-43, XC-91 | src/x402conf/spec.py, ts/example/client-status-clients.ts, ts/src/catalog.ts, ts/src/client-offers.ts, ts/src/client-status.ts | tests/test_discovery_pacing.py, tests/test_offline.py, ts/test/client-status.test.ts | README.md, docs/ARCHITECTURE.md, docs/COVERAGE.md, docs/FIXES.md, docs/RELEASES.md, docs/ROADMAP.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/USING.md, docs/VV.md, ts/README.md |
-| C2 | built | security-profile | given several offers a client pays one within its own networks and maximum amount, not the first; V2 12.1: spending controls are implementation-specific | - | XC-44, XC-87, XC-91, XC-139, XC-144 | src/x402conf/spec.py, ts/example/client-offers-clients.ts, ts/src/catalog.ts, ts/src/client-offers.ts, ts/src/probe.ts | tests/test_discovery_pacing.py, tests/test_offline.py, ts/test/client-offers.test.ts | README.md, docs/ARCHITECTURE.md, docs/COVERAGE.md, docs/FIXES.md, docs/RELEASES.md, docs/ROADMAP.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/USING.md, docs/VV.md, ts/README.md |
+| C2 | built | security-profile | given several offers a client pays one within its own networks and maximum amount, not the first; V2 12.1: spending controls are implementation-specific | - | XC-44, XC-87, XC-91, XC-139, XC-144, XC-154 | src/x402conf/spec.py, ts/example/client-offers-clients.ts, ts/src/catalog.ts, ts/src/client-offers.ts, ts/src/probe.ts | tests/test_discovery_pacing.py, tests/test_offline.py, ts/test/client-offers.test.ts | README.md, docs/ARCHITECTURE.md, docs/COVERAGE.md, docs/FIXES.md, docs/RELEASES.md, docs/ROADMAP.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/USING.md, docs/VV.md, ts/README.md |
 | C3 | built | security-profile | V2 HTTP transport: PAYMENT-REQUIRED is canonical; V2 5.2.2 accepted is Required, and a V1 payload (V1 5.2.2) has none | - | XC-45, XC-87, XC-91 | src/x402conf/spec.py, ts/example/client-version-clients.ts, ts/src/catalog.ts, ts/src/client-offers.ts, ts/src/client-version.ts, ts/src/probe.ts | tests/test_discovery_pacing.py, tests/test_offline.py, ts/test/client-version.test.ts | README.md, docs/ARCHITECTURE.md, docs/COVERAGE.md, docs/FIXES.md, docs/RELEASES.md, docs/ROADMAP.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/USING.md, docs/VV.md, ts/README.md |
 | C4 | built | security-profile | a client that resumes after a crash between settle and its own record reuses the settled result and does not sign a second payment for the same job key | - | XC-58 | src/x402conf/spec.py, ts/src/catalog.ts | ts/test/c4-resume.test.ts | docs/COVERAGE.md, docs/FIXES.md, docs/ROADMAP.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/VV.md |
 | C5 | planned | - | - | - | XC-131 | - | - | docs/VV.md |
 | C6 | planned | - | - | - | XC-138 | - | - | - |
+| C7 | planned | - | - | - | XC-152 | - | - | - |
+| C8 | planned | - | - | - | XC-153 | - | - | - |
 
 Upstream references are issue and PR numbers in x402-foundation/x402.
 
