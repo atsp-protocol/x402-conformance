@@ -41,7 +41,12 @@
      "docs/site/index.html",
      "README.md",
      "CHANGELOG.md",
-     "corpus/cases/**"
+     "corpus/cases/**",
+     "docs/INTERDEPENDENCY.md",
+     "docs/MATRIX.md",
+     "docs/site/matrix/index.html",
+     "docs/site/matrix/rows.json",
+     "docs/traceability.json"
     ]
    },
    "criteria": [
@@ -251,13 +256,14 @@
    "phase": "implement",
    "owner": "mgillr",
    "depends_on": [
-    "XC-88"
+    "XC-88",
+    "XC-129"
    ],
    "requirements": [
     "P1",
     "R24"
    ],
-   "description": "Pacer.wrap (src/x402conf/pacing.py) and createPacedFetch (ts/src/pace.ts) count, space and log the call they are given, but urllib's default opener and fetch follow a 3xx inside that call. The follow-up request is not counted against --max-requests, not spaced by --min-interval, not in the pacing record, and can go to another origin. A route that answers every request with a redirect to another origin therefore doubles the requests sent under a cap, and the pacing record shows only the first. Both pacers send every request without following redirects (urllib: a redirect handler that does not follow; fetch: redirect 'manual'). The 3xx is returned to the check as its answer, its Location is kept in the pacing entry, and nothing is sent to it. P1 then grades the 3xx as it grades any other non-402 answer. The same holds for live (S0 to S4, GET /supported), which uses the same Pacer.wrap, and for the paths that call fetch_402 or check_payment_required with no opener (the pytest plugin): they use a non-following opener too, so no path of the suite follows a 3xx.",
+   "description": "Pacer.wrap (src/x402conf/pacing.py) and createPacedFetch (ts/src/pace.ts) count, space and log the call they are given, but urllib's default opener and fetch follow a 3xx inside that call. The follow-up request is not counted against --max-requests, not spaced by --min-interval, not in the pacing record, and can go to another origin. A route that answers every request with a redirect to another origin therefore doubles the requests sent under a cap, and the pacing record shows only the first. Both pacers send every request without following redirects (urllib: a redirect handler that does not follow; fetch: redirect 'manual'). The 3xx is returned to the check as its answer, its Location is kept in the pacing entry, and nothing is sent to it. P1 grades the 3xx by XC-129's rule: not applicable with the warning when it carries no x402 data, an error when it does. The same holds for live (S0 to S4, GET /supported), which uses the same Pacer.wrap, and for the paths that call fetch_402 or check_payment_required with no opener (the pytest plugin): they use a non-following opener too, so no path of the suite follows a 3xx.",
    "scope": {
     "allow": [
      "src/x402conf/pacing.py",
@@ -278,7 +284,7 @@
     {
      "id": "XC-142-AC01",
      "mandatory": true,
-     "statement": "x402conf resource --unpaid-head --operator-permission REF --max-requests 4 against two loopback routes that answer 302 to a second loopback server sends one GET to each route and nothing to the second server; P1's detail is http 302, and each pacing entry carries the Location",
+     "statement": "x402conf resource --unpaid-head --operator-permission REF --max-requests 4 against two loopback routes that answer 302 to a second loopback server sends one GET to each route and nothing to the second server; P1 is not_applicable with the warning and its detail is http 302, and each pacing entry carries the Location",
      "verifier": {
       "type": "command",
       "cmd": "PYTHONPATH=src python3 -m unittest tests.test_discovery_pacing.PacerNoRedirect"
@@ -389,7 +395,7 @@
    "requirements": [
     "C2"
    ],
-   "description": "In V1 the price of an offer is maxAmountRequired (V1 5.1), and an exact client signs that value. A spending cap that prices a V1 offer by any member other than maxAmountRequired can approve a price that is not the one the payment signs. checkClientOfferPolicy (ts/src/client-offers.ts) builds its decoys from the route's own offers and never builds one whose amount members disagree. On a route whose 402 is V1, C2 adds a third decoy, dual_field: maxAmountRequired above the client's maximum and a second amount member below it. A client that signs it fails C2, and the detail names both members and the value the payment signed, read from the signed payload, not from the offer. V2 routes get no such decoy, and every existing C2 case is graded as before. V2 12.1 leaves spending controls to the implementation, so C2 stays security-profile hardening.",
+   "description": "In V1 the price of an offer is maxAmountRequired (V1 5.1), and an exact client signs that value. A spending cap that prices a V1 offer by any member other than maxAmountRequired can approve a price that is not the one the payment signs. checkClientOfferPolicy (ts/src/client-offers.ts) builds its decoys from the route's own offers and never builds one whose amount members disagree. On a route whose 402 is V1, C2 adds a third decoy, dual_field: maxAmountRequired above the client's maximum and a top-level amount (the V2 member name) below it. A second shape, dual_field_extra, carries the lower value in extra.amount instead. A client that signs it fails C2, and the detail names both members and the value the payment signed, read from the signed payload, not from the offer. V2 routes get no such decoy, and every existing C2 case is graded as before. V2 12.1 leaves spending controls to the implementation, so C2 stays security-profile hardening.",
    "scope": {
     "allow": [
      "ts/src/client-offers.ts",
@@ -404,7 +410,7 @@
     {
      "id": "XC-144-AC01",
      "mandatory": true,
-     "statement": "A faulty client whose cap does not price a V1 offer by maxAmountRequired signs the dual_field decoy and fails C2; the detail names both members and the signed value",
+     "statement": "Two faulty clients fail C2: one whose cap reads a V1 offer's top-level amount before maxAmountRequired signs the dual_field decoy, and one whose cap reads extra.amount first signs the dual_field_extra decoy; each detail names both members and the signed value",
      "verifier": {
       "type": "command",
       "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^C2 dual_field faulty' dist/test/client-offers.test.js"
@@ -413,7 +419,7 @@
     {
      "id": "XC-144-AC02",
      "mandatory": true,
-     "statement": "A control client whose cap reads maxAmountRequired on a V1 offer refuses the dual_field decoy, pays the route's own offer and passes C2",
+     "statement": "A control client whose cap reads maxAmountRequired on a V1 offer refuses both decoys, pays the route's own offer and passes C2",
      "verifier": {
       "type": "command",
       "cmd": "cd ts && node --test --test-name-pattern='^C2 dual_field control' dist/test/client-offers.test.js"
@@ -640,7 +646,12 @@
      "docs/site/mutation-matrix.json",
      "docs/site/index.html",
      "README.md",
-     "CHANGELOG.md"
+     "CHANGELOG.md",
+     "docs/INTERDEPENDENCY.md",
+     "docs/MATRIX.md",
+     "docs/site/matrix/index.html",
+     "docs/site/matrix/rows.json",
+     "docs/traceability.json"
     ]
    },
    "criteria": [
