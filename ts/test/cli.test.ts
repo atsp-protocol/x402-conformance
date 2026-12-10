@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { execFile, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { liveRequestCount, MALFORMED_HEADERS } from "../src/header.js";
 
 const CLI = new URL("../src/cli.js", import.meta.url).pathname;
@@ -38,4 +39,19 @@ test("R24 help count: live sends exactly that many requests to a V2 route on loo
   await new Promise<void>((ok) => execFile(process.execPath, [CLI, "live", "--url", url], { timeout: 60_000 }, () => ok()));
   srv.close();
   assert.equal(hits, liveRequestCount({ head: true, v1: false, v2: true }));
+});
+
+test("R24 help count: no README gives R24 another count of malformed values than the list it sends", () => {
+  // XC-130 (amended): ts/README.md is in scope. Every README line about the malformed payment headers names the list's
+  // length, never the five values R24 sent before XC-90.
+  const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+    "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
+  for (const rel of ["../../README.md", "../../../README.md"]) {
+    const text = readFileSync(new URL(rel, import.meta.url), "utf8");
+    for (const line of text.split("\n").filter((l) => /malformed/i.test(l))) {
+      assert.doesNotMatch(line, /\bfive\b/i, `${rel}: ${line}`);
+    }
+  }
+  const row = readFileSync(new URL("../../README.md", import.meta.url), "utf8").split("\n").find((l) => l.startsWith("| R24 |"));
+  assert.ok(row && (row.includes(` ${WORDS[N]} malformed`) || row.includes(` ${N} malformed`)), `ts/README.md R24 row: ${row}`);
 });
