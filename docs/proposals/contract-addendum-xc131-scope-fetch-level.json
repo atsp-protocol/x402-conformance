@@ -1,0 +1,85 @@
+{
+ "about": "PROPOSED, UNSIGNED. Two amendments to the signed task XC-131 (C5), measured before the build. (1) SCOPE: adding a check to the catalogue makes CI require five regenerated files that XC-131's scope.allow does not list: docs/INTERDEPENDENCY.md (interdeps --check), docs/MATRIX.md, docs/site/matrix/index.html and docs/site/matrix/rows.json (matrix_rows --check: the catalogue count), and docs/traceability.json (traceability --check; only docs/TRACEABILITY.md was listed). Each is generated; verifiers unchanged. (2) FETCH-LEVEL CLIENTS: run through C5 as built, the stock @x402/fetch wrapper fails all three shapes, because a fetch wrapper hands its caller the 2xx Response by design and leaves the body to the layer above. Grading that as a failure would be a false fail on the official client. A declaration like C2 and C3's signsPayments (returnsResponse: true) makes it not_applicable with a warning; a new criterion pins it. Nothing here is binding and CI does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
+ "schema": "proofline/1",
+ "status": "proposed",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks[XC-131]",
+ "applies_after": [
+  "XC-131"
+ ],
+ "tasks": [],
+ "changes": [
+  {
+   "task": "XC-131",
+   "field": "scope.allow",
+   "from": [
+    "ts/src/client-content.ts",
+    "ts/src/index.ts",
+    "ts/src/catalog.ts",
+    "ts/test/client-content.test.ts",
+    "ts/README.md",
+    "src/x402conf/spec.py",
+    "tools/build_coverage.py",
+    "tools/mutation_matrix.py",
+    "docs/COVERAGE.md",
+    "docs/SPEC.md",
+    "docs/FIXES.md",
+    "docs/TRACEABILITY.md",
+    "docs/check-ids.json",
+    "docs/site/mutation-matrix.json",
+    "docs/site/index.html",
+    "README.md",
+    "CHANGELOG.md",
+    "corpus/cases/**"
+   ],
+   "to": [
+    "ts/src/client-content.ts",
+    "ts/src/index.ts",
+    "ts/src/catalog.ts",
+    "ts/test/client-content.test.ts",
+    "ts/README.md",
+    "src/x402conf/spec.py",
+    "tools/build_coverage.py",
+    "tools/mutation_matrix.py",
+    "docs/COVERAGE.md",
+    "docs/SPEC.md",
+    "docs/FIXES.md",
+    "docs/TRACEABILITY.md",
+    "docs/check-ids.json",
+    "docs/site/mutation-matrix.json",
+    "docs/site/index.html",
+    "README.md",
+    "CHANGELOG.md",
+    "corpus/cases/**",
+    "docs/INTERDEPENDENCY.md",
+    "docs/MATRIX.md",
+    "docs/site/matrix/index.html",
+    "docs/site/matrix/rows.json",
+    "docs/traceability.json"
+   ],
+   "why": "measured: C5 registered on main d48488a, every generator run, every CI check run: interdeps --check, matrix_rows --check and traceability --check fail until these five generated files are regenerated"
+  },
+  {
+   "task": "XC-131",
+   "field": "description",
+   "from_sha256": "95e05ff310814c5bdeac634ce75af4750c46f4de38d0f5df13841fa0413bbe78",
+   "to": "A new client check, security-profile. A client given a 2xx whose body is an x402 payment-required object (a V2 error body, or a V1 body with accepts) or that carries a PAYMENT-REQUIRED header must surface an error to its caller, not return the answer as the resource. HTTP calls a 200 a success, so this is hardening against a misconfigured paywall or proxy, not a spec MUST. Runs through the C family's recording proxy on loopback, like C1, with checkClientRejectsPaymentRequiredContent from x402-conformance-svm, once per shape (a V2 body, a V1 body, a header), each shape independent of the others. A client declared fetch-level (returnsResponse: true, like C2 and C3's signsPayments) hands its caller a Response by design: when it returns the payment-required 2xx Response, C5 grades it not_applicable with a warning that the layer above must check the answer's shape; a client that returns a parsed resource is graded as above. A client that never receives the answer, or a route that cannot serve it, grades nothing.",
+   "why": "the fetch-level declaration, and the per-shape run the criteria already test"
+  },
+  {
+   "task": "XC-131",
+   "field": "criteria (append)",
+   "from": null,
+   "to": {
+    "id": "XC-131-AC05",
+    "mandatory": true,
+    "statement": "The stock @x402/fetch wrapper declared fetch-level (returnsResponse: true) is graded C5 not_applicable with a warning that the layer above must check the answer's shape; the same wrapper with a shape-checking parse layer on top passes C5; and the same wrapper undeclared, returning the payment-required 2xx Response, fails C5. Its three tests are named 'C5 fetch-level not applicable', 'C5 fetch-level with a parse layer passes' and 'C5 fetch-level undeclared fails', and the verifier requires each to run and pass (a filter that matches no test does not pass)",
+    "verifier": {
+     "type": "command",
+     "cmd": "cd ts && npx tsc -p . && out=$(node --test --test-reporter=tap --test-name-pattern='^C5 fetch-level' dist/test/client-content.test.js 2>&1) && names=$(printf '%s\\n' \"$out\" | grep -E '^[[:space:]]*ok [0-9]+ - ' | grep -vE '\\.test\\.m?js$|# (SKIP|TODO)' | sed -E 's/^[[:space:]]*ok [0-9]+ - //') && [ \"$(printf '%s\\n' \"$names\" | grep -cE '^C5 fetch-level not applicable')\" -ge 1 ] && [ \"$(printf '%s\\n' \"$names\" | grep -cE '^C5 fetch-level with a parse layer passes')\" -ge 1 ] && [ \"$(printf '%s\\n' \"$names\" | grep -cE '^C5 fetch-level undeclared fails')\" -ge 1 ]"
+    }
+   },
+   "why": "the stock @x402/fetch wrapper returns the payment-required 200 Response unchanged on all three shapes (measured through C5 as built); a fetch wrapper does that by design, so it is graded not applicable with a warning, and the layer above it is what C5 grades"
+  }
+ ]
+}
