@@ -49,6 +49,7 @@ for _i in ("F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "F14a", "F15"):
     RUNS[_i] = "`x402conf offline`"
 RUNS["F16"] = "`python3 -m unittest tests.test_offline.F16`"
 RUNS["C4"] = "`node --test` on `ts/test/c4-resume.test.ts`"
+RUNS["C5"] = "library only: `checkClientRejectsPaymentRequiredContent` from `x402-conformance-svm`, loopback"
 for _i in ("R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"):
     RUNS[_i] = "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`"
 for _i in ("R11", "R11a", "R11b", "R11c", "R11d", "R11e", "R11f"):

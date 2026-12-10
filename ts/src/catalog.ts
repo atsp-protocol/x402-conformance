@@ -295,6 +295,10 @@ export const CATALOG: Record<string, { profile: string; basis: string }> = {
   "profile": "security-profile",
   "basis": "a client that resumes after a crash between settle and its own record reuses the settled result and does not sign a second payment for the same job key"
  },
+ "C5": {
+  "profile": "security-profile",
+  "basis": "a 2xx whose body is an x402 payment-required object, or that carries PAYMENT-REQUIRED, is surfaced to the caller as an error, not returned as the resource; HTTP calls a 200 a success, so this is hardening against a misconfigured paywall or proxy, not a spec MUST"
+ },
  "R23": {
   "profile": "security-profile",
   "basis": "a client that disconnects while /settle is in flight is not charged, or a resend of the same payment gets the settled result and is not charged again"

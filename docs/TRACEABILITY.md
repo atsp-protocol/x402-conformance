@@ -7,7 +7,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | class | checks |
 |---|---|
 | normative | 41 |
-| hardening | 43 |
+| hardening | 44 |
 
 ## Checks
 
@@ -20,6 +20,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | C2 | hardening | security-profile: given several offers a client pays one within its own networks and maximum amount, not the first; V2 12.1: spending controls are implementation-specific |
 | C3 | hardening | security-profile: V2 HTTP transport: PAYMENT-REQUIRED is canonical; V2 5.2.2 accepted is Required, and a V1 payload (V1 5.2.2) has none |
 | C4 | hardening | security-profile: a client that resumes after a crash between settle and its own record reuses the settled result and does not sign a second payment for the same job key |
+| C5 | hardening | security-profile: a 2xx whose body is an x402 payment-required object, or that carries PAYMENT-REQUIRED, is surfaced to the caller as an error, not returned as the resource; HTTP calls a 200 a success, so this is hardening against a misconfigured paywall or proxy, not a spec MUST |
 | D1 | normative | `specs/x402-specification-v2.md` lines 500-514 at `0e6e8c55d86b`: V2 8 and the bazaar extension: GET /discovery/resources returns x402Version, items and pagination (limit, offset, total), GET /discovery/search returns resources; every item has resource, type, x402Version, accepts and lastUpdated (8.3), and limit and the network filter are honoured |
 | F1 | normative | `specs/x402-specification-v2.md` line 600 at `0e6e8c55d86b`: V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed |
 | F2 | normative | `specs/schemes/exact/scheme_exact_svm.md` line 187 at `0e6e8c55d86b`: SVM exact 1.1 and V2 9: an amount below the requirement is rejected |

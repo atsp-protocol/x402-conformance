@@ -332,6 +332,15 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                     "and does not sign a second payment for the same job key",
            "controls": ["ts:C4 control: a client that keeps the job key reuses the settled result and does not sign again"],
            "faulty": ["ts:C4 drop_key: a client that drops the job key signs a second payment and is caught"]},
+    "C5": {"profile": "security-profile",
+           "basis": "a 2xx whose body is an x402 payment-required object, or that carries PAYMENT-REQUIRED, is surfaced "
+                    "to the caller as an error, not returned as the resource; HTTP calls a 200 a success, so this is "
+                    "hardening against a misconfigured paywall or proxy, not a spec MUST",
+           "controls": ["ts:C5 control: the shape-checking client passes the v2_error_body answer",
+                        "ts:C5 fetch-level with a parse layer passes"],
+           "faulty": ["ts:C5 defaults_every_field: a client whose model type defaults every field is caught",
+                      "ts:C5 returns_any_2xx: a client that returns any 2xx body unchecked is caught",
+                      "ts:C5 fetch-level undeclared fails"]},
     "R23": {"profile": "security-profile",
             "basis": "a client that disconnects while /settle is in flight is not charged, or a resend of the same "
                      "payment gets the settled result and is not charged again",
