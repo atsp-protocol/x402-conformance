@@ -26,7 +26,7 @@ from . import mock as M
 from . import spec as S
 from .discovery import check_bazaar, check_well_known, fetch_well_known, well_known_url
 from .mock import Chain, Vectors
-from .pacing import RequestBudgetExceeded
+from .pacing import RequestBudgetExceeded, urlopen_no_redirect
 from .types import CheckResult, Facilitator, Json, Severity
 
 MAX_BYTES = 1 << 20
@@ -89,7 +89,7 @@ def fetch_supported(base: str, timeout: float = 10, opener: Opener | None = None
     headers = {"accept": "application/json", "user-agent": user_agent(env), **auth_header(url, env)}
     req = urllib.request.Request(url, method="GET", headers=headers)
     t0 = time.time()
-    with (opener or urllib.request.urlopen)(req, timeout=timeout) as r:
+    with (opener or urlopen_no_redirect)(req, timeout=timeout) as r:
         body: bytes = r.read(MAX_BYTES + 1)
         status = int(r.status)
     if len(body) > MAX_BYTES:
@@ -198,7 +198,7 @@ def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None) -> Js
                                                                        "user-agent": user_agent()})
     t0 = time.time()
     try:
-        with (opener or urllib.request.urlopen)(req, timeout=timeout) as r:
+        with (opener or urlopen_no_redirect)(req, timeout=timeout) as r:
             status, headers, body = int(r.status), dict(r.headers.items()), r.read(MAX_BYTES + 1)
     except urllib.error.HTTPError as e:
         status, headers, body = int(e.code), dict(e.headers.items()) if e.headers else {}, e.read(MAX_BYTES + 1)
@@ -421,7 +421,7 @@ def well_known_checks(url: str, offers: list[Any], *, timeout: float = 15, opene
     key = well_known_url(url)
     if key not in cache:
         try:
-            cache[key] = fetch_well_known(url, timeout=timeout, opener=opener)
+            cache[key] = fetch_well_known(url, timeout=timeout, opener=opener or urlopen_no_redirect)   # XC-142
         except RequestBudgetExceeded as e:
             cache[key] = {"url": key, "status": 0, "doc": None, "skipped": str(e)}
         except Exception as e:  # noqa: BLE001
