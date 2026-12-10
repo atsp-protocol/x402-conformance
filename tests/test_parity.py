@@ -166,6 +166,43 @@ class StaleCache(unittest.TestCase):
             self.assertFalse(venv_runs(bad))
             self.assertTrue(venv_runs(sys.executable))                         # a working interpreter is reused
 
+    def test_prepare_rebuilds_a_cached_venv_whose_interpreter_cannot_start_and_reuses_one_that_starts(self) -> None:
+        from unittest import mock
+
+        from x402conf.parity import runner
+
+        pins = {"sdks": {"python": {"package": "x402", "version": "0.0.0"}}}
+        for broken in (True, False):
+            with tempfile.TemporaryDirectory() as cache, self.subTest(broken=broken):
+                env_dir = os.path.join(cache, "python-x402-0.0.0")
+                py = os.path.join(env_dir, "bin", "python")
+                os.makedirs(os.path.dirname(py))
+                if broken:
+                    with open(py, "w") as f:                                   # present, but it cannot start
+                        f.write("#!/bin/sh\nexit 134\n")
+                    os.chmod(py, 0o755)
+                else:
+                    os.symlink(sys.executable, py)                             # a cached venv that starts
+                built, ran = [], []
+
+                class Builder:
+                    def __init__(self, _built: list = built, **kw: object) -> None:
+                        _built.append(kw)
+
+                    def create(self, d: str, _built: list = built) -> None:
+                        _built.append(d)
+
+                with mock.patch.object(runner.venv, "EnvBuilder", Builder), \
+                        mock.patch.object(runner, "_run", lambda cmd, cwd, env=None, _ran=ran: _ran.append(cmd)):
+                    cmd = runner.prepare("python", ROOT, cache, pins)
+                self.assertEqual(cmd[0], py)
+                if broken:
+                    self.assertEqual(built, [{"with_pip": True, "clear": True}, env_dir])
+                    self.assertEqual(len(ran), 1)
+                    self.assertIn("x402==0.0.0", ran[0])
+                else:
+                    self.assertEqual((built, ran), ([], []))
+
 
 class NoNetwork(unittest.TestCase):
     """Each harness drives only library entry points, and nothing leaves the box."""
