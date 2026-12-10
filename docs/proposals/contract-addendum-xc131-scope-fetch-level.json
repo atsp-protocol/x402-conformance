@@ -73,10 +73,10 @@
    "to": {
     "id": "XC-131-AC05",
     "mandatory": true,
-    "statement": "The stock @x402/fetch wrapper declared fetch-level (returnsResponse: true) is graded C5 not_applicable with a warning that the layer above must check the answer's shape; the same wrapper with a shape-checking parse layer on top passes C5; and the same wrapper undeclared, returning the payment-required 2xx Response, fails C5. Its three tests are named 'C5 fetch-level not applicable', 'C5 fetch-level with a parse layer passes' and 'C5 fetch-level undeclared fails', and the verifier requires each to run and pass (a filter that matches no test does not pass)",
+    "statement": "The stock @x402/fetch wrapper declared fetch-level (returnsResponse: true) is graded C5 not_applicable with a warning that the layer above must check the answer's shape; the same wrapper with a shape-checking parse layer on top passes C5; and the same wrapper undeclared, returning the payment-required 2xx Response, fails C5. Its three tests are named 'C5 fetch-level not applicable', 'C5 fetch-level with a parse layer passes' and 'C5 fetch-level undeclared fails', and the verifier requires each to run and pass (through tools/name_guard.mjs, XC-151: a filter that matches no test does not pass)",
     "verifier": {
      "type": "command",
-     "cmd": "cd ts && npx tsc -p . && out=$(node --test --test-reporter=tap --test-name-pattern='^C5 fetch-level' dist/test/client-content.test.js 2>&1) && names=$(printf '%s\\n' \"$out\" | grep -E '^[[:space:]]*ok [0-9]+ - ' | grep -vE '\\.test\\.m?js$|# (SKIP|TODO)' | sed -E 's/^[[:space:]]*ok [0-9]+ - //') && [ \"$(printf '%s\\n' \"$names\" | grep -cE '^C5 fetch-level not applicable')\" -ge 1 ] && [ \"$(printf '%s\\n' \"$names\" | grep -cE '^C5 fetch-level with a parse layer passes')\" -ge 1 ] && [ \"$(printf '%s\\n' \"$names\" | grep -cE '^C5 fetch-level undeclared fails')\" -ge 1 ]"
+     "cmd": "cd ts && npx tsc -p . && node ../tools/name_guard.mjs dist/test/client-content.test.js '^C5 fetch-level not applicable' '^C5 fetch-level with a parse layer passes' '^C5 fetch-level undeclared fails'"
     }
    },
    "why": "the stock @x402/fetch wrapper returns the payment-required 200 Response unchanged on all three shapes (measured through C5 as built); a fetch wrapper does that by design, so it is graded not applicable with a warning, and the layer above it is what C5 grades"

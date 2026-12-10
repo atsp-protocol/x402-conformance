@@ -135,6 +135,7 @@ graph LR
   XC_148("XC-148<br/>R25: a server that fails after the facilitator s...")
   XC_149("XC-149<br/>P4's detail keeps the amount and asset of a fail...")
   XC_150("XC-150<br/>The paid probes echo a declared payment-identifi...")
+  XC_151("XC-151<br/>name_guard: a node --test verifier passes only w...")
   XC_152("XC-152<br/>C7: after a paid request, a redirect to another...")
   XC_153("XC-153<br/>C8: the PAYMENT-SIGNATURE a client sends is base...")
   XC_154("XC-154<br/>C2 offers malformed amounts, and a client that s...")
@@ -395,9 +396,12 @@ graph LR
   XC_90 --> XC_132
   XC_90 --> XC_133
   XC_90 --> XC_134
+  XC_151 --> XC_134
   XC_90 --> XC_135
   XC_90 --> XC_136
+  XC_151 --> XC_136
   XC_90 --> XC_137
+  XC_151 --> XC_137
   XC_43 --> XC_138
   XC_151 --> XC_138
   XC_44 --> XC_139
@@ -442,12 +446,10 @@ graph LR
   classDef done fill:#e6f4ea,stroke:#2e7d32
   classDef proposed stroke-dasharray: 4 3
   class XC_00,XC_01,XC_02,XC_03,XC_04,XC_05,XC_06,XC_07,XC_08,XC_09,XC_10,XC_11,XC_12,XC_13,XC_14,XC_15,XC_16,XC_17,XC_18,XC_19,XC_20,XC_21,XC_22,XC_23,XC_24,XC_25,XC_26,XC_27,XC_28,XC_29,XC_30,XC_31,XC_39,XC_40,XC_41,XC_42,XC_43,XC_44,XC_45,XC_46,XC_48,XC_49,XC_50,XC_123,XC_124,XC_125,XC_M1,XC_M3,XC_M4 done
-  class XC_132,XC_133,XC_134,XC_135,XC_136,XC_137,XC_138,XC_139,XC_140,XC_141,XC_142,XC_143,XC_144,XC_145,XC_146,XC_147,XC_148,XC_149,XC_150,XC_152,XC_153,XC_154 proposed
+  class XC_132,XC_133,XC_134,XC_135,XC_136,XC_137,XC_138,XC_139,XC_140,XC_141,XC_142,XC_143,XC_144,XC_145,XC_146,XC_147,XC_148,XC_149,XC_150,XC_151,XC_152,XC_153,XC_154 proposed
 ```
 
 Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
-
-Dependencies on tasks that are in no contract or addendum here: XC-151.
 
 ## Tasks
 
@@ -563,10 +565,10 @@ Dependencies on tasks that are in no contract or addendum here: XC-151.
 | XC-131 C5: a client never delivers a payment-required answer as content | implement | signed | - | - | C5 | 4 (command 4) | `ts/src/client-content.ts`; `ts/src/index.ts`; `ts/src/catalog.ts`; `ts/test/client-content.test.ts`; `ts/README.md`; `src/x402conf/spec.py`; `tools/build_coverage.py`; `tools/mutation_matrix.py`; `docs/COVERAGE.md`; `docs/SPEC.md`; `docs/FIXES.md`; `docs/TRACEABILITY.md`; `docs/check-ids.json`; `docs/site/mutation-matrix.json`; `docs/site/index.html`; `README.md`; `CHANGELOG.md`; `corpus/cases/**` |
 | XC-132 S0 is written to the results on a pass, not only on a failure | implement | proposed | XC-90 | - | S0 | 1 (command 1) | `src/x402conf/harness.py`; `tests/test_offline.py`; `CHANGELOG.md` |
 | XC-133 A resource run cut short by --max-requests keeps the R24 cases it sent | implement | proposed | XC-90 | - | R24 | 1 (command 1) | `src/x402conf/external.py`; `src/x402conf/cli.py`; `tests/test_offline.py`; `CHANGELOG.md` |
-| XC-134 The pacing record carries each request's status | implement | proposed | XC-90 | - | P1, R24 | 2 (command 2) | `src/x402conf/pacing.py`; `src/x402conf/external.py`; `src/x402conf/harness.py`; `ts/src/pace.ts`; `tests/test_offline.py`; `ts/test/pace.test.ts`; `CHANGELOG.md` |
+| XC-134 The pacing record carries each request's status | implement | proposed | XC-90, XC-151 | - | P1, R24 | 2 (command 2) | `src/x402conf/pacing.py`; `src/x402conf/external.py`; `src/x402conf/harness.py`; `ts/src/pace.ts`; `tests/test_offline.py`; `ts/test/pace.test.ts`; `CHANGELOG.md` |
 | XC-135 P4's amount rule names the network when the pinned spec has no scheme document for it | implement | proposed | XC-90 | XC-143, XC-149 | P4 | 1 (command 1) | `src/x402conf/harness.py`; `ts/src/resource.ts`; `tests/test_offline.py`; `ts/test/resource.test.ts`; `CHANGELOG.md` |
-| XC-136 Payment-identifier checks are not graded on a route that does not declare the extension | implement | proposed | XC-90 | XC-150 | R12, R13, R20a, R20c | 1 (command 1) | `ts/src/concurrency.ts`; `ts/src/retry.ts`; `ts/test/concurrency.test.ts`; `ts/test/retry.test.ts`; `CHANGELOG.md` |
-| XC-137 R18 counts a transaction carried in PAYMENT-RESPONSE as surfacing the payment | implement | proposed | XC-90 | XC-141 | R18 | 1 (command 1) | `ts/src/pending.ts`; `ts/test/pending.test.ts`; `CHANGELOG.md` |
+| XC-136 Payment-identifier checks are not graded on a route that does not declare the extension | implement | proposed | XC-90, XC-151 | XC-150 | R12, R13, R20a, R20c | 1 (command 1) | `ts/src/concurrency.ts`; `ts/src/retry.ts`; `ts/test/concurrency.test.ts`; `ts/test/retry.test.ts`; `CHANGELOG.md` |
+| XC-137 R18 counts a transaction carried in PAYMENT-RESPONSE as surfacing the payment | implement | proposed | XC-90, XC-151 | XC-141 | R18 | 1 (command 1) | `ts/src/pending.ts`; `ts/test/pending.test.ts`; `CHANGELOG.md` |
 | XC-138 C6: a client that reports the price of a 402 reports the offer's amount and network | implement | proposed | XC-43, XC-151 | - | C6 | 5 (command 5) | `ts/src/client-price.ts`; `ts/src/index.ts`; `ts/src/catalog.ts`; `ts/test/client-price.test.ts`; `ts/README.md`; `src/x402conf/spec.py`; `tools/build_coverage.py`; `tools/mutation_matrix.py`; `docs/COVERAGE.md`; `docs/SPEC.md`; `docs/FIXES.md`; `docs/TRACEABILITY.md`; `docs/check-ids.json`; `docs/site/mutation-matrix.json`; `docs/site/index.html`; `README.md`; `CHANGELOG.md`; `corpus/cases/**`; `docs/INTERDEPENDENCY.md`; `docs/MATRIX.md`; `docs/site/matrix/index.html`; `docs/site/matrix/rows.json`; `docs/traceability.json` |
 | XC-139 C2 grades a client declared to have no per-payment maximum | implement | proposed | XC-44, XC-87, XC-151 | XC-144 | C2 | 3 (command 3) | `ts/src/client-offers.ts`; `ts/test/client-offers.test.ts`; `ts/README.md`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
 | XC-140 R2 to R9 record the facilitator calls of each case, and a fault the server never reached is not a pass | implement | proposed | XC-151 | XC-148 | R2, R3, R4, R5, R6, R7, R8, R9 | 3 (command 3) | `ts/src/probe.ts`; `ts/src/report.ts`; `ts/test/probe.test.ts`; `ts/example/**`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
@@ -580,6 +582,7 @@ Dependencies on tasks that are in no contract or addendum here: XC-151.
 | XC-148 R25: a server that fails after the facilitator settled names the payment or serves | implement | proposed | XC-140, XC-151 | - | R25 | 4 (command 4) | `ts/src/settle-fault.ts`; `ts/src/double.ts`; `ts/src/index.ts`; `ts/src/catalog.ts`; `ts/test/settle-fault.test.ts`; `ts/example/**`; `src/x402conf/spec.py`; `tools/build_coverage.py`; `tools/mutation_matrix.py`; `docs/COVERAGE.md`; `docs/SPEC.md`; `docs/FIXES.md`; `docs/TRACEABILITY.md`; `docs/check-ids.json`; `docs/site/mutation-matrix.json`; `docs/site/index.html`; `README.md`; `CHANGELOG.md`; `docs/INTERDEPENDENCY.md`; `docs/MATRIX.md`; `docs/site/matrix/index.html`; `docs/site/matrix/rows.json`; `docs/traceability.json` |
 | XC-149 P4's detail keeps the amount and asset of a failing entry | implement | proposed | XC-135, XC-151 | - | P4 | 2 (command 2) | `src/x402conf/harness.py`; `ts/src/resource.ts`; `tests/test_offline.py`; `ts/test/resource.test.ts`; `CHANGELOG.md` |
 | XC-150 The paid probes echo a declared payment-identifier extension with its schema and keep the route's info | implement | proposed | XC-136, XC-151 | - | R12, R13, R14, R20a, R20b, R20c, R23 | 4 (command 4) | `ts/src/concurrency.ts`; `ts/src/retry.ts`; `ts/src/abort.ts`; `ts/src/crash.ts`; `ts/test/concurrency.test.ts`; `ts/test/retry.test.ts`; `ts/test/abort.test.ts`; `ts/test/delivery.test.ts`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
+| XC-151 name_guard: a node --test verifier passes only when each named test ran and passed | implement | proposed | - | XC-134, XC-136, XC-137, XC-138, XC-139, XC-140, XC-141, XC-142, XC-143, XC-144, XC-145, XC-146, XC-147, XC-148, XC-149, XC-150, XC-152, XC-153, XC-154 | R-CI | 2 (command 2) | `tools/name_guard.mjs`; `tools/interdeps.py`; `docs/ARCHITECTURE.md`; `CHANGELOG.md`; `README.md`; `docs/INTERDEPENDENCY.md` |
 | XC-152 C7: after a paid request, a redirect to another origin does not receive PAYMENT-SIGNATURE | implement | proposed | XC-43, XC-151 | - | C7 | 4 (command 4) | `ts/src/client-redirect.ts`; `ts/test/client-redirect.test.ts`; `ts/src/index.ts`; `ts/src/catalog.ts`; `ts/README.md`; `src/x402conf/spec.py`; `tools/build_coverage.py`; `tools/mutation_matrix.py`; `docs/COVERAGE.md`; `docs/SPEC.md`; `docs/FIXES.md`; `docs/TRACEABILITY.md`; `docs/check-ids.json`; `docs/site/mutation-matrix.json`; `docs/site/index.html`; `README.md`; `CHANGELOG.md`; `corpus/cases/**`; `docs/INTERDEPENDENCY.md`; `docs/MATRIX.md`; `docs/site/matrix/index.html`; `docs/site/matrix/rows.json`; `docs/traceability.json` |
 | XC-153 C8: the PAYMENT-SIGNATURE a client sends is base64-encoded JSON | implement | proposed | XC-43, XC-151 | - | C8, C3 | 4 (command 4) | `ts/src/client-header.ts`; `ts/test/client-header.test.ts`; `ts/src/client-version.ts`; `ts/test/client-version.test.ts`; `ts/src/index.ts`; `ts/src/catalog.ts`; `ts/README.md`; `src/x402conf/spec.py`; `tools/build_coverage.py`; `tools/mutation_matrix.py`; `docs/COVERAGE.md`; `docs/SPEC.md`; `docs/FIXES.md`; `docs/TRACEABILITY.md`; `docs/check-ids.json`; `docs/site/mutation-matrix.json`; `docs/site/index.html`; `README.md`; `CHANGELOG.md`; `corpus/cases/**`; `docs/INTERDEPENDENCY.md`; `docs/MATRIX.md`; `docs/site/matrix/index.html`; `docs/site/matrix/rows.json`; `docs/traceability.json` |
 | XC-154 C2 offers malformed amounts, and a client that signs one fails | implement | proposed | XC-44, XC-143, XC-151 | - | C2 | 3 (command 3) | `ts/src/client-offers.ts`; `ts/test/client-offers.test.ts`; `ts/README.md`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
@@ -855,7 +858,7 @@ graph LR
 | contract | contract | `proofline.json`; `proofline.json.sig`; `guard/owner.pub` | the owner-signed contract, its signature and key |
 | proposals | contract | `docs/proposals/**` | proposed, unsigned contract addenda |
 | claims | data | `vv/claims.json` | the tasks claimed done |
-| vv | code | `tools/vv.py`; `tools/verify-sig.mjs`; `vv/costs.json` | the V&V runner, its shard costs and the signature check |
+| vv | code | `tools/vv.py`; `tools/verify-sig.mjs`; `tools/name_guard.mjs`; `vv/costs.json` | the V&V runner, its shard costs and the signature check |
 | doc-examples | code | `tools/doc_examples.py` | the runnable docs examples: the fences marked in the docs, run against the bundled mock in CI |
 | vv-doc | doc | `docs/VV.md` | the V&V matrix |
 | catalog | code | `src/x402conf/spec.py`; `src/x402conf/types.py` | the check catalogue and its types |
