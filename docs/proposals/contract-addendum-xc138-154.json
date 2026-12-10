@@ -204,7 +204,7 @@
     {
      "id": "XC-140-AC03",
      "mandatory": true,
-     "statement": "The faulty servers already caught (one that serves after /verify and ignores /settle, one that serves whatever /settle answers) still fail the same checks",
+     "statement": "The faulty servers already caught (one that serves after /verify and ignores /settle, one that serves whatever /settle answers) still fail the same checks (a regression guard: it passes on the base by design, and the guard still requires each alternative to match a real test)",
      "verifier": {
       "type": "command",
       "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/probe.test.js 'ignores /settle is caught' 'serves whatever /settle answers is caught'"
@@ -519,10 +519,10 @@
     {
      "id": "XC-145-AC04",
      "mandatory": true,
-     "statement": "Every existing probe test passes unchanged (a regression guard: it passes on the base by design, and the guard still requires each alternative to match a real test)",
+     "statement": "Every existing test of the probes this task changes passes unchanged: in probe.test.js the example server, the faulty servers and the stock @x402/express server, and the R12, R13, R17, R18, R20, R23 and P1 tests in their own files (a regression guard: it passes on the base by design, and the guard still requires each alternative to match a real test)",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/probe.test.js '^R1[0-9]' '^R2[0-4]' '^the example server'"
+      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/probe.test.js '^the example server passes R0-R10' '^a server that ' '^a stock @x402/express server' && node ../tools/name_guard.mjs dist/test/concurrency.test.js '^R12 ' '^R13 ' && node ../tools/name_guard.mjs dist/test/cache.test.js '^R17 ' && node ../tools/name_guard.mjs dist/test/pending.test.js '^R18 ' && node ../tools/name_guard.mjs dist/test/retry.test.js '^R20' && node ../tools/name_guard.mjs dist/test/abort.test.js '^R23 ' && node ../tools/name_guard.mjs dist/test/resource.test.js '^P1 '"
      }
     }
    ]
