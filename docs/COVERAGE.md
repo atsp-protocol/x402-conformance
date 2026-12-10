@@ -10,7 +10,7 @@ anchor) or hardening (beyond the spec, with the reason), and gives the count of 
 
 <!-- generated from src/x402conf/spec.py by tools/build_coverage.py; edit RUNS there, not this block -->
 
-## Checks: 84 in the catalogue
+## Checks: 85 in the catalogue
 
 - **S**: Facilitator, `GET /supported` (S0 to S4 live; S5 offline): S0, S1, S2, S3, S4, S5 (6 checks)
 - **P**: Any paid URL's 402 answer, one unpaid GET: P1, P2, P3, P4, P5, P6, P7, P9, P10 (9 checks)
@@ -18,13 +18,13 @@ anchor) or hardening (beyond the spec, with the reason), and gives the count of 
 - **D**: A facilitator's discovery API (Bazaar), GET only: D1 (1 checks)
 - **R**: Resource server behind the facilitator double: R0, R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R11a, R11b, R11c, R11d, R11e, R11f, R12, R13, R14, R15, R16, R16a, R17, R18, R19, R20, R20a, R20b, R20c, R21, R22, R23, R24 (35 checks)
 - **G**: An A2A agent's paid skill, against the HTTP route it mirrors: G1 (1 checks)
-- **C**: Client, through a recording proxy: C1, C2, C3, C4 (4 checks)
+- **C**: Client, through a recording proxy: C1, C2, C3, C4, C5 (5 checks)
 - **W**: Sign-in-with-x on a paid route, behind the facilitator double: W1, W2, W3 (3 checks)
 - **U**: The upto scheme on a paid route, behind the scheme double: U1, U2, U3 (3 checks)
 - **B**: The batch-settlement scheme on a paid route and its redemption runs, behind the scheme double: B1, B2, B3 (3 checks)
 - **X**: Paid MCP tools, over the MCP transport (JSON-RPC over Streamable HTTP): X1, X2 (2 checks)
 
-By profile: 41 normative (the spec says MUST), 28 security
+By profile: 41 normative (the spec says MUST), 29 security
 profile (a hardening rule the spec leaves open), 15 resilience (behaviour under failure).
 Every check has at least one control that passes and one faulty build it catches, and CI runs every one of them
 (`tests/test_offline.py`, `ts/test/`).
@@ -38,6 +38,7 @@ Every check has at least one control that passes and one faulty build it catches
 | C2 | security-profile | given several offers a client pays one within its own networks and maximum amount, not the first; V2 12.1: spending controls are implementation-specific | library only: `checkClientOfferPolicy` from `x402-conformance-svm` | 1 | 2 |
 | C3 | security-profile | V2 HTTP transport: PAYMENT-REQUIRED is canonical; V2 5.2.2 accepted is Required, and a V1 payload (V1 5.2.2) has none | library only: `checkClientKeepsV2` from `x402-conformance-svm` | 1 | 1 |
 | C4 | security-profile | a client that resumes after a crash between settle and its own record reuses the settled result and does not sign a second payment for the same job key | `node --test` on `ts/test/c4-resume.test.ts` | 1 | 1 |
+| C5 | security-profile | a 2xx whose body is an x402 payment-required object, or that carries PAYMENT-REQUIRED, is surfaced to the caller as an error, not returned as the resource; HTTP calls a 200 a success, so this is hardening against a misconfigured paywall or proxy, not a spec MUST | library only: `checkClientRejectsPaymentRequiredContent` from `x402-conformance-svm`, loopback | 2 | 3 |
 | D1 | normative | V2 8 and the bazaar extension: GET /discovery/resources returns x402Version, items and pagination (limit, offset, total), GET /discovery/search returns resources; every item has resource, type, x402Version, accepts and lastUpdated (8.3), and limit and the network filter are honoured | library only: `checkDiscovery` from `x402-conformance-svm` (GET only) | 1 | 2 |
 | F1 | normative | V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed | `x402conf offline`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet) | 1 | 2 |
 | F2 | normative | SVM exact 1.1 and V2 9: an amount below the requirement is rejected | `x402conf offline`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet) | 1 | 1 |

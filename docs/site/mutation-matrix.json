@@ -102,6 +102,30 @@
    ],
    "profile": "security-profile"
   },
+  "C5": {
+   "caught": 3,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C5 defaults_every_field: a client whose model type defaults every field is caught' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C5 defaults_every_field: a client whose model type defaults every field is caught"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C5 returns_any_2xx: a client that returns any 2xx body unchecked is caught' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C5 returns_any_2xx: a client that returns any 2xx body unchecked is caught"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C5 fetch-level undeclared fails' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C5 fetch-level undeclared fails"
+    }
+   ],
+   "profile": "security-profile"
+  },
   "D1": {
    "caught": 2,
    "faults": [
@@ -1249,6 +1273,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "9613ff4c1e0f2d027640c9675ba513162f4541953ade6dc18e05877b7c48f00b",
+ "generated_from": "7f8028a9aeac365f6110406fe1867545e9803d75cf8b2f1a2d51cbaa107a5953",
  "schema": "x402-conformance.mutation-matrix/1"
 }

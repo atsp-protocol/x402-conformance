@@ -6,7 +6,7 @@
  ],
  "counts": {
   "normative": 41,
-  "hardening": 43
+  "hardening": 44
  },
  "rows": [
   {
@@ -70,6 +70,14 @@
    "anchor": null,
    "reason": "security-profile: a client that resumes after a crash between settle and its own record reuses the settled result and does not sign a second payment for the same job key",
    "property": "a client that resumes after a crash between settle and its own record reuses the settled result and does not sign a second payment for the same job key"
+  },
+  {
+   "id": "C5",
+   "class": "hardening",
+   "profile": "security-profile",
+   "anchor": null,
+   "reason": "security-profile: a 2xx whose body is an x402 payment-required object, or that carries PAYMENT-REQUIRED, is surfaced to the caller as an error, not returned as the resource; HTTP calls a 200 a success, so this is hardening against a misconfigured paywall or proxy, not a spec MUST",
+   "property": "a 2xx whose body is an x402 payment-required object, or that carries PAYMENT-REQUIRED, is surfaced to the caller as an error, not returned as the resource; HTTP calls a 200 a success, so this is hardening against a misconfigured paywall or proxy, not a spec MUST"
   },
   {
    "id": "D1",
