@@ -130,7 +130,7 @@
      "statement": "docs/FIXES.md's P6 section names aiohttp, its 8190-byte default and the 8174-byte value",
      "verifier": {
       "type": "command",
-      "cmd": "python3 -c 'import re; s=open(\"docs/FIXES.md\").read(); p=re.search(r\"(?ms)^## P6\\n(.*?)^## \", s).group(1); assert \"aiohttp\" in p and \"8190\" in p and \"8174\" in p, p'",
+      "cmd": "python3 -c 'import re; s=open(\"docs/FIXES.md\").read(); p=re.search(r\"(?ms)^## P6\\n(.*?)(?=^## |\\Z)\", s).group(1); assert \"aiohttp\" in p and \"8190\" in p and \"8174\" in p, p'",
       "expect_exit": 0,
       "timeout_s": 60
      }
@@ -141,7 +141,7 @@
      "statement": "P6's catalogue basis is the released text, the stable-ids gate passes, and every generated document is current",
      "verifier": {
       "type": "command",
-      "cmd": "PYTHONPATH=src python3 -c \"import x402conf.spec as S; assert S.CATALOG['P6']['basis'] == 'The spec sets no header budget; Node fetch fails above 16 KB of headers and aiohttp near 8 KB'\" && PYTHONPATH=src python3 -m unittest tests.test_offline.Report.test_ts_catalog_matches_spec_catalog && PYTHONPATH=src python3 tools/check_ids.py --check --since v1.6.0 && python3 tools/interdeps.py --docs",
+      "cmd": "PYTHONPATH=src python3 -c \"import x402conf.spec as S; assert S.CATALOG['P6']['basis'] == 'The spec sets no header budget; Node fetch fails above 16 KB of headers and aiohttp near 8 KB'\" && PYTHONPATH=src python3 -m unittest tests.test_offline.Report.test_ts_catalog_matches_spec_catalog && PYTHONPATH=src python3 tools/check_ids.py --check --since v1.6.0 && python3 tools/build_coverage.py --check && python3 tools/traceability.py --check && python3 tools/interdeps.py --docs",
       "expect_exit": 0,
       "timeout_s": 180
      }
