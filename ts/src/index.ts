@@ -13,6 +13,8 @@ export { checkClientKeepsV2, type VersionClient } from "./client-version.js";
 export { checkClientOfferPolicy, notApplicable, type OfferPolicy, type OfferClient, type ClientSigningOptions }
   from "./client-offers.js";
 export { checkClientHandles402, type PayingClient, type ClientStatusOptions } from "./client-status.js";
+export { checkClientRejectsPaymentRequiredContent, SHAPES as C5_SHAPES, type ContentClient, type ClientContentOptions, type Shape as C5Shape }
+  from "./client-content.js";
 export { probeAbort, type AbortOptions } from "./abort.js";
 export { probeDelivery, R15, type FailingRoutes, type DeliveryOptions } from "./delivery.js";
 export { probeHead, R16 } from "./head.js";

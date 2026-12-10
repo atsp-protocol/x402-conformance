@@ -655,6 +655,11 @@ facilitator's reason, `permit2_invalid_nonce` included. If you want a resent pay
 replay it from your own record of that grant (the same transaction in `PAYMENT-RESPONSE`), never from a failed settle.
 Settle before you serve (see `ts/example/preempt-server.ts`).
 
+## C5
+**What failed.** Given a 200 carrying a payment requirement, the client returned the answer to its caller as the resource; a model type that defaults every field, for example, parses a payment-required body into an empty object.
+**Why it matters.** The caller acts on a resource that is not there, with no error to tell it a payment was asked for. A misconfigured paywall or proxy is enough to cause it.
+**How to fix it.** Before using a 2xx as the resource, refuse an answer that carries PAYMENT-REQUIRED or whose body has the shape of a payment requirement (accepts, or x402Version with error), and surface it as a payment-required error. A fetch wrapper that hands back the Response leaves this to the layer above it, which must check the shape.
+
 ## C4
 **What failed.** After a settle, the client had not stored its own record, and a resume of the same job signed a second payment.
 **Why it matters.** The job was already settled. A second signature is a second payment for the same job key.

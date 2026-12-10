@@ -56,6 +56,7 @@ flowchart LR
 | `ts/src/provenance.ts` | The `provenance` block (suite, version, publisher, repository) every results document carries |
 | `ts/src/abort.ts`, `ts/src/header.ts` | R23 (a client abort during settle is recoverable) and R24 (a malformed payment header gets a 4xx) |
 | `ts/src/client-status.ts`, `ts/src/client-offers.ts`, `ts/src/client-version.ts` | C1, C2 and C3: a client's handling of a 402, its choice among several offers and its payment version, graded through a recording proxy in front of a paid route |
+| `ts/src/client-content.ts` | C5: a client never delivers a payment-required answer as content: the route's own offer is served back to the client in a 2xx, once per shape (a V2 body, a V1 body, the PAYMENT-REQUIRED header), and the client must surface an error; a fetch wrapper declared `returnsResponse` is graded not_applicable with a warning |
 | `src/x402conf/cli.py` | The `x402conf` command: `live`, `resource` (with `--well-known` for P10, `--malformed-header` for R24 and `--unpaid-head` for R16a), `offline`, `report` (SARIF, JUnit and `--badge`), `demo`, `pr-comment` and `devnet` |
 | `src/x402conf/discovery.py` | P9 and P10: the bazaar discovery `info` in a 402 against the schema it ships with, and the host's `/.well-known/x402` manifest against the live 402 |
 | `src/x402conf/external.py` | R16a and R24 from outside the project's stack, the Python ports of `ts/src/head-unpaid.ts` and `ts/src/header.ts`, for `x402conf resource` and the tier-1 queue |
