@@ -801,5 +801,77 @@ class R24HelpCount(unittest.TestCase):
         self.assertNotIn("(five)", text)
 
 
+# XC-128: the same body the TypeScript test serves (ts/test/resource.test.ts P1_EVIDENCE_BODY), so both CLIs report one shape.
+P1_EVIDENCE_BODY = json.dumps({"error": "this route does not charge at this time", "detail": "x" * 560},
+                              separators=(",", ":"))
+
+
+class P1Evidence(unittest.TestCase):
+    """XC-128-AC02 (and AC03 for Python). P1 on a non-402 answer records content_type, payment_required_header,
+    x402_body and the body's first 512 bytes beside http; on a 402 the detail stays {"http": 402}; one GET either way."""
+
+    def _serve(self):
+        import http.server
+        import threading
+        hits = []
+
+        class Fake(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                hits.append(self.path)
+                if self.path == "/paid402":
+                    import base64
+                    pr = {"x402Version": 2, "resource": {"url": "http://127.0.0.1/paid"}, "accepts": [
+                        {"scheme": "exact", "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+                         "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "amount": "1000",
+                         "maxTimeoutSeconds": 60, "extra": {"name": "USDC", "version": "2"}}]}
+                    body = b"{}"
+                    self.send_response(402)
+                    self.send_header("content-type", "application/json")
+                    self.send_header("payment-required", base64.b64encode(json.dumps(pr).encode()).decode())
+                else:
+                    body = P1_EVIDENCE_BODY.encode()
+                    self.send_response(409)
+                    self.send_header("content-type", "application/json")
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        return f"http://127.0.0.1:{srv.server_address[1]}", hits
+
+    def test_non_402_records_the_five_fields(self):
+        base, hits = self._serve()
+        p1 = H.check_402(H.fetch_402(base + "/gone"))[0]
+        self.assertFalse(p1["pass"])
+        self.assertEqual(p1["detail"], {"http": 409, "content_type": "application/json", "payment_required_header": False,
+                                        "x402_body": False,
+                                        "body_excerpt": P1_EVIDENCE_BODY.encode()[:512].decode("utf-8", "replace")})
+        self.assertEqual(hits, ["/gone"])
+
+    def test_x402_body_needs_x402version_with_accepts_or_error(self):
+        def d(body, headers=None):
+            return H.check_402({"status": 409, "headers": headers or {}, "body": body})[0]["detail"]
+        self.assertTrue(d(json.dumps({"x402Version": 2, "accepts": []}).encode())["x402_body"])
+        self.assertTrue(d(json.dumps({"x402Version": 1, "error": "X-PAYMENT header is required"}).encode())["x402_body"])
+        self.assertFalse(d(json.dumps({"error": "not found"}).encode())["x402_body"])
+        self.assertFalse(d(json.dumps({"accepts": []}).encode())["x402_body"])
+        self.assertFalse(d(b"<html>moved</html>")["x402_body"])
+        self.assertTrue(d(b"", {"payment-required": "e30="})["payment_required_header"])
+        self.assertIsNone(d(b"")["content_type"])
+
+    def test_402_detail_unchanged_and_one_request(self):
+        base, hits = self._serve()
+        p1 = H.check_402(H.fetch_402(base + "/paid402"))[0]
+        self.assertEqual(p1["detail"], {"http": 402})
+        self.assertTrue(p1["pass"])
+        self.assertEqual(hits, ["/paid402"])
+
+
 if __name__ == "__main__":
     unittest.main()

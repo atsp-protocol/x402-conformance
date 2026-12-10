@@ -141,3 +141,54 @@ describe("checkPaymentRequired", () => {
     assert.equal(r.schema, "x402-conformance.report/1");
   });
 });
+
+// XC-128: P1 keeps the evidence of a non-402 answer, from the answer it already has (no extra request).
+// The same body is served by tests/test_offline.py P1Evidence, so both CLIs report one shape.
+export const P1_EVIDENCE_BODY = JSON.stringify({ error: "this route does not charge at this time", detail: "x".repeat(560) });
+describe("P1 evidence", () => {
+  let url = "";
+  let hits = 0;
+  const srv = http.createServer((rq, rs) => {
+    hits++;
+    if (rq.url === "/paid402") {
+      rs.writeHead(402, { "content-type": "application/json", "payment-required": b64(v2([evm])) });
+      rs.end("{}");
+      return;
+    }
+    rs.writeHead(409, { "content-type": "application/json" });
+    rs.end(P1_EVIDENCE_BODY);
+  });
+  before(() => new Promise<void>((ok) => srv.listen(0, "127.0.0.1", () => {
+    url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`; ok();
+  })));
+  after(() => new Promise<void>((ok) => srv.close(() => ok())));
+
+  test("P1 evidence: a 409 JSON answer with no PAYMENT-REQUIRED records the five fields", async () => {
+    hits = 0;
+    const rep = await checkPaymentRequired(`${url}/gone`);
+    const p1 = rep.results.find((c) => c.check.startsWith("P1 "))!;
+    assert.equal(p1.pass, false);
+    assert.deepEqual(p1.detail, { http: 409, content_type: "application/json", payment_required_header: false,
+      x402_body: false, body_excerpt: Buffer.from(P1_EVIDENCE_BODY).subarray(0, 512).toString("utf8") });
+    assert.equal(hits, 1);
+  });
+  test("P1 evidence: x402_body is true only for x402Version with accepts or error", () => {
+    const d = (body: string, headers: Record<string, string> = {}) =>
+      check402({ status: 409, headers, body })[0]!.detail as Record<string, unknown>;
+    assert.equal(d(JSON.stringify({ x402Version: 2, accepts: [] })).x402_body, true);
+    assert.equal(d(JSON.stringify({ x402Version: 1, error: "X-PAYMENT header is required" })).x402_body, true);
+    assert.equal(d(JSON.stringify({ error: "not found" })).x402_body, false);
+    assert.equal(d(JSON.stringify({ accepts: [] })).x402_body, false);
+    assert.equal(d("<html>moved</html>").x402_body, false);
+    assert.equal(d("", { "payment-required": "e30=" }).payment_required_header, true);
+    assert.equal(d("", {}).content_type, null);
+  });
+  test("P1 evidence unchanged on 402: the detail is {http: 402} and one request is sent", async () => {
+    hits = 0;
+    const rep = await checkPaymentRequired(`${url}/paid402`);
+    const p1 = rep.results.find((c) => c.check.startsWith("P1 "))!;
+    assert.deepEqual(p1.detail, { http: 402 });
+    assert.equal(p1.pass, true);
+    assert.equal(hits, 1);
+  });
+});

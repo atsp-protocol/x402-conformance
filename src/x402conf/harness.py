@@ -258,10 +258,30 @@ def _extra_problems(a: Json) -> list[str]:
     return []
 
 
+P1_EXCERPT_BYTES = 512
+
+
+def _p1_evidence(resp: Json) -> Json:
+    """XC-128: what a non-402 answer was, from the answer already in hand (no extra request): its content type, whether
+    a PAYMENT-REQUIRED header came with it, whether its body is an x402 object (x402Version with accepts or an error
+    member) and the body's first 512 bytes as text. The TypeScript check (resource.ts p1Evidence) records the same."""
+    body = resp.get("body") or b""
+    raw = body if isinstance(body, bytes) else str(body).encode()
+    try:
+        b = json.loads(raw)
+        x402 = isinstance(b, dict) and "x402Version" in b and (isinstance(b.get("accepts"), list) or "error" in b)
+    except (ValueError, UnicodeDecodeError):
+        x402 = False
+    headers = resp.get("headers") or {}
+    return {"http": resp["status"], "content_type": headers.get("content-type"),
+            "payment_required_header": "payment-required" in headers, "x402_body": x402,
+            "body_excerpt": raw[:P1_EXCERPT_BYTES].decode("utf-8", "replace")}
+
+
 def check_402(resp: Json) -> list[CheckResult]:
     out: list[CheckResult] = []
     status = resp["status"]
-    out.append(result(P1, status == 402, {"http": status}))
+    out.append(result(P1, status == 402, {"http": status} if status == 402 else _p1_evidence(resp)))
     if status != 402:
         return out
     pr: Any = None
