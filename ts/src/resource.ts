@@ -86,10 +86,40 @@ function extraProblems(a: Record<string, any>): string[] {
 const r = (check: string, pass: boolean, detail: unknown, severity: "error" | "warning" = "error"): CheckResult =>
   ({ check, pass, status: pass ? "pass" : "fail", severity, detail });
 
+/** XC-128: what a non-402 answer was, from the answer already in hand (no extra request): its content type, whether a
+ *  PAYMENT-REQUIRED header came with it, whether its body is an x402 object (x402Version with accepts or an error member)
+ *  and the body's first 512 bytes as text. The Python check (harness.py _p1_evidence) records the same five fields. */
+export const P1_EXCERPT_BYTES = 512;
+export function p1Evidence(resp: Answer): Record<string, unknown> {
+  let x402 = false;
+  try {
+    const b = JSON.parse(resp.body);
+    x402 = obj(b) && "x402Version" in b && (Array.isArray(b.accepts) || "error" in b);
+  } catch { /* not JSON: not an x402 object */ }
+  return { http: resp.status, content_type: resp.headers["content-type"] ?? null,
+    payment_required_header: "payment-required" in resp.headers, x402_body: x402,
+    body_excerpt: Buffer.from(resp.body, "utf8").subarray(0, P1_EXCERPT_BYTES).toString("utf8") };
+}
+
+/** XC-129: a 3xx, or a 4xx other than 402, that carries no PAYMENT-REQUIRED header and no x402 object in its body is not
+ *  a paid route at this time (a unit that became free, a moved route, a 404): P1 is not_applicable, a warning, not a
+ *  failure. A 2xx (content may be served without payment), a 5xx, and any non-402 answer with x402 data stay P1 errors.
+ *  The Python check (harness.py check_402) grades the same. */
+export const P1_NOT_A_PAID_ROUTE = "not a paid route at this time";
+export function notAPaidRoute(status: number, ev: Record<string, unknown>): boolean {
+  const redirectOrClientError = (status >= 300 && status < 400) || (status >= 400 && status < 500 && status !== 402);
+  return redirectOrClientError && ev.payment_required_header === false && ev.x402_body === false;
+}
+
 /** Grade one unpaid answer. Pure: no network. */
 export function check402(resp: Answer): CheckResult[] {
-  const out: CheckResult[] = [r(P1, resp.status === 402, { http: resp.status })];
-  if (resp.status !== 402) return out;
+  if (resp.status !== 402) {
+    const ev = p1Evidence(resp);
+    return [notAPaidRoute(resp.status, ev)
+      ? { check: P1, pass: false, status: "not_applicable", severity: "warning", detail: { ...ev, warning: P1_NOT_A_PAID_ROUTE } }
+      : r(P1, false, ev)];
+  }
+  const out: CheckResult[] = [r(P1, true, { http: resp.status })];
   let pr: unknown = null;
   let where: string | null = null, err: string | null = null;
   const hv = resp.headers["payment-required"];
