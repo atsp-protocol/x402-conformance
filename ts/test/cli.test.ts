@@ -42,16 +42,27 @@ test("R24 help count: live sends exactly that many requests to a V2 route on loo
 });
 
 test("R24 help count: no README gives R24 another count of malformed values than the list it sends", () => {
-  // XC-130 (amended): ts/README.md is in scope. Every README line about the malformed payment headers names the list's
-  // length, never the five values R24 sent before XC-90.
+  // XC-130 (amended): ts/README.md is in scope. Every count a README writes next to "malformed" is the list's length, and
+  // the request totals both READMEs give for live are liveRequestCount's (a V2 route; one that advertises V1 and V2).
   const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
     "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
-  for (const rel of ["../../README.md", "../../../README.md"]) {
-    const text = readFileSync(new URL(rel, import.meta.url), "utf8");
-    for (const line of text.split("\n").filter((l) => /malformed/i.test(l))) {
-      assert.doesNotMatch(line, /\bfive\b/i, `${rel}: ${line}`);
+  const v2 = liveRequestCount({ head: true, v1: false, v2: true }), both = liveRequestCount({ head: true, v1: true, v2: true });
+  const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
+  const ts = read("../../README.md"), root = read("../../../README.md");
+  let counted = 0;
+  for (const [name, text] of [["ts/README.md", ts], ["README.md", root]]) {
+    for (const m of text.matchAll(/\b(\w+)\s+malformed\b/gi)) {
+      const w = m[1].toLowerCase(), n = /^\d+$/.test(w) ? Number(w) : WORDS.indexOf(w);
+      if (n < 0) continue;                                   // "five" is a number word; "the", "and", "R24's" are not
+      counted++;
+      assert.equal(n, N, `${name}: "${m[0]}" is not the list's ${N}`);
     }
   }
-  const row = readFileSync(new URL("../../README.md", import.meta.url), "utf8").split("\n").find((l) => l.startsWith("| R24 |"));
-  assert.ok(row && (row.includes(` ${WORDS[N]} malformed`) || row.includes(` ${N} malformed`)), `ts/README.md R24 row: ${row}`);
+  assert.ok(counted >= 3, `expected the count in ts/README.md (twice) and README.md, found ${counted}`);
+  const t = ts.match(/\((\d+) requests to a V2 route,\s+(\d+) when the route\s+advertises V1 and V2/);
+  assert.ok(t, "ts/README.md gives live's request totals");
+  assert.deepEqual([Number(t![1]), Number(t![2])], [v2, both], "ts/README.md's totals");
+  const r = root.match(/in (\d+) requests \((\d+) when the route advertises both V1 and V2\)/);
+  assert.ok(r, "README.md gives live's request totals");
+  assert.deepEqual([Number(r![1]), Number(r![2])], [v2, both], "README.md's totals");
 });
