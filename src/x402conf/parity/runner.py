@@ -100,6 +100,17 @@ def _run(cmd: list[str], cwd: str, env: dict[str, str] | None = None) -> None:
         raise RuntimeError(f"{' '.join(cmd)} (in {cwd}) exited {p.returncode}: {(p.stdout + p.stderr)[-600:]}")
 
 
+def venv_runs(py: str) -> bool:
+    """True when the cached venv's interpreter starts. A cache whose bin/python still exists can point at a base
+    interpreter that is gone (a Homebrew Python upgrade removes it); its harness then dies at start, so it is rebuilt."""
+    if not os.path.exists(py):
+        return False
+    try:
+        return subprocess.run([py, "-c", "pass"], capture_output=True, timeout=60).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def prepare(sdk: str, root: str, cache: str, pins: dict[str, Any]) -> list[str]:
     """Install the pinned library for one SDK and return the command that starts its harness."""
     if sdk == "ts":
@@ -111,7 +122,7 @@ def prepare(sdk: str, root: str, cache: str, pins: dict[str, Any]) -> list[str]:
         want = pins["sdks"]["python"]
         env_dir = os.path.join(cache, f"python-{want['package']}-{want['version']}")
         py = os.path.join(env_dir, "bin", "python")
-        if not os.path.exists(py):
+        if not venv_runs(py):   # missing, or its base interpreter gone (a system Python upgrade removes it): rebuild
             venv.EnvBuilder(with_pip=True, clear=True).create(env_dir)
             _run([py, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
                   f"{want['package']}[{','.join(want.get('extras', []))}]=={want['version']}"

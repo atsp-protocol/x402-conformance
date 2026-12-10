@@ -149,6 +149,24 @@ def outcomes(run: dict) -> dict:
             for r in run["results"]}
 
 
+class StaleCache(unittest.TestCase):
+    """A cached Python venv whose interpreter no longer starts is rebuilt, not reused (it failed AC02/AC03 on a machine
+    whose base Python had been upgraded away)."""
+
+    def test_a_venv_whose_interpreter_cannot_start_is_not_reused(self) -> None:
+        from x402conf.parity.runner import venv_runs
+
+        with tempfile.TemporaryDirectory() as d:
+            self.assertFalse(venv_runs(os.path.join(d, "bin", "python")))      # missing
+            bad = os.path.join(d, "bin", "python")
+            os.makedirs(os.path.dirname(bad))
+            with open(bad, "w") as f:                                          # present, but it cannot start
+                f.write("#!/bin/sh\nexit 134\n")
+            os.chmod(bad, 0o755)
+            self.assertFalse(venv_runs(bad))
+            self.assertTrue(venv_runs(sys.executable))                         # a working interpreter is reused
+
+
 class NoNetwork(unittest.TestCase):
     """Each harness drives only library entry points, and nothing leaves the box."""
 
