@@ -69,15 +69,15 @@
    "to": {
     "id": "XC-142-AC06",
     "mandatory": true,
-    "statement": "That test asserts its mock's calls equal the one paid URL",
+    "statement": "That test itself, test_resource_share_writes_the_case_and_sends_nothing, asserts its mock's calls equal the one paid URL (the line is checked inside that function, not anywhere in the file)",
     "verifier": {
-     "type": "grep",
-     "file": "tests/test_live.py",
-     "pattern": "self\\.assertEqual\\(calls, \\[\"http://127\\.0\\.0\\.1:9/paid\"\\]\\)",
-     "must": "present"
+     "type": "command",
+     "cmd": "python3 -c 'import ast; src=open(\"tests/test_live.py\").read(); f=[n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name==\"test_resource_share_writes_the_case_and_sends_nothing\"]; assert len(f)==1, len(f); assert \"self.assertEqual(calls, [\\\"http://127.0.0.1:9/paid\\\"])\" in ast.get_source_segment(src, f[0]), \"not in the share test\"'",
+     "expect_exit": 0,
+     "timeout_s": 60
     }
    },
-   "why": "on main the test exists without the assertion and passes, so AC05 alone cannot fail there; this pins the assertion"
+   "why": "on main the test exists without the assertion and passes, so AC05 alone cannot fail there; this pins the assertion inside that test (a grep of the whole file passed with the line in another test: claude-b's read of #146)"
   },
   {
    "task": "XC-155",
@@ -120,7 +120,7 @@
      "verifier": {
       "type": "grep",
       "file": "docs/SPEC.md",
-      "pattern": "^\\| P6 \\|.*aiohttp.*8190.*8174",
+      "pattern": "^\\| P6 \\|(?=.*aiohttp)(?=.*8190)(?=.*8174)",
       "must": "present"
      }
     },
