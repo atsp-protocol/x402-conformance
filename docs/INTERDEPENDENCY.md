@@ -140,7 +140,7 @@ graph LR
   XC_152["XC-152<br/>C7: after a paid request, a redirect to another..."]
   XC_153["XC-153<br/>C8: the PAYMENT-SIGNATURE a client sends is base..."]
   XC_154["XC-154<br/>C2 offers malformed amounts, and a client that s..."]
-  XC_155("XC-155<br/>P6's basis names aiohttp's default 8190-byte hea...")
+  XC_155["XC-155<br/>P6's basis names aiohttp's default 8190-byte hea..."]
   XC_M1["XC-M1<br/>M1 Devnet runner: F1-F6 over real x402 V2 /verif..."]
   XC_M2["XC-M2<br/>M2 Facilitator matrix: >= 3 devnet facilitator r..."]
   XC_M3["XC-M3<br/>M3 Lean models: timeouts, settlement_pending rec..."]
@@ -453,7 +453,7 @@ graph LR
   classDef done fill:#e6f4ea,stroke:#2e7d32
   classDef proposed stroke-dasharray: 4 3
   class XC_00,XC_01,XC_02,XC_03,XC_04,XC_05,XC_06,XC_07,XC_08,XC_09,XC_10,XC_11,XC_12,XC_13,XC_14,XC_15,XC_16,XC_17,XC_18,XC_19,XC_20,XC_21,XC_22,XC_23,XC_24,XC_25,XC_26,XC_27,XC_28,XC_29,XC_30,XC_31,XC_39,XC_40,XC_41,XC_42,XC_43,XC_44,XC_45,XC_46,XC_48,XC_49,XC_50,XC_123,XC_124,XC_125,XC_M1,XC_M3,XC_M4 done
-  class XC_127,XC_155 proposed
+  class XC_127 proposed
 ```
 
 Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
@@ -594,7 +594,7 @@ Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
 | XC-152 C7: after a paid request, a redirect to another origin does not receive PAYMENT-SIGNATURE | implement | signed | XC-43, XC-151 | - | C7 | 5 (command 5) | `ts/src/client-redirect.ts`; `ts/test/client-redirect.test.ts`; `ts/src/index.ts`; `ts/src/catalog.ts`; `ts/README.md`; `src/x402conf/spec.py`; `tools/build_coverage.py`; `tools/mutation_matrix.py`; `docs/COVERAGE.md`; `docs/SPEC.md`; `docs/FIXES.md`; `docs/TRACEABILITY.md`; `docs/check-ids.json`; `docs/site/mutation-matrix.json`; `docs/site/index.html`; `README.md`; `CHANGELOG.md`; `corpus/cases/**`; `docs/INTERDEPENDENCY.md`; `docs/MATRIX.md`; `docs/site/matrix/index.html`; `docs/site/matrix/rows.json`; `docs/traceability.json` |
 | XC-153 C8: the PAYMENT-SIGNATURE a client sends is base64-encoded JSON | implement | signed | XC-43, XC-151 | - | C8, C3 | 4 (command 4) | `ts/src/client-header.ts`; `ts/test/client-header.test.ts`; `ts/src/client-version.ts`; `ts/test/client-version.test.ts`; `ts/src/index.ts`; `ts/src/catalog.ts`; `ts/README.md`; `src/x402conf/spec.py`; `tools/build_coverage.py`; `tools/mutation_matrix.py`; `docs/COVERAGE.md`; `docs/SPEC.md`; `docs/FIXES.md`; `docs/TRACEABILITY.md`; `docs/check-ids.json`; `docs/site/mutation-matrix.json`; `docs/site/index.html`; `README.md`; `CHANGELOG.md`; `corpus/cases/**`; `docs/INTERDEPENDENCY.md`; `docs/MATRIX.md`; `docs/site/matrix/index.html`; `docs/site/matrix/rows.json`; `docs/traceability.json` |
 | XC-154 C2 offers malformed amounts, and a client that signs one fails | implement | signed | XC-44, XC-143, XC-151 | - | C2 | 3 (command 3) | `ts/src/client-offers.ts`; `ts/test/client-offers.test.ts`; `ts/README.md`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
-| XC-155 P6's basis names aiohttp's default 8190-byte header field limit | implement | proposed | - | - | R-SPEC | 4 (command 4) | `src/x402conf/spec.py`; `ts/src/catalog.ts`; `docs/SPEC.md`; `docs/ROADMAP.md`; `docs/COVERAGE.md`; `docs/TRACEABILITY.md`; `docs/traceability.json`; `docs/check-ids.json`; `docs/INTERDEPENDENCY.md`; `CHANGELOG.md` |
+| XC-155 P6's basis names aiohttp's default 8190-byte header field limit | implement | signed | - | - | R-SPEC | 4 (command 4) | `src/x402conf/spec.py`; `ts/src/catalog.ts`; `docs/SPEC.md`; `docs/ROADMAP.md`; `docs/COVERAGE.md`; `docs/TRACEABILITY.md`; `docs/traceability.json`; `docs/check-ids.json`; `docs/INTERDEPENDENCY.md`; `CHANGELOG.md` |
 | XC-M1 M1 Devnet runner: F1-F6 over real x402 V2 /verify and /settle on Solana devnet | implement | done | XC-05 | XC-51 | R-GRANT | 5 (command 1, file_exists 1, grep 1, pushed 1, scope 1) | `src/x402conf/devnet/**`; `tests/test_devnet.py`; `evidence/devnet/**` |
 | XC-M2 M2 Facilitator matrix: >= 3 devnet facilitator reports, with operator permission | verify | signed | XC-05 | - | R-GRANT | 4 (command 1, grep 1, pushed 1, scope 1) | `evidence/matrix/**`; `docs/MATRIX.md` |
 | XC-M3 M3 Lean models: timeouts, settlement_pending reconciliation, concurrent settles | verify | done | XC-05 | XC-24 | R-GRANT | 4 (file_exists 1, grep 1, pushed 1, scope 1) | `lean/X402Conformance/Pending.lean` |

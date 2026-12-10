@@ -14,7 +14,7 @@ verifies `proofline.json.sig` against `guard/owner.pub`. Anyone can repeat that 
 `node tools/verify-sig.mjs` or `npx -y @optitransfer/proofline@next contract verify-sig`.
 
 <!-- docs-aligned:summary -->
-**At a glance** (generated from `proofline.json` and `vv/claims.json`): 137 tasks and 854 acceptance criteria, 854 of them mandatory, one row each below. 49 tasks are claimed done. 88 signed tasks are open: XC-32 to XC-38, XC-47, XC-51 to XC-98, XC-110, XC-126, XC-128 to XC-154, XC-M2, XC-M5, XC-M6.
+**At a glance** (generated from `proofline.json` and `vv/claims.json`): 138 tasks and 858 acceptance criteria, 858 of them mandatory, one row each below. 49 tasks are claimed done. 89 signed tasks are open: XC-32 to XC-38, XC-47, XC-51 to XC-98, XC-110, XC-126, XC-128 to XC-155, XC-M2, XC-M5, XC-M6.
 <!-- /docs-aligned:summary -->
 
 | task | requirement | criterion | artefact | evidence |
@@ -874,6 +874,10 @@ verifies `proofline.json.sig` against `guard/owner.pub`. Anyone can repeat that 
 | XC-154 | C2 | XC-154-AC01: Four faulty clients that pass the amount through unchecked each sign one malformed decoy ('-5', 'abc', '', '0.5') and fail C2, and each detail names the value | `cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/client-offers.test.js '^C2 malformed negative' '^C2 malformed not_a_number' '^C2 malformed empty' '^C2 malformed fraction'` | CI `vv` receipt (proposed; binds once signed) |
 | XC-154 | C2 | XC-154-AC02: A control client that refuses every malformed decoy pays the route's own offer and passes C2, and an XRPL issued-currency route gets no fractional decoy | `cd ts && node ../tools/name_guard.mjs dist/test/client-offers.test.js '^C2 malformed control' '^C2 malformed xrpl no fraction'` | CI `vv` receipt (proposed; binds once signed) |
 | XC-154 | C2 | XC-154-AC03: Every existing C2 test passes unchanged (a regression guard: it passes on the base by design) | `cd ts && node ../tools/name_guard.mjs dist/test/client-offers.test.js '^C2 '` | CI `vv` receipt (proposed; binds once signed) |
+| XC-155 | P6 | XC-155-AC01: P6's basis in the Python catalogue names aiohttp, the 8190-byte default and the 8174-byte value it allows with the PAYMENT-REQUIRED name, and still names Node fetch's 16 KB | `PYTHONPATH=src python3 -c "import x402conf.spec as S; b = S.CATALOG['P6']['basis']; assert 'aiohttp' in b and '8190' in b and '8174' in b and '16 KB' in b, b"` | CI `vv` receipt (proposed; binds once signed) |
+| XC-155 | P6 | XC-155-AC02: The TypeScript catalogue equals the Python one, P6's basis included | `PYTHONPATH=src python3 -m unittest tests.test_offline.Report.test_ts_catalog_matches_spec_catalog` | CI `vv` receipt (proposed; binds once signed) |
+| XC-155 | P6 | XC-155-AC03: Every generated document that carries the basis is current | `python3 tools/build_coverage.py --check && python3 tools/traceability.py --check && python3 tools/interdeps.py --docs` | CI `vv` receipt (proposed; binds once signed) |
+| XC-155 | P6 | XC-155-AC04: P6 grades as before: a normal challenge passes, a warning above 8 KB, an error above 16 KB (a regression guard: it passes before and after) | `PYTHONPATH=src python3 -m unittest tests.test_live.Live.test_p6_header_budget tests.test_live.Live.test_p_all_pass_on_spec_example` | CI `vv` receipt (proposed; binds once signed) |
 
 Requirement ids: R-OPEN/R-GOV (open source, governance), R-S1..R-S4 and R-SAFE-GET (live checks, GET only), R-F1..R-F6 (safety checks),
 R-LEAN (proofs), R-DOCS, R-CI, R-EVID (evidence), R-HYG (hygiene), R-GRANT (the roadmap milestones M1-M6 in [ROADMAP.md](ROADMAP.md), my proposal), R-ADOPT (integrations that bring other
