@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. Amendments to two signed tasks, in one file so the owner signs once. XC-142 (no redirect followed): measured on its build (PR #141, red on tests.test_live since 13:42): the test of the --share run replaced urllib.request.urlopen only, so the new no-redirect opener bypassed its mock and the test sent a real GET to 127.0.0.1:9; the fix needs tests/test_live.py, and discovery.fetch_well_known's own default opener (src/x402conf/discovery.py) also followed redirects: both files join the scope, with criteria that the test reaches its mock. XC-155 (P6's aiohttp figure): the owner chose to carry the citation in docs/SPEC.md and docs/FIXES.md and keep P6's released catalogue basis, because the stable-ids gate (XC-53) reads a released basis as its meaning; description, scope and criteria change accordingly (AC04 unchanged). Nothing here is binding and vv does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[XC-142], tasks[XC-155]",
  "applies_after": [
