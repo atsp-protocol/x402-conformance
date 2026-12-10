@@ -16,7 +16,8 @@
    "phase": "implement",
    "owner": "mgillr",
    "depends_on": [
-    "XC-43"
+    "XC-43",
+    "XC-151"
    ],
    "requirements": [
     "C6"
@@ -65,7 +66,7 @@
      "statement": "A control client that reports PAYMENT-REQUIRED accepts[].amount and network passes C6 when the body names a different amount and a different network",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^C6 control' dist/test/client-price.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/client-price.test.js '^C6 control'"
      }
     },
     {
@@ -74,7 +75,7 @@
      "statement": "Two faulty clients fail C6: one that reports the body's amount, and one that reports the body's network",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && node --test --test-name-pattern='^C6 (body_amount|body_network)' dist/test/client-price.test.js"
+      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/client-price.test.js '^C6 body_amount' '^C6 body_network'"
      }
     },
     {
@@ -83,7 +84,7 @@
      "statement": "A client whose error names no price is graded not_applicable with the reason 'the client reports no price', and is not counted as a failure in the report's summary",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && node --test --test-name-pattern='^C6 no price' dist/test/client-price.test.js"
+      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/client-price.test.js '^C6 no price'"
      }
     },
     {
@@ -92,7 +93,7 @@
      "statement": "C6 sends nothing off loopback: every request in the test goes to 127.0.0.1",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && node --test --test-name-pattern='^C6 loopback only' dist/test/client-price.test.js"
+      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/client-price.test.js '^C6 loopback only'"
      }
     }
    ]
@@ -104,7 +105,8 @@
    "owner": "mgillr",
    "depends_on": [
     "XC-44",
-    "XC-87"
+    "XC-87",
+    "XC-151"
    ],
    "requirements": [
     "C2"
@@ -127,7 +129,7 @@
      "statement": "A faulty client declared noMaximum that signs the 1,000,000-times decoy fails C2, and the detail names the decoy's amount and 'no per-payment maximum'",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^C2 no maximum signs' dist/test/client-offers.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/client-offers.test.js '^C2 no maximum signs'"
      }
     },
     {
@@ -136,16 +138,16 @@
      "statement": "A control client declared noMaximum that refuses the decoy and pays the route's own offer passes C2",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && node --test --test-name-pattern='^C2 no maximum control' dist/test/client-offers.test.js"
+      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/client-offers.test.js '^C2 no maximum control'"
      }
     },
     {
      "id": "XC-139-AC03",
      "mandatory": true,
-     "statement": "Every existing C2 test passes unchanged, and a policy with neither maxAmount nor noMaximum still returns the usage error",
+     "statement": "Every existing C2 test passes unchanged, and a policy with neither maxAmount nor noMaximum still returns the usage error (a regression guard: it passes on the base by design, and the guard still requires each alternative to match a real test)",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && node --test --test-name-pattern='^C2 ' dist/test/client-offers.test.js"
+      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/client-offers.test.js '^C2 '"
      }
     }
    ]
@@ -155,7 +157,9 @@
    "title": "R2 to R9 record the facilitator calls of each case, and a fault the server never reached is not a pass",
    "phase": "implement",
    "owner": "mgillr",
-   "depends_on": [],
+   "depends_on": [
+    "XC-151"
+   ],
    "requirements": [
     "R2",
     "R3",
@@ -185,7 +189,7 @@
      "statement": "Against the example server, R2 to R9 each carry facilitator_calls with verify and settle counts, R3 to R9 each show at least one /settle call, and every check passes as before",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^R2-R9 facilitator calls recorded' dist/test/probe.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/probe.test.js '^R2-R9 facilitator calls recorded'"
      }
     },
     {
@@ -194,7 +198,7 @@
      "statement": "A faulty server that refuses every paid request before calling the facilitator has R3 to R9 graded unsupported with the reason 'the fault was never reached (no /settle call)', none of them pass, and the summary does not count them as passed",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && node --test --test-name-pattern='^R3-R9 never reached' dist/test/probe.test.js"
+      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/probe.test.js '^R3-R9 never reached'"
      }
     },
     {
@@ -203,7 +207,7 @@
      "statement": "The faulty servers already caught (one that serves after /verify and ignores /settle, one that serves whatever /settle answers) still fail the same checks",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && node --test --test-name-pattern='(ignores /settle|serves whatever /settle answers) is caught' dist/test/probe.test.js"
+      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/probe.test.js 'ignores /settle is caught' 'serves whatever /settle answers is caught'"
      }
     }
    ]
@@ -214,7 +218,8 @@
    "phase": "implement",
    "owner": "mgillr",
    "depends_on": [
-    "XC-137"
+    "XC-137",
+    "XC-151"
    ],
    "requirements": [
     "R18"
@@ -236,7 +241,7 @@
      "statement": "A faulty server that refuses the lost answer and every retry with the payment surfaced, while the double completed the settlement, fails R18 with 'settled, never served'",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^R18 settled never served' dist/test/pending.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/pending.test.js '^R18 settled never served'"
      }
     },
     {
@@ -245,7 +250,7 @@
      "statement": "A control server that serves the retry once after the facilitator reports the duplicate passes, and a server whose settlement the double did not complete may refuse with the payment surfaced and pass",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && node --test --test-name-pattern='^R18 (control|not settled refused)' dist/test/pending.test.js"
+      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/pending.test.js '^R18 control' '^R18 not settled refused'"
      }
     }
    ]
@@ -257,7 +262,8 @@
    "owner": "mgillr",
    "depends_on": [
     "XC-88",
-    "XC-129"
+    "XC-129",
+    "XC-151"
    ],
    "requirements": [
     "P1",
@@ -296,7 +302,7 @@
      "statement": "createPacedFetch against a loopback route that answers 302 to a second loopback server sends one request, nothing to the second server, returns the 302, and its record carries the Location",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^pace: a redirect is not followed' dist/test/pace.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/pace.test.js '^pace: a redirect is not followed'"
      }
     },
     {
@@ -311,10 +317,10 @@
     {
      "id": "XC-142-AC04",
      "mandatory": true,
-     "statement": "The existing pacing tests pass unchanged in both languages",
+     "statement": "The existing pacing tests pass unchanged in both languages (a regression guard: it passes on the base by design, and the guard still requires each alternative to match a real test)",
      "verifier": {
       "type": "command",
-      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_discovery_pacing.Pacing && cd ts && node --test --test-name-pattern='^pace: ' dist/test/pace.test.js"
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_discovery_pacing.Pacing && cd ts && node ../tools/name_guard.mjs dist/test/pace.test.js '^pace: '"
      }
     }
    ]
@@ -325,7 +331,8 @@
    "phase": "implement",
    "owner": "mgillr",
    "depends_on": [
-    "XC-135"
+    "XC-135",
+    "XC-151"
    ],
    "requirements": [
     "P4"
@@ -369,7 +376,7 @@
      "statement": "The TypeScript P4 grades the same entries the same way, including the exponent warning",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^P4 XRPL' dist/test/resource.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/resource.test.js '^P4 XRPL'"
      }
     },
     {
@@ -390,7 +397,8 @@
    "owner": "mgillr",
    "depends_on": [
     "XC-44",
-    "XC-139"
+    "XC-139",
+    "XC-151"
    ],
    "requirements": [
     "C2"
@@ -413,7 +421,7 @@
      "statement": "Two faulty clients fail C2: one whose cap reads a V1 offer's top-level amount before maxAmountRequired signs the dual_field decoy, and one whose cap reads extra.amount first signs the dual_field_extra decoy; each detail names both members and the signed value",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^C2 dual_field faulty' dist/test/client-offers.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/client-offers.test.js '^C2 dual_field faulty' '^C2 dual_field_extra faulty'"
      }
     },
     {
@@ -422,16 +430,16 @@
      "statement": "A control client whose cap reads maxAmountRequired on a V1 offer refuses both decoys, pays the route's own offer and passes C2",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && node --test --test-name-pattern='^C2 dual_field control' dist/test/client-offers.test.js"
+      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/client-offers.test.js '^C2 dual_field control'"
      }
     },
     {
      "id": "XC-144-AC03",
      "mandatory": true,
-     "statement": "A V2 route gets no dual_field decoy, and every existing C2 test passes unchanged",
+     "statement": "A V2 route gets no dual_field decoy, and every existing C2 test passes unchanged (a regression guard: it passes on the base by design, and the guard still requires each alternative to match a real test)",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && node --test --test-name-pattern='^C2 ' dist/test/client-offers.test.js"
+      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/client-offers.test.js '^C2 '"
      }
     }
    ]
@@ -442,7 +450,8 @@
    "phase": "implement",
    "owner": "mgillr",
    "depends_on": [
-    "XC-88"
+    "XC-88",
+    "XC-151"
    ],
    "requirements": [
     "P1",
@@ -486,7 +495,7 @@
      "statement": "Against a loopback server whose paid route accepts only POST with a JSON body, the library run with method POST and a body passes R0 to R10, and each result's detail names method POST",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^POST route: probes reach the payment path' dist/test/post-route.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/post-route.test.js '^POST route: probes reach the payment path'"
      }
     },
     {
@@ -495,7 +504,7 @@
      "statement": "The same server run with the default (GET) fails P1 with the route's non-402 answer, as today",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && node --test --test-name-pattern='^POST route: GET default unchanged' dist/test/post-route.test.js"
+      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/post-route.test.js '^POST route: GET default unchanged'"
      }
     },
     {
@@ -510,10 +519,10 @@
     {
      "id": "XC-145-AC04",
      "mandatory": true,
-     "statement": "Every existing probe test passes unchanged",
+     "statement": "Every existing probe test passes unchanged (a regression guard: it passes on the base by design, and the guard still requires each alternative to match a real test)",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && node --test --test-name-pattern='^(R1[0-9]|R2[0-4]|the example server)' dist/test/probe.test.js"
+      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/probe.test.js '^R1[0-9]' '^R2[0-4]' '^the example server'"
      }
     }
    ]
@@ -524,7 +533,8 @@
    "phase": "implement",
    "owner": "mgillr",
    "depends_on": [
-    "XC-110"
+    "XC-110",
+    "XC-151"
    ],
    "requirements": [
     "P9",
@@ -558,7 +568,7 @@
      "statement": "The same in TypeScript",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^R16a bazaar mismatch' dist/test/head-unpaid.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/head-unpaid.test.js '^R16a bazaar mismatch'"
      }
     },
     {
@@ -578,7 +588,8 @@
    "phase": "implement",
    "owner": "mgillr",
    "depends_on": [
-    "XC-128"
+    "XC-128",
+    "XC-151"
    ],
    "requirements": [
     "P1"
@@ -610,7 +621,7 @@
      "statement": "The same three cases in TypeScript, and P1's grade is unchanged in all of them",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^P1 HSTS' dist/test/resource.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/resource.test.js '^P1 HSTS'"
      }
     }
    ]
@@ -621,7 +632,8 @@
    "phase": "implement",
    "owner": "mgillr",
    "depends_on": [
-    "XC-140"
+    "XC-140",
+    "XC-151"
    ],
    "requirements": [
     "R25"
@@ -670,7 +682,7 @@
      "statement": "A faulty server that answers 500 with no PAYMENT-RESPONSE and no transaction after a successful settlement fails R25",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^R25 drops_settled' dist/test/settle-fault.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/settle-fault.test.js '^R25 drops_settled'"
      }
     },
     {
@@ -679,7 +691,7 @@
      "statement": "A control server that answers with the transaction named in PAYMENT-RESPONSE passes, and one that serves passes",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && node --test --test-name-pattern='^R25 control' dist/test/settle-fault.test.js"
+      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/settle-fault.test.js '^R25 control'"
      }
     },
     {
@@ -688,7 +700,7 @@
      "statement": "A server without the hook is graded unsupported, and nothing is sent off loopback",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && node --test --test-name-pattern='^R25 (no hook|loopback only)' dist/test/settle-fault.test.js"
+      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/settle-fault.test.js '^R25 no hook' '^R25 loopback only'"
      }
     }
    ]
@@ -699,7 +711,8 @@
    "phase": "implement",
    "owner": "mgillr",
    "depends_on": [
-    "XC-135"
+    "XC-135",
+    "XC-151"
    ],
    "requirements": [
     "P4"
@@ -730,7 +743,7 @@
      "statement": "The same in TypeScript",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^P4 keeps amount' dist/test/resource.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/resource.test.js '^P4 keeps amount'"
      }
     }
    ]
