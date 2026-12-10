@@ -32,9 +32,10 @@ flowchart LR
 | `src/x402conf/harness.py` | The checks. `run_live` makes exactly one GET per target (S0-S4); `run_resource` makes one unpaid GET per paid URL (P1-P7, and P9 when the 402 carries the bazaar extension). `check_safety` runs F1 to F6, F10 to F14, F14a and F15 against anything that has `verify` and `settle`, F7 to F9 against a double whose simulated chain it can advance between retries, and S5 when the facilitator also has `supported()` |
 | `src/x402conf/mock.py` | The `Reference` double, which behaves as the spec asks, and `Faulty` doubles, each reproducing one known failure. `Chain` is the simulated ledger F7 to F9 advance |
 | `src/x402conf/eip712.py` | EIP-712 typed-data signing with no dependency (Keccak-256, secp256k1 with RFC 6979 nonces, public-key recovery), so F14a can sign a real EIP-3009 authorization with a throwaway key generated per run and the doubles can check it |
+| `src/x402conf/extensions.py` | Offline checks for the six extension specs in task XC-75: EIP-2612 and ERC-20 gas sponsoring, offer-and-receipt, builder-code, HTTP message signatures and auth hints. Each one has a pinned spec line, a passing control and a faulty build. No network is dialed |
 | `src/x402conf/fixtures/devnet.json` | Devnet requirements (`solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`, devnet USDC) and the test vectors |
 | `lean/` | Lean 4 models of the credit rule (`Settlement.lean`), the nonce state machine (`Nonce.lean`), timeouts, `settlement_pending` reconciliation and concurrent settles (`Pending.lean`), and n replicas with a shared atomic check-and-set versus partitioned caches (`Replicas.lean`), built by `lake build`. `tools/lean_axioms.py` runs `lean/Axioms.lean`, and CI fails on an unexpected axiom |
-| `tools/vv.py` | Verifies every Proofline criterion in `proofline.json` and writes receipts; `--shard I/N` verifies one partition of the tasks and `merge` combines the shard receipts into one verdict that fails closed |
+| `tools/vv.py` | Verifies every Proofline criterion in `proofline.json` and writes receipts; `--shard I/N` verifies one partition of the tasks, split by the measured costs in `vv/costs.json`, `merge` combines the shard receipts into one verdict that fails closed, and `costs` rebuilds the cost file from CI receipts |
 | `src/x402conf/devnet/` | The devnet runner: F1 to F6 over real `/verify` and `/settle` on Solana devnet, with a self-hosted reference facilitator (`node/`) and its fault-injected builds |
 | `ts/` | The `x402-conformance-svm` npm package: the facilitator double, the resource-server and client checks, the Node CLI and the test-framework entry points, with example servers and clients in `ts/example/` |
 | `ts/src/double.ts` | The facilitator double: `GET /supported`, `POST /verify` and `POST /settle` on loopback with one switchable fault mode, on Solana devnet and Base Sepolia. It never touches a chain or a key |
@@ -68,6 +69,7 @@ flowchart LR
 | `tools/spec_anchors.py` | Checks the normative anchors in `docs/check-ids.json` against `docs/spec-snapshots/` with `--check --offline`, and checks `docs/crosswalk/usenix-2026.json` with `--crosswalk usenix-2026 --check` |
 | `tools/parity_report.py` | Checks a parity run (`--validate`), the vector set (`--coverage`, `--anchors`) and the committed parity evidence (`--check`), and lists each SDK's divergences from the expected outcome and from the other SDKs |
 | `tools/build_coverage.py` | Generates the check table in `docs/COVERAGE.md` from `CATALOG` |
+| `tools/traceability.py` | Writes `docs/traceability.json` and `docs/TRACEABILITY.md`: every check classified as normative (with its spec anchor from `docs/check-ids.json`) or hardening (with the reason); `--check` fails on an incomplete, unsound or stale table |
 | `tools/mutation_matrix.py` | Builds `docs/site/mutation-matrix.json`: which faulty build each check is proven to catch |
 | `tools/compat_matrix.py`, `tools/row_from_evidence.py` | The compatibility matrix and the reference baseline in `docs/MATRIX.md`, generated from `evidence/impl-matrix/`; and one matrix row from a run's evidence bundle |
 | `tools/matrix_rows.py`, `tools/matrix_freshness.py` | The listed-projects rows (`matrix/rows/`), checked against `matrix/schema/row.schema.json` and rendered into `docs/MATRIX.md` and the Pages table; and the weekly freshness check |
@@ -75,7 +77,9 @@ flowchart LR
 | `tools/doc_examples.py` | Runs every docs example marked runnable against the bundled mock (A8) |
 | `tools/quickstart.sh` | From a clean checkout to a first result for one framework quickstart (A4) |
 | `tools/verify-sig.mjs` | Checks the owner signature on `proofline.json` against the key pinned in `guard/owner.pub` |
+| `tools/name_guard.mjs` | A `node --test` verifier passes only when each named test ran and passed: no file-level line, suite, skip or todo counts, and every alternative must match (XC-151) |
 | `vv/claims.json` | The contract tasks claimed as done; `tools/vv.py` fails CI if any of them misses a mandatory criterion |
+| `vv/costs.json` | Each task's median seconds from CI shard receipts, which `tools/vv.py --shard` uses to balance the shards (XC-126) |
 | `examples/python/` | A stock x402 Python SDK FastAPI server that the pytest plugin test runs |
 | `action.yml` | The GitHub Action: live, 402, resource-server and offline checks, a job summary, SARIF and JUnit, a badge file and an opt-in sticky pull request comment (`pr-comment`). It fails closed when a requested run leaves no results, and runs the probe on a pinned Node that never goes on the caller's PATH |
 | `ts/src/binding.ts` | R11: payment-to-request binding on a real resource server (two routes, method, query, encoded path, SIWX) |

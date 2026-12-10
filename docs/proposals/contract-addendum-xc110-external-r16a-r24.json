@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. One Proofline task, XC-110: external modes for R16a and R24, so the tier-1 run queue (XC-98) exercises them against a project's public testnet endpoint with unpaid requests only: five GETs with a malformed PAYMENT-SIGNATURE (R24) and one HEAD (R16a) that is sent off loopback only with the operator's permission (--operator-permission, the devnet runner's convention; on the form, the optional consent.unpaid_head box). Tier 1 grows from 9 to 11 checks within eight requests a run, at least 5 s apart. Owner's go 2026-10-25T21:22Z; sys confirmed no overlap at 21:27Z. Nothing here is binding until the owner key signs it into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[]",
  "applies_after": [

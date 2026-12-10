@@ -1,7 +1,7 @@
 {
   "about": "PROPOSED, UNSIGNED. One Proofline task, XC-87: a not_applicable grade for C2 (XC-44) and C3 (XC-45) when the caller declares the client does not sign payments (signsPayments: false) and it signs nothing, and that grade carried through every report format. On 2026-10-25 an SDK that surfaces a 402 as a typed error and has no payment path by design was graded fail on C2 ('payable offer ignored') and C3 ('never pays'). Without the declaration nothing changes: a client that never pays still fails. A client declared not to sign that signs anyway is graded as usual. Owner's go, 2026-10-25T12:48Z, in chat: 'fix mcp and endpoints and then test'. Under D-AUTO-4 sys may batch-sign contracts covered by an owner go; nothing here binds until the owner key signs it into proofline.json.",
   "schema": "proofline/1",
-  "status": "proposed",
+  "status": "merged into proofline.json (signed)",
   "proposed_by": "mgillr",
   "target": "proofline.json tasks[]",
   "applies_after": [

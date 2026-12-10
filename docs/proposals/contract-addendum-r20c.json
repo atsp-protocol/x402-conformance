@@ -1,7 +1,7 @@
 {
   "about": "PROPOSED, UNSIGNED. One new Proofline task, XC-38, for R20c: a retry that re-signs a payment under the same payment-identifier id. XC-38 was reserved for this check in docs/ROADMAP.md and never used. Nothing here is binding and vv does not read this file. The task becomes part of the contract only when the owner merges it into proofline.json and re-signs it with the owner key pinned in guard/owner.pub. It builds on XC-22 (R20, R20a, R20b), which is signed and done. Every criterion except scope and pushed fails on today's tree and passes only on committed code, tests and docs. Estimated effort: 2-3 days.",
   "schema": "proofline/1",
-  "status": "proposed",
+  "status": "merged into proofline.json (signed)",
   "proposed_by": "mgillr",
   "target": "proofline.json tasks[]",
   "tasks": [

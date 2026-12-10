@@ -1,0 +1,82 @@
+{
+ "about": "PROPOSED, UNSIGNED. Amendments to the signed tasks XC-128 to XC-131. (1) XC-130: its statement for XC-130-AC01, and its description, give live's request total as the value count plus 2 (14 on a V2 route). That is wrong: live also sends R24's own unpaid GET and an unpaid control after the batch, so the total is the count plus 4 (16 on a V2 route, 28 when the route advertises V1 and V2), as README.md already says. The verifier command is unchanged; the implementation derives both totals from the code path, and a loopback test counts the requests live really sends. It also adds ts/README.md to XC-130's scope, because its R24 row says 'five malformed PAYMENT-SIGNATURE values'. (2) XC-128, XC-129 and XC-131: their descriptions are reworded so they describe each gap and its checks only, with generic examples. Nothing here is binding and CI does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
+ "schema": "proofline/1",
+ "status": "merged into proofline.json (signed)",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks[XC-128, XC-129, XC-130, XC-131]",
+ "applies_after": [
+  "XC-128",
+  "XC-129",
+  "XC-130",
+  "XC-131"
+ ],
+ "tasks": [],
+ "changes": [
+  {
+   "task": "XC-130",
+   "field": "criteria[XC-130-AC01].statement",
+   "from": "The live help text names R24's value count equal to Object.keys(MALFORMED_HEADERS).length and a request total of that count plus 2, and no help text or README line says 'five values' for R24",
+   "to": "The live help text names R24's value count equal to Object.keys(MALFORMED_HEADERS).length and the request totals that live sends: that count plus 4 on a V2 route (the GET for P1-P7, the HEAD, R24's own unpaid GET and the control after the batch) and twice the count plus 4 when the route advertises V1 and V2; a loopback run sends exactly the first total; and no help text or README line says 'five values' for R24",
+   "why": "measured in ts/src/cli.ts liveMain and ts/src/header.ts probeMalformedHeader at 46f52f8: live passes only the unpaid GET's status to probeMalformedHeader, so the probe sends its own unpaid GET, then the twelve values, then the control. A loopback run of live against a 402 route counts 16 requests."
+  },
+  {
+   "task": "XC-130",
+   "field": "description",
+   "from": "x402conf-svm live --help (ts/src/cli.ts) says R24 sends 'five values: 7 requests' and x402conf resource --malformed-header (src/x402conf/cli.py) says '(five)'. Since XC-90 the list has twelve values, so live sends 14 requests to a V2 route, and an operator who sets --max-requests from the help text cuts R24 short and quotes the wrong load to the server's operator. Both help texts state the count computed from the list the probe sends (MALFORMED_HEADERS, and the Python list), and the live total including the GET and the HEAD.",
+   "to": "x402conf-svm live --help (ts/src/cli.ts) says R24 sends 'five values: 7 requests' and x402conf resource --malformed-header (src/x402conf/cli.py) says '(five)'. Since XC-90 the list has twelve values, and live sends 16 requests to a V2 route (the GET for P1-P7, the HEAD, R24's own unpaid GET, the twelve values and the unpaid control after them) and 28 to one that advertises V1 and V2, and an operator who sets --max-requests from the help text cuts R24 short and quotes the wrong load to the server's operator. Both help texts state the count computed from the list the probe sends (MALFORMED_HEADERS, and the Python list), and the live totals, derived from the code path that sends them.",
+   "why": "the same count, in the description"
+  },
+  {
+   "task": "XC-130",
+   "field": "scope.allow",
+   "from": [
+    "ts/src/cli.ts",
+    "ts/src/header.ts",
+    "ts/test/cli.test.ts",
+    "src/x402conf/cli.py",
+    "src/x402conf/header.py",
+    "tests/test_offline.py",
+    "README.md",
+    "docs/USING.md",
+    "CHANGELOG.md"
+   ],
+   "to": [
+    "ts/src/cli.ts",
+    "ts/src/header.ts",
+    "ts/test/cli.test.ts",
+    "src/x402conf/cli.py",
+    "src/x402conf/header.py",
+    "tests/test_offline.py",
+    "README.md",
+    "docs/USING.md",
+    "CHANGELOG.md",
+    "ts/README.md"
+   ],
+   "why": "ts/README.md's R24 row says 'answer five malformed PAYMENT-SIGNATURE values'; R24 has sent twelve since XC-90"
+  },
+  {
+   "task": "XC-128",
+   "field": "description",
+   "from_sha256": "606e3a2da78403bd06125bf9b7f58c52d161074eeffbd3af7a14b446db967304",
+   "from_note": "the description as signed, identified by the SHA-256 of its UTF-8 text rather than quoted",
+   "to": "When an unpaid GET does not answer 402, P1's detail today holds only the status ({\"http\": <status>}). An operator reading the result cannot tell a broken paywall from a route that no longer charges without sending another request. P1's detail on a non-402 answer also records the content type, whether a PAYMENT-REQUIRED header was present, whether the body is an x402 object (x402Version with accepts, or an error member), and the first 512 bytes of the body as text. The same fields in the TypeScript (ts/src/resource.ts) and Python (src/x402conf/harness.py) checks, so both CLIs report one shape. Nothing extra is sent: the fields come from the answer the check already has.",
+   "why": "the example status is a generic placeholder, so the task text describes the gap and nothing else"
+  },
+  {
+   "task": "XC-129",
+   "field": "description",
+   "from_sha256": "9439408ad99f70393ec3dc2524cb170ba272f754e6c62b46888ddf5d4b96739d",
+   "from_note": "the description as signed, identified by the SHA-256 of its UTF-8 text rather than quoted",
+   "to": "A URL that answers a 3xx or a 4xx other than 402, carries no PAYMENT-REQUIRED header and has no x402 object in its body is graded P1 not_applicable with the warning 'not a paid route at this time' (for example a route that has stopped charging, a moved route or a 404), and the run's summary counts it as not applicable, not as a failure. Everything else stays a P1 error: a 2xx (the content may be served without payment), a 5xx, and any answer that carries x402 data with a status other than 402. The other P and R checks stay skipped after it, as now. Both CLIs.",
+   "why": "the same: the example describes the class of route, not a particular one"
+  },
+  {
+   "task": "XC-131",
+   "field": "description",
+   "from_sha256": "95e05ff310814c5bdeac634ce75af4750c46f4de38d0f5df13841fa0413bbe78",
+   "from_note": "the description as signed, identified by the SHA-256 of its UTF-8 text rather than quoted",
+   "to": "A new client check, security-profile. A client given a 2xx whose body is an x402 payment-required object (a V2 error body, or a V1 body with accepts) or that carries a PAYMENT-REQUIRED header must surface an error to its caller, not return the answer as the resource. HTTP calls a 200 a success, so this is hardening against a misconfigured paywall or proxy, not a spec MUST. Runs through the C family's recording proxy on loopback, like C1, with checkClientRejectsPaymentRequiredContent from x402-conformance-svm. A client that never receives the answer, or a route that cannot serve it, grades nothing.",
+   "why": "the task text states the check and its faulty builds; it does not say where a gap was seen"
+  }
+ ]
+}

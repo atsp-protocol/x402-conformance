@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. One Proofline task, XC-47, for S5 (every kind /supported advertises gets a verdict from /verify), which merged in #45. It follows the v1.5 checks addendum (XC-39 to XC-46) and is meant to be signed after it. Nothing here is binding and vv does not read this file. The task becomes part of the contract only when the owner merges it into proofline.json and re-signs it with the owner key pinned in guard/owner.pub. It has the shape of XC-46 (F12): the unittest form with a minimum test count, then the catalogue, SPEC row, FIXES section, scope and push. The requirement id is R-S5, after R-S1 to R-S4 under XC-01.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[]",
  "tasks": [

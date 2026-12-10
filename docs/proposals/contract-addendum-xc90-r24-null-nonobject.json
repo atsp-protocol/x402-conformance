@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. One Proofline task, XC-90: R24 (XC-42) also sends the JSON literal null, true and false, an empty object, an object whose required members are null, an empty value and a whitespace value, and sends every value in the V1 X-PAYMENT header when a route advertises x402Version 1. A malformed value fails if it gets a 5xx, a 2xx, a dropped connection or any /verify or /settle on the facilitator double, or if the server stops answering the absent-header control with 402 after the batch. Requests stay paced at least 5 s apart against live servers. Owner's go, 2026-10-25T16:49Z. Nothing here is binding and CI does not read this file; the task becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[]",
  "applies_after": [

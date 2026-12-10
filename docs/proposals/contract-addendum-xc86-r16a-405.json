@@ -1,7 +1,7 @@
 {
   "about": "PROPOSED, UNSIGNED. One Proofline task, XC-86: an amendment to R16a (XC-39, signed and done). R16a protects one property, that an unpaid HEAD never reaches the protected handler, but its pass condition accepted only a 402 with PAYMENT-REQUIRED, so a live server that refuses HEAD with 405 and `Allow: GET` (reproduced twice on 2026-10-25) was graded a failure although the handler is never reached. This widens the pass condition to that property: 402 with an offer, or 405 with no PAYMENT-RESPONSE. A 2xx still fails. The check id keeps its property; its name text changes to say so. The XC-39 criteria keep passing (six R16a tests remain, two are added). Owner's go, 2026-10-25T12:48Z, in chat: 'fix mcp and endpoints and then test'. Under D-AUTO-4 sys may batch-sign contracts covered by an owner go; nothing here binds until the owner key signs it into proofline.json.",
   "schema": "proofline/1",
-  "status": "proposed",
+  "status": "merged into proofline.json (signed)",
   "proposed_by": "mgillr",
   "target": "proofline.json tasks[]",
   "applies_after": [

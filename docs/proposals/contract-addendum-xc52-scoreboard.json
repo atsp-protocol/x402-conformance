@@ -1,7 +1,7 @@
 {
   "about": "PROPOSED, UNSIGNED. One Proofline task, XC-52: a static, generated per-implementation scoreboard on the existing GitHub Pages site (docs/site/scoreboard.html and scoreboard.json), built only from committed, hashed evidence (evidence/impl-matrix, evidence/self-hosted from XC-51, evidence/devnet). It is a page of per-check results, not a hosted service and not a score or certification: no composite number, every cell links the run and hash it came from, and a row under disclosure shows no per-check detail. docs/ROADMAP.md currently lists 'Hosted services or dashboards' as not on the roadmap; this task includes the owner's wording change that distinguishes a static page generated in CI from committed evidence from a hosted service. If the owner does not accept that change, do not sign this task. Nothing here is binding and vv does not read this file; it becomes part of the contract only when the owner merges it into proofline.json and re-signs it. Every criterion except scope and pushed fails on the v1.6.0 tree.",
   "schema": "proofline/1",
-  "status": "proposed",
+  "status": "merged into proofline.json (signed)",
   "proposed_by": "mgillr",
   "target": "proofline.json tasks[]",
   "applies_after": [

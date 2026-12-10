@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. One new Proofline task, XC-124, and three amendments to signed tasks. XC-124: ts/test/pace.test.ts derives the number of requests x402conf-svm live sends instead of asserting 7, and reads the report from --out (the CLI cuts a piped stdout at 8192 bytes on macOS), so it passes on main (7) and after XC-90 (16) with no edit. XC-90: AC03 and AC04 get the named-test guard XC-38 already uses, because as signed they pass on main, where no test matches their pattern (node counts the file itself as one passing test); XC-90 also depends on XC-124, so XC-124 lands first. XC-38: tools/build_coverage.py, tests/test_attestation.py and tests/test_run_queue.py join its scope, because a new catalog check needs a RUNS entry and the two tests assume the catalog equals the released suite. Nothing here is binding and CI does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[] (XC-124), tasks[XC-90].criteria[XC-90-AC03,XC-90-AC04].verifier, tasks[XC-90].depends_on and tasks[XC-38].scope.allow",
  "applies_after": [

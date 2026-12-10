@@ -343,7 +343,7 @@ class Offline(unittest.TestCase):
         emitted = {r["check"].split()[0] for r in H.check_safety(M.Reference(), M.vectors())}
         emitted |= {"S0", "S1", "S2", "S3", "S4", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P9", "P10"}
         emitted |= {f"R{i}" for i in range(11)} | {"R11", "R11a", "R11b", "R11c", "R11d", "R11e", "R11f", "R14"}
-        emitted |= {"R20", "R20a", "R20b"}
+        emitted |= {"R20", "R20a", "R20b", "R20c"}
         emitted |= {"C3"}
         emitted |= {"C2"}
         emitted |= {"C1"}
@@ -731,6 +731,240 @@ class F16(unittest.TestCase):
         ok, got = H.f16_rejects_unregistered(M.WildcardFamily("eip155"))
         self.assertFalse(ok, got)
         self.assertIs(got.get("isValid"), True)
+
+
+class Extensions(unittest.TestCase):
+    """XC-75. One normative check per extension, offline. No facilitator and no mainnet id."""
+
+    REQUIRED = {
+        "eip2612GasSponsoring", "erc20ApprovalGasSponsoring", "offer-and-receipt",
+        "builder-code", "http-message-signatures", "auth-hints",
+    }
+
+    def test_each_extension_has_anchor_control_and_faulty(self):
+        from x402conf import extensions as X
+        self.assertEqual(set(X.EXTENSIONS), self.REQUIRED)
+        for name, entry in X.EXTENSIONS.items():
+            with self.subTest(extension=name):
+                self.assertEqual(entry["profile"], "normative")
+                self.assertTrue(entry["basis"])
+                self.assertTrue(X.anchor_holds(entry["anchor"]), name)
+                self.assertTrue(entry["control"](), name)
+                self.assertTrue(entry["faulty"](), name)
+
+    def test_receipt_vectors_independent(self):
+        """The offer and receipt digests come from the fixture, not from this package's signer."""
+        from x402conf import eip712
+        from x402conf import extensions as X
+        doc = X.vectors()
+        self.assertIn("outside x402conf.eip712", doc["derived_by"])
+        self.assertNotIn("sign_digest", doc["derived_by"])
+        for kind, digest_of in (("offer", X.offer_digest), ("receipt", X.receipt_digest)):
+            row = doc[kind]
+            payload = row["payload"]
+            got = digest_of(payload)
+            self.assertEqual(got.hex(), row["digest"][2:], kind)
+            with open(X.__file__, encoding="utf-8") as src:
+                self.assertNotIn(row["digest"][2:], src.read(), kind)
+            recovered = eip712.recover(bytes.fromhex(row["digest"][2:]), row["signature"])
+            self.assertEqual(recovered, row["signer"], kind)
+            forged = dict(payload)
+            forged["amount" if kind == "offer" else "issuedAt"] = "1" if kind == "offer" else 1
+            self.assertNotEqual(digest_of(forged).hex(), row["digest"][2:], kind)
+        offer = doc["offer"]
+        self.assertEqual(X.check_offer({"payload": offer["payload"], "signature": offer["signature"]}), [])
+        self.assertEqual(offer["payload"]["payTo"], offer["signer"])
+        self.assertEqual(offer["payload"]["network"], "eip155:84532")
+        receipt = doc["receipt"]
+        self.assertEqual(
+            X.check_receipt({"payload": receipt["payload"], "signature": receipt["signature"]}, {receipt["signer"]}),
+            [])
+        self.assertEqual(receipt["payload"]["network"], "eip155:84532")
+        self.assertNotEqual(receipt["payload"]["payer"].lower(), receipt["signer"].lower())
+        self.assertTrue(X.anchor_holds({
+            "spec_file": "specs/extensions/extension-offer-and-receipt.md",
+            "upstream_commit": X.SNAPSHOT,
+            "line_start": 371,
+            "line_end": 371,
+            "quoted_text_sha256": "ce6b6e0c403b119770434cfb7d8947f9537087d25ebbb54a360499ababf82bed",
+        }))
+
+
+class R24HelpCount(unittest.TestCase):
+    """XC-130-AC02. The --malformed-header help names the length of the list the Python R24 sends."""
+
+    def test_resource_help_names_the_value_count(self):
+        from x402conf import external
+        sub = next(a for a in cli.parser()._actions if isinstance(a, __import__("argparse")._SubParsersAction))
+        text = sub.choices["resource"].format_help()
+        self.assertIn(f"({len(external.MALFORMED_HEADERS)} values)", " ".join(text.split()))
+        self.assertNotIn("(five)", text)
+
+
+# XC-128: the same body the TypeScript test serves (ts/test/resource.test.ts P1_EVIDENCE_BODY), so both CLIs report one shape.
+P1_EVIDENCE_BODY = json.dumps({"error": "this route does not charge at this time", "detail": "x" * 560},
+                              separators=(",", ":"))
+
+
+class P1Evidence(unittest.TestCase):
+    """XC-128-AC02 (and AC03 for Python). P1 on a non-402 answer records content_type, payment_required_header,
+    x402_body and the body's first 512 bytes beside http; on a 402 the detail stays {"http": 402}; one GET either way."""
+
+    def _serve(self):
+        import http.server
+        import threading
+        hits = []
+
+        class Fake(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                hits.append(self.path)
+                if self.path == "/paid402":
+                    import base64
+                    pr = {"x402Version": 2, "resource": {"url": "http://127.0.0.1/paid"}, "accepts": [
+                        {"scheme": "exact", "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+                         "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "amount": "1000",
+                         "maxTimeoutSeconds": 60, "extra": {"name": "USDC", "version": "2"}}]}
+                    body = b"{}"
+                    self.send_response(402)
+                    self.send_header("content-type", "application/json")
+                    self.send_header("payment-required", base64.b64encode(json.dumps(pr).encode()).decode())
+                else:
+                    body = P1_EVIDENCE_BODY.encode()
+                    self.send_response(409)
+                    self.send_header("content-type", "application/json")
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        return f"http://127.0.0.1:{srv.server_address[1]}", hits
+
+    def test_non_402_records_the_five_fields(self):
+        base, hits = self._serve()
+        p1 = H.check_402(H.fetch_402(base + "/gone"))[0]
+        self.assertFalse(p1["pass"])
+        # "holds" (XC-128-AC02): the five fields, whatever else XC-129 adds beside them (its not-a-paid-route warning)
+        five = ("http", "content_type", "payment_required_header", "x402_body", "body_excerpt")
+        self.assertEqual({k: p1["detail"].get(k) for k in five},
+                         {"http": 409, "content_type": "application/json", "payment_required_header": False,
+                          "x402_body": False, "body_excerpt": P1_EVIDENCE_BODY.encode()[:512].decode("utf-8", "replace")})
+        self.assertEqual(hits, ["/gone"])
+
+    def test_x402_body_needs_x402version_with_accepts_or_error(self):
+        def d(body, headers=None):
+            return H.check_402({"status": 409, "headers": headers or {}, "body": body})[0]["detail"]
+        self.assertTrue(d(json.dumps({"x402Version": 2, "accepts": []}).encode())["x402_body"])
+        self.assertTrue(d(json.dumps({"x402Version": 1, "error": "X-PAYMENT header is required"}).encode())["x402_body"])
+        self.assertFalse(d(json.dumps({"error": "not found"}).encode())["x402_body"])
+        self.assertFalse(d(json.dumps({"accepts": []}).encode())["x402_body"])
+        self.assertFalse(d(b"<html>moved</html>")["x402_body"])
+        self.assertTrue(d(b"", {"payment-required": "e30="})["payment_required_header"])
+        self.assertIsNone(d(b"")["content_type"])
+
+    def test_402_detail_unchanged_and_one_request(self):
+        base, hits = self._serve()
+        p1 = H.check_402(H.fetch_402(base + "/paid402"))[0]
+        self.assertEqual(p1["detail"], {"http": 402})
+        self.assertTrue(p1["pass"])
+        self.assertEqual(hits, ["/paid402"])
+
+
+# XC-129: the same routes as ts/test/resource.test.ts p1Server().
+P1_NA_BODY = json.dumps({"error": "this route does not charge at this time"})
+
+
+def _p1_routes(test):
+    import base64
+    import http.server
+    import threading
+    pr = {"x402Version": 2, "resource": {"url": "http://127.0.0.1/paid"}, "accepts": [
+        {"scheme": "exact", "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+         "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "amount": "1000", "maxTimeoutSeconds": 60,
+         "extra": {"name": "USDC", "version": "2"}}]}
+    v1 = {"x402Version": 1, "accepts": [dict(pr["accepts"][0], network="base-sepolia", maxAmountRequired="1000")]}
+    routes = {"/gone409": (409, P1_NA_BODY, {}), "/missing404": (404, json.dumps({"error": "not found"}), {}),
+              "/free200": (200, json.dumps({"content": "served without payment"}), {}),
+              "/broken500": (500, json.dumps({"error": "internal"}), {}),
+              "/pr409": (409, P1_NA_BODY, {"payment-required": base64.b64encode(json.dumps(pr).encode()).decode()}),
+              "/v1body200": (200, json.dumps(v1), {}),
+              "/x402body409": (409, json.dumps({"x402Version": 2, "accepts": pr["accepts"]}), {})}
+
+    class Fake(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            status, body, headers = routes.get(self.path, (418, "{}", {}))
+            raw = body.encode()
+            self.send_response(status)
+            self.send_header("content-type", "application/json")
+            for k, v in headers.items():
+                self.send_header(k, v)
+            self.send_header("content-length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    test.addCleanup(srv.server_close)
+    test.addCleanup(srv.shutdown)
+    return f"http://127.0.0.1:{srv.server_address[1]}"
+
+
+class P1NotAPaidRoute(unittest.TestCase):
+    """XC-129-AC01. A 409 with a JSON error body and no x402 data, and a 404: P1 not_applicable with the warning, the
+    report's summary.failed 0, and the resource command's --fail-on-error exit 0."""
+
+    def test_409_and_404_are_not_a_paid_route(self):
+        base = _p1_routes(self)
+        for route in ("/gone409", "/missing404"):
+            run = H.run_resource(base + route)
+            p1 = run["checks"][0]
+            self.assertEqual((p1["status"], p1["severity"], p1["detail"]["warning"]),
+                             ("not_applicable", "warning", "not a paid route at this time"), route)
+            rep = cli.make_report("resource-402", run["target"], run["checks"])
+            self.assertEqual((rep["summary"]["failed"], rep["summary"].get("not_applicable")), (0, ["P1"]), route)
+            self.assertFalse(cli.failed_errors([run]), route)
+
+    def test_the_cli_exits_0_with_fail_on_error(self):
+        base = _p1_routes(self)
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+            code = cli.main(["resource", base + "/gone409", "--fail-on-error"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out.getvalue())["results"][0]["checks"][0]["status"], "not_applicable")
+
+
+class P1StillFails(unittest.TestCase):
+    """XC-129-AC02. A 200 with content, a 500, a 409 with PAYMENT-REQUIRED, a 200 with a V1 body with accepts, and a
+    409 with an x402 body stay P1 errors."""
+
+    def test_redirects_graded_from_the_answer(self):
+        # urllib follows redirects, so a loopback route cannot show a 3xx to the check; check_402 grades the answer
+        na = H.check_402({"status": 301, "headers": {"location": "/elsewhere"}, "body": b""})[0]
+        self.assertEqual((na["status"], na["severity"]), ("not_applicable", "warning"))
+        import base64
+        hdr = base64.b64encode(json.dumps({"x402Version": 2, "accepts": []}).encode()).decode()
+        err = H.check_402({"status": 301, "headers": {"payment-required": hdr}, "body": b""})[0]
+        self.assertEqual((err.get("status", "fail"), err["severity"]), ("fail", "error"))
+        for status in (299, 600):
+            e = H.check_402({"status": status, "headers": {}, "body": b""})[0]
+            self.assertEqual((e.get("status", "fail"), e["severity"]), ("fail", "error"), status)
+
+    def test_each_stays_a_p1_error(self):
+        base = _p1_routes(self)
+        for route in ("/free200", "/broken500", "/pr409", "/v1body200", "/x402body409"):
+            run = H.run_resource(base + route)
+            p1 = run["checks"][0]
+            self.assertEqual((p1.get("status", "fail"), p1["severity"], p1["pass"]), ("fail", "error", False), route)
+            rep = cli.make_report("resource-402", run["target"], run["checks"])
+            self.assertEqual(rep["summary"]["failed_ids"], ["P1"], route)
+            self.assertTrue(cli.failed_errors([run]), route)
 
 
 if __name__ == "__main__":

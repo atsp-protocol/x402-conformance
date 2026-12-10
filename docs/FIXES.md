@@ -140,8 +140,14 @@ nothing. Record the transaction, nonce and requirements hash in `/settle` only.
 
 ## P1
 **What failed.** An unpaid `GET` of your paid URL wasn't answered with HTTP 402. A 200 means content is served without
-payment; a 404 or 5xx means the probe didn't reach a paid route.
+payment; a 5xx means the route is broken; and a 409, 404 or other answer that still carries a `PAYMENT-REQUIRED` header or
+an x402 body is a paywall that answers with the wrong status.
 **How to fix it.** Put the payment middleware in front of the route and check the URL.
+**Not a paid route at this time.** A 3xx, or a 4xx other than 402, with no `PAYMENT-REQUIRED` header and no x402 object in
+its body (no `x402Version` with `accepts` or `error`) is graded not applicable, with the warning "not a paid route at this
+time": the route has stopped charging, moved, or does not exist. The run's summary does not count it as a failure. The
+detail keeps the status, content type and the first 512 bytes of the body, so you can see which it was. Still P1 errors:
+a 2xx, a 5xx, a non-402 answer with a `PAYMENT-REQUIRED` header, and a non-402 answer whose body is an x402 object.
 
 ## P2
 **What failed.** The 402 carried no `PAYMENT-REQUIRED` header (V2) and no V1 `PaymentRequired` JSON body, or the header
@@ -562,6 +568,19 @@ paid result is lost. A client that re-signs with no key leaves a server nothing 
 **How to fix it.** Server: serve a resent payment from the idempotency record above. Client: generate one payment id per
 logical request and append it in `onBeforePaymentCreation` (`appendPaymentIdentifierToExtensions`), or resend the
 same `PAYMENT-SIGNATURE` on retry.
+
+## R20c
+**What failed.** The client timed out before `/settle` answered and retried with a newly signed payment under the same
+payment-identifier id. The retry was settled, so the request was paid twice, or the server answered it with neither the
+original result nor a clear refusal (a 409, or another 4xx whose error names the id).
+**Why it matters.** The payment-identifier id names one purchase. A re-signed payment under an id the server has already
+settled is the same purchase, so settling it charges the buyer twice. A refusal that doesn't say why leaves the client
+unable to tell a conflict from any other error.
+**How to fix it.** Keep a record keyed by the payment-identifier id, written after settlement. When a request arrives
+with an id in the record and a different payment, return the recorded result with its original `PAYMENT-RESPONSE`, or
+refuse it with 409 and an error that names the id. Either way, do it before the payment middleware runs, so the retry
+never reaches `/settle`. R20a stays strict: a 409 refusal passes R20c and still fails R20a, because the client loses the
+result it paid for. To pass both, return the recorded result to a same-id retry from the same payer (R20a above).
 
 ## U1
 **What failed.** Your `upto` route asked the facilitator to settle more than the maximum the client signed: the
