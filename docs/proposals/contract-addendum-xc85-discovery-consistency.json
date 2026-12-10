@@ -1,7 +1,7 @@
 {
   "about": "PROPOSED, UNSIGNED. One Proofline task, XC-85: P9 (the bazaar discovery info in a 402 validates against the schema the endpoint ships with it) and P10 (the host's /.well-known/x402 manifest lists the paid URL on its own host and declares terms a live offer matches). Both come from a live run on 2026-10-25 where a seller's bazaar example sent `limit` as the string \"3\" while its own schema typed it integer, which no check caught. XC-36 (D1, signed) grades a facilitator's discovery API; it does not read a resource server's own bazaar extension or well-known manifest, so this does not duplicate it. P9 adds no request; P10 adds one GET per origin and only with --well-known. Owner's go, 2026-10-25T12:48Z, in chat: 'fix mcp and endpoints and then test'. Under D-AUTO-4 sys may batch-sign contracts covered by an owner go; nothing here binds until the owner key signs it into proofline.json.",
   "schema": "proofline/1",
-  "status": "proposed",
+  "status": "merged into proofline.json (signed)",
   "proposed_by": "mgillr",
   "target": "proofline.json tasks[]",
   "applies_after": [

@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. Six Proofline tasks, XC-132 to XC-137, where the suite's records or grades fall short of its own checks: S0 is written only on a failure (XC-132); a resource run cut short by its budget drops the R24 cases it sent (XC-133); the pacing record has no status (XC-134); P4 fails a network the pinned spec does not document (XC-135); the payment-identifier checks are graded on routes that do not declare it (XC-136); R18 misses a transaction carried in PAYMENT-RESPONSE (XC-137). Nothing here is binding and vv does not read this file. It becomes part of the contract only when the owner merges it into proofline.json and re-signs it with the owner key pinned in guard/owner.pub.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[]",
  "applies_after": [
@@ -77,7 +77,8 @@
    "phase": "implement",
    "owner": "mgillr",
    "depends_on": [
-    "XC-90"
+    "XC-90",
+    "XC-151"
    ],
    "requirements": [
     "P1",
@@ -111,7 +112,7 @@
      "statement": "Every request recorded by the TypeScript paced fetch has a status or an error",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^paced fetch records status' dist/test/pace.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/pace.test.js '^paced fetch records status'"
      }
     }
    ]
@@ -155,7 +156,8 @@
    "phase": "implement",
    "owner": "mgillr",
    "depends_on": [
-    "XC-90"
+    "XC-90",
+    "XC-151"
    ],
    "requirements": [
     "R12",
@@ -177,10 +179,10 @@
     {
      "id": "XC-136-AC01",
      "mandatory": true,
-     "statement": "Against a loopback route that does not declare payment-identifier, R12, R13, R20a and R20c are 'unsupported'; against one that declares it and charges twice, they fail",
+     "statement": "Against a loopback route that does not declare payment-identifier, R12, R13, R20a and R20c are 'unsupported'; against one that declares it and charges twice, they fail (one test per check, named 'payment-identifier not declared: R12 ...', '... R13 ...', '... R20a ...' and '... R20c ...', each covering the undeclared and the declared-and-charged-twice route)",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^payment-identifier not declared' dist/test/concurrency.test.js dist/test/retry.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/concurrency.test.js dist/test/retry.test.js '^payment-identifier not declared: R12 ' '^payment-identifier not declared: R13 ' '^payment-identifier not declared: R20a ' '^payment-identifier not declared: R20c '"
      }
     }
    ]
@@ -191,7 +193,8 @@
    "phase": "implement",
    "owner": "mgillr",
    "depends_on": [
-    "XC-90"
+    "XC-90",
+    "XC-151"
    ],
    "requirements": [
     "R18"
@@ -211,7 +214,7 @@
      "statement": "A pending answer whose PAYMENT-RESPONSE header carries the transaction is graded as surfacing it",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node --test --test-name-pattern='^R18 decoded PAYMENT-RESPONSE' dist/test/pending.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/pending.test.js '^R18 decoded PAYMENT-RESPONSE'"
      }
     }
    ]

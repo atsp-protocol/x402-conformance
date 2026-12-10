@@ -1,7 +1,7 @@
 {
   "about": "PROPOSED, UNSIGNED. 1.6.0 scope completion: adds the two facilitator checks F13 (XC-49, asset substitution) and F14 (XC-50, network substitution) built from a public reviewer's comment, and amends the 1.6.0 release task XC-48 to depend on them so they are bound to the v1.6.0 tag. Nothing here is binding until merged into proofline.json and signed. Each XC-49/XC-50 criterion fails on the base commit and passes at the commit that adds the check; the XC-48 amendment only extends its depends_on.",
   "schema": "proofline/1",
-  "status": "proposed",
+  "status": "merged into proofline.json (signed)",
   "proposed_by": "mgillr",
   "target": "proofline.json tasks[]",
   "tasks": [

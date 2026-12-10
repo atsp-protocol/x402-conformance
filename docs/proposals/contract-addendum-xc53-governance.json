@@ -1,7 +1,7 @@
 {
   "about": "PROPOSED, UNSIGNED. One Proofline task, XC-53: a stewardship and governance document (GOVERNANCE.md) and a stable, machine-readable check-ID registry (docs/check-ids.json) that CI holds to the published catalogue, so other projects can cite a check id and rely on it not changing meaning. XC-00 covers licence, notice, CODEOWNERS and SECURITY but no governance document, and a suite that wants to be the one everyone runs has to say who decides, how a check gets in, how ids stay stable and how it stays vendor-neutral. Nothing here is binding and vv does not read this file; it becomes part of the contract only when the owner merges it into proofline.json and re-signs it with the owner key pinned in guard/owner.pub. Every criterion except scope and pushed fails on the v1.6.0 tree. The stewardship section states the owner's own position on a future neutral home; this task does not contact anyone.",
   "schema": "proofline/1",
-  "status": "proposed",
+  "status": "merged into proofline.json (signed)",
   "proposed_by": "mgillr",
   "target": "proofline.json tasks[]",
   "tasks": [

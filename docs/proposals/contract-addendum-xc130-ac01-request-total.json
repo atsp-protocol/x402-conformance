@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. Amendments to the signed tasks XC-128 to XC-131. (1) XC-130: its statement for XC-130-AC01, and its description, give live's request total as the value count plus 2 (14 on a V2 route). That is wrong: live also sends R24's own unpaid GET and an unpaid control after the batch, so the total is the count plus 4 (16 on a V2 route, 28 when the route advertises V1 and V2), as README.md already says. The verifier command is unchanged; the implementation derives both totals from the code path, and a loopback test counts the requests live really sends. It also adds ts/README.md to XC-130's scope, because its R24 row says 'five malformed PAYMENT-SIGNATURE values'. (2) XC-128, XC-129 and XC-131: their descriptions are reworded so they describe each gap and its checks only, with generic examples. Nothing here is binding and CI does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[XC-128, XC-129, XC-130, XC-131]",
  "applies_after": [

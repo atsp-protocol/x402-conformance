@@ -75,6 +75,7 @@ flowchart LR
 | `tools/doc_examples.py` | Runs every docs example marked runnable against the bundled mock (A8) |
 | `tools/quickstart.sh` | From a clean checkout to a first result for one framework quickstart (A4) |
 | `tools/verify-sig.mjs` | Checks the owner signature on `proofline.json` against the key pinned in `guard/owner.pub` |
+| `tools/name_guard.mjs` | A `node --test` verifier passes only when each named test ran and passed: no file-level line, suite, skip or todo counts, and every alternative must match (XC-151) |
 | `vv/claims.json` | The contract tasks claimed as done; `tools/vv.py` fails CI if any of them misses a mandatory criterion |
 | `vv/costs.json` | Each task's median seconds from CI shard receipts, which `tools/vv.py --shard` uses to balance the shards (XC-126) |
 | `examples/python/` | A stock x402 Python SDK FastAPI server that the pytest plugin test runs |

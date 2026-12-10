@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. One new Proofline task, XC-126: balance the vv shards by each task's measured seconds instead of its position in the contract, because the position split put XC-26 (7.3 minutes) and XC-02 in one shard, which reached 15.6 minutes against XC-125's 15 and a job limit of 20. Nothing here is binding and CI does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[] (XC-126)",
  "applies_after": [
