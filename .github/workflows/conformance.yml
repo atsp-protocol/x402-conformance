@@ -43,6 +43,11 @@ on:
         required: false
         type: string
         default: "4020"
+      route:
+        description: The paid route the suite checks, for example /paid.
+        required: false
+        type: string
+        default: /paid
     outputs:
       run_json:
         description: The signed run.json, base64-encoded (tools/attestation.py verify --suite --file-env).
@@ -87,7 +92,8 @@ jobs:
           X402_RUNTIME: ${{ inputs.runtime }}
           X402_START: ${{ inputs.start }}
           X402_PORT: ${{ inputs.port }}
-        run: python3 suite/tools/maintainer_run.py package --row "$X402_ROW" --base project --path "$X402_PATH" --type "$X402_TYPE" --runtime "$X402_RUNTIME" --start "$X402_START" --port "$X402_PORT" --out x402run
+          X402_ROUTE: ${{ inputs.route }}
+        run: python3 suite/tools/maintainer_run.py package --row "$X402_ROW" --base project --path "$X402_PATH" --type "$X402_TYPE" --runtime "$X402_RUNTIME" --start "$X402_START" --port "$X402_PORT" --route "$X402_ROUTE" --out x402run
       - uses: actions/upload-artifact@v4
         with:
           name: x402-conformance-run
