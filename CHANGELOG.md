@@ -11,6 +11,13 @@
   redirects. `tools/no_follow_guard.py` rejects a `fetch(` without redirect `manual` and the global `fetch` used as a
   value; `ts/test/nofollow.test.ts` points each probe family, each client check, the library entry points and R24 at a
   302 to a second loopback server, which must receive nothing.
+- Payment-identifier checks are not graded on a route that does not declare the extension (task XC-136). R12, R13, R20a
+  and R20c grade how a server deduplicates one payment identifier; on a route whose 402 does not declare
+  `payment-identifier` they were graded as failures, while R19 and R21 return `unsupported` when a route does not offer
+  what they test. Now they return `unsupported` with the reason "the route's 402 does not declare the
+  payment-identifier extension, so this check was not graded", and their requests are not sent, so nothing is paid for
+  them. On a route that declares it they are graded as before. R20b, the same signed payment resent, is graded either
+  way. The stock `@x402/express` example declares no extension, so its R12, R13, R20a and R20c are now `unsupported`.
 - R2 to R9 record the facilitator calls of each paid request, and a fault the server never reached is not a pass (task
   XC-140, as amended). Each of R2 to R9 now carries `facilitator_calls` (`verify` and `settle` counted apart; R2 has
   `first` and `second`), counted on the deadline path too. R3 to R9 are graded `unsupported`, with the reason "the fault
@@ -246,6 +253,13 @@
   before 1.7.0 it exited 3, which `ts/README.md` documented since 1.5.0 as "an unsupported result takes precedence over
   a failed one" (task XC-140, as amended). A CI step that treated 3 as "skip" no longer hides a failure behind it. 3 now
   means nothing failed and a check is unsupported.
+
+**Fixed**
+- macOS: the `x402conf-svm` JSON on a pipe was cut short when the run exited (task XC-140). The CLI called
+  `process.exit()` while stdout was still being written; on macOS a pipe is written asynchronously, so a report longer
+  than one pipe buffer (8 KB) reached `| jq` or a parent process truncated. XC-140's `facilitator_calls` made the probe's
+  report pass 8 KB. The CLI now exits once stdout and stderr have flushed, so an error printed just before the exit is not
+  cut either. Linux writes pipes synchronously, so CI never showed it.
 
 ## 1.6.0 (2026-10-24)
 - The contract: XC-48, Release 1.6.0, carries the tasks that were still open when 1.5.0 was planned and the two added

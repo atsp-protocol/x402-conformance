@@ -6,6 +6,7 @@ import { startDouble } from "../src/double.js";
 import { probeParallel, probeReplicas } from "../src/concurrency.js";
 import { BASE_SEPOLIA, DEVNET, newReplicaStore, startReplicaServer, type ReplicaFault } from "../example/replica-server.js";
 import type { Result } from "../src/probe.js";
+import { startStockExpress } from "../example/express-server.js";
 
 const NETS = [["Solana devnet", DEVNET], ["Base Sepolia", BASE_SEPOLIA]] as const;
 const one = (id: string, rs: Result[]) => {
@@ -74,4 +75,41 @@ for (const [name, net] of NETS) {
     assert.equal(result.pass, false, JSON.stringify(result));
     assert.equal(double.calls.filter((c) => c.path === "/settle").length, 0);
   });
+}
+
+// XC-136: on the stock @x402/express example, which does not declare payment-identifier, R12 and R13 are not graded and
+// nothing is paid; a route that declares it and charges one identifier twice still fails.
+const NOT_DECLARED = /does not declare the payment-identifier extension/;
+for (const [name, net] of NETS) {
+  test(`payment-identifier not declared: R12 is unsupported on a route that does not declare it, and fails on one that declares it and charges twice, ${name}`,
+    async () => {
+      const double = await startDouble(0);
+      const s = await startStockExpress(double.url, net);
+      let r: Result;
+      try { r = one("R12", await probeParallel(s.url, double, { network: net })); } finally { await s.close(); await double.close(); }
+      assert.equal(r.status, "unsupported", JSON.stringify(r));
+      assert.equal(r.pass, false);
+      assert.match(String((r.detail as any).reason), NOT_DECLARED);
+      assert.equal(double.calls.filter((c) => c.path === "/settle").length, 0, "nothing was paid for an ungraded check");
+      const { result } = await parallel("check_then_set", net);
+      assert.equal(result.status, "fail", JSON.stringify(result));
+      assert.ok((result.detail as any).successful_settles > 1, JSON.stringify(result.detail));
+    });
+  test(`payment-identifier not declared: R13 is unsupported on a route that does not declare it, and fails on one that declares it and charges twice, ${name}`,
+    async () => {
+      const double = await startDouble(0);
+      const a = await startStockExpress(double.url, net);
+      const b = await startStockExpress(double.url, net);
+      let r: Result;
+      try { r = one("R13", await probeReplicas(a.url, b.url, double, { network: net })); } finally {
+        await a.close(); await b.close(); await double.close();
+      }
+      assert.equal(r.status, "unsupported", JSON.stringify(r));
+      assert.equal(r.pass, false);
+      assert.match(String((r.detail as any).reason), NOT_DECLARED);
+      assert.equal(double.calls.filter((c) => c.path === "/settle").length, 0, "nothing was paid for an ungraded check");
+      const { result } = await replicas(false, net);
+      assert.equal(result.status, "fail", JSON.stringify(result));
+      assert.ok((result.detail as any).successful_settles > 1, JSON.stringify(result.detail));
+    });
 }
