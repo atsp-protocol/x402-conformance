@@ -521,7 +521,8 @@ forget it (see `ts/example/cache-server.ts`).
 **What failed.** While a settlement was pending, lost or late, your server served the content before the payment was
 final, or refused the request without naming the transaction, the payment id, the nonce or the signature, so the
 client could not tell what it had paid for; or a settle whose answer was lost had completed, and neither that request
-nor its retries were served (`settled, never served`): the buyer paid and got nothing.
+nor its retries were served (`settled, never served`): the buyer paid and got nothing; or the content was served for a
+payment no settlement completed.
 **Why it matters.** `settlement_pending`, a settle that times out and a settle that succeeded after you gave up all
 leave you unsure whether the funds moved. Serving on a guess gives the content away when the transaction later
 fails; refusing with nothing to go on leaves a buyer who did pay with no way to reconcile or retry.

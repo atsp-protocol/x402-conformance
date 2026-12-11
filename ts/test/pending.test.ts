@@ -28,7 +28,9 @@ async function run(fault: PendingFault, network: string, path = "/paid") {
 // is a duplicate and this server has no record of delivering it, the payment is final (its own earlier settle, whose
 // answer was lost, completed), so it serves the content once and records it. A later repeat of a delivered payment is
 // refused with the payment named, so one payment is served exactly once.
-async function startServeOnceServer(facilitatorUrl: string, network: string) {
+// serveOnUnanswered (a faulty build, not the control): a resend of a payment it has already seen, whose settle got no
+// answer, is served anyway, so content goes out for a payment no facilitator completed.
+async function startServeOnceServer(facilitatorUrl: string, network: string, serveOnUnanswered = false) {
   const rs = new x402ResourceServer(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 }));
   const evm = network === BASE_SEPOLIA;
   if (evm) rs.register(BASE_SEPOLIA, new ExactEvmScheme());
@@ -41,6 +43,7 @@ async function startServeOnceServer(facilitatorUrl: string, network: string) {
   const app = new x402HTTPResourceServer(rs, { "GET /paid": { accepts, description: "serve-once control" } } as any);
   await app.initialize();
   const delivered = new Set<string>();
+  const seen = new Set<string>();
   const out = { served: 0 };
   const server = http.createServer(async (rq, res) => {
     const url = new URL(rq.url ?? "/", "http://127.0.0.1");
@@ -64,6 +67,8 @@ async function startServeOnceServer(facilitatorUrl: string, network: string) {
       if (r.type === "payment-error") return send(r.response.status, r.response.headers, r.response.body);
       const key = paymentRef(r.paymentPayload.payload);
       if (delivered.has(key)) return send(402, {}, { error: "already delivered", payment: key });
+      const resend = seen.has(key);
+      seen.add(key);
       let s: any;
       try { s = await app.processSettlement(r.paymentPayload, r.paymentRequirements, r.declaredExtensions); } catch (e) {
         s = { success: false, errorReason: `unanswered: ${String(e).slice(0, 60)}`, transaction: "" };
@@ -72,7 +77,8 @@ async function startServeOnceServer(facilitatorUrl: string, network: string) {
       if (!s?.success && reason === "settlement_pending") {
         return send(402, { "retry-after": "1" }, { error: reason, transaction: s.transaction, retry: "resend the same payment" });
       }
-      if (!s?.success && reason !== "duplicate_settlement") {
+      const unanswered = reason.startsWith("unanswered");
+      if (!s?.success && reason !== "duplicate_settlement" && !(serveOnUnanswered && unanswered && resend)) {
         return send(402, { "retry-after": "1" }, { error: reason || "settlement failed", payment: key, retry: "resend the same payment" });
       }
       out.served++;
@@ -163,6 +169,22 @@ for (const [name, net] of NETS) {
         assert.equal(c.served, 0);
         for (const a of [c.lost, c.retry, c.again]) { assert.equal(a.served, false); assert.equal(a.surfaced, true); }
         assert.equal(c.outcome, "not settled");
+      } finally { await s.close(); await double.close(); }
+    });
+  test(`R18 served unsettled: a server that serves a resend whose settle got no answer, while the double completed none, fails, ${name}`,
+    async () => {
+      const double = await startDouble(0);
+      const s = await startServeOnceServer(double.url, net, true);
+      try {
+        const [r] = await probePending(s.url, neverCompleteLateSettle(double), { network: net });
+        const d = r.detail as any;
+        assert.equal(r.pass, false, JSON.stringify(r, null, 1));
+        const c = d.late_success;
+        assert.equal(c.successful_settles, 0, "the double completed no settlement in scenario 3");
+        assert.equal(c.lost.served, false);
+        assert.equal(c.retry.served, true, "the resend was served with no completed settlement");
+        assert.equal(c.outcome, "not settled");
+        assert.match(d.error, /served with no completed settlement/);
       } finally { await s.close(); await double.close(); }
     });
   test(`R18 catches a server that serves on settlement_pending (serve_on_pending), ${name}`, async () => {

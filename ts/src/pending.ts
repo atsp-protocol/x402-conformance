@@ -119,6 +119,10 @@ export async function probePending(url: string, double: Double, opts: PendingOpt
       problems.push("settled, never served: the double completed the settlement whose answer was lost, but neither that "
         + "request nor its retries were served");
     }
+    if (settled === 0 && grants > 0) {
+      problems.push("served with no completed settlement: the content was served for a payment the facilitator never "
+        + "settled");
+    }
     for (const a of [retry, again]) if (!a.served && !a.surfaced) { problems.push("a retry after a lost answer was refused without surfacing the payment"); break; }
   }
   double.mode = "reference";
