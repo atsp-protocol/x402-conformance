@@ -65,10 +65,10 @@ async function runSiwxMainnetFirst() {
   }
 }
 
-// The SIWX server with an exact Solana devnet offer on the expensive route only: listed before its exact Base Sepolia
-// offer ("first"), or in its place ("only"); sign-in-with-x declared for it too; the chain of every SIGN-IN-WITH-X it
-// receives recorded.
-async function runSiwxSolanaOnExpensive(where: "first" | "only") {
+// The SIWX server with another exact offer on the expensive route only (Solana devnet, or Base mainnet): listed before
+// its exact Base Sepolia offer ("first"), or in its place ("only"); sign-in-with-x declared for it too; the chain of
+// every SIGN-IN-WITH-X it receives recorded.
+async function runSiwxOtherOfferOnExpensive(where: "first" | "only", network: string = DEVNET) {
   const double = await startDouble(0);
   const chains: string[] = [];
   const pre = (req: any, res: any, next: () => void) => {
@@ -80,11 +80,11 @@ async function runSiwxSolanaOnExpensive(where: "first" | "only") {
         return set(name, value);
       }
       const pr: any = decodePaymentRequiredHeader(String(value));
-      const solana = { ...pr.accepts[0], network: DEVNET };
-      pr.accepts = where === "first" ? [solana, ...pr.accepts] : [solana];
+      const other = { ...pr.accepts[0], network };
+      pr.accepts = where === "first" ? [other, ...pr.accepts] : [other];
       const ext = pr.extensions["sign-in-with-x"];
-      const solanaChain = { ...ext.supportedChains[0], chainId: DEVNET };
-      ext.supportedChains = where === "first" ? [solanaChain, ...ext.supportedChains] : [solanaChain];
+      const otherChain = { ...ext.supportedChains[0], chainId: network };
+      ext.supportedChains = where === "first" ? [otherChain, ...ext.supportedChains] : [otherChain];
       return set(name, encodePaymentRequiredHeader(pr));
     };
     next();
@@ -105,15 +105,22 @@ async function runSiwxSolanaOnExpensive(where: "first" | "only") {
 describe("R11f sign-in-with-x binding", () => {
   test("R11f: an exact Solana offer listed before the exact Base Sepolia one: the EVM offer is tested, Solana never signed",
     async () => {
-      const { r, chains } = await runSiwxSolanaOnExpensive("first");
+      const { r, chains } = await runSiwxOtherOfferOnExpensive("first");
+      assert.ok(chains.length > 0, `no SIGN-IN-WITH-X reached the server: ${JSON.stringify(r)}`);
+      assert.deepEqual(chains.filter((c) => c !== BASE_SEPOLIA), [], `chains signed for: ${chains.join(", ")}`);
+      assert.equal(r.status, "pass", JSON.stringify(r, null, 1));
+    });
+  test("R11f: an exact Base mainnet offer listed before the Base Sepolia one: Sepolia is tested, mainnet never signed",
+    async () => {
+      const { r, chains } = await runSiwxOtherOfferOnExpensive("first", "eip155:8453");
       assert.ok(chains.length > 0, `no SIGN-IN-WITH-X reached the server: ${JSON.stringify(r)}`);
       assert.deepEqual(chains.filter((c) => c !== BASE_SEPOLIA), [], `chains signed for: ${chains.join(", ")}`);
       assert.equal(r.status, "pass", JSON.stringify(r, null, 1));
     });
   test("R11f: an expensive route with no exact EVM offer is unsupported, with nothing paid or signed", async () => {
-    const { r, chains, facilitatorCalls, paths } = await runSiwxSolanaOnExpensive("only");
+    const { r, chains, facilitatorCalls, paths } = await runSiwxOtherOfferOnExpensive("only");
     assert.equal(r.status, "unsupported", JSON.stringify(r, null, 1));
-    assert.match(String((r.detail as any).reason), /no exact EVM offer/, JSON.stringify(r, null, 1));
+    assert.match(String((r.detail as any).reason), /no exact offer on an EVM test chain/, JSON.stringify(r, null, 1));
     assert.deepEqual(chains, [], "a SIGN-IN-WITH-X was sent");
     assert.equal(facilitatorCalls, 0, `the facilitator double was asked to verify or settle: ${paths.join(", ")}`);
   });

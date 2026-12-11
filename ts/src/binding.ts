@@ -228,19 +228,21 @@ async function siwxCheck(t: { cheap: string; expensive: string }, _double: Doubl
     return (await get(url, { "SIGN-IN-WITH-X": siwx.encodeSIWxHeader(payload) })).status;
   };
   try {
-    // The first exact EVM offer of each route: a host may list another chain first and still be tested.
-    const evm = (n: string) => n.startsWith("eip155:");
+    // The first exact offer on an EVM test chain, per route: a host may list another chain (or Base mainnet) first and
+    // still be tested.
+    const evm = (n: string) => n.startsWith("eip155:") && TEST_CHAINS.has(n.slice("eip155:".length));
     const cheap = await challenge(t.cheap, evm);
     const dear = await challenge(t.expensive, evm);
     const moved = movedPair(R11F, [cheap, dear], { statuses: [cheap.status, dear.status] });
     if (moved) return moved;
     if (!cheap.accepted || !dear.accepted) {
-      // Both routes priced, but one has no exact EVM offer: the host did nothing wrong for R11f; it is not graded.
+      // Both routes priced, but one has no exact EVM test-chain offer: the host did nothing wrong; R11f is not graded.
       const priced = [cheap, dear].every((c) => c.status === 402 && Array.isArray(c.required?.accepts)
         && c.required.accepts.length > 0);
       if (priced) {
         return { check: R11F, pass: false, status: "unsupported", detail: {
-          reason: "a sign-in-with-x route has no exact EVM offer, so R11f could not be graded; nothing was paid or signed" } };
+          reason: "a sign-in-with-x route has no exact offer on an EVM test chain, so R11f could not be graded; nothing was "
+            + "paid or signed" } };
       }
       return res(R11F, false, { error: "both SIWX routes must answer 402 with an exact EVM offer" });
     }
