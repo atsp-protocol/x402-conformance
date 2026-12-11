@@ -18,6 +18,10 @@ import { checkClientRetry, probeRetry } from "../src/retry.js";
 import { BASE_SEPOLIA, DEVNET, startRetryServer, type RetryFault } from "../example/retry-server.js";
 import { retryingClient, type ClientFault } from "../example/retry-clients.js";
 import type { Result } from "../src/probe.js";
+import { startStockExpress } from "../example/express-server.js";
+import piHttp from "node:http";
+import type { AddressInfo as PiAddress } from "node:net";
+import * as piCodec from "@x402/core/http";
 
 const NETS = [["Solana devnet", DEVNET], ["Base Sepolia", BASE_SEPOLIA]] as const;
 const find = (rs: Result[], id: string) => {
@@ -88,6 +92,36 @@ async function conflictServer(network: string, refusal: Refusal = { status: 409,
 async function client(fault: ClientFault, network: string) {
   const h = await server("", network);
   try { return await checkClientRetry(retryingClient(network, fault), h.s.url, h.double); } finally { await h.close(); }
+}
+
+// XC-136: the stock @x402/express example (example/express-server.ts) does not declare payment-identifier, so R20a and
+// R20c are not graded on it; a route that declares it and settles the retry again (settle_both) still fails both.
+async function undeclared(network: string) {
+  const double = await startDouble(0);
+  const s = await startStockExpress(double.url, network);
+  try { return { results: await probeRetry(s.url, double, { network }), double }; } finally {
+    await s.close(); await double.close();
+  }
+}
+const NOT_DECLARED = /does not declare the payment-identifier extension/;
+
+for (const [name, net] of NETS) {
+  for (const id of ["R20a", "R20c"]) {
+    test(`payment-identifier not declared: ${id} is unsupported on a route that does not declare it, and fails on one that declares it and charges twice, ${name}`,
+      async () => {
+        const u = await undeclared(net);
+        const x = find(u.results, id);
+        assert.equal(x.status, "unsupported", JSON.stringify(x));
+        assert.equal(x.pass, false);
+        assert.match(String((x.detail as any).reason), NOT_DECLARED);
+        assert.equal((find(u.results, "R20").detail as any).declares_payment_identifier, false);
+        const d = await run("settle_both", net);
+        const y = find(d.results, id);
+        assert.equal(y.status, "fail", JSON.stringify(y));
+        assert.equal(y.pass, false);
+        assert.ok((y.detail as any).successful_settles > 1, JSON.stringify(y.detail));
+      });
+  }
 }
 
 for (const [name, net] of NETS) {
@@ -199,5 +233,111 @@ for (const [name, net] of NETS) {
     assert.equal(bare.pass, false, JSON.stringify(bare));
     assert.equal((bare.detail as any).successful_settles, 1, "not paid twice, but the refusal is not clear");
     assert.match(String((bare.detail as any).error), /neither the original result nor a 409/);
+  });
+}
+
+// XC-150: a recording proxy in front of a paid route. It records every payment that passes through it (decoded), and
+// with `rewrite` it changes the 402's payment-identifier declaration so its info carries members a client must keep
+// (V2 5.1: a client may append to info but not delete or overwrite it). With `strict` it refuses, before the server, any
+// payment whose extensions are not each an object with info and schema (V2 5.1 makes both required).
+const PI_KEPT = "kept by the client";
+async function piProxy(upstream: string, opts: { rewrite?: boolean; strict?: boolean } = {}) {
+  const target = new URL(upstream);
+  const payments: any[] = [];
+  const refused: number[] = [];
+  const server = piHttp.createServer(async (rq, res) => {
+    const sig = rq.headers["payment-signature"];
+    let p: any = null;
+    if (typeof sig === "string") { try { p = piCodec.decodePaymentSignatureHeader(sig); } catch { p = null; } payments.push(p); }
+    if (opts.strict && p?.extensions && Object.values(p.extensions).some((e: any) =>
+      !e || typeof e !== "object" || typeof e.info !== "object" || e.info === null || typeof e.schema !== "object" || e.schema === null)) {
+      refused.push(payments.length - 1);
+      res.writeHead(400, { "content-type": "application/json" });
+      return res.end(JSON.stringify({ error: "invalid_extension: each extension needs info and schema" }));
+    }
+    const headers: Record<string, string> = {};
+    for (const [k, v] of Object.entries(rq.headers)) if (typeof v === "string" && !["host", "connection"].includes(k)) headers[k] = v;
+    let r: Response;
+    try { r = await fetch(new URL(rq.url ?? "/", target), { method: rq.method, headers, redirect: "manual" }); } catch {
+      res.writeHead(502); return res.end();
+    }
+    const out: Record<string, string> = {};
+    r.headers.forEach((v, k) => { if (!["content-length", "transfer-encoding", "connection"].includes(k)) out[k] = v; });
+    if (opts.rewrite && out["payment-required"]) {
+      const pr: any = piCodec.decodePaymentRequiredHeader(out["payment-required"]);
+      const decl = pr?.extensions?.["payment-identifier"];
+      if (decl) {
+        decl.info = { ...(decl.info ?? {}), required: true, note: PI_KEPT };
+        out["payment-required"] = piCodec.encodePaymentRequiredHeader(pr);
+      }
+    }
+    const body = Buffer.from(await r.arrayBuffer().catch(() => new ArrayBuffer(0)));
+    res.writeHead(r.status, out);
+    res.end(body);
+  });
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  const port = (server.address() as PiAddress).port;
+  return { url: `http://127.0.0.1:${port}${target.pathname}`, base: `http://127.0.0.1:${port}`, payments, refused,
+    close: () => new Promise<void>((ok) => { server.closeAllConnections(); server.close(() => ok()); }) };
+}
+
+/** The declaration the route itself sends (read straight from it, not through the proxy). */
+async function piDeclared(url: string): Promise<any> {
+  const r = await fetch(url, { redirect: "manual" });
+  await r.arrayBuffer();
+  const h = r.headers.get("payment-required");
+  return h ? (piCodec.decodePaymentRequiredHeader(h) as any)?.extensions?.["payment-identifier"] ?? null : null;
+}
+
+/** Every recorded payment that carries payment-identifier keeps the declared schema and the rewritten info, plus an id. */
+function piAssertEchoed(payments: any[], declared: any) {
+  const carrying = payments.filter((p) => p?.extensions?.["payment-identifier"]);
+  assert.ok(carrying.length > 0, `no payment carried payment-identifier (${payments.length} recorded)`);
+  for (const p of carrying) {
+    const e = p.extensions["payment-identifier"];
+    assert.deepEqual(e.schema, declared.schema, "the declaration's schema, unchanged");
+    assert.equal(e.info.required, true, "info.required as declared, not overwritten");
+    assert.equal(e.info.note, PI_KEPT, "every member of the declared info kept");
+    assert.equal(typeof e.info.id, "string", "the id added to info");
+  }
+}
+
+for (const [name, net] of NETS) {
+  test(`payment-identifier echo: retry keeps schema and info, R20a to R20c, ${name}`, async () => {
+    const h = await server("", net);
+    const p = await piProxy(h.s.url, { rewrite: true });
+    try {
+      const declared = await piDeclared(h.s.url);
+      assert.ok(declared?.schema, "the route declares payment-identifier with a schema");
+      await probeRetry(p.url, h.double, { network: net });
+      piAssertEchoed(p.payments, declared);
+    } finally { await p.close(); await h.close(); }
+  });
+  test(`payment-identifier undeclared: retry sends none, ${name}`, async () => {
+    const double = await startDouble(0);
+    const s = await startStockExpress(double.url, net);
+    const p = await piProxy(s.url);
+    try {
+      const rs = await probeRetry(p.url, double, { network: net });
+      for (const id of ["R20a", "R20c"]) {
+        const x = find(rs, id);
+        assert.equal(x.status, "unsupported", JSON.stringify(x));
+        assert.match(String((x.detail as any).reason), NOT_DECLARED);
+      }
+      // Only R20b's exchange was sent (its first attempt and its resend): R20a and R20c's exchange was not (XC-136).
+      assert.equal(p.payments.length, 2, `payments sent: ${p.payments.length}`);
+      assert.equal(p.payments.filter((x) => x?.extensions?.["payment-identifier"]).length, 0, "no payment carries the extension");
+    } finally { await p.close(); await s.close(); await double.close(); }
+  });
+  test(`payment-identifier strict seller: R20a control passes when every extension carries info and schema, ${name}`, async () => {
+    const h = await server("", net);
+    const p = await piProxy(h.s.url, { strict: true });
+    try {
+      const rs = await probeRetry(p.url, h.double, { network: net });
+      const a = find(rs, "R20a");
+      assert.equal(a.pass, true, JSON.stringify(a));
+      assert.equal(find(rs, "R20c").pass, true, JSON.stringify(find(rs, "R20c")));
+      assert.deepEqual(p.refused, [], "the strict seller refused none of the probe's payments");
+    } finally { await p.close(); await h.close(); }
   });
 }

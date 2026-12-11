@@ -1,6 +1,21 @@
 # Changelog
 ## Unreleased
 - The facilitator double reports a settlement transaction in a real one's shape (task XC-158). For an exact EVM payment it was `double-tx-<hash>-<length>`, which a seller that checks the facilitator's settle answer (a bytes32 transaction on EVM) rightly refused, so no paid check could be graded against such a seller. It is now `0x` and the SHA-256 of the payment's signature in hex; for an exact Solana payment, the base58 of the SHA-512 of its transaction (64 bytes). It is still the same on every `/settle` of one payment. `doubleTransaction`, exported by the package, returns the new value. Tests in `ts/test/double.test.ts`, one with a loopback seller that refuses a settle answer whose EVM transaction is not bytes32.
+- The paid probes echo a declared payment-identifier extension with its schema and keep the route's info (task XC-150).
+  The probes of R12, R13 (`ts/src/concurrency.ts`), R20a to R20c (`ts/src/retry.ts`) and R23 (`ts/src/abort.ts`) built
+  the extension as the route's declaration with its info replaced by `{ required: false, id }`, and added it even when
+  the route did not declare it, with info and no schema. V2 5.1 makes info and schema both required, and lets a client
+  append to info but not delete or overwrite it. Now every probe adds the extension only when the route's 402 declares
+  `payment-identifier`, echoes the declaration's schema unchanged and its info with every member kept, and adds the id
+  (`withPaymentId` in `ts/src/retry.ts`; R14 already appended). On a route that does not declare it no payment carries
+  the extension, and XC-136's `unsupported` applies. The Idempotency-Key header is unchanged.
+- Payment-identifier checks are not graded on a route that does not declare the extension (task XC-136). R12, R13, R20a
+  and R20c grade how a server deduplicates one payment identifier; on a route whose 402 does not declare
+  `payment-identifier` they were graded as failures, while R19 and R21 return `unsupported` when a route does not offer
+  what they test. Now they return `unsupported` with the reason "the route's 402 does not declare the
+  payment-identifier extension, so this check was not graded", and their requests are not sent, so nothing is paid for
+  them. On a route that declares it they are graded as before. R20b, the same signed payment resent, is graded either
+  way. The stock `@x402/express` example declares no extension, so its R12, R13, R20a and R20c are now `unsupported`.
 - R2 to R9 record the facilitator calls of each paid request, and a fault the server never reached is not a pass (task
   XC-140, as amended). Each of R2 to R9 now carries `facilitator_calls` (`verify` and `settle` counted apart; R2 has
   `first` and `second`), counted on the deadline path too. R3 to R9 are graded `unsupported`, with the reason "the fault
@@ -236,6 +251,13 @@
   before 1.7.0 it exited 3, which `ts/README.md` documented since 1.5.0 as "an unsupported result takes precedence over
   a failed one" (task XC-140, as amended). A CI step that treated 3 as "skip" no longer hides a failure behind it. 3 now
   means nothing failed and a check is unsupported.
+
+**Fixed**
+- macOS: the `x402conf-svm` JSON on a pipe was cut short when the run exited (task XC-140). The CLI called
+  `process.exit()` while stdout was still being written; on macOS a pipe is written asynchronously, so a report longer
+  than one pipe buffer (8 KB) reached `| jq` or a parent process truncated. XC-140's `facilitator_calls` made the probe's
+  report pass 8 KB. The CLI now exits once stdout and stderr have flushed, so an error printed just before the exit is not
+  cut either. Linux writes pipes synchronously, so CI never showed it.
 
 ## 1.6.0 (2026-10-24)
 - The contract: XC-48, Release 1.6.0, carries the tasks that were still open when 1.5.0 was planned and the two added
