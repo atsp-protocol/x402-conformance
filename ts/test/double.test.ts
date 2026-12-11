@@ -1,6 +1,7 @@
 // XC-158: the facilitator double reports a settlement transaction with the shape of a real one, so a seller that checks
 // the facilitator's settle answer for consistency accepts it. On eip155 that is 0x and 64 hex digits (bytes32); on
-// Solana it is the base58 of 64 bytes, a signature's length. Everything runs on loopback; nothing is signed or paid.
+// Solana it is the base58 of 64 bytes, a signature's length. Everything runs on loopback and nothing is paid; the EVM
+// payloads are signed by the run's throwaway key.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import http from "node:http";
