@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
+import { encodePaymentResponseHeader } from "@x402/core/http";
 import { HTTPFacilitatorClient, x402HTTPResourceServer, x402ResourceServer } from "@x402/core/server";
 import type { HTTPAdapter } from "@x402/core/server";
 import { ExactSvmScheme } from "@x402/svm/exact/server";
@@ -30,7 +31,10 @@ async function run(fault: PendingFault, network: string, path = "/paid") {
 // refused with the payment named, so one payment is served exactly once.
 // serveOnUnanswered (a faulty build, not the control): a resend of a payment it has already seen, whose settle got no
 // answer, is served anyway, so content goes out for a payment no facilitator completed.
-async function startServeOnceServer(facilitatorUrl: string, network: string, serveOnUnanswered = false) {
+// pendingIn "payment-response" (XC-137): the pending answer names the transaction only in a PAYMENT-RESPONSE header, as
+// a settlement response with success false; its body carries the error and no transaction.
+async function startServeOnceServer(facilitatorUrl: string, network: string, serveOnUnanswered = false,
+    pendingIn: "body" | "payment-response" = "body") {
   const rs = new x402ResourceServer(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 }));
   const evm = network === BASE_SEPOLIA;
   if (evm) rs.register(BASE_SEPOLIA, new ExactEvmScheme());
@@ -75,6 +79,11 @@ async function startServeOnceServer(facilitatorUrl: string, network: string, ser
       }
       const reason = String(s?.errorReason ?? "");
       if (!s?.success && reason === "settlement_pending") {
+        if (pendingIn === "payment-response") {
+          const pr = encodePaymentResponseHeader({ success: false, errorReason: reason, transaction: s.transaction,
+            network: s.network ?? network } as any);
+          return send(402, { "retry-after": "1", "payment-response": pr }, { error: reason, retry: "resend the same payment" });
+        }
         return send(402, { "retry-after": "1" }, { error: reason, transaction: s.transaction, retry: "resend the same payment" });
       }
       const unanswered = reason.startsWith("unanswered");
@@ -185,6 +194,22 @@ for (const [name, net] of NETS) {
         assert.equal(c.retry.served, true, "the resend was served with no completed settlement");
         assert.equal(c.outcome, "not settled");
         assert.match(d.error, /served with no completed settlement/);
+      } finally { await s.close(); await double.close(); }
+    });
+  test(`R18 decoded PAYMENT-RESPONSE: a pending answer that names the transaction only in PAYMENT-RESPONSE surfaces it, ${name}`,
+    async () => {
+      const double = await startDouble(0);
+      const s = await startServeOnceServer(double.url, net, false, "payment-response");
+      try {
+        const [r] = await probePending(s.url, double, { network: net });
+        const d = r.detail as any;
+        const tx = double.successes[0];
+        assert.ok(d.pending_then_success.pending.ref, "the pending answer carried a PAYMENT-RESPONSE with a transaction");
+        assert.equal(d.pending_then_success.pending.status, 402);
+        assert.equal(d.pending_then_success.pending.surfaced, true, JSON.stringify(d.pending_then_success));
+        for (const a of d.pending_until_deadline.answers) assert.equal(a.surfaced, true, JSON.stringify(a));
+        assert.equal(r.pass, true, JSON.stringify(r, null, 1));
+        assert.ok(tx, "the retry settled, so the double has the transaction");
       } finally { await s.close(); await double.close(); }
     });
   test(`R18 catches a server that serves on settlement_pending (serve_on_pending), ${name}`, async () => {

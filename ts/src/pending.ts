@@ -35,7 +35,9 @@ async function send(url: string, sig: string, refs: string[], t: number): Promis
     if (pr) { try { ref = String((decodePaymentResponseHeader(pr) as any)?.transaction ?? "") || null; } catch { ref = null; } }
     let headerText = "";
     r.headers.forEach((v) => { headerText += v + "\n"; });
-    const surfaced = refs.some((x) => x && (body.includes(x) || headerText.includes(x)));
+    // The transaction a PAYMENT-RESPONSE carries is base64-encoded in the header, so the raw text never shows it: the
+    // decoded transaction counts too (XC-137).
+    const surfaced = refs.some((x) => x && (body.includes(x) || headerText.includes(x) || ref === x));
     return { status: r.status, served: served(r.status), surfaced, ref };
   } catch (e) {
     return { status: 0, served: false, surfaced: false, ref: `no answer: ${String(e).slice(0, 80)}` };
