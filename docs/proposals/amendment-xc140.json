@@ -48,7 +48,7 @@
    "from": null,
    "to": {
     "id": "XC-140-AC04",
-    "statement": "A probe run in which a check failed exits 1 even when other checks are unsupported (refuse_before_settle: R1 fails, R3 to R9 unsupported, exit 1); a run with unsupported checks and no failure still exits 3 (refuse_after_first); and the CLI help, README.md's exit-code table and ts/README.md's exit codes say so",
+    "statement": "A probe run in which a check failed exits 1 even when other checks are unsupported (refuse_before_settle: R1 fails, R3 to R9 unsupported, exit 1); a run with unsupported checks and no failure still exits 3 (refuse_after_first); and the CLI help, README.md's exit-code table and ts/README.md's exit codes say so; and CHANGELOG.md names it under 'Changed' as a change of the exit code: a run with a fail now exits 1 even when checks are unsupported, where before 1.7.0 it exited 3",
     "verifier": {
      "type": "command",
      "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/probe.test.js '^CLI exit 1 on refuse_before_settle' '^CLI exit 3 on refuse_after_first'"

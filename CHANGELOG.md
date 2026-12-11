@@ -220,6 +220,13 @@
   `content[0].text`. X2 runs the R0-R10 faults on a paid tool call: the tool's result comes back only on a final,
   first-time settle, with `_meta["x402/payment-response"]`. The control is `ts/example/mcp-server.ts`; the
   `text_only`, `rpc_error`, `serve_on_failure` and `result_first` builds are each caught.
+
+**Changed**
+- The `x402conf-svm probe` exit code: a run with a failed check now exits 1 even when other checks are unsupported;
+  before 1.7.0 it exited 3, which `ts/README.md` documented since 1.5.0 as "an unsupported result takes precedence over
+  a failed one" (task XC-140, as amended). A CI step that treated 3 as "skip" no longer hides a failure behind it. 3 now
+  means nothing failed and a check is unsupported.
+
 ## 1.6.0 (2026-10-24)
 - The contract: XC-48, Release 1.6.0, carries the tasks that were still open when 1.5.0 was planned and the two added
   since: R17 to R19 (XC-18), the implementation matrix (XC-19), the framework quickstarts (XC-26), docs examples run by
