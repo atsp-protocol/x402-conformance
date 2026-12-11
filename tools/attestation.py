@@ -344,7 +344,7 @@ def apply_suite(doc: dict[str, object], root: str) -> int:
     row = load(rp)
     assert isinstance(row, dict)
     row["attestation"] = f"{OUT}/{slug}.json"
-    row["tier"] = T.TIER2
+    row["tier"] = T.TIER1  # the package run grades the tier-1 checks; everything else needs the self-hosted run
     with open(rp, "w", encoding="utf-8") as f:
         json.dump(row, f, indent=1, ensure_ascii=False)
         f.write("\n")
@@ -366,8 +366,8 @@ def check_suite(name: str, doc: dict[str, object], row: dict[str, object]) -> li
         bad.append(f"{OUT}/{name}: no signer recorded")
     if EMAIL.search(text) or SECRET.search(text.replace(str((doc.get("pinned") or {}).get("commit") or "-"), "")):  # type: ignore[union-attr]
         bad.append(f"{OUT}/{name}: the run.json has an email address or something that looks like a secret")
-    if row.get("attestation") != f"{OUT}/{name}" or row.get("tier") != T.TIER2:
-        bad.append(f"{OUT}/{name}: the row does not link it as its tier-2 attestation")
+    if row.get("attestation") != f"{OUT}/{name}" or row.get("tier") != T.TIER1:
+        bad.append(f"{OUT}/{name}: the row does not link it as its tier-1 suite-workflow run")
     return bad
 
 

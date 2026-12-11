@@ -45,7 +45,8 @@ def row_doc() -> dict:
 def run_doc(commit: str, **over: object) -> dict:
     """A run.json the reusable workflow would write for a server that passes every check that applies to it."""
     na = AL.derived_na("server", {}, IDS)
-    results = {cid: ({"status": "not_applicable", "reason": na[cid]} if cid in na else {"status": "pass"})
+    results = {cid: ({"status": "not_applicable", "reason": na[cid]} if cid in na else {"status": "pass"}
+                     if cid in AL.GRADED["server"] else {"status": "not_run", "reason": AL.R_SELF_HOSTED})
                for cid in IDS}
     run = {"schema": MR.RUN_SCHEMA, "row": SLUG, "consent": dict(CONSENT), "type": "server", "offer": {},
            "results": results, "suite": {"repository": AL.REPOSITORY, "commit": commit, "version": "1.7.0"}}
@@ -145,6 +146,22 @@ class Eligibility(unittest.TestCase):
     def test_a_missing_applicable_check(self) -> None:
         self.refused("applicable check(s) missing: R1",
                      run=run_doc(self.commit, results={"R1": {"status": "not_run", "reason": "not graded"}}))
+
+    def test_a_graded_check_the_run_did_not_reach(self) -> None:
+        self.refused("applicable check(s) missing: P2", run=run_doc(self.commit, results={
+            "P2": {"status": "not_run", "reason": "the package run did not reach this check"}}))
+
+    def test_a_graded_check_marked_as_needing_the_self_hosted_run(self) -> None:
+        self.refused("applicable check(s) missing: R24",
+                     run=run_doc(self.commit, results={"R24": {"status": "not_run", "reason": AL.R_SELF_HOSTED}}))
+
+    def test_ungraded_checks_need_the_self_hosted_run_and_the_reasons_agree(self) -> None:
+        import matrix_rows as M
+        self.assertEqual(M.SELF_HOSTED, AL.R_SELF_HOSTED)
+        run = run_doc(self.commit)
+        waiting = [c for c, e in run["results"].items() if e.get("reason") == AL.R_SELF_HOSTED]
+        self.assertTrue(waiting and not set(waiting) & AL.GRADED["server"])
+        self.assertEqual(self.why(run=run), [])
 
     def test_a_not_applicable_check_the_suite_did_not_derive(self) -> None:
         self.refused("not applicable without the reason",

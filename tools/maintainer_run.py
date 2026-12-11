@@ -28,8 +28,8 @@ outside: a server with x402conf resource (P1-P7, P9, P10, R16a, R24), a facilita
 offer is read from the server's own 402 (one loopback GET of the route and of /.well-known/x402). DIR/run.json holds
 the row as given by --row, the consent as given in X402_CONSENT (listing, data_license, testnet_only and badge, each
 present only when named; nothing is filled in or taken from a row file), the type, the offer, one result per catalogue
-check (the not-applicable reasons are tools/auto_listing.py's derived ones) and the suite's repository, commit and
-version. It is written whether the checks passed or not; tools/auto_listing.py decides eligibility. Exit 0 when the
+check (the not-applicable reasons are tools/auto_listing.py's derived ones; a check the package run does not grade
+is not_run, 'needs the self-hosted run') and the suite's repository, commit and version. It is written whether the checks passed or not; tools/auto_listing.py decides eligibility. Exit 0 when the
 run completed, 1 when the server could not be built or started, 2 on a refusal.
 
 Every run prints one line, 'maintainer run finished', and exits 0 whether it passed or not. The suite's output goes to a
@@ -443,8 +443,10 @@ def results_map(kind: str, files: dict[str, Any], offer: dict[str, Any]) -> dict
         st = e.get("status")
         if st == "not_run" and cid in na:
             out[cid] = {"status": "not_applicable", "reason": na[cid]}
+        elif st == "not_run" and cid not in AL.GRADED[kind]:
+            out[cid] = {"status": "not_run", "reason": AL.R_SELF_HOSTED}
         elif st == "not_run":
-            out[cid] = {"status": "not_run", "reason": "the package run does not grade this check"}
+            out[cid] = {"status": "not_run", "reason": "the package run did not reach this check"}
         else:
             out[cid] = {k: v for k, v in e.items() if k in ("status", "reason")}
     return out
