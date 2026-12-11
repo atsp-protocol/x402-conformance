@@ -58,6 +58,16 @@ export function freshPayload(accepted: any): Record<string, unknown> {
 
 export const newPaymentId = () => "pay_" + randomBytes(16).toString("hex");
 
+/** XC-150: the extensions a probe's payment carries for the payment-identifier id `id`. When the route's 402 declares
+ * payment-identifier, the route's extensions are echoed and that declaration keeps its schema unchanged and every member
+ * of its info, with the id added (V2 5.1: info and schema are both required, and a client may append to info but not
+ * delete or overwrite it). When the route does not declare it, the route's own extensions are echoed and none is added. */
+export function withPaymentId(required: any, id: string): Record<string, unknown> | undefined {
+  const declared = required?.extensions?.[PAYMENT_IDENTIFIER];
+  if (!declared) return required?.extensions;
+  return { ...required.extensions, [PAYMENT_IDENTIFIER]: { ...declared, info: { ...(declared.info ?? {}), id } } };
+}
+
 async function send(url: string, headers: Record<string, string>, timeoutMs: number) {
   try {
     const r = await fetchNoFollow(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
@@ -104,10 +114,11 @@ export async function probeRetry(url: string, double: Double, opts: RetryOptions
     return out;
   }
   out.push(res(ctl, true, { network: accepted.network, declares_payment_identifier: !!required.extensions?.[PAYMENT_IDENTIFIER] }));
-  const header = (id: string) => encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
-    payload: freshPayload(accepted),
-    extensions: { ...(required.extensions ?? {}), [PAYMENT_IDENTIFIER]: { ...(required.extensions?.[PAYMENT_IDENTIFIER] ?? {}),
-      info: { required: false, id } } } } as any);
+  const header = (id: string) => {
+    const extensions = withPaymentId(required, id);
+    return encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
+      payload: freshPayload(accepted), ...(extensions ? { extensions } : {}) } as any);
+  };
   const firstAttempt = async (id: string, sig: string) => {
     double.mode = "reference";
     double.settleDelayMs = delay;
