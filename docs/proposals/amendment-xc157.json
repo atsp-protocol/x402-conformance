@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. Amendment to the signed tasks XC-157 (seven changes) and XC-156 (one), and to owner rule 2 (one). XC-157: before its build, two scope holes were found: probe.ts's and crash.ts's payloadFor also build EIP-3009 payloads (AC01 names R1), and the signer needs a runtime library the ts package does not have; plus R1's 'not wired' gate (XC-140), an enumerating AC02, eip155-only AC03 and a dependency criterion (AC06). In review it gained siwx.ts, test chains only, and the off-loopback gate: a new AC07, and cli.ts, pace.ts, preempt.ts, schemes.ts and the loopback table in the scope; and the four other places that said the suite never signs (the MCP package's README, description and server instructions, and docs/USING.md), which its probe tools make untrue. XC-156: AC06's verifier names the enumerating test (its S2). Owner rule 2 gains one sentence for the off-loopback gate, in the owner's words, so the rule and the code change in one signature. Nothing here is binding and vv does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[XC-157], tasks[XC-156]",
  "applies_after": [
