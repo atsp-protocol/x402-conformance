@@ -9,6 +9,7 @@
 - P4 no longer fails a decimal amount on a network the pinned spec has no scheme document for (task XC-135): it reports
   a warning line naming the network, since that network may define decimal amounts; EVM and Solana entries are graded
   as before. Both CLIs; `tests/test_offline.py` (P4UndocumentedNetwork).
+- The paid server probes sign real EIP-3009 payments (task XC-157). Every exact EVM payment a probe sends was a random 65-byte signature from a fixed payer; a seller that checks the signature itself before it asks a facilitator refused every one, so its paid checks failed for the wrong reason. Now each is a `TransferWithAuthorization` signed over the offer's EIP-712 domain by a throwaway key made per run in memory (`ts/src/signer.ts`): `freshPayload` and the probe, crash and binding payloads. An exact EVM offer with no `extra.name` or `extra.version` is not paid, and its paid checks are "unsupported" ("no EIP-712 domain in the offer"). A check whose control payment was refused before any facilitator call is "unsupported" ("refused before any facilitator call"); R1 still fails a server that makes no facilitator call. Tests in `ts/test/signer.test.ts`, including EIP-712's own signed example and viem as the oracle for every signature.
 - R18 counts a transaction carried in `PAYMENT-RESPONSE` as surfacing the payment (task XC-137). R18 decoded the header
   but looked for the transaction in the raw header text, where it is base64-encoded, so a pending or refused answer
   that named the transaction only in `PAYMENT-RESPONSE` was graded as surfacing nothing. The decoded transaction now
@@ -272,6 +273,7 @@
   `text_only`, `rpc_error`, `serve_on_failure` and `result_first` builds are each caught.
 
 **Changed**
+- x402-conformance-svm now depends at runtime on `@noble/curves` 1.9.7 and `@noble/hashes` 1.8.0 (exact versions; about 4 MB together), which it uses to sign the probes' payments (task XC-157). Its only other dependency is `@x402/core`.
 - The `x402conf-svm probe` exit code: a run with a failed check now exits 1 even when other checks are unsupported;
   before 1.7.0 it exited 3, which `ts/README.md` documented since 1.5.0 as "an unsupported result takes precedence over
   a failed one" (task XC-140, as amended). A CI step that treated 3 as "skip" no longer hides a failure behind it. 3 now
