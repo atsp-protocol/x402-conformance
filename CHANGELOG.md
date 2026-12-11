@@ -7,8 +7,10 @@
   R16a HEAD (`probeUnpaidHead`) were sent without it. Off loopback without `operatorPermission` each is now graded
   unsupported before its first request, with a reason naming the host. `x402conf-svm mcp` off loopback needs
   `--operator-permission REF`, which the output records; without it the command exits 2 and sends nothing. A live mcp
-  run against a third party now needs the flag. `ts/test/post-route.test.ts` (the "POST route: off loopback ..." tests,
-  which read the list of probes from the library and see each request by its method on the wire, and the mcp CLI test).
+  run against a third party now needs the flag. `ts/test/post-route.test.ts` (the "POST route: unpaid send gate: ..." tests:
+  one reads ts/src with the TypeScript parser and lists every function that holds a way to send, a fetch passed in
+  included, and fails on one it does not list; one runs every public function of both entry points off loopback and sees
+  each request by its method on the wire; one per gate, and the mcp CLI test).
 - R11f signs its sign-in-with-x message for the network of the offer the payment gate passed, and only on an EVM test
   chain (a follow-up to XC-157). It signed for the first chain the fresh 402 declared, which could be Base mainnet
   (eip155:8453) when that was listed first. Each SIWX route's first exact offer on an EVM test chain is now the one

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { execFile } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { BASE_SEPOLIA, DEVNET, startDouble } from "../src/double.js";
@@ -22,6 +22,8 @@ import { startPostServer, type SeenRequest } from "../example/post-server.js";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import * as L from "../src/index.js";
+import * as T from "../src/testing.js";
+import ts from "typescript";
 
 const BODY = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tts.synthesize", params: { text: "hello" } });
 const ids = (rs: Result[]) => rs.filter((r) => !r.pass).map((r) => r.check.split(" ")[0]);
@@ -182,38 +184,58 @@ describe("POST route", { concurrency: 2 }, () => {
   }
 
   // Owner rule 2: an unpaid request with a method other than GET goes to a host off loopback only with the operator's
-  // written permission. The list is read from the library, not written by hand: every exported function is run against
-  // a host off loopback, or is listed below with the reason it sends nothing to the host under test. A recording proxy
-  // sees each request by its method on the wire, so a send site is found by what it sends, whatever builds the method.
-  test("POST route: off loopback without the operator's permission, no exported probe or check sends anything but GET (enumerated)", async () => {
+  // written permission. Every sender is found, not listed by hand from memory: in the source, each function of ts/src
+  // that holds a way to send (fetch, fetchNoFollow, a fetch passed in, node:http or https used as a value) must be in
+  // SENDERS with how it is gated; at run time, every public function runs against a host off loopback through a proxy
+  // that sees each unpaid request by its method on the wire, whatever builds that method.
+  test("POST route: unpaid send gate: every sender is enumerated in the source (each function of ts/src that holds a way to send, found by value)", () => {
+    const found = sourceSenders(new URL("../../src/", import.meta.url).pathname);
+    const missing = Object.keys(found).filter((k) => !(k in SENDERS)).map((k) => `${k} (${found[k].join(", ")})`);
+    assert.deepEqual(missing, [], "a function of ts/src that can send a request and is not in SENDERS with its gate");
+    const stale = Object.keys(SENDERS).filter((k) => !(k in found));
+    assert.deepEqual(stale, [], "SENDERS names a function that no longer sends, or no longer exists");
+    // A new send inside a listed function changes its count: read that send's gate, then change the count.
+    const moved = Object.keys(found).filter((k) => k in SENDERS && found[k].length !== SENDERS[k][0])
+      .map((k) => `${k}: ${found[k].length} (${found[k].join(", ")}), SENDERS says ${SENDERS[k][0]}`);
+    assert.deepEqual(moved, [], "a listed function's number of ways to send changed");
+    for (const k of ["binding.ts:get", "crash.ts:request", "mcp-transport.ts:McpSession.constructor", "header.ts:probeMalformedHeaderRun"])
+      assert.ok(k in found, `the finder no longer sees ${k}: it would miss a sender like it`);
+  });
+
+  test("POST route: unpaid send gate: at run time, off loopback without the permission, no public function of either entry point sends anything but GET", async () => {
     const out = await offLoopbackSends();
-    const names = Object.keys(L).filter((n) => typeof (L as any)[n] === "function").sort();
-    const missing = names.filter((n) => !(n in out.runs) && !(n in SENDS_TO_NO_PROBED_HOST));
-    assert.deepEqual(missing, [], "an exported function with no off-loopback run and no reason");
+    const names = publicFunctions();
+    const ran = new Set(Object.keys(out.runs).map((k) => k.split(" ")[0]));
+    const missing = names.filter((n) => !ran.has(n) && !(n in SENDS_TO_NO_PROBED_HOST));
+    assert.deepEqual(missing, [], "a public function with no off-loopback run and no reason");
     const stale = Object.keys(out.runs).map((n) => n.split(" ")[0]).concat(Object.keys(SENDS_TO_NO_PROBED_HOST))
       .filter((n) => !names.includes(n));
-    assert.deepEqual(stale, [], "names in the tables that the library no longer exports");
+    assert.deepEqual(stale, [], "names in the tables that the package no longer exports");
     for (const [name, o] of Object.entries(out.runs)) {
+      assert.equal(o.threw, undefined, `${name} threw: ${o.threw}`);
       assert.deepEqual(o.methods.filter((m) => m !== "GET"), [], `${name} sent an unpaid request other than GET off loopback`);
-      if (!UNPAID_NON_GET.includes(name)) continue;
-      assert.equal(o.methods.length, 0, `${name}: the refusal must come before the first request, not after it`);
-      const refused = o.results.filter((r: any) => NOT_SENT.test(JSON.stringify(r?.detail ?? {})));
-      assert.ok(refused.length > 0, `${name}: ${JSON.stringify(o.results).slice(0, 300)}`);
-      for (const r of refused) assert.equal(r.status, "unsupported", `${name} ${r.check}`);
     }
-    assert.deepEqual(UNPAID_NON_GET.filter((n) => !(n in out.runs)), [], "a gated send site with no run");
+    for (const name of UNPAID_NON_GET) assertRefused(out.runs[name], name);
   });
 
-  test("POST route: off loopback with the operator's permission, each probe that sends an unpaid POST or HEAD sends it", async () => {
-    const out = await offLoopbackSends("https://example.org/consent/1", UNPAID_NON_GET);
-    for (const name of UNPAID_NON_GET) {
-      const o = out.runs[name];
-      assert.ok(o.methods.some((m) => m === "POST" || m === "HEAD"), `${name} sent no POST or HEAD: ${o.methods}`);
-      assert.ok(!o.results.some((r: any) => NOT_SENT.test(JSON.stringify(r?.detail ?? {}))), `${name} still refused`);
-    }
+  test("POST route: unpaid send gate: R11c swap challenge off loopback is unsupported before any request without the permission, with no throw, and sends its POST with it", async () => {
+    await gatedSite(["probeBinding (R11c, by method)"]);
   });
 
-  test("POST route: x402conf-svm mcp runs off loopback only with --operator-permission, and records it", async () => {
+  test("POST route: unpaid send gate: G1 A2A message/send off loopback is unsupported before any request without the permission, with no throw, and sends its POST with it", async () => {
+    await gatedSite(["checkA2aMirrorsHttp"]);
+  });
+
+  test("POST route: unpaid send gate: MCP session POST off loopback is unsupported before any request without the permission, with no throw, and is sent with it", async () => {
+    await gatedSite(["McpSession", "unpaidToolCall", "checkMcpPaymentRequired", "checkMcpSeller", "probeMcpTransport",
+      "createPacedFetch (passed to unpaidToolCall)"]);
+  });
+
+  test("POST route: unpaid send gate: R16a HEAD off loopback is unsupported before any request without the permission, with no throw, and is sent with it", async () => {
+    await gatedSite(["probeUnpaidHead", "createPacedFetch (passed to probeUnpaidHead)"]);
+  });
+
+  test("POST route: unpaid send gate: the mcp CLI (x402conf-svm mcp) runs off loopback only with --operator-permission, and records it", async () => {
     const cli = new URL("../src/cli.js", import.meta.url).pathname;
     const { startMcpServer, PAID_TOOL } = await import("../example/mcp-server.js");
     const d = await startDouble(0);
@@ -241,6 +263,35 @@ describe("POST route", { concurrency: 2 }, () => {
   });
 });
 
+/** Each named run off loopback: without the permission it resolves (no throw), the proxy saw no request at all, and
+ * each refused result is unsupported with the reason naming the host; with the permission its POST or HEAD is sent. */
+async function gatedSite(sites: string[]) {
+  const without = await offLoopbackSends(undefined, sites);
+  for (const name of sites) assertRefused(without.runs[name], name);
+  const withIt = await offLoopbackSends("https://example.org/consent/1", sites);
+  for (const name of sites) {
+    const o = withIt.runs[name];
+    assert.equal(o.threw, undefined, `${name} threw with the permission: ${o.threw}`);
+    assert.ok(o.methods.some((m) => m === "POST" || m === "HEAD"), `${name} sent no POST or HEAD with the permission: ${o.methods}`);
+    assert.ok(!o.results.some((r: any) => NOT_SENT.test(JSON.stringify(r?.detail ?? {}))), `${name} still refused`);
+  }
+}
+
+function assertRefused(o: { results: any[]; methods: string[]; threw?: string } | undefined, name: string) {
+  assert.ok(o, `${name}: no run`);
+  assert.equal(o.threw, undefined, `${name} threw instead of grading unsupported: ${o.threw}`);
+  assert.equal(o.methods.length, 0, `${name}: the refusal must come before the first request, not after it`);
+  const refused = o.results.filter((r: any) => NOT_SENT.test(JSON.stringify(r?.detail ?? {})));
+  assert.ok(refused.length > 0, `${name}: ${JSON.stringify(o.results).slice(0, 300)}`);
+  for (const r of refused) assert.equal(r.status, "unsupported", `${name} ${r.check}`);
+}
+
+/** Every function the package exports, from both entry points ("." and "./testing"). */
+function publicFunctions(): string[] {
+  const all = { ...L, ...T } as Record<string, unknown>;
+  return Object.keys(all).filter((n) => typeof all[n] === "function").sort();
+}
+
 /** A recording proxy on loopback, reached as http://0.0.0.0:<port>: the probes see a host off loopback (0.0.0.0 is not
  * localhost, 127/8 or ::1), and no packet leaves the machine. It forwards each request to `target` and records the
  * method of each one that carries no payment (an unpaid request); paid requests are XC-157's, checked in signer.test. */
@@ -266,17 +317,18 @@ async function offLoopback(target: string) {
 
 const NOT_SENT = /a (POST|HEAD) request goes to a host off loopback only with the operator's written permission \(--operator-permission\); 0\.0\.0\.0:\d+ is off loopback, so nothing was sent/;
 
-/** The probes that send an unpaid request other than GET of their own: R11c's POST, G1's message/send, every request of
- * an MCP session, and R16a's HEAD. Off loopback without the permission each is unsupported before its first request. */
+/** The runs that send an unpaid request other than GET of their own: R11c's POST, G1's message/send, every request of
+ * an MCP session, and R16a's HEAD, also with a fetch passed in. Off loopback without the permission each is unsupported
+ * before its first request. */
 const UNPAID_NON_GET = ["probeBinding (R11c, by method)", "checkA2aMirrorsHttp", "checkMcpPaymentRequired", "checkMcpSeller",
-  "unpaidToolCall", "probeMcpTransport", "McpSession", "probeUnpaidHead"];
+  "unpaidToolCall", "probeMcpTransport", "McpSession", "probeUnpaidHead", "createPacedFetch (passed to probeUnpaidHead)",
+  "createPacedFetch (passed to unpaidToolCall)"];
 
-/** Exported functions that send nothing to the host under test, each with the reason. */
+/** Public functions that send nothing to the host under test, each with the reason. */
 const SENDS_TO_NO_PROBED_HOST: Record<string, string> = {
   PortInUseError: "an error class", RequestBudgetExceeded: "an error class",
   SpawnedServer: "starts and stops the caller's own server command; the requests are probeCrash's, run below",
   commandControl: "runs the caller's kill and restart commands; it sends no request",
-  createPacedFetch: "wraps the caller's fetch: it sends only what its caller asks for, as each paced run here does",
   startDouble: "starts the facilitator double on loopback", startSchemeDouble: "starts the scheme double on loopback",
   checkClientHandles402: "a client check: it starts a seller on loopback and lets the caller's client pay it",
   checkClientKeepsV2: "a client check: it starts a seller on loopback and lets the caller's client pay it",
@@ -292,8 +344,125 @@ const SENDS_TO_NO_PROBED_HOST: Record<string, string> = {
   requirementProblems: "grades an object passed in", anonymise: "rewrites a case", scrub: "rewrites text",
   shareUrl: "builds a link; the caller opens it", userAgent: "builds a header value",
   doubleTransaction: "builds a fake transaction", batchPayload: "builds a payload", uptoPayload: "builds a payload",
-  permit2Payload: "builds a payload",
+  permit2Payload: "builds a payload", saveReport: "writes a report file; sends nothing",
+  assertX402Conformance: "reads a report passed in",
 };
+
+const ROUTE = "a route probe's request: GET unless the caller's RouteRequest names a method, which refuseRoute refuses " +
+  "off loopback without the permission at the probe's entry, before anything is sent";
+const GATED = "sends an unpaid request other than GET of its own; off loopback without the permission it is refused " +
+  "before the first request (the unpaid send gate tests)";
+const GET_ONLY = "unpaid requests are GET; a paid one carries a payment, under XC-157's signer gate";
+const CLIENT = "a client check: the request goes to a seller the check starts on loopback";
+const CLI = "the CLI: its parse refuses a method other than GET off loopback without --operator-permission, and mcp " +
+  "without it (the CLI tests)";
+const OWN = "the demo seller on loopback calling its own facilitator double; nothing goes to a host under test";
+const WRAPPER = "a fetch wrapper: it sends only what its caller asks for, and each caller above is gated";
+
+/** Every function of ts/src that holds a way to send a request, by file and name: how many ways it names (each
+ * fetchNoFollow, fetch or network module it names) and how it is gated. */
+const SENDERS: Record<string, [number, string]> = {
+  "abort.ts:payAndDisconnect": [1, ROUTE], "abort.ts:resend": [1, ROUTE], "abort.ts:probeAbortRun": [1, ROUTE],
+  "binding.ts:get": [1, GATED + "; the leaf for R11's requests: it refuses any method other than GET without the permission"],
+  "cache.ts:startCache": [1, ROUTE + " (R17's cache on loopback forwards the probe's own requests)"],
+  "cache.ts:probeCacheLeakRun": [3, ROUTE],
+  "cli.ts:answers": [1, "waits for a server the CLI started itself, with GET"],
+  "cli.ts:resourceMain": [1, CLI], "cli.ts:liveMain": [3, CLI], "cli.ts:mcpMain": [2, CLI],
+  "client-content.ts:checkClientRejectsPaymentRequiredContent": [1, CLIENT], "client-offers.ts:checkClientOfferPolicy": [3, CLIENT],
+  "client-status.ts:checkClientHandles402": [3, CLIENT], "client-version.ts:checkClientKeepsV2": [2, CLIENT],
+  "retry.ts:checkClientRetry": [3, CLIENT],
+  "concurrency.ts:offer": [1, ROUTE], "concurrency.ts:send": [1, ROUTE],
+  "crash.ts:request": [2, "R14 sends GET only (node:http or https chosen as a value)"],
+  "delivery.ts:payOnce": [2, GET_ONLY], "flow.ts:probeFlows": [2, GET_ONLY], "preempt.ts:get": [1, GET_ONLY],
+  "preempt.ts:probePreempt": [1, GET_ONLY], "schemes.ts:get": [1, GET_ONLY], "siwx.ts:request": [1, GET_ONLY],
+  "siwx.ts:probeSiwx": [1, GET_ONLY], "status.ts:payOnce": [2, GET_ONLY], "discovery.ts:getJson": [1, "D1 sends GET only"],
+  "head.ts:probeHead": [2, "R16: its unpaid request is GET; its HEAD carries a payment, under XC-157's signer gate"],
+  "discovery.ts:checkA2aMirrorsHttp": [2, GATED], "head-unpaid.ts:probeUnpaidHead": [3, GATED],
+  "mcp-transport.ts:McpSession.constructor": [2, GATED + "; every request of the session goes through its post()"],
+  "mcp-transport.ts:unpaidToolCall": [3, GATED], "mcp-transport.ts:probeMcpTransport": [3, GATED],
+  "header.ts:probeMalformedHeader": [1, ROUTE + " (its options may carry a fetch; through probeMalformedHeaderRun)"],
+  "mcp-transport.ts:checkMcpPaymentRequired": [1, GATED + " (its options may carry a fetch; through McpSession)"],
+  "header.ts:probeMalformedHeaderRun": [3, ROUTE], "header.ts:getUnpaid": [1, ROUTE],
+  "mock-server.ts:post": [1, OWN], "mock-server.ts:startMockResource": [1, OWN],
+  "nofollow.ts:fetchNoFollow": [3, WRAPPER], "pace.ts:createPacedFetch": [5, WRAPPER],
+  "pending.ts:send": [1, ROUTE], "pending.ts:probePendingRun": [1, ROUTE],
+  "probe.ts:get": [1, ROUTE], "resource.ts:fetch402": [3, ROUTE + " (fetch402 asks refuseRoute itself)"],
+  "resource.ts:checkPaymentRequired": [1, ROUTE + " (through fetch402)"],
+  "retry.ts:send": [1, ROUTE], "retry.ts:probeRetryRun": [1, ROUTE],
+};
+
+/** The functions of ts/src (by "file:name") that hold a way to send: fetchNoFollow or fetch named anywhere in them, as a
+ * call or as a value (a default, an option, `opts.fetch`), a fetch passed in under a written type (`typeof fetch`, a function type that answers a Response, or an
+ * interface or type alias of the file that holds one), or a node:http, https, http2, net, tls or dgram import used
+ * as anything but a server or a type. Read with the TypeScript parser, so a comment or a string never counts. */
+function sourceSenders(dir: string): Record<string, string[]> {
+  const NET = /^node:(http|https|http2|net|tls|dgram)$/;
+  const NOT_SENDING = /^(createServer|Server|STATUS_CODES|METHODS|isIP|isIPv4|isIPv6)$/;
+  const by: Record<string, string[]> = {};
+  for (const f of readdirSync(dir).filter((x) => x.endsWith(".ts") && !x.endsWith(".d.ts")).sort()) {
+    const src = ts.createSourceFile(f, readFileSync(path.join(dir, f), "utf8"), ts.ScriptTarget.Latest, true);
+    const net = new Set<string>();
+    for (const st of src.statements) {
+      if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier) || !NET.test(st.moduleSpecifier.text)) continue;
+      const c = st.importClause;
+      if (!c || c.isTypeOnly) continue;
+      if (c.name) net.add(c.name.text);
+      const nb = c.namedBindings;
+      if (nb && ts.isNamespaceImport(nb)) net.add(nb.name.text);
+      if (nb && ts.isNamedImports(nb)) for (const e of nb.elements) if (!e.isTypeOnly && !NOT_SENDING.test(e.name.text)) net.add(e.name.text);
+    }
+    // A fetch passed in under a written type: a function type that answers a Response, `typeof fetch` (also
+    // `typeof globalThis.fetch`), or a type of this file whose body holds one (an options interface, a type alias).
+    const fetchShaped = (n: ts.Node): boolean => (ts.isFunctionTypeNode(n) && /\bResponse\b/.test(n.type.getText(src)))
+      || (ts.isTypeQueryNode(n) && /(^|\.)fetch$/.test(n.exprName.getText(src))) || (ts.forEachChild(n, fetchShaped) ?? false);
+    const shapedTypes = new Set<string>();
+    for (const st of src.statements)
+      if ((ts.isInterfaceDeclaration(st) || ts.isTypeAliasDeclaration(st)) && fetchShaped(st)) shapedTypes.add(st.name.text);
+    // Module scope is an owner too, so an alias made there (`const send = fetch`, a re-export) is listed, not dropped.
+    const top = `${f}:(module)`;
+    // fetchNoFollow under any local name (`import { fetchNoFollow as f }`).
+    const noFollow = new Set(["fetchNoFollow"]);
+    for (const st of src.statements) {
+      const nb = ts.isImportDeclaration(st) ? st.importClause?.namedBindings : undefined;
+      if (nb && ts.isNamedImports(nb))
+        for (const e of nb.elements) if ((e.propertyName ?? e.name).text === "fetchNoFollow") noFollow.add(e.name.text);
+    }
+    const visit = (node: ts.Node, owner: string | null) => {
+      // Imports and exports name a sender without holding it; an interface or type alias is read through shapedTypes.
+      if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node) || ts.isInterfaceDeclaration(node)
+          || ts.isTypeAliasDeclaration(node)) return;
+      let name = owner;
+      if (owner && ts.isFunctionTypeNode(node) && /\bResponse\b/.test(node.type.getText(src))) (by[owner] ??= []).push("fetch-shaped type");
+      if (owner && ts.isTypeQueryNode(node) && ts.isQualifiedName(node.exprName) && node.exprName.right.text === "fetch")
+        (by[owner] ??= []).push("typeof fetch");
+      if (owner && ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName) && shapedTypes.has(node.typeName.text))
+        (by[owner] ??= []).push(`type ${node.typeName.text}`);
+      if ((ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) && node.name) {
+        const cls = ts.isMethodDeclaration(node) && ts.isClassDeclaration(node.parent) ? `${node.parent.name?.text}.` : "";
+        name = `${f}:${cls}${node.name.getText(src)}`;
+      } else if (ts.isConstructorDeclaration(node)) name = `${f}:${(node.parent as ts.ClassDeclaration).name?.text}.constructor`;
+      else if (owner === top && ts.isVariableDeclaration(node) && node.initializer
+          && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))) name = `${f}:${node.name.getText(src)}`;
+      if (owner && ts.isIdentifier(node)) {
+        const p = node.parent;
+        const typePos = ts.isTypeReferenceNode(p) || ts.isTypeQueryNode(p) || ts.isQualifiedName(p) || ts.isPropertySignature(p);
+        const isPropName = ts.isPropertyAccessExpression(p) && p.name === node;
+        let hit: string | null = null;
+        if (ts.isTypeQueryNode(p) && node.text === "fetch") hit = "typeof fetch";   // a fetch passed in, as a parameter or option
+        else if (!typePos && !isPropName && noFollow.has(node.text)) hit = "fetchNoFollow";
+        else if (!typePos && node.text === "fetch") hit = isPropName ? ".fetch" : "fetch";
+        else if (!typePos && !isPropName && net.has(node.text)) {
+          const use = ts.isPropertyAccessExpression(p) && p.expression === node ? p.name.text : "(as a value)";
+          if (!NOT_SENDING.test(use)) hit = `${node.text}.${use}`;
+        }
+        if (hit) (by[owner] ??= []).push(hit);
+      }
+      ts.forEachChild(node, (c) => visit(c, name));
+    };
+    visit(src, top);
+  }
+  return Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.sort()]));
+}
 
 /** Every exported probe and check that sends a request, each through its own proxy off loopback. `only` runs a subset. */
 async function offLoopbackSends(permission?: string, only?: string[]) {
@@ -309,7 +478,7 @@ async function offLoopbackSends(permission?: string, only?: string[]) {
   const a2a = await startA2aAgent(d.url);
   const disc = await startDiscoveryServer();
   const mcp = await startMcpServer(d.url, "", DEVNET);
-  const servers = [ex, bind, a2a, disc, mcp];
+  const servers: { close: () => Promise<void> | void }[] = [ex, bind, a2a, disc, mcp];
   const proxies: Awaited<ReturnType<typeof offLoopback>>[] = [];
   const via = async (u: string) => { const p = await offLoopback(u); proxies.push(p); return p.at(u); };
   const noop = { kill: async () => {}, restart: async () => {} };
@@ -347,18 +516,28 @@ async function offLoopbackSends(permission?: string, only?: string[]) {
     checkMcpPaymentRequired: async () => L.checkMcpPaymentRequired(await tool(), { ...t, ...op }),
     checkMcpSeller: async () => L.checkMcpSeller(await tool(), { ...t, ...op }),
     unpaidToolCall: async () => (await L.unpaidToolCall(await tool(), { ...t, ...op })).results,
+    runConformance: async () => (await T.runConformance({ network: DEVNET, deadlineMs: 4000, start: async (fac) => {
+      const s = await startExample(fac, "", 0, DEVNET); servers.push(s); return { url: await via(s.url) };
+    } })).results,
+    // A fetch passed in does not go around the gate: the paced fetch, as the CLI's live and mcp modes pass it.
+    "createPacedFetch (passed to probeUnpaidHead)": async () => L.probeUnpaidHead(await via(ex.url),
+      { ...t, ...op, fetch: L.createPacedFetch({ minIntervalMs: 0, log: () => {} }) }),
+    "createPacedFetch (passed to unpaidToolCall)": async () => (await L.unpaidToolCall(await tool(),
+      { ...t, ...op, fetch: L.createPacedFetch({ minIntervalMs: 0, log: () => {} }) })).results,
     McpSession: async () => {
       const a = await new L.McpSession(await via(mcp.url), 4000, undefined, permission).initialize();
       return [{ check: "MCP initialize", status: a.refused ? "unsupported" : "answered", detail: { reason: a.refused } }];
     },
   };
-  const runs: Record<string, { results: any[]; methods: string[] }> = {};
+  const runs: Record<string, { results: any[]; methods: string[]; threw?: string }> = {};
   try {
     for (const [name, run] of Object.entries(RUN)) {
       if (only && !only.includes(name)) continue;
       const from = proxies.length;
-      const got = await run();
-      runs[name] = { results: Array.isArray(got) ? got : [got], methods: proxies.slice(from).flatMap((p) => p.methods) };
+      let got: any = [];
+      let threw: string | undefined;
+      try { got = await run(); } catch (e) { threw = e instanceof Error ? `${e.name}: ${e.message}` : String(e); }
+      runs[name] = { results: Array.isArray(got) ? got : [got], methods: proxies.slice(from).flatMap((p) => p.methods), threw };
     }
   } finally {
     for (const p of proxies) await p.close();
