@@ -18,6 +18,7 @@ import tempfile
 import unittest
 import urllib.parse
 import urllib.request
+import urllib.response
 from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -391,6 +392,33 @@ class Hosts(Base):
         self.assertIn("refused", self.last_err)
         self.assertEqual(ALL_REQUESTS[n:], [], "a request was made before the watchlist was refused")
         self.assertFalse(os.path.exists(self.digest))
+
+    def test_a_redirect_is_never_followed(self):
+        # the real OpenerDirector.open, so the request goes through fetch()'s own handlers; only the socket-level
+        # https_open answers, with a 302 to a host that is not allowed
+        import email.message
+        import urllib.error
+
+        calls = []
+
+        def https_open(handler, req):
+            calls.append(req.full_url)
+            hdrs = email.message.Message()
+            hdrs["Location"] = "https://example.com/elsewhere"
+            resp = urllib.response.addinfourl(io.BytesIO(b""), hdrs, req.full_url, 302)
+            resp.msg = "Found"
+            return resp
+
+        saved = (urllib.request.OpenerDirector.open, urllib.request.HTTPSHandler.https_open)
+        urllib.request.OpenerDirector.open = _saved["open"]
+        urllib.request.HTTPSHandler.https_open = https_open
+        try:
+            with self.assertRaises(urllib.error.HTTPError) as cm:
+                rw.fetch("https://registry.npmjs.org/demo-pkg")
+        finally:
+            urllib.request.OpenerDirector.open, urllib.request.HTTPSHandler.https_open = saved
+        self.assertEqual(cm.exception.code, 302)
+        self.assertEqual(calls, ["https://registry.npmjs.org/demo-pkg"])
 
     def test_a_feed_on_a_projects_own_host_is_refused_before_any_request(self):
         self.refused_before_any_request({"type": "npm", "url": "https://example.com/demo-bad/releases"})
