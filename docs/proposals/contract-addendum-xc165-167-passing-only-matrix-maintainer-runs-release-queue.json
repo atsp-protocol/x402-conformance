@@ -1,0 +1,481 @@
+{
+ "about": "PROPOSED, UNSIGNED. Three Proofline tasks from the owner's words of 11 Dec 2026: list in the conformance matrix only projects that conform, 'never if they dont', read as: a row shows the latest version whose run passed every check it ran; a later run that does not pass withdraws the row within 14 days, once the project has its private result, worded as a listing and not a certification (owner_rules: honest reporting), with the matrix on the README (XC-165); list the projects we have run and reported whose runs pass, after they consent, from a run by Optitransfer signed by GitHub attestation (XC-166); and queue reruns of new releases of those projects for the owner's go, never run or mailed by themselves, with the six-month free period enforced (XC-167). Owner, in chat: 'for all work on the x402 repo, ensuring new release, updated on marketplace, the automatic runs when people release (only the ones that we have run and sent reports, and listing in a conformance matrix, if they conform to x402, never if they dont in a proofline contract to it gets done'; 'reruns should be qued for my go, so each day or week i work with you and team on bus to run them , build reports , email and so on'. The release itself (1.7.0, packages, Marketplace) is XC-164, proposed separately. Nothing here is binding until the owner key signs it into proofline.json.",
+ "schema": "proofline/1",
+ "status": "merged into proofline.json (signed)",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks[]",
+ "applies_after": [
+  "XC-164",
+  "XC-96",
+  "XC-97",
+  "XC-98"
+ ],
+ "not_contract_tasks": [
+  "the outreach mail asking each project whose run passed for consent (private, two reads + tools/send_gate.py per mail)",
+  "the private watchlist of reported projects (kept outside the repository)"
+ ],
+ "tasks": [
+  {
+   "id": "XC-165",
+   "title": "Passing-only matrix: a row shows the latest version whose run passed every check it ran, and a later run that does not pass withdraws it within 14 days (a listing, not a certification); failures are never published; the matrix table on the README",
+   "phase": "verify",
+   "owner": "mgillr",
+   "team": "engineering",
+   "agent": "code agent",
+   "depends_on": [
+    "XC-96",
+    "XC-97",
+    "XC-98"
+   ],
+   "requirements": [
+    "R-MATRIX",
+    "R-ADOPT"
+   ],
+   "deadline": {
+    "from": "signed into proofline.json and every depends_on task done",
+    "days": 3
+   },
+   "lease": {
+    "hours": 24,
+    "heartbeat_hours": 2,
+    "on_lapse": [
+     "retry by the same agent",
+     "reassign to the next free agent",
+     "raise to the owner"
+    ]
+   },
+   "description": "Owner, 11 Dec 2026: list projects in the conformance matrix 'if they conform to x402, never if they dont'. Passing means: the row's latest run (tier 1 from the queue, tier 2 attestation, or a maintainer run, XC-166) has at least one check run and every check it ran passed; checks declared not applicable (with their reason) or needing the self-hosted run do not count against it. tools/row_from_evidence.py and tools/attestation.py refuse to write or update a row from a run with any failing check ('not listed: a check failed; results go to the project privately'), and write nothing about the failure into the repository, the matrix, the Pages site, the badge or a workflow log line (the check ids and counts are not printed). A listed row whose new run fails a check is withdrawn only after the project has its private result: for a failing run the run queue and freshness open no pull request and change nothing in the repository, and the job's status and log are the same as for a passing run (one neutral line, exit 0); the row stays as it is, showing the version and date that passed. Once the report was sent, the owner runs tools/matrix_withdraw.py --slug S --report REF (REF = the sent report's reference; without it the tool refuses), which opens the pull request that deletes matrix/rows/<slug>.json and regenerates the matrix; the badge for that slug becomes a grey 'not listed' SVG linking to docs/MATRIX.md; the commit message and PR body say 'withdrawn: latest run did not pass every check' and nothing more. The project can be listed again by any later passing run. The window is bounded: tools/matrix_withdraw.py --due --results DIR (DIR = the private results folder, outside the repository and never committed) lists every listed row whose latest run did not pass with the days since that run, and exits non-zero when one is 14 days old or more; it writes nothing into the repository and prints nothing to a public log. docs/MATRIX.md says, in these words or close to them: 'a row shows the latest version whose run passed every check it ran; a later run that does not pass withdraws the row within 14 days, once the project has its private result'. The 'under disclosure' state and the 90-day publication of failing checks are removed from docs/MATRIX.md, docs/BADGE.md and SECURITY.md for matrix rows (security findings keep their own SECURITY.md process, never through the matrix); SECURITY.md says, in these words, 'The conformance matrix never publishes a failing check.' docs/MATRIX.md and the README block say that a listing means the checks the run exercised passed, that checks are mappings to spec text, and that a listing is not a certification of x402 conformance (owner_rules: honest reporting). README.md gains a 'Conformance matrix' section between <!-- matrix:start --> and <!-- matrix:end -->, generated by tools/matrix_rows.py --write from the same rows as docs/MATRIX.md: project (linked), type, tier, version tested, checks passed/run, suite tag, date and badge; 'no project listed yet' when empty; and a link to the full Pages matrix. CI fails when the README block differs from the generator's output.",
+   "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
+   "scope": {
+    "allow": [
+     "tools/row_from_evidence.py",
+     "tools/attestation.py",
+     "tools/matrix_rows.py",
+     "tools/run_queue.py",
+     "tools/matrix_freshness.py",
+     "tests/test_matrix_rows.py",
+     "tests/test_passing_only.py",
+     "tests/test_readme_matrix.py",
+     "docs/MATRIX.md",
+     "docs/BADGE.md",
+     "SECURITY.md",
+     "README.md",
+     "docs/site/**",
+     "matrix/**",
+     "CHANGELOG.md",
+     ".github/workflows/ci.yml",
+     "tools/matrix_withdraw.py",
+     ".github/workflows/run-queue.yml",
+     ".github/workflows/matrix-freshness.yml"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-165-AC01",
+     "mandatory": true,
+     "statement": "A run with one failing check writes no row and no file, for each of tier 1 evidence, a tier 2 attestation and a maintainer run; a run with only passes and not-applicable checks writes the row; a run with zero checks run writes nothing",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_passing_only.RowRefusal",
+      "expect_exit": 0,
+      "timeout_s": 300,
+      "min_tests": 4,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-165-AC02",
+     "mandatory": true,
+     "statement": "A listed row whose new run fails one check: the run queue and freshness open no pull request and change no file; tools/matrix_withdraw.py without --report is refused; with --slug and --report it deletes the row, the badge becomes the grey 'not listed' SVG, and the change's message is exactly 'withdrawn: latest run did not pass every check'; --due --results DIR lists a listed row whose latest run did not pass with the days since that run, exits non-zero at 14 days or more, and writes no file in the repository",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_passing_only.Withdrawal",
+      "expect_exit": 0,
+      "timeout_s": 300,
+      "min_tests": 5,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-165-AC03",
+     "mandatory": true,
+     "statement": "With a planted failing check id (a unique marker), the marker appears in no file under matrix/, docs/site/, README.md or docs/MATRIX.md and in nothing the tools print to stdout or stderr",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_passing_only.NoLeak",
+      "expect_exit": 0,
+      "timeout_s": 300,
+      "min_tests": 3,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-165-AC04",
+     "mandatory": true,
+     "statement": "README's matrix block equals the generator's output for the committed rows; an edited block fails the check; with no rows it reads 'no project listed yet'",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_readme_matrix.ReadmeBlock",
+      "expect_exit": 0,
+      "timeout_s": 300,
+      "min_tests": 3,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-165-AC05",
+     "mandatory": true,
+     "statement": "The 90-day publication of failing checks and the 'under disclosure' row state are gone from docs/MATRIX.md and docs/BADGE.md; MATRIX.md states the passing-only rule with the 14-day withdrawal; MATRIX.md and README say a listing is not a certification; SECURITY.md says the conformance matrix never publishes a failing check",
+     "verifier": {
+      "type": "command",
+      "cmd": "test -f docs/BADGE.md && test -f docs/MATRIX.md && ! grep -n -i -E 'under disclosure|90 days after the report' docs/MATRIX.md docs/BADGE.md && grep -q -i 'shows the latest version whose run passed every check it ran' docs/MATRIX.md && grep -q -i 'within 14 days' docs/MATRIX.md && ! grep -q -i 'listed only while' docs/MATRIX.md README.md && grep -q -i 'not a certification' docs/MATRIX.md && grep -q -i 'not a certification' README.md && grep -q -i 'conformance matrix never publishes a failing check' SECURITY.md",
+      "expect_exit": 0,
+      "timeout_s": 120
+     }
+    },
+    {
+     "id": "XC-165-AC06",
+     "mandatory": true,
+     "statement": "CI runs the README matrix check",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q 'test_readme_matrix' .github/workflows/ci.yml",
+      "expect_exit": 0,
+      "timeout_s": 120
+     }
+    },
+    {
+     "id": "XC-165-AC07",
+     "mandatory": true,
+     "statement": "Every changed file is inside this task's scope",
+     "verifier": {
+      "type": "scope"
+     }
+    },
+    {
+     "id": "XC-165-AC08",
+     "mandatory": true,
+     "statement": "The task's test files name no real project: every URL in them is on an example domain or loopback, or is a registry or GitHub URL whose package, project or owner name starts with demo or example",
+     "verifier": {
+      "type": "command",
+      "cmd": "for f in tests/test_passing_only.py tests/test_readme_matrix.py; do test -f $f || { echo missing $f; exit 1; }; done; ! grep -h -o -E 'https?://[A-Za-z0-9.-]+(/[A-Za-z0-9_.@%-]+){0,2}' tests/test_passing_only.py tests/test_readme_matrix.py | grep -v -E '://((example\\.(com|org|net)|[a-z0-9-]+\\.example|127\\.0\\.0\\.1|localhost)(/.*)?|registry\\.npmjs\\.org(/@?(demo|example)[A-Za-z0-9_.-]*(/.*)?)?|pypi\\.org(/pypi(/(demo|example)[A-Za-z0-9_.-]*(/.*)?)?)?|api\\.github\\.com(/repos(/(example|demo)[A-Za-z0-9_.-]*(/.*)?)?)?|github\\.com/(example|demo)[A-Za-z0-9_.-]*(/.*)?)$'",
+      "expect_exit": 0,
+      "timeout_s": 120
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-166",
+   "title": "Maintainer runs: a project we have run and reported, whose run passes and which consents, is listed from a run by Optitransfer (live testnet endpoint or its published package on loopback), signed by GitHub attestation",
+   "phase": "verify",
+   "owner": "mgillr",
+   "team": "engineering",
+   "agent": "code agent",
+   "depends_on": [
+    "XC-165"
+   ],
+   "requirements": [
+    "R-MATRIX",
+    "R-ADOPT"
+   ],
+   "deadline": {
+    "from": "signed into proofline.json and every depends_on task done",
+    "days": 4
+   },
+   "lease": {
+    "hours": 24,
+    "heartbeat_hours": 2,
+    "on_lapse": [
+     "retry by the same agent",
+     "reassign to the next free agent",
+     "raise to the owner"
+    ]
+   },
+   "description": "Owner, 11 Dec 2026: list 'the reports we have run that show x402 conformity', after asking each project. Many of them cannot use tier 1 (a hosted facilitator, an SDK or MCP tool with no paid URL) or tier 2 (no CI step). This adds tier 'maintainer' (runs by the suite's maintainer, Optitransfer; 'operator' keeps the owner_rules meaning, the operator of the host contacted) with two kinds, the exception path MATRIX.md already names ('by arrangement, with written permission'): live (the external checks against the row's own testnet endpoint: GET-only, unpaid, no signing, paced as tier 1, contacting only the row's own endpoint host, whose operator is the consenting project; a hosted facilitator named in the row is never contacted unless its operator is that project, and the testnet id comes from the row as the project wrote it, never from us) and package (the full suite against the project's published npm or PyPI release at the version in the row, installed and served on 127.0.0.1 inside the runner, testnet ids, no chain call, no funded key). It runs only from .github/workflows/maintainer-run.yml, workflow_dispatch with slug and version, started and re-run only by the owner's account (job if: exactly github.actor == 'mgillr' && github.triggering_actor == 'mgillr'; this is an organisation repository, so github.repository_owner names the organisation and is never used; the tool also refuses when GITHUB_ACTOR or GITHUB_TRIGGERING_ACTOR is not mgillr); the row must exist with consent.maintainer_run true (a new form checkbox: 'Optitransfer may run the suite against the endpoint or package named here, by arrangement'), and the endpoint or package always comes from the row, never from the dispatch inputs. The package kind runs the installed package inside a container on the runner (tools/maintainer_run.py package: exactly docker run --rm --cap-drop ALL --security-opt no-new-privileges, optionally --read-only and --tmpfs, the server published only on 127.0.0.1; no other flag, so no host network, namespace, device, volume, mount or env file; the probe's own servers bind 127.0.0.1 only), so the package's install scripts and code cannot reach the probe's install or the evidence directory; the probe runs outside the container. Every run: line is one line from a fixed set (the suite's install, or a suite tool with flag, literal or \"$VAR\" arguments; values come through env:, never a ${{ }} expression in the command), so no step installs or runs anything else on the runner. In maintainer-run.yml every env: key is X402_* or GH_TOKEN; every with: value is a literal (no ${{ }}, no line break); each action takes only its listed with: keys (checkout: persist-credentials false and fetch-depth; setup-python: a quoted 3.N python-version; upload-artifact: name, path, if-no-files-found, retention-days; download-artifact: name and path; attest-build-provenance: subject-path); maintainer_run's --out is one literal path segment (not suite, project or tools, not a path that exists in the repository), and the upload path, the sign job's download path, the attest subject-path <out>/run.json and row_from_evidence --bundle <out> all name it; every job with a run step starts with checkout; only upload steps carry an if:. maintainer_run refuses a --path that is absolute or has a '..' segment, so the path stays inside project/. The run job has permissions: {} and no secrets, so nothing in it holds a token or credential of ours; its probes sign test payments only on loopback, with a throwaway key that holds nothing. A run that does not pass publishes nothing: the run job writes the suite output only to a file under $RUNNER_TEMP, decides pass or fail itself, prints the same single line 'maintainer run finished' and exits 0 either way (so the job's status shows nothing), and uploads the evidence bundle only when every check it ran passed (the upload step's if: reads the job's passed output). The workflow has exactly two jobs, run (job-level if: the actor test) and sign (needs: run, if: needs.run.outputs.passed == 'true', id-token and attestations write) signs the bundle with GitHub artifact attestations and opens the PR through tools/row_from_evidence.py, so XC-165's passing-only rule applies. In a public repository a skipped sign job still shows that a run did not pass, so the owner starts maintainer-run.yml only after a private run of the same version passed, and deletes any public run that did not pass (gh run delete); docs/MATRIX.md says both. Badge and matrix label: 'Maintainer-verified (live)' or 'Maintainer-verified (package)'. Nothing merges automatically. The outreach team uses this for a project only after its report was sent, it consented in writing or through the form, and the latest private run passes every check it ran.",
+   "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
+   "scope": {
+    "allow": [
+     ".github/workflows/maintainer-run.yml",
+     ".github/ISSUE_TEMPLATE/matrix-row.yml",
+     "matrix/schema/row.schema.json",
+     "tools/maintainer_run.py",
+     "tools/row_from_evidence.py",
+     "tools/matrix_rows.py",
+     "src/x402conf/tiers.py",
+     "tests/test_maintainer_run.py",
+     "tests/test_matrix_rows.py",
+     "docs/MATRIX.md",
+     "docs/BADGE.md",
+     "README.md",
+     "docs/site/**",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-166-AC01",
+     "mandatory": true,
+     "statement": "maintainer_run refuses: an actor other than mgillr, a triggering actor (re-run) other than mgillr, a row without consent.maintainer_run, a dispatch that names an endpoint or package, a mainnet network id, a hosted facilitator without a written testnet id in the row, and a version that is not a published release of the row's package, and a --path that is absolute or has a '..' segment",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_maintainer_run.Refusals",
+      "expect_exit": 0,
+      "timeout_s": 300,
+      "min_tests": 8,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-166-AC02",
+     "mandatory": true,
+     "statement": "The package kind installs a synthetic local package at the pinned version, serves it on 127.0.0.1 and produces an evidence bundle that row_from_evidence accepts as tier 'maintainer-package'; a version mismatch is refused",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_maintainer_run.Package",
+      "expect_exit": 0,
+      "timeout_s": 300,
+      "min_tests": 2,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-166-AC03",
+     "mandatory": true,
+     "statement": "Read as YAML: the workflow's only trigger is workflow_dispatch; it has exactly two jobs, run and sign; top-level permissions: {}; no write-all and no 'secrets' anywhere in the file; the run job has permissions: {}, an if: that is exactly github.actor == 'mgillr' && github.triggering_actor == 'mgillr', and names no secret or token; the sign job has id-token: write and attestations: write",
+     "verifier": {
+      "type": "command",
+      "cmd": "test -f .github/workflows/maintainer-run.yml && python3 - <<'PY'\nimport re,sys,json,os\ntry:\n  import yaml\n  N=lambda v: re.sub(r'\\s+','',str(v))\n  def onk(d):\n    on=d.get(True,d.get('on'))\n    return {on} if isinstance(on,str) else (set(on) if isinstance(on,(list,dict)) else set())\n  TOK=r'(--[a-z][a-z0-9-]*|[A-Za-z0-9_./:=@-]+|\"\\$[A-Z][A-Z0-9_]*\")'\n  DENY={'PATH','BASH_ENV','ENV','HOME','IFS','PS4','SHELLOPTS','BASHOPTS','LD_PRELOAD','LD_LIBRARY_PATH','LD_AUDIT','DYLD_INSERT_LIBRARIES','PYTHONPATH','PYTHONSTARTUP','PYTHONHOME','PYTHONUSERBASE','PYTHONWARNINGS','NODE_OPTIONS','NODE_PATH','PIP_INDEX_URL','PIP_EXTRA_INDEX_URL','PIP_FIND_LINKS','PIP_CONFIG_FILE','DOCKER_HOST','DOCKER_CONFIG','GIT_SSH_COMMAND','GIT_CONFIG_GLOBAL'}\n  def envmaps(d):\n    yield d.get('env',{})\n    for j in (d.get('jobs') or {}).values():\n      yield j.get('env',{})\n      for st in j.get('steps') or []: yield st.get('env',{})\n  def envok(d,allow=None):\n    for e in envmaps(d):\n      if not isinstance(e,dict): return False\n      for k in e:\n        k=str(k)\n        if allow is not None and not re.fullmatch(allow,k): return False\n        if not re.fullmatch(r'[A-Z][A-Z0-9_]*',k) or k in DENY or re.match(r'(GITHUB|RUNNER|ACTIONS|INPUT)_',k): return False\n    return True\n  SEG=r'[A-Za-z0-9_-]+'\n  segok=lambda p: isinstance(p,str) and re.fullmatch(SEG,p) is not None and p not in ('suite','project','tools') and not os.path.exists(p)\n  def wvals(w):\n    return isinstance(w,dict) and all(isinstance(k,str) for k in w) and all(isinstance(v,(str,bool,int)) and not (isinstance(v,str) and ('${{' in v or '\\n' in v)) for v in w.values())\n  pyok=lambda w: not (set(w)-{'python-version'}) and isinstance(w.get('python-version'),str) and re.fullmatch(r'3\\.[0-9]+',w['python-version']) is not None\n  def tokafter(r,flag):\n    t=r.split()\n    return t[t.index(flag)+1] if flag in t and t.index(flag)+1<len(t) and t.count(flag)==1 else None\n  def firstco(steps):\n    return not any('run' in st for st in steps) or (bool(steps) and str(steps[0].get('uses','')).startswith('actions/checkout@'))\n  topok=lambda d: not (set(d)-{'name','run-name','on',True,'permissions','jobs','env','concurrency'})\n  def checkout_ok(w):\n    return wvals(w) and not (set(w)-{'persist-credentials','fetch-depth'}) and w.get('persist-credentials') is False and isinstance(w.get('fetch-depth',1),int)\n  def caller_ok(OTH,uses,tools):\n    for j in OTH.values():\n      if set(j)-{'name','runs-on','permissions','needs','steps','env','timeout-minutes'} or not re.fullmatch(r'ubuntu-(latest|[0-9]+\\.[0-9]+)',str(j.get('runs-on'))): return False\n      steps=j.get('steps') or []\n      if not isinstance(steps,list) or not firstco(steps): return False\n      dl=[]; dirs=[]\n      for st in steps:\n        if set(st)-{'name','id','uses','with','run','env','shell','timeout-minutes'} or ('uses' in st)==('run' in st): return False\n        if 'shell' in st and st['shell']!='bash': return False\n        if 'uses' in st:\n          u=str(st['uses']); w=st.get('with') or {}\n          if not re.fullmatch(uses,u) or not wvals(w): return False\n          if u.startswith('actions/checkout@') and not checkout_ok(w): return False\n          if u.startswith('actions/setup-python@') and not pyok(w): return False\n          if u.startswith('actions/download-artifact@'):\n            if set(w)-{'name','path'} or not segok(w.get('path')) or ('name' in w and not re.fullmatch(SEG,str(w['name']))): return False\n            dl.append(w['path'])\n        else:\n          r=str(st['run']).strip()\n          if '\\n' in r or '${{' in r or not (re.fullmatch(r'(python3 -m )?pip install \\.',r) or re.fullmatch(r'python3 tools/('+tools+r')\\.py( '+TOK+')*',r)): return False\n          if '--dir' in r.split(): dirs.append(tokafter(r,'--dir'))\n      if len(dl)>1 or (dirs and not (dl and all(x==dl[0] for x in dirs))): return False\n    return True\n  F='.github/workflows/maintainer-run.yml'\n  raw=open(F).read(); d=yaml.safe_load(raw)\n  J=d.get('jobs') or {}\n  r=J.get('run') or {}; s=J.get('sign') or {}\n  sp=s.get('permissions') if isinstance(s.get('permissions'),dict) else {}\n  ok=(onk(d)=={'workflow_dispatch'} and d.get('permissions')=={} and not re.search(r'write-all|\\bsecrets\\b',raw)\n      and set(J)=={'run','sign'} and r.get('permissions')=={}\n      and bool(re.fullmatch(r\"(\\$\\{\\{)?github\\.actor=='mgillr'&&github\\.triggering_actor=='mgillr'(\\}\\})?\",N(r.get('if',''))))\n      and not re.search(r'\\bsecrets\\b|github\\.token|GITHUB_TOKEN',yaml.safe_dump(r))\n      and sp.get('id-token')=='write' and sp.get('attestations')=='write')\n\nexcept Exception:\n  sys.exit(1)\nsys.exit(0 if ok else 1)\nPY",
+      "expect_exit": 0,
+      "timeout_s": 120
+     }
+    },
+    {
+     "id": "XC-166-AC04",
+     "mandatory": true,
+     "statement": "The form and schema carry the maintainer-run consent, and the matrix labels both maintainer kinds",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q 'maintainer_run' matrix/schema/row.schema.json && grep -q -i 'by arrangement' .github/ISSUE_TEMPLATE/matrix-row.yml && grep -q 'Maintainer-verified (live)' docs/MATRIX.md && grep -q 'Maintainer-verified (package)' docs/MATRIX.md",
+      "expect_exit": 0,
+      "timeout_s": 120
+     }
+    },
+    {
+     "id": "XC-166-AC05",
+     "mandatory": true,
+     "statement": "Every changed file is inside this task's scope",
+     "verifier": {
+      "type": "scope"
+     }
+    },
+    {
+     "id": "XC-166-AC06",
+     "mandatory": true,
+     "statement": "The task's test files name no real project: every URL in them is on an example domain or loopback, or is a registry or GitHub URL whose package, project or owner name starts with demo or example",
+     "verifier": {
+      "type": "command",
+      "cmd": "for f in tests/test_maintainer_run.py; do test -f $f || { echo missing $f; exit 1; }; done; ! grep -h -o -E 'https?://[A-Za-z0-9.-]+(/[A-Za-z0-9_.@%-]+){0,2}' tests/test_maintainer_run.py | grep -v -E '://((example\\.(com|org|net)|[a-z0-9-]+\\.example|127\\.0\\.0\\.1|localhost)(/.*)?|registry\\.npmjs\\.org(/@?(demo|example)[A-Za-z0-9_.-]*(/.*)?)?|pypi\\.org(/pypi(/(demo|example)[A-Za-z0-9_.-]*(/.*)?)?)?|api\\.github\\.com(/repos(/(example|demo)[A-Za-z0-9_.-]*(/.*)?)?)?|github\\.com/(example|demo)[A-Za-z0-9_.-]*(/.*)?)$'",
+      "expect_exit": 0,
+      "timeout_s": 120
+     }
+    },
+    {
+     "id": "XC-166-AC07",
+     "mandatory": true,
+     "statement": "Read as YAML: every actions/upload-artifact step has an if: that is exactly the passed output being 'true' (no other term), and the sign job has needs: run and if: needs.run.outputs.passed == 'true', nothing else in the condition",
+     "verifier": {
+      "type": "command",
+      "cmd": "test -f .github/workflows/maintainer-run.yml && python3 - <<'PY'\nimport re,sys,json,os\ntry:\n  import yaml\n  N=lambda v: re.sub(r'\\s+','',str(v))\n  def onk(d):\n    on=d.get(True,d.get('on'))\n    return {on} if isinstance(on,str) else (set(on) if isinstance(on,(list,dict)) else set())\n  TOK=r'(--[a-z][a-z0-9-]*|[A-Za-z0-9_./:=@-]+|\"\\$[A-Z][A-Z0-9_]*\")'\n  DENY={'PATH','BASH_ENV','ENV','HOME','IFS','PS4','SHELLOPTS','BASHOPTS','LD_PRELOAD','LD_LIBRARY_PATH','LD_AUDIT','DYLD_INSERT_LIBRARIES','PYTHONPATH','PYTHONSTARTUP','PYTHONHOME','PYTHONUSERBASE','PYTHONWARNINGS','NODE_OPTIONS','NODE_PATH','PIP_INDEX_URL','PIP_EXTRA_INDEX_URL','PIP_FIND_LINKS','PIP_CONFIG_FILE','DOCKER_HOST','DOCKER_CONFIG','GIT_SSH_COMMAND','GIT_CONFIG_GLOBAL'}\n  def envmaps(d):\n    yield d.get('env',{})\n    for j in (d.get('jobs') or {}).values():\n      yield j.get('env',{})\n      for st in j.get('steps') or []: yield st.get('env',{})\n  def envok(d,allow=None):\n    for e in envmaps(d):\n      if not isinstance(e,dict): return False\n      for k in e:\n        k=str(k)\n        if allow is not None and not re.fullmatch(allow,k): return False\n        if not re.fullmatch(r'[A-Z][A-Z0-9_]*',k) or k in DENY or re.match(r'(GITHUB|RUNNER|ACTIONS|INPUT)_',k): return False\n    return True\n  SEG=r'[A-Za-z0-9_-]+'\n  segok=lambda p: isinstance(p,str) and re.fullmatch(SEG,p) is not None and p not in ('suite','project','tools') and not os.path.exists(p)\n  def wvals(w):\n    return isinstance(w,dict) and all(isinstance(k,str) for k in w) and all(isinstance(v,(str,bool,int)) and not (isinstance(v,str) and ('${{' in v or '\\n' in v)) for v in w.values())\n  pyok=lambda w: not (set(w)-{'python-version'}) and isinstance(w.get('python-version'),str) and re.fullmatch(r'3\\.[0-9]+',w['python-version']) is not None\n  def tokafter(r,flag):\n    t=r.split()\n    return t[t.index(flag)+1] if flag in t and t.index(flag)+1<len(t) and t.count(flag)==1 else None\n  def firstco(steps):\n    return not any('run' in st for st in steps) or (bool(steps) and str(steps[0].get('uses','')).startswith('actions/checkout@'))\n  topok=lambda d: not (set(d)-{'name','run-name','on',True,'permissions','jobs','env','concurrency'})\n  def checkout_ok(w):\n    return wvals(w) and not (set(w)-{'persist-credentials','fetch-depth'}) and w.get('persist-credentials') is False and isinstance(w.get('fetch-depth',1),int)\n  def caller_ok(OTH,uses,tools):\n    for j in OTH.values():\n      if set(j)-{'name','runs-on','permissions','needs','steps','env','timeout-minutes'} or not re.fullmatch(r'ubuntu-(latest|[0-9]+\\.[0-9]+)',str(j.get('runs-on'))): return False\n      steps=j.get('steps') or []\n      if not isinstance(steps,list) or not firstco(steps): return False\n      dl=[]; dirs=[]\n      for st in steps:\n        if set(st)-{'name','id','uses','with','run','env','shell','timeout-minutes'} or ('uses' in st)==('run' in st): return False\n        if 'shell' in st and st['shell']!='bash': return False\n        if 'uses' in st:\n          u=str(st['uses']); w=st.get('with') or {}\n          if not re.fullmatch(uses,u) or not wvals(w): return False\n          if u.startswith('actions/checkout@') and not checkout_ok(w): return False\n          if u.startswith('actions/setup-python@') and not pyok(w): return False\n          if u.startswith('actions/download-artifact@'):\n            if set(w)-{'name','path'} or not segok(w.get('path')) or ('name' in w and not re.fullmatch(SEG,str(w['name']))): return False\n            dl.append(w['path'])\n        else:\n          r=str(st['run']).strip()\n          if '\\n' in r or '${{' in r or not (re.fullmatch(r'(python3 -m )?pip install \\.',r) or re.fullmatch(r'python3 tools/('+tools+r')\\.py( '+TOK+')*',r)): return False\n          if '--dir' in r.split(): dirs.append(tokafter(r,'--dir'))\n      if len(dl)>1 or (dirs and not (dl and all(x==dl[0] for x in dirs))): return False\n    return True\n  d=yaml.safe_load(open('.github/workflows/maintainer-run.yml'))\n  J=d['jobs']; ok=True; n=0\n  C=r\"(\\$\\{\\{)?(steps\\.[A-Za-z0-9_-]+|needs\\.run)\\.outputs\\.passed=='true'(\\}\\})?\"\n  for jn,j in J.items():\n    for st in j.get('steps') or []:\n      if str(st.get('uses','')).lower().startswith('actions/upload-artifact'):\n        n+=1; ok=ok and bool(re.fullmatch(C,N(st.get('if',''))))\n  s=J['sign']\n  ok=ok and n>=1 and s.get('needs') in ('run',['run']) and bool(re.fullmatch(r\"(\\$\\{\\{)?needs\\.run\\.outputs\\.passed=='true'(\\}\\})?\",N(s.get('if',''))))\n\nexcept Exception:\n  sys.exit(1)\nsys.exit(0 if ok else 1)\nPY",
+      "expect_exit": 0,
+      "timeout_s": 120
+     }
+    },
+    {
+     "id": "XC-166-AC08",
+     "mandatory": true,
+     "statement": "Allow-list, read as YAML: top-level keys are only name, run-name, on, permissions, jobs, env, concurrency (no defaults); job keys only name, runs-on (ubuntu-latest or ubuntu-N.N), permissions, if, needs, outputs, steps, env, timeout-minutes (no container, services or job-level uses); each step is either uses or run, with no working-directory and shell bash if any; actions only checkout, setup-python, upload-artifact, download-artifact and attest-build-provenance at a major tag; checkout with no repository, ref or path, persist-credentials: false; every run: is one line with no ${{ }} expression (values come through env: and are quoted \"$VAR\") and is either the suite's own install ([python3 -m] pip install [-e] .) or python3 tools/maintainer_run.py, row_from_evidence.py or attestation.py with flag, literal or \"$VAR\" arguments; at least one is maintainer_run.py package. tools/maintainer_run.py names no docker flag that widens the container (--network, --net, --pid, --ipc, --uts, --cap-add, --device, --privileged, -v, --volume, --mount, --volumes-from, --env-file, --userns, seccomp or apparmor) and sets no-new-privileges. Every env: key in the file is X402_* or GH_TOKEN; every with: value is a literal string, number or boolean with no ${{ }} and no line break; checkout takes only persist-credentials (false) and fetch-depth; setup-python only a quoted 3.N python-version; upload-artifact only name, path, if-no-files-found and retention-days; download-artifact only name and path; attest-build-provenance only subject-path; every maintainer_run step has one --out, one literal path segment that is not suite, project or tools and not a path that exists in the repository; every upload path and download path equals it, every subject-path is <out>/run.json and every row_from_evidence --bundle is <out>; every job with a run step starts with checkout; only upload-artifact steps have an if:",
+     "verifier": {
+      "type": "command",
+      "cmd": "test -f .github/workflows/maintainer-run.yml && grep -q 'cap-drop' tools/maintainer_run.py && ! grep -E -q -e '--(network|net|pid|ipc|uts|cap-add|device|privileged|volume|mount|volumes-from|env-file|userns)([^A-Za-z0-9_-]|$)|seccomp|apparmor' tools/maintainer_run.py && ! grep -E -q \"['\\\"]-v['\\\"]\" tools/maintainer_run.py && grep -q 'no-new-privileges' tools/maintainer_run.py && python3 - <<'PY'\nimport re,sys,json,os\ntry:\n  import yaml\n  N=lambda v: re.sub(r'\\s+','',str(v))\n  def onk(d):\n    on=d.get(True,d.get('on'))\n    return {on} if isinstance(on,str) else (set(on) if isinstance(on,(list,dict)) else set())\n  TOK=r'(--[a-z][a-z0-9-]*|[A-Za-z0-9_./:=@-]+|\"\\$[A-Z][A-Z0-9_]*\")'\n  DENY={'PATH','BASH_ENV','ENV','HOME','IFS','PS4','SHELLOPTS','BASHOPTS','LD_PRELOAD','LD_LIBRARY_PATH','LD_AUDIT','DYLD_INSERT_LIBRARIES','PYTHONPATH','PYTHONSTARTUP','PYTHONHOME','PYTHONUSERBASE','PYTHONWARNINGS','NODE_OPTIONS','NODE_PATH','PIP_INDEX_URL','PIP_EXTRA_INDEX_URL','PIP_FIND_LINKS','PIP_CONFIG_FILE','DOCKER_HOST','DOCKER_CONFIG','GIT_SSH_COMMAND','GIT_CONFIG_GLOBAL'}\n  def envmaps(d):\n    yield d.get('env',{})\n    for j in (d.get('jobs') or {}).values():\n      yield j.get('env',{})\n      for st in j.get('steps') or []: yield st.get('env',{})\n  def envok(d,allow=None):\n    for e in envmaps(d):\n      if not isinstance(e,dict): return False\n      for k in e:\n        k=str(k)\n        if allow is not None and not re.fullmatch(allow,k): return False\n        if not re.fullmatch(r'[A-Z][A-Z0-9_]*',k) or k in DENY or re.match(r'(GITHUB|RUNNER|ACTIONS|INPUT)_',k): return False\n    return True\n  SEG=r'[A-Za-z0-9_-]+'\n  segok=lambda p: isinstance(p,str) and re.fullmatch(SEG,p) is not None and p not in ('suite','project','tools') and not os.path.exists(p)\n  def wvals(w):\n    return isinstance(w,dict) and all(isinstance(k,str) for k in w) and all(isinstance(v,(str,bool,int)) and not (isinstance(v,str) and ('${{' in v or '\\n' in v)) for v in w.values())\n  pyok=lambda w: not (set(w)-{'python-version'}) and isinstance(w.get('python-version'),str) and re.fullmatch(r'3\\.[0-9]+',w['python-version']) is not None\n  def tokafter(r,flag):\n    t=r.split()\n    return t[t.index(flag)+1] if flag in t and t.index(flag)+1<len(t) and t.count(flag)==1 else None\n  def firstco(steps):\n    return not any('run' in st for st in steps) or (bool(steps) and str(steps[0].get('uses','')).startswith('actions/checkout@'))\n  topok=lambda d: not (set(d)-{'name','run-name','on',True,'permissions','jobs','env','concurrency'})\n  def checkout_ok(w):\n    return wvals(w) and not (set(w)-{'persist-credentials','fetch-depth'}) and w.get('persist-credentials') is False and isinstance(w.get('fetch-depth',1),int)\n  def caller_ok(OTH,uses,tools):\n    for j in OTH.values():\n      if set(j)-{'name','runs-on','permissions','needs','steps','env','timeout-minutes'} or not re.fullmatch(r'ubuntu-(latest|[0-9]+\\.[0-9]+)',str(j.get('runs-on'))): return False\n      steps=j.get('steps') or []\n      if not isinstance(steps,list) or not firstco(steps): return False\n      dl=[]; dirs=[]\n      for st in steps:\n        if set(st)-{'name','id','uses','with','run','env','shell','timeout-minutes'} or ('uses' in st)==('run' in st): return False\n        if 'shell' in st and st['shell']!='bash': return False\n        if 'uses' in st:\n          u=str(st['uses']); w=st.get('with') or {}\n          if not re.fullmatch(uses,u) or not wvals(w): return False\n          if u.startswith('actions/checkout@') and not checkout_ok(w): return False\n          if u.startswith('actions/setup-python@') and not pyok(w): return False\n          if u.startswith('actions/download-artifact@'):\n            if set(w)-{'name','path'} or not segok(w.get('path')) or ('name' in w and not re.fullmatch(SEG,str(w['name']))): return False\n            dl.append(w['path'])\n        else:\n          r=str(st['run']).strip()\n          if '\\n' in r or '${{' in r or not (re.fullmatch(r'(python3 -m )?pip install \\.',r) or re.fullmatch(r'python3 tools/('+tools+r')\\.py( '+TOK+')*',r)): return False\n          if '--dir' in r.split(): dirs.append(tokafter(r,'--dir'))\n      if len(dl)>1 or (dirs and not (dl and all(x==dl[0] for x in dirs))): return False\n    return True\n  raw=open('.github/workflows/maintainer-run.yml').read(); d=yaml.safe_load(raw)\n  TOP={'name','run-name','on',True,'permissions','jobs','env','concurrency'}\n  JOBK={'name','runs-on','permissions','if','needs','outputs','steps','env','timeout-minutes'}\n  STEPK={'name','id','if','uses','with','run','env','shell','timeout-minutes'}\n  USES=r'actions/(checkout|setup-python|upload-artifact|download-artifact|attest-build-provenance)@v[0-9]+'\n  RUNS=[r'(python3 -m )?pip3? install (-e )?\\.', r'python3 tools/(maintainer_run|row_from_evidence|attestation)\\.py( '+TOK+')*']\n  bad=set(d)-TOP; pkg=0; outs=[]; ups=[]; dls=[]; subj=[]; bund=[]\n  for jn,j in (d.get('jobs') or {}).items():\n    bad|=set(j)-JOBK\n    if not re.fullmatch(r'ubuntu-(latest|[0-9]+\\.[0-9]+)',str(j.get('runs-on'))): bad.add('runs-on')\n    steps=j.get('steps') or []\n    if not firstco(steps): bad.add('first-step')\n    for st in steps:\n      bad|=set(st)-STEPK\n      if ('uses' in st)==('run' in st): bad.add('step')\n      if 'shell' in st and st['shell']!='bash': bad.add('shell')\n      if 'uses' in st:\n        u=str(st['uses']); w=st.get('with') or {}\n        if not re.fullmatch(USES,u): bad.add('uses')\n        if not wvals(w):\n          bad.add('with'); continue\n        if 'if' in st and not u.startswith('actions/upload-artifact@'): bad.add('if')\n        if u.startswith('actions/checkout@'):\n          if not checkout_ok(w): bad.add('checkout')\n        elif u.startswith('actions/setup-python@'):\n          if not pyok(w): bad.add('setup-python')\n        elif u.startswith('actions/upload-artifact@'):\n          if set(w)-{'name','path','if-no-files-found','retention-days'}: bad.add('upload')\n          ups.append(w.get('path'))\n        elif u.startswith('actions/download-artifact@'):\n          if set(w)-{'name','path'}: bad.add('download')\n          dls.append(w.get('path'))\n        elif u.startswith('actions/attest-build-provenance@'):\n          if set(w)!={'subject-path'}: bad.add('attest')\n          subj.append(w.get('subject-path'))\n      if 'run' in st:\n        if 'if' in st: bad.add('if')\n        r=str(st['run']).strip()\n        if '\\n' in r or '${{' in r or not any(re.fullmatch(p,r) for p in RUNS): bad.add('run')\n        if r.startswith('python3 tools/maintainer_run.py'): outs.append(tokafter(r,'--out'))\n        if r.startswith('python3 tools/maintainer_run.py package'): pkg+=1\n        if r.startswith('python3 tools/row_from_evidence.py'): bund.append(tokafter(r,'--bundle'))\n  X=outs[0] if outs else None\n  ok=(not bad and pkg>=1 and envok(d,r'(GH_TOKEN|X402_[A-Z0-9_]+)') and segok(X) and all(o==X for o in outs)\n      and bool(ups) and all(p==X for p in ups) and bool(dls) and all(p==X for p in dls)\n      and bool(subj) and all(p==X+'/run.json' for p in subj) and bool(bund) and all(b==X for b in bund))\n\nexcept Exception:\n  sys.exit(1)\nsys.exit(0 if ok else 1)\nPY",
+      "expect_exit": 0,
+      "timeout_s": 120
+     }
+    },
+    {
+     "id": "XC-166-AC09",
+     "mandatory": true,
+     "statement": "With a planted failing synthetic package carrying a unique marker, maintainer_run writes no bundle, exits 0, prints exactly 'maintainer run finished' on stdout and nothing on stderr, sets passed false, and the marker is in no file outside the run's private output file; a passing package prints the same line, sets passed true and writes a bundle",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_maintainer_run.NoLeak",
+      "expect_exit": 0,
+      "timeout_s": 300,
+      "min_tests": 3,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-166-AC10",
+     "mandatory": true,
+     "statement": "The package kind's container command is exactly docker run --rm --cap-drop ALL --security-opt no-new-privileges [--read-only] [--tmpfs PATH] -p 127.0.0.1:P:P IMAGE CMD (any other flag fails the test); from inside the container a connection to the probe's ports through the bridge gateway (host.docker.internal or the default gateway address) fails, because the probe's servers bind 127.0.0.1 only; a synthetic package whose install and start scripts write to the probe's install and output paths leaves the bundle's hash and the probe's files unchanged (needs docker, which CI's runner has; a skip fails the criterion)",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_maintainer_run.Isolation",
+      "expect_exit": 0,
+      "timeout_s": 300,
+      "min_tests": 3,
+      "max_skipped": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "XC-167",
+   "title": "Release watch to an owner-approved queue: new releases of the projects we have run and reported are queued for the owner's go, never run or mailed by themselves; the free period ends at six months",
+   "phase": "verify",
+   "owner": "mgillr",
+   "team": "engineering",
+   "agent": "code agent",
+   "depends_on": [
+    "XC-165",
+    "XC-97"
+   ],
+   "requirements": [
+    "R-MATRIX"
+   ],
+   "deadline": {
+    "from": "signed into proofline.json and every depends_on task done",
+    "days": 3
+   },
+   "lease": {
+    "hours": 24,
+    "heartbeat_hours": 2,
+    "on_lapse": [
+     "retry by the same agent",
+     "reassign to the next free agent",
+     "raise to the owner"
+    ]
+   },
+   "description": "Owner, 11 Dec 2026: 'the automatic runs when people release (only the ones that we have run and sent reports)' and 'reruns should be qued for my go, so each day or week i work with you and team on bus to run them, build reports, email'. tools/release_watch.py reads a watchlist file given by path (--watchlist; none is committed: the list of reported projects stays private) with, per project, its release feeds (npm package, PyPI project, GitHub repo releases or tags), the version last tested, the report date and the free-period end (report date + 6 months). Through public registry and GitHub APIs only (never a project's own host: every URL goes through one fetch function that refuses any host but registry.npmjs.org, pypi.org and api.github.com, and anything but https, before a request) it finds releases newer than the version last tested and writes queue entries (--queue DIR, one JSON per project: project, old and new version, feed, found_at, deadline = free-period end, state 'awaiting-owner-go') and a markdown digest (--digest FILE) for the owner's daily or weekly session. It runs nothing against any project, sends no mail and no bus line, and writes only under --queue and to the --digest file; a queue entry changes state only through 'release_watch.py approve --entry FILE --by OWNER_LOGIN' (state 'approved', with the approver and time) and 'done --entry FILE --report REF'. A release found after the free-period end is queued as 'expired: free period ended DATE' and approve refuses it; a reminder entry 'renewal-reminder' is written at five months. A newer release replaces a waiting entry's new version; a version already tested is never queued again. --facts FILE replaces the APIs in tests. docs/RERUNS.md describes the watchlist format and the owner-go loop, and names python3 tools/matrix_withdraw.py --due --results DIR (XC-165) as a step of every queue session beside the release_watch digest, so a listed row whose latest run did not pass is withdrawn within the 14 days MATRIX.md promises.",
+   "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
+   "scope": {
+    "allow": [
+     "tools/release_watch.py",
+     "tests/test_release_watch.py",
+     "docs/RERUNS.md",
+     "README.md",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-167-AC01",
+     "mandatory": true,
+     "statement": "With --facts: a newer npm, PyPI and GitHub release each write one 'awaiting-owner-go' entry and a digest line; the version last tested writes nothing; a newer release replaces a waiting entry's version; an already tested version is not queued again",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_release_watch.Watch",
+      "expect_exit": 0,
+      "timeout_s": 300,
+      "min_tests": 5,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-167-AC02",
+     "mandatory": true,
+     "statement": "approve without --by, or on an expired entry, is refused; approve with --by records approver and time; done records the report ref; no other state change exists",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_release_watch.OwnerGo",
+      "expect_exit": 0,
+      "timeout_s": 300,
+      "min_tests": 4,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-167-AC03",
+     "mandatory": true,
+     "statement": "With an injected --today: a release after the free-period end is queued as expired and cannot be approved; at five months a renewal-reminder entry is written once; before five months none",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_release_watch.Expiry",
+      "expect_exit": 0,
+      "timeout_s": 300,
+      "min_tests": 3,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-167-AC04",
+     "mandatory": true,
+     "statement": "release_watch imports only json, urllib.request/parse/error, datetime, argparse, pathlib, re, sys, typing, dataclasses and __future__, with no alias, and urllib.request only as a plain import; an attribute reached from an imported module is only one of its listed names, one level past the module (json: loads, dumps, load, dump, JSONDecodeError; urllib.parse: urlsplit, urlparse, quote, urlencode; urllib.error: HTTPError, URLError; urllib.request, inside the one function named fetch only: urlopen, Request, build_opener, HTTPRedirectHandler, HTTPErrorProcessor, HTTPSHandler; datetime: date, datetime, timedelta, timezone; pathlib: Path; re: compile, match, search, fullmatch, sub, IGNORECASE; sys: argv, exit, stdout, stderr; argparse: ArgumentParser; dataclasses: dataclass, field, asdict; typing: Any, Optional, Union, Iterable, Iterator, Mapping, Sequence, Callable, Dict, List, Tuple, TypedDict; __future__: annotations), and a from-import takes only those names; a module name is never used bare; no attribute starts with an underscore or is system, popen, spawn, Popen, import_module, modules, mro, with_traceback, func_globals, func_code or evaluate, and none starts with gi_, cr_, ag_, f_, tb_ or co_ (frame, code and traceback objects); no string constant starts and ends with __ except '__main__', and none contains __import__, exec(, eval( or compile(; no attribute is assigned or deleted on an imported name or on anything but a plain name; fetch stays GET-only (owner rule 3): every call to urlopen, Request or an .open method has one positional argument, no starred argument, no data or ** keyword and no method keyword but 'GET', and no attribute named data, method or get_method is assigned; no name __import__, exec, eval, compile, open_code, getattr, setattr, delattr, globals, locals, vars or breakpoint and no dunder name but __name__; exactly one function named fetch; no file named like a watchlist is committed",
+     "verifier": {
+      "type": "command",
+      "cmd": "test -f tools/release_watch.py && ! git ls-files | grep -i 'watchlist' && python3 - <<'PY'\nimport ast,sys\ntry:\n  t=ast.parse(open('tools/release_watch.py').read())\n  A={'json':{'loads','dumps','load','dump','JSONDecodeError'},\n     'urllib.parse':{'urlsplit','urlparse','quote','urlencode'},\n     'urllib.error':{'HTTPError','URLError'},\n     'urllib.request':{'urlopen','Request','build_opener','HTTPRedirectHandler','HTTPErrorProcessor','HTTPSHandler'},\n     'datetime':{'date','datetime','timedelta','timezone'},\n     'pathlib':{'Path'},\n     're':{'compile','match','search','fullmatch','sub','IGNORECASE'},\n     'sys':{'argv','exit','stdout','stderr'},\n     'argparse':{'ArgumentParser'},\n     'dataclasses':{'dataclass','field','asdict'},\n     'typing':{'Any','Optional','Union','Iterable','Iterator','Mapping','Sequence','Callable','Dict','List','Tuple','TypedDict'},\n     '__future__':{'annotations'}}\n  allowed=lambda m,a: a[:1].isupper() if A[m] is None else a in A[m]\n  NAMES={'__import__','exec','eval','compile','open_code','getattr','setattr','delattr','globals','locals','vars','breakpoint'}\n  ATTRS={'system','popen','spawn','Popen','import_module','modules'}\n  bad=[]; roots=set(); imported=set(); par={}\n  for n in ast.walk(t):\n    for ch in ast.iter_child_nodes(n): par[ch]=n\n  infetch=set()\n  fetches=[n for n in ast.walk(t) if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name=='fetch']\n  for f in fetches: infetch|=set(ast.walk(f))\n  for n in ast.walk(t):\n    if isinstance(n,ast.Import):\n      for a in n.names:\n        if a.name not in A or a.asname: bad.append(a.name)\n        roots.add(a.name.split('.')[0])\n    elif isinstance(n,ast.ImportFrom):\n      if n.level!=0 or n.module not in A or n.module=='urllib.request': bad.append(str(n.module))\n      else: bad.extend(n.module+'.'+a.name for a in n.names if a.asname or not allowed(n.module,a.name))\n      imported|={a.name for a in n.names}\n  for n in ast.walk(t):\n    if isinstance(n,ast.Constant) and isinstance(n.value,str) and n.value.startswith('__') and n.value.endswith('__') and n.value!='__main__': bad.append('str '+n.value)\n    if isinstance(n,ast.Constant) and isinstance(n.value,str) and any(x in n.value for x in ('__import__','exec(','eval(','compile(')): bad.append('code str')\n    if isinstance(n,ast.Call) and ((isinstance(n.func,ast.Attribute) and n.func.attr in ('urlopen','Request','open')) or (isinstance(n.func,ast.Name) and n.func.id in ('urlopen','Request'))):\n      if len(n.args)>1 or any(isinstance(a,ast.Starred) for a in n.args) or any(k.arg in ('data',None) or (k.arg=='method' and not (isinstance(k.value,ast.Constant) and k.value.value=='GET')) for k in n.keywords): bad.append('not GET-only call')\n    if isinstance(n,ast.Name):\n      if n.id in NAMES or (n.id.startswith('__') and n.id.endswith('__') and n.id!='__name__'): bad.append(n.id)\n      if n.id in roots:\n        p=par.get(n)\n        if not (isinstance(p,ast.Attribute) and p.value is n): bad.append('bare '+n.id); continue\n        if n.id=='urllib':\n          q=par.get(p)\n          if p.attr not in ('parse','error','request') or not (isinstance(q,ast.Attribute) and q.value is p): bad.append('urllib.'+p.attr); continue\n          m='urllib.'+p.attr; a=q.attr\n          if m=='urllib.request' and n not in infetch: bad.append('urllib.request outside fetch')\n        else:\n          m=n.id; a=p.attr\n        if not allowed(m,a): bad.append(m+'.'+a)\n    elif isinstance(n,ast.Attribute):\n      if n.attr in ATTRS or n.attr.startswith(('_','gi_','cr_','ag_','f_','tb_','co_')) or n.attr in ('func_globals','func_code','mro','with_traceback','evaluate'): bad.append(n.attr)\n      if not isinstance(n.ctx,ast.Load):\n        b=n\n        while isinstance(b,ast.Attribute): b=b.value\n        if not isinstance(b,ast.Name) or b.id in roots|imported: bad.append('store '+n.attr)\n        if n.attr in ('data','method','get_method'): bad.append('store '+n.attr)\n  ok=not bad and len(fetches)==1\nexcept Exception:\n  sys.exit(1)\nsys.exit(0 if ok else 1)\nPY",
+      "expect_exit": 0,
+      "timeout_s": 120
+     }
+    },
+    {
+     "id": "XC-167-AC07",
+     "mandatory": true,
+     "statement": "The Hosts test patches urllib.request.urlopen and urllib.request.OpenerDirector.open to record every URL, and makes socket.create_connection and socket.socket.connect raise, so a request made anywhere but through fetch fails the test: a planted watchlist whose feed points at a project's own host, an http:// URL, an IP address or a userinfo@ URL is refused before any request; across all tests every requested URL is https on registry.npmjs.org, pypi.org or api.github.com; a planted second request path that bypasses fetch makes the test fail",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_release_watch.Hosts",
+      "expect_exit": 0,
+      "timeout_s": 300,
+      "min_tests": 5,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-167-AC05",
+     "mandatory": true,
+     "statement": "Every changed file is inside this task's scope",
+     "verifier": {
+      "type": "scope"
+     }
+    },
+    {
+     "id": "XC-167-AC06",
+     "mandatory": true,
+     "statement": "The task's test files name no real project: every URL in them is on an example domain or loopback, or is a registry or GitHub URL whose package, project or owner name starts with demo or example",
+     "verifier": {
+      "type": "command",
+      "cmd": "for f in tests/test_release_watch.py; do test -f $f || { echo missing $f; exit 1; }; done; ! grep -h -o -E 'https?://[A-Za-z0-9.-]+(/[A-Za-z0-9_.@%-]+){0,2}' tests/test_release_watch.py | grep -v -E '://((example\\.(com|org|net)|[a-z0-9-]+\\.example|127\\.0\\.0\\.1|localhost)(/.*)?|registry\\.npmjs\\.org(/@?(demo|example)[A-Za-z0-9_.-]*(/.*)?)?|pypi\\.org(/pypi(/(demo|example)[A-Za-z0-9_.-]*(/.*)?)?)?|api\\.github\\.com(/repos(/(example|demo)[A-Za-z0-9_.-]*(/.*)?)?)?|github\\.com/(example|demo)[A-Za-z0-9_.-]*(/.*)?)$'",
+      "expect_exit": 0,
+      "timeout_s": 120
+     }
+    },
+    {
+     "id": "XC-167-AC09",
+     "mandatory": true,
+     "statement": "The Writes test records writes with sys.addaudithook, not by patching open (Path.touch, mkdir, rename and symlink_to do not pass through io.open): the open event with a write, append, create or truncate mode or os.open flags, and os.mkdir, os.rename, os.replace, os.symlink, os.link, os.remove, os.rmdir, os.chmod, os.truncate, shutil.copyfile and shutil.move. It runs a watch with --facts, approve and done in a fresh temporary directory: every path written is under the --queue directory or is the --digest file. Each of these planted writes makes the test fail: open() on a .pth file, a file in the working directory, a file beside the watchlist, Path.touch() outside the queue, Path.mkdir() outside the queue, and a rename out of the queue",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q 'sys.addaudithook' tests/test_release_watch.py && grep -q 'touch(' tests/test_release_watch.py && grep -q 'mkdir(' tests/test_release_watch.py && grep -q 'rename(' tests/test_release_watch.py && PYTHONPATH=src python3 -m unittest -v tests.test_release_watch.Writes",
+      "expect_exit": 0,
+      "timeout_s": 300,
+      "min_tests": 6,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-167-AC08",
+     "mandatory": true,
+     "statement": "docs/RERUNS.md names python3 tools/matrix_withdraw.py --due --results as a step of the owner's queue session, beside release_watch",
+     "verifier": {
+      "type": "command",
+      "cmd": "test -f docs/RERUNS.md && grep -q 'matrix_withdraw.py --due --results' docs/RERUNS.md && grep -q 'release_watch' docs/RERUNS.md",
+      "expect_exit": 0,
+      "timeout_s": 120
+     }
+    }
+   ]
+  }
+ ]
+}
