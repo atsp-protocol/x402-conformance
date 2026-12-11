@@ -10,7 +10,7 @@
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
-import { freshPayload, newPaymentId, NOT_DECLARED, PAYMENT_IDENTIFIER } from "./retry.js";
+import { freshPayload, newPaymentId, NOT_DECLARED, PAYMENT_IDENTIFIER, withPaymentId } from "./retry.js";
 
 export const R12 = "R12 parallel requests that carry the same payment identifier are charged at most once, and every "
   + "one that is served names that settlement";
@@ -46,10 +46,9 @@ async function offer(url: string, network?: string) {
 }
 
 function header(required: any, accepted: any, id: string): string {
+  const extensions = withPaymentId(required, id);
   return encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
-    payload: freshPayload(accepted),
-    extensions: { ...(required.extensions ?? {}), [PAYMENT_IDENTIFIER]: { ...(required.extensions?.[PAYMENT_IDENTIFIER] ?? {}),
-      info: { required: false, id } } } } as any);
+    payload: freshPayload(accepted), ...(extensions ? { extensions } : {}) } as any);
 }
 
 async function send(url: string, sig: string, id: string) {

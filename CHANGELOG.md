@@ -1,5 +1,13 @@
 # Changelog
 ## Unreleased
+- The paid probes echo a declared payment-identifier extension with its schema and keep the route's info (task XC-150).
+  The probes of R12, R13 (`ts/src/concurrency.ts`), R20a to R20c (`ts/src/retry.ts`) and R23 (`ts/src/abort.ts`) built
+  the extension as the route's declaration with its info replaced by `{ required: false, id }`, and added it even when
+  the route did not declare it, with info and no schema. V2 5.1 makes info and schema both required, and lets a client
+  append to info but not delete or overwrite it. Now every probe adds the extension only when the route's 402 declares
+  `payment-identifier`, echoes the declaration's schema unchanged and its info with every member kept, and adds the id
+  (`withPaymentId` in `ts/src/retry.ts`; R14 already appended). On a route that does not declare it no payment carries
+  the extension, and XC-136's `unsupported` applies. The Idempotency-Key header is unchanged.
 - Payment-identifier checks are not graded on a route that does not declare the extension (task XC-136). R12, R13, R20a
   and R20c grade how a server deduplicates one payment identifier; on a route whose 402 does not declare
   `payment-identifier` they were graded as failures, while R19 and R21 return `unsupported` when a route does not offer
