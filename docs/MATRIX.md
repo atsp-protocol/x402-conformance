@@ -39,7 +39,7 @@ kind starts the package with exactly `docker run --rm --cap-drop ALL --security-
 
 A run that does not pass publishes nothing: the job prints one line and exits 0 either way, and it uploads and signs
 the evidence only when every check it ran passed. The sign job then opens a pull request with the row
-(`tools/row_from_evidence.py --pr`). Nothing merges automatically.
+(`tools/row_from_evidence.py --pr`), which the owner reviews and merges by hand.
 
 In a public repository a skipped sign job still shows that a run did not pass. So the owner starts maintainer-run.yml
 only after a private run of the same version passed, and deletes any public run that did not pass (`gh run delete`).
@@ -138,11 +138,56 @@ your own code or your own testnet endpoint.
    `matrix-row` workflow checks the issue against `matrix/schema/row.schema.json` and the public-safe rules, verifies
    a linked attestation with `tools/attestation.py`, labels the issue (`matrix-row: valid` or
    `matrix-row: needs changes`, with a comment saying what to fix) and opens a pull request that adds or updates
-   `matrix/rows/<slug>.json` and the table above. I review and merge it by hand; nothing merges automatically.
+   `matrix/rows/<slug>.json` and the table above. I review and merge it by hand, unless the row is listed
+   automatically (below).
 3. Tier-1 results come only from the run queue (`tools/row_from_evidence.py` checks each run's bundle and writes
    `evidence/impl-matrix/<slug>/` with its `run.json`, a README and `SHA256SUMS`); tier-2 results come only from a
    verified attestation in `matrix/attestations/<slug>.json`. CI rebuilds every row from those files and fails if
    anything was edited by hand.
+
+### Listed automatically
+
+A row skips the hand review only when the project's own CI ran the suite's reusable workflow and every check that
+workflow grades passed. Call it from a job in your repository, at the pinned release:
+
+```yaml
+jobs:
+  x402-conformance:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@<release tag>
+    with:
+      row: <your row slug>
+      consent: listing,data_license,testnet_only,badge
+      path: <your server's folder>
+      type: server            # or facilitator
+      runtime: python         # or node
+      start: python3 server.py
+      port: "4020"
+```
+
+`id-token: write` lets the workflow sign `run.json` in its own job, so the certificate names
+`atsp-protocol/x402-conformance/.github/workflows/conformance.yml@<commit>` as the signer, not a workflow of yours. The `consent` line is written into the
+signed run as given; without all four words the row is never listed automatically. The run builds your folder into a
+container (no mount, no secret, `--cap-drop ALL`, published on 127.0.0.1 only, testnet ids, no chain call, no key)
+and runs the suite from outside it: a server gets the tier-1 external checks (P1 to P7, P9, P10, R16a, R24), a
+facilitator S0 to S4 (`GET /supported`). Every other applicable check is shown as "needs the self-hosted run", and
+the row is listed at tier 1, never tier 2.
+
+Then link that run on the row form. The `matrix-row` workflow opens the row's pull request as before;
+`tools/auto_listing.py label` verifies the signed run (signer `suite-workflow` at the pinned commit, a GitHub-hosted
+runner, your repository, the row and all four consents in the signed `run.json`) and labels the pull request
+`matrix-row: auto`. Listed automatically means the hourly `matrix-auto-merge` workflow merges it only when:
+
+- it was opened by `github-actions[bot]` from a branch of this repository;
+- it changes only that row's files (`matrix/rows/<slug>.json`, `matrix/attestations/<slug>.json` and the generated
+  table, badge and Pages files, which `tools/matrix_rows.py --check` proves are generated);
+- it has carried the label for 24 hours at an unchanged head, with no `matrix-row: hold` label;
+- the eligibility, recomputed from the files at that head, still passes.
+
+I veto any of them with `matrix-row: hold` or by closing the pull request. Anything else stays on the hand path.
 
 A row is listed only with consent recorded in the issue or the PR. A failing check in a third-party project goes to that
 project privately first (SECURITY.md); until then the row shows the failed count and "under disclosure".
