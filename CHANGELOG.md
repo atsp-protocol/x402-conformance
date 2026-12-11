@@ -273,6 +273,9 @@
   `text_only`, `rpc_error`, `serve_on_failure` and `result_first` builds are each caught.
 
 **Changed**
+- The suite no longer says it never signs (task XC-157). README, the site, `docs/USING.md` and the MCP package (its
+  README, its description and the server's instructions) now say it never pays or touches mainnet, and that its probes
+  sign test payments with a throwaway key that holds nothing. The unpaid modes are unchanged and still sign nothing.
 - Probing a host off loopback now needs the operator's written permission for its paid checks (task XC-157):
   `x402conf-svm probe --operator-permission REF` (recorded in the report as `operator_permission`), or the library
   option `operatorPermission`. Without it a probe sends no payment and no signature there, grades each paid check

@@ -2,8 +2,8 @@
 
 One suite, one set of check IDs, one report format, one corpus. Every entry point below is a thin way into the same
 checks: a result from the CLI, the Action, vitest, jest or node:test means the same thing and has the same shape
-([report schema](../corpus/report.schema.json)). None of them pays, signs or touches mainnet, and none of
-them sends anything anywhere unless you ask it to.
+([report schema](../corpus/report.schema.json)). None of them pays or touches mainnet (the probes sign their test
+payments with a throwaway key that holds nothing), and none of them sends anything anywhere unless you ask it to.
 
 - **What the checks are:** [README](../README.md#what-it-catches), with the spec text behind each in [SPEC.md](SPEC.md).
 - **What to do when one fails:** [FIXES.md](FIXES.md). Every failure message links to its section.
