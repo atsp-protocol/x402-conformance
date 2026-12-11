@@ -520,15 +520,18 @@ forget it (see `ts/example/cache-server.ts`).
 ## R18
 **What failed.** While a settlement was pending, lost or late, your server served the content before the payment was
 final, or refused the request without naming the transaction, the payment id, the nonce or the signature, so the
-client could not tell what it had paid for.
+client could not tell what it had paid for; or a settle whose answer was lost had completed, and neither that request
+nor its retries were served (`settled, never served`): the buyer paid and got nothing; or the content was served for a
+payment no settlement completed.
 **Why it matters.** `settlement_pending`, a settle that times out and a settle that succeeded after you gave up all
 leave you unsure whether the funds moved. Serving on a guess gives the content away when the transaction later
 fails; refusing with nothing to go on leaves a buyer who did pay with no way to reconcile or retry.
 **How to fix it.** On `settlement_pending`, answer 402 with the transaction and ask the client to resend the same
 payment; keep retrying the same `/settle` body until it is final (F7). On a timeout, answer 402 naming the payment
 (the transaction, nonce or signature you were given). When `/settle` reports success, serve once and record what you
-served against the payment, so a resend is replayed from the record and a `duplicate_settlement` with no record is
-refused with the payment named (see `ts/example/pending-server.ts`).
+served against the payment. When a resend of that payment gets `duplicate_settlement` and you have no record of
+serving it, your own earlier settle completed and only its answer was lost: the payment is final, so serve the content
+once and record it, then refuse a later repeat with the payment named.
 
 ## R19
 **What failed.** On a route whose offer declares `extra.paymentFlow` `upfront` or `escrow`, your server served the
