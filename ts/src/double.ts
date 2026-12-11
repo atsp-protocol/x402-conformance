@@ -1,5 +1,6 @@
 // A facilitator double for resource-server checks: GET /supported, POST /verify and POST /settle (x402 V2 7.1-7.3) on
 // loopback, with one switchable fault mode. It never touches a chain, a key or a network beyond loopback.
+import { createHash } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo, Socket } from "node:net";
 
@@ -47,14 +48,29 @@ export interface Double {
   close(): Promise<void>;
 }
 
+const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+/** Base58 (the Bitcoin alphabet, as Solana uses), leading zero bytes kept as '1'. */
+function base58(bytes: Uint8Array): string {
+  let n = 0n;
+  for (const b of bytes) n = n * 256n + BigInt(b);
+  let s = "";
+  while (n > 0n) { s = B58[Number(n % 58n)] + s; n /= 58n; }
+  for (const b of bytes) { if (b !== 0) break; s = "1" + s; }
+  return s;
+}
+
 /** The transaction the double reports for a payment payload (the inner `payload` of a PaymentPayload): the same string
- * on every /settle of the same payment, so a probe can tell whether a server surfaced it. */
+ * on every /settle of the same payment, different for different payments, so a probe can tell whether a server surfaced
+ * it. It has the shape of a real one (XC-158), so a seller that checks the facilitator's answer accepts it: an exact
+ * Solana payload carries `transaction`, and gets the base58 of the SHA-512 of it (64 bytes, a signature's length); any
+ * other payload (EVM exact: a signature with an EIP-3009 or Permit2 authorization) gets 0x and the SHA-256 of its
+ * signature, or of its nonce when it has none, in hex (bytes32, a transaction hash's length). The network is read from
+ * the payload's shape, not passed in, so every caller (the double, R18's and R21's probes) computes the same value. */
 export function doubleTransaction(payload: any): string {
   const p = payload ?? {};
   const t = String(p.transaction ?? p.signature ?? p.authorization?.nonce ?? "");
-  let h = 0;
-  for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return `double-tx-${h.toString(16)}-${t.length}`;
+  if (p.transaction !== undefined && p.transaction !== null) return base58(createHash("sha512").update(t).digest());
+  return "0x" + createHash("sha256").update(t).digest("hex");
 }
 
 const txOf = (body: any): string => doubleTransaction(body?.paymentPayload?.payload);

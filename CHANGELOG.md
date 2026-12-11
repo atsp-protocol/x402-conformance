@@ -11,6 +11,7 @@
   redirects. `tools/no_follow_guard.py` rejects a `fetch(` without redirect `manual` and the global `fetch` used as a
   value; `ts/test/nofollow.test.ts` points each probe family, each client check, the library entry points and R24 at a
   302 to a second loopback server, which must receive nothing.
+- The facilitator double reports a settlement transaction in a real one's shape (task XC-158). For an exact EVM payment it was `double-tx-<hash>-<length>`, which a seller that checks the facilitator's settle answer (a bytes32 transaction on EVM) rightly refused, so no paid check could be graded against such a seller. It is now `0x` and the SHA-256 of the payment's signature in hex; for an exact Solana payment, the base58 of the SHA-512 of its transaction (64 bytes). It is still the same on every `/settle` of one payment. `doubleTransaction`, exported by the package, returns the new value. Tests in `ts/test/double.test.ts`, one with a loopback seller that refuses a settle answer whose EVM transaction is not bytes32.
 - The paid probes echo a declared payment-identifier extension with its schema and keep the route's info (task XC-150).
   The probes of R12, R13 (`ts/src/concurrency.ts`), R20a to R20c (`ts/src/retry.ts`) and R23 (`ts/src/abort.ts`) built
   the extension as the route's declaration with its info replaced by `{ required: false, id }`, and added it even when
