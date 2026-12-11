@@ -14,6 +14,13 @@
   carries the generated matrix table (a listing, not a certification), checked in CI. `tests/test_passing_only.py`
   (RowRefusal, Withdrawal, NoLeak), `tests/test_readme_matrix.py` (ReadmeBlock); the expectations in
   `tests/test_attestation.py` and `tests/test_run_queue.py` now use passing runs.
+
+- Maintainer runs, by arrangement (XC-166): a third way onto the matrix for projects that can use neither tier.
+  `tools/maintainer_run.py` runs the external checks against the row's own testnet endpoint (live), or runs the suite
+  against the published npm or PyPI release in a locked-down container (package). It runs only from
+  `.github/workflows/maintainer-run.yml`, started by the owner's account, and only for a row whose consent includes
+  the new form box. A run that does not pass publishes nothing. Labels: "Maintainer-verified (live)" and
+  "Maintainer-verified (package)". `tools/row_from_evidence.py` gains `--bundle`, `--pr` and `--no-matrix`.
 - Every unpaid request other than GET goes to a host off loopback only with the operator's written permission, in the
   checks that send one of their own as well as in the route probes (a follow-up to XC-145). R11c's POST
   (`probeBinding` with `byMethod`), G1's `message/send` (`checkA2aMirrorsHttp`), every request of an MCP session

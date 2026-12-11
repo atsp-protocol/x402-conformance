@@ -25,6 +25,33 @@ not a certification of x402 conformance.
 |---|---|---|---|---|
 | **External-verified** | the checks that work from outside the project's stack, 11 of the catalogue: P1 to P7, P9 and P10 (unpaid GETs of the paid URL and its `/.well-known/x402`), R24 (five unpaid GETs with a malformed `PAYMENT-SIGNATURE`) and R16a (one unpaid `HEAD`, only if the project allows it on the form) | the project's public testnet endpoint | the run queue, on each new release (the notify hook, or the weekly release check) | "External-verified · x402-conformance <tag> · Optitransfer" |
 | **Full suite (self-hosted)** | every check in the catalogue, including the facilitator, fault-injection, crash, retry and binding checks that only work inside the stack | the project's own CI, on each release | the project, with the Action and `attest: true`; the queue verifies the signed attestation and never reruns it | "Full suite (self-hosted) · x402-conformance <tag> · Optitransfer" |
+| **Maintainer-verified (live)** | the external checks of tier 1, unpaid GETs only, paced as tier 1, no signing | the row's own testnet endpoint, as the project wrote it in its row; a hosted facilitator named in the row is never contacted unless its operator is the project | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (live) · x402-conformance <tag> · Optitransfer" |
+| **Maintainer-verified (package)** | the suite against the project's published npm or PyPI release at the row's version, served on 127.0.0.1 from a container (testnet ids, no chain call, no funded key) | GitHub's runner | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (package) · x402-conformance <tag> · Optitransfer" |
+
+### Maintainer runs, by arrangement
+
+For a project that can use neither tier (a hosted facilitator, an SDK or an MCP tool with no paid URL, or no CI step),
+the exception path, "by arrangement, with written permission", is a maintainer run. It needs:
+
+- the project's written consent: the form's "Optitransfer may run the suite against the endpoint or package named
+  here, by arrangement" box, ticked (`consent.maintainer_run` in its row);
+- the row naming what to run (`maintainer`: a live endpoint and the testnet id, or a package's registry, name, start
+  command and port). The run always takes these from the row, never from the dispatch.
+
+It runs only from `.github/workflows/maintainer-run.yml`, started and re-run only by the owner's account; the step that
+opens the row pull request checks both actors itself, since re-running that job alone reuses the run's outputs. Every
+network in the row must be on the suite's testnet list (`TESTNETS` in the tool); any other id is refused. The package
+kind starts the package with exactly `docker run --rm --cap-drop ALL --security-opt no-new-privileges --read-only
+--tmpfs /tmp -p 127.0.0.1:P:P`, and the suite runs outside the container (`tools/maintainer_run.py`).
+
+A run that does not pass publishes nothing: the job prints one line and exits 0 either way, and it uploads and signs
+the evidence only when every check it ran passed. The sign job then opens a pull request with the row
+(`tools/row_from_evidence.py --pr`). Nothing merges automatically.
+
+In a public repository a skipped sign job still shows that a run did not pass. So the owner starts maintainer-run.yml
+only after a private run of the same version passed, and deletes any public run that did not pass (`gh run delete`).
+The outreach team proposes a maintainer run only after the project's report was sent, the project consented in
+writing or through the form, and the latest private run passed every check it ran.
 
 Each row shows its tier, checks passed out of applicable checks, and the denominator: how many catalogue checks were
 exercised, how many don't apply (each with its reason on the Pages matrix), and how many need the self-hosted run.

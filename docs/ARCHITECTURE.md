@@ -74,7 +74,7 @@ flowchart LR
 | `tools/build_coverage.py` | Generates the check table in `docs/COVERAGE.md` from `CATALOG` |
 | `tools/traceability.py` | Writes `docs/traceability.json` and `docs/TRACEABILITY.md`: every check classified as normative (with its spec anchor from `docs/check-ids.json`) or hardening (with the reason); `--check` fails on an incomplete, unsound or stale table |
 | `tools/mutation_matrix.py` | Builds `docs/site/mutation-matrix.json`: which faulty build each check is proven to catch |
-| `tools/compat_matrix.py`, `tools/row_from_evidence.py` | The compatibility matrix and the reference baseline in `docs/MATRIX.md`, generated from `evidence/impl-matrix/`; and one matrix row from a run's evidence bundle |
+| `tools/compat_matrix.py`, `tools/row_from_evidence.py`, `tools/maintainer_run.py` | The compatibility matrix and the reference baseline in `docs/MATRIX.md`, generated from `evidence/impl-matrix/`; and one matrix row from a run's evidence bundle; and a maintainer run by arrangement (XC-166), whose passing bundle becomes a row |
 | `tools/matrix_rows.py`, `tools/matrix_freshness.py` | The listed-projects rows (`matrix/rows/`), checked against `matrix/schema/row.schema.json` and rendered into `docs/MATRIX.md` and the Pages table; and the weekly freshness check |
 | `tools/run_queue.py`, `tools/attestation.py` | The free-run queue (tier 1, external checks only) and the verification of a tier-2 attestation |
 | `tools/matrix_withdraw.py` | Withdraws a matrix row whose latest run did not pass every check, once the project has its private report, and lists rows due within 14 days |
