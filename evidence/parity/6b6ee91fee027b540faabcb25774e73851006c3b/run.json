@@ -1,0 +1,2721 @@
+{
+ "divergences": [
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_version",
+   "sdk": "go",
+   "vector": "verify-payload-array"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-payload-array"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "python",
+   "vector": "verify-payload-array"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-payload-array"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-payload-array"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "ts",
+   "vector": "verify-payload-array"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-payload-array"
+  },
+  {
+   "anchor": "F1",
+   "field": "isValid",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-payload-array"
+  },
+  {
+   "anchor": "F1",
+   "field": "threw",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": true,
+    "ts": true
+   },
+   "vector": "verify-payload-array"
+  },
+  {
+   "anchor": "F1",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "invalid_version",
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-payload-array"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_version",
+   "sdk": "go",
+   "vector": "verify-payload-string"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-payload-string"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "python",
+   "vector": "verify-payload-string"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-payload-string"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-payload-string"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "ts",
+   "vector": "verify-payload-string"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-payload-string"
+  },
+  {
+   "anchor": "F1",
+   "field": "isValid",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-payload-string"
+  },
+  {
+   "anchor": "F1",
+   "field": "threw",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": true,
+    "ts": true
+   },
+   "vector": "verify-payload-string"
+  },
+  {
+   "anchor": "F1",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "invalid_version",
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-payload-string"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_version",
+   "sdk": "go",
+   "vector": "verify-payload-number"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-payload-number"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "python",
+   "vector": "verify-payload-number"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-payload-number"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-payload-number"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "ts",
+   "vector": "verify-payload-number"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-payload-number"
+  },
+  {
+   "anchor": "F1",
+   "field": "isValid",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-payload-number"
+  },
+  {
+   "anchor": "F1",
+   "field": "threw",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": true,
+    "ts": true
+   },
+   "vector": "verify-payload-number"
+  },
+  {
+   "anchor": "F1",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "invalid_version",
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-payload-number"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_version",
+   "sdk": "go",
+   "vector": "verify-payload-null"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-payload-null"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "python",
+   "vector": "verify-payload-null"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-payload-null"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-payload-null"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "ts",
+   "vector": "verify-payload-null"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-payload-null"
+  },
+  {
+   "anchor": "F1",
+   "field": "isValid",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-payload-null"
+  },
+  {
+   "anchor": "F1",
+   "field": "threw",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": true,
+    "ts": true
+   },
+   "vector": "verify-payload-null"
+  },
+  {
+   "anchor": "F1",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "invalid_version",
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-payload-null"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_version",
+   "sdk": "go",
+   "vector": "verify-payload-empty-object"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-payload-empty-object"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "python",
+   "vector": "verify-payload-empty-object"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-payload-empty-object"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-payload-empty-object"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "ts",
+   "vector": "verify-payload-empty-object"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-payload-empty-object"
+  },
+  {
+   "anchor": "F1",
+   "field": "isValid",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-payload-empty-object"
+  },
+  {
+   "anchor": "F1",
+   "field": "threw",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": true,
+    "ts": true
+   },
+   "vector": "verify-payload-empty-object"
+  },
+  {
+   "anchor": "F1",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "invalid_version",
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-payload-empty-object"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_payload_missing_signature",
+   "sdk": "go",
+   "vector": "verify-no-inner-payload"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-no-inner-payload"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "python",
+   "vector": "verify-no-inner-payload"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-no-inner-payload"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-no-inner-payload"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "ts",
+   "vector": "verify-no-inner-payload"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-no-inner-payload"
+  },
+  {
+   "anchor": "F1",
+   "field": "isValid",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-no-inner-payload"
+  },
+  {
+   "anchor": "F1",
+   "field": "threw",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": true,
+    "ts": true
+   },
+   "vector": "verify-no-inner-payload"
+  },
+  {
+   "anchor": "F1",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "invalid_exact_evm_payload_missing_signature",
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-no-inner-payload"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_recipient_mismatch",
+   "sdk": "go",
+   "vector": "verify-no-authorization"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_payload_recipient_mismatch",
+   "sdk": "python",
+   "vector": "verify-no-authorization"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-no-authorization"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "ts",
+   "vector": "verify-no-authorization"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-no-authorization"
+  },
+  {
+   "anchor": "F1",
+   "field": "isValid",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": false,
+    "ts": null
+   },
+   "vector": "verify-no-authorization"
+  },
+  {
+   "anchor": "F1",
+   "field": "threw",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": false,
+    "ts": true
+   },
+   "vector": "verify-no-authorization"
+  },
+  {
+   "anchor": "F1",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "invalid_exact_evm_recipient_mismatch",
+    "python": "invalid_exact_evm_payload_recipient_mismatch",
+    "ts": null
+   },
+   "vector": "verify-no-authorization"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_payload_missing_signature",
+   "sdk": "go",
+   "vector": "verify-authorization-less"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_payload_recipient_mismatch",
+   "sdk": "python",
+   "vector": "verify-authorization-less"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-authorization-less"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "ts",
+   "vector": "verify-authorization-less"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-authorization-less"
+  },
+  {
+   "anchor": "F1",
+   "field": "isValid",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": false,
+    "ts": null
+   },
+   "vector": "verify-authorization-less"
+  },
+  {
+   "anchor": "F1",
+   "field": "threw",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": false,
+    "ts": true
+   },
+   "vector": "verify-authorization-less"
+  },
+  {
+   "anchor": "F1",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "invalid_exact_evm_payload_missing_signature",
+    "python": "invalid_exact_evm_payload_recipient_mismatch",
+    "ts": null
+   },
+   "vector": "verify-authorization-less"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_recipient_mismatch",
+   "sdk": "go",
+   "vector": "verify-authorization-not-object"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-authorization-not-object"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "python",
+   "vector": "verify-authorization-not-object"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-authorization-not-object"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-authorization-not-object"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "ts",
+   "vector": "verify-authorization-not-object"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-authorization-not-object"
+  },
+  {
+   "anchor": "F1",
+   "field": "isValid",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-authorization-not-object"
+  },
+  {
+   "anchor": "F1",
+   "field": "threw",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": true,
+    "ts": true
+   },
+   "vector": "verify-authorization-not-object"
+  },
+  {
+   "anchor": "F1",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "invalid_exact_evm_recipient_mismatch",
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-authorization-not-object"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_payload",
+   "sdk": "go",
+   "vector": "verify-value-not-integer"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-value-not-integer"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "python",
+   "vector": "verify-value-not-integer"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-value-not-integer"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-value-not-integer"
+  },
+  {
+   "anchor": "F1",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "ts",
+   "vector": "verify-value-not-integer"
+  },
+  {
+   "anchor": "F1",
+   "expected": [
+    "invalid_payload"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-value-not-integer"
+  },
+  {
+   "anchor": "F1",
+   "field": "isValid",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-value-not-integer"
+  },
+  {
+   "anchor": "F1",
+   "field": "threw",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": true,
+    "ts": true
+   },
+   "vector": "verify-value-not-integer"
+  },
+  {
+   "anchor": "F1",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "invalid_exact_evm_payload",
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-value-not-integer"
+  },
+  {
+   "anchor": "F12",
+   "expected": [
+    "invalid_network",
+    "unsupported_scheme"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "no_facilitator_for_network",
+   "sdk": "go",
+   "vector": "verify-unregistered-network"
+  },
+  {
+   "anchor": "F12",
+   "expected": [
+    "invalid_network",
+    "unsupported_scheme"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "asset_not_deployed_contract",
+   "sdk": "python",
+   "vector": "verify-unregistered-network"
+  },
+  {
+   "anchor": "F12",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-unregistered-network"
+  },
+  {
+   "anchor": "F12",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "ts",
+   "vector": "verify-unregistered-network"
+  },
+  {
+   "anchor": "F12",
+   "expected": [
+    "invalid_network",
+    "unsupported_scheme"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-unregistered-network"
+  },
+  {
+   "anchor": "F12",
+   "field": "isValid",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": false,
+    "ts": null
+   },
+   "vector": "verify-unregistered-network"
+  },
+  {
+   "anchor": "F12",
+   "field": "threw",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": false,
+    "ts": true
+   },
+   "vector": "verify-unregistered-network"
+  },
+  {
+   "anchor": "F12",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "no_facilitator_for_network",
+    "python": "asset_not_deployed_contract",
+    "ts": null
+   },
+   "vector": "verify-unregistered-network"
+  },
+  {
+   "anchor": "F12",
+   "expected": [
+    "invalid_network",
+    "unsupported_scheme"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "no_facilitator_for_network",
+   "sdk": "go",
+   "vector": "verify-other-namespace"
+  },
+  {
+   "anchor": "F12",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-other-namespace"
+  },
+  {
+   "anchor": "F12",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "python",
+   "vector": "verify-other-namespace"
+  },
+  {
+   "anchor": "F12",
+   "expected": [
+    "invalid_network",
+    "unsupported_scheme"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-other-namespace"
+  },
+  {
+   "anchor": "F12",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-other-namespace"
+  },
+  {
+   "anchor": "F12",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "ts",
+   "vector": "verify-other-namespace"
+  },
+  {
+   "anchor": "F12",
+   "expected": [
+    "invalid_network",
+    "unsupported_scheme"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-other-namespace"
+  },
+  {
+   "anchor": "F12",
+   "field": "isValid",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-other-namespace"
+  },
+  {
+   "anchor": "F12",
+   "field": "threw",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": true,
+    "ts": true
+   },
+   "vector": "verify-other-namespace"
+  },
+  {
+   "anchor": "F12",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "no_facilitator_for_network",
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-other-namespace"
+  },
+  {
+   "anchor": "S2",
+   "expected": [
+    "invalid_network",
+    "unsupported_scheme"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "no_facilitator_for_network",
+   "sdk": "go",
+   "vector": "verify-wildcard-requirement"
+  },
+  {
+   "anchor": "S2",
+   "expected": [
+    "invalid_network",
+    "unsupported_scheme"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_failed_to_get_network_config",
+   "sdk": "python",
+   "vector": "verify-wildcard-requirement"
+  },
+  {
+   "anchor": "S2",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-wildcard-requirement"
+  },
+  {
+   "anchor": "S2",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "ts",
+   "vector": "verify-wildcard-requirement"
+  },
+  {
+   "anchor": "S2",
+   "expected": [
+    "invalid_network",
+    "unsupported_scheme"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-wildcard-requirement"
+  },
+  {
+   "anchor": "S2",
+   "field": "isValid",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": false,
+    "ts": null
+   },
+   "vector": "verify-wildcard-requirement"
+  },
+  {
+   "anchor": "S2",
+   "field": "threw",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": false,
+    "ts": true
+   },
+   "vector": "verify-wildcard-requirement"
+  },
+  {
+   "anchor": "S2",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "no_facilitator_for_network",
+    "python": "invalid_exact_evm_failed_to_get_network_config",
+    "ts": null
+   },
+   "vector": "verify-wildcard-requirement"
+  },
+  {
+   "anchor": "S5",
+   "expected": [
+    "invalid_exact_evm_payload_recipient_mismatch"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_recipient_mismatch",
+   "sdk": "go",
+   "vector": "verify-recipient-mismatch"
+  },
+  {
+   "anchor": "S5",
+   "expected": [
+    "invalid_exact_evm_payload_recipient_mismatch"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_recipient_mismatch",
+   "sdk": "ts",
+   "vector": "verify-recipient-mismatch"
+  },
+  {
+   "anchor": "S5",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "invalid_exact_evm_recipient_mismatch",
+    "python": "invalid_exact_evm_payload_recipient_mismatch",
+    "ts": "invalid_exact_evm_recipient_mismatch"
+   },
+   "vector": "verify-recipient-mismatch"
+  },
+  {
+   "anchor": "S5",
+   "expected": [
+    "invalid_exact_evm_payload_signature"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_failed_to_verify_signature",
+   "sdk": "go",
+   "vector": "verify-bad-signature"
+  },
+  {
+   "anchor": "S5",
+   "expected": [
+    "invalid_exact_evm_payload_signature"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_failed_to_verify_signature",
+   "sdk": "python",
+   "vector": "verify-bad-signature"
+  },
+  {
+   "anchor": "S5",
+   "expected": [
+    "invalid_exact_evm_payload_signature"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_signature",
+   "sdk": "ts",
+   "vector": "verify-bad-signature"
+  },
+  {
+   "anchor": "S5",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "invalid_exact_evm_failed_to_verify_signature",
+    "python": "invalid_exact_evm_failed_to_verify_signature",
+    "ts": "invalid_exact_evm_signature"
+   },
+   "vector": "verify-bad-signature"
+  },
+  {
+   "anchor": "S5",
+   "expected": [
+    "unsupported_scheme",
+    "invalid_scheme"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_scheme",
+   "sdk": "go",
+   "vector": "verify-scheme-mismatch"
+  },
+  {
+   "anchor": "S5",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-scheme-mismatch"
+  },
+  {
+   "anchor": "S5",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "python",
+   "vector": "verify-scheme-mismatch"
+  },
+  {
+   "anchor": "S5",
+   "expected": [
+    "unsupported_scheme",
+    "invalid_scheme"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-scheme-mismatch"
+  },
+  {
+   "anchor": "S5",
+   "expected": [
+    "unsupported_scheme",
+    "invalid_scheme"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_scheme",
+   "sdk": "ts",
+   "vector": "verify-scheme-mismatch"
+  },
+  {
+   "anchor": "S5",
+   "field": "isValid",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": null,
+    "ts": false
+   },
+   "vector": "verify-scheme-mismatch"
+  },
+  {
+   "anchor": "S5",
+   "field": "threw",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": true,
+    "ts": false
+   },
+   "vector": "verify-scheme-mismatch"
+  },
+  {
+   "anchor": "S5",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "invalid_exact_evm_scheme",
+    "python": null,
+    "ts": "invalid_exact_evm_scheme"
+   },
+   "vector": "verify-scheme-mismatch"
+  },
+  {
+   "anchor": "S5",
+   "expected": [
+    "invalid_x402_version"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_version",
+   "sdk": "go",
+   "vector": "verify-version-3"
+  },
+  {
+   "anchor": "S5",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-version-3"
+  },
+  {
+   "anchor": "S5",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "python",
+   "vector": "verify-version-3"
+  },
+  {
+   "anchor": "S5",
+   "expected": [
+    "invalid_x402_version"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "python",
+   "vector": "verify-version-3"
+  },
+  {
+   "anchor": "S5",
+   "expected": false,
+   "field": "isValid",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-version-3"
+  },
+  {
+   "anchor": "S5",
+   "expected": false,
+   "field": "threw",
+   "kind": "expected",
+   "observed": true,
+   "sdk": "ts",
+   "vector": "verify-version-3"
+  },
+  {
+   "anchor": "S5",
+   "expected": [
+    "invalid_x402_version"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": null,
+   "sdk": "ts",
+   "vector": "verify-version-3"
+  },
+  {
+   "anchor": "S5",
+   "field": "isValid",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-version-3"
+  },
+  {
+   "anchor": "S5",
+   "field": "threw",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": false,
+    "python": true,
+    "ts": true
+   },
+   "vector": "verify-version-3"
+  },
+  {
+   "anchor": "S5",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "invalid_version",
+    "python": null,
+    "ts": null
+   },
+   "vector": "verify-version-3"
+  },
+  {
+   "anchor": "P5",
+   "expected": [
+    "invalid_payment_requirements"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_missing_eip712_domain",
+   "sdk": "go",
+   "vector": "verify-missing-eip712-domain"
+  },
+  {
+   "anchor": "P5",
+   "expected": [
+    "invalid_payment_requirements"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "missing_eip712_domain",
+   "sdk": "python",
+   "vector": "verify-missing-eip712-domain"
+  },
+  {
+   "anchor": "P5",
+   "expected": [
+    "invalid_payment_requirements"
+   ],
+   "field": "invalidReason",
+   "kind": "expected",
+   "observed": "invalid_exact_evm_missing_eip712_domain",
+   "sdk": "ts",
+   "vector": "verify-missing-eip712-domain"
+  },
+  {
+   "anchor": "P5",
+   "field": "invalidReason",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "invalid_exact_evm_missing_eip712_domain",
+    "python": "missing_eip712_domain",
+    "ts": "invalid_exact_evm_missing_eip712_domain"
+   },
+   "vector": "verify-missing-eip712-domain"
+  },
+  {
+   "anchor": "P1",
+   "expected": "application/json",
+   "field": "content_type",
+   "kind": "expected",
+   "observed": "application/json, application/json",
+   "sdk": "python",
+   "vector": "route-not-base64"
+  },
+  {
+   "anchor": "P1",
+   "field": "status",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": 400,
+    "python": 402,
+    "ts": 402
+   },
+   "vector": "route-not-base64"
+  },
+  {
+   "anchor": "P1",
+   "field": "content_type",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "application/json",
+    "python": "application/json, application/json",
+    "ts": "application/json; charset=utf-8"
+   },
+   "vector": "route-not-base64"
+  },
+  {
+   "anchor": "P1",
+   "expected": "application/json",
+   "field": "content_type",
+   "kind": "expected",
+   "observed": "application/json, application/json",
+   "sdk": "python",
+   "vector": "route-base64-not-json"
+  },
+  {
+   "anchor": "P1",
+   "field": "status",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": 400,
+    "python": 402,
+    "ts": 402
+   },
+   "vector": "route-base64-not-json"
+  },
+  {
+   "anchor": "P1",
+   "field": "content_type",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "application/json",
+    "python": "application/json, application/json",
+    "ts": "application/json; charset=utf-8"
+   },
+   "vector": "route-base64-not-json"
+  },
+  {
+   "anchor": "P1",
+   "expected": "application/json",
+   "field": "content_type",
+   "kind": "expected",
+   "observed": "application/json, application/json",
+   "sdk": "python",
+   "vector": "route-json-array"
+  },
+  {
+   "anchor": "P1",
+   "field": "status",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": 400,
+    "python": 402,
+    "ts": 402
+   },
+   "vector": "route-json-array"
+  },
+  {
+   "anchor": "P1",
+   "field": "content_type",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "application/json",
+    "python": "application/json, application/json",
+    "ts": "application/json; charset=utf-8"
+   },
+   "vector": "route-json-array"
+  },
+  {
+   "anchor": "P1",
+   "expected": "application/json",
+   "field": "content_type",
+   "kind": "expected",
+   "observed": "application/json, application/json",
+   "sdk": "python",
+   "vector": "route-json-number"
+  },
+  {
+   "anchor": "P1",
+   "field": "status",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": 400,
+    "python": 402,
+    "ts": 402
+   },
+   "vector": "route-json-number"
+  },
+  {
+   "anchor": "P1",
+   "field": "content_type",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "application/json",
+    "python": "application/json, application/json",
+    "ts": "application/json; charset=utf-8"
+   },
+   "vector": "route-json-number"
+  },
+  {
+   "anchor": "P1",
+   "expected": "application/json",
+   "field": "content_type",
+   "kind": "expected",
+   "observed": "application/json, application/json",
+   "sdk": "python",
+   "vector": "route-json-null"
+  },
+  {
+   "anchor": "P1",
+   "field": "status",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": 400,
+    "python": 402,
+    "ts": 402
+   },
+   "vector": "route-json-null"
+  },
+  {
+   "anchor": "P1",
+   "field": "content_type",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "application/json",
+    "python": "application/json, application/json",
+    "ts": "application/json; charset=utf-8"
+   },
+   "vector": "route-json-null"
+  },
+  {
+   "anchor": "P1",
+   "expected": "application/json",
+   "field": "content_type",
+   "kind": "expected",
+   "observed": "application/json, application/json",
+   "sdk": "python",
+   "vector": "route-empty-object"
+  },
+  {
+   "anchor": "P1",
+   "field": "status",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": 400,
+    "python": 402,
+    "ts": 402
+   },
+   "vector": "route-empty-object"
+  },
+  {
+   "anchor": "P1",
+   "field": "content_type",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "application/json",
+    "python": "application/json, application/json",
+    "ts": "application/json; charset=utf-8"
+   },
+   "vector": "route-empty-object"
+  },
+  {
+   "anchor": "P1",
+   "expected": "application/json",
+   "field": "content_type",
+   "kind": "expected",
+   "observed": "application/json, application/json",
+   "sdk": "python",
+   "vector": "route-no-accepted"
+  },
+  {
+   "anchor": "P1",
+   "field": "content_type",
+   "kind": "cross-sdk",
+   "observed": {
+    "go": "application/json",
+    "python": "application/json, application/json",
+    "ts": "application/json; charset=utf-8"
+   },
+   "vector": "route-no-accepted"
+  }
+ ],
+ "fault": null,
+ "network": {
+  "facilitator_double_calls": {
+   "/supported": 3
+  },
+  "outbound_connections": 0,
+  "signer_reads": 23,
+  "signer_writes": 0
+ },
+ "offline": true,
+ "pin": "6b6ee91fee027b540faabcb25774e73851006c3b",
+ "results": [
+  {
+   "content_type": null,
+   "error": "Error: No facilitator registered for x402 version: undefined",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": null,
+   "threw": true,
+   "vector": "verify-payload-array"
+  },
+  {
+   "content_type": null,
+   "error": "Error: No facilitator registered for x402 version: undefined",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": null,
+   "threw": true,
+   "vector": "verify-payload-string"
+  },
+  {
+   "content_type": null,
+   "error": "Error: No facilitator registered for x402 version: undefined",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": null,
+   "threw": true,
+   "vector": "verify-payload-number"
+  },
+  {
+   "content_type": null,
+   "error": "TypeError: Cannot read properties of null (reading 'x402Version')",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": null,
+   "threw": true,
+   "vector": "verify-payload-null"
+  },
+  {
+   "content_type": null,
+   "error": "Error: No facilitator registered for x402 version: undefined",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": null,
+   "threw": true,
+   "vector": "verify-payload-empty-object"
+  },
+  {
+   "content_type": null,
+   "error": "TypeError: Cannot use 'in' operator to search for 'permit2Authorization' in undefined",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": null,
+   "threw": true,
+   "vector": "verify-no-inner-payload"
+  },
+  {
+   "content_type": null,
+   "error": "TypeError: Cannot read properties of undefined (reading 'from')",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": null,
+   "threw": true,
+   "vector": "verify-no-authorization"
+  },
+  {
+   "content_type": null,
+   "error": "TypeError: Cannot read properties of undefined (reading 'from')",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": null,
+   "threw": true,
+   "vector": "verify-authorization-less"
+  },
+  {
+   "content_type": null,
+   "error": "TypeError: Cannot convert undefined to a BigInt",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": null,
+   "threw": true,
+   "vector": "verify-authorization-not-object"
+  },
+  {
+   "content_type": null,
+   "error": "SyntaxError: Cannot convert ten to a BigInt",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": null,
+   "threw": true,
+   "vector": "verify-value-not-integer"
+  },
+  {
+   "content_type": null,
+   "error": "Error: No facilitator registered for scheme: exact and network: eip155:11155111",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": null,
+   "threw": true,
+   "vector": "verify-unregistered-network"
+  },
+  {
+   "content_type": null,
+   "error": "Error: No facilitator registered for scheme: exact and network: solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": null,
+   "threw": true,
+   "vector": "verify-other-namespace"
+  },
+  {
+   "content_type": null,
+   "error": "Error: No facilitator registered for scheme: exact and network: eip155:*",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": null,
+   "threw": true,
+   "vector": "verify-wildcard-requirement"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_network_mismatch",
+   "isValid": false,
+   "sdk": "ts",
+   "status": null,
+   "threw": false,
+   "vector": "verify-accepted-network-mismatch"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_authorization_value_mismatch",
+   "isValid": false,
+   "sdk": "ts",
+   "status": null,
+   "threw": false,
+   "vector": "verify-overpay"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_authorization_value_mismatch",
+   "isValid": false,
+   "sdk": "ts",
+   "status": null,
+   "threw": false,
+   "vector": "verify-underpay"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_recipient_mismatch",
+   "isValid": false,
+   "sdk": "ts",
+   "status": null,
+   "threw": false,
+   "vector": "verify-recipient-mismatch"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_authorization_valid_before",
+   "isValid": false,
+   "sdk": "ts",
+   "status": null,
+   "threw": false,
+   "vector": "verify-expired"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_authorization_valid_after",
+   "isValid": false,
+   "sdk": "ts",
+   "status": null,
+   "threw": false,
+   "vector": "verify-not-yet-valid"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_signature",
+   "isValid": false,
+   "sdk": "ts",
+   "status": null,
+   "threw": false,
+   "vector": "verify-bad-signature"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_scheme",
+   "isValid": false,
+   "sdk": "ts",
+   "status": null,
+   "threw": false,
+   "vector": "verify-scheme-mismatch"
+  },
+  {
+   "content_type": null,
+   "error": "Error: No facilitator registered for x402 version: 3",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": null,
+   "threw": true,
+   "vector": "verify-version-3"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_missing_eip712_domain",
+   "isValid": false,
+   "sdk": "ts",
+   "status": null,
+   "threw": false,
+   "vector": "verify-missing-eip712-domain"
+  },
+  {
+   "content_type": "application/json; charset=utf-8",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": 402,
+   "threw": false,
+   "vector": "route-not-base64"
+  },
+  {
+   "content_type": "application/json; charset=utf-8",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": 402,
+   "threw": false,
+   "vector": "route-base64-not-json"
+  },
+  {
+   "content_type": "application/json; charset=utf-8",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": 402,
+   "threw": false,
+   "vector": "route-json-array"
+  },
+  {
+   "content_type": "application/json; charset=utf-8",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": 402,
+   "threw": false,
+   "vector": "route-json-number"
+  },
+  {
+   "content_type": "application/json; charset=utf-8",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": 402,
+   "threw": false,
+   "vector": "route-json-null"
+  },
+  {
+   "content_type": "application/json; charset=utf-8",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": 402,
+   "threw": false,
+   "vector": "route-empty-object"
+  },
+  {
+   "content_type": "application/json; charset=utf-8",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": 402,
+   "threw": false,
+   "vector": "route-no-accepted"
+  },
+  {
+   "content_type": null,
+   "error": "AttributeError: 'list' object has no attribute 'get'",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": null,
+   "threw": true,
+   "vector": "verify-payload-array"
+  },
+  {
+   "content_type": null,
+   "error": "AttributeError: 'str' object has no attribute 'get'",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": null,
+   "threw": true,
+   "vector": "verify-payload-string"
+  },
+  {
+   "content_type": null,
+   "error": "AttributeError: 'int' object has no attribute 'get'",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": null,
+   "threw": true,
+   "vector": "verify-payload-number"
+  },
+  {
+   "content_type": null,
+   "error": "AttributeError: 'NoneType' object has no attribute 'get'",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": null,
+   "threw": true,
+   "vector": "verify-payload-null"
+  },
+  {
+   "content_type": null,
+   "error": "ValueError: Missing x402Version field",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": null,
+   "threw": true,
+   "vector": "verify-payload-empty-object"
+  },
+  {
+   "content_type": null,
+   "error": "ValidationError: 1 validation error for PaymentPayload\npayload\n  Field required [type=missing, input_value={'x402Version': 2, 'resou...USDC', 'version': '2'}}}, input_type=dict]\n    For further inform",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": null,
+   "threw": true,
+   "vector": "verify-no-inner-payload"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_recipient_mismatch",
+   "isValid": false,
+   "sdk": "python",
+   "status": null,
+   "threw": false,
+   "vector": "verify-no-authorization"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_recipient_mismatch",
+   "isValid": false,
+   "sdk": "python",
+   "status": null,
+   "threw": false,
+   "vector": "verify-authorization-less"
+  },
+  {
+   "content_type": null,
+   "error": "AttributeError: 'str' object has no attribute 'get'",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": null,
+   "threw": true,
+   "vector": "verify-authorization-not-object"
+  },
+  {
+   "content_type": null,
+   "error": "ValueError: invalid literal for int() with base 10: 'ten'",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": null,
+   "threw": true,
+   "vector": "verify-value-not-integer"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "asset_not_deployed_contract",
+   "isValid": false,
+   "sdk": "python",
+   "status": null,
+   "threw": false,
+   "vector": "verify-unregistered-network"
+  },
+  {
+   "content_type": null,
+   "error": "SchemeNotFoundError: No scheme 'exact' registered for network 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1'",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": null,
+   "threw": true,
+   "vector": "verify-other-namespace"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_failed_to_get_network_config",
+   "isValid": false,
+   "sdk": "python",
+   "status": null,
+   "threw": false,
+   "vector": "verify-wildcard-requirement"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "network_mismatch",
+   "isValid": false,
+   "sdk": "python",
+   "status": null,
+   "threw": false,
+   "vector": "verify-accepted-network-mismatch"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_authorization_value_mismatch",
+   "isValid": false,
+   "sdk": "python",
+   "status": null,
+   "threw": false,
+   "vector": "verify-overpay"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_authorization_value_mismatch",
+   "isValid": false,
+   "sdk": "python",
+   "status": null,
+   "threw": false,
+   "vector": "verify-underpay"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_recipient_mismatch",
+   "isValid": false,
+   "sdk": "python",
+   "status": null,
+   "threw": false,
+   "vector": "verify-recipient-mismatch"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_authorization_valid_before",
+   "isValid": false,
+   "sdk": "python",
+   "status": null,
+   "threw": false,
+   "vector": "verify-expired"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_authorization_valid_after",
+   "isValid": false,
+   "sdk": "python",
+   "status": null,
+   "threw": false,
+   "vector": "verify-not-yet-valid"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_failed_to_verify_signature",
+   "isValid": false,
+   "sdk": "python",
+   "status": null,
+   "threw": false,
+   "vector": "verify-bad-signature"
+  },
+  {
+   "content_type": null,
+   "error": "SchemeNotFoundError: No scheme 'upto' registered for network 'eip155:84532'",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": null,
+   "threw": true,
+   "vector": "verify-scheme-mismatch"
+  },
+  {
+   "content_type": null,
+   "error": "ValueError: Invalid x402Version: 3",
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": null,
+   "threw": true,
+   "vector": "verify-version-3"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "missing_eip712_domain",
+   "isValid": false,
+   "sdk": "python",
+   "status": null,
+   "threw": false,
+   "vector": "verify-missing-eip712-domain"
+  },
+  {
+   "content_type": "application/json, application/json",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": 402,
+   "threw": false,
+   "vector": "route-not-base64"
+  },
+  {
+   "content_type": "application/json, application/json",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": 402,
+   "threw": false,
+   "vector": "route-base64-not-json"
+  },
+  {
+   "content_type": "application/json, application/json",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": 402,
+   "threw": false,
+   "vector": "route-json-array"
+  },
+  {
+   "content_type": "application/json, application/json",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": 402,
+   "threw": false,
+   "vector": "route-json-number"
+  },
+  {
+   "content_type": "application/json, application/json",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": 402,
+   "threw": false,
+   "vector": "route-json-null"
+  },
+  {
+   "content_type": "application/json, application/json",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": 402,
+   "threw": false,
+   "vector": "route-empty-object"
+  },
+  {
+   "content_type": "application/json, application/json",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": 402,
+   "threw": false,
+   "vector": "route-no-accepted"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_version",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-payload-array"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_version",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-payload-string"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_version",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-payload-number"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_version",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-payload-null"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_version",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-payload-empty-object"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_missing_signature",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-no-inner-payload"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_recipient_mismatch",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-no-authorization"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_missing_signature",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-authorization-less"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_recipient_mismatch",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-authorization-not-object"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-value-not-integer"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "no_facilitator_for_network",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-unregistered-network"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "no_facilitator_for_network",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-other-namespace"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "no_facilitator_for_network",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-wildcard-requirement"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_network_mismatch",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-accepted-network-mismatch"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_authorization_value_mismatch",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-overpay"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_authorization_value_mismatch",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-underpay"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_recipient_mismatch",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-recipient-mismatch"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_authorization_valid_before",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-expired"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_payload_authorization_valid_after",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-not-yet-valid"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_failed_to_verify_signature",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-bad-signature"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_scheme",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-scheme-mismatch"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_version",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-version-3"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": "invalid_exact_evm_missing_eip712_domain",
+   "isValid": false,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-missing-eip712-domain"
+  },
+  {
+   "content_type": "application/json",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "go",
+   "status": 400,
+   "threw": false,
+   "vector": "route-not-base64"
+  },
+  {
+   "content_type": "application/json",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "go",
+   "status": 400,
+   "threw": false,
+   "vector": "route-base64-not-json"
+  },
+  {
+   "content_type": "application/json",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "go",
+   "status": 400,
+   "threw": false,
+   "vector": "route-json-array"
+  },
+  {
+   "content_type": "application/json",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "go",
+   "status": 400,
+   "threw": false,
+   "vector": "route-json-number"
+  },
+  {
+   "content_type": "application/json",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "go",
+   "status": 400,
+   "threw": false,
+   "vector": "route-json-null"
+  },
+  {
+   "content_type": "application/json",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "go",
+   "status": 400,
+   "threw": false,
+   "vector": "route-empty-object"
+  },
+  {
+   "content_type": "application/json",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "go",
+   "status": 402,
+   "threw": false,
+   "vector": "route-no-accepted"
+  }
+ ],
+ "schema": "x402conf.parity-run/1",
+ "sdks": {
+  "go": {
+   "outbound_attempts": 0,
+   "package": "github.com/x402-foundation/x402/go/v2",
+   "signer_reads": 2,
+   "signer_writes": 0,
+   "version": "v2.28.0"
+  },
+  "python": {
+   "outbound_attempts": 0,
+   "package": "x402",
+   "signer_reads": 3,
+   "signer_writes": 0,
+   "version": "2.25.0"
+  },
+  "ts": {
+   "outbound_attempts": 0,
+   "package": "@x402/core",
+   "signer_reads": 18,
+   "signer_writes": 0,
+   "version": "2.28.0"
+  }
+ },
+ "vectors_sha256": "2249a9ab1f548da09bebdc49c33c279b3266c4d269440a7a0ec5d338c062e356"
+}

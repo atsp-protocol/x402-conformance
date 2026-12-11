@@ -1,0 +1,164 @@
+{
+ "about": "PROPOSED, UNSIGNED. Amendments to two signed tasks, in one file so the owner signs once. XC-142 (no redirect followed): measured on its build (PR #141, red on tests.test_live since 13:42): the test of the --share run replaced urllib.request.urlopen only, so the new no-redirect opener bypassed its mock and the test sent a real GET to 127.0.0.1:9; the fix needs tests/test_live.py, and discovery.fetch_well_known's own default opener (src/x402conf/discovery.py) also followed redirects: both files join the scope, with criteria that the test reaches its mock. XC-155 (P6's aiohttp figure): the owner chose to carry the citation in docs/SPEC.md and docs/FIXES.md and keep P6's released catalogue basis, because the stable-ids gate (XC-53) reads a released basis as its meaning; description, scope and criteria change accordingly (AC04 unchanged). Nothing here is binding and vv does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
+ "schema": "proofline/1",
+ "status": "merged into proofline.json (signed)",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks[XC-142], tasks[XC-155]",
+ "applies_after": [
+  "XC-142",
+  "XC-155"
+ ],
+ "tasks": [],
+ "changes": [
+  {
+   "task": "XC-142",
+   "field": "scope.allow",
+   "from": [
+    "src/x402conf/pacing.py",
+    "src/x402conf/harness.py",
+    "src/x402conf/external.py",
+    "ts/src/pace.ts",
+    "ts/src/resource.ts",
+    "tests/test_discovery_pacing.py",
+    "ts/test/pace.test.ts",
+    "docs/SPEC.md",
+    "docs/USING.md",
+    "CHANGELOG.md",
+    "src/x402conf/pytest_plugin.py",
+    "tests/test_offline.py"
+   ],
+   "to": [
+    "src/x402conf/pacing.py",
+    "src/x402conf/harness.py",
+    "src/x402conf/external.py",
+    "ts/src/pace.ts",
+    "ts/src/resource.ts",
+    "tests/test_discovery_pacing.py",
+    "ts/test/pace.test.ts",
+    "docs/SPEC.md",
+    "docs/USING.md",
+    "CHANGELOG.md",
+    "src/x402conf/pytest_plugin.py",
+    "tests/test_offline.py",
+    "tests/test_live.py",
+    "src/x402conf/discovery.py"
+   ],
+   "why": "measured on #141: the bypassed mock in tests/test_live.py and discovery's redirect-following default; both need these files"
+  },
+  {
+   "task": "XC-142",
+   "field": "criteria (append)",
+   "from": null,
+   "to": {
+    "id": "XC-142-AC05",
+    "mandatory": true,
+    "statement": "The test of the CLI's --share run that must send nothing replaces the suite's no-redirect opener as well as urllib.request.urlopen, and asserts the run went through its mock: exactly the one paid URL, so a test whose mock is bypassed cannot pass",
+    "verifier": {
+     "type": "command",
+     "cmd": "PYTHONPATH=src python3 -m unittest tests.test_live.Funnel.test_resource_share_writes_the_case_and_sends_nothing",
+     "expect_exit": 0,
+     "timeout_s": 120
+    }
+   },
+   "why": "the test passed while its mock was bypassed (it sent a real GET to 127.0.0.1:9); it must reach its mock"
+  },
+  {
+   "task": "XC-142",
+   "field": "criteria (append)",
+   "from": null,
+   "to": {
+    "id": "XC-142-AC06",
+    "mandatory": true,
+    "statement": "That test itself, test_resource_share_writes_the_case_and_sends_nothing, asserts its mock's calls equal the one paid URL (the line is checked inside that function, not anywhere in the file)",
+    "verifier": {
+     "type": "command",
+     "cmd": "python3 -c 'import ast; src=open(\"tests/test_live.py\").read(); f=[n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name==\"test_resource_share_writes_the_case_and_sends_nothing\"]; assert len(f)==1, len(f); assert \"self.assertEqual(calls, [\\\"http://127.0.0.1:9/paid\\\"])\" in ast.get_source_segment(src, f[0]), \"not in the share test\"'",
+     "expect_exit": 0,
+     "timeout_s": 60
+    }
+   },
+   "why": "on main the test exists without the assertion and passes, so AC05 alone cannot fail there; this pins the assertion inside that test (a grep of the whole file passed with the line in another test: claude-b's read of #146)"
+  },
+  {
+   "task": "XC-155",
+   "field": "description",
+   "from_sha256": "23ef4cbf77e5236521e79e0ede17b6a8665bb5f10510e515167727edc5be0c9e",
+   "to": "P6's basis says 'aiohttp near 8 KB'. aiohttp's HTTP response parser and its ClientSession both default max_field_size to 8190 bytes (aiohttp v3.14.5: aiohttp/http_parser.py line 179, aiohttp/client.py line 360), counted on the header's name and value together: the compiled parser counts the name plus the value, so with the 16-byte name PAYMENT-REQUIRED a value above 8174 bytes fails, and the pure-Python parser counts the whole line, so there a value above 8172 bytes fails. That figure is written where a reader of P6 looks, docs/SPEC.md's P6 row and docs/FIXES.md's P6 section: 'aiohttp 3.14.5 rejects by default a header whose name and value together exceed 8190 bytes (max_field_size; its pure-Python parser counts the whole line), so a PAYMENT-REQUIRED value above 8172 to 8174 bytes'. P6's catalogue basis (src/x402conf/spec.py, ts/src/catalog.ts) stays as released: the stable-ids gate (tools/check_ids.py --check --since v1.6.0, XC-53) reads a released check's basis as its meaning, so a reworded basis would need a new id (SUITE-GAPS G40 is the separate fix). P6's thresholds (a warning above 8192 bytes, an error above 16384) and its verdicts do not change.",
+   "why": "owner's choice (option 2): the citation in SPEC.md and FIXES.md, the released basis kept"
+  },
+  {
+   "task": "XC-155",
+   "field": "scope.allow",
+   "from": [
+    "src/x402conf/spec.py",
+    "ts/src/catalog.ts",
+    "docs/SPEC.md",
+    "docs/ROADMAP.md",
+    "docs/COVERAGE.md",
+    "docs/TRACEABILITY.md",
+    "docs/traceability.json",
+    "docs/check-ids.json",
+    "docs/INTERDEPENDENCY.md",
+    "CHANGELOG.md"
+   ],
+   "to": [
+    "docs/SPEC.md",
+    "docs/FIXES.md",
+    "CHANGELOG.md"
+   ],
+   "why": "measured: with the basis kept, only these files change; every CI generator check stays green"
+  },
+  {
+   "task": "XC-155",
+   "field": "criteria",
+   "from_sha256": "9f684e18dd83355affd7c645fae6ae4d3c267e843e4c8f6c81294e7cf7b3431c",
+   "to": [
+    {
+     "id": "XC-155-AC01",
+     "mandatory": true,
+     "statement": "docs/SPEC.md's P6 row names aiohttp, its 8190-byte default and the 8174-byte value it allows with the PAYMENT-REQUIRED name",
+     "verifier": {
+      "type": "grep",
+      "file": "docs/SPEC.md",
+      "pattern": "^\\| P6 \\|(?=.*aiohttp)(?=.*8190)(?=.*8174)",
+      "must": "present"
+     }
+    },
+    {
+     "id": "XC-155-AC02",
+     "mandatory": true,
+     "statement": "docs/FIXES.md's P6 section names aiohttp, its 8190-byte default and the 8174-byte value",
+     "verifier": {
+      "type": "command",
+      "cmd": "python3 -c 'import re; s=open(\"docs/FIXES.md\").read(); p=re.search(r\"(?ms)^## P6\\n(.*?)(?=^## |\\Z)\", s).group(1); assert \"aiohttp\" in p and \"8190\" in p and \"8174\" in p, p'",
+      "expect_exit": 0,
+      "timeout_s": 60
+     }
+    },
+    {
+     "id": "XC-155-AC03",
+     "mandatory": true,
+     "statement": "P6's catalogue basis is the released text, the stable-ids gate passes, and every generated document is current",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -c \"import x402conf.spec as S; assert S.CATALOG['P6']['basis'] == 'The spec sets no header budget; Node fetch fails above 16 KB of headers and aiohttp near 8 KB'\" && PYTHONPATH=src python3 -m unittest tests.test_offline.Report.test_ts_catalog_matches_spec_catalog && PYTHONPATH=src python3 tools/check_ids.py --check --since v1.6.0 && python3 tools/build_coverage.py --check && python3 tools/traceability.py --check && python3 tools/interdeps.py --docs",
+      "expect_exit": 0,
+      "timeout_s": 180
+     }
+    },
+    {
+     "id": "XC-155-AC04",
+     "mandatory": true,
+     "statement": "P6 grades as before: a normal challenge passes, a warning above 8 KB, an error above 16 KB (a regression guard: it passes before and after)",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest tests.test_live.Live.test_p6_header_budget tests.test_live.Live.test_p_all_pass_on_spec_example",
+      "expect_exit": 0,
+      "timeout_s": 120
+     }
+    }
+   ],
+   "why": "the criteria move from the catalogue basis to SPEC.md and FIXES.md; AC03 pins the basis as released and runs the stable-ids gate; AC04 unchanged"
+  }
+ ]
+}
