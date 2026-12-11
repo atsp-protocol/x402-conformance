@@ -206,7 +206,7 @@ _XRPL_CURRENCY = re.compile(r"^(?:[\x21-\x7e]{3}|[0-9A-Fa-f]{40})\Z")
 def _positive(pattern: re.Pattern[str], s: str) -> bool:
     """s matches pattern and its digits before any exponent are not all zero (so its value is greater than 0)."""
     m = pattern.match(s)
-    return bool(m) and any(c in "123456789" for c in (m.group(1) or "") + (m.group(2) or ""))
+    return m is not None and any(c in "123456789" for c in (m.group(1) or "") + (m.group(2) or ""))
 
 
 def _amount_finding(a: dict[str, Any], amount_key: str, version: int) -> tuple[str | None, str | None]:
