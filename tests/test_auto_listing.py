@@ -621,8 +621,10 @@ class Demos(unittest.TestCase):
                 cid = self.FAULTS[slug][2]
                 run = self.run_of(slug + "-planted")
                 self.assertEqual(run["results"][cid]["status"], "fail", run["results"][cid])
-                bad = self.why(slug, run)
-                self.assertTrue(any(cid in b for b in bad), bad)
+                self.assertEqual([c for c, e in run["results"].items() if e["status"] != "pass"
+                                  and e["status"] not in ("not_applicable", "not_run")], [cid])
+                # Passing only (XC-165): refused with the one neutral line, which names no check.
+                self.assertEqual(self.why(slug, run), [A.NOT_LISTED])
 
     def test_the_planted_copies_differ_from_the_demos_only_in_the_fault(self) -> None:
         for slug, (_kind, script) in self.DEMOS.items():
