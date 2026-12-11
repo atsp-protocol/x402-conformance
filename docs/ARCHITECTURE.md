@@ -76,6 +76,7 @@ flowchart LR
 | `tools/mutation_matrix.py` | Builds `docs/site/mutation-matrix.json`: which faulty build each check is proven to catch |
 | `tools/compat_matrix.py`, `tools/row_from_evidence.py`, `tools/maintainer_run.py` | The compatibility matrix and the reference baseline in `docs/MATRIX.md`, generated from `evidence/impl-matrix/`; and one matrix row from a run's evidence bundle; and a maintainer run by arrangement (XC-166), whose passing bundle becomes a row |
 | `tools/matrix_rows.py`, `tools/matrix_freshness.py` | The listed-projects rows (`matrix/rows/`), checked against `matrix/schema/row.schema.json` and rendered into `docs/MATRIX.md` and the Pages table; and the weekly freshness check |
+| `tools/auto_listing.py`, `tools/pin_suite.py` | The automatic listing (XC-168): eligibility of a row whose run the suite's reusable workflow (`.github/workflows/conformance.yml`) signed, the `matrix-row: auto` label and the hourly merge after 24 hours; and the suite pin (`matrix/queue/suite.json`) |
 | `tools/run_queue.py`, `tools/attestation.py` | The free-run queue (tier 1, external checks only) and the verification of a tier-2 attestation |
 | `tools/matrix_withdraw.py` | Withdraws a matrix row whose latest run did not pass every check, once the project has its private report, and lists rows due within 14 days |
 | `tools/release_watch.py` | The release watch: new releases of reported projects queued for the owner's go, never run or mailed by themselves ([RERUNS.md](RERUNS.md)) |

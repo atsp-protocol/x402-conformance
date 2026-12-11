@@ -18,6 +18,21 @@ docker run --rm --cap-drop ALL --security-opt no-new-privileges --read-only --tm
 The suite runs outside the container against http://127.0.0.1:P, so the package's install and start scripts cannot
 reach the suite's install or the evidence directory.
 
+    python3 tools/maintainer_run.py package --row SLUG --base project --path DIR --type server|facilitator
+                                            --runtime python|node --start CMD --port P [--route /PATH] --out DIR
+
+The --row form is the self-run of .github/workflows/conformance.yml (XC-168), in the project's own CI: no row file,
+no actor check. The server in project/DIR is built into an image from a recipe written here (COPY, an install only
+when it ships pyproject.toml or package.json) and started with the same docker run as above. The suite grades it from
+outside: a server with x402conf resource (P1-P7, P9, P10, R16a, R24), a facilitator with x402conf live (S0-S4). The
+offer is read from the server's own 402 (one loopback GET of the route and of /.well-known/x402). DIR/run.json holds
+the row as given by --row, the consent as given in X402_CONSENT (listing, data_license, testnet_only and badge, each
+present only when named; nothing is filled in or taken from a row file), the type, the offer, one result per catalogue
+check (the not-applicable reasons are tools/auto_listing.py's derived ones; a check the package run does not grade
+is not_run, 'needs the self-hosted run') and the suite's repository, commit and version. It is written whether the
+checks passed or not; tools/auto_listing.py decides eligibility. Exit 0 when the run completed, 1 when the server
+could not be built or started, 2 on a refusal.
+
 Every run prints one line, 'maintainer run finished', and exits 0 whether it passed or not. The suite's output goes to a
 private file under $RUNNER_TEMP. Only when every check it ran passed does it write DIR/run.json, README.md and
 SHA256SUMS. It writes passed=true or passed=false to $GITHUB_OUTPUT. A refusal (exit 2) writes nothing.
@@ -25,11 +40,13 @@ SHA256SUMS. It writes passed=true or passed=false to $GITHUB_OUTPUT. A refusal (
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import socket
 import subprocess
@@ -328,6 +345,251 @@ def run_package(plan: dict[str, Any], version: str, root: Path, private: Path) -
         log.close()
 
 
+# ------------------------------------------------------------------------------------------- self-run (XC-168)
+CONSENT_KEYS = ("listing", "data_license", "testnet_only", "badge")
+RUNTIMES = {"python": IMAGES["pypi"], "node": IMAGES["npm"]}
+KINDS = ("server", "facilitator")
+RUN_SCHEMA = "x402-conformance.suite-run.run/1"
+
+
+def consent_from(value: str | None) -> dict[str, bool]:
+    """Exactly the consents the caller named in X402_CONSENT; unknown words add nothing, nothing is defaulted."""
+    words = {w.strip() for w in (value or "").split(",")}
+    return {k: True for k in CONSENT_KEYS if k in words}
+
+
+def self_dockerfile(runtime: str, d: Path) -> str:
+    install = ""
+    if runtime == "python" and (d / "pyproject.toml").is_file():
+        install = "RUN pip install --no-cache-dir /pkg\n"
+    elif runtime == "node" and (d / "package.json").is_file():
+        install = "RUN cd /pkg && npm install --omit=dev --no-audit --no-fund\n"
+    return f"FROM {RUNTIMES[runtime]}\nCOPY . /pkg\n{install}WORKDIR /pkg\nUSER 65534\n"
+
+
+def loopback_get(url: str, timeout: float = 10) -> tuple[int, dict[str, str], bytes]:
+    if urllib.parse.urlsplit(url).hostname != "127.0.0.1":
+        raise Refused("the offer is read on 127.0.0.1 only")
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url), timeout=timeout) as r:  # noqa: S310 - loopback only
+            return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read(1 << 20)
+    except urllib.error.HTTPError as e:
+        return e.code, {k.lower(): v for k, v in (e.headers or {}).items()}, e.read(1 << 20)
+    except (OSError, ValueError):
+        return 0, {}, b""
+
+
+def wait_http(url: str, seconds: float,
+              get: Callable[[str], tuple[int, dict[str, str], bytes]] = loopback_get) -> bool:
+    """True once the server itself answers over HTTP (any status). An open port is not enough: Docker Desktop's port
+    proxy accepts connections before the process in the container listens."""
+    end = time.time() + seconds
+    while time.time() < end:
+        if get(url)[0] != 0:
+            return True
+        time.sleep(0.3)
+    return False
+
+
+S0_HELD = "GET /supported answered HTTP 200 with a JSON object (the live run graded S1-S4 on it)"
+
+
+def s0_held(live: Any) -> bool:
+    """The live run records an S0 result only when S0 fails; S1-S4 are graded only on an HTTP 200 JSON object. So S0
+    held exactly when every result is http 200, carries no error and holds graded checks, none of them S0."""
+    results = live.get("results") if isinstance(live, dict) else None
+    if not isinstance(results, list) or not results:
+        return False
+    for r in results:
+        checks = r.get("checks") if isinstance(r, dict) else None
+        if (not isinstance(r, dict) or r.get("http") != 200 or r.get("error") or r.get("skipped")
+                or not isinstance(checks, list) or not checks
+                or any(not isinstance(c, dict) or str(c.get("check", "")).startswith("S0 ") for c in checks)):
+            return False
+    return True
+
+
+def offer_from(kind: str, port: int, route: str,
+               get: Callable[[str], tuple[int, dict[str, str], bytes]] = loopback_get) -> dict[str, Any]:
+    """What the server offers, from its own answers: the 402's PAYMENT-REQUIRED (extensions, schemes, Permit2) and
+    whether /.well-known/x402 is served. A facilitator's offer is its GET /supported."""
+    base = f"http://127.0.0.1:{port}"
+    if kind == "facilitator":
+        st, _h, body = get(base + "/supported")
+        try:
+            sup = json.loads(body) if st == 200 else {}
+        except ValueError:
+            sup = {}
+        kinds = sup.get("kinds") if isinstance(sup, dict) and isinstance(sup.get("kinds"), list) else []
+        return {"schemes": sorted({str(k.get("scheme")) for k in kinds if isinstance(k, dict) and k.get("scheme")}),
+                "extensions": sorted(str(e) for e in (sup.get("extensions") or []) if isinstance(e, str))
+                if isinstance(sup, dict) else [], "transport": "http"}
+    st, h, body = get(base + route)
+    pr: Any = {}
+    if st == 402:
+        raw = h.get("payment-required", "")
+        try:
+            pr = json.loads(base64.b64decode(raw, validate=True)) if raw else json.loads(body)
+        except ValueError:
+            pr = {}
+    pr = pr if isinstance(pr, dict) else {}
+    ext = pr.get("extensions")
+    names = sorted(ext) if isinstance(ext, dict) else sorted(str(e) for e in ext if isinstance(e, str)) \
+        if isinstance(ext, list) else []
+    acc = [a for a in pr.get("accepts") or [] if isinstance(a, dict)]
+    wk, _h2, _b2 = get(base + "/.well-known/x402")
+    return {"extensions": names, "schemes": sorted({str(a.get("scheme")) for a in acc if a.get("scheme")}),
+            "permit2": any(str((a.get("extra") or {}).get("assetTransferMethod")) == "permit2"
+                           for a in acc if isinstance(a.get("extra"), dict)),
+            "well_known": wk == 200, "transport": "http"}
+
+
+def results_map(kind: str, files: dict[str, Any], offer: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """One result per catalogue check: what the suite graded, the derived not-applicable reasons for what it did not,
+    and not_run for everything else (an applicable check that is missing)."""
+    sys.path.insert(0, str(ROOT / "src"))
+    sys.path.insert(0, str(ROOT / "tools"))
+    import auto_listing as AL  # noqa: PLC0415
+    from x402conf import tiers as T  # noqa: PLC0415
+    d = tempfile.mkdtemp(prefix="mrun-res-")
+    try:
+        for name, doc in files.items():
+            if name in ("resource-402.json", "live.json"):
+                (Path(d) / name).write_text(json.dumps(doc), encoding="utf-8")
+        res = T.results_from_dir(d)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    na = AL.derived_na(kind, offer, list(res))
+    out: dict[str, dict[str, Any]] = {}
+    if kind == "facilitator" and res.get("S0", {}).get("status") == "not_run" and s0_held(files.get("live.json")):
+        res["S0"] = {"status": "pass", "reason": S0_HELD}
+    for cid, e in res.items():
+        st = e.get("status")
+        if st == "not_run" and cid in na:
+            out[cid] = {"status": "not_applicable", "reason": na[cid]}
+        elif st == "not_run" and cid not in AL.GRADED[kind]:
+            out[cid] = {"status": "not_run", "reason": AL.R_SELF_HOSTED}
+        elif st == "not_run":
+            out[cid] = {"status": "not_run", "reason": "the package run did not reach this check"}
+        else:
+            out[cid] = {k: v for k, v in e.items() if k in ("status", "reason")}
+    return out
+
+
+def suite_ident() -> dict[str, Any]:
+    def git(*a: str) -> str:
+        r = subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, check=False)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    url = git("remote", "get-url", "origin")
+    m = re.search(r"github\.com[/:]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(\.git)?$", url)
+    commit = git("rev-parse", "HEAD")
+    pp = ROOT / "pyproject.toml"
+    v = re.search(r'(?m)^version\s*=\s*"([^"]+)"', pp.read_text(encoding="utf-8")) if pp.is_file() else None
+    return {"repository": m.group(1) if m else None, "commit": commit if re.fullmatch(r"[0-9a-f]{40}", commit) else None,
+            "version": v.group(1) if v else None}
+
+
+def container_grade(plan: dict[str, Any], private: Path) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """Build and start the server in the container, read its offer, run the suite from outside. None when it could not
+    be built or started."""
+    tag = f"x402-srun-{secrets.token_hex(6)}"
+    log = open(private / "docker.log", "wb")
+    df = private / "Dockerfile"
+    df.write_text(self_dockerfile(plan["runtime"], plan["dir"]), encoding="utf-8")
+    proc = None
+    try:
+        b = subprocess.run(["docker", "build", "-q", "-t", tag, "-f", str(df), str(plan["dir"])], stdout=log,
+                           stderr=log, timeout=900, check=False)
+        if b.returncode != 0:
+            return None
+        port = plan["port"]
+        proc = subprocess.Popen(docker_cmd(tag, port, plan["start"]), stdout=log, stderr=log)
+        ready = f"http://127.0.0.1:{port}" + ("/supported" if plan["type"] == "facilitator" else plan["route"])
+        if not wait_port(port, 60) or not wait_http(ready, 60):
+            return None
+        offer = offer_from(plan["type"], port, plan["route"])
+        target = f"http://127.0.0.1:{port}"
+        if plan["type"] == "facilitator":
+            doc = run_suite([sys.executable, "-m", "x402conf", "live", target, "--min-interval", "0"], private)
+            files = {"live.json": doc} if doc is not None else {}
+        else:
+            doc = run_suite(suite_cmd(target + plan["route"], live=False), private)
+            files = {"resource-402.json": doc} if doc is not None else {}
+        return (files, offer) if files else None
+    finally:
+        ids = subprocess.run(["docker", "ps", "-q", "--filter", f"ancestor={tag}"], capture_output=True, text=True,
+                             check=False).stdout.split()
+        if ids:
+            subprocess.run(["docker", "kill", *ids], stdout=log, stderr=log, check=False)
+        if proc is not None:
+            try:
+                proc.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+        subprocess.run(["docker", "image", "rm", "-f", tag], stdout=log, stderr=log, check=False)
+        log.close()
+
+
+def self_run(argv: list[str], env: dict[str, str],
+             grade: Callable[[dict[str, Any], Path], tuple[dict[str, Any], dict[str, Any]] | None] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="maintainer_run.py package --row", allow_abbrev=False)
+    ap.add_argument("kind", choices=("package",))
+    for a in ("--row", "--base", "--path", "--type", "--runtime", "--start", "--port", "--out"):
+        ap.add_argument(a, required=True)
+    ap.add_argument("--route", default="/paid")
+    ap.add_argument("--root", default=".")
+    args, extra = ap.parse_known_args(argv)
+    try:
+        if extra:
+            raise Refused("unknown arguments")
+        check_dispatch(env)
+        root = Path(args.root).resolve()
+        if not SLUG.fullmatch(args.row):
+            raise Refused("--row must be a row slug")
+        if not SEGMENT.fullmatch(args.base) or args.base in ("suite", "tools") or not (root / args.base).is_dir():
+            raise Refused("--base must be the project checkout, one plain path segment")
+        base = (root / args.base).resolve()
+        if os.path.isabs(args.path) or any(s == ".." for s in re.split(r"[\\/]", args.path)):
+            raise Refused("--path must be relative to --base, with no '..' segment")
+        d = (base / args.path).resolve()
+        if not d.is_dir() or (d != base and base not in d.parents):
+            raise Refused("--path is not a directory under --base")
+        if args.type not in KINDS or args.runtime not in RUNTIMES:
+            raise Refused("--type is server or facilitator, --runtime python or node")
+        start = shlex.split(args.start)
+        if not start or not all(TOKEN.fullmatch(t) for t in start):
+            raise Refused("--start must be plain words")
+        if not args.port.isdigit() or not 1024 <= int(args.port) <= 65535:
+            raise Refused("--port must be 1024-65535")
+        if not args.route.startswith("/") or not TOKEN.fullmatch(args.route):
+            raise Refused("--route must be a plain URL path")
+        out = root / check_out(args.out, root)
+        if out.exists():
+            raise Refused(f"--out {args.out} exists")
+    except Refused as e:
+        print(f"maintainer_run: refused: {e}", file=sys.stderr)
+        return 2
+    consent = consent_from(env.get("X402_CONSENT"))
+    plan = {"dir": d, "type": args.type, "runtime": args.runtime, "start": start, "port": int(args.port),
+            "route": args.route}
+    base_tmp = Path(env.get("RUNNER_TEMP") or tempfile.gettempdir())
+    private = Path(tempfile.mkdtemp(prefix="srun-", dir=str(base_tmp)))
+    try:
+        got = (grade or container_grade)(plan, private)
+    except Exception:  # noqa: BLE001 - a failure writes nothing and says nothing
+        got = None
+    if got is None:
+        print("maintainer_run: the server could not be built, started or graded; nothing written", file=sys.stderr)
+        return 1
+    files, offer = got
+    doc = {"schema": RUN_SCHEMA, "row": args.row, "consent": consent, "type": args.type, "offer": offer,
+           "results": results_map(args.type, files, offer), "suite": suite_ident()}
+    out.mkdir(parents=True)
+    (out / "run.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(FINISHED)
+    return 0
+
+
 def set_output(env: dict[str, str], passed: bool) -> None:
     p = env.get("GITHUB_OUTPUT")
     if p:
@@ -338,6 +600,9 @@ def set_output(env: dict[str, str], passed: bool) -> None:
 def main(argv: list[str] | None = None, env: dict[str, str] | None = None,
          fetch: Callable[[str], int] | None = None) -> int:
     env = dict(os.environ) if env is None else env
+    raw = sys.argv[1:] if argv is None else argv
+    if any(a == "--row" or a.startswith("--row=") for a in raw):
+        return self_run(raw, env)
     ap = argparse.ArgumentParser(prog="maintainer_run.py", description=__doc__.split("\n\n")[0])
     ap.add_argument("kind", choices=("live", "package"))
     ap.add_argument("--slug", required=True)

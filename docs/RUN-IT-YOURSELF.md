@@ -111,6 +111,29 @@ tier (or both):
    at the attested commit and tag) and its contents (`tools/attestation.py`: the pinned suite, every applicable check
    present) and upgrades your row. Nothing is rerun on our side. The signature shows where and on which commit the
    run happened; the row reads as your own signed report.
+3. **Listed automatically**: call the suite's reusable workflow from your own CI and link that run on the form.
+   Every check it grades must pass; the row is then listed at tier 1 without waiting for a review (24 hours after the
+   pull request is labelled, unless I hold it). The `consent` line is required as written:
+
+   ```yaml
+   jobs:
+     x402-conformance:
+       permissions:
+         contents: read
+         id-token: write
+         attestations: write
+       uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@<release tag>
+       with:
+         row: <your row slug>
+         consent: listing,data_license,testnet_only,badge
+         path: <your server's folder>
+         type: server            # or facilitator
+         runtime: python         # or node
+         start: python3 server.py
+         port: "4020"
+   ```
+
+   The rules are in [MATRIX.md](MATRIX.md#listed-automatically).
 
 Can't add a CI step? A full run against a hosted testnet staging stack is possible by arrangement, with written
 permission. It is the exception, not part of the queue.

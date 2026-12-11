@@ -15,6 +15,21 @@
   (RowRefusal, Withdrawal, NoLeak), `tests/test_readme_matrix.py` (ReadmeBlock); the expectations in
   `tests/test_attestation.py` and `tests/test_run_queue.py` now use passing runs.
 
+- Automatic listing (XC-168). A project's own CI can call the suite's reusable workflow,
+  `.github/workflows/conformance.yml`, at the pinned release. It runs the suite on the project's server in the same
+  locked-down container as a maintainer package run and signs `run.json` in its own job, so the certificate names the
+  suite's workflow and commit. `tools/attestation.py verify --suite` checks that signer, the commit, a GitHub-hosted
+  runner and the project's repository. `tools/auto_listing.py` decides eligibility: the run was signed by the suite's
+  workflow at the pinned commit, every check it grades passed, none is missing, every not-applicable reason is the one
+  the suite derives, and the signed run names the row and all four consents. It labels the row's pull request
+  `matrix-row: auto`, and the hourly `.github/workflows/matrix-auto-merge.yml` merges it after 24 hours at an unchanged
+  head, opened by github-actions[bot] from this repository, touching only that row's files, with no `matrix-row: hold`,
+  and with the eligibility recomputed at the head. Checks the run cannot reach from outside are shown "needs the
+  self-hosted run", and the row is listed at tier 1. `tools/pin_suite.py` writes and checks the suite pin.
+  `.github/workflows/e2e-listing.yml` runs two demo projects (`tests/fixtures/demo-project`,
+  `tests/fixtures/demo-facilitator`) through the workflow with a dry-run check. `tools/maintainer_run.py package --row`
+  is the workflow's self-run. Tests: `tests/test_auto_listing.py`, `tests/test_pin_suite.py`,
+  `tests/test_attestation.py`.
 - Maintainer runs, by arrangement (XC-166): a third way onto the matrix for projects that can use neither tier.
   `tools/maintainer_run.py` runs the external checks against the row's own testnet endpoint (live), or runs the suite
   against the published npm or PyPI release in a locked-down container (package). It runs only from
