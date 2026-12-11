@@ -10,7 +10,7 @@ import { BASE_SEPOLIA, DEVNET, type Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { notApplicable, type ClientSigningOptions } from "./client-offers.js";
 
-import { fetchNoFollow } from "./nofollow.js";
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 export const C3 = "C3 client: when a 402 offers V2 and V1, the client pays with V2 and never falls back to V1";
 
 /** V1 network names for the V2 networks the suite runs on (V1 used names, not CAIP-2). */
@@ -86,10 +86,12 @@ export async function checkClientKeepsV2(client: VersionClient, url: string, dou
   double.settleDelayMs = 0;
   const before = double.successes.length;
   let finalStatus = 0;
+  let finalLocation: string | null = null;
   let thrown: string | undefined;
   try {
     const r = await client(front);
     finalStatus = r.status;
+    finalLocation = r.headers?.get?.("location") ?? null;
     await r.text().catch(() => "");
   } catch (e) { thrown = String(e); }
   await new Promise<void>((ok) => { proxy.closeAllConnections(); proxy.close(() => ok()); });
@@ -98,6 +100,12 @@ export async function checkClientKeepsV2(client: VersionClient, url: string, dou
   const v2 = paid.find((p) => p.header === "PAYMENT-SIGNATURE" && p.x402Version === 2);
   const shown = v1 ?? v2;
   let error: string | undefined;
+  if (!offered.v2_header && paid.length === 0 && isRedirect(finalStatus)) {
+    // The route answered a 3xx, which the check no longer follows (XC-156): no offer reached the client, and nothing was
+    // paid, so there is nothing to grade; the redirect is not a failure.
+    return { check: C3, pass: false, status: "unsupported", detail: { offered, paid_requests: 0, final_status: finalStatus,
+      ...redirectDetail(finalStatus, finalLocation) } };
+  }
   if (!offered.v2_header) error = "the route did not answer 402 with a V2 offer in PAYMENT-REQUIRED, so nothing was graded";
   else if (v1) error = `the client paid with ${v1.header} at x402Version ${v1.x402Version ?? "unknown"} although a V2 `
     + "offer was present";

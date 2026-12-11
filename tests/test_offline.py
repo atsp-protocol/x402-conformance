@@ -98,6 +98,55 @@ class Offline(unittest.TestCase):
         self.assertTrue(g.settle_and_credit(p, req))
         self.assertFalse(g.settle_and_credit(p, req))
 
+    def test_devnet_runner_does_not_follow_redirects(self):
+        """XC-156: the devnet runner's requests use the no-redirect opener. A loopback facilitator that answers 302 to a
+        second loopback server: the 3xx comes back as the answer and the second server receives nothing."""
+        import http.server
+        import threading
+        import urllib.error
+        from x402conf.devnet import runner as R
+
+        hits: list[str] = []
+
+        class Away(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                hits.append(self.path); self.send_response(200); self.end_headers(); self.wfile.write(b"{}")
+            do_POST = do_GET
+            def log_message(self, *a):
+                pass
+
+        away = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Away)
+        to = f"http://127.0.0.1:{away.server_address[1]}"
+        seen: list[str] = []
+
+        class Moved(http.server.BaseHTTPRequestHandler):
+            def _moved(self):
+                seen.append(self.path)
+                n = int(self.headers.get("content-length") or 0)
+                if n:
+                    self.rfile.read(n)
+                self.send_response(302); self.send_header("location", to + "/moved"); self.end_headers()
+            do_GET = do_POST = _moved
+            def log_message(self, *a):
+                pass
+
+        moved = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Moved)
+        for srv in (away, moved):
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            fac = R.HttpFacilitator(f"http://127.0.0.1:{moved.server_address[1]}", timeout=5)
+            with self.assertRaises(urllib.error.HTTPError) as got:
+                fac.supported()
+            self.assertEqual(got.exception.code, 302)
+            with self.assertRaises(urllib.error.HTTPError) as got:
+                fac.verify({"x402Version": 2}, {"scheme": "exact", "network": S.SOLANA_DEVNET})
+            self.assertEqual(got.exception.code, 302)
+            self.assertEqual(seen, ["/supported", "/verify"])
+            self.assertEqual(hits, [], "the 302's Location received a request")
+        finally:
+            for srv in (away, moved):
+                srv.shutdown(); srv.server_close()
+
     def test_devnet_fixture_targets_devnet(self):
         fx = M.load_fixture("devnet")
         self.assertEqual(fx["requirements"]["network"], "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1")

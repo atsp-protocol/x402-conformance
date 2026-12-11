@@ -14,7 +14,7 @@ import { decodePaymentRequiredHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 
-import { fetchNoFollow } from "./nofollow.js";
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 /** A client under test: it fetches `url` with its own payment handling and returns what it hands its caller. */
 export type PayingClient = (url: string) => Promise<Response>;
 
@@ -38,6 +38,11 @@ export async function checkClientHandles402(client: PayingClient, url: string, d
   // The route must ask for payment, or there is nothing to grade.
   const probe = await fetchNoFollow(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
   await probe?.arrayBuffer().catch(() => null);
+  if (probe && isRedirect(probe.status)) {
+    // A 3xx is not followed (XC-156): there is no offer to grade the client against, and the redirect is no failure.
+    return { check: C1, pass: false, status: "unsupported",
+      detail: { route_status: probe.status, ...redirectDetail(probe.status, probe.headers.get("location")) } };
+  }
   if (probe?.status !== 402 || !offers(probe.headers.get("payment-required"))) {
     return fail("the route did not answer 402 with payment requirements, so nothing was graded",
       { route_status: probe?.status ?? 0 });

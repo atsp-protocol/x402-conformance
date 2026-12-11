@@ -1,5 +1,16 @@
 # Changelog
 ## Unreleased
+- No live probe follows a redirect (task XC-156, as amended). XC-142 covered the pacers; every other TypeScript probe and
+  client check still called the global `fetch`, which follows a 3xx inside the call, so the follow-up was not counted,
+  not recorded, could go to another origin, and for a paid probe carried `PAYMENT-SIGNATURE` there. Now every `fetch` in
+  `ts/src` goes through `fetchNoFollow` (`ts/src/nofollow.ts`) or sends with redirect `manual`, including the defaults
+  used when a caller passes no fetch: `fetch402` and `checkPaymentRequired`, the MCP session, R24's malformed-header
+  probe, the unpaid `HEAD` probe and the pacer. The devnet runner (`src/x402conf/devnet/runner.py`) opens with
+  `pacing.urlopen_no_redirect`. A probe that meets a 3xx grades its check `unsupported` with the status, `Location` and
+  reason, never failed: before, R0, R11, R12, R13, the R20 control, R23 and D1 would have failed a route that only
+  redirects. `tools/no_follow_guard.py` rejects a `fetch(` without redirect `manual` and the global `fetch` used as a
+  value; `ts/test/nofollow.test.ts` points each probe family, each client check, the library entry points and R24 at a
+  302 to a second loopback server, which must receive nothing.
 - R2 to R9 record the facilitator calls of each paid request, and a fault the server never reached is not a pass (task
   XC-140, as amended). Each of R2 to R9 now carries `facilitator_calls` (`verify` and `settle` counted apart; R2 has
   `first` and `second`), counted on the deadline path too. R3 to R9 are graded `unsupported`, with the reason "the fault

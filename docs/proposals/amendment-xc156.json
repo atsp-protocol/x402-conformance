@@ -1,0 +1,126 @@
+{
+ "about": "PROPOSED, UNSIGNED. Amendment to the signed task XC-156 (11 December 2026). (1) The description ends 'A check that meets a 3xx grades it by XC-129's rule, as P1 does'. XC-129's not_applicable spread over the R families would change their grades and the probe command's exit code (ts/src/cli.ts, outside the scope), and R0, R12, R13, the R20 control, R11, R23 and D1 grade any non-402 answer a failure, so a route with a benign redirect, graded on its real 402 while fetch followed, would newly FAIL. As amended, a 3xx is 'unsupported' with the redirect in the detail (AC02 restated, AC06 added). (2) Three defaults pass the global fetch as a value and follow a 3xx for callers that pass no paced fetch: resource.ts, mcp-transport.ts and header.ts (R24); head-unpaid.ts and pace.ts take the same default but pass redirect 'manual'. They join the scope, the guard refuses fetch used as a value (AC01 restated) and AC07 tests the three that followed. Nothing here is binding and CI does not read this file; it becomes part of the contract only when it is signed into proofline.json.",
+ "schema": "proofline/1",
+ "status": "proposed",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks[XC-156]",
+ "applies_after": [
+  "XC-156"
+ ],
+ "tasks": [],
+ "changes": [
+  {
+   "task": "XC-156",
+   "field": "criteria[XC-156-AC01].statement",
+   "from": "Every fetch call in ts/src, apart from ts/src/mock-server.ts and the function answers() in ts/src/cli.ts, sends with redirect 'manual' or through the one helper (the guard exits 0); with --plant the guard checks a copy of probe.ts with one added fetch that has no redirect option, and exits 0 only when it REJECTS that copy",
+   "to": "Every fetch call in ts/src, apart from ts/src/mock-server.ts and the function answers() in ts/src/cli.ts, sends with redirect 'manual' or through the one helper, and the global fetch is never used as a value (a default parameter, '?? fetch', an argument or an assignment) outside that helper (the guard exits 0); with --plant the guard checks a copy of probe.ts that passes clean, then with one added fetch( that has no redirect option, then with the global fetch added as a default value, and exits 0 only when it REJECTS each planted copy",
+   "why": "the global fetch passed as a value (resource.ts L187, mcp-transport.ts L53/L159/L185, header.ts L116 at main f026030) follows a 3xx and is invisible to a call-site guard. The verifier command is unchanged."
+  },
+  {
+   "task": "XC-156",
+   "field": "criteria[XC-156-AC02].statement",
+   "from": "For each probe family (retry, head, flow, concurrency, pending, cache, abort, discovery, siwx, probe, binding), a loopback target that answers every request 302 to a second loopback server: the second server receives no request, and the check grades the 3xx without following it",
+   "to": "For each probe family (retry, head, flow, concurrency, pending, cache, abort, discovery, siwx, probe, binding), a loopback target that answers every request 302 to a second loopback server: the second server receives no request, and the check is graded 'unsupported' with the 3xx's status, its Location and the reason 'the route answered <status> to <Location>; the probe does not follow redirects' in its detail; and for each family that sends a paid request, a target that answers the unpaid request 402 and the paid request 302: the target receives the paid request and the second server receives nothing",
+   "why": "'grades the 3xx' is made exact, and an all-302 target reaches only each family's first, unpaid request, so the sites that carry PAYMENT-SIGNATURE need a target that answers the paid request 302. The verifier command is unchanged."
+  },
+  {
+   "task": "XC-156",
+   "field": "scope.allow",
+   "from": [
+    "ts/src/retry.ts",
+    "ts/src/discovery.ts",
+    "ts/src/cache.ts",
+    "ts/src/pending.ts",
+    "ts/src/head.ts",
+    "ts/src/flow.ts",
+    "ts/src/concurrency.ts",
+    "ts/src/abort.ts",
+    "ts/src/siwx.ts",
+    "ts/src/probe.ts",
+    "ts/src/binding.ts",
+    "ts/src/client-status.ts",
+    "ts/src/client-offers.ts",
+    "ts/src/client-version.ts",
+    "ts/src/client-content.ts",
+    "ts/src/nofollow.ts",
+    "ts/test/nofollow.test.ts",
+    "src/x402conf/devnet/runner.py",
+    "tests/test_offline.py",
+    "tools/no_follow_guard.py",
+    "docs/SPEC.md",
+    "docs/USING.md",
+    "CHANGELOG.md"
+   ],
+   "to": [
+    "ts/src/retry.ts",
+    "ts/src/discovery.ts",
+    "ts/src/cache.ts",
+    "ts/src/pending.ts",
+    "ts/src/head.ts",
+    "ts/src/flow.ts",
+    "ts/src/concurrency.ts",
+    "ts/src/abort.ts",
+    "ts/src/siwx.ts",
+    "ts/src/probe.ts",
+    "ts/src/binding.ts",
+    "ts/src/client-status.ts",
+    "ts/src/client-offers.ts",
+    "ts/src/client-version.ts",
+    "ts/src/client-content.ts",
+    "ts/src/resource.ts",
+    "ts/src/mcp-transport.ts",
+    "ts/src/header.ts",
+    "ts/src/head-unpaid.ts",
+    "ts/src/pace.ts",
+    "ts/src/nofollow.ts",
+    "ts/test/nofollow.test.ts",
+    "src/x402conf/devnet/runner.py",
+    "tests/test_offline.py",
+    "tools/no_follow_guard.py",
+    "docs/ARCHITECTURE.md",
+    "tools/interdeps.py",
+    "docs/SPEC.md",
+    "docs/USING.md",
+    "CHANGELOG.md"
+   ],
+   "why": "the five files whose default passes the global fetch as a value; docs/ARCHITECTURE.md and tools/interdeps.py name the two new files (the components table and the component map, which CI's docs-aligned and coverage checks require), as XC-151 had for name_guard."
+  },
+  {
+   "task": "XC-156",
+   "field": "criteria (added)",
+   "from": null,
+   "to": {
+    "id": "XC-156-AC06",
+    "mandatory": true,
+    "statement": "A 3xx is never graded a failure for itself: R0, R12, R13 (a replica that answered 3xx, the other 402 or 3xx), the R20 control, R11 (its control, R11c, R11d and R11f, a pair with one 3xx and the other 402 or 3xx), R23 and D1, whose other non-402 answers stay failures, grade a 3xx 'unsupported' with the redirect in the detail",
+    "verifier": {
+     "type": "command",
+     "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/nofollow.test.js '^nofollow: probe probe: a route that answers 302' '^nofollow: probe concurrency: a route that answers 302' '^nofollow: probe concurrency: a replica that answers 302' '^nofollow: probe retry: a route that answers 302' '^nofollow: probe binding: a route that answers 302' '^nofollow: probe binding: a pair where one route answers 302' '^nofollow: probe abort: a route that answers 302' '^nofollow: probe discovery: a facilitator whose discovery endpoints answer 302'"
+    }
+   },
+   "why": "a 3xx must not become a new failure on the families whose non-402 path fails; R23 (abort) and D1 were found during the build."
+  },
+  {
+   "task": "XC-156",
+   "field": "criteria (added)",
+   "from": null,
+   "to": {
+    "id": "XC-156-AC07",
+    "mandatory": true,
+    "statement": "Called WITHOUT a fetch option, fetch402 and checkPaymentRequired (ts/src/resource.ts), an MCP session (ts/src/mcp-transport.ts) and R24's malformed-header probe (ts/src/header.ts), against a target that answers 302 to a second loopback server, send nothing to the second server",
+    "verifier": {
+     "type": "command",
+     "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/nofollow.test.js '^nofollow: library fetch402 and checkPaymentRequired' '^nofollow: library R24 header check' '^nofollow: library MCP session'"
+    }
+   },
+   "why": "the three defaults that followed a 3xx; each test is red on main f026030."
+  },
+  {
+   "task": "XC-156",
+   "field": "description",
+   "from": "XC-142 made the two pacers (Pacer.wrap, createPacedFetch) and every Python path without an opener of its own send without following a 3xx. The TypeScript probes outside the pacer still call the global fetch with no redirect option, so fetch follows a 3xx inside the call: the follow-up is not counted, not spaced, not recorded, can go to another origin, and for the paid probes it carries the probe's PAYMENT-SIGNATURE there. At main 3ce50eb the sites are ts/src retry.ts, discovery.ts, cache.ts, pending.ts, head.ts, flow.ts, concurrency.ts, abort.ts, siwx.ts, probe.ts, binding.ts, and the upstream requests of client-status.ts, client-offers.ts, client-version.ts and client-content.ts; and src/x402conf/devnet/runner.py opens with urllib's default. Every one of them sends with redirect 'manual' (TypeScript) or pacing.urlopen_no_redirect (Python), through one helper per language, so a 3xx is returned to the check as its answer and nothing is sent to its Location. Not in scope, with the reason: ts/src/mock-server.ts (our own loopback servers), the readiness poll answers() in ts/src/cli.ts (our own server on 127.0.0.1; exempt by that function, not the whole file, so a new fetch elsewhere in cli.ts is still caught), and src/x402conf/cli.py's GitHub API call (a fixed host, not a target). A check that meets a 3xx grades it by XC-129's rule, as P1 does.",
+   "to": "XC-142 made the two pacers (Pacer.wrap, createPacedFetch) and every Python path without an opener of its own send without following a 3xx. The TypeScript probes outside the pacer still call the global fetch with no redirect option, so fetch follows a 3xx inside the call: the follow-up is not counted, not spaced, not recorded, can go to another origin, and for the paid probes it carries the probe's PAYMENT-SIGNATURE there. At main 3ce50eb the sites are ts/src retry.ts, discovery.ts, cache.ts, pending.ts, head.ts, flow.ts, concurrency.ts, abort.ts, siwx.ts, probe.ts, binding.ts, and the upstream requests of client-status.ts, client-offers.ts, client-version.ts and client-content.ts; and src/x402conf/devnet/runner.py opens with urllib's default. Every one of them sends with redirect 'manual' (TypeScript) or pacing.urlopen_no_redirect (Python), through one helper per language, so a 3xx is returned to the check as its answer and nothing is sent to its Location. Not in scope, with the reason: ts/src/mock-server.ts (our own loopback servers), the readiness poll answers() in ts/src/cli.ts (our own server on 127.0.0.1; exempt by that function, not the whole file, so a new fetch elsewhere in cli.ts is still caught), and src/x402conf/cli.py's GitHub API call (a fixed host, not a target). A check that meets a 3xx grades it by XC-129's rule, as P1 does. As amended: the defaults that pass the global fetch as a value follow a 3xx too, and a call-site search cannot see them: ts/src/resource.ts (fetch402: '(opts.fetch ?? fetch)'), ts/src/mcp-transport.ts ('fetchImpl = fetch', 'opts.fetch ?? fetch') and ts/src/header.ts (R24: 'opts.fetch ?? fetch', with no redirect option on its calls) follow for every caller that passes no paced fetch; ts/src/head-unpaid.ts and ts/src/pace.ts pass redirect 'manual' on every call but take the same default. All five defaults become the helper, and the guard refuses the global fetch used as a value. A 3xx the probe no longer follows is graded 'unsupported' with the redirect, never a failure for it: a seller whose paid route redirects (http to https, a trailing slash) is told where the route answered. XC-129's not_applicable stays P1's; whether the R families adopt it is a separate task.",
+   "why": "says what the amendment adds and why."
+  }
+ ]
+}

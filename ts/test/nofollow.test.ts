@@ -102,6 +102,7 @@ const FAMILIES: Family[] = [
 ];
 
 describe("nofollow", { concurrency: 4 }, () => {
+  const noFollowClient = async (url: string) => fetch(url, { redirect: "manual" });
   for (const f of FAMILIES) {
     test(`nofollow: probe ${f.name}: a route that answers 302 is unsupported with the redirect, and nothing reaches its Location`,
       async () => {
@@ -195,9 +196,79 @@ describe("nofollow", { concurrency: 4 }, () => {
     } finally { await t.close(); await moved.close(); await away.close(); await d.close(); }
   });
 
+  // XC-156 (as amended): the list of checks is read from the library, not written by hand. Every exported probe and
+  // check is run against a route that answers 302 to everything, or is exempt below with the reason. None may grade
+  // "fail" for the redirect, and none may send anything to its Location. A new probe that is neither run nor exempt
+  // fails this test.
+  test("nofollow: probe every exported probe and check grades a 302 without failing and sends nothing to its Location",
+    async () => {
+      const lib: Record<string, unknown> = await import("../src/index.js");
+      const { startSchemeDouble } = await import("../src/schemes.js");
+      const names = Object.keys(lib).filter((n) => (/^(probe|check)[A-Z]/.test(n) || n === "probe")
+        && typeof lib[n] === "function").sort();
+      const L = lib as any;
+      const c = noFollowClient;
+      const RUN: Record<string, (u: string, d: any, sd: any) => Promise<unknown>> = {
+        probe: (u, d) => L.probe(u, d, { deadlineMs: 5000 }),
+        probeRetry: (u, d) => L.probeRetry(u, d, { clientTimeoutMs: 200, settleDelayMs: 300 }),
+        probeHead: (u, d) => L.probeHead(u, d, { timeoutMs: 5000 }),
+        probeFlows: (u, d) => L.probeFlows(u, d, {}),
+        probeParallel: (u, d) => L.probeParallel(u, d, { parallel: 2 }),
+        probeReplicas: (u, d) => L.probeReplicas(u, u, d, {}),
+        probePending: (u, d) => L.probePending(u, d, { timeoutMs: 5000, retries: 1 }),
+        probeCacheLeak: (u, d) => L.probeCacheLeak(u, d, { timeoutMs: 5000 }),
+        probeAbort: (u, d) => L.probeAbort(u, d, {}),
+        probeSiwx: (u, d) => L.probeSiwx(u, d, {}),
+        probeBinding: (u, d) => L.probeBinding({ cheap: u, expensive: u, byMethod: u, byQuery: [u, u], param: u,
+          siwx: { cheap: u, expensive: u } }, d),
+        probeBatch: (u, _d, sd) => L.probeBatch(u, sd, { redeem: async () => [], timeoutMs: 3000 }),
+        probeUpto: (u, _d, sd) => L.probeUpto(u, sd, { timeoutMs: 3000 }),
+        probeDelivery: (u, d) => L.probeDelivery({ error: u, redirect: u, throws: u }, d, { timeoutMs: 3000 }),
+        probeMcpTransport: (u, d) => L.probeMcpTransport({ url: u, tool: "x" }, d, { timeoutMs: 3000 }),
+        probePreempt: (u, d) => L.probePreempt(u, d, { timeoutMs: 3000 }),
+        probeStatus: (u, d) => L.probeStatus({ paid: u, free: u, missing: u }, d, { timeoutMs: 3000 }),
+        probeUnpaidHead: (u) => L.probeUnpaidHead(u, { timeoutMs: 3000 }),
+        probeMalformedHeader: (u) => L.probeMalformedHeader(u, { calls: [] }),
+        checkPaymentRequired: (u) => L.checkPaymentRequired(u),
+        checkDiscovery: (u) => L.checkDiscovery(u.replace("/paid", ""), { timeoutMs: 3000 }),
+        checkA2aMirrorsHttp: (u) => L.checkA2aMirrorsHttp({ httpUrl: u, a2aUrl: u, text: "x" }, { timeoutMs: 3000 }),
+        checkMcpPaymentRequired: (u) => L.checkMcpPaymentRequired({ url: u, tool: "x" }, { timeoutMs: 3000 }),
+        checkMcpSeller: (u) => L.checkMcpSeller({ url: u, tool: "x" }, { timeoutMs: 3000 }),
+        checkClientHandles402: (u, d) => L.checkClientHandles402(c, u, d, { timeoutMs: 3000 }),
+        checkClientOfferPolicy: (u, d) => L.checkClientOfferPolicy(c, u, d, { networks: [DEVNET], maxAmount: "100000" }),
+        checkClientKeepsV2: (u, d) => L.checkClientKeepsV2(c, u, d),
+        checkClientRejectsPaymentRequiredContent: (u) => L.checkClientRejectsPaymentRequiredContent(async (x: string) => c(x), u),
+        checkClientRetry: (u, d) => L.checkClientRetry(c, u, d, { settleDelayMs: 300 }),
+      };
+      const EXEMPT: Record<string, string> = {
+        checkId: "a helper that reads a check's id from its name; it sends nothing",
+        checkMcpOffer: "grades a PaymentRequired object passed in; it sends nothing",
+        probeCrash: "R14 restarts the server through the caller's kill and restart and sends with http.request, which never "
+          + "followed a redirect; a 3xx there is graded as before XC-156 (outside its scope)",
+      };
+      const missing = names.filter((n) => !(n in RUN) && !(n in EXEMPT));
+      assert.deepEqual(missing, [], "exported probes with no 302 run and no exemption");
+      const stale = Object.keys(RUN).concat(Object.keys(EXEMPT)).filter((n) => !names.includes(n));
+      assert.deepEqual(stale, [], "names in the table that the library no longer exports");
+      const away = await elsewhere();
+      const t = await target("all", away.base);
+      const d = await startDouble(0);
+      const sd = await startSchemeDouble(0);
+      const failed: string[] = [];
+      try {
+        for (const [n, run] of Object.entries(RUN)) {
+          const got: any = await run(t.url, d, sd);
+          const rs: any[] = Array.isArray(got) ? got : Array.isArray(got?.results) ? got.results : [got];
+          for (const r of rs) if (r?.status === "fail") failed.push(`${n}: ${String(r.check).split(" ")[0]} ${JSON.stringify(r.detail).slice(0, 160)}`);
+        }
+        assert.ok(t.seen.length >= Object.keys(RUN).length, "every run reached the target");
+        assert.equal(away.seen.length, 0, `the Location received ${JSON.stringify(away.seen)}`);
+        assert.deepEqual(failed, [], "a check graded a 302 as a failure");
+      } finally { await t.close(); await away.close(); await d.close(); await sd.close(); }
+    });
+
   // The client checks: their own first GET gets the 402, and every request they forward upstream gets the 302. The
   // client under test does not follow redirects either, so a request at the Location could only come from the check.
-  const noFollowClient = async (url: string) => fetch(url, { redirect: "manual" });
   // mode: client-status and C2 send their own GET first (it gets the 402), then forward the client's requests (they
   // get the 302); C3 has no request of its own, only the forwarded one; C5's only request is its own GET.
   const clients: [string, "after-first" | "all", number,

@@ -22,7 +22,7 @@ export const R16A = "R16a an unpaid HEAD on a paid route never reaches the handl
 
 export interface UnpaidHeadOptions {
   timeoutMs?: number;
-  /** The fetch to send with, e.g. a paced one from createPacedFetch for a live target. Defaults to global fetch. */
+  /** The fetch to send with, e.g. a paced one from createPacedFetch for a live target. Defaults to fetchNoFollow. */
   fetch?: typeof fetch;
   /** The status of an unpaid GET the caller already sent to this URL; the probe then sends only the HEAD. */
   unpaidGetStatus?: number;

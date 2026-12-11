@@ -15,7 +15,7 @@ import { decodePaymentRequiredHeader, decodePaymentSignatureHeader, encodePaymen
 import { BASE_SEPOLIA, DEVNET, type Double } from "./double.js";
 import type { Result } from "./probe.js";
 
-import { fetchNoFollow } from "./nofollow.js";
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 /** The client's own configuration: the networks it pays on, and its maximum per payment in atomic units. */
 export interface OfferPolicy { networks: string[]; maxAmount: string }
 
@@ -72,6 +72,11 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
   const own: any[] = Array.isArray(required?.accepts) ? required.accepts : [];
   const route = own.find((a) => within(a, policy));
   const outside = route ? outsideNetwork(String(route.network), policy.networks) : undefined;
+  if (r && isRedirect(r.status)) {
+    // A 3xx is not followed (XC-156): there is no offer to grade the client against, and the redirect is no failure.
+    return { check: CHECK, pass: false, status: "unsupported", detail: { status: r.status, policy,
+      ...redirectDetail(r.status, r.headers.get("location")) } };
+  }
   if (r?.status !== 402 || !route || !outside) {
     return res(false, { status: r?.status ?? null, policy,
       error: "the route has no offer within the client's policy, so nothing was graded" });

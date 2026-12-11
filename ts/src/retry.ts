@@ -216,6 +216,13 @@ export async function checkClientRetry(client: RetryingClient, url: string, doub
   double.settleDelayMs = 0;
   await new Promise<void>((ok) => { proxy.closeAllConnections(); proxy.close(() => ok()); });
   const charges = double.successes.length - before;
+  if (seen.length === 0 && isRedirect(final.status)) {
+    // The route answered a 3xx, which the check no longer follows (XC-156): the client paid nothing, so there is no retry
+    // to grade, and the redirect is not a failure.
+    return { check: "R20b client: after a timeout the retry reuses the signed payment or the same payment-identifier id",
+      pass: false, status: "unsupported", detail: { paid_attempts: 0, final_status: final.status,
+        ...redirectDetail(final.status, (final as Response).headers?.get?.("location") ?? null) } };
+  }
   const [a, b] = seen;
   const reused = !!a && !!b && a.sig === b.sig;
   const keyed = !!a && !!b && !!a.id && a.id === b.id;
