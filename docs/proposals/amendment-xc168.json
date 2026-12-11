@@ -1,9 +1,9 @@
 {
- "about": "PROPOSED, UNSIGNED. Amendment to the signed task XC-168 (seven changes): the description, the statements of AC01, AC02, AC10 and AC16, AC16's verifier and the scope. Ruling (A): the package run grades one named table of checks; the others need the self-hosted run and are not missing, and an automatic row is listed at tier 1, never tier 2. The S0 rule for a facilitator. README.md, whose matrix block XC-165 made generated, is one of the row's files on the automatic path (AC02) and on the hand path (AC16). Three map paths join the scope. Nothing here is binding and vv does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
+ "about": "PROPOSED, UNSIGNED. Amendment to the signed task XC-168 (seven changes): the description, the statements of AC01, AC02, AC10 and AC16, AC16's verifier and the scope; and to XC-98-AC05 and XC-110-AC05 (statement and verifier each), whose pinned values the signed XC-166 and XC-165 changed on main. Ruling (A): the package run grades one named table of checks; the others need the self-hosted run and are not missing, and an automatic row is listed at tier 1, never tier 2. The S0 rule for a facilitator. README.md, whose matrix block XC-165 made generated, is one of the row's files on the automatic path (AC02) and on the hand path (AC16). README.md and docs/MATRIX.md change only inside their generated block. Three map paths join the scope. Nothing here is binding and vv does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
  "status": "proposed",
  "proposed_by": "mgillr",
- "target": "proofline.json tasks[XC-168]",
+ "target": "proofline.json tasks[XC-168], tasks[XC-98], tasks[XC-110]",
  "applies_after": [
   "XC-168"
  ],
@@ -105,6 +105,34 @@
     "docs/ARCHITECTURE.md"
    ],
    "why": "CI's interdeps gate needs the new files mapped (tools/interdeps.py), the generated map (docs/INTERDEPENDENCY.md) and the components table (docs/ARCHITECTURE.md): one commit of its own in the build."
+  },
+  {
+   "task": "XC-98",
+   "field": "criteria[XC-98-AC05].statement",
+   "from": "The row schema has tier (external-verified, full-suite-self-hosted or null) and attestation (matrix/attestations/<slug>.json); the queue's external run publishes a tier-1 row; committed attestations match their rows",
+   "to": "The row schema has tier (external-verified, full-suite-self-hosted, maintainer-live, maintainer-package or null) and attestation (matrix/attestations/<slug>.json); the queue's external run publishes a tier-1 row; committed attestations match their rows",
+   "why": "XC-166 (signed, merged) added the tiers maintainer-live and maintainer-package to matrix/schema/row.schema.json, so the pinned three-value set no longer matches the schema on main. The verifier's set is the schema's five values; nothing else in the command changes. Old command exit 1 and new command exit 0, at main 6943f74d and at this branch."
+  },
+  {
+   "task": "XC-98",
+   "field": "criteria[XC-98-AC05].verifier.cmd",
+   "from": "python3 -c \"import json,sys;p=json.load(open('matrix/schema/row.schema.json'))['properties'];ok=set(p['tier']['enum'])=={'external-verified','full-suite-self-hosted',None} and 'matrix/attestations' in p['attestation']['pattern'];sys.exit(0 if ok else 1)\" && python3 tools/attestation.py check && PYTHONPATH=src python3 -m unittest -v tests.test_run_queue.RunQueue.test_publish_turns_the_external_run_into_a_tier_1_row tests.test_run_queue.RunQueue.test_attest_requests_follow_the_same_rules",
+   "to": "python3 -c \"import json,sys;p=json.load(open('matrix/schema/row.schema.json'))['properties'];ok=set(p['tier']['enum'])=={'external-verified','full-suite-self-hosted','maintainer-live','maintainer-package',None} and 'matrix/attestations' in p['attestation']['pattern'];sys.exit(0 if ok else 1)\" && python3 tools/attestation.py check && PYTHONPATH=src python3 -m unittest -v tests.test_run_queue.RunQueue.test_publish_turns_the_external_run_into_a_tier_1_row tests.test_run_queue.RunQueue.test_attest_requests_follow_the_same_rules",
+   "why": "XC-166 (signed, merged) added the tiers maintainer-live and maintainer-package to matrix/schema/row.schema.json, so the pinned three-value set no longer matches the schema on main. The verifier's set is the schema's five values; nothing else in the command changes. Old command exit 1 and new command exit 0, at main 6943f74d and at this branch."
+  },
+  {
+   "task": "XC-110",
+   "field": "criteria[XC-110-AC05].statement",
+   "from": "Tier 1 is 11 checks within eight requests; an external check not reached counts as needing the self-hosted run; the queue's external run publishes 8/9 with '9 exercised / 2 NA / 68 needs self-hosted', and so does the example row",
+   "to": "Tier 1 is 11 checks within eight requests; an external check not reached counts as needing the self-hosted run; the queue's external run publishes 8/9 with '9 exercised / 2 NA / 68 needs self-hosted'; the example row, a passing row, shows 9/9 with the same breakdown",
+   "why": "XC-165 (signed, merged) lists only passing rows, so the example row in docs/MATRIX.md is a passing row: '| 9/9 | 9 exercised / 2 NA / 68 needs self-hosted |'. The grep follows it; nothing else in the command changes. Old command exit 1 and new command exit 0, at main 6943f74d and at this branch."
+  },
+  {
+   "task": "XC-110",
+   "field": "criteria[XC-110-AC05].verifier.cmd",
+   "from": "python3 tools/matrix_rows.py --check && PYTHONPATH=src python3 -m unittest -v tests.test_external.External.test_tier_1_has_eleven_external_checks_within_eight_requests tests.test_attestation.Attestation.test_tier_1_counts_only_the_external_checks tests.test_run_queue.RunQueue.test_publish_turns_the_external_run_into_a_tier_1_row && grep 'id=\\\"project-example\\\"' docs/MATRIX.md | grep -q '| 8/9 | 1 | 9 exercised / 2 NA / 68 needs self-hosted |'",
+   "to": "python3 tools/matrix_rows.py --check && PYTHONPATH=src python3 -m unittest -v tests.test_external.External.test_tier_1_has_eleven_external_checks_within_eight_requests tests.test_attestation.Attestation.test_tier_1_counts_only_the_external_checks tests.test_run_queue.RunQueue.test_publish_turns_the_external_run_into_a_tier_1_row && grep 'id=\\\"project-example\\\"' docs/MATRIX.md | grep -q '| 9/9 | 9 exercised / 2 NA / 68 needs self-hosted |'",
+   "why": "XC-165 (signed, merged) lists only passing rows, so the example row in docs/MATRIX.md is a passing row: '| 9/9 | 9 exercised / 2 NA / 68 needs self-hosted |'. The grep follows it; nothing else in the command changes. Old command exit 1 and new command exit 0, at main 6943f74d and at this branch."
   }
  ]
 }
