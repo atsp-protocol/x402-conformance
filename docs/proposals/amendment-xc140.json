@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. Amendment to the signed task XC-140. (1) XC-140-AC02 as signed names 'a faulty server that refuses every paid request before calling the facilitator'. Such a server can never reach R3 to R9: a server that makes no facilitator call fails R1, and probeResourceServer returns there ('if (!wired) return out', ts/src/probe.ts at main 3ce50eb), so R3 to R9 are never graded and 'graded unsupported' cannot happen. The amended AC02 names two servers that do reach R3 to R9 without a /settle call. (2) Grading R3 to R9 'unsupported' lets an unsupported check sit beside a failed one in one run for the first time; the CLI (ts/src/cli.ts, the probe command) returns 3 as soon as any check is unsupported, before it looks for a failure, so a failed R1 would exit 3, which its help text describes as 'the server offers no network the probe grades'. The amendment adds ts/src/cli.ts, README.md and ts/README.md (which since 1.5.0 says 'an unsupported result takes precedence over a failed one') to the scope and a criterion AC04: a failure exits 1 whatever else is unsupported. Nothing here is binding and CI does not read this file; it becomes part of the contract only when it is signed into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[XC-140]",
  "applies_after": [
@@ -48,6 +48,7 @@
    "from": null,
    "to": {
     "id": "XC-140-AC04",
+    "mandatory": true,
     "statement": "A probe run in which a check failed exits 1 even when other checks are unsupported (refuse_before_settle: R1 fails, R3 to R9 unsupported, exit 1); a run with unsupported checks and no failure still exits 3 (refuse_after_first); and the CLI help, README.md's exit-code table and ts/README.md's exit codes say so; and CHANGELOG.md names it under 'Changed' as a change of the exit code: a run with a fail now exits 1 even when checks are unsupported, where before 1.7.0 it exited 3",
     "verifier": {
      "type": "command",

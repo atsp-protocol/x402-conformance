@@ -10,6 +10,15 @@
   The `probe` command exits 1 when any check failed, whatever else is unsupported; before, any unsupported check made it
   exit 3, the code for "no network the probe grades". Tests in `ts/test/probe.test.ts` use two new faults of the example
   server, `refuse_before_settle` and `refuse_after_first`.
+- R18 fails a settled payment that is never served (task XC-141). In R18's third scenario the double completes the
+  settlement but the server never hears back, and the same payment is then retried twice. Before, a server that refused
+  the lost answer and both retries with the payment named passed, although the payment was settled and the content was
+  never served. Now, when the double completed the settlement, the content must be served exactly once across the lost
+  answer and its retries; when it completed none, a refusal with the payment named still passes, and content served then fails
+  (`served with no completed settlement`). The scenario's detail
+  names the outcome (`settled, never served`, `served once` or `not settled`). The stock `@x402/express` server already
+  failed R18 (it names neither the transaction nor the payment) and still fails, now with `settled, never served` too.
+  R18 stays resilience.
 - P6's documentation names one client's limit (task XC-155). `docs/SPEC.md`'s P6 row and `docs/FIXES.md`'s P6 section now
   say that aiohttp 3.14.5 rejects by default a header whose name and value together exceed 8190 bytes (its
   `max_field_size`; the pure-Python parser counts the whole line), so a `PAYMENT-REQUIRED` value above 8172 to 8174 bytes.
