@@ -1,0 +1,152 @@
+{
+ "about": "PROPOSED, UNSIGNED. Amendment to the signed tasks XC-157 (seven changes) and XC-156 (one), and to owner rule 2 (one). XC-157: before its build, two scope holes were found: probe.ts's and crash.ts's payloadFor also build EIP-3009 payloads (AC01 names R1), and the signer needs a runtime library the ts package does not have; plus R1's 'not wired' gate (XC-140), an enumerating AC02, eip155-only AC03 and a dependency criterion (AC06). In review it gained siwx.ts, test chains only, and the off-loopback gate: a new AC07, and cli.ts, pace.ts, preempt.ts, schemes.ts and the loopback table in the scope; and the four other places that said the suite never signs (the MCP package's README, description and server instructions, and docs/USING.md), which its probe tools make untrue. XC-156: AC06's verifier names the enumerating test (its S2). Owner rule 2 gains one sentence for the off-loopback gate, in the owner's words, so the rule and the code change in one signature. Nothing here is binding and vv does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
+ "schema": "proofline/1",
+ "status": "merged into proofline.json (signed)",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks[XC-157], tasks[XC-156]",
+ "applies_after": [
+  "XC-156",
+  "XC-157"
+ ],
+ "changes": [
+  {
+   "task": "XC-157",
+   "field": "description",
+   "from": "freshPayload (ts/src/retry.ts L45-55 at 3ce50eb) builds every paid probe's EVM payment with a random 65-byte signature and a fixed 0xabab... payer, and is used by retry, cache, abort, concurrency, delivery, flow, head, mcp-transport, pending and status. A seller that verifies the EIP-3009 signature itself before calling a facilitator, which is correct and defensive, refuses every probe payment and never calls /verify: the checks then report 'nothing was settled' as a failure, and R16 passes for the wrong reason (the HEAD's payment is refused for its signature, not for being a HEAD). The probes sign a real TransferWithAuthorization over the offer's own EIP-712 domain (extra.name, extra.version, the chainId of its eip155 network, the asset as verifyingContract) with a throwaway key made once per run in memory, never funded and never written (binding.ts L172 already makes one). An offer without extra.name or extra.version cannot be signed: the probe sends no payment and the check is graded unsupported with that reason (P5 names the missing fields). When the facilitator double records no /verify and no /settle for a case's payment and the server refused it, the check is graded unsupported ('refused before any facilitator call'), never pass or fail, using XC-140's record of facilitator calls. Solana payloads are out of scope (no Solana signer in the probes); they keep their current shape. It is built after XC-156, which changes the same probe files.",
+   "to": "freshPayload (ts/src/retry.ts L45-55 at 3ce50eb) builds every paid probe's EVM payment with a random 65-byte signature and a fixed 0xabab... payer, and is used by retry, cache, abort, concurrency, delivery, flow, head, mcp-transport, pending and status. A seller that verifies the EIP-3009 signature itself before calling a facilitator, which is correct and defensive, refuses every probe payment and never calls /verify: the checks then report 'nothing was settled' as a failure, and R16 passes for the wrong reason (the HEAD's payment is refused for its signature, not for being a HEAD). The probes sign a real TransferWithAuthorization over the offer's own EIP-712 domain (extra.name, extra.version, the chainId of its eip155 network, the asset as verifyingContract) with a throwaway key made once per run in memory, never funded and never written (binding.ts L172 already makes one). An offer without extra.name or extra.version cannot be signed: the probe sends no payment and the check is graded unsupported with that reason (P5 names the missing fields). When the facilitator double records no /verify and no /settle for a case's payment and the server refused it, the check is graded unsupported ('refused before any facilitator call'), never pass or fail, using XC-140's record of facilitator calls. Solana payloads are out of scope (no Solana signer in the probes); they keep their current shape. It is built after XC-156, which changes the same probe files. As amended (11 December 2026): the EIP-3009 payloads built by probe.ts's and crash.ts's payloadFor (R0 to R10 and R14) are signed too, so those files join the scope; siwx.ts's purchase (W1 to W3 pay once before they sign in) is an EIP-3009 payment too: it is signed by that wallet's own throwaway key, so siwx.ts joins the scope; preempt.ts and schemes.ts stay out, because their payments are not EIP-3009 (Permit2, upto, batch settlement), a gap for a later task. The signer uses two runtime dependencies of the ts package, @noble/curves and @noble/hashes, pinned to the exact versions already in the lockfile (no range), and nothing else; viem stays a devDependency and is not used at runtime. The EIP-712 hash of TransferWithAuthorization is written once in ts/src/signer.ts, and the tests check every signature against viem as an independent oracle and against one fixed known-answer vector. A signer that exists only when an optional package happens to be installed is not used: the same target must grade the same on any machine. ts/mcp/package-lock.json records the ts package's dependencies, so it changes with them. R1 itself stays a failure for a server that makes no facilitator call ('not wired', XC-140); 'refused before any facilitator call' grades only the checks after R1. When an example server's EVM offer lacks extra.name or extra.version, the example's offer is fixed, never the test. An exact EVM offer the signer cannot use for another reason (an amount that is not an integer string, a payTo or asset that is not an address, a timeout that is not a whole number of seconds) is not paid either: each paid check is unsupported with a reason naming that field, never a crash. The probes sign only on test chains: Base Sepolia (eip155:84532), the network they grade, and Ethereum Sepolia (eip155:11155111), which R11b uses for its altered-network payment; an offer on any other eip155 chain, mainnet included, is not paid and its paid checks are unsupported ('the probes sign only on test networks'), even when a probe is called with no network and takes the first exact offer. A paid probe sends a payment (and a signature) to a host off loopback only with the operator's written permission: the CLI's --operator-permission REF with probe, recorded in the report as operator_permission, or the library option operatorPermission of the same meaning. Without it no payment is sent there and each paid check is unsupported, with a reason naming the host; the unpaid requests (R0's GET) are unchanged and loopback needs no permission. This holds for every exported probe that sends a payment, the Permit2 (R21), upto (U1, U2) and batch (B1 to B3) ones included; probeUnpaidHead and probeMalformedHeader send no payment. Loopback is localhost, ::1 or an IPv4 address in 127/8; a DNS name that starts with '127.' is not loopback.",
+   "why": "the two scope holes found before the build (in review, 11 Dec): payloadFor in probe.ts (AC01 names R1) and crash.ts; the runtime signer library; R1's wired gate; the example offers. Two finds in the build's read (11 Dec): siwx.ts L86-91 builds an EIP-3009 TransferWithAuthorization, so 'not EIP-3009' was false for it; and signing could throw on an offer with a decimal amount, a non-address payTo or a non-numeric timeout, which the probes graded before. A third find in review (11 Dec): with no network set, binding and several library probes take the first exact offer on any chain, so a mainnet offer would have been signed (with a key that holds nothing); one choke point in the signer refuses every chain but the two test ones. The owner's answer of 11 Dec: never a payment or a signature against a third party without the operator's permission, whatever mode; without the gate, probe --resource and the binding URLs would sign test payments for any host given."
+  },
+  {
+   "task": "XC-157",
+   "field": "scope.allow",
+   "from": [
+    "ts/src/retry.ts",
+    "ts/src/binding.ts",
+    "ts/src/cache.ts",
+    "ts/src/abort.ts",
+    "ts/src/concurrency.ts",
+    "ts/src/delivery.ts",
+    "ts/src/flow.ts",
+    "ts/src/head.ts",
+    "ts/src/mcp-transport.ts",
+    "ts/src/pending.ts",
+    "ts/src/status.ts",
+    "ts/src/report.ts",
+    "ts/src/signer.ts",
+    "ts/test/signer.test.ts",
+    "ts/test/retry.test.ts",
+    "docs/SPEC.md",
+    "docs/FIXES.md",
+    "CHANGELOG.md"
+   ],
+   "to": [
+    "ts/src/retry.ts",
+    "ts/src/binding.ts",
+    "ts/src/cache.ts",
+    "ts/src/abort.ts",
+    "ts/src/concurrency.ts",
+    "ts/src/delivery.ts",
+    "ts/src/flow.ts",
+    "ts/src/head.ts",
+    "ts/src/mcp-transport.ts",
+    "ts/src/pending.ts",
+    "ts/src/status.ts",
+    "ts/src/report.ts",
+    "ts/src/signer.ts",
+    "ts/test/signer.test.ts",
+    "ts/test/retry.test.ts",
+    "docs/SPEC.md",
+    "docs/FIXES.md",
+    "CHANGELOG.md",
+    "ts/src/probe.ts",
+    "ts/src/crash.ts",
+    "ts/package.json",
+    "ts/package-lock.json",
+    "ts/mcp/package-lock.json",
+    "ts/test/double.test.ts",
+    "ts/example/**",
+    "docs/ARCHITECTURE.md",
+    "README.md",
+    "docs/site/index.html",
+    "ts/src/siwx.ts",
+    "ts/src/cli.ts",
+    "ts/src/pace.ts",
+    "ts/src/preempt.ts",
+    "ts/src/schemes.ts",
+    "tests/loopback_cases.json",
+    "tests/test_offline.py",
+    "ts/mcp/README.md",
+    "ts/mcp/package.json",
+    "ts/mcp/src/server.ts",
+    "docs/USING.md"
+   ],
+   "why": "probe.ts and crash.ts build EIP-3009 payloads (AC01 is unreachable without probe.ts); ts/package.json + both lockfiles carry the two pinned dependencies (CI runs npm ci in ts/ and ts/mcp/; ts/mcp/package-lock.json lists the ts package's dependencies under '..'); ts/test/double.test.ts calls freshPayload with an offer without extra; ts/example/** so an example offer missing extra.name/version is fixed, not the test; docs/ARCHITECTURE.md names every ts/src module (interdeps MODULE_GLOBS), and signer.ts is new. README.md (L15 'It never signs, pays or touches mainnet', L489 'never signs or pays') and docs/site/index.html (L53, the same sentence) become false once the probes sign: they are corrected to 'never pays' plus the throwaway key (found in the build, 11 Dec). ts/src/siwx.ts: W1 to W3's purchase is EIP-3009 and is now signed by its wallet's own key. ts/src/cli.ts, ts/src/pace.ts, ts/src/preempt.ts, ts/src/schemes.ts: the off-loopback gate (owner's answer, 11 Dec): the CLI's --operator-permission for probe, isLoopback (which counted any DNS name starting with '127.' as loopback), and the Permit2, upto and batch probes, which send a payment too. tests/loopback_cases.json and tests/test_offline.py: one loopback table for both languages, checked by each. ts/mcp/README.md, ts/mcp/package.json (its description), ts/mcp/src/server.ts (the server's instructions) and docs/USING.md each said the suite never signs; the MCP probe and demo tools run the same probes, so each is reworded with README's sentence."
+  },
+  {
+   "task": "XC-157",
+   "field": "criteria[XC-157-AC02].statement",
+   "from": "Every probe payment's signature recovers, under the offer's EIP-712 domain, to the run's throwaway address; the key appears in no output, log or results file",
+   "to": "Every payment that every exported paid probe sends (enumerated from the library, as XC-156's enumerating test does) carries a signature that recovers, under the offer's EIP-712 domain, to the run's throwaway address (the purchases of W1 to W3 and R11f: to the address of their own throwaway sign-in-with-x wallet); each signature agrees with viem's recoverTypedDataAddress (a devDependency, used only in the test), and the signer reproduces one fixed known-answer vector; the key appears in no output, log or results file",
+   "why": "'every probe payment' made exact: an enumerating test, as XC-156's, plus an independent oracle and a fixed vector. The verifier command is unchanged."
+  },
+  {
+   "task": "XC-157",
+   "field": "criteria[XC-157-AC03].statement",
+   "from": "An offer without extra.name or extra.version: the probes send no payment, and each paid check is graded unsupported with the reason 'no EIP-712 domain in the offer'",
+   "to": "An eip155 offer without extra.name or extra.version: the probes send no payment, and each paid check is graded unsupported with the reason 'no EIP-712 domain in the offer'; Solana offers are not affected",
+   "why": "Solana payloads are out of scope (the description); the rule applies to eip155 offers. The verifier command is unchanged."
+  },
+  {
+   "task": "XC-157",
+   "field": "criteria[XC-157-AC04].statement",
+   "from": "A seller that refuses a valid signed payment before any facilitator call: the check is graded unsupported ('refused before any facilitator call'), the run summary counts it apart from pass and fail, and the overall result is not a pass because of it",
+   "to": "A seller that refuses a valid signed payment before any facilitator call: R1 stays a failure ('not wired', XC-140), and each check after R1 whose payment was refused before any facilitator call is graded unsupported ('refused before any facilitator call'); the run summary counts them apart from pass and fail, and the overall result is not a pass because of it",
+   "why": "R1's existing failure for a server with no facilitator call (XC-140) is kept; the new grade applies after R1. The verifier command is unchanged."
+  },
+  {
+   "task": "XC-157",
+   "field": "criteria (added)",
+   "from": null,
+   "to": {
+    "id": "XC-157-AC06",
+    "mandatory": true,
+    "statement": "ts/package.json's runtime dependencies are exactly @x402/core, @noble/curves and @noble/hashes, the two @noble ones pinned to the exact versions in ts/package-lock.json (no range), and viem is not among them",
+    "verifier": {
+     "type": "command",
+     "cmd": "python3 -c \"import json; p=json.load(open('ts/package.json')); l=json.load(open('ts/package-lock.json'))['packages']; d=p['dependencies']; assert set(d)=={'@x402/core','@noble/curves','@noble/hashes'}, d; assert all(d[k]==l['node_modules/'+k]['version'] for k in ('@noble/curves','@noble/hashes')), d; assert not any(l['node_modules/'+k].get('dev') for k in ('@noble/curves','@noble/hashes')), 'still dev in the lock'\"",
+     "expect_exit": 0,
+     "timeout_s": 30
+    }
+   },
+   "why": "the dependency ruling (11 Dec): exact pins, nothing else, no viem at runtime; held by a check that fails on main (the two packages are not runtime dependencies there)."
+  },
+  {
+   "task": "XC-156",
+   "field": "criteria[XC-156-AC06].verifier.cmd",
+   "from": "cd ts && node ../tools/name_guard.mjs dist/test/nofollow.test.js '^nofollow: probe probe: a route that answers 302' '^nofollow: probe concurrency: a route that answers 302' '^nofollow: probe concurrency: a replica that answers 302' '^nofollow: probe retry: a route that answers 302' '^nofollow: probe binding: a route that answers 302' '^nofollow: probe binding: a pair where one route answers 302' '^nofollow: probe abort: a route that answers 302' '^nofollow: probe discovery: a facilitator whose discovery endpoints answer 302'",
+   "to": "cd ts && node ../tools/name_guard.mjs dist/test/nofollow.test.js '^nofollow: probe probe: a route that answers 302' '^nofollow: probe concurrency: a route that answers 302' '^nofollow: probe concurrency: a replica that answers 302' '^nofollow: probe retry: a route that answers 302' '^nofollow: probe binding: a route that answers 302' '^nofollow: probe binding: a pair where one route answers 302' '^nofollow: probe abort: a route that answers 302' '^nofollow: probe discovery: a facilitator whose discovery endpoints answer 302' '^nofollow: probe every exported probe and check '",
+   "why": "XC-156's S2 (in review, 11 Dec): AC06 names the enumerating test itself; until now AC02's '^nofollow: probe ' prefix ran it."
+  },
+  {
+   "task": "XC-157",
+   "field": "criteria (added)",
+   "to": {
+    "id": "XC-157-AC07",
+    "mandatory": true,
+    "statement": "Against a host off loopback (anything but localhost, ::1 and an IPv4 address in 127/8; a DNS name starting with '127.' is off loopback) every exported probe that sends a payment, enumerated from the library, sends no payment there without the operator's permission (no PAYMENT-SIGNATURE or X-PAYMENT header, no MCP call carrying x402/payment) and grades each paid check unsupported with a reason naming the host; with the permission (the library's operatorPermission, the CLI's --operator-permission) each sends its payments there, and the CLI records the reference as operator_permission",
+    "verifier": {
+     "type": "command",
+     "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/signer.test.js '^signer: off loopback '"
+    }
+   },
+   "why": "The off-loopback gate the owner's answer asks for gets its own criterion rather than bending AC04 (ruling of 11 Dec)."
+  },
+  {
+   "task": "XC-157",
+   "field": "owner_rules[2]",
+   "from": "Live mode is GET-only against third parties: no POST, no signing, no payment, ever. Devnet only for /verify and /settle, against facilitators run by me or with the operator's permission.",
+   "to": "Live mode is GET-only against third parties: no POST, no signing, no payment, ever. A probe's signed test payment goes to a host off loopback only with the operator's written permission (--operator-permission); it is signed by a throwaway key that holds nothing. Devnet only for /verify and /settle, against facilitators run by me or with the operator's permission.",
+   "why": "The owner's answer (11 Dec): rule 2 keeps its two signed sentences, word for word, and gains one for what this task changes. A probe's signed test payment goes to a host off loopback only with the operator's written permission: that is this task's gate (AC07), which every exported paid probe passes through and an enumerating test checks. The key that signs is made in memory for the run and holds nothing. The rule says nothing new about unpaid POST requests, or about which chain a sign-in message names: both wait for the task that gates them in code. This is the owner's rule: the added sentence is the one he was shown, and only the owner key signs it."
+  }
+ ]
+}

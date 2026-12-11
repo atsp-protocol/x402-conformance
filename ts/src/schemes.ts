@@ -22,6 +22,7 @@ import type { AddressInfo, Socket } from "node:net";
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import { BASE_SEPOLIA, DEVNET, DOUBLE_EVM_SIGNER, DOUBLE_FEE_PAYER } from "./double.js";
 import type { Result } from "./probe.js";
+import { type OperatorPermission, whyNotSentTo } from "./signer.js";
 
 export const U1 = "U1 an upto settlement never exceeds the authorised maximum";
 export const U2 = "U2 the paid response reports the amount an upto payment settled";
@@ -178,7 +179,7 @@ async function offer(url: string, scheme: string, network: string | undefined, t
 const unsupported = (ids: string[], detail: Record<string, unknown>): Result[] =>
   ids.map((check) => ({ check, pass: false, status: "unsupported", detail }));
 
-export interface UptoOptions { network?: string; timeoutMs?: number }
+export interface UptoOptions extends OperatorPermission { network?: string; timeoutMs?: number }
 
 /** Runs U1, U2 and U3 against a paid route whose 402 offers upto, served by a server wired to `double`. One paid GET
  * of `url`: point it at a request whose metered usage you want graded (a request that uses more than the maximum
@@ -204,6 +205,9 @@ export async function probeUpto(url: string, double: SchemeDouble, opts: UptoOpt
     declared_flow: flow ?? null, supported: allowed,
     ...(flow === undefined ? { note: `no extra.paymentFlow: ${allowed[0]} by default (P7 warns where V2 6.1 asks for it)` } : {}),
     ...(u3err ? { error: u3err } : {}) } };
+  // XC-157: a host off loopback gets no payment without the operator's written permission; U3 reads the offer only.
+  const offHost = whyNotSentTo(url, opts.operatorPermission);
+  if (offHost) return [...unsupported([U1, U2], { network, reason: offHost }), u3];
   const header = encodePaymentSignatureHeader({ x402Version: 2, resource: o.required.resource, accepted,
     payload: uptoPayload(accepted) } as any);
   const before = double.settles.length;
@@ -240,7 +244,7 @@ export async function probeUpto(url: string, double: SchemeDouble, opts: UptoOpt
 /** One item of a redemption run, as the server reports it. */
 export interface RedeemItem { channelId: string; ok: boolean; maxClaimableAmount?: string; error?: string }
 
-export interface BatchOptions {
+export interface BatchOptions extends OperatorPermission {
   network?: string;
   timeoutMs?: number;
   /** Runs the server's redemption (claim) once and returns its report, one item per channel it tried. */
@@ -269,6 +273,9 @@ export async function probeBatch(url: string, double: SchemeDouble, opts: BatchO
     return unsupported([B1, B2, B3], { unpaid_status: o.status, error: "the route did not answer 402 with a "
       + `batch-settlement offer on ${opts.network ?? `${DEVNET} or ${BASE_SEPOLIA}`}; nothing was paid` });
   }
+  // XC-157: a host off loopback gets no payment without the operator's written permission.
+  const offHost = whyNotSentTo(url, opts.operatorPermission);
+  if (offHost) return unsupported([B1, B2, B3], { network: o.accepted.network, reason: offHost });
   const accepted = o.accepted;
   const network = String(accepted.network);
   const amount = BigInt(accepted.amount);

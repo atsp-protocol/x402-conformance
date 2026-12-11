@@ -1,6 +1,7 @@
 // XC-158: the facilitator double reports a settlement transaction with the shape of a real one, so a seller that checks
 // the facilitator's settle answer for consistency accepts it. On eip155 that is 0x and 64 hex digits (bytes32); on
-// Solana it is the base58 of 64 bytes, a signature's length. Everything runs on loopback; nothing is signed or paid.
+// Solana it is the base58 of 64 bytes, a signature's length. Everything runs on loopback and nothing is paid; the EVM
+// payloads are signed by the run's throwaway key.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import http from "node:http";
@@ -15,7 +16,8 @@ import { freshPayload } from "../src/retry.js";
 
 const BYTES32 = /^0x[0-9a-f]{64}$/;
 const EVM_OFFER = { scheme: "exact", network: BASE_SEPOLIA, payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
-  amount: "10000", asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", maxTimeoutSeconds: 60 };
+  amount: "10000", asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", maxTimeoutSeconds: 60,
+  extra: { name: "USDC", version: "2" } };   // the EIP-712 domain the probes sign over (XC-157)
 const SVM_OFFER = { scheme: "exact", network: DEVNET, payTo: "11111111111111111111111111111112", amount: "10000",
   asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", maxTimeoutSeconds: 60 };
 

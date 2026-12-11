@@ -3,7 +3,8 @@
 x402 conformance and safety checks as tools, for MCP clients (Claude, Cursor, VS Code, Windsurf and others), the Vercel
 AI SDK and LangChain. It's a thin entry point into the open
 [x402-conformance](https://github.com/atsp-protocol/x402-conformance) suite: the same checks and check IDs as
-the CLI, the GitHub Action and the test matchers, and the full `x402-conformance.report/1` report. It never pays, signs or touches mainnet.
+the CLI, the GitHub Action and the test matchers, and the full `x402-conformance.report/1` report. It never pays or
+touches mainnet; its probes sign test payments with a throwaway key that holds nothing.
 
 <!-- mcp-name: io.github.atsp-protocol/x402-conformance -->
 

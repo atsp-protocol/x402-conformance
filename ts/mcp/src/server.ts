@@ -12,7 +12,8 @@ export function createServer(tools: ToolDef<any>[] = ALL_TOOLS): McpServer {
       "with one unpaid GET. To test a resource server you run: x402_start_facilitator_double, start your server with " +
       "that facilitator URL, x402_probe_resource_server, then x402_stop_facilitator_double. x402_demo shows a full run " +
       "with no setup. x402_explain_check explains a failure; x402_share_case prepares an anonymised corpus case the " +
-      "user can choose to submit. Nothing pays, signs or touches mainnet.",
+      "user can choose to submit. Nothing pays or touches mainnet; the probe signs its test payments with a " +
+      "throwaway key that holds nothing.",
   });
   for (const t of tools) {
     server.registerTool(t.name, {

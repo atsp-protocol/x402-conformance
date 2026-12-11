@@ -13,12 +13,13 @@ import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, whyNotPaid } from "./signer.js";
 export const R19 = "R19 an upfront or escrow route never executes before a check has passed, and a payment for a flow "
   + "the route did not offer is refused without a settle";
 
 export const FLOWS = ["upfront", "escrow"] as const;
 
-export interface FlowOptions {
+export interface FlowOptions extends OperatorPermission {
   network?: string;
   timeoutMs?: number;
   /** How many times the resource has executed so far, read from the server under test. Optional. */
@@ -42,6 +43,9 @@ export async function probeFlows(url: string, double: Double, opts: FlowOptions 
       error: "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded",
       ...(isRedirect(first?.status) ? redirectDetail(first!.status, first!.headers.get("location")) : {}) })];
   }
+  // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is sent.
+  const notPaid = whyNotPaid(accepted, url, opts.operatorPermission);
+  if (notPaid) return [res(false, "unsupported", { network: accepted.network, reason: notPaid })];
   const declared = accepted.extra?.paymentFlow;
   if (!FLOWS.includes(declared)) {
     return [res(false, "unsupported", { network: accepted.network, declared_flow: declared ?? null,
@@ -55,6 +59,7 @@ export async function probeFlows(url: string, double: Double, opts: FlowOptions 
       payload: freshPayload(offer) } as any);
     const before = { calls: double.calls.filter((c) => c.path === "/settle").length, ok: double.successes.length,
       executed: await count() };
+    const callsBefore = double.calls.length;
     let status = 0;
     let body = "";
     let reason: string | null = null;
@@ -82,7 +87,8 @@ export async function probeFlows(url: string, double: Double, opts: FlowOptions 
     return { flow, status, served: served(status), reason, payment_response: paymentResponse,
       settle_calls: double.calls.filter((c) => c.path === "/settle").length - before.calls,
       charged: double.successes.length - before.ok,
-      executed: before.executed === null || after === null ? null : after - before.executed };
+      executed: before.executed === null || after === null ? null : after - before.executed,
+      facilitator_calls: facilitatorCallsSince(double.calls, callsBefore) };
   };
   const other = declared === "upfront" ? "escrow" : "upfront";
   const cases = {
@@ -92,6 +98,11 @@ export async function probeFlows(url: string, double: Double, opts: FlowOptions 
     unknown_flow: await pay("bogus", "reference"),
   };
   double.mode = "reference";
+  // XC-157: check_passes is R19's control (the payment a correct seller settles); refused before any facilitator call,
+  // no flow was ever checked, so R19 is not graded.
+  if (refusedBeforeFacilitator(cases.check_passes.served, cases.check_passes.facilitator_calls)) {
+    return [res(false, "unsupported", { network: accepted.network, declared_flow: declared, cases, reason: REFUSED })];
+  }
   const problems: string[] = [];
   const f = cases.check_fails;
   if (f.served) problems.push("the content was served although the check (the settle) failed");

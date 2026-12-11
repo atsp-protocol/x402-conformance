@@ -12,8 +12,9 @@
 [![Tested with x402-conformance](https://img.shields.io/badge/tested%20with-x402--conformance-2ea44f)](https://github.com/atsp-protocol/x402-conformance)
 
 An open set of conformance and safety checks for [x402](https://github.com/x402-foundation/x402) facilitators and
-resource servers. It checks the properties a seller's money depends on. It never signs, pays or touches mainnet. It
-complements x402 and its facilitators and doesn't replace them.
+resource servers. It checks the properties a seller's money depends on. It never pays or touches mainnet; its probes
+sign test payments with a throwaway key that holds nothing. It complements x402 and its facilitators and doesn't
+replace them.
 
 **Experimental.** Passing a check is evidence about one property. It doesn't certify conformance to x402.
 — Ryan Gillespie, Optitransfer
@@ -23,7 +24,7 @@ Release map: [RELEASES.md](RELEASES.md). What the suite covers, check by check: 
 How the project is run: [GOVERNANCE.md](GOVERNANCE.md).
 
 <!-- docs-aligned:counts -->
-The catalogue has 85 checks in 11 families: 41 normative, 29 security profile and 15 resilience ([docs/COVERAGE.md](docs/COVERAGE.md)). The contract, `proofline.json`, has 142 tasks and 878 acceptance criteria; 49 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](docs/VV.md)). 1 more are proposed in unsigned addenda (XC-127).
+The catalogue has 85 checks in 11 families: 41 normative, 29 security profile and 15 resilience ([docs/COVERAGE.md](docs/COVERAGE.md)). The contract, `proofline.json`, has 142 tasks and 880 acceptance criteria; 49 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](docs/VV.md)). 1 more are proposed in unsigned addenda (XC-127).
 <!-- /docs-aligned:counts -->
 
 ## 60-second quickstart
@@ -486,7 +487,7 @@ post the results, and send a tests-only pull request with the Action and badge. 
 
 ## Safety
 
-The suite holds no keys of yours and never signs or pays. `live` and `resource` are GET-only, and that's tested. The
+The suite holds no keys of yours and never pays. Its probes sign each test payment with a throwaway key made in memory for the run, which holds nothing and is never written, and send them to a host off loopback only with the operator's written permission (`--operator-permission`); without it the paid checks there are unsupported and nothing paid is sent. `live` and `resource` are GET-only, and that's tested. The
 probe's facilitator double listens on loopback only and never touches a chain. A facilitator credential, if you give
 one, comes from the environment, goes only to the host you name and is never printed. The devnet runner refuses
 mainnet and any third-party facilitator without written permission.

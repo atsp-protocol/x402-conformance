@@ -11,7 +11,9 @@
 import { wrapFetchWithPayment } from "@x402/fetch";
 import { x402Client } from "@x402/core/client";
 import { BASE_SEPOLIA, DEVNET } from "../src/double.js";
+import { randomBytes } from "node:crypto";
 import { freshPayload } from "../src/retry.js";
+import { unsignable } from "../src/signer.js";
 import type { OfferPolicy } from "../src/client-offers.js";
 
 export type OfferFault = "" | "first_offer" | "ignore_max";
@@ -23,10 +25,21 @@ export const USDC: Record<string, string> = {
   [BASE_SEPOLIA]: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
 };
 
+// This is the client UNDER TEST, not a probe: C2 grades which offer it chose, not its signature. On a chain the probes'
+// signer may sign for, it signs as the probes do; for any other offer (C2's "outside" set holds mainnet chains on
+// purpose) it builds the same payload shape unsigned (a random signature), so a faulty client can still be shown to pick
+// it. The probes themselves never sign for a mainnet chain (XC-157).
+const unsignedShape = (requirements: any) => {
+  const now = Math.floor(Date.now() / 1000);
+  return { signature: "0x" + randomBytes(65).toString("hex"), authorization: { from: "0x" + "ab".repeat(20),
+    to: requirements.payTo, value: requirements.amount, validAfter: String(now - 60),
+    validBefore: String(now + Number(requirements.maxTimeoutSeconds ?? 60)), nonce: "0x" + randomBytes(32).toString("hex") } };
+};
 const signer = {
   scheme: "exact",
   createPaymentPayload: async (x402Version: number, requirements: any) =>
-    ({ x402Version, payload: freshPayload(requirements) }),
+    ({ x402Version, payload: String(requirements?.network ?? "").startsWith("eip155:") && unsignable(requirements)
+      ? unsignedShape(requirements) : freshPayload(requirements) }),
 } as any;
 
 export function offerClient(policy: OfferPolicy, fault: OfferFault = "") {

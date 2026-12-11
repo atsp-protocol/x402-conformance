@@ -15,6 +15,7 @@ import { randomBytes } from "node:crypto";
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import { BASE_SEPOLIA, doubleTransaction, type Double } from "./double.js";
 import type { Result } from "./probe.js";
+import { type OperatorPermission, whyNotSentTo } from "./signer.js";
 
 export const R21 = "R21 a Permit2 payment a third party settled first is not granted, and a spent Permit2 payment is "
   + "not granted twice";
@@ -22,7 +23,7 @@ export const R21 = "R21 a Permit2 payment a third party settled first is not gra
 /** The canonical x402ExactPermit2Proxy, the spender in every exact Permit2 authorization. */
 export const PERMIT2_PROXY = "0x402085c248EeA27D92E8b30b2C58ed07f9E20001";
 
-export interface PreemptOptions { timeoutMs?: number }
+export interface PreemptOptions extends OperatorPermission { timeoutMs?: number }
 
 /** A Permit2 payload in the exact EVM shape (permitWitnessTransferFrom). The signature is random: the double never
  * checks it, and nothing here can move funds. */
@@ -65,6 +66,9 @@ export async function probePreempt(url: string, double: Double, opts: PreemptOpt
       error: `the route did not answer 402 with an exact offer on ${BASE_SEPOLIA} whose extra.assetTransferMethod is `
         + "permit2; preemption applies to caller-unbound settlement only, and nothing was paid" } }];
   }
+  // XC-157: a host off loopback gets no payment without the operator's written permission.
+  const offHost = whyNotSentTo(url, opts.operatorPermission);
+  if (offHost) return [{ check: R21, pass: false, status: "unsupported", detail: { network: accepted.network, reason: offHost } }];
   const header = (payload: Record<string, unknown>) => encodePaymentSignatureHeader({ x402Version: 2,
     resource: required.resource, accepted, payload } as any);
   const cases: Record<string, unknown> = {};

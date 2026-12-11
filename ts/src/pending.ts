@@ -12,10 +12,11 @@ import { freshPayload } from "./retry.js";
 import { paymentRef } from "./crash.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, whyNotPaid } from "./signer.js";
 export const R18 = "R18 a pending, late or unanswered settlement ends served once after the payment is final, or refused "
   + "with the payment surfaced, never served before it is final";
 
-export interface PendingOptions {
+export interface PendingOptions extends OperatorPermission {
   network?: string;
   timeoutMs?: number;
   /** How many times the client retries while the facilitator keeps answering pending (default 3). */
@@ -61,6 +62,9 @@ export async function probePending(url: string, double: Double, opts: PendingOpt
       error: "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded",
       ...(isRedirect(first?.status) ? redirectDetail(first!.status, first!.headers.get("location")) : {}) })];
   }
+  // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is sent.
+  const notPaid = whyNotPaid(accepted, url, opts.operatorPermission);
+  if (notPaid) return [res(false, "unsupported", { network: accepted.network, reason: notPaid })];
   const payment = () => {
     const payload = freshPayload(accepted);
     const sig = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted, payload } as any);
@@ -75,7 +79,14 @@ export async function probePending(url: string, double: Double, opts: PendingOpt
     const p = payment();
     double.mode = "settle_pending";
     const before = { ok: double.successes.length, calls: settleCalls() };
+    const callsBefore = double.calls.length;
     const pending = await send(url, p.sig, p.refs, t);
+    // XC-157: scenario 1's first request is R18's control; refused before any facilitator call, no pending, late or
+    // unanswered settlement was ever reached, so R18 is not graded.
+    if (refusedBeforeFacilitator(pending.served, facilitatorCallsSince(double.calls, callsBefore))) {
+      double.mode = "reference";
+      return [res(false, "unsupported", { network: accepted.network, control: pending, reason: REFUSED })];
+    }
     double.mode = "reference";
     const retry = await send(url, p.sig, p.refs, t);
     const again = await send(url, p.sig, p.refs, t);

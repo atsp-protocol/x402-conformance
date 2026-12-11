@@ -67,6 +67,8 @@
     "prepack": "tsc -p ."
   },
   "dependencies": {
+    "@noble/curves": "1.9.7",
+    "@noble/hashes": "1.8.0",
     "@x402/core": "2.28.0"
   },
   "devDependencies": {

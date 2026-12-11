@@ -286,6 +286,9 @@ server never called the double's `/verify` or `/settle`.
 **How to fix it.** Your server must use `X402_FACILITATOR_URL` as its facilitator so the probe's double answers. If it
 serves without calling the double, it is talking to another facilitator, and the probe stops there instead of
 reporting results that would mean nothing.
+The probe's payments are real EIP-3009 authorizations signed over your offer's EIP-712 domain, so a server that checks the
+signature itself is fine. If your exact EVM offer has no `extra.name` or `extra.version`, nothing can be signed: the paid
+checks are "unsupported" with "no EIP-712 domain in the offer"; add your token's EIP-712 name and version to `extra`.
 
 ## RX
 **What failed.** The probe couldn't run to completion: the facilitator double's port was taken, something else was
