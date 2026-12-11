@@ -1,5 +1,12 @@
 # Changelog
 ## Unreleased
+- Payment-identifier checks are not graded on a route that does not declare the extension (task XC-136). R12, R13, R20a
+  and R20c grade how a server deduplicates one payment identifier; on a route whose 402 does not declare
+  `payment-identifier` they were graded as failures, while R19 and R21 return `unsupported` when a route does not offer
+  what they test. Now they return `unsupported` with the reason "the route's 402 does not declare the
+  payment-identifier extension, so this check was not graded", and their requests are not sent, so nothing is paid for
+  them. On a route that declares it they are graded as before. R20b, the same signed payment resent, is graded either
+  way. The stock `@x402/express` example declares no extension, so its R12, R13, R20a and R20c are now `unsupported`.
 - P6's documentation names one client's limit (task XC-155). `docs/SPEC.md`'s P6 row and `docs/FIXES.md`'s P6 section now
   say that aiohttp 3.14.5 rejects by default a header whose name and value together exceed 8190 bytes (its
   `max_field_size`; the pure-Python parser counts the whole line), so a `PAYMENT-REQUIRED` value above 8172 to 8174 bytes.

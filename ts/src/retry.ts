@@ -25,6 +25,8 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 
 export const PAYMENT_IDENTIFIER = "payment-identifier";
+/** XC-136: the reason R12, R13, R20a and R20c give when the route's 402 does not declare payment-identifier. */
+export const NOT_DECLARED = "the route's 402 does not declare the payment-identifier extension, so this check was not graded";
 
 export interface RetryOptions {
   /** Pay on this network when the route offers several. */
@@ -111,16 +113,25 @@ export async function probeRetry(url: string, double: Double, opts: RetryOptions
     return { before, first, firstTx: double.successes.slice(before.successes)[0] ?? null };
   };
 
-  // R20a: same key, fresh payment. R20c grades the same exchange for safety only.
+  // R20a: same key, fresh payment. R20c grades the same exchange for safety only. Both grade how the server
+  // deduplicates one payment-identifier id, so on a route that does not declare the extension neither is graded and
+  // that exchange is not sent (XC-136); R20b, the same signed payment resent, is graded either way.
+  const R20A = "R20a a retry with a fresh payment and the same idempotency key is not charged again and gets the "
+    + "earlier result";
+  const R20C = "R20c a retry re-signed under the same payment-identifier id is refused with 409 (or a 4xx naming the id) "
+    + "or gets the original result, and is never settled";
   let r20c: Result;
-  {
+  if (!required.extensions?.[PAYMENT_IDENTIFIER]) {
+    const why = { network: accepted.network, reason: NOT_DECLARED };
+    out.push({ check: R20A, pass: false, status: "unsupported", detail: why });
+    r20c = { check: R20C, pass: false, status: "unsupported", detail: why };
+  } else {
     const id = newPaymentId();
     const { before, first, firstTx } = await firstAttempt(id, header(id));
     const retry = await send(url, { "PAYMENT-SIGNATURE": header(id), "Idempotency-Key": id }, 15_000);
     const charges = double.successes.length - before.successes;
     const earlier = served(retry.status) || (!!firstTx && (retry.ref === firstTx || retry.body.includes(firstTx)));
-    out.push(res("R20a a retry with a fresh payment and the same idempotency key is not charged again and gets the "
-      + "earlier result", first.timedOut && charges === 1 && earlier,
+    out.push(res(R20A, first.timedOut && charges === 1 && earlier,
       { first: { timed_out: first.timedOut, status: first.status }, retry: { status: retry.status, settlement_ref: retry.ref },
         successful_settles: charges, first_transaction: firstTx,
         ...(first.timedOut ? {} : { error: "the first attempt answered before the client gave up; nothing was retried" }),
@@ -128,8 +139,7 @@ export async function probeRetry(url: string, double: Double, opts: RetryOptions
         ...(charges === 1 && !earlier ? { error: "not charged twice, but the retry lost the earlier result" } : {}) }));
     const namesId = retry.body.includes(id) || retry.required.includes(id);
     const refused = retry.status === 409 || (retry.status >= 400 && retry.status < 500 && namesId);
-    r20c = res("R20c a retry re-signed under the same payment-identifier id is refused with 409 (or a 4xx naming the id) "
-      + "or gets the original result, and is never settled", first.timedOut && charges === 1 && (earlier || refused),
+    r20c = res(R20C, first.timedOut && charges === 1 && (earlier || refused),
       { first: { timed_out: first.timedOut, status: first.status },
         retry: { status: retry.status, settlement_ref: retry.ref, names_id: namesId }, payment_identifier: id,
         successful_settles: charges, outcome: earlier ? "original result" : refused ? "refused" : "neither",
