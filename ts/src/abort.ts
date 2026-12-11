@@ -10,7 +10,7 @@ import http from "node:http";
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
-import { freshPayload, newPaymentId, PAYMENT_IDENTIFIER } from "./retry.js";
+import { freshPayload, newPaymentId, withPaymentId } from "./retry.js";
 
 export interface AbortOptions {
   /** Pay on this network when the route offers several. */
@@ -86,9 +86,7 @@ export async function probeAbort(url: string, double: Double, opts: AbortOptions
   }
   // The same signed payment is resent, so the payment-identifier id, when the route declares it, rides along.
   const id = newPaymentId();
-  const extensions = required.extensions?.[PAYMENT_IDENTIFIER]
-    ? { ...required.extensions, [PAYMENT_IDENTIFIER]: { ...required.extensions[PAYMENT_IDENTIFIER], info: { required: false, id } } }
-    : required.extensions;
+  const extensions = withPaymentId(required, id);
   const sig = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
     payload: freshPayload(accepted), ...(extensions ? { extensions } : {}) } as any);
 
