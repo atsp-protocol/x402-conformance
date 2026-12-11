@@ -59,6 +59,25 @@ npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start 
 npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --retry  # + R20
 ```
 
+A route that is paid on POST only, such as a JSON-RPC endpoint, answers a GET as an unpriced or unknown route, so P1
+fails on it. Give the method and a JSON body, and the one request is that POST:
+
+```
+x402conf resource https://your.api/rpc --method POST --body request.json                    # Python
+npx -y x402-conformance-svm resource --url https://your.api/rpc --method POST --body request.json   # Node
+```
+
+Each P result's detail then names the method, as does the pacing record; the body is sent but never written to the
+output. Against a third party the live modes are GET only: a method other than GET goes to a host off loopback only
+with `--operator-permission REF`, a reference to the operator's written permission, which the output records (the
+same rule as R16a's HEAD). A body with GET or HEAD is a usage error, and so is `--method` with `--malformed-header` (R24 sends GET). In
+the library, every server probe takes `method` and `body` in its options (`probe`, `runConformance`, `probeParallel`,
+`probeReplicas`, `probeCacheLeak`, `probePending`, `probeRetry`, `probeAbort`, `probeMalformedHeader`,
+`checkPaymentRequired`): every request it sends to the paid route carries them, its payment header beside them. Off
+loopback the library refuses a method other than GET before anything is sent unless `operatorPermission` is given
+(`operator_permission` in Python's `fetch_402` and `run_resource`). GET is
+the default, and a GET run's results are unchanged. HEAD probes (R16, R16a) keep HEAD.
+
 `x402conf resource --share` does the same in Python: one anonymised case file per URL, and the link for each failing
 one. Both CLIs produce identical cases from the same report; CI checks both against
 [one fixture](../corpus/fixtures).

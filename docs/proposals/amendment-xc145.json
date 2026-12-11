@@ -1,0 +1,84 @@
+{
+ "about": "PROPOSED, UNSIGNED. Amendment to the signed task XC-145 (11 December 2026), as agreed in review before the build. (1) The description says the method 'is recorded in each result's detail'; P1's detail on a 402 is pinned as exactly {http: 402} by XC-128 (tests/test_offline.py and ts/test/resource.test.ts), and AC04 requires the existing tests to pass unchanged, so for a GET run that cannot hold. As amended, a detail names the method only when it is not GET, and a GET run is byte-identical to today. The description also says where the body goes (never recorded) and that x402conf resource's --malformed-header (R24 in Python, external.py, outside the scope) sends GET and so does not go with --method. Off loopback, a method other than GET needs --operator-permission, as R16a's HEAD does; that is change (3) to owner rule 2. (2) AC02 says the GET default 'fails P1 ... as today'; since XC-129 that holds only for a non-402 answer that is a 2xx or 5xx with no x402 data, so AC02 names the fixture's answer (200 with an info body). Its verifier is unchanged. (3) Owner rule 2, as signed with XC-157, says nothing about unpaid POST requests (that amendment left them to the task that gates them in code). The owner's answer of 11 December: GET stays the default; an unpaid POST to a host off loopback needs the operator's written permission (--operator-permission); never a payment or a signature against a third party. So this amendment adds one sentence to rule 2, keeping its signed sentences word for word; live mode stays GET-only. It is the owner's rule and only he signs it. README's Safety section, SECURITY.md, docs/ARCHITECTURE.md and docs/THREAT-MODEL.md say the same. Nothing here is binding and CI does not read this file; it becomes part of the contract only when it is signed into proofline.json.",
+ "schema": "proofline/1",
+ "status": "proposed",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks[XC-145]",
+ "applies_after": [
+  "XC-145"
+ ],
+ "tasks": [],
+ "changes": [
+  {
+   "task": "XC-145",
+   "field": "description",
+   "from": "Every server probe (ts/src/probe.ts and the probe modules it shares a request path with) and x402conf resource (src/x402conf/harness.py fetch_402, ts/src/resource.ts) send GET. A seller whose paid routes accept only POST, such as a JSON-RPC endpoint, answers a GET as an unpriced or unknown route, so no check reaches its payment path and P1 fails on a correct seller. A request option, method and body (a JSON file or string), is added to the resource mode of both CLIs (--method POST --body FILE) and to the probe options of the library; every request a probe sends for the paid route then carries that method and body, with its payment header where the probe sends one. The method is recorded in each result's detail and in the pacing record. GET stays the default, and a GET run is graded exactly as today. HEAD probes (R16, R16a) keep HEAD.",
+   "to": "Every server probe (ts/src/probe.ts and the probe modules it shares a request path with) and x402conf resource (src/x402conf/harness.py fetch_402, ts/src/resource.ts) send GET. A seller whose paid routes accept only POST, such as a JSON-RPC endpoint, answers a GET as an unpriced or unknown route, so no check reaches its payment path and P1 fails on a correct seller. A request option, method and body (a JSON file or string), is added to the resource mode of both CLIs (--method POST --body FILE) and to the probe options of the library; every request a probe sends for the paid route then carries that method and body, with its payment header where the probe sends one. The method is recorded in each result's detail when it is not GET, and in the pacing record; a GET run's details are unchanged (P1's detail on a 402 stays exactly {http: 402}, XC-128, and AC04 holds). The body is sent but never recorded in a detail, the pacing record, the output or a corpus case. A body with GET or HEAD is refused before any request; in x402conf resource, --method with --malformed-header is a usage error, because its R24 sends GET (the library's R24 probe takes the method). GET stays the default, and a GET run is graded exactly as today. HEAD probes (R16, R16a) keep HEAD. Both CLIs follow owner rule 2 as restated with XC-157 (GET by default): a method other than GET goes to a host off loopback only with --operator-permission REF, the operator's written permission, recorded in the output (as R16a's HEAD); without it the run is a usage error and nothing is sent. The library refuses it the same way, before any request, unless its operatorPermission (operator_permission in Python's fetch_402 and run_resource) is given; on loopback no permission is needed.",
+   "why": "P1's 402 detail is pinned by XC-128 and AC04 requires unchanged tests, so the method can only be named when it is not GET; the body's handling and the R24 limit in Python were unstated. It follows owner rule 2 as this amendment rewords it: resource mode sends GET by default, and a POST off loopback needs the operator's written permission."
+  },
+  {
+   "task": "XC-145",
+   "field": "criteria[XC-145-AC02].statement",
+   "from": "The same server run with the default (GET) fails P1 with the route's non-402 answer, as today",
+   "to": "The same server run with the default (GET), whose GET answers 200 with an info body as a JSON-RPC endpoint does, fails P1 with that non-402 answer, as today (under XC-129 a 2xx or 5xx with no x402 data still fails P1; a 3xx or a 4xx other than 402 is not applicable, and a separate test, not a criterion, shows a GET answered 405 stays not applicable)",
+   "why": "Since XC-129, 'fails P1 as today' holds only for a 2xx or 5xx answer with no x402 data; the statement now names the answer the fixture gives."
+  },
+  {
+   "task": "XC-145",
+   "field": "scope.allow",
+   "from": [
+    "ts/src/probe.ts",
+    "ts/src/resource.ts",
+    "ts/src/concurrency.ts",
+    "ts/src/cache.ts",
+    "ts/src/pending.ts",
+    "ts/src/retry.ts",
+    "ts/src/abort.ts",
+    "ts/src/header.ts",
+    "ts/src/cli.ts",
+    "ts/src/testing.ts",
+    "ts/test/post-route.test.ts",
+    "ts/example/**",
+    "src/x402conf/harness.py",
+    "src/x402conf/cli.py",
+    "tests/test_offline.py",
+    "docs/USING.md",
+    "docs/SPEC.md",
+    "README.md",
+    "CHANGELOG.md"
+   ],
+   "to": [
+    "ts/src/probe.ts",
+    "ts/src/resource.ts",
+    "ts/src/concurrency.ts",
+    "ts/src/cache.ts",
+    "ts/src/pending.ts",
+    "ts/src/retry.ts",
+    "ts/src/abort.ts",
+    "ts/src/header.ts",
+    "ts/src/cli.ts",
+    "ts/src/testing.ts",
+    "ts/test/post-route.test.ts",
+    "ts/example/**",
+    "src/x402conf/harness.py",
+    "src/x402conf/cli.py",
+    "tests/test_offline.py",
+    "docs/USING.md",
+    "docs/SPEC.md",
+    "README.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "docs/ARCHITECTURE.md",
+    "docs/THREAT-MODEL.md"
+   ],
+   "why": "With owner rule 2 reworded (the owner_rules[2] change below), SECURITY.md, docs/ARCHITECTURE.md and docs/THREAT-MODEL.md, which each say live and resource modes are GET-only, would no longer be true of resource mode; they now say live mode is GET-only and resource mode sends GET by default, a POST off loopback only with the operator's written permission, never a payment or a signature."
+  },
+  {
+   "task": "XC-145",
+   "field": "owner_rules[2]",
+   "from": "Live mode is GET-only against third parties: no POST, no signing, no payment, ever. A probe's signed test payment goes to a host off loopback only with the operator's written permission (--operator-permission); it is signed by a throwaway key that holds nothing. Devnet only for /verify and /settle, against facilitators run by me or with the operator's permission.",
+   "to": "Live mode is GET-only against third parties: no POST, no signing, no payment, ever. Resource mode and the server probes send GET by default; an unpaid request with another method (--method POST) goes to a host off loopback only with the operator's written permission (--operator-permission), and never carries a payment or a signature. A probe's signed test payment goes to a host off loopback only with the operator's written permission (--operator-permission); it is signed by a throwaway key that holds nothing. Devnet only for /verify and /settle, against facilitators run by me or with the operator's permission.",
+   "why": "The owner's answer (11 Dec): GET stays the default; an unpaid POST to a non-local host needs the operator's written permission (--operator-permission, as R24 and R16a); never a payment or signature against a third party. Rule 2 keeps its three signed sentences word for word and gains one, after the first, for what this task changes; live mode stays GET-only. The gate is the refusal before any request in both resource CLIs and in the library: every server probe and fetch402 (refuseRoute, ts/src/probe.ts) and Python's fetch_402, which run_resource calls (tests/test_offline.py ResourcePost.test_a_post_off_loopback_needs_operator_permission and test_the_library_sends_a_post_off_loopback_only_with_operator_permission; ts/test/post-route.test.ts 'the CLI sends a POST off loopback only with --operator-permission' and 'the library sends a POST off loopback only with operatorPermission, in every probe'). The rule names the server probes beside resource mode because the library's probes take the method too. This is the owner's rule: only he signs it."
+  }
+ ]
+}

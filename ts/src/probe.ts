@@ -19,6 +19,7 @@ import { userAgent, type Via } from "./report.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 import { type OperatorPermission, signedExactPayload, whyNotPaid } from "./signer.js";
+import { isLoopback } from "./pace.js";
 /** "unsupported": the target cannot be graded by this check (e.g. no network the suite pays on). "not_applicable": the
  * property does not apply to this implementation by design (e.g. C2 and C3 on a client that never signs payments). */
 export type Status = "pass" | "fail" | "unsupported" | "not_applicable";
@@ -30,11 +31,66 @@ export interface ProbeOptions extends OperatorPermission {
   deadlineMs?: number;
   /** Which entry point runs the probe; it goes into the User-Agent only. */
   via?: Via;
+  /** The paid route's method (default GET), for a route that is paid on POST only (XC-145). */
+  method?: string;
+  /** The JSON body each request to the paid route carries; needs a method other than GET or HEAD (XC-145). */
+  body?: string;
+}
+
+/** The paid route's request, for a route that is paid on POST only (XC-145): its method, and a JSON body that every
+ * request to the route carries, the payment header beside it where the probe sends one. GET, with no body, is the
+ * default. HEAD probes (R16, R16a) keep HEAD and are not given this. */
+export interface RouteRequest { method?: string; body?: string }
+
+/** The fetch init for one request to the paid route: the method, the body and its content type. A body with GET or
+ * HEAD is refused (fetch would throw), before anything is sent. */
+export function routeInit(rr: RouteRequest | undefined, headers: Record<string, string> = {}):
+    { method: string; headers: Record<string, string>; body?: string } {
+  const method = (rr?.method ?? "GET").toUpperCase();
+  if (rr?.body !== undefined && (method === "GET" || method === "HEAD")) {
+    throw new RangeError(`a request body needs a method other than GET or HEAD (got ${method})`);
+  }
+  return rr?.body === undefined ? { method, headers }
+    : { method, headers: { "content-type": "application/json", ...headers }, body: rr.body };
+}
+
+/** Refuses, before anything is sent, a route request the owner rule does not allow (XC-145): a body with GET or HEAD,
+ * or a method other than GET to a host off loopback (anything but localhost, 127/8 and ::1) without the operator's
+ * written permission. Every probe and fetch402 call it first, so a library caller meets the same gate as the CLIs.
+ * Names the host only, never the path or query. */
+export function refuseRoute(urls: string | readonly (string | undefined)[],
+    rr: (RouteRequest & OperatorPermission) | undefined): void {
+  routeInit(rr);
+  const method = (rr?.method ?? "GET").toUpperCase();
+  if (method === "GET" || (rr?.operatorPermission ?? "").trim()) return;
+  for (const u of (typeof urls === "string" ? [urls] : urls)) {
+    if (u === undefined) continue;
+    let host: string, off: boolean;
+    try { host = new URL(u).host; off = !isLoopback(u); } catch { host = "an unparsable URL"; off = true; }
+    if (off) {
+      throw new RangeError(`a ${method} request goes to a host off loopback only with the operator's written ` +
+        `permission (--operator-permission); ${host} is off loopback, so nothing was sent`);
+    }
+  }
+}
+
+/** The method each result names in its detail: only when it is not GET, so a GET run's details stay as before
+ * (XC-145). The body is never recorded. */
+export const methodDetail = (rr: RouteRequest | undefined): { method?: string } => {
+  const m = (rr?.method ?? "GET").toUpperCase();
+  return m === "GET" ? {} : { method: m };
+};
+
+/** Adds methodDetail to each result's detail (an object), leaving a GET run's results unchanged. */
+export function tagMethod(rs: Result[], rr: RouteRequest | undefined): Result[] {
+  const md = methodDetail(rr);
+  if (!md.method) return rs;
+  return rs.map((r) => ({ ...r, detail: { ...(r.detail && typeof r.detail === "object" ? r.detail : {}), ...md } }));
 }
 
 let UA = userAgent("library");
-async function get(url: string, headers: Record<string, string>, timeoutMs: number) {
-  const r = await fetchNoFollow(url, { headers: { "user-agent": UA, ...headers }, signal: AbortSignal.timeout(timeoutMs) });
+async function get(url: string, headers: Record<string, string>, timeoutMs: number, rr?: RouteRequest) {
+  const r = await fetchNoFollow(url, { ...routeInit(rr, { "user-agent": UA, ...headers }), signal: AbortSignal.timeout(timeoutMs) });
   const h: Record<string, string> = {};
   r.headers.forEach((v, k) => { h[k] = v; });
   return { status: r.status, body: (await r.text()).slice(0, 500), headers: h };
@@ -71,7 +127,9 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
   UA = userAgent(opts.via ?? "library");
   const want: readonly string[] = !opts.network || opts.network === "auto" ? NETWORKS : [opts.network];
   const out: Result[] = [];
-  const unpaid = await get(resourceUrl, {}, deadline);
+  const rr: RouteRequest = { method: opts.method, body: opts.body };
+  refuseRoute(resourceUrl, { ...rr, operatorPermission: opts.operatorPermission });   // before anything is sent
+  const unpaid = await get(resourceUrl, {}, deadline, rr);
   const prHeader = unpaid.headers["payment-required"];
   let required: any = null;
   try { required = prHeader ? decodePaymentRequiredHeader(prHeader) : null; } catch { required = null; }
@@ -86,17 +144,17 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
     // The probe no longer follows a 3xx (XC-156): nothing was graded, and a redirect is not a failure in itself.
     out.push(res(r0, false, { status: unpaid.status, ...redirectDetail(unpaid.status, unpaid.headers.location) },
       "unsupported"));
-    return out;
+    return tagMethod(out, rr);
   }
   if (unpaid.status !== 402 || !required) {
     out.push(res(r0, false, { status: unpaid.status, payment_required_header: !!prHeader, accepts: offered }));
-    return out;
+    return tagMethod(out, rr);
   }
   if (!accepted) {
     out.push(res(r0, false, { status: unpaid.status, accepts: offered, gradable: want,
       note: "this server offers no exact payment on a network the probe can grade; nothing was tested. Offer " +
         `${DEVNET} or ${BASE_SEPOLIA} on a test build of the route.` }, "unsupported"));
-    return out;
+    return tagMethod(out, rr);
   }
   out.push(res(r0, true, { status: unpaid.status, accepts: offered, graded_on: accepted.network }));
   // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is
@@ -120,7 +178,7 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
     double.mode = mode;
     const before = double.calls.length;
     try {
-      const r = await get(resourceUrl, { "PAYMENT-SIGNATURE": header }, deadline);
+      const r = await get(resourceUrl, { "PAYMENT-SIGNATURE": header }, deadline, rr);
       return { ...r, ...callsSince(before) };
     } catch (e) {
       // No answer by the deadline: nothing was served. The server may still have called the facilitator (a server
@@ -136,7 +194,7 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
     { status: ok.status, facilitator_calls_seen: ok.settles,
       ...(served(ok) && !wired ? { error: "content was served but the double saw no /verify or /settle: the server is " +
         "not using X402_FACILITATOR_URL. The remaining checks would be meaningless, so they were not run." } : {}) }));
-  if (!wired) return out;
+  if (!wired) return tagMethod(out, rr);
   const h = pay();
   const a = await paid("reference", h);
   const b = await paid("reference", h);
@@ -159,5 +217,5 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
   try { pr = ok.headers["payment-response"] ? decodePaymentResponseHeader(ok.headers["payment-response"]) : null; } catch { pr = null; }
   out.push(res(R10,
     pr?.success === true, { header: !!ok.headers["payment-response"], decoded: pr }));
-  return out;
+  return tagMethod(out, rr);
 }

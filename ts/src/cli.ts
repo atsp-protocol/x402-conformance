@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // x402conf-svm probe --resource <url> [--port 4402] [--start "<command>"] [--network auto|<CAIP-2>] [--out file] [--share]
-// x402conf-svm resource --url <url> [--out file] [--share]   (P1-P7, one unpaid GET)
+// x402conf-svm resource --url <url> [--method POST --body FILE [--operator-permission REF]] [--out file] [--share]
+//                   (P1-P7, one unpaid request; a method other than GET off loopback needs --operator-permission)
 // x402conf-svm live --url <url> [--operator-permission REF] [--min-interval 5] [--max-requests N] [--out file]
 //                   (P1-P7, R24 and, on loopback or with --operator-permission, R16a; unpaid, paced)
 // x402conf-svm mcp --url <mcp endpoint> --tool <name> [--arguments JSON] [--no-initialize] [--min-interval 5]
@@ -17,7 +18,7 @@ import { probe, type Result } from "./probe.js";
 import { anonymise, funnelFooter, shareUrl } from "./corpus.js";
 import { makeReport, VIAS, type Kind, type Via } from "./report.js";
 import { check402, checkPaymentRequired, fetch402 } from "./resource.js";
-import { createPacedFetch, DEFAULT_MIN_INTERVAL_MS, RequestBudgetExceeded, type PacedFetch } from "./pace.js";
+import { createPacedFetch, DEFAULT_MIN_INTERVAL_MS, isLoopback, RequestBudgetExceeded, type PacedFetch } from "./pace.js";
 import { headNeedsPermission, probeUnpaidHead } from "./head-unpaid.js";
 import { liveRequestCount, MALFORMED_HEADERS, probeMalformedHeader } from "./header.js";
 import { checkMcpSeller } from "./mcp-seller.js";
@@ -38,7 +39,7 @@ usage:
                      [--network auto|${NETWORKS.join("|")}] [--out file] [--share]
                      [--crash] [--crash-kill "<command>" --crash-restart "<command>"] [--operator-permission REF]
   x402conf-svm probe <binding options> [--port 4402] [--start "<command>"] [--out file] [--share] [--operator-permission REF]
-  x402conf-svm resource --url <url> [--min-interval 5] [--max-requests N] [--out file] [--share]
+  x402conf-svm resource --url <url> [--method POST --body FILE [--operator-permission REF]] [--min-interval 5] [--max-requests N] [--out file] [--share]
   x402conf-svm live --url <url> [--operator-permission REF] [--min-interval 5] [--max-requests N] [--out file]
   x402conf-svm mcp --url <mcp endpoint> --tool <name> [--arguments '<json>'] [--no-initialize]
                    [--min-interval 5] [--max-requests N] [--out file]
@@ -77,6 +78,7 @@ usage:
               for example the matrix row's consent issue URL; recorded in the results
               (probe) the same, for the signed test payments: a probe sends them to a host off loopback only with it,
               and without it grades every paid check there unsupported and sends nothing paid; loopback needs no flag
+              (resource) the same, for --method POST: a request other than GET goes to a host off loopback only with it
               (mcp) an MCP server over Streamable HTTP, e.g. https://host/mcp: one unpaid tools/call of --tool (X1, and
               P3-P5 and P7 on the PaymentRequired in it), after initialize unless --no-initialize. This POSTs JSON-RPC:
               run it only against a server whose operator agreed. Nothing is paid or signed
@@ -97,7 +99,7 @@ exit codes: 0 all pass, 1 a check failed, 2 usage error or the run could not com
 
 const BINDING = ["cheap", "expensive", "by-method", "by-query", "param", "siwx-cheap", "siwx-expensive"];
 const FLAGS = new Set(["--resource", "--port", "--start", "--out", "--network", "--url", "--crash-kill", "--crash-restart",
-  "--min-interval", "--max-requests", "--tool", "--arguments", "--operator-permission",
+  "--min-interval", "--max-requests", "--tool", "--arguments", "--operator-permission", "--method", "--body",
   ...BINDING.map((b) => `--${b}`)]);
 const BOOL = new Set(["--share", "--crash", "--retry", "--no-initialize"]);
 
@@ -156,8 +158,25 @@ function parse(argv: string[]): Record<string, string> | number {
     }
     return o;
   }
-  if (o["operator-permission"] !== undefined && o.cmd !== "live" && o.cmd !== "probe") {
-    console.error(`x402conf-svm: --operator-permission goes with live or probe\n\n${USAGE}`); return 2;
+  const nonGet = (o.method ?? "GET").toUpperCase() !== "GET";
+  if (o["operator-permission"] !== undefined && o.cmd !== "live" && o.cmd !== "probe" && !(o.cmd === "resource" && nonGet)) {
+    console.error(`x402conf-svm: --operator-permission goes with live, probe, or resource with --method\n\n${USAGE}`); return 2;
+  }
+  // XC-145: a route paid on POST only. --method and --body go with resource; a body needs a method other than GET.
+  if ((o.method !== undefined || o.body !== undefined) && o.cmd !== "resource") {
+    console.error(`x402conf-svm: --method and --body go with resource\n\n${USAGE}`); return 2;
+  }
+  if (o.method !== undefined && !/^[A-Za-z]+$/.test(o.method)) {
+    console.error(`x402conf-svm: --method takes an HTTP method, e.g. POST\n\n${USAGE}`); return 2;
+  }
+  if (o.body !== undefined && ["GET", "HEAD"].includes((o.method ?? "GET").toUpperCase())) {
+    console.error(`x402conf-svm: --body needs --method POST (or another method that takes a body)\n\n${USAGE}`); return 2;
+  }
+  // The owner rule: live requests to third parties are GET only. Another method goes to a host off loopback only with
+  // the operator's written permission, as R16a's HEAD does (XC-145).
+  if (nonGet && o.url && !isLoopback(o.url) && !(o["operator-permission"] ?? "").trim()) {
+    console.error(`x402conf-svm: --method ${o.method!.toUpperCase()} off loopback needs --operator-permission REF (the ` +
+      `operator's written permission for requests other than GET): ${o.url}`); return 2;
   }
   if (o.cmd === "resource" || o.cmd === "live") {
     if (o.cmd === "live" && o.share) { console.error(`x402conf-svm: live takes no --share\n\n${USAGE}`); return 2; }
@@ -234,9 +253,18 @@ const pacing = (o: Record<string, string>, f: PacedFetch) => ({
 
 async function resourceMain(o: Record<string, string>): Promise<number> {
   const f = pacedFetch(o);
-  const report = await checkPaymentRequired(o.url, { via: via(), fetch: f });
+  const method = (o.method ?? "GET").toUpperCase();
+  let body: string | undefined;
+  if (o.body !== undefined) {
+    try { body = readFileSync(o.body, "utf8"); } catch (e) {
+      console.error(`x402conf-svm: --body ${o.body} could not be read: ${e instanceof Error ? e.message : String(e)}`); return 2;
+    }
+  }
+  const report = await checkPaymentRequired(o.url, { via: via(), fetch: f, method, body, operatorPermission: o["operator-permission"] });
   const doc: Record<string, unknown> = { tool: `x402-conformance-svm ${VERSION}`, run_at: report.run_at, target: o.url,
-    mode: "resource-GET-only", checks: report.results, pacing: pacing(o, f) };
+    // A non-GET run is "resource-unpaid", the mode the matrix tools already read beside "resource-GET-only".
+    mode: method === "GET" ? "resource-GET-only" : "resource-unpaid", checks: report.results, pacing: pacing(o, f),
+    ...(method !== "GET" ? { method, operator_permission: o["operator-permission"] ?? null } : {}) };
   finish(o, "resource-402", o.url, report.results, doc);
   return report.summary.failed ? 1 : 0;
 }
