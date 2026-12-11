@@ -967,5 +967,65 @@ class P1StillFails(unittest.TestCase):
             self.assertTrue(cli.failed_errors([run]), route)
 
 
+def ci_concurrency(text):
+    """The top-level `concurrency:` block of a workflow file, as {key: value} with whitespace collapsed (XC-159). Read
+    as text, so the check needs no YAML library."""
+    out, inside = {}, False
+    for line in text.splitlines():
+        if line.startswith("concurrency:"):
+            inside = True
+            continue
+        if inside:
+            if not line.startswith((" ", "\t")) or not line.strip():
+                break
+            if line.strip().startswith("#"):
+                continue
+            key, _, value = line.strip().partition(":")
+            out[key.strip()] = " ".join(value.split())
+    return out
+
+
+# A push to main gets a group of its own commit, so neither a running nor a pending run on main is ever cancelled by the
+# next merge; a pull request keeps one group per PR and its new push still cancels its old run (XC-159).
+CI_GROUP = "ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}"
+CI_CANCEL = "${{ github.event_name == 'pull_request' }}"
+
+
+def ci_concurrency_problems(text):
+    c = ci_concurrency(text)
+    problems = []
+    if c.get("group") != CI_GROUP:
+        problems.append(f"group is {c.get('group')!r}, not {CI_GROUP!r}: a push to main must get its own commit's group")
+    if c.get("cancel-in-progress") != CI_CANCEL:
+        problems.append(f"cancel-in-progress is {c.get('cancel-in-progress')!r}, not {CI_CANCEL!r}")
+    return problems
+
+
+class CIConcurrency(unittest.TestCase):
+    """XC-159: a run on main is never cancelled by the next merge."""
+
+    def test_ci_main_run_is_never_cancelled_by_the_next_merge(self):
+        path = os.path.join(os.path.dirname(__file__), "..", ".github", "workflows", "ci.yml")
+        with open(path) as f:
+            self.assertEqual(ci_concurrency_problems(f.read()), [])
+
+    def test_ci_concurrency_check_refuses_each_planted_block(self):
+        good = f"name: ci\nconcurrency:\n  group: {CI_GROUP}\n  cancel-in-progress: {CI_CANCEL}\njobs:\n"
+        self.assertEqual(ci_concurrency_problems(good), [])
+        planted = {
+            # main's block before XC-159: every merge cancels main's run in flight
+            "cancel true": "concurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\njobs:\n",
+            # not cancelling the running one is not enough: a newer run in the same group still cancels a pending one
+            "one group for main, cancel false": "concurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: false\n",
+            # the per-commit group with cancel left on
+            "per-commit group, cancel true": f"concurrency:\n  group: {CI_GROUP}\n  cancel-in-progress: true\n",
+            # no concurrency block at all
+            "no block": "name: ci\njobs:\n  lint:\n    runs-on: ubuntu-latest\n",
+        }
+        for name, text in planted.items():
+            with self.subTest(name):
+                self.assertNotEqual(ci_concurrency_problems(text), [], name)
+
+
 if __name__ == "__main__":
     unittest.main()

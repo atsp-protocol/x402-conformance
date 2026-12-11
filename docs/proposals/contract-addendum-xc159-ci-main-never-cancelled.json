@@ -1,0 +1,50 @@
+{
+ "about": "PROPOSED, UNSIGNED. A new task, XC-159: a run on main is never cancelled by the next merge. Measured on main, 11 Dec 2026: the check runs of ab6c5f3, cd6e8ca and f5517c8 were CANCELLED, not failed, because ci.yml's concurrency block cancels main's run in flight on every merge. Nothing here is binding and vv does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
+ "schema": "proofline/1",
+ "status": "proposed, unsigned",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks[] (new XC-159)",
+ "applies_after": [
+  "XC-125"
+ ],
+ "tasks": [
+  {
+   "id": "XC-159",
+   "title": "A run on main is never cancelled by the next merge",
+   "phase": "implement",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-125"
+   ],
+   "requirements": [
+    "R-CI"
+   ],
+   "description": "ci.yml's concurrency block (group ci-${{ github.ref }}, cancel-in-progress: true) puts every push to main in one group and cancels the run in flight when the next merge lands, so main's last commits show a cancelled run, a red mark with no failing job, and a commit can reach main with no completed CI run. GitHub also cancels a PENDING run when a newer one joins its group, so setting cancel-in-progress to false alone is not enough: a third quick merge would still cancel the second's queued run. The group becomes ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }} and cancel-in-progress ${{ github.event_name == 'pull_request' }}: a push to main gets a group of its own commit, so neither a running nor a pending run on main is ever cancelled; a pull request keeps one group per PR and its new push still cancels its old run. A test reads ci.yml's concurrency block as text and checks both expressions, and refuses planted blocks: the old one, one group for main with cancel false, the per-commit group with cancel true, and no block.",
+   "scope": {
+    "allow": [
+     ".github/workflows/ci.yml",
+     "tests/test_offline.py",
+     "CHANGELOG.md"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-159-AC01",
+     "mandatory": true,
+     "statement": "ci.yml's concurrency group is ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }} and its cancel-in-progress is ${{ github.event_name == 'pull_request' }}, and the check refuses each planted block (the block before this task, one group for main with cancel-in-progress false, the per-commit group with cancel-in-progress true, and no concurrency block)",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_offline.CIConcurrency",
+      "expect_exit": 0,
+      "min_tests": 2,
+      "max_skipped": 0,
+      "timeout_s": 60
+     }
+    }
+   ],
+   "stop_rules": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  }
+ ]
+}
