@@ -240,7 +240,8 @@
 - macOS: the `x402conf-svm` JSON on a pipe was cut short when the run exited (task XC-140). The CLI called
   `process.exit()` while stdout was still being written; on macOS a pipe is written asynchronously, so a report longer
   than one pipe buffer (8 KB) reached `| jq` or a parent process truncated. XC-140's `facilitator_calls` made the probe's
-  report pass 8 KB. The CLI now exits once stdout has flushed. Linux writes pipes synchronously, so CI never showed it.
+  report pass 8 KB. The CLI now exits once stdout and stderr have flushed, so an error printed just before the exit is not
+  cut either. Linux writes pipes synchronously, so CI never showed it.
 
 ## 1.6.0 (2026-10-24)
 - The contract: XC-48, Release 1.6.0, carries the tasks that were still open when 1.5.0 was planned and the two added
