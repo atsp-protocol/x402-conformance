@@ -79,6 +79,7 @@ flowchart LR
 | `tools/auto_listing.py`, `tools/pin_suite.py` | The automatic listing (XC-168): eligibility of a row whose run the suite's reusable workflow (`.github/workflows/conformance.yml`) signed, the `matrix-row: auto` label and the hourly merge after 24 hours; and the suite pin (`matrix/queue/suite.json`) |
 | `tools/run_queue.py`, `tools/attestation.py` | The free-run queue (tier 1, external checks only) and the verification of a tier-2 attestation |
 | `tools/matrix_withdraw.py` | Withdraws a matrix row whose latest run did not pass every check, once the project has its private report, and lists rows due within 14 days |
+| `tools/release_watch.py` | The release watch: new releases of reported projects queued for the owner's go, never run or mailed by themselves ([RERUNS.md](RERUNS.md)) |
 | `tools/doc_examples.py` | Runs every docs example marked runnable against the bundled mock (A8) |
 | `tools/quickstart.sh` | From a clean checkout to a first result for one framework quickstart (A4) |
 | `tools/verify-sig.mjs` | Checks the owner signature on `proofline.json` against the key pinned in `guard/owner.pub` |

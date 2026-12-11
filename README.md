@@ -423,6 +423,8 @@ other facilitators go in the [matrix](docs/MATRIX.md), which is opt-in: a projec
 run the suite against a third party only with the operator's permission. A project that can use neither tier can
 consent on the form to a maintainer run, by arrangement ([docs/MATRIX.md](docs/MATRIX.md#maintainer-runs-by-arrangement)). Verify-only F checks against open-source
 facilitators built at a pinned commit and run on loopback as my own instance are signed as XC-51 and not built yet.
+New releases of projects I have reported are queued for my go, never rerun or mailed by themselves
+([docs/RERUNS.md](docs/RERUNS.md)).
 
 ## Conformance matrix
 
