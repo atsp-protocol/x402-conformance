@@ -58,6 +58,7 @@ RUN_URL = re.compile(r"^https://github\.com/([\w.-]+/[\w.-]+)/actions/runs/([0-9
 CONSENTS = {"listing": "list this project", "data_license": "CC BY 4.0", "testnet_only": "testnet-only probes",
             "badge": "Display the badge in our README with attribution to Optitransfer/x402-conformance"}
 HOOK = ("Free run program", "Install the notify hook")
+MAINTAINER = ("Maintainer run", "Optitransfer may run the suite against the endpoint or package named here, by arrangement")
 UNPAID_HEAD = "also allow one unpaid HEAD request per tier-1 run"  # R16a off loopback needs the operator's permission
 WORDING = re.compile(r"(?i)\bcertified\b|\boverall score\b|\brank(ed|ing)?\b|\b[0-9]{1,3}\s*/\s*100\b|\bscore\s*:")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -124,6 +125,8 @@ def from_issue(body: str, issue_url: str, today: str = "") -> tuple[dict[str, ob
             bad.append(f"consent not given: '{CONSENTS[k]}' must be ticked; nothing is listed without it")
     ticked["hook"] = bool(re.search(r"^- \[[xX]\] .*" + re.escape(HOOK[1]), s.get(HOOK[0], ""), re.M | re.I))
     ticked["unpaid_head"] = bool(re.search(r"^- \[[xX]\] .*" + re.escape(UNPAID_HEAD), s.get(HOOK[0], ""), re.M | re.I))
+    ticked["maintainer_run"] = bool(re.search(r"^- \[[xX]\] .*" + re.escape(MAINTAINER[1]), s.get(MAINTAINER[0], ""),
+                                              re.M | re.I))
     endpoint = s.get(LABELS["testnet_endpoint"], "").strip()
     envs = items(s.get(LABELS["environments"], ""))
     if ticked["hook"] and not (endpoint and "testnet" in envs):
@@ -322,13 +325,14 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
                          "na": {k: v.get("reason") for k, v in res.items() if v.get("status") == "not_applicable"},
                          "evidence": f"{REPO}/blob/main/{r['attestation']}"}
     if run:
+        tier = str(r.get("tier")) if r.get("tier") in T.MAINTAINER_TIERS else T.TIER1
         p = os.path.join(root, str(run["run"]))
         res = T.tier1_results(T.results_from_run(p)) if os.path.isfile(p) else {}
         doc = json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else {}
         version = ((doc.get("versions") or {}).get("x402-conformance") if isinstance(doc, dict) else None)
         st = "current" if pin(root).get("version") and norm(version) == norm(pin(root).get("version")) \
             else "rerun on current suite"
-        return T.TIER1, {"counts": T.denominator(res, T.TIER1), "last_run": str(run.get("run_at") or "")[:10],
+        return tier, {"counts": T.denominator(res, T.TIER1), "last_run": str(run.get("run_at") or "")[:10],
                          "suite_tag": tag_of(version), "suite_status": st,
                          "na": {k: v.get("reason") for k, v in res.items() if v.get("status") == "not_applicable"},
                          "evidence": f"{REPO}/blob/main/{run['run']}"}

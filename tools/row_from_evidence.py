@@ -169,7 +169,8 @@ def main(argv: list[str]) -> int:
         f.write("".join(f"{sha256(os.path.join(dest, n))}  {n}\n" for n in ("README.md", "run.json")))
     rc = 0
     if "--no-matrix" not in argv:
-        rc = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "compat_matrix.py"), "--write", "--root", root]).returncode
+        rc = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "compat_matrix.py"), "--write",
+                             "--root", root]).returncode
     print(f"row_from_evidence: {ROWS}/{row} written" + (f", tier {tier}" if tier else "")
           + "; commit it with docs/MATRIX.md, docs/compat-matrix.json and the badge")
     if rc == 0 and "--pr" in argv:

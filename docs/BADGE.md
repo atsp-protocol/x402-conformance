@@ -12,6 +12,8 @@ checks passed out of applicable checks and the date:
 |---|---|---|
 | tier 1, run from outside the project's stack against its public testnet endpoint | External-verified · x402-conformance <tag> · Optitransfer | 8/9 checks · 2026-10-20 |
 | tier 2, the full suite in the project's own CI, attestation verified | Full suite (self-hosted) · x402-conformance <tag> · Optitransfer | 65/66 checks · 2026-10-22 |
+| a maintainer run against the row's testnet endpoint, by arrangement | Maintainer-verified (live) · x402-conformance <tag> · Optitransfer | 9/9 checks · 2026-12-11 |
+| a maintainer run of the published package in a container, by arrangement | Maintainer-verified (package) · x402-conformance <tag> · Optitransfer | 9/9 checks · 2026-12-11 |
 
 (The counts above are illustrative.) A tier-1 badge covers only the external checks; the row shows how many checks
 need the self-hosted run. The badge links to the project's row on the

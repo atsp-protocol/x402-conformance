@@ -111,7 +111,8 @@ def load_row(root: Path, slug: str) -> dict[str, Any]:
     if (row.get("consent") or {}).get("maintainer_run") is not True:
         raise Refused("the row has no consent.maintainer_run: the project has not agreed to a maintainer run")
     nets = {str(n) for n in row.get("networks") or []}
-    m = row.get("maintainer") if isinstance(row.get("maintainer"), dict) else {}
+    raw = row.get("maintainer")
+    m: dict[str, Any] = raw if isinstance(raw, dict) else {}
     if m.get("testnet_id"):
         nets.add(str(m["testnet_id"]))
     if nets & MAINNET:
@@ -172,7 +173,8 @@ def local_version(path: Path) -> str:
 def package_plan(row: dict[str, Any], version: str, root: Path, rel: Path | None,
                  fetch: Callable[[str], int] | None = None) -> dict[str, Any]:
     m = maintainer(row, "package")
-    p = m.get("package") if isinstance(m.get("package"), dict) else {}
+    rawp = m.get("package")
+    p: dict[str, Any] = rawp if isinstance(rawp, dict) else {}
     registry, name = str(p.get("registry") or ""), str(p.get("name") or "")
     start = p.get("start")
     port = p.get("port")
@@ -235,8 +237,10 @@ def suite_cmd(target: str, live: bool) -> list[str]:
 def all_passed(doc: Any) -> bool:
     """At least one check ran and every check that ran passed (not_applicable and not_run do not count)."""
     seen = 0
-    for r in (doc.get("results") if isinstance(doc, dict) else None) or []:
-        checks = r.get("checks") if isinstance(r, dict) and isinstance(r.get("checks"), list) else [r]
+    results = doc.get("results") if isinstance(doc, dict) else None
+    for r in results if isinstance(results, list) else []:
+        inner = r.get("checks") if isinstance(r, dict) else None
+        checks: list[Any] = inner if isinstance(inner, list) else [r]
         for c in checks:
             if not isinstance(c, dict):
                 return False

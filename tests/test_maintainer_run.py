@@ -81,7 +81,7 @@ class Tree:
         m = maintainer if maintainer is not None else (
             {"kind": "package", "package": {"registry": "npm", "name": "demo-x402-pkg", "start": start,
                                             "port": self.port, "path": "/paid"}} if kind == "package" else
-            {"kind": "live", "endpoint": "https://demo.example.com/paid"})
+            {"kind": "live", "endpoint": "https://demo.example/paid"})
         row = {"schema": "x402-conformance.matrix-row/1", "slug": slug, "version": version,
                "networks": networks if networks is not None else ["eip155:84532"],
                "consent": {"listing": True, "maintainer_run": consent}, "maintainer": m}
@@ -157,13 +157,13 @@ class Refusals(unittest.TestCase):
         self.refused(self.t.run(), "consent.maintainer_run")
 
     def test_dispatch_names_endpoint(self) -> None:
-        self.refused(self.t.run(env=self.t.env(X402_ENDPOINT="https://demo.example.com/paid")), "dispatch")
+        self.refused(self.t.run(env=self.t.env(X402_ENDPOINT="https://demo.example/paid")), "dispatch")
 
     def test_dispatch_names_package(self) -> None:
         self.refused(self.t.run(env=self.t.env(X402_PACKAGE="demo-other")), "dispatch")
 
     def test_dispatch_flag_names_endpoint(self) -> None:
-        self.refused(self.t.run("package", "--endpoint", "https://demo.example.com/x"), "dispatch")
+        self.refused(self.t.run("package", "--endpoint", "https://demo.example/x"), "dispatch")
 
     def test_mainnet(self) -> None:
         self.t.close()
@@ -172,15 +172,15 @@ class Refusals(unittest.TestCase):
 
     def test_mainnet_testnet_id(self) -> None:
         self.t.close()
-        self.t = Tree(kind="live", maintainer={"kind": "live", "endpoint": "https://demo.example.com/paid",
-                                               "facilitator": "https://facilitator.example.com",
+        self.t = Tree(kind="live", maintainer={"kind": "live", "endpoint": "https://demo.example/paid",
+                                               "facilitator": "https://facilitator.example",
                                                "testnet_id": "eip155:1"})
         self.refused(self.t.run("live", path=None), "mainnet")
 
     def test_hosted_facilitator_without_testnet_id(self) -> None:
         self.t.close()
-        self.t = Tree(kind="live", maintainer={"kind": "live", "endpoint": "https://demo.example.com/paid",
-                                               "facilitator": "https://facilitator.example.com"})
+        self.t = Tree(kind="live", maintainer={"kind": "live", "endpoint": "https://demo.example/paid",
+                                               "facilitator": "https://facilitator.example"})
         self.refused(self.t.run("live", path=None), "testnet id")
 
     def test_unpublished_version(self) -> None:
@@ -222,7 +222,7 @@ class Refusals(unittest.TestCase):
 
     def test_live_endpoint_not_https(self) -> None:
         self.t.close()
-        self.t = Tree(kind="live", maintainer={"kind": "live", "endpoint": "http://demo.example.com/paid"})
+        self.t = Tree(kind="live", maintainer={"kind": "live", "endpoint": "http://demo.example/paid"})
         self.refused(self.t.run("live", path=None), "https")
 
     def test_owner_and_consent_pass_the_gate(self) -> None:
@@ -379,7 +379,7 @@ class Isolation(unittest.TestCase):
         js = ("const net=require('net');const fs=require('fs');let gw='172.17.0.1';"
               "try{const h=fs.readFileSync('/proc/net/route','utf8').split('\\n').find(l=>l.split('\\t')[1]==='00000000');"
               "const x=h.split('\\t')[2];gw=[3,2,1,0].map(i=>parseInt(x.substr(i*2,2),16)).join('.')}catch(e){}"
-              f"const hosts=['host.docker.internal',gw];let left=hosts.length,hit=[];"
+              "const hosts=['host.docker.internal',gw];let left=hosts.length,hit=[];"
               "for(const h of hosts){const s=net.connect({host:h,port:%d,timeout:3000});"
               "s.on('connect',()=>{hit.push(h);s.destroy()});s.on('timeout',()=>s.destroy());s.on('error',()=>{});"
               "s.on('close',()=>{if(--left===0)console.log('HIT='+hit.join(','))})}") % port

@@ -420,7 +420,8 @@ transactions with the same memo both settled. The payer paid twice, so the selle
 that ties one purchase to one memo has to enforce that itself. Every fault-injected build was caught by the check
 it targets. Transaction links, the full `run.json` and its hash are in [evidence/devnet](evidence/devnet). Results for
 other facilitators go in the [matrix](docs/MATRIX.md), which is opt-in: a project is listed only after it accepts, and I
-run the suite against a third party only with the operator's permission. Verify-only F checks against open-source
+run the suite against a third party only with the operator's permission. A project that can use neither tier can
+consent on the form to a maintainer run, by arrangement ([docs/MATRIX.md](docs/MATRIX.md#maintainer-runs-by-arrangement)). Verify-only F checks against open-source
 facilitators built at a pinned commit and run on loopback as my own instance are signed as XC-51 and not built yet.
 
 ## Roadmap
