@@ -53,6 +53,7 @@ flowchart LR
 | `ts/src/discovery.ts` | D1 (a facilitator's discovery API) and G1 (an A2A agent's paid skill against the HTTP route it mirrors) |
 | `ts/src/mcp-transport.ts`, `ts/src/mcp-seller.ts` | X1 and X2 on paid MCP tools over Streamable HTTP, and `x402conf-svm mcp`: X1 and P3-P5, P7 on the offer in an unpaid tool result |
 | `ts/src/pace.ts` | Pacing for live targets, the TypeScript twin of `src/x402conf/pacing.py` |
+| `ts/src/nofollow.ts` | `fetchNoFollow`, the one fetch the probes and checks send with: a 3xx is the answer and nothing is sent to its `Location`; `isRedirect` and `redirectDetail` for a check that met one (XC-156) |
 | `ts/src/provenance.ts` | The `provenance` block (suite, version, publisher, repository) every results document carries |
 | `ts/src/abort.ts`, `ts/src/header.ts` | R23 (a client abort during settle is recoverable) and R24 (a malformed payment header gets a 4xx) |
 | `ts/src/client-status.ts`, `ts/src/client-offers.ts`, `ts/src/client-version.ts` | C1, C2 and C3: a client's handling of a 402, its choice among several offers and its payment version, graded through a recording proxy in front of a paid route |
@@ -79,6 +80,7 @@ flowchart LR
 | `tools/quickstart.sh` | From a clean checkout to a first result for one framework quickstart (A4) |
 | `tools/verify-sig.mjs` | Checks the owner signature on `proofline.json` against the key pinned in `guard/owner.pub` |
 | `tools/name_guard.mjs` | A `node --test` verifier passes only when each named test ran and passed: no file-level line, suite, skip or todo counts, and every alternative must match (XC-151) |
+| `tools/no_follow_guard.py` | Every `fetch` in `ts/src` sends with redirect `manual` and the global `fetch` is never used as a value; `--plant` checks the guard rejects both (XC-156) |
 | `vv/claims.json` | The contract tasks claimed as done; `tools/vv.py` fails CI if any of them misses a mandatory criterion |
 | `vv/costs.json` | Each task's median seconds from CI shard receipts, which `tools/vv.py --shard` uses to balance the shards (XC-126) |
 | `examples/python/` | A stock x402 Python SDK FastAPI server that the pytest plugin test runs |

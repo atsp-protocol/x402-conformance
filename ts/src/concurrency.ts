@@ -12,6 +12,7 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { freshPayload, newPaymentId, NOT_DECLARED, PAYMENT_IDENTIFIER, withPaymentId } from "./retry.js";
 
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 export const R12 = "R12 parallel requests that carry the same payment identifier are charged at most once, and every "
   + "one that is served names that settlement";
 export const R13 = "R13 the same payment identifier sent to two replicas is charged at most once, and every answer "
@@ -36,13 +37,14 @@ const unsupported = (check: string, detail: object): Result =>
 const served = (s: number) => s >= 200 && s < 300;
 
 async function offer(url: string, network?: string) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  const r = await fetchNoFollow(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
   await r?.arrayBuffer().catch(() => null);
   const h = r?.headers.get("payment-required");
   let required: any = null;
   try { required = h ? decodePaymentRequiredHeader(h) : null; } catch { required = null; }
   const accepted = required?.accepts?.find((a: any) => a.scheme === "exact" && (!network || a.network === network));
-  return r?.status === 402 && accepted ? { required, accepted } : { status: r?.status ?? null };
+  return r?.status === 402 && accepted ? { required, accepted }
+    : { status: r?.status ?? null, location: r?.headers.get("location") ?? null };
 }
 
 function header(required: any, accepted: any, id: string): string {
@@ -53,7 +55,7 @@ function header(required: any, accepted: any, id: string): string {
 
 async function send(url: string, sig: string, id: string) {
   try {
-    const r = await fetch(url, { headers: { "PAYMENT-SIGNATURE": sig, "Idempotency-Key": id },
+    const r = await fetchNoFollow(url, { headers: { "PAYMENT-SIGNATURE": sig, "Idempotency-Key": id },
       signal: AbortSignal.timeout(15_000) });
     await r.arrayBuffer();
     let ref: string | null = null;
@@ -82,6 +84,10 @@ function grade(check: string, answers: { status: number; ref: string | null }[],
 export async function probeParallel(url: string, double: Double, opts: ConcurrencyOptions = {}): Promise<Result[]> {
   const o = await offer(url, opts.network);
   if (!("accepted" in o)) {
+    // A 3xx is not followed (XC-156): nothing was graded, and the redirect is not a failure in itself.
+    if (isRedirect(o.status)) {
+      return [{ check: R12, pass: false, status: "unsupported", detail: { status: o.status, ...redirectDetail(o.status!, o.location) } }];
+    }
     return [res(R12, false, { status: o.status, error: "the route did not answer 402 with an exact offer, so nothing was graded" })];
   }
   if (!declares(o.required)) return [unsupported(R12, { network: o.accepted.network })];
@@ -101,7 +107,14 @@ export async function probeReplicas(a: string, b: string, double: Double, opts: 
   const oa = await offer(a, opts.network);
   const ob = await offer(b, opts.network);
   if (!("accepted" in oa) || !("accepted" in ob)) {
-    return [res(R13, false, { status: [oa, ob].map((x) => ("accepted" in x ? 402 : x.status)),
+    const statuses = [oa, ob].map((x) => ("accepted" in x ? 402 : x.status));
+    // A replica that answered a 3xx, with no other non-402 answer, is unsupported (XC-156); any other answer fails as before.
+    const redirected = [oa, ob].filter((x) => !("accepted" in x) && isRedirect(x.status)) as { status: number; location: string | null }[];
+    if (redirected.length && statuses.every((s) => s === 402 || isRedirect(s))) {
+      return [{ check: R13, pass: false, status: "unsupported", detail: { status: statuses,
+        ...redirectDetail(redirected[0].status, redirected[0].location) } }];
+    }
+    return [res(R13, false, { status: statuses,
       error: "a replica did not answer 402 with an exact offer, so nothing was graded" })];
   }
   if (!declares(oa.required) || !declares(ob.required)) {

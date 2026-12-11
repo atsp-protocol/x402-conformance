@@ -23,7 +23,7 @@ Release map: [RELEASES.md](RELEASES.md). What the suite covers, check by check: 
 How the project is run: [GOVERNANCE.md](GOVERNANCE.md).
 
 <!-- docs-aligned:counts -->
-The catalogue has 85 checks in 11 families: 41 normative, 29 security profile and 15 resilience ([docs/COVERAGE.md](docs/COVERAGE.md)). The contract, `proofline.json`, has 141 tasks and 875 acceptance criteria; 49 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](docs/VV.md)). 2 more are proposed in unsigned addenda (XC-127, XC-159).
+The catalogue has 85 checks in 11 families: 41 normative, 29 security profile and 15 resilience ([docs/COVERAGE.md](docs/COVERAGE.md)). The contract, `proofline.json`, has 141 tasks and 877 acceptance criteria; 49 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](docs/VV.md)). 1 more are proposed in unsigned addenda (XC-127).
 <!-- /docs-aligned:counts -->
 
 ## 60-second quickstart
@@ -289,7 +289,7 @@ a host is a usage error. CDP uses short-lived JWTs, so mint one just before the 
 | `x402conf offline` | the reference passes every check and every fault-injected double is caught | otherwise | usage error | – |
 | `x402conf report` | reports written (with `--fail-on-error`: and nothing failed) | with `--fail-on-error`, an error-severity check failed | usage error, or no results JSON in the directory | – |
 | `x402conf devnet` | the facilitator under test passes, and with `--faults` every fault-injected build is caught | otherwise (the current reference exits `1` on F4, see [Results](#results)) | usage error | – |
-| `x402conf-svm probe` | every requested check (R0-R10, R11, R14, R20) passes | a check failed | usage error, or the run couldn't complete: a port in use, your `--start` server exited or never answered | nothing failed, but a check is unsupported: your server offers no network the probe grades, or R3-R9 never reached their fault (no `/settle` call) |
+| `x402conf-svm probe` | every requested check (R0-R10, R11, R14, R20) passes | a check failed | usage error, or the run couldn't complete: a port in use, your `--start` server exited or never answered | nothing failed, but a check is unsupported: your server offers no network the probe grades, or R3-R9 never reached their fault (no `/settle` call), or the route answered a redirect, which no probe follows |
 | `x402conf --help`, `--version`, `x402conf-svm --help`, `--version` | always | – | – | – |
 
 With `--out`, the probe writes its results file on every outcome, errors included.

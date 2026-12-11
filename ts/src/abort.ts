@@ -12,6 +12,7 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { freshPayload, newPaymentId, withPaymentId } from "./retry.js";
 
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 export interface AbortOptions {
   /** Pay on this network when the route offers several. */
   network?: string;
@@ -62,7 +63,7 @@ function payAndDisconnect(url: string, sig: string, double: Double, waitMs: numb
 
 async function resend(url: string, sig: string) {
   try {
-    const r = await fetch(url, { headers: { "PAYMENT-SIGNATURE": sig }, signal: AbortSignal.timeout(15_000) });
+    const r = await fetchNoFollow(url, { headers: { "PAYMENT-SIGNATURE": sig }, signal: AbortSignal.timeout(15_000) });
     const body = await r.text();
     let ref: string | null = null;
     const pr = r.headers.get("payment-response");
@@ -75,11 +76,16 @@ async function resend(url: string, sig: string) {
 
 export async function probeAbort(url: string, double: Double, opts: AbortOptions = {}): Promise<Result[]> {
   const delay = opts.settleDelayMs ?? 1500;
-  const r = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  const r = await fetchNoFollow(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
   const h = r?.headers.get("payment-required");
   let required: any = null;
   try { required = h ? decodePaymentRequiredHeader(h) : null; } catch { required = null; }
   const accepted = required?.accepts?.find((a: any) => a.scheme === "exact" && (!opts.network || a.network === opts.network));
+  if (r && isRedirect(r.status)) {
+    // A 3xx is not followed (XC-156): nothing was graded, and the redirect is not a failure in itself.
+    return [{ check: CHECK, pass: false, status: "unsupported", detail: { status: r.status, network: opts.network ?? null,
+      ...redirectDetail(r.status, r.headers.get("location")) } }];
+  }
   if (r?.status !== 402 || !accepted) {
     return [res(false, { status: r?.status ?? null, network: opts.network ?? null,
       error: "the route did not answer 402 with an exact offer the probe can pay" })];

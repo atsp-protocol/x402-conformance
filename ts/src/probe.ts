@@ -17,6 +17,7 @@ import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePayment
 import { BASE_SEPOLIA, DEVNET, NETWORKS, type Double, type Mode, type Network } from "./double.js";
 import { userAgent, type Via } from "./report.js";
 
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 /** "unsupported": the target cannot be graded by this check (e.g. no network the suite pays on). "not_applicable": the
  * property does not apply to this implementation by design (e.g. C2 and C3 on a client that never signs payments). */
 export type Status = "pass" | "fail" | "unsupported" | "not_applicable";
@@ -32,7 +33,7 @@ export interface ProbeOptions {
 
 let UA = userAgent("library");
 async function get(url: string, headers: Record<string, string>, timeoutMs: number) {
-  const r = await fetch(url, { headers: { "user-agent": UA, ...headers }, signal: AbortSignal.timeout(timeoutMs) });
+  const r = await fetchNoFollow(url, { headers: { "user-agent": UA, ...headers }, signal: AbortSignal.timeout(timeoutMs) });
   const h: Record<string, string> = {};
   r.headers.forEach((v, k) => { h[k] = v; });
   return { status: r.status, body: (await r.text()).slice(0, 500), headers: h };
@@ -74,6 +75,12 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
     if (accepted) break;
   }
   const r0 = "R0 unpaid request: 402 with a PAYMENT-REQUIRED header offering a network the probe grades";
+  if (isRedirect(unpaid.status)) {
+    // The probe no longer follows a 3xx (XC-156): nothing was graded, and a redirect is not a failure in itself.
+    out.push(res(r0, false, { status: unpaid.status, ...redirectDetail(unpaid.status, unpaid.headers.location) },
+      "unsupported"));
+    return out;
+  }
   if (unpaid.status !== 402 || !required) {
     out.push(res(r0, false, { status: unpaid.status, payment_required_header: !!prHeader, accepts: offered }));
     return out;

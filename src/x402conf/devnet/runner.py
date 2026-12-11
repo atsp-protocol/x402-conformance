@@ -32,6 +32,7 @@ from typing import Any, Protocol
 from .. import __version__
 from .. import spec as S
 from ..harness import UA, ResourceServerGuard, result
+from ..pacing import urlopen_no_redirect
 from ..types import CheckResult, Json
 
 NODE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "node")
@@ -59,7 +60,8 @@ def _post(url: str, body: Json, timeout: float) -> Any:
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
                                  headers={"content-type": "application/json", "accept": "application/json", "user-agent": UA})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        # XC-156: a 3xx is the answer (urllib raises HTTPError with it); nothing is sent to its Location.
+        with urlopen_no_redirect(req, timeout=timeout) as r:
             return json.loads(r.read(1 << 20))
     except urllib.error.HTTPError as e:
         # A 4xx with a JSON body is an answer (for example isValid=false); anything else is a transport failure.
@@ -97,8 +99,8 @@ class HttpFacilitator:
         return self._call("/settle", payload, requirements)
 
     def supported(self) -> Json:
-        with urllib.request.urlopen(urllib.request.Request(self.base + "/supported", headers={"user-agent": UA}),
-                                    timeout=30) as r:
+        with urlopen_no_redirect(urllib.request.Request(self.base + "/supported", headers={"user-agent": UA}),
+                                 timeout=30) as r:
             data: Json = json.loads(r.read(1 << 20))
             return data
 

@@ -281,7 +281,7 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "the owner-signed contract, its signature and key"),
     ("proposals", "contract", ("docs/proposals/**",), "proposed, unsigned contract addenda"),
     ("claims", "data", ("vv/claims.json",), "the tasks claimed done"),
-    ("vv", "code", ("tools/vv.py", "tools/verify-sig.mjs", "tools/name_guard.mjs", "vv/costs.json"),
+    ("vv", "code", ("tools/vv.py", "tools/verify-sig.mjs", "tools/name_guard.mjs", "tools/no_follow_guard.py", "vv/costs.json"),
      "the V&V runner, its shard costs and the signature check"),
     ("doc-examples", "code", ("tools/doc_examples.py",),
      "the runnable docs examples: the fences marked in the docs, run against the bundled mock in CI"),

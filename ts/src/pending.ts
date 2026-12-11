@@ -11,6 +11,7 @@ import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
 import { paymentRef } from "./crash.js";
 
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 export const R18 = "R18 a pending, late or unanswered settlement ends served once after the payment is final, or refused "
   + "with the payment surfaced, never served before it is final";
 
@@ -27,7 +28,7 @@ const served = (s: number) => s >= 200 && s < 300;
 
 async function send(url: string, sig: string, refs: string[], t: number): Promise<Answer> {
   try {
-    const r = await fetch(url, { headers: { "PAYMENT-SIGNATURE": sig }, signal: AbortSignal.timeout(t) });
+    const r = await fetchNoFollow(url, { headers: { "PAYMENT-SIGNATURE": sig }, signal: AbortSignal.timeout(t) });
     const body = await r.text();
     let ref: string | null = null;
     const pr = r.headers.get("payment-response");
@@ -47,7 +48,7 @@ const res = (pass: boolean, status: Result["status"], detail: unknown): Result =
 export async function probePending(url: string, double: Double, opts: PendingOptions = {}): Promise<Result[]> {
   const t = opts.timeoutMs ?? 15_000;
   const retries = Math.max(1, opts.retries ?? 3);
-  const first = await fetch(url, { signal: AbortSignal.timeout(t) }).catch(() => null);
+  const first = await fetchNoFollow(url, { signal: AbortSignal.timeout(t) }).catch(() => null);
   await first?.arrayBuffer().catch(() => null);
   const h = first?.headers.get("payment-required");
   let required: any = null;
@@ -55,7 +56,8 @@ export async function probePending(url: string, double: Double, opts: PendingOpt
   const accepted = required?.accepts?.find((a: any) => a.scheme === "exact" && (!opts.network || a.network === opts.network));
   if (first?.status !== 402 || !accepted) {
     return [res(false, "unsupported", { unpaid_status: first?.status ?? null,
-      error: "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded" })];
+      error: "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded",
+      ...(isRedirect(first?.status) ? redirectDetail(first!.status, first!.headers.get("location")) : {}) })];
   }
   const payment = () => {
     const payload = freshPayload(accepted);

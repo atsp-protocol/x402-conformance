@@ -16,6 +16,7 @@ import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 export interface BindingTargets {
   /** A paid route at the lower price. */
   cheap?: string;
@@ -32,7 +33,7 @@ export interface BindingTargets {
 }
 
 async function get(url: string, headers: Record<string, string> = {}, timeoutMs = 15_000, method = "GET") {
-  const r = await fetch(url, { method, headers, signal: AbortSignal.timeout(timeoutMs) });
+  const r = await fetchNoFollow(url, { method, headers, signal: AbortSignal.timeout(timeoutMs) });
   const h: Record<string, string> = {};
   r.headers.forEach((v, k) => { h[k] = v; });
   return { status: r.status, body: (await r.text()).slice(0, 300), headers: h };
@@ -58,7 +59,15 @@ async function challenge(url: string, network?: string, method = "GET") {
   let pr: any = null;
   try { pr = h ? decodePaymentRequiredHeader(h) : null; } catch { pr = null; }
   const accepted = pr?.accepts?.find((a: any) => a.scheme === "exact" && (!network || a.network === network));
-  return { status: r.status, required: pr, accepted };
+  return { status: r.status, required: pr, accepted, location: r.headers.location ?? null };
+}
+
+/** XC-156: when one of a pair of challenges answered a 3xx and the other a 402 or a 3xx, the check could not grade the
+ * pair; it is unsupported with the redirect, never a failure for it. Any other non-402 answer is graded as before. */
+function movedPair(check: string, pair: { status: number; location: string | null }[], detail: object): Result | null {
+  const moved = pair.find((x) => isRedirect(x.status));
+  if (!moved || !pair.every((x) => x.status === 402 || isRedirect(x.status))) return null;
+  return { check, pass: false, status: "unsupported", detail: { ...detail, ...redirectDetail(moved.status, moved.location) } };
 }
 
 const sign = (required: any, accepted: any, opts: { resource?: any; from?: string } = {}) =>
@@ -79,6 +88,8 @@ export async function probeBinding(t: BindingTargets, double: Double, network?: 
     const dear = await challenge(dearUrl, network);
     const pre = "R11 control: both routes answer 402 with an exact offer, the expensive one at a higher price";
     const priced = cheap.accepted && dear.accepted && BigInt(dear.accepted.amount) > BigInt(cheap.accepted.amount);
+    const moved = movedPair(pre, [cheap, dear], { cheap: cheap.status, expensive: dear.status });
+    if (moved) { out.push(moved); return false; }
     if (cheap.status !== 402 || dear.status !== 402 || !priced) {
       out.push(res(pre, false, { cheap: cheap.status, expensive: dear.status,
         amounts: [cheap.accepted?.amount, dear.accepted?.amount] }));
@@ -120,6 +131,8 @@ export async function probeBinding(t: BindingTargets, double: Double, network?: 
   const swap = async (check: string, a: { url: string; method: string }, b: { url: string; method: string }) => {
     const ca = await challenge(a.url, network, a.method);
     const cb = await challenge(b.url, network, b.method);
+    const moved = movedPair(check, [ca, cb], { statuses: [ca.status, cb.status] });
+    if (moved) { out.push(moved); return; }
     if (!ca.accepted || !cb.accepted || BigInt(ca.accepted.amount) === BigInt(cb.accepted.amount)) {
       out.push(res(check, false, { error: "the two requests must both answer 402 at different prices",
         amounts: [ca.accepted?.amount, cb.accepted?.amount] }));
@@ -182,6 +195,8 @@ async function siwxCheck(t: { cheap: string; expensive: string }, _double: Doubl
   try {
     const cheap = await challenge(t.cheap);
     const dear = await challenge(t.expensive);
+    const moved = movedPair(R11F, [cheap, dear], { statuses: [cheap.status, dear.status] });
+    if (moved) return moved;
     if (!cheap.accepted || !dear.accepted || !String(cheap.accepted.network).startsWith("eip155:")) {
       return res(R11F, false, { error: "both SIWX routes must answer 402 with an exact EVM offer" });
     }

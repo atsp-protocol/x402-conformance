@@ -72,7 +72,11 @@ URL, and how long it waited). A request over the cap is not sent and the check t
 Loopback targets are counted and logged but not spaced, so local servers and CI runs are not slowed down. The JSON
 output records the same log under `pacing`. No request follows a redirect: a 3xx is the answer the check grades (P1 grades a
 3xx with no x402 data as not applicable, with a warning), its `Location` is kept in that request's `pacing` entry, and nothing
-is sent to it, so a redirect cannot carry a request past `--max-requests` or to an origin you did not name. `x402conf-svm live` sends one unpaid `GET` (P1-P7), one unpaid `HEAD`
+is sent to it, so a redirect cannot carry a request past `--max-requests` or to an origin you did not name. The same holds
+for every other probe and client check (`probe`, the R11 to R24 probes, the C checks' forwarded requests, the devnet
+runner), whether or not you pass a paced fetch: a paid request answered 3xx never carries its `PAYMENT-SIGNATURE` to the
+`Location`. A probe that meets a 3xx grades its check `unsupported`, never failed, with the status, the `Location` and the
+reason in the detail: point the probe at the URL the route redirects to. `x402conf-svm live` sends one unpaid `GET` (P1-P7), one unpaid `HEAD`
 (R16a) and, for R24, its own unpaid `GET`, one `GET` per malformed `PAYMENT-SIGNATURE` (twelve values) and an unpaid control
 after them: 16 requests on a V2 route, 28 when it advertises V1 and V2. It never pays or signs; run it only against
 servers you are allowed to test. `x402conf resource --malformed-header --unpaid-head` is the same in Python, on the

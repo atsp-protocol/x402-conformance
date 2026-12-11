@@ -10,6 +10,7 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
 
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 export const R17 = "R17 an unpaid request for a paid URL through a shared cache gets 402: paid responses are private or "
   + "no-store, or vary on the payment header";
 
@@ -49,7 +50,7 @@ async function startCache(target: URL) {
     const headers: Record<string, string> = {};
     for (const [k, v] of Object.entries(rq.headers)) if (typeof v === "string" && k !== "host" && k !== "connection") headers[k] = v;
     try {
-      const up = await fetch(new URL(rq.url ?? "/", target), { method: rq.method, headers, redirect: "manual" });
+      const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { method: rq.method, headers, redirect: "manual" });
       const body = Buffer.from(await up.arrayBuffer());
       const out: Record<string, string> = {};
       up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
@@ -84,7 +85,7 @@ export async function probeCacheLeak(url: string, double: Double, opts: CacheOpt
   const cache = await startCache(target);
   const front = `${cache.base}${target.pathname}${target.search}`;
   try {
-    const first = await fetch(front, { signal: AbortSignal.timeout(t) }).catch(() => null);
+    const first = await fetchNoFollow(front, { signal: AbortSignal.timeout(t) }).catch(() => null);
     await first?.arrayBuffer().catch(() => null);
     const h = first?.headers.get("payment-required");
     let required: any = null;
@@ -92,17 +93,18 @@ export async function probeCacheLeak(url: string, double: Double, opts: CacheOpt
     const accepted = required?.accepts?.find((a: any) => a.scheme === "exact" && (!opts.network || a.network === opts.network));
     if (first?.status !== 402 || !accepted) {
       return [res(false, "unsupported", { unpaid_status: first?.status ?? null,
-        error: "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded" })];
+        error: "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded",
+        ...(isRedirect(first?.status) ? redirectDetail(first!.status, first!.headers.get("location")) : {}) })];
     }
     double.mode = "reference";
     const before = double.successes.length;
     const sig = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
       payload: freshPayload(accepted) } as any);
-    const paid = await fetch(front, { headers: { "PAYMENT-SIGNATURE": sig }, signal: AbortSignal.timeout(t) });
+    const paid = await fetchNoFollow(front, { headers: { "PAYMENT-SIGNATURE": sig }, signal: AbortSignal.timeout(t) });
     await paid.arrayBuffer();
     const mark = markedPrivate(paid.headers);
     const served = paid.status >= 200 && paid.status < 300;
-    const after = await fetch(front, { signal: AbortSignal.timeout(t) });
+    const after = await fetchNoFollow(front, { signal: AbortSignal.timeout(t) });
     const body = await after.text();
     const fromCache = after.headers.get("x-cache") === "HIT";
     const leaked = after.status >= 200 && after.status < 300;

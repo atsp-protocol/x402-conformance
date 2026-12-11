@@ -8,6 +8,7 @@ import { decodePaymentRequiredHeader } from "@x402/core/http";
 import type { Result } from "./probe.js";
 import { isLoopback, RequestBudgetExceeded } from "./pace.js";
 
+import { fetchNoFollow } from "./nofollow.js";
 /** HEAD is not a GET: off loopback the probe sends it only with the operator's written permission
  * (`--operator-permission REF`, the convention of the devnet runner), and skips R16a without it. */
 export function headNeedsPermission(url: string, permission?: string): boolean {
@@ -21,7 +22,7 @@ export const R16A = "R16a an unpaid HEAD on a paid route never reaches the handl
 
 export interface UnpaidHeadOptions {
   timeoutMs?: number;
-  /** The fetch to send with, e.g. a paced one from createPacedFetch for a live target. Defaults to global fetch. */
+  /** The fetch to send with, e.g. a paced one from createPacedFetch for a live target. Defaults to fetchNoFollow. */
   fetch?: typeof fetch;
   /** The status of an unpaid GET the caller already sent to this URL; the probe then sends only the HEAD. */
   unpaidGetStatus?: number;
@@ -29,7 +30,7 @@ export interface UnpaidHeadOptions {
 
 export async function probeUnpaidHead(url: string, opts: UnpaidHeadOptions = {}): Promise<Result[]> {
   const t = opts.timeoutMs ?? 15_000;
-  const f = opts.fetch ?? fetch;
+  const f = opts.fetch ?? fetchNoFollow;
   let getStatus = opts.unpaidGetStatus;
   if (getStatus === undefined) {
     const get = await f(url, { redirect: "manual", signal: AbortSignal.timeout(t) }).catch(keepBudget);

@@ -14,6 +14,7 @@ import { decodePaymentRequiredHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 /** A client under test: it fetches `url` with its own payment handling and returns what it hands its caller. */
 export type PayingClient = (url: string) => Promise<Response>;
 
@@ -35,8 +36,13 @@ export async function checkClientHandles402(client: PayingClient, url: string, d
     opts: ClientStatusOptions = {}): Promise<Result> {
   const target = new URL(url);
   // The route must ask for payment, or there is nothing to grade.
-  const probe = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  const probe = await fetchNoFollow(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
   await probe?.arrayBuffer().catch(() => null);
+  if (probe && isRedirect(probe.status)) {
+    // A 3xx is not followed (XC-156): there is no offer to grade the client against, and the redirect is no failure.
+    return { check: C1, pass: false, status: "unsupported",
+      detail: { route_status: probe.status, ...redirectDetail(probe.status, probe.headers.get("location")) } };
+  }
   if (probe?.status !== 402 || !offers(probe.headers.get("payment-required"))) {
     return fail("the route did not answer 402 with payment requirements, so nothing was graded",
       { route_status: probe?.status ?? 0 });
@@ -53,7 +59,7 @@ export async function checkClientHandles402(client: PayingClient, url: string, d
       const chunks: Buffer[] = [];
       for await (const c of rq) chunks.push(c as Buffer);
       const method = rq.method ?? "GET";
-      const up = await fetch(new URL(rq.url ?? "/", target),
+      const up = await fetchNoFollow(new URL(rq.url ?? "/", target),
         { method, headers, body: method === "GET" || method === "HEAD" ? undefined : Buffer.concat(chunks) });
       entry.status = up.status;
       entry.offer = up.status === 402 && offers(up.headers.get("payment-required"));
