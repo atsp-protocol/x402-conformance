@@ -25,7 +25,7 @@ import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePayment
 import { BASE_SEPOLIA, DEVNET, NETWORKS, type Double, type Network } from "./double.js";
 import type { Result } from "./probe.js";
 import { userAgent, type Via } from "./report.js";
-import { NO_DOMAIN, signedExactPayload, unsignable } from "./signer.js";
+import { signedExactPayload, unsignable, whyUnsignable } from "./signer.js";
 
 export const R14 = "R14 a crash between a successful /settle and the response settles once, never asks the client " +
   "to pay again, and ends delivered once or refused with the payment surfaced";
@@ -228,7 +228,7 @@ export async function probeCrash(url: string, double: Double, control: ServerCon
   }
   // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
   if (unsignable(accepted)) {
-    return [{ check: R14, pass: false, status: "unsupported", detail: { network: accepted.network, reason: NO_DOMAIN } }];
+    return [{ check: R14, pass: false, status: "unsupported", detail: { network: accepted.network, reason: whyUnsignable(accepted) } }];
   }
   const points: Record<string, unknown> = {};
   let pass = true;

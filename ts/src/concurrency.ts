@@ -13,7 +13,7 @@ import type { Result } from "./probe.js";
 import { freshPayload, newPaymentId, NOT_DECLARED, PAYMENT_IDENTIFIER, withPaymentId } from "./retry.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { NO_DOMAIN, REFUSED, facilitatorCallsSince, refusedBeforeFacilitator, unsignable } from "./signer.js";
+import { facilitatorCallsSince, REFUSED, refusedBeforeFacilitator, unsignable, whyUnsignable } from "./signer.js";
 export const R12 = "R12 parallel requests that carry the same payment identifier are charged at most once, and every "
   + "one that is served names that settlement";
 export const R13 = "R13 the same payment identifier sent to two replicas is charged at most once, and every answer "
@@ -94,7 +94,7 @@ export async function probeParallel(url: string, double: Double, opts: Concurren
   if (!declares(o.required)) return [unsupported(R12, { network: o.accepted.network })];
   // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and R12 is not graded.
   if (unsignable(o.accepted)) {
-    return [{ check: R12, pass: false, status: "unsupported", detail: { network: o.accepted.network, reason: NO_DOMAIN } }];
+    return [{ check: R12, pass: false, status: "unsupported", detail: { network: o.accepted.network, reason: whyUnsignable(o.accepted) } }];
   }
   const n = Math.max(2, opts.parallel ?? 8);
   const id = newPaymentId();
@@ -135,7 +135,7 @@ export async function probeReplicas(a: string, b: string, double: Double, opts: 
   }
   // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and R13 is not graded.
   if (unsignable(oa.accepted) || unsignable(ob.accepted)) {
-    return [{ check: R13, pass: false, status: "unsupported", detail: { network: oa.accepted.network, reason: NO_DOMAIN } }];
+    return [{ check: R13, pass: false, status: "unsupported", detail: { network: oa.accepted.network, reason: whyUnsignable(oa.accepted) ?? whyUnsignable(ob.accepted) } }];
   }
   const id = newPaymentId();
   double.mode = "reference";

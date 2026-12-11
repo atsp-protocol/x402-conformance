@@ -6,7 +6,7 @@ import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
-import { NO_DOMAIN, REFUSED, facilitatorCallsSince, refusedBeforeFacilitator, unsignable } from "./signer.js";
+import { facilitatorCallsSince, REFUSED, refusedBeforeFacilitator, unsignable, whyUnsignable } from "./signer.js";
 
 export const R22 = "R22 after a successful settle the client receives the handler's own 2xx status code and headers, "
   + "never a rewritten 200";
@@ -28,7 +28,7 @@ async function payOnce(route: StatusRoute, double: Double, opts: StatusOptions) 
   const accepted = required?.accepts?.find((a: any) => a.scheme === "exact" && (!opts.network || a.network === opts.network));
   if (r?.status !== 402 || !accepted) return { graded: false, unpaid_status: r?.status ?? null } as const;
   // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and this route is not graded.
-  if (unsignable(accepted)) return { graded: false, unpaid_status: 402, reason: NO_DOMAIN } as const;
+  if (unsignable(accepted)) return { graded: false, unpaid_status: 402, reason: whyUnsignable(accepted) as string } as const;
   double.mode = "reference";
   const before = { calls: double.calls.filter((c) => c.path === "/settle").length, ok: double.successes.length };
   const callsBefore = double.calls.length;

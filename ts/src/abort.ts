@@ -13,7 +13,7 @@ import type { Result } from "./probe.js";
 import { freshPayload, newPaymentId, withPaymentId } from "./retry.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { NO_DOMAIN, REFUSED, facilitatorCallsSince, refusedBeforeFacilitator, unsignable } from "./signer.js";
+import { facilitatorCallsSince, REFUSED, refusedBeforeFacilitator, unsignable, whyUnsignable } from "./signer.js";
 export interface AbortOptions {
   /** Pay on this network when the route offers several. */
   network?: string;
@@ -93,7 +93,7 @@ export async function probeAbort(url: string, double: Double, opts: AbortOptions
   }
   // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
   if (unsignable(accepted)) {
-    return [{ check: CHECK, pass: false, status: "unsupported", detail: { network: accepted.network, reason: NO_DOMAIN } }];
+    return [{ check: CHECK, pass: false, status: "unsupported", detail: { network: accepted.network, reason: whyUnsignable(accepted) } }];
   }
   // The same signed payment is resent, so the payment-identifier id, when the route declares it, rides along.
   const id = newPaymentId();

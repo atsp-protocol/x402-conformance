@@ -18,7 +18,7 @@ import { BASE_SEPOLIA, DEVNET, NETWORKS, type Double, type Mode, type Network } 
 import { userAgent, type Via } from "./report.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { NO_DOMAIN, signedExactPayload, unsignable } from "./signer.js";
+import { signedExactPayload, unsignable, whyUnsignable } from "./signer.js";
 /** "unsupported": the target cannot be graded by this check (e.g. no network the suite pays on). "not_applicable": the
  * property does not apply to this implementation by design (e.g. C2 and C3 on a client that never signs payments). */
 export type Status = "pass" | "fail" | "unsupported" | "not_applicable";
@@ -101,7 +101,7 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
   out.push(res(r0, true, { status: unpaid.status, accepts: offered, graded_on: accepted.network }));
   // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and no paid check is graded.
   if (unsignable(accepted)) {
-    const why = { network: accepted.network, reason: NO_DOMAIN };
+    const why = { network: accepted.network, reason: whyUnsignable(accepted) };
     for (const check of [R1, R2, ...FAULTS.map(([c]) => c), R10]) out.push(res(check, false, why, "unsupported"));
     return out;
   }

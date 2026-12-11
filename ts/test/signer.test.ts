@@ -113,7 +113,7 @@ const NOT_PAID_HERE: Record<string, string> = {
   checkClientKeepsV2: "a client check: the client under test pays, not the probe",
   checkClientRejectsPaymentRequiredContent: "a client check: the client under test pays, not the probe",
   checkClientRetry: "a client check: the client under test pays, not the probe",
-  probeSiwx: "sign-in-with-x: a SIWX message, not an EIP-3009 payment (out of XC-157's scope)",
+  probeSiwx: "pays from its own sign-in-with-x wallet: run in its own case below",
   probePreempt: "Permit2 (out of XC-157's scope)", probeUpto: "the upto scheme (out of XC-157's scope)",
   probeBatch: "batch settlement (out of XC-157's scope)",
   probeFlows: "pays only on a route that declares an upfront or escrow flow: run in its own case below",
@@ -203,6 +203,61 @@ test("signer: recovers to the throwaway address through an MCP session too (X2's
     await new Promise<void>((ok) => { proxy.closeAllConnections(); proxy.close(() => ok()); });
     await d.close();
   }
+});
+
+/** A facilitator in front of the double that records every payment a seller takes to it, and answers 502 after the
+ * double has closed (a /settle held open by settle_timeout) instead of throwing. */
+async function recordingFacilitator(doubleUrl: string) {
+  const seen: any[] = [];
+  const proxy = http.createServer(async (rq, rs) => {
+    let body = ""; for await (const c of rq) body += c;
+    try { const j = JSON.parse(body); if (j?.paymentPayload) seen.push(j); } catch { /* not JSON */ }
+    try {
+      const r = await fetch(`${doubleUrl}${rq.url}`, { method: rq.method, body: rq.method === "GET" ? undefined : body,
+        headers: { "content-type": "application/json" } });
+      rs.writeHead(r.status, { "content-type": "application/json" }); rs.end(await r.text());
+    } catch { if (!rs.headersSent) { rs.writeHead(502); rs.end(); } }
+  });
+  await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));
+  return { url: `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`, seen,
+    close: () => new Promise<void>((ok) => { proxy.closeAllConnections(); proxy.close(() => ok()); }) };
+}
+
+test("signer: recovers to the throwaway wallet's address through sign-in-with-x (W1 to W3's purchase)", async () => {
+  const { startSiwxRulesServer } = await import("../example/siwx-server.js");
+  const d = await startDouble(0);
+  const fac = await recordingFacilitator(d.url);
+  const s: any = await startSiwxRulesServer(fac.url, "");
+  try {
+    await L.probeSiwx(`${s.base}/report`, d);
+    const evm = fac.seen.filter((j) => j.paymentPayload?.payload?.authorization);
+    assert.ok(evm.length > 0, "the SIWX probe took no payment to the facilitator");
+    for (const j of evm) {
+      const from = String(j.paymentPayload.payload.authorization.from).toLowerCase();
+      // Its own throwaway wallet (the address that then signs in), not the run's address.
+      assert.equal(await recovered(j.paymentRequirements, j.paymentPayload.payload), from);
+    }
+  } finally { await s.close(); await fac.close(); await d.close(); }
+});
+
+test("signer: no domain, nor a usable amount, payTo or timeout: the results come back unsupported and nothing is paid", async () => {
+  const d = await startDouble(0);
+  const bad = [{ amount: "0.01" }, { payTo: "abc" }, { maxTimeoutSeconds: "soon" }];
+  try {
+    for (const change of bad) {
+      const s = await startSeller(d.url, "take", { ...offer(), ...change }, PI);
+      try {
+        const rs = await L.probe(s.url, d, { network: BASE_SEPOLIA, deadlineMs: 4000 });   // must not throw
+        const paid = rs.filter((r) => /^R(1|2|3|4|5|6|7|8|9|10) /.test(r.check));
+        assert.ok(paid.length > 0, JSON.stringify(change));
+        for (const r of paid) {
+          assert.equal(r.status, "unsupported", `${JSON.stringify(change)} ${r.check}`);
+          assert.match(String((r.detail as any).reason), /so nothing was signed/);
+        }
+        assert.equal(s.payments.length, 0, `${JSON.stringify(change)}: a payment was sent`);
+      } finally { await s.close(); }
+    }
+  } finally { await d.close(); }
 });
 
 test("signer: recovers to the throwaway known-answer vectors (EIP-712's own example; our digest equals viem's)", () => {

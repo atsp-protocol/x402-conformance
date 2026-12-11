@@ -23,7 +23,7 @@ import { decodePaymentRequiredHeader, decodePaymentResponseHeader, decodePayment
   encodePaymentSignatureHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
-import { facilitatorCallsSince, NO_DOMAIN, REFUSED, refusedBeforeFacilitator, signedExactPayload, unsignable } from "./signer.js";
+import { facilitatorCallsSince, REFUSED, refusedBeforeFacilitator, signedExactPayload, unsignable, whyUnsignable } from "./signer.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 export const PAYMENT_IDENTIFIER = "payment-identifier";
@@ -116,7 +116,7 @@ export async function probeRetry(url: string, double: Double, opts: RetryOptions
   const R20B = "R20b a retry resending the same signed payment is not settled twice and gets the original result";
   // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
   if (unsignable(accepted)) {
-    const why = { network: accepted.network, reason: NO_DOMAIN };
+    const why = { network: accepted.network, reason: whyUnsignable(accepted) };
     for (const check of [ctl, R20A, R20C, R20B]) out.push({ check, pass: false, status: "unsupported", detail: why });
     return out;
   }

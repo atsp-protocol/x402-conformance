@@ -17,7 +17,7 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { NO_DOMAIN, REFUSED, facilitatorCallsSince, refusedBeforeFacilitator, signedExactPayload, unsignable } from "./signer.js";
+import { facilitatorCallsSince, REFUSED, refusedBeforeFacilitator, signedExactPayload, unsignable, whyUnsignable } from "./signer.js";
 export interface BindingTargets {
   /** A paid route at the lower price. */
   cheap?: string;
@@ -94,7 +94,7 @@ export async function probeBinding(t: BindingTargets, double: Double, network?: 
     }
     // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
     if (unsignable(cheap.accepted) || unsignable(dear.accepted)) {
-      out.push({ check: pre, pass: false, status: "unsupported", detail: { network: dear.accepted.network, reason: NO_DOMAIN } });
+      out.push({ check: pre, pass: false, status: "unsupported", detail: { network: dear.accepted.network, reason: whyUnsignable(cheap.accepted) ?? whyUnsignable(dear.accepted) } });
       return false;
     }
     const ctlCheap = await paid(cheapUrl, sign(cheap.required, cheap.accepted));
@@ -150,7 +150,7 @@ export async function probeBinding(t: BindingTargets, double: Double, network?: 
     }
     // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
     if (unsignable(ca.accepted) || unsignable(cb.accepted)) {
-      out.push({ check, pass: false, status: "unsupported", detail: { network: ca.accepted.network, reason: NO_DOMAIN } });
+      out.push({ check, pass: false, status: "unsupported", detail: { network: ca.accepted.network, reason: whyUnsignable(ca.accepted) ?? whyUnsignable(cb.accepted) } });
       return;
     }
     const [lo, hi, cLo] = BigInt(ca.accepted.amount) < BigInt(cb.accepted.amount) ? [a, b, ca] : [b, a, cb];
@@ -227,7 +227,7 @@ async function siwxCheck(t: { cheap: string; expensive: string }, _double: Doubl
     }
     // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
     if (unsignable(cheap.accepted) || unsignable(dear.accepted)) {
-      return { check: R11F, pass: false, status: "unsupported", detail: { network: dear.accepted.network, reason: NO_DOMAIN } };
+      return { check: R11F, pass: false, status: "unsupported", detail: { network: dear.accepted.network, reason: whyUnsignable(cheap.accepted) ?? whyUnsignable(dear.accepted) } };
     }
     // control: an honest buyer of the expensive route is let back in with SIWX alone
     const honest = wallet();

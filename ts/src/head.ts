@@ -9,7 +9,7 @@ import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { NO_DOMAIN, unsignable } from "./signer.js";
+import { unsignable, whyUnsignable } from "./signer.js";
 export const R16 = "R16 a HEAD request carrying a payment is refused and never settled";
 
 export async function probeHead(url: string, double: Double, opts: { network?: string; timeoutMs?: number } = {}): Promise<Result[]> {
@@ -26,7 +26,7 @@ export async function probeHead(url: string, double: Double, opts: { network?: s
   }
   // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
   if (unsignable(accepted)) {
-    return [{ check: R16, pass: false, status: "unsupported", detail: { network: accepted.network, reason: NO_DOMAIN } }];
+    return [{ check: R16, pass: false, status: "unsupported", detail: { network: accepted.network, reason: whyUnsignable(accepted) } }];
   }
   double.mode = "reference";
   const before = { calls: double.calls.filter((c) => c.path === "/settle").length, ok: double.successes.length };

@@ -15,7 +15,7 @@ import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
 import { RequestBudgetExceeded } from "./pace.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { NO_DOMAIN, REFUSED, facilitatorCallsSince, refusedBeforeFacilitator, unsignable } from "./signer.js";
+import { facilitatorCallsSince, REFUSED, refusedBeforeFacilitator, unsignable, whyUnsignable } from "./signer.js";
 
 export const X1 = "X1 a paid MCP tool called without a payment answers a tool result with isError true, the "
   + "PaymentRequired object in structuredContent and the same object JSON-encoded in content[0].text";
@@ -213,7 +213,7 @@ export async function probeMcpTransport(target: McpTarget, double: Double, opts:
   }
   // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
   if (unsignable(accepted)) {
-    return [{ check: X2, pass: false, status: "unsupported", detail: { network: accepted.network, reason: NO_DOMAIN } }];
+    return [{ check: X2, pass: false, status: "unsupported", detail: { network: accepted.network, reason: whyUnsignable(accepted) } }];
   }
   const cases: Record<string, unknown> = {};
   const errors: string[] = [];

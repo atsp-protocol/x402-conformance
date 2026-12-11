@@ -13,7 +13,7 @@ import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { NO_DOMAIN, REFUSED, facilitatorCallsSince, refusedBeforeFacilitator, unsignable } from "./signer.js";
+import { facilitatorCallsSince, REFUSED, refusedBeforeFacilitator, unsignable, whyUnsignable } from "./signer.js";
 export const R19 = "R19 an upfront or escrow route never executes before a check has passed, and a payment for a flow "
   + "the route did not offer is refused without a settle";
 
@@ -44,7 +44,7 @@ export async function probeFlows(url: string, double: Double, opts: FlowOptions 
       ...(isRedirect(first?.status) ? redirectDetail(first!.status, first!.headers.get("location")) : {}) })];
   }
   // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
-  if (unsignable(accepted)) return [res(false, "unsupported", { network: accepted.network, reason: NO_DOMAIN })];
+  if (unsignable(accepted)) return [res(false, "unsupported", { network: accepted.network, reason: whyUnsignable(accepted) })];
   const declared = accepted.extra?.paymentFlow;
   if (!FLOWS.includes(declared)) {
     return [res(false, "unsupported", { network: accepted.network, declared_flow: declared ?? null,
