@@ -104,13 +104,17 @@ class Offline(unittest.TestCase):
         import http.server
         import threading
         import urllib.error
+
         from x402conf.devnet import runner as R
 
         hits: list[str] = []
 
         class Away(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
-                hits.append(self.path); self.send_response(200); self.end_headers(); self.wfile.write(b"{}")
+                hits.append(self.path)
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"{}")
             do_POST = do_GET
             def log_message(self, *a):
                 pass
@@ -125,7 +129,9 @@ class Offline(unittest.TestCase):
                 n = int(self.headers.get("content-length") or 0)
                 if n:
                     self.rfile.read(n)
-                self.send_response(302); self.send_header("location", to + "/moved"); self.end_headers()
+                self.send_response(302)
+                self.send_header("location", to + "/moved")
+                self.end_headers()
             do_GET = do_POST = _moved
             def log_message(self, *a):
                 pass
@@ -145,7 +151,8 @@ class Offline(unittest.TestCase):
             self.assertEqual(hits, [], "the 302's Location received a request")
         finally:
             for srv in (away, moved):
-                srv.shutdown(); srv.server_close()
+                srv.shutdown()
+                srv.server_close()
 
     def test_devnet_fixture_targets_devnet(self):
         fx = M.load_fixture("devnet")
