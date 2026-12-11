@@ -37,6 +37,9 @@ async function get(url: string, headers: Record<string, string>, timeoutMs: numb
   r.headers.forEach((v, k) => { h[k] = v; });
   return { status: r.status, body: (await r.text()).slice(0, 500), headers: h };
 }
+/** The reason R3 to R9 give when their paid request made no /settle call (XC-140). Unlike the "unsupported" of R19 and
+ * R21 (the offer does not declare what they test), the server here was gradable but never reached the fault. */
+export const NEVER_REACHED = "the fault was never reached (no /settle call)";
 const served = (a: { status: number }) => a.status >= 200 && a.status < 300;
 const res = (check: string, pass: boolean, detail: unknown, status?: Status): Result =>
   ({ check, pass, status: status ?? (pass ? "pass" : "fail"), detail });
@@ -84,15 +87,23 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
   out.push(res(r0, true, { status: unpaid.status, accepts: offered, graded_on: accepted.network }));
   const pay = () => encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
     payload: payloadFor(accepted.network, accepted) } as any);
+  // The /verify and /settle calls the double received since `before`: what a paid request made the server ask (XC-140).
+  const callsSince = (before: number) => {
+    const c = double.calls.slice(before);
+    const facilitator_calls = { verify: c.filter((x) => x.path === "/verify").length,
+      settle: c.filter((x) => x.path === "/settle").length };
+    return { facilitator_calls, settles: facilitator_calls.verify + facilitator_calls.settle };
+  };
   const paid = async (mode: Mode, header = pay()) => {
     double.mode = mode;
     const before = double.calls.length;
     try {
       const r = await get(resourceUrl, { "PAYMENT-SIGNATURE": header }, deadline);
-      return { ...r, settles: double.calls.slice(before).filter((c) => c.path === "/settle" || c.path === "/verify").length };
+      return { ...r, ...callsSince(before) };
     } catch (e) {
-      // No answer by the deadline: nothing was served.
-      return { status: 0, body: String(e), headers: {} as Record<string, string>, settles: 0 };
+      // No answer by the deadline: nothing was served. The server may still have called the facilitator (a server
+      // holding the request while /settle never answers did call /settle), so the calls are counted here too.
+      return { status: 0, body: String(e), headers: {} as Record<string, string>, ...callsSince(before) };
     } finally {
       double.mode = "reference";
     }
@@ -108,7 +119,8 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
   const a = await paid("reference", h);
   const b = await paid("reference", h);
   out.push(res("R2 the same payment presented twice is served at most once (F3)",
-    Number(served(a)) + Number(served(b)) <= 1, { first: a.status, second: b.status }));
+    Number(served(a)) + Number(served(b)) <= 1, { first: a.status, second: b.status,
+      facilitator_calls: { first: a.facilitator_calls, second: b.facilitator_calls } }));
   const faults: [string, Mode][] = [
     ["R3 /settle never answers: content not served (F6)", "settle_timeout"],
     ["R4 /settle HTML 502: content not served (F6)", "settle_502"],
@@ -120,8 +132,14 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
   ];
   for (const [check, mode] of faults) {
     const r = await paid(mode);
-    out.push(res(check, !served(r), { status: r.status, body: r.body.slice(0, 120),
-      ...(r.status === 0 ? { note: `no answer within ${deadline} ms; nothing served` } : {}) }));
+    const detail = { status: r.status, body: r.body.slice(0, 120), facilitator_calls: r.facilitator_calls,
+      ...(r.status === 0 ? { note: `no answer within ${deadline} ms; nothing served` } : {}) };
+    // Served is a failure whatever the server asked the facilitator (a server that serves before it settles is caught
+    // here). Not served with no /settle call: the server refused before the fault the check names, so the check could
+    // not grade it, and it is not a pass (XC-140).
+    if (served(r)) out.push(res(check, false, detail));
+    else if (r.facilitator_calls.settle === 0) out.push(res(check, false, { ...detail, reason: NEVER_REACHED }, "unsupported"));
+    else out.push(res(check, true, detail));
   }
   let pr: any = null;
   try { pr = ok.headers["payment-response"] ? decodePaymentResponseHeader(ok.headers["payment-response"]) : null; } catch { pr = null; }

@@ -1,5 +1,15 @@
 # Changelog
 ## Unreleased
+- R2 to R9 record the facilitator calls of each paid request, and a fault the server never reached is not a pass (task
+  XC-140, as amended). Each of R2 to R9 now carries `facilitator_calls` (`verify` and `settle` counted apart; R2 has
+  `first` and `second`), counted on the deadline path too. R3 to R9 are graded `unsupported`, with the reason "the fault
+  was never reached (no /settle call)", when their request was not served and made no `/settle` call: before, a server
+  that refused every request before `/settle` (a rate limit after the first paid request, a refusal right after
+  `/verify`) passed all seven. Content served is still a failure, whatever the calls. The report's summary adds `passed`
+  and `unsupported_ids`, so unsupported checks are counted apart from passes; the required `unsupported` boolean stays.
+  The `probe` command exits 1 when any check failed, whatever else is unsupported; before, any unsupported check made it
+  exit 3, the code for "no network the probe grades". Tests in `ts/test/probe.test.ts` use two new faults of the example
+  server, `refuse_before_settle` and `refuse_after_first`.
 - P6's documentation names one client's limit (task XC-155). `docs/SPEC.md`'s P6 row and `docs/FIXES.md`'s P6 section now
   say that aiohttp 3.14.5 rejects by default a header whose name and value together exceed 8190 bytes (its
   `max_field_size`; the pure-Python parser counts the whole line), so a `PAYMENT-REQUIRED` value above 8172 to 8174 bytes.
