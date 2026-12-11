@@ -1,0 +1,31 @@
+# Spike for XC-168 step (0): what a reusable workflow, called by full path at a commit, sees as its own commit.
+name: conformance spike
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  spike:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Record the commits this job sees
+        env:
+          X402_JOB_WORKFLOW_SHA: ${{ job.workflow_sha }}
+          X402_JOB_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          X402_JOB_WORKFLOW_FILE_PATH: ${{ job.workflow_file_path }}
+          X402_GITHUB_SHA: ${{ github.sha }}
+          X402_GITHUB_WORKFLOW_SHA: ${{ github.workflow_sha }}
+          X402_GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: python3 -c "import json,os; json.dump({k[5:].lower(): os.environ[k] for k in sorted(os.environ) if k.startswith('X402_')}, open('spike.json','w'), indent=1)"
+      - run: cat spike.json
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: spike.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spike
+          path: spike.json
