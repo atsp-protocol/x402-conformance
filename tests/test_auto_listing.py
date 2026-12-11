@@ -274,6 +274,20 @@ class Merge(unittest.TestCase):
         stale = {**self.tree, "README.md": open(os.path.join(self.root, "README.md"), encoding="utf-8").read()}
         self.refused("tools/matrix_rows.py --check fails at the head", self.pr(tree=stale))
 
+    def test_a_readme_change_outside_the_matrix_block(self) -> None:
+        # matrix_rows.py --check proves only the block; any other byte of README.md that differs from the base refuses.
+        md = self.tree["README.md"]
+        for head in (md.replace("<!-- matrix:start -->", "Added line.\n\n<!-- matrix:start -->"), md + "x",
+                     md.rstrip("\n"), md.replace("<!-- matrix:end -->", "")):
+            with self.subTest(head=head[-40:]):
+                self.refused("README outside the matrix block", self.pr(tree={**self.tree, "README.md": head}))
+
+    def test_a_matrix_md_change_outside_its_generated_block(self) -> None:
+        md = self.tree.get("docs/MATRIX.md") or open(os.path.join(self.root, "docs/MATRIX.md"), encoding="utf-8").read()
+        head = md.replace("<!-- matrix-rows:start -->", "Added line.\n\n<!-- matrix-rows:start -->")
+        self.assertNotEqual(head, md)
+        self.refused("docs/MATRIX.md outside the matrix block", self.pr(tree={**self.tree, "docs/MATRIX.md": head}))
+
     def test_an_extra_path(self) -> None:
         self.refused("outside the row's files", self.pr(files=[*self.tree, "tools/auto_listing.py"]))
 

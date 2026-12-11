@@ -30,7 +30,9 @@ A row is eligible only when all of these hold; anything else stays on the hand p
 
 A labelled pull request merges only when it was opened by github-actions[bot] from a branch of this repository,
 changes only that row's files (matrix/rows/<slug>.json, matrix/attestations/<slug>.json and the files
-tools/matrix_rows.py generates from them, which its --check proves are generated), has carried the label for 24 hours
+tools/matrix_rows.py generates from them, which its --check proves are generated; README.md and docs/MATRIX.md
+only inside their generated block, so any other byte of either that differs from the base is refused), has carried
+the label for 24 hours
 at an unchanged head, has no 'matrix-row: hold' label, and the eligibility recomputed from the files at that head
 passes. The owner vetoes with 'matrix-row: hold' or by closing the pull request.
 
@@ -474,6 +476,33 @@ def head_tree(pr: dict[str, object], root: str, slug: str) -> str | None:
     return d
 
 
+def outside_block(md: bytes, start: str, end: str) -> bytes | None:
+    """md without its one generated block (markers included); None when the markers are not there exactly once."""
+    a, b = start.encode(), end.encode()
+    if md.count(a) != 1 or md.count(b) != 1 or md.index(b) < md.index(a):
+        return None
+    return md[:md.index(a)] + md[md.index(b) + len(b):]
+
+
+def outside_generated(root: str, tree: str) -> list[str]:
+    """README.md and docs/MATRIX.md at the head equal the base outside their generated block, byte for byte."""
+    import matrix_rows as M  # noqa: PLC0415
+    bad: list[str] = []
+    for path, start, end, name in ((M.README, M.RSTART, M.REND, "README"), (M.MD_OUT, M.START, M.END, M.MD_OUT)):
+        try:
+            p = subprocess.run(["git", "-C", root, "show", f"HEAD:{path}"], capture_output=True, timeout=300)
+            with open(os.path.join(tree, path), "rb") as f:
+                head = f.read()
+        except (OSError, subprocess.SubprocessError):
+            bad.append(f"{name} outside the matrix block: the base or head file could not be read")
+            continue
+        base_out = outside_block(p.stdout, start, end) if p.returncode == 0 else None
+        head_out = outside_block(head, start, end)
+        if base_out is None or head_out is None or base_out != head_out:
+            bad.append(f"{name} outside the matrix block: {path} differs from the base outside its generated block")
+    return bad
+
+
 def ci_checks(tree: str) -> list[str]:
     """The checks CI runs on matrix files, at the head: the rows and table, the attestations, and the README."""
     bad: list[str] = []
@@ -578,6 +607,7 @@ def cmd_merge(argv: list[str], root: str) -> int:
                         bad += [f"  {w}" for w in why]
                     else:
                         bad += ci_checks(tree)
+                        bad += outside_generated(root, tree)
                         if not bad and not offline and not reverify(doc, row, commit, root):  # type: ignore[arg-type]
                             bad.append("the committed run's signature does not verify at the pinned commit")
                 finally:
