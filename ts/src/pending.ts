@@ -96,6 +96,8 @@ export async function probePending(url: string, double: Double, opts: PendingOpt
   }
   // 3. Settled, but the answer never arrived: the server's answer surfaces the payment, and the retries of the same
   //    payment are served at most once (the facilitator reports the duplicate) or refused with the payment surfaced.
+  //    When the double completed the settlement, the payment is final: the content must be served exactly once across
+  //    the lost answer and its retries (XC-141). When it completed none, a refusal with the payment surfaced passes.
   {
     const p = payment();
     double.mode = "reference";
@@ -106,10 +108,17 @@ export async function probePending(url: string, double: Double, opts: PendingOpt
     const retry = await send(url, p.sig, p.refs, t);
     const again = await send(url, p.sig, p.refs, t);
     const grants = [lost, retry, again].filter((a) => a.served).length;
-    scenarios.late_success = { lost, retry, again, successful_settles: double.successes.length - before, served: grants };
+    const settled = double.successes.length - before;
+    const outcome = settled === 0 ? "not settled"
+      : grants === 0 ? "settled, never served" : grants === 1 ? "served once" : "served more than once";
+    scenarios.late_success = { lost, retry, again, successful_settles: settled, served: grants, outcome };
     if (lost.served) problems.push("the content was served for a settlement the server never heard back on");
     else if (!lost.surfaced) problems.push("the unanswered settlement was refused without surfacing the payment");
     if (grants > 1) problems.push("the content was served more than once for one payment");
+    if (settled > 0 && grants === 0) {
+      problems.push("settled, never served: the double completed the settlement whose answer was lost, but neither that "
+        + "request nor its retries were served");
+    }
     for (const a of [retry, again]) if (!a.served && !a.surfaced) { problems.push("a retry after a lost answer was refused without surfacing the payment"); break; }
   }
   double.mode = "reference";
