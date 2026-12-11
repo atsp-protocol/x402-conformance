@@ -79,11 +79,13 @@
     "tools/no_follow_guard.py",
     "docs/ARCHITECTURE.md",
     "tools/interdeps.py",
+    "README.md",
+    "ts/README.md",
     "docs/SPEC.md",
     "docs/USING.md",
     "CHANGELOG.md"
    ],
-   "why": "the five files whose default passes the global fetch as a value; docs/ARCHITECTURE.md and tools/interdeps.py name the two new files (the components table and the component map, which CI's docs-aligned and coverage checks require), as XC-151 had for name_guard."
+   "why": "the five files whose default passes the global fetch as a value; docs/ARCHITECTURE.md and tools/interdeps.py name the two new files (the components table and the component map, which CI's docs-aligned and coverage checks require), as XC-151 had for name_guard; README.md's exit-code table and ts/README.md's exit codes, where a redirect is now a cause of exit 3."
   },
   {
    "task": "XC-156",
