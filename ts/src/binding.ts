@@ -17,7 +17,7 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { facilitatorCallsSince, REFUSED, refusedBeforeFacilitator, signedExactPayload, unsignable, whyUnsignable } from "./signer.js";
+import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, signedExactPayload, whyNotPaid } from "./signer.js";
 export interface BindingTargets {
   /** A paid route at the lower price. */
   cheap?: string;
@@ -71,7 +71,8 @@ const sign = (required: any, accepted: any, opts: { resource?: any; payer?: { ke
   encodePaymentSignatureHeader({ x402Version: 2, resource: opts.resource ?? required.resource, accepted,
     payload: payloadFor(accepted, opts.payer) } as any);
 
-export async function probeBinding(t: BindingTargets, double: Double, network?: string): Promise<Result[]> {
+export async function probeBinding(t: BindingTargets, double: Double, network?: string,
+    opts: OperatorPermission = {}): Promise<Result[]> {
   const out: Result[] = [];
   const paid = async (url: string, header: string, method = "GET") => {
     double.mode = "reference";
@@ -92,9 +93,11 @@ export async function probeBinding(t: BindingTargets, double: Double, network?: 
         amounts: [cheap.accepted?.amount, dear.accepted?.amount] }));
       return false;
     }
-    // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
-    if (unsignable(cheap.accepted) || unsignable(dear.accepted)) {
-      out.push({ check: pre, pass: false, status: "unsupported", detail: { network: dear.accepted.network, reason: whyUnsignable(cheap.accepted) ?? whyUnsignable(dear.accepted) } });
+    // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is sent.
+    const notPaid = whyNotPaid(cheap.accepted, [cheapUrl, dearUrl], opts.operatorPermission)
+      ?? whyNotPaid(dear.accepted, [cheapUrl, dearUrl], opts.operatorPermission);
+    if (notPaid) {
+      out.push({ check: pre, pass: false, status: "unsupported", detail: { network: dear.accepted.network, reason: notPaid } });
       return false;
     }
     const ctlCheap = await paid(cheapUrl, sign(cheap.required, cheap.accepted));
@@ -148,9 +151,11 @@ export async function probeBinding(t: BindingTargets, double: Double, network?: 
         amounts: [ca.accepted?.amount, cb.accepted?.amount] }));
       return;
     }
-    // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
-    if (unsignable(ca.accepted) || unsignable(cb.accepted)) {
-      out.push({ check, pass: false, status: "unsupported", detail: { network: ca.accepted.network, reason: whyUnsignable(ca.accepted) ?? whyUnsignable(cb.accepted) } });
+    // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is sent.
+    const notPaid = whyNotPaid(ca.accepted, [a.url, b.url], opts.operatorPermission)
+      ?? whyNotPaid(cb.accepted, [a.url, b.url], opts.operatorPermission);
+    if (notPaid) {
+      out.push({ check, pass: false, status: "unsupported", detail: { network: ca.accepted.network, reason: notPaid } });
       return;
     }
     const [lo, hi, cLo] = BigInt(ca.accepted.amount) < BigInt(cb.accepted.amount) ? [a, b, ca] : [b, a, cb];
@@ -165,7 +170,7 @@ export async function probeBinding(t: BindingTargets, double: Double, network?: 
     await swap("R11d a payment for the cheaper query presented with the dearer query is refused before /settle",
       { url: t.byQuery[0], method: "GET" }, { url: t.byQuery[1], method: "GET" });
   }
-  if (t.siwx) out.push(await siwxCheck(t.siwx, double, paid));
+  if (t.siwx) out.push(await siwxCheck(t.siwx, double, paid, opts.operatorPermission));
 
   if (t.parameterised) {
     const ctl = await get(t.parameterised.replace("{id}", "42"));
@@ -187,8 +192,8 @@ const R11F = "R11f with sign-in-with-x, access is recorded for the route that wa
   "resource.url (x402#3838)";
 
 async function siwxCheck(t: { cheap: string; expensive: string }, _double: Double,
-    paid: (url: string, header: string) => Promise<{ status: number; settles: number; facilitator_calls: { verify: number; settle: number } }>):
-    Promise<Result> {
+    paid: (url: string, header: string) => Promise<{ status: number; settles: number; facilitator_calls: { verify: number; settle: number } }>,
+    permission?: string): Promise<Result> {
   // Optional dependencies: a SIWX server already has them. Without them R11f is unsupported, not failed.
   let siwx: any, accounts: any;
   try {
@@ -225,9 +230,11 @@ async function siwxCheck(t: { cheap: string; expensive: string }, _double: Doubl
     if (!cheap.accepted || !dear.accepted || !String(cheap.accepted.network).startsWith("eip155:")) {
       return res(R11F, false, { error: "both SIWX routes must answer 402 with an exact EVM offer" });
     }
-    // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
-    if (unsignable(cheap.accepted) || unsignable(dear.accepted)) {
-      return { check: R11F, pass: false, status: "unsupported", detail: { network: dear.accepted.network, reason: whyUnsignable(cheap.accepted) ?? whyUnsignable(dear.accepted) } };
+    // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is sent.
+    const notPaid = whyNotPaid(cheap.accepted, [t.cheap, t.expensive], permission)
+      ?? whyNotPaid(dear.accepted, [t.cheap, t.expensive], permission);
+    if (notPaid) {
+      return { check: R11F, pass: false, status: "unsupported", detail: { network: dear.accepted.network, reason: notPaid } };
     }
     // control: an honest buyer of the expensive route is let back in with SIWX alone
     const honest = wallet();

@@ -8,6 +8,7 @@
 import { randomBytes } from "node:crypto";
 import { secp256k1 } from "@noble/curves/secp256k1";
 import { keccak_256 } from "@noble/hashes/sha3";
+import { isLoopback } from "./pace.js";
 
 /** The EVM chains the probes sign on: Base Sepolia (84532), the network they grade, and Ethereum Sepolia (11155111),
  * which R11b uses for its altered-network payment. Both are test networks; no other chain is ever signed for. */
@@ -134,6 +135,33 @@ export function whyUnsignable(accepted: any): string | null {
 
 /** True for an offer the probes cannot pay (whyUnsignable names why). */
 export const unsignable = (accepted: any): boolean => whyUnsignable(accepted) !== null;
+
+/** The operator's written permission to send signed test payments to a host off loopback: the CLI's
+ * --operator-permission REF (for example the consent issue's URL). Without it a paid probe sends no payment off
+ * loopback (owner rule: never a payment or a signature against a third party without the operator's permission). */
+export interface OperatorPermission { operatorPermission?: string }
+
+/** Why a paid probe sends nothing to these URLs, or null: a host off loopback (anything but localhost, 127/8 and ::1)
+ * needs the operator's written permission. Names the host only, never the path or query. */
+export function whyNotSentTo(urls: string | readonly (string | undefined)[], permission?: string): string | null {
+  if ((permission ?? "").trim()) return null;
+  for (const u of (typeof urls === "string" ? [urls] : urls)) {
+    if (u === undefined) continue;
+    let host: string, off: boolean;
+    try { host = new URL(u).host; off = !isLoopback(u); } catch { host = "an unparsable URL"; off = true; }
+    if (off) {
+      return `a signed test payment goes to a host off loopback only with the operator's written permission ` +
+        `(--operator-permission); ${host} is off loopback, so nothing was sent`;
+    }
+  }
+  return null;
+}
+
+/** Why a paid check pays nothing: the offer is not one the signer may use, or its host is off loopback without the
+ * operator's permission. null when it may pay. */
+export function whyNotPaid(accepted: any, urls: string | readonly (string | undefined)[], permission?: string): string | null {
+  return whyUnsignable(accepted) ?? whyNotSentTo(urls, permission);
+}
 
 /** The reason a check gives when the server refused its control payment before asking any facilitator (XC-157): the
  * fault the check names was never reached, so it is not graded; never a pass, never a fail. */

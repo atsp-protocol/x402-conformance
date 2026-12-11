@@ -15,7 +15,7 @@ import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
 import { RequestBudgetExceeded } from "./pace.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { facilitatorCallsSince, REFUSED, refusedBeforeFacilitator, unsignable, whyUnsignable } from "./signer.js";
+import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, whyNotPaid } from "./signer.js";
 
 export const X1 = "X1 a paid MCP tool called without a payment answers a tool result with isError true, the "
   + "PaymentRequired object in structuredContent and the same object JSON-encoded in content[0].text";
@@ -24,7 +24,7 @@ export const X2 = "X2 a paid MCP tool call gets no tool result when /settle time
 
 /** An MCP server reachable over Streamable HTTP, and the paid tool to call. */
 export interface McpTarget { url: string; tool: string; arguments?: Record<string, unknown> }
-export interface McpOptions {
+export interface McpOptions extends OperatorPermission {
   /** Network to pay on when the tool offers several; defaults to the first of NETWORKS it offers. */
   network?: string;
   /** How long one JSON-RPC request may take. A server still holding a paid call at the deadline has served nothing. */
@@ -211,9 +211,10 @@ export async function probeMcpTransport(target: McpTarget, double: Double, opts:
     return [{ check: X2, pass: false, status: "unsupported", detail: { error: "the unpaid tool call did not answer a "
       + `payment-required tool result with an exact offer on ${want.join(" or ")}`, answer: unpaid.error ?? unpaid.result ?? unpaid.raw } }];
   }
-  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
-  if (unsignable(accepted)) {
-    return [{ check: X2, pass: false, status: "unsupported", detail: { network: accepted.network, reason: whyUnsignable(accepted) } }];
+  // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is sent.
+  const notPaid = whyNotPaid(accepted, target.url, opts.operatorPermission);
+  if (notPaid) {
+    return [{ check: X2, pass: false, status: "unsupported", detail: { network: accepted.network, reason: notPaid } }];
   }
   const cases: Record<string, unknown> = {};
   const errors: string[] = [];

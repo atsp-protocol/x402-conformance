@@ -13,8 +13,8 @@ import type { Result } from "./probe.js";
 import { freshPayload, newPaymentId, withPaymentId } from "./retry.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { facilitatorCallsSince, REFUSED, refusedBeforeFacilitator, unsignable, whyUnsignable } from "./signer.js";
-export interface AbortOptions {
+import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, whyNotPaid } from "./signer.js";
+export interface AbortOptions extends OperatorPermission {
   /** Pay on this network when the route offers several. */
   network?: string;
   /** How long the double holds /settle after the client has gone (default 1500 ms). */
@@ -91,9 +91,10 @@ export async function probeAbort(url: string, double: Double, opts: AbortOptions
     return [res(false, { status: r?.status ?? null, network: opts.network ?? null,
       error: "the route did not answer 402 with an exact offer the probe can pay" })];
   }
-  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
-  if (unsignable(accepted)) {
-    return [{ check: CHECK, pass: false, status: "unsupported", detail: { network: accepted.network, reason: whyUnsignable(accepted) } }];
+  // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is sent.
+  const notPaid = whyNotPaid(accepted, url, opts.operatorPermission);
+  if (notPaid) {
+    return [{ check: CHECK, pass: false, status: "unsupported", detail: { network: accepted.network, reason: notPaid } }];
   }
   // The same signed payment is resent, so the payment-identifier id, when the route declares it, rides along.
   const id = newPaymentId();

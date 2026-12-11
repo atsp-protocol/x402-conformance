@@ -3,6 +3,7 @@
 // than maxRequests in total when a cap is set (it throws RequestBudgetExceeded before anything leaves the machine),
 // and logs one line per request. Loopback targets are counted and logged but not spaced. No request follows a redirect
 // (XC-142): a 3xx is the answer, and its Location is kept in the record.
+import { isIP } from "node:net";
 import { fetchNoFollow } from "./nofollow.js";
 
 export const DEFAULT_MIN_INTERVAL_MS = 5_000;
@@ -28,9 +29,12 @@ export interface PacedRequest {
 }
 export type PacedFetch = typeof fetch & { requests: PacedRequest[] };
 
+/** Whether a URL's host is this machine: localhost, ::1, or an IPv4 address in 127/8. A DNS name that merely starts
+ * with "127." (127.example.net, 127.0.0.1.nip.io) resolves wherever its owner points it, so it is not loopback. WHATWG
+ * URL parsing already turns numeric forms (0x7f000001, 2130706433, 127.1) into dotted IPv4. */
 export function isLoopback(url: string): boolean {
   const h = new URL(url).hostname.replace(/^\[|\]$/g, "").toLowerCase();
-  return h === "localhost" || h === "::1" || /^127\./.test(h);
+  return h === "localhost" || h === "::1" || (isIP(h) === 4 && h.startsWith("127."));
 }
 
 export function createPacedFetch(opts: PaceOptions = {}): PacedFetch {

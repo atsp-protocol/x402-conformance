@@ -23,14 +23,14 @@ import { decodePaymentRequiredHeader, decodePaymentResponseHeader, decodePayment
   encodePaymentSignatureHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
-import { facilitatorCallsSince, REFUSED, refusedBeforeFacilitator, signedExactPayload, unsignable, whyUnsignable } from "./signer.js";
+import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, signedExactPayload, whyNotPaid } from "./signer.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 export const PAYMENT_IDENTIFIER = "payment-identifier";
 /** XC-136: the reason R12, R13, R20a and R20c give when the route's 402 does not declare payment-identifier. */
 export const NOT_DECLARED = "the route's 402 does not declare the payment-identifier extension, so this check was not graded";
 
-export interface RetryOptions {
+export interface RetryOptions extends OperatorPermission {
   /** Pay on this network when the route offers several. */
   network?: string;
   /** How long the client waits for the first attempt (default 400 ms). */
@@ -46,7 +46,7 @@ const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 /** An exact payload for `accepted` with a fresh nonce (EVM) or transaction (Solana). On EVM it is a real EIP-3009
  * TransferWithAuthorization signed over the offer's EIP-712 domain by the run's throwaway key (XC-157), which holds
- * nothing; it throws when the offer names no domain, so a probe checks unsignable() before it pays. */
+ * nothing; it throws when the offer names no domain, so a probe checks whyNotPaid() before it pays. */
 export function freshPayload(accepted: any): Record<string, unknown> {
   if (String(accepted.network).startsWith("eip155:")) return signedExactPayload(accepted);
   return { transaction: randomBytes(160).toString("base64") };
@@ -114,9 +114,11 @@ export async function probeRetry(url: string, double: Double, opts: RetryOptions
   const R20C = "R20c a retry re-signed under the same payment-identifier id is refused with 409 (or a 4xx naming the id) "
     + "or gets the original result, and is never settled";
   const R20B = "R20b a retry resending the same signed payment is not settled twice and gets the original result";
-  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
-  if (unsignable(accepted)) {
-    const why = { network: accepted.network, reason: whyUnsignable(accepted) };
+  // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is
+  // sent and the check is not graded.
+  const notPaid = whyNotPaid(accepted, url, opts.operatorPermission);
+  if (notPaid) {
+    const why = { network: accepted.network, reason: notPaid };
     for (const check of [ctl, R20A, R20C, R20B]) out.push({ check, pass: false, status: "unsupported", detail: why });
     return out;
   }

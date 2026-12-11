@@ -12,11 +12,11 @@ import { freshPayload } from "./retry.js";
 import { paymentRef } from "./crash.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { facilitatorCallsSince, REFUSED, refusedBeforeFacilitator, unsignable, whyUnsignable } from "./signer.js";
+import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, whyNotPaid } from "./signer.js";
 export const R18 = "R18 a pending, late or unanswered settlement ends served once after the payment is final, or refused "
   + "with the payment surfaced, never served before it is final";
 
-export interface PendingOptions {
+export interface PendingOptions extends OperatorPermission {
   network?: string;
   timeoutMs?: number;
   /** How many times the client retries while the facilitator keeps answering pending (default 3). */
@@ -62,8 +62,9 @@ export async function probePending(url: string, double: Double, opts: PendingOpt
       error: "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded",
       ...(isRedirect(first?.status) ? redirectDetail(first!.status, first!.headers.get("location")) : {}) })];
   }
-  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
-  if (unsignable(accepted)) return [res(false, "unsupported", { network: accepted.network, reason: whyUnsignable(accepted) })];
+  // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is sent.
+  const notPaid = whyNotPaid(accepted, url, opts.operatorPermission);
+  if (notPaid) return [res(false, "unsupported", { network: accepted.network, reason: notPaid })];
   const payment = () => {
     const payload = freshPayload(accepted);
     const sig = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted, payload } as any);

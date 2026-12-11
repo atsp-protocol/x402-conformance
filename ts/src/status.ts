@@ -6,7 +6,7 @@ import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
-import { facilitatorCallsSince, REFUSED, refusedBeforeFacilitator, unsignable, whyUnsignable } from "./signer.js";
+import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, whyNotPaid } from "./signer.js";
 
 export const R22 = "R22 after a successful settle the client receives the handler's own 2xx status code and headers, "
   + "never a rewritten 200";
@@ -17,7 +17,7 @@ export interface StatusRoute { url: string; status: number; headers?: string[] }
 /** Routes to pay, by name. */
 export type StatusRoutes = Record<string, StatusRoute>;
 
-export interface StatusOptions { network?: string; timeoutMs?: number }
+export interface StatusOptions extends OperatorPermission { network?: string; timeoutMs?: number }
 
 async function payOnce(route: StatusRoute, double: Double, opts: StatusOptions) {
   const t = opts.timeoutMs ?? 15_000;
@@ -27,8 +27,9 @@ async function payOnce(route: StatusRoute, double: Double, opts: StatusOptions) 
   try { required = h ? decodePaymentRequiredHeader(h) : null; } catch { required = null; }
   const accepted = required?.accepts?.find((a: any) => a.scheme === "exact" && (!opts.network || a.network === opts.network));
   if (r?.status !== 402 || !accepted) return { graded: false, unpaid_status: r?.status ?? null } as const;
-  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and this route is not graded.
-  if (unsignable(accepted)) return { graded: false, unpaid_status: 402, reason: whyUnsignable(accepted) as string } as const;
+  // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is sent.
+  const notPaid = whyNotPaid(accepted, route.url, opts.operatorPermission);
+  if (notPaid) return { graded: false, unpaid_status: 402, reason: notPaid } as const;
   double.mode = "reference";
   const before = { calls: double.calls.filter((c) => c.path === "/settle").length, ok: double.successes.length };
   const callsBefore = double.calls.length;

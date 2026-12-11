@@ -379,3 +379,153 @@ test("signer: refused before the facilitator is called, the control: a seller th
     assert.equal(results.find((r) => r.check.startsWith("R1 "))?.status, "fail", "serving with no facilitator stays a failure");
   } finally { await s.close(); await d.close(); }
 });
+
+/** A recording proxy on loopback, reached as http://0.0.0.0:<port>: the probes see a host off loopback (0.0.0.0 is not
+ * localhost, 127/8 or ::1), and no packet leaves the machine. It forwards every request to `target` and counts the ones
+ * that carry a payment: a PAYMENT-SIGNATURE (or V1 X-PAYMENT) header, or an MCP call whose JSON-RPC _meta carries
+ * x402/payment (X2 pays in the body, not in a header). */
+async function offLoopback(target: string) {
+  const t = new URL(target);
+  const seen = { requests: 0, payments: 0 };
+  const proxy = http.createServer(async (rq, rs) => {
+    seen.requests += 1;
+    const chunks: Buffer[] = [];
+    for await (const c of rq) chunks.push(c as Buffer);
+    const body = Buffer.concat(chunks);
+    if (rq.headers["payment-signature"] || rq.headers["x-payment"] || body.includes('"x402/payment"')) seen.payments += 1;
+    const up = http.request({ host: t.hostname, port: t.port, path: rq.url, method: rq.method,
+      headers: { ...rq.headers, host: t.host } }, (r) => { rs.writeHead(r.statusCode ?? 502, r.headers); r.pipe(rs); });
+    up.on("error", () => { if (!rs.headersSent) rs.writeHead(502); rs.end(); });
+    up.end(body);
+  });
+  await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));
+  const port = (proxy.address() as AddressInfo).port;
+  return { seen, at: (u: string) => { const x = new URL(u); x.protocol = "http:"; x.hostname = "0.0.0.0"; x.port = String(port); return x.toString(); },
+    close: () => new Promise<void>((ok) => { proxy.closeAllConnections(); proxy.close(() => ok()); }) };
+}
+const OFF_REASON = /only with the operator's written permission \(--operator-permission\); 0\.0\.0\.0:\d+ is off loopback, so nothing was sent/;
+/** Whether a result carries the off-loopback reason anywhere in its detail (R15 and R17 give it per route case). */
+const refusedOff = (r: any) => OFF_REASON.test(JSON.stringify(r?.detail ?? {}));
+
+/** Every exported probe that sends a payment, run through the proxy with and without the operator's permission. */
+async function offLoopbackRuns(permission?: string) {
+  const { startSchemeDouble } = await import("../src/schemes.js");
+  const { startSiwxRulesServer } = await import("../example/siwx-server.js");
+  const { startPreemptServer } = await import("../example/preempt-server.js");
+  const { startUptoServer } = await import("../example/upto-server.js");
+  const { startBatchServer } = await import("../example/batch-server.js");
+  const { startMcpServer, PAID_TOOL } = await import("../example/mcp-server.js");
+  const d = await startDouble(0);
+  const sd = await startSchemeDouble(0);
+  const op = permission ? { operatorPermission: permission } : {};
+  const cheap = await startSeller(d.url, "take", offer("10000"), PI);
+  const dear = await startSeller(d.url, "take", offer("20000"), PI);
+  const flows = await startSeller(d.url, "take", offer("10000", { name: "USDC", version: "2", paymentFlow: "upfront" }));
+  const siwx: any = await startSiwxRulesServer(d.url, "");
+  const preempt: any = await startPreemptServer(d.url);
+  const upto: any = await startUptoServer(sd.url, "", BASE_SEPOLIA);
+  const batch: any = await startBatchServer(sd.url, "", BASE_SEPOLIA);
+  const mcp: any = await startMcpServer(d.url, "", BASE_SEPOLIA);
+  const servers = [cheap, dear, flows, siwx, preempt, upto, batch, mcp];
+  const proxies: Awaited<ReturnType<typeof offLoopback>>[] = [];
+  const via = async (u: string) => { const p = await offLoopback(u); proxies.push(p); return p.at(u); };
+  const noop = { kill: async () => {}, restart: async () => {} };
+  const RUN: Record<string, () => Promise<any[]>> = {
+    probe: async () => L.probe(await via(cheap.url), d, { network: BASE_SEPOLIA, deadlineMs: 4000, ...op }),
+    probeRetry: async () => L.probeRetry(await via(cheap.url), d, { network: BASE_SEPOLIA, clientTimeoutMs: 200, settleDelayMs: 300, ...op }),
+    probeHead: async () => L.probeHead(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
+    probeParallel: async () => L.probeParallel(await via(cheap.url), d, { network: BASE_SEPOLIA, parallel: 2, ...op }),
+    probeReplicas: async () => { const u = await via(cheap.url); return L.probeReplicas(u, u, d, { network: BASE_SEPOLIA, ...op }); },
+    probePending: async () => L.probePending(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 4000, retries: 1, ...op }),
+    probeCacheLeak: async () => L.probeCacheLeak(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
+    probeAbort: async () => L.probeAbort(await via(cheap.url), d, { network: BASE_SEPOLIA, settleStartMs: 1500, ...op } as any),
+    probeDelivery: async () => L.probeDelivery({ error: await via(cheap.url) }, d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
+    probeStatus: async () => L.probeStatus({ paid: { url: await via(cheap.url), status: 200 } } as any, d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
+    // probeBinding stops after a refused R11 control, so each of its three paid paths runs on its own.
+    probeBinding: async () => L.probeBinding({ cheap: await via(cheap.url), expensive: await via(dear.url) }, d, BASE_SEPOLIA, op),
+    "probeBinding (R11d, a query pair)": async () =>
+      L.probeBinding({ byQuery: [await via(cheap.url), await via(dear.url)] } as any, d, BASE_SEPOLIA, op),
+    "probeBinding (R11f, sign-in-with-x)": async () =>
+      L.probeBinding({ siwx: { cheap: await via(cheap.url), expensive: await via(dear.url) } } as any, d, BASE_SEPOLIA, op),
+    probeFlows: async () => L.probeFlows(await via(flows.url), d, { network: BASE_SEPOLIA, ...op }),
+    probeCrash: async () => L.probeCrash(await via(cheap.url), d, noop, { network: BASE_SEPOLIA, deadlineMs: 4000, upMs: 4000, ...op }),
+    probeSiwx: async () => L.probeSiwx(await via(`${siwx.base}/report`), d, { ...op }),
+    probePreempt: async () => L.probePreempt(await via(`${preempt.base}/paid`), d, { timeoutMs: 4000, ...op }),
+    probeUpto: async () => L.probeUpto(await via(`${upto.base}/metered?units=1`), sd, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
+    probeBatch: async () => L.probeBatch(await via(`${batch.base}/api`), sd, { network: BASE_SEPOLIA, timeoutMs: 4000, redeem: () => batch.redeem(), ...op }),
+    probeMcpTransport: async () => L.probeMcpTransport({ url: await via(mcp.url), tool: PAID_TOOL }, d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op } as any),
+  };
+  const out: Record<string, { results: any[]; payments: number; requests: number }> = {};
+  try {
+    for (const [name, run] of Object.entries(RUN)) {
+      const from = proxies.length;
+      const results = await run();
+      const mine = proxies.slice(from);
+      out[name] = { results, payments: mine.reduce((n, p) => n + p.seen.payments, 0),
+        requests: mine.reduce((n, p) => n + p.seen.requests, 0) };
+    }
+  } finally {
+    for (const p of proxies) await p.close();
+    for (const s of servers) await s.close();
+    await sd.close(); await d.close();
+  }
+  return out;
+}
+/** Exported probes that send no payment, and so need no permission off loopback. */
+const SENDS_NO_PAYMENT: Record<string, string> = {
+  probeUnpaidHead: "an unpaid HEAD (live mode's R16a has its own --operator-permission rule)",
+  probeMalformedHeader: "malformed payment headers, never a payment or a signature (live mode's R24, GET only)",
+};
+
+test("signer: off loopback without the operator's permission: no exported paid probe sends a payment, each grades its paid checks unsupported (enumerated)", async () => {
+  const names = Object.keys(L).filter((n) => /^probe([A-Z]|$)/.test(n) && typeof (L as any)[n] === "function").sort();
+  const out = await offLoopbackRuns();
+  const missing = names.filter((n) => !(n in out) && !(n in SENDS_NO_PAYMENT));
+  assert.ok("probeBinding (R11d, a query pair)" in out && "probeBinding (R11f, sign-in-with-x)" in out);
+  assert.deepEqual(missing, [], "an exported probe with no off-loopback run and no reason");
+  for (const [name, o] of Object.entries(out)) {
+    assert.ok(o.requests > 0, `${name}: no request reached the proxy, so the gate was never tested`);
+    assert.equal(o.payments, 0, `${name} sent a payment off loopback without the operator's permission`);
+    assert.ok(o.results.some(refusedOff), `${name}: ${JSON.stringify(o.results).slice(0, 400)}`);
+    for (const r of o.results) if (refusedOff(r)) assert.equal(r.status, "unsupported", `${name} ${r.check}`);
+  }
+});
+
+test("signer: off loopback with the operator's permission: every exported paid probe sends its payments there", async () => {
+  const out = await offLoopbackRuns("https://example.invalid/consent/1");
+  for (const [name, o] of Object.entries(out)) {
+    assert.ok(o.payments > 0, `${name} sent no payment with the operator's permission: ${JSON.stringify(o.results).slice(0, 300)}`);
+    assert.ok(!o.results.some(refusedOff), `${name} still refused`);
+  }
+});
+
+test("signer: off loopback through the CLI: probe sends nothing paid without --operator-permission, and records it with", async () => {
+  const s = await startSeller("http://127.0.0.1:9", "serve-free", offer(), PI);
+  const p = await offLoopback(s.url);
+  const cli = (extra: string[]) => new Promise<{ code: number; out: string }>((ok) => {
+    const c = spawn(process.execPath, [CLI, "probe", "--resource", p.at(s.url), "--port", "0", "--network", BASE_SEPOLIA, ...extra]);
+    let out = ""; c.stdout.on("data", (x) => { out += x; }); c.stderr.on("data", () => {});
+    c.on("exit", (code) => ok({ code: code ?? -1, out }));
+  });
+  try {
+    const without = await cli([]);
+    const doc = JSON.parse(without.out.slice(without.out.lastIndexOf('{\n "tool"')));
+    assert.equal(p.seen.payments, 0, "the CLI sent a payment off loopback without --operator-permission");
+    assert.ok(p.seen.requests > 0, "nothing reached the proxy");
+    assert.equal(without.code, 3, without.out.slice(-300));   // unsupported, no failure
+    assert.ok(doc.summary.unsupported_ids.includes("R1"), JSON.stringify(doc.summary));
+    assert.equal(doc.operator_permission, undefined);
+    const ref = "https://example.invalid/consent/2";
+    const withIt = await cli(["--operator-permission", ref]);
+    const doc2 = JSON.parse(withIt.out.slice(withIt.out.lastIndexOf('{\n "tool"')));
+    assert.ok(p.seen.payments > 0, "the CLI sent no payment with --operator-permission");
+    assert.equal(doc2.operator_permission, ref);
+  } finally { await p.close(); await s.close(); }
+});
+
+test("signer: off loopback means any host but localhost, ::1 and an IPv4 address in 127/8: a DNS name starting with 127. is off", () => {
+  for (const u of ["http://127.0.0.1:1/x", "http://127.1.2.3/x", "http://0x7f000001/x", "http://2130706433/x", "http://127.1/x",
+    "http://localhost:8080/x", "http://[::1]:1/x"]) assert.equal(L.isLoopback(u), true, u);
+  for (const u of ["http://127.evil.example/x", "http://127.0.0.1.nip.io/x", "http://0.0.0.0:1/x", "http://10.0.0.1/x",
+    "http://[::ffff:127.0.0.1]/x", "http://localhost.example/x", "https://example.com/x"]) assert.equal(L.isLoopback(u), false, u);
+});

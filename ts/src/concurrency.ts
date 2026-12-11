@@ -13,13 +13,13 @@ import type { Result } from "./probe.js";
 import { freshPayload, newPaymentId, NOT_DECLARED, PAYMENT_IDENTIFIER, withPaymentId } from "./retry.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { facilitatorCallsSince, REFUSED, refusedBeforeFacilitator, unsignable, whyUnsignable } from "./signer.js";
+import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, whyNotPaid } from "./signer.js";
 export const R12 = "R12 parallel requests that carry the same payment identifier are charged at most once, and every "
   + "one that is served names that settlement";
 export const R13 = "R13 the same payment identifier sent to two replicas is charged at most once, and every answer "
   + "that is served names that settlement";
 
-export interface ConcurrencyOptions {
+export interface ConcurrencyOptions extends OperatorPermission {
   /** Pay on this network when the route offers several. */
   network?: string;
   /** How many parallel requests R12 sends (default 8). */
@@ -92,9 +92,10 @@ export async function probeParallel(url: string, double: Double, opts: Concurren
     return [res(R12, false, { status: o.status, error: "the route did not answer 402 with an exact offer, so nothing was graded" })];
   }
   if (!declares(o.required)) return [unsupported(R12, { network: o.accepted.network })];
-  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and R12 is not graded.
-  if (unsignable(o.accepted)) {
-    return [{ check: R12, pass: false, status: "unsupported", detail: { network: o.accepted.network, reason: whyUnsignable(o.accepted) } }];
+  // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is sent.
+  const notPaid = whyNotPaid(o.accepted, url, opts.operatorPermission);
+  if (notPaid) {
+    return [{ check: R12, pass: false, status: "unsupported", detail: { network: o.accepted.network, reason: notPaid } }];
   }
   const n = Math.max(2, opts.parallel ?? 8);
   const id = newPaymentId();
@@ -133,9 +134,10 @@ export async function probeReplicas(a: string, b: string, double: Double, opts: 
     return [unsupported(R13, { network: oa.accepted.network,
       declares_payment_identifier: { "replica a": declares(oa.required), "replica b": declares(ob.required) } })];
   }
-  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and R13 is not graded.
-  if (unsignable(oa.accepted) || unsignable(ob.accepted)) {
-    return [{ check: R13, pass: false, status: "unsupported", detail: { network: oa.accepted.network, reason: whyUnsignable(oa.accepted) ?? whyUnsignable(ob.accepted) } }];
+  // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is sent.
+  const notPaid = whyNotPaid(oa.accepted, [a, b], opts.operatorPermission) ?? whyNotPaid(ob.accepted, [a, b], opts.operatorPermission);
+  if (notPaid) {
+    return [{ check: R13, pass: false, status: "unsupported", detail: { network: oa.accepted.network, reason: notPaid } }];
   }
   const id = newPaymentId();
   double.mode = "reference";

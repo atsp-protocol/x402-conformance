@@ -487,7 +487,7 @@ post the results, and send a tests-only pull request with the Action and badge. 
 
 ## Safety
 
-The suite holds no keys of yours and never pays. Its probes sign each test payment with a throwaway key made in memory for the run, which holds nothing and is never written. `live` and `resource` are GET-only, and that's tested. The
+The suite holds no keys of yours and never pays. Its probes sign each test payment with a throwaway key made in memory for the run, which holds nothing and is never written, and sends them to a host off loopback only with the operator's written permission (`--operator-permission`); without it the paid checks there are unsupported and nothing paid is sent. `live` and `resource` are GET-only, and that's tested. The
 probe's facilitator double listens on loopback only and never touches a chain. A facilitator credential, if you give
 one, comes from the environment, goes only to the host you name and is never printed. The devnet runner refuses
 mainnet and any third-party facilitator without written permission.

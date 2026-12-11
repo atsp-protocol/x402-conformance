@@ -18,12 +18,12 @@ import { BASE_SEPOLIA, DEVNET, NETWORKS, type Double, type Mode, type Network } 
 import { userAgent, type Via } from "./report.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { signedExactPayload, unsignable, whyUnsignable } from "./signer.js";
+import { type OperatorPermission, signedExactPayload, whyNotPaid } from "./signer.js";
 /** "unsupported": the target cannot be graded by this check (e.g. no network the suite pays on). "not_applicable": the
  * property does not apply to this implementation by design (e.g. C2 and C3 on a client that never signs payments). */
 export type Status = "pass" | "fail" | "unsupported" | "not_applicable";
 export interface Result { check: string; pass: boolean; status: Status; detail: unknown }
-export interface ProbeOptions {
+export interface ProbeOptions extends OperatorPermission {
   /** Which network to pay on when the server offers several; "auto" takes the first of NETWORKS it offers. */
   network?: Network | "auto";
   /** How long one request may take. A server still holding the request at the deadline has served nothing. */
@@ -99,9 +99,11 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
     return out;
   }
   out.push(res(r0, true, { status: unpaid.status, accepts: offered, graded_on: accepted.network }));
-  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and no paid check is graded.
-  if (unsignable(accepted)) {
-    const why = { network: accepted.network, reason: whyUnsignable(accepted) };
+  // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is
+  // sent and no paid check is graded.
+  const notPaid = whyNotPaid(accepted, resourceUrl, opts.operatorPermission);
+  if (notPaid) {
+    const why = { network: accepted.network, reason: notPaid };
     for (const check of [R1, R2, ...FAULTS.map(([c]) => c), R10]) out.push(res(check, false, why, "unsupported"));
     return out;
   }

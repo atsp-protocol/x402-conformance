@@ -25,7 +25,7 @@ import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePayment
 import { BASE_SEPOLIA, DEVNET, NETWORKS, type Double, type Network } from "./double.js";
 import type { Result } from "./probe.js";
 import { userAgent, type Via } from "./report.js";
-import { signedExactPayload, unsignable, whyUnsignable } from "./signer.js";
+import { type OperatorPermission, signedExactPayload, whyNotPaid } from "./signer.js";
 
 export const R14 = "R14 a crash between a successful /settle and the response settles once, never asks the client " +
   "to pay again, and ends delivered once or refused with the payment surfaced";
@@ -39,7 +39,7 @@ export interface ServerControl {
   restart(): Promise<void>;
 }
 
-export interface CrashOptions {
+export interface CrashOptions extends OperatorPermission {
   /** Which entry point runs the probe; it goes into the User-Agent only. */
   via?: Via;
   network?: Network | "auto";
@@ -207,7 +207,7 @@ async function crashAt(point: CrashPoint, url: string, double: Double, control: 
 export async function probeCrash(url: string, double: Double, control: ServerControl, opts: CrashOptions = {}): Promise<Result[]> {
   UA = userAgent(opts.via ?? "library");
   const o: Required<CrashOptions> = { via: opts.via ?? "library", network: opts.network ?? "auto", deadlineMs: opts.deadlineMs ?? 30_000,
-    upMs: opts.upMs ?? 60_000 };
+    upMs: opts.upMs ?? 60_000, operatorPermission: opts.operatorPermission ?? "" };
   const want: readonly string[] = o.network === "auto" ? NETWORKS : [o.network];
   // Do not inherit a fault mode from a preceding probe when negotiating the unpaid 402.
   double.mode = "reference";
@@ -226,9 +226,10 @@ export async function probeCrash(url: string, double: Double, control: ServerCon
         ? `no exact payment on ${DEVNET} or ${BASE_SEPOLIA} is offered; nothing was tested`
         : "the unpaid request did not get a decodable 402; R0 shows why" } }];
   }
-  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
-  if (unsignable(accepted)) {
-    return [{ check: R14, pass: false, status: "unsupported", detail: { network: accepted.network, reason: whyUnsignable(accepted) } }];
+  // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is sent.
+  const notPaid = whyNotPaid(accepted, url, opts.operatorPermission);
+  if (notPaid) {
+    return [{ check: R14, pass: false, status: "unsupported", detail: { network: accepted.network, reason: notPaid } }];
   }
   const points: Record<string, unknown> = {};
   let pass = true;

@@ -273,6 +273,12 @@
   `text_only`, `rpc_error`, `serve_on_failure` and `result_first` builds are each caught.
 
 **Changed**
+- Probing a host off loopback now needs the operator's written permission for its paid checks (task XC-157):
+  `x402conf-svm probe --operator-permission REF` (recorded in the report as `operator_permission`), or the library
+  option `operatorPermission`. Without it a probe sends no payment and no signature there, grades each paid check
+  unsupported with a reason naming the host, and still runs its unpaid checks; loopback needs no flag. This covers every
+  exported probe that sends a payment, Permit2 (R21), upto and batch included. `isLoopback` no longer counts a DNS name
+  that starts with `127.` as loopback: only localhost, `::1` and an IPv4 address in 127/8.
 - x402-conformance-svm now depends at runtime on `@noble/curves` 1.9.7 and `@noble/hashes` 1.8.0 (exact versions; about 4 MB together), which it uses to sign the probes' payments (task XC-157). Its only other dependency is `@x402/core`.
 - The `x402conf-svm probe` exit code: a run with a failed check now exits 1 even when other checks are unsupported;
   before 1.7.0 it exited 3, which `ts/README.md` documented since 1.5.0 as "an unsupported result takes precedence over

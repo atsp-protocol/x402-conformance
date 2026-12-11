@@ -11,11 +11,11 @@ import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { facilitatorCallsSince, REFUSED, refusedBeforeFacilitator, unsignable, whyUnsignable } from "./signer.js";
+import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, whyNotPaid } from "./signer.js";
 export const R17 = "R17 an unpaid request for a paid URL through a shared cache gets 402: paid responses are private or "
   + "no-store, or vary on the payment header";
 
-export interface CacheOptions { network?: string; timeoutMs?: number }
+export interface CacheOptions extends OperatorPermission { network?: string; timeoutMs?: number }
 
 interface Entry { status: number; headers: Record<string, string>; body: Buffer; vary: Record<string, string> }
 
@@ -97,8 +97,9 @@ export async function probeCacheLeak(url: string, double: Double, opts: CacheOpt
         error: "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded",
         ...(isRedirect(first?.status) ? redirectDetail(first!.status, first!.headers.get("location")) : {}) })];
     }
-    // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
-    if (unsignable(accepted)) return [res(false, "unsupported", { network: accepted.network, reason: whyUnsignable(accepted) })];
+    // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is sent.
+    const notPaid = whyNotPaid(accepted, url, opts.operatorPermission);
+    if (notPaid) return [res(false, "unsupported", { network: accepted.network, reason: notPaid })];
     double.mode = "reference";
     const before = double.successes.length;
     const callsBefore = double.calls.length;
