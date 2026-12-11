@@ -77,6 +77,7 @@ flowchart LR
 | `tools/compat_matrix.py`, `tools/row_from_evidence.py` | The compatibility matrix and the reference baseline in `docs/MATRIX.md`, generated from `evidence/impl-matrix/`; and one matrix row from a run's evidence bundle |
 | `tools/matrix_rows.py`, `tools/matrix_freshness.py` | The listed-projects rows (`matrix/rows/`), checked against `matrix/schema/row.schema.json` and rendered into `docs/MATRIX.md` and the Pages table; and the weekly freshness check |
 | `tools/run_queue.py`, `tools/attestation.py` | The free-run queue (tier 1, external checks only) and the verification of a tier-2 attestation |
+| `tools/matrix_withdraw.py` | Withdraws a matrix row whose latest run did not pass every check, once the project has its private report, and lists rows due within 14 days |
 | `tools/release_watch.py` | The release watch: new releases of reported projects queued for the owner's go, never run or mailed by themselves ([RERUNS.md](RERUNS.md)) |
 | `tools/doc_examples.py` | Runs every docs example marked runnable against the bundled mock (A8) |
 | `tools/quickstart.sh` | From a clean checkout to a first result for one framework quickstart (A4) |
