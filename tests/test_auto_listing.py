@@ -137,7 +137,7 @@ class Eligibility(unittest.TestCase):
                      doc=verified(self.commit, run_doc(self.commit), suite_status="rerun on current suite"))
 
     def test_one_failing_check(self) -> None:
-        self.refused("did not pass", run=run_doc(self.commit, results={"P1": {"status": "fail"}}))
+        self.refused("did not pass: P1", run=run_doc(self.commit, results={"P1": {"status": "fail"}}))
 
     def test_zero_checks_run(self) -> None:
         na = AL.derived_na("server", {}, IDS)
@@ -513,8 +513,8 @@ class Demos(unittest.TestCase):
         pin = json.load(open(os.path.join(root, AL.PIN)))
         run = {**run, "suite": {**run["suite"], "repository": AL.REPOSITORY, "commit": commit, "version": "1.7.0"}}
         row = json.load(open(os.path.join(FIXTURES, slug, "row.json")))
-        doc = verified(commit, run, slug=slug, source_repository=AL.REPOSITORY,
-                       run=REPOSITORY_URL + "/actions/runs/1")
+        doc = {**verified(commit, run, slug=slug, source_repository=AL.REPOSITORY),
+               "run": REPOSITORY_URL + "/actions/runs/1"}
         return AL.eligibility(row, doc, pin, commit, root)
 
     def test_each_demo_passes_every_check_that_applies(self) -> None:
@@ -566,8 +566,9 @@ class Demos(unittest.TestCase):
                     run = {**run, "suite": {**run["suite"], "repository": AL.REPOSITORY, "commit": commit,
                                             "version": "1.7.0"}}
                     doc = os.path.join(root, "verified.json")
-                    json.dump(verified(commit, run, slug=slug, source_repository=AL.REPOSITORY,
-                                       run=REPOSITORY_URL + "/actions/runs/1"), open(doc, "w"))
+                    with open(doc, "w") as f:
+                        json.dump({**verified(commit, run, slug=slug, source_repository=AL.REPOSITORY),
+                                   "run": REPOSITORY_URL + "/actions/runs/1"}, f)
                     env = {**os.environ, "PATH": stub + os.pathsep + os.environ.get("PATH", "")}
                     p = subprocess.run([sys.executable, os.path.join(TOOLS, "auto_listing.py"), "check", "--row-file",
                                         os.path.join(FIXTURES, slug, "row.json"), "--doc", doc, "--expect-commit",
@@ -576,6 +577,34 @@ class Demos(unittest.TestCase):
                     self.assertIn("dry run: nothing opened, labelled or merged", p.stdout)
                     self.assertEqual(p.returncode, 1 if name.endswith("-planted") else 0, p.stdout)
                     self.assertFalse(os.path.exists(calls), "the dry-run check called gh")
+
+
+class SelfRunHelpers(unittest.TestCase):
+    """The self-run waits for the server's own HTTP answer, and reads S0 from the live run only when it held."""
+
+    def test_wait_http_needs_an_http_answer_not_an_open_port(self) -> None:
+        answers = iter([0, 0, 402])
+        self.assertTrue(MR.wait_http("http://127.0.0.1:1/paid", 5, get=lambda u: (next(answers), {}, b"")))
+        self.assertFalse(MR.wait_http("http://127.0.0.1:1/paid", 0.7, get=lambda u: (0, {}, b"")))
+
+    def test_s0_held_only_on_a_graded_http_200(self) -> None:
+        ok = {"http": 200, "checks": [{"check": "S1 SupportedResponse shape", "pass": True}]}
+        self.assertTrue(MR.s0_held({"results": [ok]}))
+        for bad in ({"results": []}, {"results": [{**ok, "http": 500}]}, {"results": [{**ok, "error": "x"}]},
+                    {"results": [{**ok, "skipped": "budget"}]}, {"results": [{**ok, "checks": []}]},
+                    {"results": [{**ok, "checks": [{"check": "S0 GET /supported answers HTTP 200", "pass": False}]}]},
+                    {"results": [ok, {**ok, "http": 404}]}, None, {"results": "x"}):
+            with self.subTest(bad=bad):
+                self.assertFalse(MR.s0_held(bad))
+
+    def test_results_map_sets_s0_from_the_live_run_only(self) -> None:
+        live = {"results": [{"target": "http://127.0.0.1:1", "mode": "live-GET-only", "http": 200,
+                             "checks": [{"check": "S1 shape", "pass": True, "severity": "error"}]}]}
+        got = MR.results_map("facilitator", {"live.json": live}, {})
+        self.assertEqual(got["S0"], {"status": "pass", "reason": MR.S0_HELD})
+        live["results"][0]["http"] = 503
+        self.assertNotEqual(MR.results_map("facilitator", {"live.json": live}, {})["S0"]["status"], "pass")
+        self.assertNotEqual(MR.results_map("server", {"live.json": live}, {})["S0"]["status"], "pass")
 
 
 if __name__ == "__main__":

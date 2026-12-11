@@ -204,7 +204,8 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
     ids = [str(c) for c in (pin.get("checks") or [])]
     res = run.get("results") if isinstance(run.get("results"), dict) else {}
     na = derived_na(str(kind), run.get("offer"), ids)
-    ran = failed = 0
+    ran = 0
+    failed: list[str] = []
     missing: list[str] = []
     undeclared: list[str] = []
     for cid in ids:
@@ -212,7 +213,8 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
         st = e.get("status") if isinstance(e, dict) else None
         if st in ("pass", "fail", "warn"):
             ran += 1
-            failed += st != "pass"
+            if st != "pass":
+                failed.append(cid)
         elif st == "not_applicable":
             if cid not in na or e.get("reason") != na[cid]:  # type: ignore[union-attr]
                 undeclared.append(cid)
@@ -225,7 +227,7 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
     if ran == 0:
         bad.append("no check ran")
     if failed:
-        bad.append(f"{failed} check(s) that ran did not pass")
+        bad.append(f"{len(failed)} check(s) that ran did not pass: {', '.join(failed[:20])}")
     if missing:
         bad.append(f"{len(missing)} applicable check(s) missing: {', '.join(missing[:20])}")
     if undeclared:
