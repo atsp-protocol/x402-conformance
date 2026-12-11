@@ -51,7 +51,11 @@ export interface Report {
   /** Who made the tool that wrote this report (XC-95). */
   provenance: Provenance;
   results: CheckResult[];
-  summary: { checks: number; failed: number; failed_ids: string[]; unsupported: boolean; not_applicable?: string[] };
+  summary: { checks: number; failed: number; failed_ids: string[]; unsupported: boolean; not_applicable?: string[];
+    /** Checks that passed; an unsupported check is never counted here (XC-140). */
+    passed?: number;
+    /** The checks graded "unsupported", counted apart from passes and failures (XC-140). */
+    unsupported_ids?: string[] };
   error?: string;
   links: typeof LINKS;
 }
@@ -72,11 +76,13 @@ export function makeReport(kind: Kind, target: string, results: Array<Parameters
   const rs = results.map(normalise);
   const failed = rs.filter((r) => !r.pass && r.status !== "unsupported" && r.status !== "not_applicable");
   const na = rs.filter((r) => r.status === "not_applicable").map((r) => checkId(r.check));
+  const unsupportedIds = rs.filter((r) => r.status === "unsupported").map((r) => checkId(r.check));
   return {
     schema: REPORT_SCHEMA, tool: "x402-conformance-svm", version: VERSION, via, kind, run_at: new Date().toISOString(),
     target, provenance: provenance(VERSION), results: rs,
     summary: { checks: rs.length, failed: failed.length, failed_ids: failed.map((r) => checkId(r.check)),
-      unsupported: rs.some((r) => r.status === "unsupported"), ...(na.length ? { not_applicable: na } : {}) },
+      unsupported: unsupportedIds.length > 0, ...(na.length ? { not_applicable: na } : {}),
+      passed: rs.filter((r) => r.pass && r.status === "pass").length, unsupported_ids: unsupportedIds },
     ...(error ? { error } : {}), links: LINKS,
   };
 }
@@ -90,6 +96,7 @@ export const passed = (r: Report): boolean =>
 export function explain(r: Report): string {
   const lines = [`x402-conformance ${r.version} (${r.kind}, via ${r.via}) on ${r.target}: ` +
     (r.error ? `could not complete: ${r.error}` : `${r.summary.checks} checks, ${r.summary.failed} failed`
+      + (r.summary.unsupported_ids?.length ? `, ${r.summary.unsupported_ids.length} unsupported` : "")
       + (r.summary.not_applicable?.length ? `, ${r.summary.not_applicable.length} not applicable` : ""))];
   for (const x of r.results.filter((x) => x.status === "not_applicable")) {
     lines.push(`  N/A ${x.check}`);
