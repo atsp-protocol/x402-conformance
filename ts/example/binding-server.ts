@@ -105,7 +105,8 @@ export async function startBindingServer(facilitatorUrl: string, fault: BindingF
 
 export type SiwxMode = "stock" | "fixed";
 
-export async function startSiwxServer(facilitatorUrl: string, mode: SiwxMode, port = 0): Promise<BindingServer> {
+export async function startSiwxServer(facilitatorUrl: string, mode: SiwxMode, port = 0,
+    pre?: import("express").RequestHandler): Promise<BindingServer> {
   const net = BASE_SEPOLIA as `${string}:${string}`;
   const payTo = "0x209693Bc6afc0C5328bA36FaF03C514EF312287C";
   const storage = new InMemorySIWxStorage();
@@ -125,6 +126,7 @@ export async function startSiwxServer(facilitatorUrl: string, mode: SiwxMode, po
   const route = (price: string) => ({ accepts: [{ scheme: "exact", price, network: net, payTo }],
     description: "SIWX binding example", mimeType: "application/json",
     extensions: declareSIWxExtension({ statement: "Sign in to access what you bought" }) });
+  if (pre) app.use(pre);   // tests only: sees each request before the payment middleware
   app.use(paymentMiddleware({ "GET /siwx/cheap": route("$0.001"), "GET /siwx/expensive": route("$1.00") } as any, server));
   app.get("/siwx/cheap", (_req, res) => { res.json({ content: "cheap content" }); });
   app.get("/siwx/expensive", (_req, res) => { res.json({ content: "expensive content" }); });

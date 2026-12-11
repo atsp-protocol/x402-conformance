@@ -17,7 +17,7 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, signedExactPayload, whyNotPaid } from "./signer.js";
+import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, signedExactPayload, TEST_CHAINS, whyNotPaid } from "./signer.js";
 export interface BindingTargets {
   /** A paid route at the lower price. */
   cheap?: string;
@@ -50,12 +50,13 @@ function payloadFor(accepted: any, payer?: { key: Uint8Array; from: string }): R
   return { transaction: randomBytes(160).toString("base64") };
 }
 
-async function challenge(url: string, network?: string, method = "GET") {
+async function challenge(url: string, network?: string | ((network: string) => boolean), method = "GET") {
   const r = await get(url, {}, 15_000, method);
   const h = r.headers["payment-required"];
   let pr: any = null;
   try { pr = h ? decodePaymentRequiredHeader(h) : null; } catch { pr = null; }
-  const accepted = pr?.accepts?.find((a: any) => a.scheme === "exact" && (!network || a.network === network));
+  const wanted = (n: unknown) => !network || (typeof network === "function" ? network(String(n)) : n === network);
+  const accepted = pr?.accepts?.find((a: any) => a.scheme === "exact" && wanted(a.network));
   return { status: r.status, required: pr, accepted, location: r.headers.location ?? null };
 }
 
@@ -213,21 +214,36 @@ async function siwxCheck(t: { cheap: string; expensive: string }, _double: Doubl
     return account;
   };
   const payerOf = (account: any) => ({ key: keys.get(account) as Uint8Array, from: String(account.address) });
-  const signIn = async (url: string, signer: any) => {
+  // XC-157: the sign-in is signed for the network of the offer the gate passed (never the fresh 402's first offer, which
+  // may be another chain), and only on a test chain.
+  const signIn = async (url: string, signer: any, network: string) => {
     const c = await get(url);
     const pr = decodePaymentRequiredHeader(c.headers["payment-required"]);
     const ext: any = pr.extensions?.["sign-in-with-x"];
-    const chain = ext?.supportedChains?.find((x: any) => x.chainId === pr.accepts?.[0]?.network);
+    const chain = ext?.supportedChains?.find((x: any) => x.chainId === network);
     if (!chain) throw new Error("the route does not declare sign-in-with-x for its payment network");
+    const id = String(chain.chainId);
+    if (!id.startsWith("eip155:") || !TEST_CHAINS.has(id.slice("eip155:".length))) throw new NotSigned(id);
     const payload = await siwx.createSIWxPayload({ ...ext.info, chainId: chain.chainId, type: chain.type }, signer, url);
     return (await get(url, { "SIGN-IN-WITH-X": siwx.encodeSIWxHeader(payload) })).status;
   };
   try {
-    const cheap = await challenge(t.cheap);
-    const dear = await challenge(t.expensive);
+    // The first exact offer on an EVM test chain, per route: a host may list another chain (or Base mainnet) first and
+    // still be tested.
+    const evm = (n: string) => n.startsWith("eip155:") && TEST_CHAINS.has(n.slice("eip155:".length));
+    const cheap = await challenge(t.cheap, evm);
+    const dear = await challenge(t.expensive, evm);
     const moved = movedPair(R11F, [cheap, dear], { statuses: [cheap.status, dear.status] });
     if (moved) return moved;
-    if (!cheap.accepted || !dear.accepted || !String(cheap.accepted.network).startsWith("eip155:")) {
+    if (!cheap.accepted || !dear.accepted) {
+      // Both routes priced, but one has no exact EVM test-chain offer: the host did nothing wrong; R11f is not graded.
+      const priced = [cheap, dear].every((c) => c.status === 402 && Array.isArray(c.required?.accepts)
+        && c.required.accepts.length > 0);
+      if (priced) {
+        return { check: R11F, pass: false, status: "unsupported", detail: {
+          reason: "a sign-in-with-x route has no exact offer on an EVM test chain, so R11f could not be graded; nothing was "
+            + "paid or signed" } };
+      }
       return res(R11F, false, { error: "both SIWX routes must answer 402 with an exact EVM offer" });
     }
     // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is sent.
@@ -243,12 +259,12 @@ async function siwxCheck(t: { cheap: string; expensive: string }, _double: Doubl
     if (refusedBeforeFacilitator(bought.status >= 200 && bought.status < 300, bought.facilitator_calls)) {
       return { check: R11F, pass: false, status: "unsupported", detail: { bought: bought.status, reason: REFUSED } };
     }
-    const honestBack = await signIn(t.expensive, honest);
+    const honestBack = await signIn(t.expensive, honest, dear.accepted.network);
     // the attempt: pay the cheap route, naming the expensive route in PaymentPayload.resource
     const attacker = wallet();
     const cheapPaid = await paid(t.cheap, sign(cheap.required, cheap.accepted,
       { payer: payerOf(attacker), resource: { ...cheap.required.resource, url: t.expensive } }));
-    const attackerBack = await signIn(t.expensive, attacker);
+    const attackerBack = await signIn(t.expensive, attacker, dear.accepted.network);
     const controlOk = served(bought) && honestBack >= 200 && honestBack < 300 && served(cheapPaid);
     return res(R11F, controlOk && attackerBack === 402, {
       control: { paid_expensive: bought.status, siwx_on_expensive: honestBack, paid_cheap: cheapPaid.status },
@@ -256,6 +272,18 @@ async function siwxCheck(t: { cheap: string; expensive: string }, _double: Doubl
       ...(controlOk ? {} : { error: "the control failed: SIWX does not let an honest buyer back in, so R11f proves nothing" }),
     });
   } catch (e) {
+    if (e instanceof NotSigned) {
+      return { check: R11F, pass: false, status: "unsupported", detail: { network: e.chain, reason: e.message } };
+    }
     return res(R11F, false, { error: String(e).slice(0, 300) });
+  }
+}
+
+/** A sign-in the probe will not sign: its chain is not a test chain (XC-157). R11f is unsupported, naming the chain.
+ * A backstop: both offers are exact EVM and pass whyNotPaid (test chains only) before any sign-in, so the probe
+ * does not reach this today; it stays so a later change to that gate cannot sign a sign-in on another chain. */
+class NotSigned extends Error {
+  constructor(readonly chain: string) {
+    super(`the probes sign sign-in-with-x only on EVM test chains; ${chain} is not one, so nothing was signed`);
   }
 }
