@@ -65,9 +65,11 @@
     "ts/mcp/package-lock.json",
     "ts/test/double.test.ts",
     "ts/example/**",
-    "docs/ARCHITECTURE.md"
+    "docs/ARCHITECTURE.md",
+    "README.md",
+    "docs/site/index.html"
    ],
-   "why": "probe.ts and crash.ts build EIP-3009 payloads (AC01 is unreachable without probe.ts); ts/package.json + both lockfiles carry the two pinned dependencies (CI runs npm ci in ts/ and ts/mcp/; ts/mcp/package-lock.json lists the ts package's dependencies under '..'); ts/test/double.test.ts calls freshPayload with an offer without extra; ts/example/** so an example offer missing extra.name/version is fixed, not the test; docs/ARCHITECTURE.md names every ts/src module (interdeps MODULE_GLOBS), and signer.ts is new."
+   "why": "probe.ts and crash.ts build EIP-3009 payloads (AC01 is unreachable without probe.ts); ts/package.json + both lockfiles carry the two pinned dependencies (CI runs npm ci in ts/ and ts/mcp/; ts/mcp/package-lock.json lists the ts package's dependencies under '..'); ts/test/double.test.ts calls freshPayload with an offer without extra; ts/example/** so an example offer missing extra.name/version is fixed, not the test; docs/ARCHITECTURE.md names every ts/src module (interdeps MODULE_GLOBS), and signer.ts is new. README.md (L15 'It never signs, pays or touches mainnet', L489 'never signs or pays') and docs/site/index.html (L53, the same sentence) become false once the probes sign: they are corrected to 'never pays' plus the throwaway key (found in the build, 11 Dec)."
   },
   {
    "task": "XC-157",
