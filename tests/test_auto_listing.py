@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -438,6 +439,143 @@ class Package(unittest.TestCase):
                           "--root", self.root], {"X402_CONSENT": "listing"}, grade=fake_grade)
         self.assertEqual(rc, 2)
         self.assertFalse(os.path.exists(os.path.join(self.root, "x")))
+
+
+FIXTURES = os.path.join(ROOT, "tests", "fixtures")
+REPOSITORY_URL = HOST + AL.REPOSITORY
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def have_docker() -> bool:
+    try:
+        return subprocess.run(["docker", "info"], capture_output=True, timeout=30).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+class Demos(unittest.TestCase):
+    """The two demo projects through maintainer_run's container (the same self-run the reusable workflow does): each
+    passes every check that applies with none missing; a copy with one planted fault fails that check and is not
+    eligible; the dry-run check opens, labels and merges nothing. Docker is required: without it this fails."""
+
+    DEMOS = {"demo-project": ("server", "server.py"), "demo-facilitator": ("facilitator", "facilitator.py")}
+    # One fault per demo, and the check it must fail.
+    FAULTS = {"demo-project": ("        self.answer(b\"\")\n",
+                               "        self.send_response(200)\n        self.send_header(\"content-length\", \"0\")\n"
+                               "        self.end_headers()\n", "R16a"),
+              "demo-facilitator": ("\"network\": \"eip155:84532\"", "\"network\": \"base-sepolia\"", "S2")}
+    runs: dict = {}
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.root = tempfile.mkdtemp(prefix="x402-demo-")
+        if not have_docker():
+            return
+        for slug, (kind, script) in cls.DEMOS.items():
+            for planted in (False, True):
+                name = slug + ("-planted" if planted else "")
+                d = os.path.join(cls.root, "project", name)
+                shutil.copytree(os.path.join(FIXTURES, slug), d)
+                if planted:
+                    old, new, _cid = cls.FAULTS[slug]
+                    src = open(os.path.join(d, script)).read()
+                    assert src.count(old) == 1, (slug, old)
+                    with open(os.path.join(d, script), "w") as f:
+                        f.write(src.replace(old, new))
+                env = {"RUNNER_TEMP": cls.root, "X402_CONSENT": ",".join(AL.CONSENT_KEYS)}
+                port = free_port()
+                rc = MR.self_run(["package", "--row", slug, "--base", "project", "--path", name, "--type", kind,
+                                  "--runtime", "python", "--start", f"python3 {script} {port}",
+                                  "--port", str(port), "--out", "out-" + name, "--root", cls.root], env)
+                cls.runs[name] = (rc, os.path.join(cls.root, "out-" + name, "run.json"))
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        shutil.rmtree(cls.root, True)
+
+    def setUp(self) -> None:
+        if not have_docker():
+            self.fail("docker is not available; this criterion needs docker")
+
+    def run_of(self, name: str) -> dict:
+        rc, path = self.runs[name]
+        self.assertEqual(rc, 0, name)
+        return json.load(open(path))
+
+    def why(self, slug: str, run: dict) -> list[str]:
+        root, commit = make_root()
+        self.addCleanup(shutil.rmtree, root, True)
+        pin = json.load(open(os.path.join(root, AL.PIN)))
+        run = {**run, "suite": {**run["suite"], "repository": AL.REPOSITORY, "commit": commit, "version": "1.7.0"}}
+        row = json.load(open(os.path.join(FIXTURES, slug, "row.json")))
+        doc = verified(commit, run, slug=slug, source_repository=AL.REPOSITORY,
+                       run=REPOSITORY_URL + "/actions/runs/1")
+        return AL.eligibility(row, doc, pin, commit, root)
+
+    def test_each_demo_passes_every_check_that_applies(self) -> None:
+        for slug, (kind, _script) in self.DEMOS.items():
+            with self.subTest(slug=slug):
+                run = self.run_of(slug)
+                res = run["results"]
+                self.assertEqual(set(res), set(IDS))
+                graded = {cid: res[cid]["status"] for cid in AL.GRADED[kind]}
+                self.assertTrue(graded and all(s in ("pass", "not_applicable") for s in graded.values()), graded)
+                self.assertTrue(any(s == "pass" for s in graded.values()), graded)
+                missing = [cid for cid, e in res.items() if e["status"] == "not_run" and e.get("reason") != AL.R_SELF_HOSTED]
+                self.assertEqual(missing, [])
+                self.assertFalse([cid for cid, e in res.items() if e["status"] == "fail"])
+                self.assertEqual(run["consent"], CONSENT)
+                self.assertEqual(self.why(slug, run), [])
+
+    def test_a_planted_fault_fails_that_check_and_is_not_eligible(self) -> None:
+        for slug in self.DEMOS:
+            with self.subTest(slug=slug):
+                cid = self.FAULTS[slug][2]
+                run = self.run_of(slug + "-planted")
+                self.assertEqual(run["results"][cid]["status"], "fail", run["results"][cid])
+                bad = self.why(slug, run)
+                self.assertTrue(any(cid in b for b in bad), bad)
+
+    def test_the_planted_copies_differ_from_the_demos_only_in_the_fault(self) -> None:
+        for slug, (_kind, script) in self.DEMOS.items():
+            with self.subTest(slug=slug):
+                good = open(os.path.join(FIXTURES, slug, script)).read()
+                bad = open(os.path.join(self.root, "project", slug + "-planted", script)).read()
+                old, new, _cid = self.FAULTS[slug]
+                self.assertEqual(good.replace(old, new), bad)
+                self.assertNotEqual(good, bad)
+
+    def test_the_dry_run_check_opens_labels_and_merges_nothing(self) -> None:
+        stub = tempfile.mkdtemp(prefix="x402-gh-")
+        self.addCleanup(shutil.rmtree, stub, True)
+        calls = os.path.join(stub, "calls")
+        with open(os.path.join(stub, "gh"), "w") as f:
+            f.write(f"#!/bin/sh\necho \"$@\" >> '{calls}'\nexit 0\n")
+        os.chmod(os.path.join(stub, "gh"), 0o755)
+        for slug in self.DEMOS:
+            for name in (slug, slug + "-planted"):
+                with self.subTest(name=name):
+                    root, commit = make_root()
+                    self.addCleanup(shutil.rmtree, root, True)
+                    run = self.run_of(name)
+                    run = {**run, "suite": {**run["suite"], "repository": AL.REPOSITORY, "commit": commit,
+                                            "version": "1.7.0"}}
+                    doc = os.path.join(root, "verified.json")
+                    json.dump(verified(commit, run, slug=slug, source_repository=AL.REPOSITORY,
+                                       run=REPOSITORY_URL + "/actions/runs/1"), open(doc, "w"))
+                    env = {**os.environ, "PATH": stub + os.pathsep + os.environ.get("PATH", "")}
+                    p = subprocess.run([sys.executable, os.path.join(TOOLS, "auto_listing.py"), "check", "--row-file",
+                                        os.path.join(FIXTURES, slug, "row.json"), "--doc", doc, "--expect-commit",
+                                        commit, "--dry-run", "--root", root], capture_output=True, text=True,
+                                       env=env, timeout=120)
+                    self.assertIn("dry run: nothing opened, labelled or merged", p.stdout)
+                    self.assertEqual(p.returncode, 1 if name.endswith("-planted") else 0, p.stdout)
+                    self.assertFalse(os.path.exists(calls), "the dry-run check called gh")
 
 
 if __name__ == "__main__":

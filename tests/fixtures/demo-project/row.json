@@ -1,0 +1,33 @@
+{
+  "schema": "x402-conformance.matrix-row/1",
+  "site": null,
+  "languages": [
+    "Python"
+  ],
+  "chains": [
+    "EVM"
+  ],
+  "networks": [
+    "eip155:84532"
+  ],
+  "environments": [
+    "testnet"
+  ],
+  "version": "0.0.0",
+  "contact": "@mgillr",
+  "repo": "https://github.com/atsp-protocol/x402-conformance",
+  "consent": {
+    "listing": true,
+    "data_license": true,
+    "testnet_only": true,
+    "badge": true
+  },
+  "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/1",
+  "evidence": null,
+  "tier": null,
+  "attestation": null,
+  "slug": "demo-project",
+  "project": "Demo resource server",
+  "type": "sdk",
+  "testnet_endpoint": null
+}
