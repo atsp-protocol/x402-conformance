@@ -120,6 +120,23 @@ class Eligibility(unittest.TestCase):
         self.assertEqual(set(run["consent"]), set(AL.CONSENT_KEYS))
         self.assertEqual(run["row"], SLUG)
 
+    def test_an_eligible_row_is_listed_at_tier_1_never_tier_2(self) -> None:
+        from x402conf import tiers as T  # noqa: PLC0415
+        run = run_doc(self.commit)
+        self.assertEqual(self.why(run=run), [])
+        self.assertEqual(A.apply_suite(verified(self.commit, run), self.root), 0)
+        rp = os.path.join(self.root, AL.ROWS, f"{SLUG}.json")
+        self.assertEqual(json.load(open(rp))["tier"], T.TIER1)
+        shown = [r for r in json.load(open(os.path.join(self.root, "docs", "site", "matrix", "rows.json")))["rows"]
+                 if r.get("slug") == SLUG]
+        self.assertEqual([(r["tier"], r["tier_label"]) for r in shown], [(T.TIER1, T.TIER_LABEL[T.TIER1])])
+        row = json.load(open(rp))
+        row["tier"] = T.TIER2  # a suite-workflow run never makes a tier-2 row
+        json.dump(row, open(rp, "w"), indent=1)
+        p = subprocess.run([sys.executable, os.path.join(TOOLS, "attestation.py"), "check", "--root", self.root],
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+
     def test_project_workflow_signer(self) -> None:
         self.refused("project's own workflow", doc=verified(self.commit, run_doc(self.commit), signer="project-workflow"))
 
