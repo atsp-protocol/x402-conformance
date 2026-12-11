@@ -320,6 +320,7 @@ EXAMPLE = {
     "evidence": "evidence/impl-matrix/<slug>/run.json", "example": True,
 }
 EXAMPLE_LABEL = "Example (illustrative, not a real result)"
+SUITE_RUN = "x402-conformance.suite-run/1"  # tools/attestation.py verify --suite
 
 
 def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -> tuple[str | None, dict[str, object]]:
@@ -328,7 +329,11 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
     att = os.path.join(root, str(r.get("attestation") or "-"))
     if r.get("tier") == T.TIER2 and os.path.isfile(att):
         doc = json.load(open(att, encoding="utf-8"))
-        a = doc["attestation"]
+        if doc.get("schema") == SUITE_RUN:  # the suite's own workflow signed the run.json (XC-168)
+            a = json.loads(doc["run_json"])
+            a["generated_at"] = doc.get("verified_at")
+        else:
+            a = doc["attestation"]
         res = a["results"]
         return T.TIER2, {"counts": T.denominator(res, T.TIER2), "last_run": str(a.get("generated_at") or "")[:10],
                          "suite_tag": tag_of(a["suite"].get("version")), "suite_status": doc.get("suite_status"),
