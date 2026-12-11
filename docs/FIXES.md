@@ -177,7 +177,7 @@ payer from your facilitator's `GET /supported`.
 ## P6
 **What failed.** The base64 `PAYMENT-REQUIRED` header is larger than 8 KB (warning) or 16 KB (error).
 **Why it matters.** Common proxies, CDNs and servers cap header size around 8-16 KB; past the cap the 402 is dropped or
-replaced with a 4xx/5xx, and clients never see the offer.
+replaced with a 4xx/5xx, and clients never see the offer. One client limit: aiohttp 3.14.5 rejects by default a header whose name and value together exceed 8190 bytes (max_field_size; its pure-Python parser counts the whole line), so a PAYMENT-REQUIRED value above 8172 to 8174 bytes; P6's thresholds stay 8 KB and 16 KB.
 **How to fix it.** Offer fewer `accepts` entries per route, keep `description` and extension `info` short, and move large
 schemas (Bazaar `outputSchema` and the like) out of the header into the response body or a linked document.
 
