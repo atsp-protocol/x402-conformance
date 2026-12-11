@@ -22,6 +22,7 @@ import urllib.request
 from collections.abc import Callable
 from typing import Any
 
+from . import pacing
 from .pacing import RequestBudgetExceeded, is_loopback
 from .types import CheckResult, Json
 
@@ -69,7 +70,7 @@ def _send(url: str, method: str, headers: dict[str, str], timeout: float, opener
     req = urllib.request.Request(url, method=method, headers={"accept": "application/json",
                                                               "user-agent": user_agent(), **headers})
     try:
-        with (opener or urllib.request.urlopen)(req, timeout=timeout) as r:
+        with (opener or pacing.urlopen_no_redirect)(req, timeout=timeout) as r:
             status, hdrs, body = int(r.status), dict(r.headers.items()), (r.read(MAX_BYTES) if method != "HEAD" else b"")
     except urllib.error.HTTPError as e:
         status, hdrs = int(e.code), dict(e.headers.items()) if e.headers else {}

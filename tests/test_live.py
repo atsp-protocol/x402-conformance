@@ -354,10 +354,12 @@ class Funnel(unittest.TestCase):
             os.chdir(d)
             out, err = io.StringIO(), io.StringIO()
             try:
-                with mock_opener(opener), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                with mock_opener(opener) as calls, contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                     rc = C.main(["resource", "http://127.0.0.1:9/paid", "--share"])
             finally:
                 os.chdir(cwd)
+            # XC-142: the run went through the mock (one unpaid GET), so nothing reached 127.0.0.1:9
+            self.assertEqual(calls, ["http://127.0.0.1:9/paid"])
             self.assertEqual(rc, 0)
             self.assertEqual(json.loads(out.getvalue())["via"], "cli-py")
             with open(os.path.join(d, "x402-conformance-case-resource-402-1.json")) as f:
@@ -370,14 +372,26 @@ class Funnel(unittest.TestCase):
 
 @contextlib.contextmanager
 def mock_opener(opener):
+    """Replace the opener the suite sends with when no opener is passed (pacing.urlopen_no_redirect, XC-142) and
+    urllib.request.urlopen, and count the calls, so a test can assert its mock was reached and nothing was sent."""
     import urllib.request
 
-    real = urllib.request.urlopen
-    urllib.request.urlopen = opener  # type: ignore[assignment]
+    from x402conf import pacing
+
+    calls = []
+
+    def counted(*a, **kw):
+        calls.append(a[0].full_url if a and hasattr(a[0], "full_url") else a[0] if a else None)
+        return opener(*a, **kw)
+
+    real, real_nr = urllib.request.urlopen, pacing.urlopen_no_redirect
+    urllib.request.urlopen = counted  # type: ignore[assignment]
+    pacing.urlopen_no_redirect = counted  # type: ignore[assignment]
     try:
-        yield
+        yield calls
     finally:
         urllib.request.urlopen = real  # type: ignore[assignment]
+        pacing.urlopen_no_redirect = real_nr  # type: ignore[assignment]
 
 
 if __name__ == "__main__":
