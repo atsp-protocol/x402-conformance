@@ -1,5 +1,9 @@
 # Changelog
 ## Unreleased
+- P6's documentation names one client's limit (task XC-155). `docs/SPEC.md`'s P6 row and `docs/FIXES.md`'s P6 section now
+  say that aiohttp 3.14.5 rejects by default a header whose name and value together exceed 8190 bytes (its
+  `max_field_size`; the pure-Python parser counts the whole line), so a `PAYMENT-REQUIRED` value above 8172 to 8174 bytes.
+  P6's catalogue basis, its thresholds (a warning above 8 KB, an error above 16 KB) and its verdicts do not change.
 - No request follows a redirect (task XC-142). Both pacers (`Pacer.wrap` in Python, `createPacedFetch` in TypeScript) and
   every path that sends without an opener of its own (`fetch_402`, `fetch_supported`, `x402conf live`, the unpaid `HEAD` and
   the malformed-header probe, the pytest plugin, the `/.well-known/x402` fetch) send each request with redirects not
