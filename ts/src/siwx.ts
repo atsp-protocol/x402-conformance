@@ -19,6 +19,7 @@ import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402
 import { BASE_SEPOLIA, type Double } from "./double.js";
 import type { Result } from "./probe.js";
 
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 export const W1 = "W1 sign-in-with-x domain and uri are checked against the server's configured origin, never the "
   + "Host or X-Forwarded-Host header";
 export const W2 = "W2 a sign-in-with-x nonce is single-use: the same signed message is refused the second time";
@@ -63,20 +64,21 @@ export async function probeSiwx(url: string, double: Double, opts: SiwxOptions =
     return all(false, "unsupported", { note: "W1 to W3 need @x402/extensions and viem installed next to the probe" });
   }
   const challenge = async () => {
-    const r = await fetch(url, { signal: AbortSignal.timeout(t) }).catch(() => null);
+    const r = await fetchNoFollow(url, { signal: AbortSignal.timeout(t) }).catch(() => null);
     const h = r?.headers.get("payment-required");
     let pr: any = null;
     try { pr = h ? decodePaymentRequiredHeader(h) : null; } catch { pr = null; }
     const ext: any = pr?.extensions?.["sign-in-with-x"];
     const chain = ext?.supportedChains?.find((c: any) => c.chainId === BASE_SEPOLIA && c.type === "eip191");
     const accepted = pr?.accepts?.find((a: any) => a.scheme === "exact" && a.network === BASE_SEPOLIA);
-    return { status: r?.status ?? 0, pr, accepted, info: ext?.info && chain ? { ...ext.info, chainId: chain.chainId,
+    return { status: r?.status ?? 0, location: r?.headers.get("location") ?? null, pr, accepted, info: ext?.info && chain ? { ...ext.info, chainId: chain.chainId,
       type: chain.type } : null };
   };
   const first = await challenge();
   if (first.status !== 402 || !first.accepted || !first.info) {
     return all(false, "unsupported", { unpaid_status: first.status, error: "the route did not answer 402 with an exact "
-      + `${BASE_SEPOLIA} offer and a sign-in-with-x declaration for ${BASE_SEPOLIA} (eip191)` });
+      + `${BASE_SEPOLIA} offer and a sign-in-with-x declaration for ${BASE_SEPOLIA} (eip191)`,
+      ...(isRedirect(first.status) ? redirectDetail(first.status, first.location) : {}) });
   }
   const wallet = accounts.privateKeyToAccount(accounts.generatePrivateKey());   // throwaway, holds nothing
   // Pay once, so this wallet has bought the route.

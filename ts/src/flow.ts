@@ -12,6 +12,7 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
 
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 export const R19 = "R19 an upfront or escrow route never executes before a check has passed, and a payment for a flow "
   + "the route did not offer is refused without a settle";
 
@@ -30,7 +31,7 @@ const res = (pass: boolean, status: Result["status"], detail: unknown): Result =
 /** R19 against `url`, a paid route with an upfront or escrow offer on a server wired to `double`. */
 export async function probeFlows(url: string, double: Double, opts: FlowOptions = {}): Promise<Result[]> {
   const t = opts.timeoutMs ?? 15_000;
-  const first = await fetch(url, { signal: AbortSignal.timeout(t) }).catch(() => null);
+  const first = await fetchNoFollow(url, { signal: AbortSignal.timeout(t) }).catch(() => null);
   await first?.arrayBuffer().catch(() => null);
   const h = first?.headers.get("payment-required");
   let required: any = null;
@@ -38,7 +39,8 @@ export async function probeFlows(url: string, double: Double, opts: FlowOptions 
   const accepted = required?.accepts?.find((a: any) => a.scheme === "exact" && (!opts.network || a.network === opts.network));
   if (first?.status !== 402 || !accepted) {
     return [res(false, "unsupported", { unpaid_status: first?.status ?? null,
-      error: "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded" })];
+      error: "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded",
+      ...(isRedirect(first?.status) ? redirectDetail(first!.status, first!.headers.get("location")) : {}) })];
   }
   const declared = accepted.extra?.paymentFlow;
   if (!FLOWS.includes(declared)) {
@@ -58,7 +60,7 @@ export async function probeFlows(url: string, double: Double, opts: FlowOptions 
     let reason: string | null = null;
     let paymentResponse = false;
     try {
-      const r = await fetch(url, { headers: { "PAYMENT-SIGNATURE": sig }, signal: AbortSignal.timeout(t) });
+      const r = await fetchNoFollow(url, { headers: { "PAYMENT-SIGNATURE": sig }, signal: AbortSignal.timeout(t) });
       status = r.status;
       body = await r.text();
       const settlement = r.headers.get("payment-response");

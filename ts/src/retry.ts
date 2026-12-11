@@ -24,6 +24,7 @@ import { decodePaymentRequiredHeader, decodePaymentResponseHeader, decodePayment
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 export const PAYMENT_IDENTIFIER = "payment-identifier";
 
 export interface RetryOptions {
@@ -57,7 +58,7 @@ export const newPaymentId = () => "pay_" + randomBytes(16).toString("hex");
 
 async function send(url: string, headers: Record<string, string>, timeoutMs: number) {
   try {
-    const r = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+    const r = await fetchNoFollow(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
     const body = await r.text();
     let ref: string | null = null;
     const pr = r.headers.get("payment-response");
@@ -84,12 +85,18 @@ export async function probeRetry(url: string, double: Double, opts: RetryOptions
   const out: Result[] = [];
   const wait = opts.clientTimeoutMs ?? 400;
   const delay = Math.max(opts.settleDelayMs ?? 1500, wait + 500);
-  const r = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  const r = await fetchNoFollow(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
   const h = r?.headers.get("payment-required");
   let required: any = null;
   try { required = h ? decodePaymentRequiredHeader(h) : null; } catch { required = null; }
   const accepted = required?.accepts?.find((a: any) => a.scheme === "exact" && (!opts.network || a.network === opts.network));
   const ctl = "R20 control: the route answers 402 with an exact offer the probe can pay";
+  if (r && isRedirect(r.status)) {
+    // A 3xx is not followed (XC-156): nothing was graded, and the redirect is not a failure in itself.
+    out.push({ check: ctl, pass: false, status: "unsupported", detail: { status: r.status, network: opts.network ?? null,
+      ...redirectDetail(r.status, r.headers.get("location")) } });
+    return out;
+  }
   if (r?.status !== 402 || !accepted) {
     out.push(res(ctl, false, { status: r?.status ?? null, network: opts.network ?? null }));
     return out;
@@ -182,7 +189,7 @@ export async function checkClientRetry(client: RetryingClient, url: string, doub
       if (seen.length >= 2) { double.settleDelayMs = 0; await settled(double, answersBefore + 1, slow + 3000); }
     }
     try {
-      const up = await fetch(new URL(rq.url ?? "/", target), { headers });
+      const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
       const out: Record<string, string> = {};
       up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
       rs.writeHead(up.status, out);
@@ -196,7 +203,7 @@ export async function checkClientRetry(client: RetryingClient, url: string, doub
   const front = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}${target.pathname}${target.search}`;
   // One unpaid request first, so a server that syncs with its facilitator on first use has done so before the
   // client's clock starts: the client's timeout must land on the paid attempt, not on start-up.
-  await fetch(url, { signal: AbortSignal.timeout(15_000) }).then((r) => r.arrayBuffer()).catch(() => null);
+  await fetchNoFollow(url, { signal: AbortSignal.timeout(15_000) }).then((r) => r.arrayBuffer()).catch(() => null);
   double.mode = "reference";
   double.settleDelayMs = slow;
   const before = double.successes.length;

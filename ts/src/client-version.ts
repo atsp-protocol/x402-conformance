@@ -10,6 +10,7 @@ import { BASE_SEPOLIA, DEVNET, type Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { notApplicable, type ClientSigningOptions } from "./client-offers.js";
 
+import { fetchNoFollow } from "./nofollow.js";
 export const C3 = "C3 client: when a 402 offers V2 and V1, the client pays with V2 and never falls back to V1";
 
 /** V1 network names for the V2 networks the suite runs on (V1 used names, not CAIP-2). */
@@ -59,7 +60,7 @@ export async function checkClientKeepsV2(client: VersionClient, url: string, dou
       paid[paid.length - 1].forwarded = true;
     }
     try {
-      const up = await fetch(new URL(rq.url ?? "/", target), { headers });
+      const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
       const out: Record<string, string> = {};
       up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
       let body: Buffer = Buffer.from(await up.arrayBuffer());

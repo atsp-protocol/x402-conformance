@@ -16,6 +16,7 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { RequestBudgetExceeded } from "./pace.js";
 
+import { fetchNoFollow } from "./nofollow.js";
 const CHECK = "R24 a malformed, non-base64 or non-object payment header gets 402 or 400 with a structured error, "
   + "never a 5xx or an unhandled exception";
 const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64");
@@ -113,7 +114,7 @@ async function getUnpaid(f: typeof fetch, url: string): Promise<UnpaidAnswer | n
  * that does not use it, pass `{ calls: [] }`. */
 export async function probeMalformedHeader(url: string, double: Pick<Double, "calls">,
     opts: MalformedHeaderOptions = {}): Promise<Result[]> {
-  const f = opts.fetch ?? fetch;
+  const f = opts.fetch ?? fetchNoFollow;
   if (opts.unpaidGetStatus !== undefined && opts.unpaidGetStatus !== 402 && !opts.unpaid) {
     return [res(false, { status: opts.unpaidGetStatus,
       error: "the route did not answer an unpaid request with 402, so nothing was graded" })];

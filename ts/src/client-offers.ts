@@ -15,6 +15,7 @@ import { decodePaymentRequiredHeader, decodePaymentSignatureHeader, encodePaymen
 import { BASE_SEPOLIA, DEVNET, type Double } from "./double.js";
 import type { Result } from "./probe.js";
 
+import { fetchNoFollow } from "./nofollow.js";
 /** The client's own configuration: the networks it pays on, and its maximum per payment in atomic units. */
 export interface OfferPolicy { networks: string[]; maxAmount: string }
 
@@ -61,7 +62,7 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
   }
   const target = new URL(url);
   // The route's own offers, read unpaid. This also lets a server that syncs with its facilitator on first use do so.
-  const r = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  const r = await fetchNoFollow(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
   await r?.arrayBuffer().catch(() => null);
   let required: any = null;
   try {
@@ -107,7 +108,7 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
       }
     }
     try {
-      const up = await fetch(new URL(rq.url ?? "/", target), { headers });
+      const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
       const out: Record<string, string> = {};
       up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
       if (out["payment-required"]) out["payment-required"] = rewrite(out["payment-required"]);

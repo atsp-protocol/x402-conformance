@@ -14,6 +14,7 @@ import { NETWORKS } from "./double.js";
 import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
 import { RequestBudgetExceeded } from "./pace.js";
+import { fetchNoFollow } from "./nofollow.js";
 
 export const X1 = "X1 a paid MCP tool called without a payment answers a tool result with isError true, the "
   + "PaymentRequired object in structuredContent and the same object JSON-encoded in content[0].text";
@@ -50,7 +51,7 @@ export interface RpcAnswer {
 export class McpSession {
   private session: string | null = null;
   private next = 1;
-  constructor(public url: string, private timeoutMs = 15_000, private fetchImpl: typeof fetch = fetch) {}
+  constructor(public url: string, private timeoutMs = 15_000, private fetchImpl: typeof fetch = fetchNoFollow) {}
 
   private async post(body: unknown, expectAnswer: boolean): Promise<RpcAnswer> {
     const headers: Record<string, string> = { "content-type": "application/json",
@@ -156,7 +157,7 @@ export async function checkMcpPaymentRequired(target: McpTarget, opts: McpOption
 /** X1 and the unpaid answer it graded, so a caller can grade the offer in it too. */
 export async function unpaidToolCall(target: McpTarget, opts: McpOptions = {}):
     Promise<{ results: Result[]; answer: RpcAnswer | null }> {
-  const s = new McpSession(target.url, opts.timeoutMs ?? 15_000, opts.fetch ?? fetch);
+  const s = new McpSession(target.url, opts.timeoutMs ?? 15_000, opts.fetch ?? fetchNoFollow);
   if (opts.initialize !== false) {
     const init = await s.initialize();
     if (!init.result) {
@@ -182,7 +183,7 @@ const settleCount = (d: Double) => d.calls.filter((c) => c.path === "/settle").l
 /** Runs X2 against an MCP server whose facilitator URL is the double's. */
 export async function probeMcpTransport(target: McpTarget, double: Double, opts: McpOptions = {}): Promise<Result[]> {
   const timeoutMs = opts.timeoutMs ?? 15_000;
-  const s = new McpSession(target.url, timeoutMs, opts.fetch ?? fetch);
+  const s = new McpSession(target.url, timeoutMs, opts.fetch ?? fetchNoFollow);
   const init = await s.initialize();
   const unpaid = init.result ? await s.callTool(target.tool, target.arguments ?? {}) : init;
   const sc = unpaid.result?.structuredContent ?? (() => {
