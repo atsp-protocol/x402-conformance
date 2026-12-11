@@ -12,6 +12,7 @@ import { freshPayload } from "./retry.js";
 import { paymentRef } from "./crash.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { NO_DOMAIN, REFUSED, facilitatorCallsSince, refusedBeforeFacilitator, unsignable } from "./signer.js";
 export const R18 = "R18 a pending, late or unanswered settlement ends served once after the payment is final, or refused "
   + "with the payment surfaced, never served before it is final";
 
@@ -61,6 +62,8 @@ export async function probePending(url: string, double: Double, opts: PendingOpt
       error: "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded",
       ...(isRedirect(first?.status) ? redirectDetail(first!.status, first!.headers.get("location")) : {}) })];
   }
+  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
+  if (unsignable(accepted)) return [res(false, "unsupported", { network: accepted.network, reason: NO_DOMAIN })];
   const payment = () => {
     const payload = freshPayload(accepted);
     const sig = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted, payload } as any);
@@ -75,7 +78,14 @@ export async function probePending(url: string, double: Double, opts: PendingOpt
     const p = payment();
     double.mode = "settle_pending";
     const before = { ok: double.successes.length, calls: settleCalls() };
+    const callsBefore = double.calls.length;
     const pending = await send(url, p.sig, p.refs, t);
+    // XC-157: scenario 1's first request is R18's control; refused before any facilitator call, no pending, late or
+    // unanswered settlement was ever reached, so R18 is not graded.
+    if (refusedBeforeFacilitator(pending.served, facilitatorCallsSince(double.calls, callsBefore))) {
+      double.mode = "reference";
+      return [res(false, "unsupported", { network: accepted.network, control: pending, reason: REFUSED })];
+    }
     double.mode = "reference";
     const retry = await send(url, p.sig, p.refs, t);
     const again = await send(url, p.sig, p.refs, t);

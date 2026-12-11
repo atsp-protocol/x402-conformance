@@ -23,6 +23,7 @@ import { decodePaymentRequiredHeader, decodePaymentResponseHeader, decodePayment
   encodePaymentSignatureHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
+import { facilitatorCallsSince, NO_DOMAIN, REFUSED, refusedBeforeFacilitator, signedExactPayload, unsignable } from "./signer.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 export const PAYMENT_IDENTIFIER = "payment-identifier";
@@ -43,16 +44,11 @@ const res = (check: string, pass: boolean, detail: unknown): Result =>
 const served = (s: number) => s >= 200 && s < 300;
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
-/** A well-formed exact payload for `accepted` with a fresh nonce (EVM) or transaction (Solana). The double accepts
- * any well-formed payload, so nothing here holds or signs value. */
+/** An exact payload for `accepted` with a fresh nonce (EVM) or transaction (Solana). On EVM it is a real EIP-3009
+ * TransferWithAuthorization signed over the offer's EIP-712 domain by the run's throwaway key (XC-157), which holds
+ * nothing; it throws when the offer names no domain, so a probe checks unsignable() before it pays. */
 export function freshPayload(accepted: any): Record<string, unknown> {
-  if (String(accepted.network).startsWith("eip155:")) {
-    const now = Math.floor(Date.now() / 1000);
-    return { signature: "0x" + randomBytes(65).toString("hex"),
-      authorization: { from: "0x" + "ab".repeat(20), to: accepted.payTo, value: accepted.amount,
-        validAfter: String(now - 60), validBefore: String(now + Number(accepted.maxTimeoutSeconds ?? 60)),
-        nonce: "0x" + randomBytes(32).toString("hex") } };
-  }
+  if (String(accepted.network).startsWith("eip155:")) return signedExactPayload(accepted);
   return { transaction: randomBytes(160).toString("base64") };
 }
 
@@ -113,6 +109,17 @@ export async function probeRetry(url: string, double: Double, opts: RetryOptions
     out.push(res(ctl, false, { status: r?.status ?? null, network: opts.network ?? null }));
     return out;
   }
+  const R20A = "R20a a retry with a fresh payment and the same idempotency key is not charged again and gets the "
+    + "earlier result";
+  const R20C = "R20c a retry re-signed under the same payment-identifier id is refused with 409 (or a 4xx naming the id) "
+    + "or gets the original result, and is never settled";
+  const R20B = "R20b a retry resending the same signed payment is not settled twice and gets the original result";
+  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
+  if (unsignable(accepted)) {
+    const why = { network: accepted.network, reason: NO_DOMAIN };
+    for (const check of [ctl, R20A, R20C, R20B]) out.push({ check, pass: false, status: "unsupported", detail: why });
+    return out;
+  }
   out.push(res(ctl, true, { network: accepted.network, declares_payment_identifier: !!required.extensions?.[PAYMENT_IDENTIFIER] }));
   const header = (id: string) => {
     const extensions = withPaymentId(required, id);
@@ -123,21 +130,21 @@ export async function probeRetry(url: string, double: Double, opts: RetryOptions
     double.mode = "reference";
     double.settleDelayMs = delay;
     const before = { successes: double.successes.length, answers: double.settleAnswers };
+    const callsBefore = double.calls.length;
     const first = await send(url, { "PAYMENT-SIGNATURE": sig, "Idempotency-Key": id }, wait);
     // The first settle may never have been asked for (the server refused before /settle); wait only for one that was.
     const asked = double.calls.filter((c) => c.path === "/settle").length > before.answers;
     if (asked) await settled(double, before.answers + 1, delay + 3000);
     double.settleDelayMs = 0;
-    return { before, first, firstTx: double.successes.slice(before.successes)[0] ?? null };
+    // XC-157: the first attempt is the exchange's control payment; refused before any facilitator call, the fault the
+    // check names was never reached.
+    const refused = refusedBeforeFacilitator(served(first.status), facilitatorCallsSince(double.calls, callsBefore));
+    return { before, first, firstTx: double.successes.slice(before.successes)[0] ?? null, refused };
   };
 
   // R20a: same key, fresh payment. R20c grades the same exchange for safety only. Both grade how the server
   // deduplicates one payment-identifier id, so on a route that does not declare the extension neither is graded and
   // that exchange is not sent (XC-136); R20b, the same signed payment resent, is graded either way.
-  const R20A = "R20a a retry with a fresh payment and the same idempotency key is not charged again and gets the "
-    + "earlier result";
-  const R20C = "R20c a retry re-signed under the same payment-identifier id is refused with 409 (or a 4xx naming the id) "
-    + "or gets the original result, and is never settled";
   let r20c: Result;
   if (!required.extensions?.[PAYMENT_IDENTIFIER]) {
     const why = { network: accepted.network, reason: NOT_DECLARED };
@@ -145,7 +152,12 @@ export async function probeRetry(url: string, double: Double, opts: RetryOptions
     r20c = { check: R20C, pass: false, status: "unsupported", detail: why };
   } else {
     const id = newPaymentId();
-    const { before, first, firstTx } = await firstAttempt(id, header(id));
+    const { before, first, firstTx, refused: neverReached } = await firstAttempt(id, header(id));
+    if (neverReached) {
+      const why = { first: { timed_out: first.timedOut, status: first.status }, reason: REFUSED };
+      out.push({ check: R20A, pass: false, status: "unsupported", detail: why });
+      r20c = { check: R20C, pass: false, status: "unsupported", detail: why };
+    } else {
     const retry = await send(url, { "PAYMENT-SIGNATURE": header(id), "Idempotency-Key": id }, 15_000);
     const charges = double.successes.length - before.successes;
     const earlier = served(retry.status) || (!!firstTx && (retry.ref === firstTx || retry.body.includes(firstTx)));
@@ -165,22 +177,28 @@ export async function probeRetry(url: string, double: Double, opts: RetryOptions
         ...(charges > 1 ? { error: "the re-signed retry was settled: the request was paid twice" } : {}),
         ...(charges === 1 && !earlier && !refused ? { error: `the retry got ${retry.status || "no answer"}: neither the `
           + "original result nor a 409 or a 4xx naming the id" } : {}) });
+    }
   }
   // R20b: same key, same signed payment.
   {
     const id = newPaymentId();
     const sig = header(id);
-    const { before, first, firstTx } = await firstAttempt(id, sig);
+    const { before, first, firstTx, refused: neverReached } = await firstAttempt(id, sig);
+    if (neverReached) {
+      out.push({ check: R20B, pass: false, status: "unsupported",
+        detail: { first: { timed_out: first.timedOut, status: first.status }, reason: REFUSED } });
+    } else {
     const settlesBefore = double.calls.filter((c) => c.path === "/settle").length;
     const retry = await send(url, { "PAYMENT-SIGNATURE": sig, "Idempotency-Key": id }, 15_000);
     const charges = double.successes.length - before.successes;
     const resettled = double.calls.filter((c) => c.path === "/settle").length - settlesBefore;
     const original = served(retry.status) || (!!firstTx && (retry.ref === firstTx || retry.body.includes(firstTx)));
-    out.push(res("R20b a retry resending the same signed payment is not settled twice and gets the original result",
+    out.push(res(R20B,
       first.timedOut && charges === 1 && original,
       { first: { timed_out: first.timedOut, status: first.status }, retry: { status: retry.status, settlement_ref: retry.ref },
         successful_settles: charges, settle_calls_on_retry: resettled, first_transaction: firstTx,
         ...(charges === 1 && !original ? { error: "not settled twice, but the retry lost the original result" } : {}) }));
+    }
   }
   out.push(r20c);
   return out;

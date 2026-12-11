@@ -6,6 +6,7 @@ import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
+import { NO_DOMAIN, unsignable } from "./signer.js";
 
 export const R15 = "R15 a paid request whose handler fails (5xx), redirects (3xx) or throws makes no /settle call and "
   + "charges nothing";
@@ -23,6 +24,8 @@ async function payOnce(url: string, double: Double, opts: DeliveryOptions) {
   try { required = h ? decodePaymentRequiredHeader(h) : null; } catch { required = null; }
   const accepted = required?.accepts?.find((a: any) => a.scheme === "exact" && (!opts.network || a.network === opts.network));
   if (r?.status !== 402 || !accepted) return { graded: false, unpaid_status: r?.status ?? null } as const;
+  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and this route is not graded.
+  if (unsignable(accepted)) return { graded: false, unpaid_status: 402, reason: NO_DOMAIN } as const;
   double.mode = "reference";
   const before = { calls: double.calls.filter((c) => c.path === "/settle").length, ok: double.successes.length };
   const sig = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
@@ -52,7 +55,7 @@ export async function probeDelivery(routes: FailingRoutes, double: Double, opts:
   }
   const errors: string[] = [];
   for (const [name, c] of Object.entries(cases) as [string, any][]) {
-    if (!c.graded) errors.push(`${name}: the route did not answer 402 with an exact offer the probe can pay`);
+    if (!c.graded) errors.push(`${name}: ${c.reason ?? "the route did not answer 402 with an exact offer the probe can pay"}`);
     else if (c.settle_calls > 0) errors.push(`${name}: the server called /settle for a request it did not serve (answered ${c.status})`);
   }
   if (!graded) pass = false;

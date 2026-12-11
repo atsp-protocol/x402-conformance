@@ -6,6 +6,7 @@ import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
+import { NO_DOMAIN, REFUSED, facilitatorCallsSince, refusedBeforeFacilitator, unsignable } from "./signer.js";
 
 export const R22 = "R22 after a successful settle the client receives the handler's own 2xx status code and headers, "
   + "never a rewritten 200";
@@ -26,13 +27,22 @@ async function payOnce(route: StatusRoute, double: Double, opts: StatusOptions) 
   try { required = h ? decodePaymentRequiredHeader(h) : null; } catch { required = null; }
   const accepted = required?.accepts?.find((a: any) => a.scheme === "exact" && (!opts.network || a.network === opts.network));
   if (r?.status !== 402 || !accepted) return { graded: false, unpaid_status: r?.status ?? null } as const;
+  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and this route is not graded.
+  if (unsignable(accepted)) return { graded: false, unpaid_status: 402, reason: NO_DOMAIN } as const;
   double.mode = "reference";
   const before = { calls: double.calls.filter((c) => c.path === "/settle").length, ok: double.successes.length };
+  const callsBefore = double.calls.length;
   const sig = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
     payload: freshPayload(accepted) } as any);
   const paid = await fetch(route.url, { headers: { "PAYMENT-SIGNATURE": sig }, redirect: "manual",
     signal: AbortSignal.timeout(t) }).catch((e) => ({ status: 0, headers: new Headers(), error: String(e) }) as any);
   await new Promise((ok) => setTimeout(ok, 250));
+  // XC-157: the paid request is this route's control; refused before any facilitator call, the handler never ran
+  // after a settle, so this route is not graded.
+  const paidStatus = Number(paid.status);
+  if (refusedBeforeFacilitator(paidStatus >= 200 && paidStatus < 300, facilitatorCallsSince(double.calls, callsBefore))) {
+    return { graded: false, unpaid_status: 402, reason: REFUSED } as const;
+  }
   const settleCalls = double.calls.filter((c) => c.path === "/settle").length - before.calls;
   const headers: Record<string, string> = {};
   for (const name of route.headers ?? []) headers[name.toLowerCase()] = paid.headers?.get?.(name) ?? "";
@@ -53,7 +63,10 @@ export async function probeStatus(routes: StatusRoutes, double: Double, opts: St
     }
     const c = await payOnce(route, double, opts);
     cases[name] = { expected: route.status, ...c };
-    if (!c.graded) { errors.push(`${name}: the route did not answer 402 with an exact offer the probe can pay`); continue; }
+    if (!c.graded) {
+      errors.push(`${name}: ${"reason" in c ? c.reason : "the route did not answer 402 with an exact offer the probe can pay"}`);
+      continue;
+    }
     graded++;
     const missing = Object.entries(c.headers).filter(([, v]) => !v).map(([k]) => k);
     if (c.settle_calls < 1 || c.charged < 1) errors.push(`${name}: settle did not succeed`);

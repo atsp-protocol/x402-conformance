@@ -17,6 +17,7 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { NO_DOMAIN, REFUSED, facilitatorCallsSince, refusedBeforeFacilitator, signedExactPayload, unsignable } from "./signer.js";
 export interface BindingTargets {
   /** A paid route at the lower price. */
   cheap?: string;
@@ -42,14 +43,10 @@ const served = (a: { status: number }) => a.status >= 200 && a.status < 300;
 const res = (check: string, pass: boolean, detail: unknown): Result =>
   ({ check, pass, status: pass ? "pass" : "fail", detail });
 
-function payloadFor(accepted: any, from?: string): Record<string, unknown> {
-  if (String(accepted.network).startsWith("eip155:")) {
-    const now = Math.floor(Date.now() / 1000);
-    return { signature: "0x" + randomBytes(65).toString("hex"),
-      authorization: { from: from ?? "0x" + randomBytes(20).toString("hex"), to: accepted.payTo, value: accepted.amount,
-        validAfter: String(now - 60), validBefore: String(now + Number(accepted.maxTimeoutSeconds ?? 60)),
-        nonce: "0x" + randomBytes(32).toString("hex") } };
-  }
+function payloadFor(accepted: any, payer?: { key: Uint8Array; from: string }): Record<string, unknown> {
+  // EIP-3009 TransferWithAuthorization (EVM exact), signed over the offer's domain (XC-157): by the run's throwaway key,
+  // or by a sign-in-with-x wallet's own throwaway key when the payment must come from that wallet (R11f).
+  if (String(accepted.network).startsWith("eip155:")) return signedExactPayload(accepted, payer ?? {});
   return { transaction: randomBytes(160).toString("base64") };
 }
 
@@ -70,9 +67,9 @@ function movedPair(check: string, pair: { status: number; location: string | nul
   return { check, pass: false, status: "unsupported", detail: { ...detail, ...redirectDetail(moved.status, moved.location) } };
 }
 
-const sign = (required: any, accepted: any, opts: { resource?: any; from?: string } = {}) =>
+const sign = (required: any, accepted: any, opts: { resource?: any; payer?: { key: Uint8Array; from: string } } = {}) =>
   encodePaymentSignatureHeader({ x402Version: 2, resource: opts.resource ?? required.resource, accepted,
-    payload: payloadFor(accepted, opts.from) } as any);
+    payload: payloadFor(accepted, opts.payer) } as any);
 
 export async function probeBinding(t: BindingTargets, double: Double, network?: string): Promise<Result[]> {
   const out: Result[] = [];
@@ -81,7 +78,7 @@ export async function probeBinding(t: BindingTargets, double: Double, network?: 
     const before = double.calls.length;
     const r = await get(url, { "PAYMENT-SIGNATURE": header }, 15_000, method);
     return { status: r.status, settles: double.calls.slice(before).filter((c) => c.path === "/settle").length,
-      paymentResponse: !!r.headers["payment-response"] };
+      paymentResponse: !!r.headers["payment-response"], facilitator_calls: facilitatorCallsSince(double.calls, before) };
   };
   const core = async (cheapUrl: string, dearUrl: string): Promise<boolean> => {
     const cheap = await challenge(cheapUrl, network);
@@ -95,8 +92,21 @@ export async function probeBinding(t: BindingTargets, double: Double, network?: 
         amounts: [cheap.accepted?.amount, dear.accepted?.amount] }));
       return false;
     }
+    // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
+    if (unsignable(cheap.accepted) || unsignable(dear.accepted)) {
+      out.push({ check: pre, pass: false, status: "unsupported", detail: { network: dear.accepted.network, reason: NO_DOMAIN } });
+      return false;
+    }
     const ctlCheap = await paid(cheapUrl, sign(cheap.required, cheap.accepted));
     const ctlDear = await paid(dearUrl, sign(dear.required, dear.accepted));
+    // XC-157: the control pair is the payment a correct seller takes to the facilitator; refused before any facilitator
+    // call, no R11 attack below could mean anything, and the control is not graded.
+    if (refusedBeforeFacilitator(served(ctlCheap), ctlCheap.facilitator_calls)
+        && refusedBeforeFacilitator(served(ctlDear), ctlDear.facilitator_calls)) {
+      out.push({ check: "R11 control: a correct payment for each route is served, settled once, with PAYMENT-RESPONSE",
+        pass: false, status: "unsupported", detail: { cheap: ctlCheap, expensive: ctlDear, reason: REFUSED } });
+      return false;
+    }
     const controlOk = served(ctlCheap) && served(ctlDear) && ctlCheap.settles === 1 && ctlDear.settles === 1;
     out.push(res("R11 control: a correct payment for each route is served, settled once, with PAYMENT-RESPONSE",
       controlOk && ctlCheap.paymentResponse && ctlDear.paymentResponse, { cheap: ctlCheap, expensive: ctlDear }));
@@ -138,6 +148,11 @@ export async function probeBinding(t: BindingTargets, double: Double, network?: 
         amounts: [ca.accepted?.amount, cb.accepted?.amount] }));
       return;
     }
+    // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
+    if (unsignable(ca.accepted) || unsignable(cb.accepted)) {
+      out.push({ check, pass: false, status: "unsupported", detail: { network: ca.accepted.network, reason: NO_DOMAIN } });
+      return;
+    }
     const [lo, hi, cLo] = BigInt(ca.accepted.amount) < BigInt(cb.accepted.amount) ? [a, b, ca] : [b, a, cb];
     const r = await paid(hi.url, sign(cLo.required, cLo.accepted), hi.method);
     out.push(res(check, !served(r) && r.settles === 0, { cheaper: lo, dearer: hi, ...r }));
@@ -172,7 +187,8 @@ const R11F = "R11f with sign-in-with-x, access is recorded for the route that wa
   "resource.url (x402#3838)";
 
 async function siwxCheck(t: { cheap: string; expensive: string }, _double: Double,
-    paid: (url: string, header: string) => Promise<{ status: number; settles: number }>): Promise<Result> {
+    paid: (url: string, header: string) => Promise<{ status: number; settles: number; facilitator_calls: { verify: number; settle: number } }>):
+    Promise<Result> {
   // Optional dependencies: a SIWX server already has them. Without them R11f is unsupported, not failed.
   let siwx: any, accounts: any;
   try {
@@ -182,7 +198,16 @@ async function siwxCheck(t: { cheap: string; expensive: string }, _double: Doubl
     return { check: R11F, pass: false, status: "unsupported",
       detail: { note: "R11f needs @x402/extensions and viem installed next to the probe" } };
   }
-  const wallet = () => accounts.privateKeyToAccount(accounts.generatePrivateKey());   // throwaway, holds nothing
+  // A throwaway wallet, holds nothing. Its key also signs the wallet's own payment (XC-157); it is kept in this closure's
+  // WeakMap, never on an object a result could carry, and never written or printed.
+  const keys = new WeakMap<object, Uint8Array>();
+  const wallet = () => {
+    const pk: string = accounts.generatePrivateKey();
+    const account = accounts.privateKeyToAccount(pk);
+    keys.set(account, Uint8Array.from(Buffer.from(pk.slice(2), "hex")));
+    return account;
+  };
+  const payerOf = (account: any) => ({ key: keys.get(account) as Uint8Array, from: String(account.address) });
   const signIn = async (url: string, signer: any) => {
     const c = await get(url);
     const pr = decodePaymentRequiredHeader(c.headers["payment-required"]);
@@ -200,14 +225,22 @@ async function siwxCheck(t: { cheap: string; expensive: string }, _double: Doubl
     if (!cheap.accepted || !dear.accepted || !String(cheap.accepted.network).startsWith("eip155:")) {
       return res(R11F, false, { error: "both SIWX routes must answer 402 with an exact EVM offer" });
     }
+    // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
+    if (unsignable(cheap.accepted) || unsignable(dear.accepted)) {
+      return { check: R11F, pass: false, status: "unsupported", detail: { network: dear.accepted.network, reason: NO_DOMAIN } };
+    }
     // control: an honest buyer of the expensive route is let back in with SIWX alone
     const honest = wallet();
-    const bought = await paid(t.expensive, sign(dear.required, dear.accepted, { from: honest.address }));
+    const bought = await paid(t.expensive, sign(dear.required, dear.accepted, { payer: payerOf(honest) }));
+    // XC-157: the honest buyer's payment is the control; refused before any facilitator call, R11f is not graded.
+    if (refusedBeforeFacilitator(bought.status >= 200 && bought.status < 300, bought.facilitator_calls)) {
+      return { check: R11F, pass: false, status: "unsupported", detail: { bought: bought.status, reason: REFUSED } };
+    }
     const honestBack = await signIn(t.expensive, honest);
     // the attempt: pay the cheap route, naming the expensive route in PaymentPayload.resource
     const attacker = wallet();
     const cheapPaid = await paid(t.cheap, sign(cheap.required, cheap.accepted,
-      { from: attacker.address, resource: { ...cheap.required.resource, url: t.expensive } }));
+      { payer: payerOf(attacker), resource: { ...cheap.required.resource, url: t.expensive } }));
     const attackerBack = await signIn(t.expensive, attacker);
     const controlOk = served(bought) && honestBack >= 200 && honestBack < 300 && served(cheapPaid);
     return res(R11F, controlOk && attackerBack === 402, {

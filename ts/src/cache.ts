@@ -11,6 +11,7 @@ import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { NO_DOMAIN, REFUSED, facilitatorCallsSince, refusedBeforeFacilitator, unsignable } from "./signer.js";
 export const R17 = "R17 an unpaid request for a paid URL through a shared cache gets 402: paid responses are private or "
   + "no-store, or vary on the payment header";
 
@@ -96,14 +97,21 @@ export async function probeCacheLeak(url: string, double: Double, opts: CacheOpt
         error: "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded",
         ...(isRedirect(first?.status) ? redirectDetail(first!.status, first!.headers.get("location")) : {}) })];
     }
+    // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
+    if (unsignable(accepted)) return [res(false, "unsupported", { network: accepted.network, reason: NO_DOMAIN })];
     double.mode = "reference";
     const before = double.successes.length;
+    const callsBefore = double.calls.length;
     const sig = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
       payload: freshPayload(accepted) } as any);
     const paid = await fetchNoFollow(front, { headers: { "PAYMENT-SIGNATURE": sig }, signal: AbortSignal.timeout(t) });
     await paid.arrayBuffer();
     const mark = markedPrivate(paid.headers);
     const served = paid.status >= 200 && paid.status < 300;
+    // XC-157: the paid request is R17's control; refused before any facilitator call, there was nothing to cache.
+    if (refusedBeforeFacilitator(served, facilitatorCallsSince(double.calls, callsBefore))) {
+      return [res(false, "unsupported", { network: accepted.network, paid: { status: paid.status }, reason: REFUSED })];
+    }
     const after = await fetchNoFollow(front, { signal: AbortSignal.timeout(t) });
     const body = await after.text();
     const fromCache = after.headers.get("x-cache") === "HIT";

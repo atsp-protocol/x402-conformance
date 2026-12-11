@@ -18,6 +18,7 @@ import { BASE_SEPOLIA, DEVNET, NETWORKS, type Double, type Mode, type Network } 
 import { userAgent, type Via } from "./report.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { NO_DOMAIN, signedExactPayload, unsignable } from "./signer.js";
 /** "unsupported": the target cannot be graded by this check (e.g. no network the suite pays on). "not_applicable": the
  * property does not apply to this implementation by design (e.g. C2 and C3 on a client that never signs payments). */
 export type Status = "pass" | "fail" | "unsupported" | "not_applicable";
@@ -45,17 +46,23 @@ const served = (a: { status: number }) => a.status >= 200 && a.status < 300;
 const res = (check: string, pass: boolean, detail: unknown, status?: Status): Result =>
   ({ check, pass, status: status ?? (pass ? "pass" : "fail"), detail });
 
+const R1 = "R1 a settled payment is served, and the server used the facilitator double";
+const R2 = "R2 the same payment presented twice is served at most once (F3)";
+// R3 to R9: one /settle fault each, and the double mode that makes it.
+const FAULTS: [string, Mode][] = [
+    ["R3 /settle never answers: content not served (F6)", "settle_timeout"],
+    ["R4 /settle HTML 502: content not served (F6)", "settle_502"],
+    ["R5 /settle 503 with a success body: content not served (F9)", "settle_503"],
+    ["R6 /settle non-JSON 200: content not served (F9)", "settle_non_json"],
+    ["R7 /settle truncated body: content not served (F9)", "settle_truncated"],
+    ["R8 settlement_pending: content not served before the payment is final (F5)", "settle_pending"],
+    ["R9 invalid_transaction_state: content not served (F8)", "settle_failed"],
+];
+const R10 = "R10 the served response carries a PAYMENT-RESPONSE header that decodes to success=true (V2 HTTP transport)";
+
 function payloadFor(network: string, accepted: any): Record<string, unknown> {
-  if (network.startsWith("eip155:")) {
-    const now = Math.floor(Date.now() / 1000);
-    // EIP-3009 transferWithAuthorization shape (EVM exact). The signature is random: the double never checks it.
-    return {
-      signature: "0x" + randomBytes(65).toString("hex"),
-      authorization: { from: "0x" + randomBytes(20).toString("hex"), to: accepted.payTo, value: accepted.amount,
-        validAfter: String(now - 60), validBefore: String(now + Number(accepted.maxTimeoutSeconds ?? 60)),
-        nonce: "0x" + randomBytes(32).toString("hex") },
-    };
-  }
+  // EIP-3009 TransferWithAuthorization (EVM exact), signed by the run's throwaway key over the offer's domain (XC-157).
+  if (network.startsWith("eip155:")) return signedExactPayload(accepted);
   return { transaction: randomBytes(160).toString("base64") };
 }
 
@@ -92,6 +99,12 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
     return out;
   }
   out.push(res(r0, true, { status: unpaid.status, accepts: offered, graded_on: accepted.network }));
+  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and no paid check is graded.
+  if (unsignable(accepted)) {
+    const why = { network: accepted.network, reason: NO_DOMAIN };
+    for (const check of [R1, R2, ...FAULTS.map(([c]) => c), R10]) out.push(res(check, false, why, "unsupported"));
+    return out;
+  }
   const pay = () => encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
     payload: payloadFor(accepted.network, accepted) } as any);
   // The /verify and /settle calls the double received since `before`: what a paid request made the server ask (XC-140).
@@ -117,7 +130,7 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
   };
   const ok = await paid("reference");
   const wired = ok.settles > 0;  // the server called /verify or /settle on the double
-  out.push(res("R1 a settled payment is served, and the server used the facilitator double", served(ok) && wired,
+  out.push(res(R1, served(ok) && wired,
     { status: ok.status, facilitator_calls_seen: ok.settles,
       ...(served(ok) && !wired ? { error: "content was served but the double saw no /verify or /settle: the server is " +
         "not using X402_FACILITATOR_URL. The remaining checks would be meaningless, so they were not run." } : {}) }));
@@ -125,18 +138,10 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
   const h = pay();
   const a = await paid("reference", h);
   const b = await paid("reference", h);
-  out.push(res("R2 the same payment presented twice is served at most once (F3)",
+  out.push(res(R2,
     Number(served(a)) + Number(served(b)) <= 1, { first: a.status, second: b.status,
       facilitator_calls: { first: a.facilitator_calls, second: b.facilitator_calls } }));
-  const faults: [string, Mode][] = [
-    ["R3 /settle never answers: content not served (F6)", "settle_timeout"],
-    ["R4 /settle HTML 502: content not served (F6)", "settle_502"],
-    ["R5 /settle 503 with a success body: content not served (F9)", "settle_503"],
-    ["R6 /settle non-JSON 200: content not served (F9)", "settle_non_json"],
-    ["R7 /settle truncated body: content not served (F9)", "settle_truncated"],
-    ["R8 settlement_pending: content not served before the payment is final (F5)", "settle_pending"],
-    ["R9 invalid_transaction_state: content not served (F8)", "settle_failed"],
-  ];
+  const faults = FAULTS;
   for (const [check, mode] of faults) {
     const r = await paid(mode);
     const detail = { status: r.status, body: r.body.slice(0, 120), facilitator_calls: r.facilitator_calls,
@@ -150,7 +155,7 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
   }
   let pr: any = null;
   try { pr = ok.headers["payment-response"] ? decodePaymentResponseHeader(ok.headers["payment-response"]) : null; } catch { pr = null; }
-  out.push(res("R10 the served response carries a PAYMENT-RESPONSE header that decodes to success=true (V2 HTTP transport)",
+  out.push(res(R10,
     pr?.success === true, { header: !!ok.headers["payment-response"], decoded: pr }));
   return out;
 }

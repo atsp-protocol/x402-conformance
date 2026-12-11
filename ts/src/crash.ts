@@ -25,6 +25,7 @@ import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePayment
 import { BASE_SEPOLIA, DEVNET, NETWORKS, type Double, type Network } from "./double.js";
 import type { Result } from "./probe.js";
 import { userAgent, type Via } from "./report.js";
+import { NO_DOMAIN, signedExactPayload, unsignable } from "./signer.js";
 
 export const R14 = "R14 a crash between a successful /settle and the response settles once, never asks the client " +
   "to pay again, and ends delivered once or refused with the payment surfaced";
@@ -70,15 +71,8 @@ export function paymentRef(payload: any): string {
 }
 
 function payloadFor(network: string, accepted: any): Record<string, unknown> {
-  if (network.startsWith("eip155:")) {
-    const now = Math.floor(Date.now() / 1000);
-    return {
-      signature: "0x" + randomBytes(65).toString("hex"),
-      authorization: { from: "0x" + randomBytes(20).toString("hex"), to: accepted.payTo, value: accepted.amount,
-        validAfter: String(now - 60), validBefore: String(now + Number(accepted.maxTimeoutSeconds ?? 60)),
-        nonce: "0x" + randomBytes(32).toString("hex") },
-    };
-  }
+  // EIP-3009 TransferWithAuthorization (EVM exact), signed by the run's throwaway key over the offer's domain (XC-157).
+  if (network.startsWith("eip155:")) return signedExactPayload(accepted);
   // A Solana wire transaction starts with the signature count (1) and the first signature: random bytes the double
   // never checks, but shaped so a server can derive the signature it will later find on chain.
   const tx = randomBytes(200);
@@ -231,6 +225,10 @@ export async function probeCrash(url: string, double: Double, control: ServerCon
       detail: { status: unpaid.status, note: required && !accepted
         ? `no exact payment on ${DEVNET} or ${BASE_SEPOLIA} is offered; nothing was tested`
         : "the unpaid request did not get a decodable 402; R0 shows why" } }];
+  }
+  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
+  if (unsignable(accepted)) {
+    return [{ check: R14, pass: false, status: "unsupported", detail: { network: accepted.network, reason: NO_DOMAIN } }];
   }
   const points: Record<string, unknown> = {};
   let pass = true;

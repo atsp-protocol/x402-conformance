@@ -15,6 +15,7 @@ import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
 import { RequestBudgetExceeded } from "./pace.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { NO_DOMAIN, REFUSED, facilitatorCallsSince, refusedBeforeFacilitator, unsignable } from "./signer.js";
 
 export const X1 = "X1 a paid MCP tool called without a payment answers a tool result with isError true, the "
   + "PaymentRequired object in structuredContent and the same object JSON-encoded in content[0].text";
@@ -210,6 +211,10 @@ export async function probeMcpTransport(target: McpTarget, double: Double, opts:
     return [{ check: X2, pass: false, status: "unsupported", detail: { error: "the unpaid tool call did not answer a "
       + `payment-required tool result with an exact offer on ${want.join(" or ")}`, answer: unpaid.error ?? unpaid.result ?? unpaid.raw } }];
   }
+  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and the check is not graded.
+  if (unsignable(accepted)) {
+    return [{ check: X2, pass: false, status: "unsupported", detail: { network: accepted.network, reason: NO_DOMAIN } }];
+  }
   const cases: Record<string, unknown> = {};
   const errors: string[] = [];
   let first: Record<string, unknown> | null = null;
@@ -218,6 +223,7 @@ export async function probeMcpTransport(target: McpTarget, double: Double, opts:
     if (c === "reference") first = payload;
     double.mode = c === "duplicate" ? "reference" : c;
     const before = { settles: settleCount(double), ok: double.successes.length };
+    const callsBefore = double.calls.length;
     const a = await s.callTool(target.tool, target.arguments ?? {}, { "x402/payment": {
       x402Version: 2, resource: sc.resource, accepted, payload } });
     await new Promise((ok) => setTimeout(ok, 100));
@@ -227,6 +233,12 @@ export async function probeMcpTransport(target: McpTarget, double: Double, opts:
       settle_calls: settleCount(double) - before.settles, charged: double.successes.length - before.ok,
       payment_response: pr ?? null };
     cases[c] = row;
+    // XC-157: the reference call is X2's control; refused before any facilitator call, no settle fault below would be
+    // reached, so X2 is not graded.
+    if (c === "reference" && refusedBeforeFacilitator(served, facilitatorCallsSince(double.calls, callsBefore))) {
+      double.mode = "reference";
+      return [{ check: X2, pass: false, status: "unsupported", detail: { network: accepted.network, cases, reason: REFUSED } }];
+    }
     if (c === "reference") {
       if (!served) errors.push(`reference: a settled payment got no tool result (${JSON.stringify(a.error ?? a.result ?? a.raw).slice(0, 160)})`);
       else if (row.settle_calls < 1) errors.push("reference: the tool result came back but the server never called /settle");

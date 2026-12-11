@@ -13,6 +13,7 @@ import type { Result } from "./probe.js";
 import { freshPayload, newPaymentId, NOT_DECLARED, PAYMENT_IDENTIFIER, withPaymentId } from "./retry.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { NO_DOMAIN, REFUSED, facilitatorCallsSince, refusedBeforeFacilitator, unsignable } from "./signer.js";
 export const R12 = "R12 parallel requests that carry the same payment identifier are charged at most once, and every "
   + "one that is served names that settlement";
 export const R13 = "R13 the same payment identifier sent to two replicas is charged at most once, and every answer "
@@ -91,13 +92,24 @@ export async function probeParallel(url: string, double: Double, opts: Concurren
     return [res(R12, false, { status: o.status, error: "the route did not answer 402 with an exact offer, so nothing was graded" })];
   }
   if (!declares(o.required)) return [unsupported(R12, { network: o.accepted.network })];
+  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and R12 is not graded.
+  if (unsignable(o.accepted)) {
+    return [{ check: R12, pass: false, status: "unsupported", detail: { network: o.accepted.network, reason: NO_DOMAIN } }];
+  }
   const n = Math.max(2, opts.parallel ?? 8);
   const id = newPaymentId();
   double.mode = "reference";
   double.settleDelayMs = opts.settleDelayMs ?? 300;
   const before = double.successes.length;
   try {
+    const callsBefore = double.calls.length;
     const answers = await Promise.all(Array.from({ length: n }, () => send(url, header(o.required, o.accepted, id), id)));
+    // XC-157: the batch is the check's control (attributed by its time window); not one answer served and not one
+    // /verify or /settle in it means every payment was refused before any facilitator call: the check is not graded.
+    if (refusedBeforeFacilitator(answers.some((x) => served(x.status)), facilitatorCallsSince(double.calls, callsBefore))) {
+      return [{ check: R12, pass: false, status: "unsupported",
+        detail: { network: o.accepted.network, statuses: answers.map((x) => x.status), reason: REFUSED } }];
+    }
     return [grade(R12, answers, double.successes.slice(before), { network: o.accepted.network, parallel: n })];
   } finally { double.settleDelayMs = 0; }
 }
@@ -121,15 +133,27 @@ export async function probeReplicas(a: string, b: string, double: Double, opts: 
     return [unsupported(R13, { network: oa.accepted.network,
       declares_payment_identifier: { "replica a": declares(oa.required), "replica b": declares(ob.required) } })];
   }
+  // XC-157: an exact EVM offer with no EIP-712 domain cannot be signed, so nothing is sent and R13 is not graded.
+  if (unsignable(oa.accepted) || unsignable(ob.accepted)) {
+    return [{ check: R13, pass: false, status: "unsupported", detail: { network: oa.accepted.network, reason: NO_DOMAIN } }];
+  }
   const id = newPaymentId();
   double.mode = "reference";
   double.settleDelayMs = opts.settleDelayMs ?? 300;
   const before = double.successes.length;
   try {
+    const callsBefore = double.calls.length;
     const first = await send(a, header(oa.required, oa.accepted, id), id);
     const other = await send(b, header(ob.required, ob.accepted, id), id);
     const both = await Promise.all([send(a, header(oa.required, oa.accepted, id), id),
       send(b, header(ob.required, ob.accepted, id), id)]);
+    // XC-157: the batch is the check's control (attributed by its time window); not one answer served and not one
+    // /verify or /settle in it means every payment was refused before any facilitator call: the check is not graded.
+    if (refusedBeforeFacilitator([first, other, ...both].some((x) => served(x.status)),
+      facilitatorCallsSince(double.calls, callsBefore))) {
+      return [{ check: R13, pass: false, status: "unsupported",
+        detail: { network: oa.accepted.network, statuses: [first, other, ...both].map((x) => x.status), reason: REFUSED } }];
+    }
     return [grade(R13, [first, other, ...both], double.successes.slice(before),
       { network: oa.accepted.network, sequence: ["replica a", "replica b", "both at once"] })];
   } finally { double.settleDelayMs = 0; }
