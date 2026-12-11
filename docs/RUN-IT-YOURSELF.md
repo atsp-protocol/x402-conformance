@@ -82,8 +82,8 @@ jobs:
 ```
 
 The job summary lists every check and ends with the "Tested with x402-conformance" line and the version. The
-`evidence`, `row`, `attest` and `not-applicable` inputs come with the first release after 1.6.0; until then use
-`@main` (an attestation made with `@main` is listed as "rerun on current suite" until a release is pinned).
+`evidence`, `row`, `attest` and `not-applicable` inputs came in 1.7.0, so pin `@v1.7.0` or follow `@v1`; an attestation
+made with `@main` is listed as "rerun on current suite" until a release is pinned.
 
 ## MCP
 

@@ -154,7 +154,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Install the suite (pinned)
-        run: python -m pip install x402-conformance==1.6.0
+        run: python -m pip install x402-conformance==1.7.0
       # exits 1 unless the reference double passes every check and every faulty double is caught
       - name: Offline checks against the bundled doubles
         run: x402conf offline > x402-conformance-offline.json
@@ -209,11 +209,12 @@ writes the anonymised case and returns the issue link.
 
 ## Checks you call from code
 
-Since 1.5.0, `x402-conformance-svm` also exports R12, R13, R15, R16, R16a, R22, R23 and R24 for your server and C1,
-C2 and C3 for your client, as functions, and since 1.6.0 R17, R18 and R19 (`probeCacheLeak`, `probePending`,
-`probeFlows`). The CLIs, the Action, `runConformance`, the pytest plugin and the MCP server
-don't run them, so call them from your own test. Each one takes the facilitator double from `startDouble()`, except
-`probeUnpaidHead`, and your server or client must use the double's `url` as its facilitator:
+Since 1.5.0, `x402-conformance-svm` also exports R12, R13, R15, R16, R16a, R22, R23 and R24 for your server and C1, C2
+and C3 for your client, as functions, since 1.6.0 R17, R18 and R19 (`probeCacheLeak`, `probePending`, `probeFlows`),
+and since 1.7.0 R21, W1 to W3, D1, G1, U1 to U3, B1 to B3, X1, X2 and C5. The CLIs, the Action, `runConformance`, the
+pytest plugin and the MCP server don't run them, so call them from your own test. Each one takes the facilitator
+double from `startDouble()`, except `probeUnpaidHead`, `checkDiscovery` and `checkMcpPaymentRequired`, and your server
+or client must use the double's `url` as its facilitator:
 
 ```ts
 import { explain, makeReport, probeHead, probeMalformedHeader, probeUnpaidHead, startDouble } from "x402-conformance-svm";

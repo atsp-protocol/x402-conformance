@@ -1,5 +1,22 @@
 # Changelog
 ## Unreleased
+
+## 1.7.0 (2026-12-11)
+- The contract: XC-164, Release 1.7.0, carries every task merged since 1.6.0. It adds twenty-two checks: P9 and P10
+  (XC-85), F14a (XC-123), F15, F16 and C4 (XC-58), C5 (XC-131), R20c (XC-38), R21 (XC-34), W1, W2 and W3 (XC-37), D1
+  and G1 (XC-36), U1, U2, U3, B1, B2 and B3 (XC-35), and X1 and X2 (XC-33, with the `x402conf-svm mcp` command of
+  XC-89). The tasks it closes, each claimed in `vv/claims.json` after it passed every mandatory criterion on main:
+  XC-33, XC-34, XC-35, XC-36, XC-37, XC-38, XC-47, XC-53, XC-55, XC-56, XC-58, XC-75, XC-82, XC-83, XC-85, XC-86,
+  XC-87, XC-88, XC-89, XC-90, XC-93, XC-94, XC-95, XC-96, XC-98, XC-110, XC-123, XC-124, XC-125, XC-128, XC-129,
+  XC-130, XC-131, XC-135, XC-136, XC-137, XC-140, XC-141, XC-142, XC-143, XC-150, XC-151, XC-155, XC-156, XC-157,
+  XC-158 and XC-159. XC-47 (S5) shipped in 1.5.0 and was signed after it; XC-123, XC-124 and XC-125 were claimed on
+  main before this release. The entries below for XC-97, XC-126 and XC-145 landed on main and ship in 1.7.0, but those
+  tasks are not on XC-164's list and stay open in the contract.
+- Verifiers that run named TypeScript tests go through `tools/name_guard.mjs` (task XC-151). `node --test
+  --test-name-pattern` exits 0 when the pattern matches no test, so a criterion written that way passed on a tree
+  without the test. `name_guard.mjs <test file>... <alternative>...` runs node once with the TAP reporter and exits 0
+  only when node exited 0 and every alternative matches the name of at least one test that ran and passed (not a
+  suite, not skipped, not a todo). The `node --test` criteria of XC-128 to XC-137 use it.
 - Every unpaid request other than GET goes to a host off loopback only with the operator's written permission, in the
   checks that send one of their own as well as in the route probes (a follow-up to XC-145). R11c's POST
   (`probeBinding` with `byMethod`), G1's `message/send` (`checkA2aMirrorsHttp`), every request of an MCP session

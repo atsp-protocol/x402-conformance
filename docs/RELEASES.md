@@ -13,12 +13,13 @@ copy that names the released range and then installs it from the registry in an 
 folder is refused. 1.6.0 was published without that step and cannot be installed. `x402-conformance-mcp` 1.6.1
 (2026-11-11) replaces it on npm, and 1.6.0 is deprecated there. 1.6.1 is a release of that package alone, from the
 signed tag `mcp-v1.6.1` (the `v1.6.0` commit plus the publish scripts), with its own GitHub release. The Python package,
-`x402-conformance-svm`, the image and the Action stay at 1.6.0, `v1.6.0` stays the latest release of the suite, and the
-next release of the suite takes a number after 1.6.1.
+`x402-conformance-svm`, the image and the Action stayed at 1.6.0 and `v1.6.0` the latest release of the suite until
+1.7.0, the next release of the suite after 1.6.1.
 
 | release | published | tag commit | PyPI `x402-conformance` | npm `x402-conformance-svm` | npm `x402-conformance-mcp` | GHCR image |
 |---|---|---|---|---|---|---|
-| [1.6.0](#160) | 2026-10-24 | the `v1.6.0` tag | 1.6.0 | 1.6.0 | 1.6.1 (1.6.0 deprecated) | `1.6.0`, `1`, `latest` |
+| [1.7.0](#170) | 2026-12-11 | the `v1.7.0` tag | 1.7.0 | 1.7.0 | 1.7.0 | `1.7.0`, `1`, `latest` |
+| [1.6.0](#160) | 2026-10-24 | the `v1.6.0` tag | 1.6.0 | 1.6.0 | 1.6.1 (1.6.0 deprecated) | `1.6.0` |
 | [1.5.0](#150) | 2026-10-23 | the `v1.5.0` tag | 1.5.0 | 1.5.0 | 1.5.0 | `1.5.0` |
 | [1.4.0](#140) | 2026-10-23 | `aee0f84a` | 1.4.0 | 1.4.0 | 1.4.0 | `1.4.0` |
 | [1.3.1](#131) | 2026-10-21 | `a2da1a19` | 1.3.1 (superseded) | 1.3.1 (deprecated) | | |
@@ -34,6 +35,67 @@ Releases before 1.2.1 were GitHub releases only; 1.2.1 was the first on PyPI and
 package and the container image. The GitHub Action is listed on the Marketplace as
 [x402 Conformance](https://github.com/marketplace/actions/x402-conformance); `uses: atsp-protocol/x402-conformance@v1`
 runs the latest 1.x release.
+
+## 1.7.0
+
+Published 2026-12-11. Twenty-two checks added since 1.6.0 (P9, P10, F14a, F15, F16, C4, C5, R20c, R21, W1, W2, W3, D1,
+G1, U1, U2, U3, B1, B2, B3, X1, X2), paid probes that sign real test payments with a throwaway key, no redirect
+followed anywhere, the opt-in two-tier matrix, spec traceability and cross-SDK parity; it closes the release task
+XC-164.
+
+- Facilitator, offline: **F14a** an EIP-3009 signature over a domain without `chainId`, replayed from one network onto
+  another, is rejected (XC-123); **F15** a non-object, empty or authorization-less `/verify` body is
+  `invalid_payload`, never an HTTP 5xx, and **F16** a facilitator registered for one testnet rejects another testnet
+  of the same family and catches a family wildcard (XC-58).
+- Resource server, from code: **P9** a 402's bazaar discovery `info` validates against the schema shipped beside it
+  and **P10** a host's `/.well-known/x402` manifest lists the paid URL, only HTTPS URLs on its own host and terms a
+  live offer matches (XC-85); **R20c** a same-id re-signed retry is refused or answered with the original result
+  (XC-38); **R21** a payment a third party settled first is not served (settlement preemption, XC-34); **W1**, **W2**
+  and **W3** the sign-in-with-x server rules: another site's message, a replayed message and a stale or future one are
+  refused (XC-37); **D1** a facilitator's discovery endpoints have the V2 shapes and **G1** an unpaid A2A
+  `message/send` asks for the same `accepts` as the HTTP route's 402 (XC-36); **U1**, **U2** and **U3** for the `upto`
+  scheme and **B1**, **B2** and **B3** for `batch-settlement` (XC-35).
+- MCP: **X1** a paid tool's payment-required result and **X2** the R0 to R10 faults on a paid tool call, whose result
+  comes back only on a final, first-time settle (XC-33), and `x402conf-svm mcp`, one paced unpaid `tools/call` of a
+  live paid tool graded X1 and the offer checks (XC-89).
+- Client: **C4** a client that resumes a settled job reuses that result and does not sign again (XC-58); **C5** a
+  payment-required answer is never delivered as content (XC-131); C2 and C3 are not applicable, shown as N/A in every
+  report, for a client declared not to sign (XC-87).
+- Changes to existing checks: R16a passes an unpaid HEAD refused with 405 (XC-86); R24 sends twelve malformed header
+  values (XC-90) and the help text counts them from the list it sends (XC-130); R16a and R24 run in the tier-1 queue
+  (XC-110); P1 keeps the evidence of a non-402 answer (XC-128) and does not fail a route that is not a paid route at
+  this time (XC-129); P4 warns on a decimal amount on a network the pinned spec has no scheme document for (XC-135)
+  and grades XRPL amounts by the XRPL scheme (XC-143); P6's basis names aiohttp's 8190-byte header field limit
+  (XC-155); payment-identifier checks are not graded on a route that does not declare the extension (XC-136) and the
+  paid probes echo a declared extension with its schema (XC-150); R18 counts a transaction carried in
+  `PAYMENT-RESPONSE` (XC-137) and fails a settled payment that is never served (XC-141); R2 to R9 record the
+  facilitator calls of each case and grade a fault the server never reached as unsupported (XC-140); S5, shipped in
+  1.5.0, is signed as XC-47.
+- Live targets: requests to a host off loopback are paced, with `--min-interval` and `--max-requests` and one log line
+  per request (XC-88); no request follows a redirect, in the pacers (XC-142) or in any probe, client check or the
+  devnet runner (XC-156); the paid probes sign a real EIP-3009 authorization with a per-run throwaway key that holds
+  nothing, and off loopback they need the operator's written permission (XC-157); the facilitator double answers an
+  eip155 settlement with a 32-byte transaction hash (XC-158). The server probes and `x402conf resource` can send a
+  POST for a route paid on POST only, and any unpaid request other than GET to a host off loopback needs the
+  operator's permission; that work (XC-145) ships here and its task stays open.
+- Matrix and adoption: matrix rows carry an environment, passed out of run, the version and the run's evidence
+  (XC-93); the Action's evidence mode and the 'Add or update my row' form (XC-94); the 'Tested with x402-conformance'
+  badge, CC BY 4.0 for public results and `CITATION.cff` (XC-95); the opt-in matrix, where only projects that accept
+  are listed (XC-96); two tiers, External-verified from the run queue and Full suite from a signed attestation
+  (XC-98); an offline CI job another repository can paste in (XC-83). The free run program (XC-97) ships here and its
+  task stays open.
+- Specification and governance: stable check ids and `GOVERNANCE.md` (XC-53); normative ids anchored to pinned
+  upstream spec lines with a drift report (XC-55); the cross-SDK parity oracle, one vector set against the official
+  TypeScript, Python and Go libraries offline (XC-56); every check classified as normative or hardening (XC-82);
+  extension checks for gas sponsoring, offer-and-receipt, builder-code, HTTP message signatures and auth hints
+  (XC-75).
+- Verification: the vv job runs in shards whose receipts merge into one strict verdict (XC-125); the live pacing test
+  derives its request count (XC-124); verifiers that run named TypeScript tests pass only when each named test ran and
+  passed (XC-151); a run on main is never cancelled by the next merge (XC-159). Shards balanced by measured cost
+  (XC-126) ship here and that task stays open.
+- `x402conf-svm probe` exits 1 when a check failed, even when others are unsupported (it exited 3).
+  `x402-conformance-svm` now depends on `@noble/curves` and `@noble/hashes` to sign the probes' payments. Every change
+  is in [CHANGELOG.md](../CHANGELOG.md#170-2026-12-11).
 
 ## 1.6.0
 
