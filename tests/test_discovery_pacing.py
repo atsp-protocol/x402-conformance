@@ -230,3 +230,102 @@ class NotApplicable(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class _Redirector:
+    """XC-142: route server A answers every request with 302 to server B; B counts whatever reaches it."""
+
+    def __init__(self):
+        import http.server
+        import threading
+        self.a_seen, self.b_seen = [], []
+        outer = self
+
+        class B(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _any(self):
+                outer.b_seen.append((self.command, self.path))
+                self.send_response(200)
+                self.end_headers()
+
+            do_GET = do_HEAD = do_POST = _any
+
+        self.b = http.server.ThreadingHTTPServer(("127.0.0.1", 0), B)
+
+        class A(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _any(self):
+                outer.a_seen.append((self.command, self.path))
+                self.send_response(302)
+                self.send_header("Location", outer.target + self.path)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            do_GET = do_HEAD = do_POST = _any
+
+        self.a = http.server.ThreadingHTTPServer(("127.0.0.1", 0), A)
+        self.base = f"http://127.0.0.1:{self.a.server_address[1]}"
+        self.target = f"http://127.0.0.1:{self.b.server_address[1]}"
+        for s in (self.a, self.b):
+            threading.Thread(target=s.serve_forever, daemon=True).start()
+
+    def close(self):
+        for s in (self.a, self.b):
+            s.shutdown()
+            s.server_close()
+
+
+class PacerNoRedirect(unittest.TestCase):
+    """XC-142-AC01: resource, under a cap, against two routes that redirect to another server."""
+
+    def test_resource_sends_nothing_to_the_redirect_target(self):
+        r = _Redirector()
+        try:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                C.main(["resource", f"{r.base}/r1", f"{r.base}/r2", "--unpaid-head", "--operator-permission", "REF",
+                        "--max-requests", "4"])
+            doc = json.loads(out.getvalue())
+        finally:
+            r.close()
+        self.assertEqual(r.b_seen, [], "nothing may reach the server a 3xx points to")
+        self.assertEqual(sorted(p for m, p in r.a_seen if m == "GET"), ["/r1", "/r2"])
+        self.assertEqual(doc["pacing"]["sent"], len(r.a_seen))
+        for entry in doc["pacing"]["requests"]:
+            self.assertEqual(entry["location"], r.target + entry["url"][len(r.base):])
+        p1 = [c for run in doc["results"] for c in run["checks"] if c["check"].startswith("P1 ")]
+        self.assertEqual(len(p1), 2)
+        for c in p1:
+            self.assertEqual((c["status"], c["severity"], c["detail"]["http"]), ("not_applicable", "warning", 302))
+
+
+class LiveAndDefaultOpenerNoRedirect(unittest.TestCase):
+    """XC-142-AC03: live (GET /supported) and fetch_402 with no opener."""
+
+    def test_live_sees_the_302(self):
+        r = _Redirector()
+        try:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                C.main(["live", r.base])
+            doc = json.loads(out.getvalue())
+        finally:
+            r.close()
+        self.assertEqual(r.b_seen, [])
+        self.assertEqual(r.a_seen, [("GET", "/supported")])
+        self.assertEqual(doc["results"][0]["http"], 302)
+        self.assertEqual(doc["pacing"]["requests"][0]["location"], r.target + "/supported")
+
+    def test_fetch_402_with_no_opener_sees_the_302(self):
+        r = _Redirector()
+        try:
+            got = H.fetch_402(f"{r.base}/r1")
+        finally:
+            r.close()
+        self.assertEqual(r.b_seen, [])
+        self.assertEqual(r.a_seen, [("GET", "/r1")])
+        self.assertEqual(got["status"], 302)

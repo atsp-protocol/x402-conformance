@@ -1,7 +1,8 @@
 // Polite pacing for live targets, the TypeScript twin of src/x402conf/pacing.py. createPacedFetch returns a fetch that
 // waits at least minIntervalMs between the start of one request and the next (5 s by default), refuses to send more
 // than maxRequests in total when a cap is set (it throws RequestBudgetExceeded before anything leaves the machine),
-// and logs one line per request. Loopback targets are counted and logged but not spaced.
+// and logs one line per request. Loopback targets are counted and logged but not spaced. No request follows a redirect
+// (XC-142): a 3xx is the answer, and its Location is kept in the record.
 
 export const DEFAULT_MIN_INTERVAL_MS = 5_000;
 
@@ -19,7 +20,11 @@ export interface PaceOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-export interface PacedRequest { n: number; at: string; method: string; url: string; waited_ms: number; status?: number }
+export interface PacedRequest {
+  n: number; at: string; method: string; url: string; waited_ms: number; status?: number;
+  /** XC-142: where a 3xx pointed; nothing is sent there. */
+  location?: string | null;
+}
 export type PacedFetch = typeof fetch & { requests: PacedRequest[] };
 
 export function isLoopback(url: string): boolean {
@@ -63,8 +68,11 @@ export function createPacedFetch(opts: PaceOptions = {}): PacedFetch {
     });
     queue = turn.catch(() => undefined);
     const entry = await turn;
-    const r = await base(input, init);
+    // XC-142: never follow a redirect. fetch would send the follow-up inside this call, uncounted, unspaced and unlogged,
+    // possibly to another origin; with 'manual' the 3xx is the answer, its Location is kept, and nothing is sent to it.
+    const r = await base(input, { ...init, redirect: "manual" });
     entry.status = r.status;
+    if (r.status >= 300 && r.status < 400) entry.location = r.headers.get("location");
     return r;
   }) as PacedFetch;
   paced.requests = requests;

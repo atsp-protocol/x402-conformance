@@ -4,19 +4,39 @@ Every request the CLI sends to a live target goes through one Pacer: at least `m
 start of one request and the next (5 s by default), at most `max_requests` requests in the run when a cap is set, and
 one log line per request on stderr. Loopback targets (127.0.0.0/8, ::1, localhost) are counted and logged but not
 spaced, so local servers and CI runs are not slowed down. A request that would go over the cap is not sent:
-RequestBudgetExceeded is raised before anything leaves the machine, and the caller reports the target as skipped."""
+RequestBudgetExceeded is raised before anything leaves the machine, and the caller reports the target as skipped.
+No request follows a redirect (XC-142): a 3xx is the answer the check grades, its Location is kept in the pacing entry,
+and nothing is sent to it."""
 
 from __future__ import annotations
 
 import ipaddress
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from typing import Any, TextIO
 
 DEFAULT_MIN_INTERVAL = 5.0
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """XC-142: a 3xx is the answer. urllib's default handler sends the follow-up inside the same call, uncounted, unspaced
+    and unlogged, possibly to another origin; this one sends nothing, so urllib raises HTTPError with the 3xx."""
+
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> None:
+        return None
+
+
+_NO_REDIRECT = urllib.request.build_opener(_NoRedirect)
+
+
+def urlopen_no_redirect(req: Any, *a: Any, **kw: Any) -> Any:
+    """urllib.request.urlopen's signature, never following a redirect (XC-142). Every path of the suite that sends a
+    request without an opener of its own uses this one."""
+    return _NO_REDIRECT.open(req, *a, **kw)
 
 
 class RequestBudgetExceeded(RuntimeError):
@@ -70,14 +90,24 @@ class Pacer:
               + (f", after waiting {waited:.1f} s" if waited else ""), file=self.log or sys.stderr)
 
     def wrap(self, opener: Callable[..., Any] | None = None, note: str = "") -> Callable[..., Any]:
-        """An opener with urllib.request.urlopen's signature that paces every request it sends."""
-        base = opener or urllib.request.urlopen
+        """An opener with urllib.request.urlopen's signature that paces every request it sends.
+
+        With no opener it sends through urlopen_no_redirect, so no request follows a redirect (XC-142). An opener the
+        caller supplies is used as it is: it must not follow redirects either, or a 3xx's follow-up leaves uncounted,
+        unspaced and unlogged (build it with a urllib.request.HTTPRedirectHandler whose redirect_request returns None)."""
+        base = opener or urlopen_no_redirect
 
         def paced(req: Any, *a: Any, **kw: Any) -> Any:
             url = req.full_url if hasattr(req, "full_url") else str(req)
             method = req.get_method() if hasattr(req, "get_method") else "GET"
             self.before(method, url, note)
-            return base(req, *a, **kw)
+            entry = self.requests[-1]
+            try:
+                return base(req, *a, **kw)
+            except urllib.error.HTTPError as e:
+                if 300 <= e.code < 400:   # XC-142: the 3xx is the answer; where it pointed is kept, nothing is sent there
+                    entry["location"] = e.headers.get("Location") if e.headers else None
+                raise
 
         return paced
 

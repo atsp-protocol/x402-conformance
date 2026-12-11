@@ -94,3 +94,65 @@ test("pace: x402conf-svm live grades P1-P7, R16a and R24, logs every request it 
     assert.ok(!d2.checks.some((c: any) => c.check.startsWith("R24")));
   } finally { await s.close(); await double.close(); }
 });
+
+test("pace: a redirect is not followed: one request, nothing to the Location, the 3xx returned and its Location kept", async () => {
+  const { createServer } = await import("node:http");
+  const bSeen: string[] = [], aSeen: string[] = [];
+  const b = createServer((q, r) => { bSeen.push(`${q.method} ${q.url}`); r.end("followed"); });
+  await new Promise<void>((ok) => b.listen(0, "127.0.0.1", () => ok()));
+  const target = `http://127.0.0.1:${(b.address() as any).port}`;
+  const a = createServer((q, r) => { aSeen.push(`${q.method} ${q.url}`); r.writeHead(302, { location: `${target}${q.url}` }); r.end(); });
+  await new Promise<void>((ok) => a.listen(0, "127.0.0.1", () => ok()));
+  const base = `http://127.0.0.1:${(a.address() as any).port}`;
+  try {
+    const p = createPacedFetch({ minIntervalMs: 0, log: () => {} });
+    const r = await p(`${base}/paid`);
+    assert.equal(r.status, 302);
+    assert.deepEqual(aSeen, ["GET /paid"]);
+    assert.deepEqual(bSeen, [], "nothing may reach the server a 3xx points to");
+    assert.equal(p.requests.length, 1);
+    assert.equal(p.requests[0].location, `${target}/paid`);
+  } finally {
+    a.close(); b.close();
+  }
+});
+
+test("pace: every request x402conf-svm live sends goes through the pacer (a counting proxy sees exactly pacing.sent)", async () => {
+  const { spawn } = await import("node:child_process");
+  const { createServer, request } = await import("node:http");
+  const { startDouble } = await import("../src/double.js");
+  const { startUnpaidHeadServer, BASE_SEPOLIA } = await import("../example/head-unpaid-server.js");
+  const double = await startDouble(0);
+  const s = await startUnpaidHeadServer(double.url, "head_refused", BASE_SEPOLIA);
+  const upstream = new URL(s.url);
+  let seen = 0;
+  // Ours: forwards every request to the example server and counts it. A probe that sent outside the pacer, with the
+  // global fetch, would still reach the server through this proxy and make the count exceed pacing.sent.
+  const proxy = createServer((q, r) => {
+    seen++;
+    const up = request({ host: upstream.hostname, port: upstream.port, path: q.url, method: q.method, headers: q.headers },
+      (ur) => { r.writeHead(ur.statusCode ?? 502, ur.headers); ur.pipe(r); });
+    up.on("error", () => { r.writeHead(502); r.end(); });
+    q.pipe(up);
+  });
+  await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", () => ok()));
+  const url = `http://127.0.0.1:${(proxy.address() as any).port}${upstream.pathname}`;
+  const cli = new URL("../src/cli.js", import.meta.url).pathname;
+  try {
+    // As above: the report comes from --out, since a piped stdout can be cut at 8192 bytes on macOS.
+    const { mkdtempSync, readFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const file = join(mkdtempSync(join(tmpdir(), "x402conf-proxy-")), "live.json");
+    await new Promise<void>((ok) => {
+      const p = spawn(process.execPath, [cli, "live", "--url", url, "--min-interval", "0", "--out", file]);
+      p.stdout.resume(); p.stderr.resume();
+      p.on("close", () => ok());
+    });
+    const doc = JSON.parse(readFileSync(file, "utf8"));
+    assert.ok(doc.pacing.sent > 2, JSON.stringify(doc.pacing));
+    assert.equal(seen, doc.pacing.sent, "the server saw a request the pacer did not count");
+  } finally {
+    proxy.close(); await s.close(); await double.close();
+  }
+});
