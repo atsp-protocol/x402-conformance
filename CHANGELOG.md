@@ -10,13 +10,41 @@
   XC-87, XC-88, XC-89, XC-90, XC-93, XC-94, XC-95, XC-96, XC-98, XC-110, XC-123, XC-124, XC-125, XC-128, XC-129,
   XC-130, XC-131, XC-135, XC-136, XC-137, XC-140, XC-141, XC-142, XC-143, XC-150, XC-151, XC-155, XC-156, XC-157,
   XC-158 and XC-159. XC-47 (S5) shipped in 1.5.0 and was signed after it; XC-123, XC-124 and XC-125 were claimed on
-  main before this release. The entries below for XC-97, XC-126 and XC-145 landed on main and ship in 1.7.0, but those
-  tasks are not on XC-164's list and stay open in the contract.
+  main before this release. The entries below for XC-97, XC-126, XC-145, XC-165, XC-166 and XC-167 landed on main and
+  ship in 1.7.0, but those tasks are not on XC-164's list and are claimed on their own.
 - Verifiers that run named TypeScript tests go through `tools/name_guard.mjs` (task XC-151). `node --test
   --test-name-pattern` exits 0 when the pattern matches no test, so a criterion written that way passed on a tree
   without the test. `name_guard.mjs <test file>... <alternative>...` runs node once with the TAP reporter and exits 0
   only when node exited 0 and every alternative matches the name of at least one test that ran and passed (not a
   suite, not skipped, not a todo). The `node --test` criteria of XC-128 to XC-137 use it.
+- The conformance matrix lists a project only with a run that passed every check it ran (task XC-165). A tier 1 run,
+  a tier 2 attestation or a maintainer run with any check that is not a pass or not applicable (a fail, a warning, an
+  unsupported or not-run check, an error with no checks) writes no row and no file: `tools/row_from_evidence.py` and
+  `tools/attestation.py verify` print one neutral line and exit 3, and the run queue and the weekly check leave a listed
+  row as it is ("no change to the row"), with no comment and no pull request. A run with no check run is not listed
+  either. Warnings count against a listing here, though the tier counts treat them as passed. No failing check, count
+  or check id is published: the failed column, the 90-day publication of failing checks and the "under disclosure" row
+  state are gone from docs/MATRIX.md, docs/BADGE.md and the Pages matrix; SECURITY.md keeps the 90-day rule for
+  security findings only. `tools/matrix_withdraw.py --slug S --report REF` withdraws a row once the project has its
+  private report (the badge becomes a grey "not listed" SVG at the same URL; the change's message is exactly
+  "withdrawn: latest run did not pass every check"), and `--due --results DIR` lists rows due within 14 days. README
+  carries the generated matrix table (a listing, not a certification), checked in CI. `tests/test_passing_only.py`
+  (RowRefusal, Withdrawal, NoLeak), `tests/test_readme_matrix.py` (ReadmeBlock); the expectations in
+  `tests/test_attestation.py` and `tests/test_run_queue.py` now use passing runs.
+
+- Maintainer runs, by arrangement (XC-166): a third way onto the matrix for projects that can use neither tier.
+  `tools/maintainer_run.py` runs the external checks against the row's own testnet endpoint (live), or runs the suite
+  against the published npm or PyPI release in a locked-down container (package). It runs only from
+  `.github/workflows/maintainer-run.yml`, started by the owner's account, and only for a row whose consent includes
+  the new form box. A run that does not pass publishes nothing. Labels: "Maintainer-verified (live)" and
+  "Maintainer-verified (package)". `tools/row_from_evidence.py` gains `--bundle`, `--pr` and `--no-matrix`.
+
+- Release watch (task XC-167): `tools/release_watch.py` finds new releases of projects I have run and reported, from
+  npm, PyPI and GitHub only, and queues each one for my go (`awaiting-owner-go`). It runs nothing, sends no mail and
+  writes only its queue and digest. An entry moves only through `approve --by` and `done --report`. A release after
+  the six-month free period is queued as expired and cannot be approved, and a renewal reminder is written at five
+  months. The watchlist is private and never committed. `docs/RERUNS.md` describes the owner-go session, including
+  `matrix_withdraw.py --due`. Tests are in `tests/test_release_watch.py`: Watch, OwnerGo, Expiry, Hosts and Writes.
 - Every unpaid request other than GET goes to a host off loopback only with the operator's written permission, in the
   checks that send one of their own as well as in the route probes (a follow-up to XC-145). R11c's POST
   (`probeBinding` with `byMethod`), G1's `message/send` (`checkA2aMirrorsHttp`), every request of an MCP session

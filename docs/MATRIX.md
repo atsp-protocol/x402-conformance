@@ -10,7 +10,14 @@ yourself in your CI and submit its attestation ([RUN-IT-YOURSELF.md](RUN-IT-YOUR
 Every row has an environment: **testnet** (run against a public testnet or devnet endpoint), **devnet** (run locally,
 from source or fixtures, on loopback with testnet ids), **live-not-run** (mainnet only, not exercised) or
 **out-of-reach** (hosted only, or nothing public to run against). Results are checks passed out of applicable
-checks, and failed checks are a count only. Rows are listed by name, never by result, and carry no composite number.
+checks. Rows are listed by name, never by result, and carry no composite number.
+
+Passing only: a row shows the latest version whose run passed every check it ran. A run with a failing check is never
+listed, and no failing check, check id or failed count of it is published here, on the Pages matrix or on a badge; the
+full results go to the project privately. A later run that does not pass withdraws the row within 14 days, once the
+project has its private result, and its badge turns grey and reads "not listed". A later run that passes lists the
+project again. A listing means the checks its run exercised passed. Checks are mappings to spec text, and a listing is
+not a certification of x402 conformance.
 
 ## Two tiers
 
@@ -18,6 +25,33 @@ checks, and failed checks are a count only. Rows are listed by name, never by re
 |---|---|---|---|---|
 | **External-verified** | the checks that work from outside the project's stack, 11 of the catalogue: P1 to P7, P9 and P10 (unpaid GETs of the paid URL and its `/.well-known/x402`), R24 (five unpaid GETs with a malformed `PAYMENT-SIGNATURE`) and R16a (one unpaid `HEAD`, only if the project allows it on the form) | the project's public testnet endpoint | the run queue, on each new release (the notify hook, or the weekly release check) | "External-verified · x402-conformance <tag> · Optitransfer" |
 | **Full suite (self-hosted)** | every check in the catalogue, including the facilitator, fault-injection, crash, retry and binding checks that only work inside the stack | the project's own CI, on each release | the project, with the Action and `attest: true`; the queue verifies the signed attestation and never reruns it | "Full suite (self-hosted) · x402-conformance <tag> · Optitransfer" |
+| **Maintainer-verified (live)** | the external checks of tier 1, unpaid GETs only, paced as tier 1, no signing | the row's own testnet endpoint, as the project wrote it in its row; a hosted facilitator named in the row is never contacted unless its operator is the project | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (live) · x402-conformance <tag> · Optitransfer" |
+| **Maintainer-verified (package)** | the suite against the project's published npm or PyPI release at the row's version, served on 127.0.0.1 from a container (testnet ids, no chain call, no funded key) | GitHub's runner | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (package) · x402-conformance <tag> · Optitransfer" |
+
+### Maintainer runs, by arrangement
+
+For a project that can use neither tier (a hosted facilitator, an SDK or an MCP tool with no paid URL, or no CI step),
+the exception path, "by arrangement, with written permission", is a maintainer run. It needs:
+
+- the project's written consent: the form's "Optitransfer may run the suite against the endpoint or package named
+  here, by arrangement" box, ticked (`consent.maintainer_run` in its row);
+- the row naming what to run (`maintainer`: a live endpoint and the testnet id, or a package's registry, name, start
+  command and port). The run always takes these from the row, never from the dispatch.
+
+It runs only from `.github/workflows/maintainer-run.yml`, started and re-run only by the owner's account; the step that
+opens the row pull request checks both actors itself, since re-running that job alone reuses the run's outputs. Every
+network in the row must be on the suite's testnet list (`TESTNETS` in the tool); any other id is refused. The package
+kind starts the package with exactly `docker run --rm --cap-drop ALL --security-opt no-new-privileges --read-only
+--tmpfs /tmp -p 127.0.0.1:P:P`, and the suite runs outside the container (`tools/maintainer_run.py`).
+
+A run that does not pass publishes nothing: the job prints one line and exits 0 either way, and it uploads and signs
+the evidence only when every check it ran passed. The sign job then opens a pull request with the row
+(`tools/row_from_evidence.py --pr`). Nothing merges automatically.
+
+In a public repository a skipped sign job still shows that a run did not pass. So the owner starts maintainer-run.yml
+only after a private run of the same version passed, and deletes any public run that did not pass (`gh run delete`).
+The outreach team proposes a maintainer run only after the project's report was sent, the project consented in
+writing or through the form, and the latest private run passed every check it ran.
 
 Each row shows its tier, checks passed out of applicable checks, and the denominator: how many catalogue checks were
 exercised, how many don't apply (each with its reason on the Pages matrix), and how many need the self-hosted run.
@@ -39,9 +73,16 @@ staging stack with its facilitator reachable and fault injection allowed, and th
 by arrangement, with written permission. It is not part of the queue.
 
 A hosted facilitator is run only with its operator's written **permission**, and only on devnet or testnet; the
-add-row issue or the PR is the permission record. Disclosure: a failing check in someone else's project goes to that
-project privately first. I publish it only after a fix or 90 days after the report, whichever is first (SECURITY.md).
-Until then the row says "under disclosure".
+add-row issue or the PR is the permission record. A failing check goes to the project privately and is not published
+in the matrix. A security finding follows SECURITY.md's own process.
+
+Withdrawal: when a listed row's new run does not pass, the run queue and the weekly check leave the row as it is and
+open no pull request; the results go to the project privately. Once it has them, I withdraw the row with
+`python3 tools/matrix_withdraw.py --slug <slug> --report <private reference>`, which deletes the row, greys its badge
+to "not listed" and opens a pull request whose commit message and body say only "withdrawn: latest run did not pass
+every check". `python3 tools/matrix_withdraw.py --due --results <private folder>` lists the rows whose latest private
+run did not pass, with the days since that run, and exits non-zero at 14 days or more; it reads a folder outside the
+repository and writes nothing.
 
 ## Listed projects
 
@@ -51,7 +92,7 @@ Opt-in only: a project appears here after it accepts, through the [Add or update
 
 Two tiers. **External-verified**: the run queue runs the checks that work from outside a project's stack against its public testnet endpoint, with no spend, on each new release. **Full suite (self-hosted)**: the project runs the whole suite in its own CI with the Action on each release, and the queue verifies the signed attestation; it never runs it. Each row shows its tier, checks passed out of applicable checks, the denominator (exercised / not applicable / needs the self-hosted run, out of 85 in the catalogue), the suite tag and the date.
 
-Listed projects display the badge in their README with the line "Conformance tested by Optitransfer/x402-conformance", both linking to their row. The badge reads "External-verified · x402-conformance <tag> · Optitransfer" or "Full suite (self-hosted) · x402-conformance <tag> · Optitransfer", with checks passed out of applicable and the date, and turns grey when the row is stale or needs a rerun on the current suite. It is not a certification and not an endorsement, and carries no x402 logo. The weekly check reads each project's public README and flags a row whose README no longer links it. The example row's badge reads "External-verified · x402-conformance v1.7.0 · Optitransfer" | "8/9 checks · 2026-10-20". Copy-paste README snippet, per row (each row below has its own):
+Listed projects display the badge in their README with the line "Conformance tested by Optitransfer/x402-conformance", both linking to their row. The badge reads "External-verified · x402-conformance <tag> · Optitransfer" or "Full suite (self-hosted) · x402-conformance <tag> · Optitransfer", with checks passed out of applicable and the date, and turns grey when the row is stale or needs a rerun on the current suite. It is not a certification and not an endorsement, and carries no x402 logo. The weekly check reads each project's public README and flags a row whose README no longer links it. The example row's badge reads "External-verified · x402-conformance v1.7.0 · Optitransfer" | "9/9 checks · 2026-10-20". Copy-paste README snippet, per row (each row below has its own):
 
 - Markdown: `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/<slug>.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#<slug>) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#<slug>)`
 - HTML: `<a href="https://atsp-protocol.github.io/x402-conformance/matrix/#<slug>"><img src="https://atsp-protocol.github.io/x402-conformance/badge/<slug>.svg" alt="Tested with x402-conformance · Optitransfer"></a> Conformance tested by <a href="https://atsp-protocol.github.io/x402-conformance/matrix/#<slug>">Optitransfer/x402-conformance</a>`
@@ -71,10 +112,12 @@ Listed projects display the badge in their README with the line "Conformance tes
 
 Release alignment: current (the version tested is the latest release), behind (vX tested, vY latest), or stale (no run within 30 days of the last release check, or behind for 30 days or more). tools/matrix_freshness.py checks each project's latest release and default-branch commit every week.
 
-| project | type | tier | environment | version tested | release alignment | passed/applicable | failed | denominator | suite | last run | badge in README | README snippet | add or update |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| <a id="project-example"></a>**Example (illustrative, not a real result):** example-org/example-x402-server | merchant-paid-api | External-verified | testnet | 1.4.0 | behind (v1.4.0 tested, v1.5.0 latest) | 8/9 | 1 | 9 exercised / 2 NA / 68 needs self-hosted | v1.7.0 | 2026-10-20: `evidence/impl-matrix/<slug>/run.json` | shown | `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/example.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#example) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#example)` | [add or update](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
-| no accepted project yet | | | | | | | | | | | | | [add your row](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
+A row shows the latest version whose run passed every check it ran; a run with a failing check is never listed, and its results go to the project privately.
+
+| project | type | tier | environment | version tested | release alignment | passed/applicable | denominator | suite | last run | badge in README | README snippet | add or update |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| <a id="project-example"></a>**Example (illustrative, not a real result):** example-org/example-x402-server | merchant-paid-api | External-verified | testnet | 1.4.0 | behind (v1.4.0 tested, v1.5.0 latest) | 9/9 | 9 exercised / 2 NA / 68 needs self-hosted | v1.7.0 | 2026-10-20: `evidence/impl-matrix/<slug>/run.json` | shown | `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/example.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#example) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#example)` | [add or update](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
+| no accepted project yet | | | | | | | | | | | | [add your row](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
 
 <!-- matrix-rows:end -->
 
@@ -117,8 +160,8 @@ your own code or your own testnet endpoint.
    verified attestation in `matrix/attestations/<slug>.json`. CI rebuilds every row from those files and fails if
    anything was edited by hand.
 
-A row is listed only with consent recorded in the issue or the PR. A failing check in a third-party project goes to that
-project privately first (SECURITY.md); until then the row shows the failed count and "under disclosure".
+A row is listed only with consent recorded in the issue or the PR, and only from a run that passed every check it ran.
+A failing check goes to the project privately; the matrix never shows it.
 
 Missing a check? Propose one with the [check proposal](https://github.com/atsp-protocol/x402-conformance/issues/new?template=check-proposal.yml)
 form (see [GOVERNANCE.md](../GOVERNANCE.md) and CONTRIBUTING.md). Proposals follow the project's governance: spec text first, a failing faulty build and a
@@ -154,7 +197,7 @@ only, and runs within its caps (`matrix/queue/caps.json`):
   release is pinned.
 
 The full tier-1 results go to you privately first: they're sealed to my key, and your row is updated by a pull
-request for review only after you've had them. A failing check follows SECURITY.md. Tier 2 is never rerun on our
+request for review only after you've had them, and only when the run passed every check it ran. Tier 2 is never rerun on our
 side: the queue downloads your signed attestation and verifies it. At five months I open a renewal heads-up issue.
 After six months your row stays listed with its last result, marked stale, and the badge greys out;
 nothing is deleted. Running the suite yourself with the Action ([RUN-IT-YOURSELF.md](RUN-IT-YOURSELF.md))

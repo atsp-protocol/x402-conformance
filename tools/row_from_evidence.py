@@ -2,6 +2,11 @@
 """Turn a run's evidence bundle into one committed matrix row (XC-94).
 
     python3 tools/row_from_evidence.py BUNDLE_DIR --row NAME --consent URL [--root DIR]
+    python3 tools/row_from_evidence.py --bundle DIR --row NAME --consent URL [--pr] [--no-matrix]
+
+A maintainer run's bundle (tools/maintainer_run.py, XC-166) carries its tier in run.json ('maintainer-live' or
+'maintainer-package'); the row keeps it. --pr commits the row on a new branch and opens the pull request (the
+maintainer-run workflow's sign job); nothing merges automatically. --no-matrix skips regenerating the matrix.
 
 BUNDLE_DIR is what the Action's evidence mode uploads (run.json as the tool wrote it, README.md, SHA256SUMS), or a
 directory with a run.json from the CLI. --consent is the issue or pull request where the project agreed to be listed.
@@ -16,6 +21,12 @@ SHA256SUMS and regenerates the matrix and badges with tools/compat_matrix.py --w
   - a run.json that is not a probe run (results, each with a check and a status) or an external GET-only run
     (x402conf resource, the tier-1 run of the run queue, XC-98)
   - a row name that is not lower case letters, digits, '.', '_' or '-', or a row that exists without --update
+
+Passing only (XC-165): a run that does not pass every check it ran is never listed. Any check that is not a pass or
+not applicable (a fail, a warning, an unsupported check, an error with no checks) refuses the run with the single
+line NOT_LISTED and exit code 3, before any other message, so no check id, count or detail of the run is printed, and
+nothing is written. A run with no passing check refuses the same way with NO_RUN. The full results go to the project
+privately; a later passing run lists it again.
 """
 from __future__ import annotations
 
@@ -33,9 +44,14 @@ ROWS = "evidence/impl-matrix"
 ROW_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,79}$")
 CONSENT = re.compile(r"^https://github\.com/[\w.-]+/[\w.-]+/(issues|pull)/\d+(#[\w-]+)?$")
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
+NOT_LISTED = "not listed: a check failed; results go to the project privately"
+NO_RUN = "not listed: no check ran"
+REFUSED_NOT_PASSING = 3  # the exit code callers branch on, so they never forward this tool's output for such a run
 MAINNET = frozenset({"solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "eip155:1", "eip155:8453", "eip155:137", "eip155:42161",
                      "eip155:10", "eip155:43114", "eip155:56", "eip155:1329", "eip155:143", "eip155:196", "eip155:480"})
 
+
+OWNER = "mgillr"  # the only account that starts or re-runs a maintainer run (tools/maintainer_run.py)
 
 def sha256(path: str) -> str:
     with open(path, "rb") as f:
@@ -55,6 +71,51 @@ def networks(doc: object) -> set[str]:
 
 def host(url: str) -> str:
     return urllib.parse.urlsplit(url).hostname or ""
+
+
+def outcomes(doc: object) -> list[str]:
+    """One outcome per check the run reports: 'pass', 'na' or 'other'. Fail-closed: only an entry that says it passed
+    (pass true and no other status, or status pass) or a probe check marked not_applicable counts as one of those;
+    a fail, a warning, unsupported, not_run or anything unknown is 'other'. It follows the Action's reader
+    (x402conf.cli.collect): an error with no checks is a failing row of its own, and an external check's status is
+    not read, so only pass true passes there."""
+    out: list[str] = []
+    if not isinstance(doc, dict):
+        return ["other"]
+    if doc.get("error"):
+        out.append("other")
+
+    def one(c: object, na_ok: bool) -> str:
+        if not isinstance(c, dict):
+            return "other"
+        st, ok = c.get("status"), c.get("pass")
+        if na_ok and st == "not_applicable":  # the reader keeps a probe's not_applicable; an external check has none
+            return "na"
+        return "pass" if (ok is True and st in (None, "pass")) or (st == "pass" and "pass" not in c) else "other"
+    results = doc.get("results")
+    for r in results if isinstance(results, list) else ["-"]:
+        if isinstance(r, dict) and "checks" in r:
+            checks = r.get("checks")
+            if not isinstance(checks, list) or (r.get("error") and not checks):
+                out.append("other")
+            out += [one(c, False) for c in checks] if isinstance(checks, list) else []
+        else:
+            out.append(one(r, True))
+    return out
+
+
+def passing(run: str) -> str:
+    """'' when the run at path run passed every check it ran, else the one neutral line to print."""
+    try:
+        doc = json.load(open(run, encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""  # problems() says what is wrong with the file itself
+    if not isinstance(doc, dict) or not isinstance(doc.get("results"), list):
+        return ""  # not a run at all: problems() refuses it
+    got = outcomes(doc)
+    if "other" in got:
+        return NOT_LISTED
+    return "" if "pass" in got else NO_RUN
 
 
 def problems(bundle: str, row: str, consent: str) -> list[str]:
@@ -105,14 +166,55 @@ def problems(bundle: str, row: str, consent: str) -> list[str]:
     return out
 
 
+MAINTAINER_TIERS = ("maintainer-live", "maintainer-package")
+
+
+def tier_of(bundle: str) -> str:
+    try:
+        t = json.load(open(os.path.join(bundle, "run.json"), encoding="utf-8")).get("tier")
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return t if t in MAINTAINER_TIERS else ""
+
+
+def open_pr(root: str, row: str, tier: str) -> int:
+    branch = f"matrix/{row}-{tier or 'row'}"
+    paths = [os.path.join(ROWS, row), "docs"]
+    msg = f"matrix: list {row} ({tier or 'evidence'})"
+    # The sign job checks out with persist-credentials: false, so git gets GH_TOKEN through gh, and the runner has
+    # no git identity, so the commit names the Actions bot.
+    bot = ["-c", "user.name=github-actions[bot]", "-c", "user.email=41898299+github-actions[bot]@users.noreply.github.com"]
+    for cmd in (["git", "checkout", "-b", branch], ["git", "add", "--", *paths], ["git", *bot, "commit", "-q", "-m", msg],
+                ["gh", "auth", "setup-git"], ["git", "push", "-q", "origin", branch],
+                ["gh", "pr", "create", "--head", branch, "--title", msg, "--body",
+                 f"A {tier or 'evidence'} run of {row} passed every check it ran. Nothing merges automatically."]):
+        rc = subprocess.run(cmd, cwd=root).returncode
+        if rc:
+            return rc
+    return 0
+
+
 def main(argv: list[str]) -> int:
+    if "--bundle" in argv and argv.index("--bundle") + 1 < len(argv):
+        i = argv.index("--bundle")
+        argv = [argv[i + 1], *argv[:i], *argv[i + 2:]]
     if not argv or argv[0].startswith("-"):
         print(__doc__)
         return 2
+    if "--pr" in argv:  # the step that holds a write token: a re-run of that job alone reuses the run's outputs
+        who = {k: os.environ.get(k) for k in ("GITHUB_ACTOR", "GITHUB_TRIGGERING_ACTOR")}
+        if any(v != OWNER for v in who.values()):
+            print(f"row_from_evidence: --pr runs only when GITHUB_ACTOR and GITHUB_TRIGGERING_ACTOR are both {OWNER}")
+            print("row_from_evidence: refused, nothing written")
+            return 1
     bundle = argv[0]
     opt = {k: argv[argv.index(k) + 1] for k in ("--row", "--consent", "--root") if k in argv and argv.index(k) + 1 < len(argv)}
     root = os.path.abspath(opt.get("--root", ROOT))
     row, consent = opt.get("--row", ""), opt.get("--consent", "")
+    gate = passing(os.path.join(bundle, "run.json"))
+    if gate:
+        print(f"row_from_evidence: {gate}")
+        return REFUSED_NOT_PASSING
     bad = problems(bundle, row, consent)
     dest = os.path.join(root, ROWS, row)
     if not bad and os.path.exists(dest) and "--update" not in argv:
@@ -126,13 +228,22 @@ def main(argv: list[str]) -> int:
     shutil.copyfile(os.path.join(bundle, "run.json"), os.path.join(dest, "run.json"))
     readme = os.path.join(bundle, "README.md")
     text = open(readme, encoding="utf-8").read().rstrip("\n") if os.path.isfile(readme) else f"# {row}"
+    tier = tier_of(bundle)
+    if tier:
+        text += f"\n\nTier: {tier}, a run by the suite's maintainer, Optitransfer, by arrangement with the project."
     text += f"\n\nListed with the project's consent: {consent}\n"
     with open(os.path.join(dest, "README.md"), "w", encoding="utf-8") as f:
         f.write(text)
     with open(os.path.join(dest, "SHA256SUMS"), "w", encoding="utf-8") as f:
         f.write("".join(f"{sha256(os.path.join(dest, n))}  {n}\n" for n in ("README.md", "run.json")))
-    rc = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "compat_matrix.py"), "--write", "--root", root]).returncode
-    print(f"row_from_evidence: {ROWS}/{row} written; commit it with docs/MATRIX.md, docs/compat-matrix.json and the badge")
+    rc = 0
+    if "--no-matrix" not in argv:
+        rc = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "compat_matrix.py"), "--write",
+                             "--root", root]).returncode
+    print(f"row_from_evidence: {ROWS}/{row} written" + (f", tier {tier}" if tier else "")
+          + "; commit it with docs/MATRIX.md, docs/compat-matrix.json and the badge")
+    if rc == 0 and "--pr" in argv:
+        rc = open_pr(root, row, tier)
     return rc
 
 

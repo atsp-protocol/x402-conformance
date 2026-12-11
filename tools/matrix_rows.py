@@ -6,7 +6,8 @@
         matrix/schema/row.schema.json and the public-safe rules below, and write matrix/rows/<slug>.json and the
         regenerated docs/MATRIX.md. With evidence JSON in the issue, the run goes through tools/row_from_evidence.py
         first (the same refusals) and becomes evidence/impl-matrix/<slug>/. Exit 1, writing nothing, on any problem.
-    python3 tools/matrix_rows.py --write [--root DIR]    regenerate the listed-projects table in docs/MATRIX.md
+    python3 tools/matrix_rows.py --write [--root DIR]    regenerate the listed-projects table in docs/MATRIX.md and
+                                                         the README.md "Conformance matrix" block
     python3 tools/matrix_rows.py --check [--root DIR]    exit 1 when a row file breaks the schema or the rules, the
                                                          table is stale or hand-edited, or docs/MATRIX.md's own text
                                                          (headers and prose, not project names) has score, rank or
@@ -14,8 +15,13 @@
 
 Public-safe rules, on top of the schema: all three consents ticked (listing, CC BY 4.0 for public results, testnet-only
 probes), no email address anywhere, no secret-looking value (a 64-hex string, a key or a mnemonic), only https links,
-and a contact that is a public handle. The table never shows a score or a rank: environment, passed/run and the
-failed count come only from committed evidence, and every row links the form to add or update it.
+and a contact that is a public handle. The table never shows a score or a rank: environment and passed/run come only from
+committed evidence, and every row links the form to add or update it.
+
+Passing only (XC-165): a row shows the latest version whose run passed every check it ran. Results with a failing
+check are never shown: such a row is left out of every table, page and badge, and --check names it so it is
+withdrawn (tools/matrix_withdraw.py). A withdrawn slug, listed in matrix/withdrawn.json, keeps a grey 'not listed'
+badge so a README that still embeds it shows that.
 """
 from __future__ import annotations
 
@@ -42,6 +48,10 @@ PIN = "matrix/queue/suite.json"
 PROGRAM_MONTHS = 6
 NOTICE_MONTHS = 5
 START, END = "<!-- matrix-rows:start -->", "<!-- matrix-rows:end -->"
+README = "README.md"
+RSTART, REND = "<!-- matrix:start -->", "<!-- matrix:end -->"
+WITHDRAWN = "matrix/withdrawn.json"
+NOT_LISTED = "not listed"
 REPO = "https://github.com/atsp-protocol/x402-conformance"
 FORM = f"{REPO}/issues/new?template=matrix-row.yml"
 PAGES = "https://atsp-protocol.github.io/x402-conformance"
@@ -58,6 +68,7 @@ RUN_URL = re.compile(r"^https://github\.com/([\w.-]+/[\w.-]+)/actions/runs/([0-9
 CONSENTS = {"listing": "list this project", "data_license": "CC BY 4.0", "testnet_only": "testnet-only probes",
             "badge": "Display the badge in our README with attribution to Optitransfer/x402-conformance"}
 HOOK = ("Free run program", "Install the notify hook")
+MAINTAINER = ("Maintainer run", "Optitransfer may run the suite against the endpoint or package named here, by arrangement")
 UNPAID_HEAD = "also allow one unpaid HEAD request per tier-1 run"  # R16a off loopback needs the operator's permission
 WORDING = re.compile(r"(?i)\bcertified\b|\boverall score\b|\brank(ed|ing)?\b|\b[0-9]{1,3}\s*/\s*100\b|\bscore\s*:")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -124,6 +135,8 @@ def from_issue(body: str, issue_url: str, today: str = "") -> tuple[dict[str, ob
             bad.append(f"consent not given: '{CONSENTS[k]}' must be ticked; nothing is listed without it")
     ticked["hook"] = bool(re.search(r"^- \[[xX]\] .*" + re.escape(HOOK[1]), s.get(HOOK[0], ""), re.M | re.I))
     ticked["unpaid_head"] = bool(re.search(r"^- \[[xX]\] .*" + re.escape(UNPAID_HEAD), s.get(HOOK[0], ""), re.M | re.I))
+    ticked["maintainer_run"] = bool(re.search(r"^- \[[xX]\] .*" + re.escape(MAINTAINER[1]), s.get(MAINTAINER[0], ""),
+                                              re.M | re.I))
     endpoint = s.get(LABELS["testnet_endpoint"], "").strip()
     envs = items(s.get(LABELS["environments"], ""))
     if ticked["hook"] and not (endpoint and "testnet" in envs):
@@ -300,7 +313,7 @@ EXAMPLE = {
     "repo": None, "site": None, "languages": ["TypeScript"], "chains": ["EVM"],
     "networks": ["eip155:84532"], "environment": "testnet", "tier": T.TIER1, "tier_label": T.TIER_LABEL[T.TIER1],
     "version": "1.4.0", "contact": "@example-org", "suite_tag": "v1.7.0", "suite_status": "current",
-    "checks_passed": 8, "checks_applicable": 9, "failed_count": 1, "exercised": 9, "not_applicable": 2,
+    "checks_passed": 9, "checks_applicable": 9, "exercised": 9, "not_applicable": 2,
     "needs_self_hosted": 68, "na_reasons": {"P9": T.EXTERNAL_NA["P9"], "P10": T.EXTERNAL_NA["P10"]},
     "last_run": "2026-10-20", "release_alignment": "behind (v1.4.0 tested, v1.5.0 latest)", "stale": False,
     "readme_badge": "shown", "free_run": True, "program_end": "2027-04-20",
@@ -322,13 +335,14 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
                          "na": {k: v.get("reason") for k, v in res.items() if v.get("status") == "not_applicable"},
                          "evidence": f"{REPO}/blob/main/{r['attestation']}"}
     if run:
+        tier = str(r.get("tier")) if r.get("tier") in T.MAINTAINER_TIERS else T.TIER1
         p = os.path.join(root, str(run["run"]))
         res = T.tier1_results(T.results_from_run(p)) if os.path.isfile(p) else {}
         doc = json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else {}
         version = ((doc.get("versions") or {}).get("x402-conformance") if isinstance(doc, dict) else None)
         st = "current" if pin(root).get("version") and norm(version) == norm(pin(root).get("version")) \
             else "rerun on current suite"
-        return T.TIER1, {"counts": T.denominator(res, T.TIER1), "last_run": str(run.get("run_at") or "")[:10],
+        return tier, {"counts": T.denominator(res, T.TIER1), "last_run": str(run.get("run_at") or "")[:10],
                          "suite_tag": tag_of(version), "suite_status": st,
                          "na": {k: v.get("reason") for k, v in res.items() if v.get("status") == "not_applicable"},
                          "evidence": f"{REPO}/blob/main/{run['run']}"}
@@ -343,6 +357,8 @@ def view(rows: list[dict[str, object]], root: str) -> list[dict[str, object]]:
         run = run_of(r, compat)
         tier, got = results_of(r, run, root)
         c = got.get("counts") or {}
+        if c.get("failed"):  # type: ignore[union-attr]
+            continue  # never shown (XC-165): consistency() asks for the row to be withdrawn
         last = str(got.get("last_run") or "") or None
         align, stale = alignment(str(r["version"]), last, r.get("release"), r.get("program_end"))
         out.append({
@@ -352,7 +368,7 @@ def view(rows: list[dict[str, object]], root: str) -> list[dict[str, object]]:
             "version": r["version"], "contact": r["contact"],
             "suite_tag": got.get("suite_tag"), "suite_status": got.get("suite_status"),
             "checks_passed": c.get("passed"), "checks_applicable": c.get("applicable"),  # type: ignore[union-attr]
-            "failed_count": c.get("failed"), "exercised": c.get("exercised"),  # type: ignore[union-attr]
+            "exercised": c.get("exercised"),  # type: ignore[union-attr]
             "not_applicable": c.get("not_applicable"), "needs_self_hosted": c.get("needs_self_hosted"),  # type: ignore[union-attr]
             "na_reasons": got.get("na") or {}, "last_run": last,
             "release_alignment": align, "stale": stale, "readme_badge": readme_flag(r.get("release")),
@@ -397,7 +413,7 @@ def md_row(v: dict[str, object]) -> str:
         last = f"[{v['last_run']}]({v['evidence']})"
     return (f"| <a id=\"project-{v['slug']}\"></a>{name} | {v['type']} | {v['tier_label']} | {v['environment']} | "
             f"{v['version']} | {v['release_alignment']} | {v['checks_passed']}/{v['checks_applicable']} | "
-            f"{v['failed_count']} | {denom(v)} | {suite_cell(v)} | {last} | "
+            f"{denom(v)} | {suite_cell(v)} | {last} | "
             f"{v['readme_badge']} | `{md}` | [add or update]({FORM}) |")
 
 
@@ -442,12 +458,14 @@ def table(rows: list[dict[str, object]], root: str) -> str:
              f"or stale (no run within {STALE_DAYS} days of the last release check, or behind for {STALE_DAYS} days "
              "or more). tools/matrix_freshness.py checks each project's latest release and default-branch commit "
              "every week.", "",
-             "| project | type | tier | environment | version tested | release alignment | passed/applicable | failed "
+             "A row shows the latest version whose run passed every check it ran; a run with a failing check is never "
+             "listed, and its results go to the project privately.", "",
+             "| project | type | tier | environment | version tested | release alignment | passed/applicable "
              "| denominator | suite | last run | badge in README | README snippet | add or update |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
              md_row(EXAMPLE)]
     if not tested:
-        lines.append(f"| no accepted project yet | | | | | | | | | | | | | [add your row]({FORM}) |")
+        lines.append(f"| no accepted project yet | | | | | | | | | | | | [add your row]({FORM}) |")
     lines += [md_row(v) for v in tested]
     lines += ["", END]
     return "\n".join(lines)
@@ -467,8 +485,8 @@ def html_row(v: dict[str, object]) -> str:
         name = f'<a href="{esc(link)}">{esc(v["project"])}</a>' if link else esc(v["project"])
         last = f'<a href="{esc(v["evidence"])}">{esc(v["last_run"])}</a>' if v["evidence"] else "-"
     ran = v["tier"] is not None
-    res = (f'{v["checks_passed"]}/{v["checks_applicable"]}</td><td>{v["failed_count"]}</td><td>{esc(denom(v))}'
-           if ran else "not run yet</td><td>-</td><td>-")
+    res = (f'{v["checks_passed"]}/{v["checks_applicable"]}</td><td>{esc(denom(v))}'
+           if ran else "not run yet</td><td>-")
     na = "; ".join(f"{k}: {r}" for k, r in (v.get("na_reasons") or {}).items())  # type: ignore[union-attr]
     badge = (f'<img src="{PAGES}/badge/{esc(v["slug"])}.svg" alt="{ALT}">'
              f'<br><code>{esc(md)}</code><br><code>{esc(h)}</code>') if ran else "-"
@@ -490,7 +508,7 @@ def page(rows: list[dict[str, object]], root: str) -> tuple[str, str]:
                        "example": EXAMPLE, "rows": vs}, indent=1, ensure_ascii=False) + "\n"
     body = [html_row(EXAMPLE)] + [html_row(v) for v in vs]
     if not vs:
-        body.append(f'<tr><td colspan="17">No accepted projects yet. <a href="{FORM}">Add your row</a>.</td></tr>')
+        body.append(f'<tr><td colspan="16">No accepted projects yet. <a href="{FORM}">Add your row</a>.</td></tr>')
     doc = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -510,7 +528,8 @@ on each new release, with no spend. <strong>Full suite (self-hosted)</strong>: t
 own CI with the Action on each release; the queue verifies its signed attestation and never runs it. Each row shows
 checks passed out of applicable checks, the denominator (exercised / not applicable / needs the self-hosted run, out
 of {len(T.catalogue())}), the suite tag, the date and how the version tested lines up with the project's latest
-release. There is no score and no ranking. Listed projects display the badge in their own README with the line
+release. A row shows the latest version whose run passed every check it ran; a run with a failing check is never
+listed. There is no score and no ranking. Listed projects display the badge in their own README with the line
 "Conformance tested by Optitransfer/x402-conformance"; both link to their row. The badge shows the tier, the suite
 tag, the count and the date, and turns grey when the row is stale. It is not a certification and not an endorsement.
 <a href="{FORM}">Add or update your row</a>. Data: <a href="rows.json">rows.json</a>, CC BY 4.0,
@@ -518,7 +537,7 @@ tag, the count and the date, and turns grey when the row is stale. It is not a c
 <label>Search <input id="q" type="search" placeholder="project, type, tier, chain, language"></label>
 <table id="rows">
 <thead><tr><th>project</th><th>type</th><th>tier</th><th>environment</th><th>languages</th><th>networks</th>
-<th>version tested</th><th>release alignment</th><th>passed/applicable</th><th>failed</th><th>denominator</th>
+<th>version tested</th><th>release alignment</th><th>passed/applicable</th><th>denominator</th>
 <th>suite</th><th>last run</th><th>badge and README snippet</th><th>badge in README</th><th>contact</th>
 <th>add or update</th></tr></thead>
 <tbody>
@@ -539,9 +558,22 @@ document.getElementById("q").addEventListener("input", function (e) {{
     return doc, data
 
 
+def withdrawn(root: str) -> list[str]:
+    """Slugs withdrawn by tools/matrix_withdraw.py: slugs only, no reason, no result."""
+    p = os.path.join(root, WITHDRAWN)
+    got = json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else []
+    return sorted({str(x) for x in got if isinstance(x, str) and SLUG_RE.match(x)}) if isinstance(got, list) else []
+
+
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+WITHDRAWN_LEFT = "x402-conformance \u00b7 Optitransfer"
+
+
 def badges(rows: list[dict[str, object]], root: str) -> dict[str, str]:
     el, er = example_badge()
     out = {f"{BADGES}/{EXAMPLE['slug']}.svg": badge_svg(str(EXAMPLE["slug"]), el, er, False, True)}
+    for w in withdrawn(root):  # a listed row with results (below) takes its badge back
+        out[f"{BADGES}/{w}.svg"] = badge_svg(w, WITHDRAWN_LEFT, NOT_LISTED, True)
     for v in view(rows, root):
         if v["tier"]:
             rerun = v.get("suite_status") != "current"
@@ -549,6 +581,34 @@ def badges(rows: list[dict[str, object]], root: str) -> dict[str, str]:
                                      v["last_run"], bool(v["stale"]), rerun)
             out[f"{BADGES}/{v['slug']}.svg"] = badge_svg(str(v["slug"]), left, right, bool(v["stale"]) or rerun)
     return out
+
+
+def readme_block(rows: list[dict[str, object]], root: str) -> str:
+    """The README's "Conformance matrix" block, between RSTART and REND; CI fails when it differs."""
+    tested = [v for v in view(rows, root) if v["tier"]]
+    lines = [RSTART, "",
+             "Projects listed with their consent. A listing means the checks its run exercised passed; checks are "
+             "mappings to spec text, and a listing is not a certification of x402 conformance. A row shows the latest "
+             "version whose run passed every check it ran. Generated by `python3 tools/matrix_rows.py --write`; the "
+             f"full table is on the [Pages matrix]({PAGES}/matrix/) and in [docs/MATRIX.md](docs/MATRIX.md).", "",
+             "| project | type | tier | version tested | checks passed/run | suite tag | date | badge |",
+             "|---|---|---|---|---|---|---|---|"]
+    for v in tested:
+        link = v.get("repo") or v.get("site")
+        name = f"[{v['project']}]({link})" if link else str(v["project"])
+        img, row = f"{PAGES}/badge/{v['slug']}.svg", f"{PAGES}/matrix/#{v['slug']}"
+        lines.append(f"| {name} | {v['type']} | {v['tier_label']} | {v['version']} | "
+                     f"{v['checks_passed']}/{v['checks_applicable']} | {v['suite_tag']} | {v['last_run']} | "
+                     f"[![{ALT}]({img})]({row}) |")
+    if not tested:
+        lines.append("| no project listed yet | | | | | | | |")
+    lines += ["", REND]
+    return "\n".join(lines)
+
+
+def with_readme(md: str, block: str) -> str | None:
+    i, j = md.find(RSTART), md.find(REND)
+    return md[:i] + block + md[j + len(REND):] if i >= 0 and j > i else None
 
 
 def with_table(md: str, t: str) -> str:
@@ -568,6 +628,9 @@ def consistency(rows: list[dict[str, object]], root: str) -> list[str]:
             for r in rows if r.get("evidence") and run_of(r, compat) is None]
     bad += [f"{ROWS}/{r['slug']}.json: the slug 'example' is reserved for the illustrative row"
             for r in rows if r.get("slug") == EXAMPLE["slug"]]
+    shown = {v["slug"] for v in view(rows, root)}
+    bad += [f"{ROWS}/{r['slug']}.json: not listed: a check failed; withdraw the row (tools/matrix_withdraw.py)"
+            for r in rows if r["slug"] not in shown]
     return bad
 
 
@@ -582,6 +645,15 @@ def write_md(root: str) -> list[str]:
     md = open(p, encoding="utf-8").read()
     with open(p, "w", encoding="utf-8") as f:
         f.write(with_table(md, table(rows, root)))
+    rp = os.path.join(root, README)
+    if os.path.isfile(rp):  # a root without a README (a test root) has no block to keep
+        text = open(rp, encoding="utf-8").read()
+        new = with_readme(text, readme_block(rows, root))
+        if new is None:
+            bad.append(f"{README} has no {RSTART} ... {REND} block: add the two markers")
+        elif new != text:
+            with open(rp, "w", encoding="utf-8") as f:
+                f.write(new)
     want = outputs(rows, root)
     bdir = os.path.join(root, BADGES)
     os.makedirs(bdir, exist_ok=True)
@@ -645,6 +717,15 @@ def main(argv: list[str]) -> int:  # noqa: C901
             bad.append(f"the listed-projects table in {MD_OUT} is stale or hand-edited: "
                        "run python3 tools/matrix_rows.py --write")
         bad += wording(md)
+        rp = os.path.join(root, README)
+        if os.path.isfile(rp):
+            text = open(rp, encoding="utf-8").read()
+            new = with_readme(text, readme_block(rows, root))
+            if new is None:
+                bad.append(f"{README} has no {RSTART} ... {REND} block: add the two markers")
+            elif new != text:
+                bad.append(f"the conformance matrix block in {README} is stale or hand-edited: "
+                           "run python3 tools/matrix_rows.py --write")
         bad += consistency(rows, root)
         want = outputs(rows, root)
         for rel, text in sorted(want.items()):

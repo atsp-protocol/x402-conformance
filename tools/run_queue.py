@@ -227,6 +227,9 @@ def publish(opt: dict[str, str], root: str) -> int:
         return 1
     p = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "row_from_evidence.py"), opt["--bundle"], "--row", slug,
                         "--consent", str(row["source_issue"]), "--root", root, "--update"], capture_output=True, text=True)
+    if p.returncode == 3:  # row_from_evidence's not-passing refusal (XC-165): one neutral line, the row stays as it is
+        print(f"publish: {slug}: no change to the row")
+        return 0
     print(p.stdout.strip())
     if p.returncode:
         return 1

@@ -1,0 +1,84 @@
+# XC-166: a maintainer run of the suite, by arrangement with the project (consent.maintainer_run in its row).
+# Only the owner's account starts it. The dispatch names a slug and a version; what is run (the package, its start
+# command and port) comes from matrix/rows/<slug>.json only. The run job holds no token and no permission; the bundle
+# is uploaded, signed and turned into a row pull request only when every check that ran passed. Nothing merges
+# automatically.
+name: maintainer run
+run-name: maintainer run ${{ inputs.slug }} ${{ inputs.version }}
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: The row slug (matrix/rows/<slug>.json)
+        required: true
+        type: string
+      version:
+        description: The project's published version, equal to the row's version
+        required: true
+        type: string
+      consent:
+        description: The issue or pull request where the project agreed to the maintainer run
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: maintainer-run-${{ inputs.slug }}
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: {}
+    if: github.actor == 'mgillr' && github.triggering_actor == 'mgillr'
+    outputs:
+      passed: ${{ steps.mr.outputs.passed }}
+    env:
+      X402_SLUG: ${{ inputs.slug }}
+      X402_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install .
+      - id: mr
+        run: python3 tools/maintainer_run.py package --slug "$X402_SLUG" --version "$X402_VERSION" --out mrun
+      - if: steps.mr.outputs.passed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: x402-maintainer-run
+          path: mrun
+          if-no-files-found: error
+          retention-days: 30
+  sign:
+    needs: run
+    if: needs.run.outputs.passed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      X402_SLUG: ${{ inputs.slug }}
+      X402_CONSENT: ${{ inputs.consent }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install .
+      - uses: actions/download-artifact@v4
+        with:
+          name: x402-maintainer-run
+          path: mrun
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: mrun/run.json
+      - run: python3 tools/row_from_evidence.py --bundle mrun --row "$X402_SLUG" --consent "$X402_CONSENT" --pr

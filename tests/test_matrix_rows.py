@@ -73,7 +73,8 @@ class MatrixRows(unittest.TestCase):
         row = json.load(open(os.path.join(self.root, "matrix", "rows", "example-pay.json")))
         self.assertEqual(row["type"], "sdk")
         self.assertEqual(row["consent"], {"listing": True, "data_license": True, "testnet_only": True, "badge": True,
-                                          "hook": False, "unpaid_head": False})
+                                          "hook": False, "unpaid_head": False,
+                                          "maintainer_run": False})
         self.assertIsNone(row["tier"])
         self.assertNotIn("run", row)
         self.assertEqual(row["source_issue"], ISSUE)
@@ -157,6 +158,21 @@ class MatrixRows(unittest.TestCase):
         self.assertEqual((row["consent"]["hook"], row["consent"]["unpaid_head"]), (True, True))
         form = open(os.path.join(ROOT, ".github", "ISSUE_TEMPLATE", "matrix-row.yml"), encoding="utf-8").read()
         self.assertIn("also allow one unpaid HEAD request per tier-1 run", form)
+
+    def test_maintainer_run_is_a_separate_optional_consent(self) -> None:
+        tick = "- [X] Optitransfer may run the suite against the endpoint or package named here, by arrangement"
+        rc, out = self.submit(body(**{"Maintainer run": tick}))
+        self.assertEqual(rc, 0, out)
+        row = json.load(open(os.path.join(self.root, "matrix", "rows", "example-pay.json")))
+        self.assertIs(row["consent"]["maintainer_run"], True)
+        # Ticked under another section it does not count.
+        self.setUp()
+        rc, out = self.submit(body(**{"Free run program": tick}))
+        self.assertEqual(rc, 0, out)
+        row = json.load(open(os.path.join(self.root, "matrix", "rows", "example-pay.json")))
+        self.assertIs(row["consent"]["maintainer_run"], False)
+        form = open(os.path.join(ROOT, ".github", "ISSUE_TEMPLATE", "matrix-row.yml"), encoding="utf-8").read()
+        self.assertIn(tick[6:], form)
 
     def test_readme_snippet_has_badge_and_attribution_line(self) -> None:
         md = open(os.path.join(ROOT, "docs", "MATRIX.md"), encoding="utf-8").read()

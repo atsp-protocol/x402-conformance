@@ -170,7 +170,13 @@ class RunQueue(unittest.TestCase):
     def test_publish_turns_the_external_run_into_a_tier_1_row(self) -> None:
         bundle = os.path.join(self.root, "bundle")
         os.makedirs(bundle)
-        shutil.copy2(os.path.join(ROOT, "tests", "tier1_run.json"), os.path.join(bundle, "run.json"))
+        run = json.load(open(os.path.join(ROOT, "tests", "tier1_run.json")))
+        for r in run["results"]:  # a passing run: the fixture's one failing check passes in this copy (XC-165)
+            for c in r.get("checks", []):
+                if c.get("check", "").startswith("P5 "):
+                    c["pass"] = True
+                    c.pop("detail", None)
+        json.dump(run, open(os.path.join(bundle, "run.json"), "w"))
         rc, out = self.tool("publish", "--bundle", bundle, "--slug", "example-pay", "--ref", "v1.5.0", "--version", "1.5.0")
         self.assertEqual(rc, 0, out)
         row = json.load(open(os.path.join(self.root, "matrix", "rows", "example-pay.json")))
@@ -178,10 +184,10 @@ class RunQueue(unittest.TestCase):
                          ("1.5.0", "evidence/impl-matrix/example-pay", "external-verified"))
         svg = open(os.path.join(self.root, "docs", "site", "badge", "example-pay.svg")).read()
         self.assertIn("External-verified \u00b7 x402-conformance v1.6.0 \u00b7 Optitransfer", svg)
-        self.assertIn("8/9 checks \u00b7 2026-10-20", svg)
+        self.assertIn("9/9 checks \u00b7 2026-10-20", svg)
         md = open(os.path.join(self.root, "docs", "MATRIX.md")).read()
         self.assertIn("| External-verified | testnet | 1.5.0 |", md)
-        self.assertIn("| 8/9 | 1 | 9 exercised / 2 NA / 68 needs self-hosted | v1.6.0 |", md)
+        self.assertIn("| 9/9 | 9 exercised / 2 NA / 68 needs self-hosted | v1.6.0 |", md)
 
     def test_attest_requests_follow_the_same_rules(self) -> None:
         f = os.path.join(self.root, "a.md")
