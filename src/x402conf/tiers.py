@@ -30,7 +30,14 @@ ATTESTATION_FORMAT: Final = "x402-conformance.attestation/1"
 ATTESTATION_FILE: Final = "x402-conformance-attestation.json"
 TIER1: Final = "external-verified"
 TIER2: Final = "full-suite-self-hosted"
-TIER_LABEL: Final = {TIER1: "External-verified", TIER2: "Full suite (self-hosted)"}
+# Maintainer runs (XC-166): by the suite's maintainer, Optitransfer, by arrangement with the project, started only by
+# the owner's account from .github/workflows/maintainer-run.yml (tools/maintainer_run.py). 'live' runs the external
+# checks against the row's own testnet endpoint; 'package' runs the project's published release in a container.
+TIER_MLIVE: Final = "maintainer-live"
+TIER_MPACKAGE: Final = "maintainer-package"
+MAINTAINER_TIERS: Final = (TIER_MLIVE, TIER_MPACKAGE)
+TIER_LABEL: Final = {TIER1: "External-verified", TIER2: "Full suite (self-hosted)",
+                     TIER_MLIVE: "Maintainer-verified (live)", TIER_MPACKAGE: "Maintainer-verified (package)"}
 # What the queue runs from outside, unpaid, paced >= 5 s apart: one GET of the paid URL and one of /.well-known/x402
 # (P1-P7, P9, P10), five GETs with a malformed PAYMENT-SIGNATURE (R24) and, with the operator's permission, one HEAD
 # (R16a). At most eight requests a run.

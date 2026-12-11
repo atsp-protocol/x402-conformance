@@ -14,6 +14,14 @@
   carries the generated matrix table (a listing, not a certification), checked in CI. `tests/test_passing_only.py`
   (RowRefusal, Withdrawal, NoLeak), `tests/test_readme_matrix.py` (ReadmeBlock); the expectations in
   `tests/test_attestation.py` and `tests/test_run_queue.py` now use passing runs.
+
+- Maintainer runs, by arrangement (XC-166): a third way onto the matrix for projects that can use neither tier.
+  `tools/maintainer_run.py` runs the external checks against the row's own testnet endpoint (live), or runs the suite
+  against the published npm or PyPI release in a locked-down container (package). It runs only from
+  `.github/workflows/maintainer-run.yml`, started by the owner's account, and only for a row whose consent includes
+  the new form box. A run that does not pass publishes nothing. Labels: "Maintainer-verified (live)" and
+  "Maintainer-verified (package)". `tools/row_from_evidence.py` gains `--bundle`, `--pr` and `--no-matrix`.
+
 - Release watch (task XC-167): `tools/release_watch.py` finds new releases of projects I have run and reported, from
   npm, PyPI and GitHub only, and queues each one for my go (`awaiting-owner-go`). It runs nothing, sends no mail and
   writes only its queue and digest. An entry moves only through `approve --by` and `done --report`. A release after

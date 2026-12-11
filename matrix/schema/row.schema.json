@@ -143,6 +143,10 @@
     "unpaid_head": {
      "description": "Optional: the operator allows one unpaid HEAD request per tier-1 run (R16a). It is the operator's permission the queue passes as --operator-permission (the row's consent issue); without it R16a is left to the self-hosted run",
      "type": "boolean"
+    },
+    "maintainer_run": {
+     "description": "Optional: 'Optitransfer may run the suite against the endpoint or package named here, by arrangement' (XC-166). Without it no maintainer run is made for this row",
+     "type": "boolean"
     }
    }
   },
@@ -159,7 +163,7 @@
    "description": "Tier 1: the run queue's external run, committed by tools/row_from_evidence.py"
   },
   "tier": {
-   "description": "Written by the tools, never by the form: external-verified (tier 1, the run queue's external run) or full-suite-self-hosted (tier 2, a verified attestation of the project's own full-suite run)",
+   "description": "Written by the tools, never by the form: external-verified (tier 1, the run queue's external run) or full-suite-self-hosted (tier 2, a verified attestation of the project's own full-suite run); maintainer-live or maintainer-package (a maintainer run by arrangement, tools/maintainer_run.py)",
    "type": [
     "string",
     "null"
@@ -167,6 +171,8 @@
    "enum": [
     "external-verified",
     "full-suite-self-hosted",
+    "maintainer-live",
+    "maintainer-package",
     null
    ]
   },
@@ -249,6 +255,83 @@
    ],
    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
    "description": "The day the five-month renewal heads-up issue was opened (written by tools/matrix_freshness.py)"
+  },
+  "maintainer": {
+   "description": "Optional, written with the project by arrangement (XC-166): what a maintainer run runs. The dispatch never names it",
+   "type": [
+    "object",
+    "null"
+   ],
+   "additionalProperties": false,
+   "required": [
+    "kind"
+   ],
+   "properties": {
+    "kind": {
+     "enum": [
+      "live",
+      "package"
+     ]
+    },
+    "endpoint": {
+     "type": "string",
+     "maxLength": 200,
+     "pattern": "^https://[A-Za-z0-9.-]+(/[^\\s<>|`\\\\]*)?$"
+    },
+    "facilitator": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 200,
+     "pattern": "^https://[A-Za-z0-9.-]+(/[^\\s<>|`\\\\]*)?$"
+    },
+    "testnet_id": {
+     "type": "string",
+     "maxLength": 80,
+     "pattern": "^[a-z0-9-]{3,16}:[A-Za-z0-9_-]{1,64}$"
+    },
+    "package": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "registry",
+      "name",
+      "start",
+      "port"
+     ],
+     "properties": {
+      "registry": {
+       "enum": [
+        "npm",
+        "pypi"
+       ]
+      },
+      "name": {
+       "type": "string",
+       "pattern": "^(@[a-z0-9][a-z0-9._-]*/)?[A-Za-z0-9][A-Za-z0-9._-]{0,120}$"
+      },
+      "start": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 12,
+       "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_./:=@-]{1,120}$"
+       }
+      },
+      "port": {
+       "type": "integer",
+       "minimum": 1024,
+       "maximum": 65535
+      },
+      "path": {
+       "type": "string",
+       "pattern": "^/[A-Za-z0-9_./:=@-]{0,119}$"
+      }
+     }
+    }
+   }
   }
  }
 }
