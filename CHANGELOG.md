@@ -1,5 +1,9 @@
 # Changelog
 ## Unreleased
+- R18 counts a transaction carried in `PAYMENT-RESPONSE` as surfacing the payment (task XC-137). R18 decoded the header
+  but looked for the transaction in the raw header text, where it is base64-encoded, so a pending or refused answer
+  that named the transaction only in `PAYMENT-RESPONSE` was graded as surfacing nothing. The decoded transaction now
+  counts. A test in `ts/test/pending.test.ts` serves a pending answer with the transaction in that header only.
 - A run on main is never cancelled by the next merge (task XC-159). ci.yml put every push to main in one concurrency group with cancel-in-progress, so each merge cancelled main's run in flight and the commit showed a red mark with no failing job. A push to main now gets a group of its own commit and is never cancelled, running or pending; a pull request keeps one group per PR, and its new push still cancels its old run. `tests/test_offline.py` reads the block and refuses the old one, one group with cancel false, the per-commit group with cancel true, and no block.
 - No live probe follows a redirect (task XC-156, as amended). XC-142 covered the pacers; every other TypeScript probe and
   client check still called the global `fetch`, which follows a 3xx inside the call, so the follow-up was not counted,
