@@ -9,6 +9,10 @@ import { randomBytes } from "node:crypto";
 import { secp256k1 } from "@noble/curves/secp256k1";
 import { keccak_256 } from "@noble/hashes/sha3";
 
+/** The EVM chains the probes sign on: Base Sepolia (84532), the network they grade, and Ethereum Sepolia (11155111),
+ * which R11b uses for its altered-network payment. Both are test networks; no other chain is ever signed for. */
+export const TEST_CHAINS: ReadonlySet<string> = new Set(["84532", "11155111"]);
+
 /** The reason a paid check gives when the offer names no EIP-712 domain, so nothing can be signed and nothing is sent. */
 export const NO_DOMAIN = "no EIP-712 domain in the offer";
 
@@ -109,7 +113,10 @@ export function whyUnsignable(accepted: any): string | null {
   if (!network.startsWith("eip155:")) return null;
   const name = accepted?.extra?.name, version = accepted?.extra?.version;
   if (typeof name !== "string" || !name || typeof version !== "string" || !version) return NO_DOMAIN;
-  if (!/^\d+$/.test(network.slice("eip155:".length))) return "the offer's network has no numeric chain id, so nothing was signed";
+  const chain = network.slice("eip155:".length);
+  if (!/^\d+$/.test(chain)) return "the offer's network has no numeric chain id, so nothing was signed";
+  // The probes sign only on test chains (owner rule: nothing touches mainnet), even with a key that holds nothing.
+  if (!TEST_CHAINS.has(chain)) return `the probes sign only on test networks; ${network} is not one, so nothing was signed`;
   const isAddress = (a: unknown) => typeof a === "string" && /^0x[0-9a-fA-F]{40}$/.test(a);
   if (!isAddress(accepted?.asset)) return "the offer's asset is not an EVM address, so nothing was signed";
   if (!isAddress(accepted?.payTo)) return "the offer's payTo is not an EVM address, so nothing was signed";

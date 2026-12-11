@@ -260,6 +260,23 @@ test("signer: no domain, nor a usable amount, payTo or timeout: the results come
   } finally { await d.close(); }
 });
 
+test("signer: no domain or chain the probes may sign on: a Base mainnet offer gets no payment, even with no network set", async () => {
+  // eip155:8453 is Base mainnet. The throwaway key holds nothing, but the probes never sign for a mainnet chain.
+  const d = await startDouble(0);
+  const main = (amount: string) => ({ ...offer(amount), network: "eip155:8453" });
+  const cheap = await startSeller(d.url, "take", main("10000"), PI);
+  const dear = await startSeller(d.url, "take", main("20000"), PI);
+  try {
+    const rs = await L.probeBinding({ cheap: cheap.url, expensive: dear.url }, d);   // no network: any offer is taken
+    const ctl = rs.find((r) => r.check.startsWith("R11 control"));
+    assert.equal(ctl?.status, "unsupported", JSON.stringify(rs));
+    assert.match(String((ctl!.detail as any).reason), /sign only on test networks/);
+    const par = await L.probeParallel(cheap.url, d, { parallel: 2 });
+    assert.equal(par[0].status, "unsupported", JSON.stringify(par));
+    assert.equal(cheap.payments.length + dear.payments.length, 0, "a payment was signed for a mainnet chain");
+  } finally { await cheap.close(); await dear.close(); await d.close(); }
+});
+
 test("signer: recovers to the throwaway known-answer vectors (EIP-712's own example; our digest equals viem's)", () => {
   // EIP-712's example (eips.ethereum.org/EIPS/eip-712, the Mail struct): key keccak256("cow"), its digest, and the
   // signature the EIP gives. Our signDigest must reproduce it exactly: an answer from outside our libraries.
