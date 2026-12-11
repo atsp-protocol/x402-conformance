@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. Amendment to the signed task XC-168 (seven changes): the description, the statements of AC01, AC02, AC10 and AC16, AC16's verifier and the scope; and to XC-98-AC05 and XC-110-AC05 (statement and verifier each), whose pinned values the signed XC-166 and XC-165 changed on main. Ruling (A): the package run grades one named table of checks; the others need the self-hosted run and are not missing, and an automatic row is listed at tier 1, never tier 2. The S0 rule for a facilitator. README.md, whose matrix block XC-165 made generated, is one of the row's files on the automatic path (AC02) and on the hand path (AC16). README.md and docs/MATRIX.md change only inside their generated block. Three map paths join the scope. Nothing here is binding and vv does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[XC-168], tasks[XC-98], tasks[XC-110]",
  "applies_after": [
