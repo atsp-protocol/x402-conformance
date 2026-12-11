@@ -1,5 +1,19 @@
 # Changelog
 ## Unreleased
+- The conformance matrix lists a project only with a run that passed every check it ran (task XC-165). A tier 1 run,
+  a tier 2 attestation or a maintainer run with any check that is not a pass or not applicable (a fail, a warning, an
+  unsupported or not-run check, an error with no checks) writes no row and no file: `tools/row_from_evidence.py` and
+  `tools/attestation.py verify` print one neutral line and exit 3, and the run queue and the weekly check leave a listed
+  row as it is ("no change to the row"), with no comment and no pull request. A run with no check run is not listed
+  either. Warnings count against a listing here, though the tier counts treat them as passed. No failing check, count
+  or check id is published: the failed column, the 90-day publication of failing checks and the "under disclosure" row
+  state are gone from docs/MATRIX.md, docs/BADGE.md and the Pages matrix; SECURITY.md keeps the 90-day rule for
+  security findings only. `tools/matrix_withdraw.py --slug S --report REF` withdraws a row once the project has its
+  private report (the badge becomes a grey "not listed" SVG at the same URL; the change's message is exactly
+  "withdrawn: latest run did not pass every check"), and `--due --results DIR` lists rows due within 14 days. README
+  carries the generated matrix table (a listing, not a certification), checked in CI. `tests/test_passing_only.py`
+  (RowRefusal, Withdrawal, NoLeak), `tests/test_readme_matrix.py` (ReadmeBlock); the expectations in
+  `tests/test_attestation.py` and `tests/test_run_queue.py` now use passing runs.
 - Every unpaid request other than GET goes to a host off loopback only with the operator's written permission, in the
   checks that send one of their own as well as in the route probes (a follow-up to XC-145). R11c's POST
   (`probeBinding` with `byMethod`), G1's `message/send` (`checkA2aMirrorsHttp`), every request of an MCP session

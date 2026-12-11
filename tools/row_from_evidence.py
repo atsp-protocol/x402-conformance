@@ -16,6 +16,12 @@ SHA256SUMS and regenerates the matrix and badges with tools/compat_matrix.py --w
   - a run.json that is not a probe run (results, each with a check and a status) or an external GET-only run
     (x402conf resource, the tier-1 run of the run queue, XC-98)
   - a row name that is not lower case letters, digits, '.', '_' or '-', or a row that exists without --update
+
+Passing only (XC-165): a run that does not pass every check it ran is never listed. Any check that is not a pass or
+not applicable (a fail, a warning, an unsupported check, an error with no checks) refuses the run with the single
+line NOT_LISTED and exit code 3, before any other message, so no check id, count or detail of the run is printed, and
+nothing is written. A run with no passing check refuses the same way with NO_RUN. The full results go to the project
+privately; a later passing run lists it again.
 """
 from __future__ import annotations
 
@@ -33,6 +39,9 @@ ROWS = "evidence/impl-matrix"
 ROW_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,79}$")
 CONSENT = re.compile(r"^https://github\.com/[\w.-]+/[\w.-]+/(issues|pull)/\d+(#[\w-]+)?$")
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
+NOT_LISTED = "not listed: a check failed; results go to the project privately"
+NO_RUN = "not listed: no check ran"
+REFUSED_NOT_PASSING = 3  # the exit code callers branch on, so they never forward this tool's output for such a run
 MAINNET = frozenset({"solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "eip155:1", "eip155:8453", "eip155:137", "eip155:42161",
                      "eip155:10", "eip155:43114", "eip155:56", "eip155:1329", "eip155:143", "eip155:196", "eip155:480"})
 
@@ -55,6 +64,51 @@ def networks(doc: object) -> set[str]:
 
 def host(url: str) -> str:
     return urllib.parse.urlsplit(url).hostname or ""
+
+
+def outcomes(doc: object) -> list[str]:
+    """One outcome per check the run reports: 'pass', 'na' or 'other'. Fail-closed: only an entry that says it passed
+    (pass true and no other status, or status pass) or a probe check marked not_applicable counts as one of those;
+    a fail, a warning, unsupported, not_run or anything unknown is 'other'. It follows the Action's reader
+    (x402conf.cli.collect): an error with no checks is a failing row of its own, and an external check's status is
+    not read, so only pass true passes there."""
+    out: list[str] = []
+    if not isinstance(doc, dict):
+        return ["other"]
+    if doc.get("error"):
+        out.append("other")
+
+    def one(c: object, na_ok: bool) -> str:
+        if not isinstance(c, dict):
+            return "other"
+        st, ok = c.get("status"), c.get("pass")
+        if na_ok and st == "not_applicable":  # the reader keeps a probe's not_applicable; an external check has none
+            return "na"
+        return "pass" if (ok is True and st in (None, "pass")) or (st == "pass" and "pass" not in c) else "other"
+    results = doc.get("results")
+    for r in results if isinstance(results, list) else ["-"]:
+        if isinstance(r, dict) and "checks" in r:
+            checks = r.get("checks")
+            if not isinstance(checks, list) or (r.get("error") and not checks):
+                out.append("other")
+            out += [one(c, False) for c in checks] if isinstance(checks, list) else []
+        else:
+            out.append(one(r, True))
+    return out
+
+
+def passing(run: str) -> str:
+    """'' when the run at path run passed every check it ran, else the one neutral line to print."""
+    try:
+        doc = json.load(open(run, encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""  # problems() says what is wrong with the file itself
+    if not isinstance(doc, dict) or not isinstance(doc.get("results"), list):
+        return ""  # not a run at all: problems() refuses it
+    got = outcomes(doc)
+    if "other" in got:
+        return NOT_LISTED
+    return "" if "pass" in got else NO_RUN
 
 
 def problems(bundle: str, row: str, consent: str) -> list[str]:
@@ -113,6 +167,10 @@ def main(argv: list[str]) -> int:
     opt = {k: argv[argv.index(k) + 1] for k in ("--row", "--consent", "--root") if k in argv and argv.index(k) + 1 < len(argv)}
     root = os.path.abspath(opt.get("--root", ROOT))
     row, consent = opt.get("--row", ""), opt.get("--consent", "")
+    gate = passing(os.path.join(bundle, "run.json"))
+    if gate:
+        print(f"row_from_evidence: {gate}")
+        return REFUSED_NOT_PASSING
     bad = problems(bundle, row, consent)
     dest = os.path.join(root, ROWS, row)
     if not bad and os.path.exists(dest) and "--update" not in argv:

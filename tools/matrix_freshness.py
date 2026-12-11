@@ -133,13 +133,16 @@ def unpack(blob: bytes, dest: str) -> bool:
 
 
 def ingest(row: dict[str, object], facts: dict[str, object], root: str, today: str) -> str:
-    """Tier 2: verify the attestation of the project's newest release run of the full suite. Nothing is run."""
+    """Tier 2: verify the attestation of the project's newest release run of the full suite. Nothing is run. An empty
+    note means the run did not pass every check (XC-165): the caller leaves the row as it is."""
     a = facts.get("attest")
     if not isinstance(a, dict) or not a.get("file"):
         return "no attested full-suite run"
     p = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "attestation.py"), "verify", "--file", str(a["file"]),
                         "--gh-json", str(a.get("gh_json") or "-"), "--slug", str(row["slug"]), "--now", today,
                         "--root", root, "--apply"], capture_output=True, text=True)
+    if p.returncode == 3:  # attestation.py's not-passing refusal (XC-165): nothing of it is logged; the row stays
+        return ""
     if p.returncode:
         return "attestation refused: " + p.stdout.strip().replace("\n", "; ")
     fresh = json.load(open(os.path.join(root, ROWS, f"{row['slug']}.json"), encoding="utf-8"))
@@ -178,6 +181,9 @@ def main(argv: list[str]) -> int:
             print(f"{row['slug']}: no GitHub repository to check")
             continue
         note = ingest(row, facts, root, today)
+        if note == "":  # a run that does not pass every check: one neutral line, no file changes, no rerun asked
+            print(f"{row['slug']}: no change to the row")
+            continue
         req = rerun(row, facts.get("latest"), today)
         if req and opt.get("--requests"):
             with open(opt["--requests"], "a", encoding="utf-8") as f:
