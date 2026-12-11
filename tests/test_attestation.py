@@ -53,7 +53,6 @@ def make_attestation(root: str, **over: object) -> tuple[str, str]:
     results = {cid: {"status": "pass"} for cid in ids}
     for cid in ("U1", "U2", "U3", "B1", "B2", "B3", "X1", "X2", "G1", "W1", "W2", "W3", "D1"):
         results[cid] = {"status": "not_applicable", "reason": "this server has no such surface"}
-    results["R13"] = {"status": "fail"}
     doc = {"schema": T.ATTESTATION_FORMAT, "row": "example-pay",
            "suite": {"repository": "atsp-protocol/x402-conformance", "ref": "v1", "version": "1.7.0"},
            "vendor": {"repository": "example/example-pay", "ref": "v1.5.0", "ref_type": "tag", "commit": COMMIT,
@@ -106,10 +105,10 @@ class Attestation(unittest.TestCase):
         md = open(os.path.join(self.root, "docs", "MATRIX.md")).read()
         line = next(x for x in md.splitlines() if "project-example-pay" in x)
         self.assertIn("| Full suite (self-hosted) |", line)
-        self.assertIn("| 65/66 | 1 | 66 exercised / 13 NA / 0 needs self-hosted | v1.7.0 |", line)
+        self.assertIn("| 66/66 | 66 exercised / 13 NA / 0 needs self-hosted | v1.7.0 |", line)
         svg = open(os.path.join(self.root, "docs", "site", "badge", "example-pay.svg")).read()
         self.assertIn("Full suite (self-hosted) \u00b7 x402-conformance v1.7.0 \u00b7 Optitransfer", svg)
-        self.assertIn("65/66 checks \u00b7 2026-10-22", svg)
+        self.assertIn("66/66 checks \u00b7 2026-10-22", svg)
         self.assertIn("#2e7d32", svg)
         r = subprocess.run([sys.executable, TOOL, "check", "--root", self.root], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout)

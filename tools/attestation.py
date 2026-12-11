@@ -18,6 +18,9 @@ it this tool refuses, and writes nothing, unless:
   - every check of the pinned suite (matrix/queue/suite.json) is present with pass, fail, warn or not_applicable, and
     each not_applicable has a reason; a not_run check is an applicable check that is missing
   - nothing in it looks like an email or a secret
+  - passing only (XC-165): every check it ran passed. A fail, a warning or any other status refuses it first, with
+    the single line NOT_LISTED and exit code 3, before any other message, so no check id or count is printed; with
+    no passing check at all it refuses with NO_RUN. The results go to the project privately.
 
 The suite must be the pinned release: its version, and its tag, commit or major tag (v1) as the ref. When it is
 not, the attestation is still recorded and the row is marked 'rerun on current suite'. With --apply the verified
@@ -45,6 +48,9 @@ ISSUER = "https://token.actions.githubusercontent.com"
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 SECRET = re.compile(r"(?i)\b[0-9a-f]{64}\b|-----BEGIN|\bmnemonic\b|\bseed phrase\b|\bprivate key\b|\bsk_live_")
 SHA = re.compile(r"^[0-9a-f]{40}$")
+NOT_LISTED = "not listed: a check failed; results go to the project privately"
+NO_RUN = "not listed: no check ran"
+REFUSED_NOT_PASSING = 3
 
 
 def load(path: str) -> object:
@@ -63,6 +69,19 @@ def suite_status(att: dict[str, object], pin: dict[str, object]) -> str:
           and s.get("ref") in refs  # type: ignore[union-attr]
           and str(s.get("version")) == str(pin.get("version")))  # type: ignore[union-attr]
     return "current" if ok else "rerun on current suite"
+
+
+def passing(att: object) -> str:
+    """'' when every check in the attestation passed or does not apply (a not_run check is left to structure(), which
+    counts it as missing), else the one neutral line to print. Fail-closed: any other status, or an entry that is not
+    an object, is not a pass."""
+    res = att.get("results") if isinstance(att, dict) else None
+    if not isinstance(res, dict):
+        return ""  # not an attestation: structure() refuses it
+    st = [e.get("status") if isinstance(e, dict) else None for e in res.values()]
+    if any(s not in ("pass", "not_applicable", "not_run") for s in st):
+        return NOT_LISTED
+    return "" if "pass" in st else NO_RUN
 
 
 def structure(att: object, row: dict[str, object], pin: dict[str, object]) -> tuple[list[str], list[str]]:
@@ -207,6 +226,9 @@ def check(root: str) -> list[str]:
         row = load(rp)
         assert isinstance(row, dict)
         att = doc.get("attestation") if isinstance(doc.get("attestation"), dict) else {}
+        if passing(att):
+            bad.append(f"{OUT}/{name}: not listed: a check failed; withdraw the row (tools/matrix_withdraw.py)")
+            continue
         probs, missing = structure(att, row, {**pin, "checks": list(att.get("results") or {})})
         bad += [f"{OUT}/{name}: {p}" for p in probs + ([f"{len(missing)} check(s) not run"] if missing else [])]
         if row.get("attestation") != f"{OUT}/{name}" or row.get("tier") != T.TIER2:
@@ -219,6 +241,13 @@ def main(argv: list[str]) -> int:
     opt = {k: argv[argv.index(k) + 1] for k in keys if k in argv and argv.index(k) + 1 < len(argv)}
     root = os.path.abspath(opt.get("--root", ROOT))
     if argv[:1] == ["verify"]:
+        try:
+            gate = passing(load(opt["--file"]))
+        except (OSError, ValueError, KeyError):
+            gate = ""  # verify() refuses a missing or unreadable file
+        if gate:
+            print(f"attestation: {gate}")
+            return REFUSED_NOT_PASSING
         doc, bad = verify(opt, root)
         for b in bad:
             print(f"attestation: {b}")
