@@ -15,6 +15,8 @@ when that passes; anything else is recorded as 'project-workflow'. --file-env re
 an environment variable (the reusable workflow's run_json output, written by output). --expect-commit stands in for
 the pinned commit until a release is pinned; tools/auto_listing.py's label and merge paths never pass it. With --out
 the verified record is written there; with --apply it goes to matrix/attestations/<slug>.json and the row links it.
+Passing only (XC-165) holds here too: a run.json with a check that did not pass (fail, warn or any other status, not
+run excepted) is refused first with NOT_LISTED and exit code 3, and nothing is written; check asks for its withdrawal.
 output appends run_json=<base64 of RUN.json> to the file $GITHUB_OUTPUT names, and prints nothing of it.
 
 ATTESTATION.json is what the Action writes with `attest: true` (src/x402conf/tiers.py) in the project's own CI, on a
@@ -337,6 +339,9 @@ def verify_suite(run_path: str, slug: str, root: str, expect: str | None,
         return None, ["the run.json is not JSON"]
     if not isinstance(run, dict):
         return None, ["the run.json is not an object"]
+    gate = passing(run)
+    if gate:
+        return None, [gate]  # XC-165: one neutral line, no check id or count
     if EMAIL.search(text) or SECRET.search(text.replace(commit, "")):
         return None, ["the run.json has an email address or something that looks like a secret"]
     facts = signer_facts(run_path, repo_of(row), commit, root)
@@ -354,6 +359,14 @@ def verify_suite(run_path: str, slug: str, root: str, expect: str | None,
 
 
 def apply_suite(doc: dict[str, object], root: str) -> int:
+    try:
+        run = json.loads(str(doc.get("run_json")))
+    except ValueError:
+        run = None
+    gate = passing(run) if isinstance(run, dict) else NOT_LISTED
+    if gate:
+        print(f"attestation: {gate}")
+        return REFUSED_NOT_PASSING
     slug = str(doc["slug"])
     os.makedirs(os.path.join(root, OUT), exist_ok=True)
     with open(os.path.join(root, OUT, f"{slug}.json"), "w", encoding="utf-8") as f:
@@ -379,6 +392,9 @@ def check_suite(name: str, doc: dict[str, object], row: dict[str, object]) -> li
         run = None
     if doc.get("slug") != row.get("slug") or not isinstance(run, dict) or run.get("row") != row.get("slug"):
         bad.append(f"{OUT}/{name}: the signed run.json is not this row's")
+    gate = passing(run) if isinstance(run, dict) else ""
+    if gate:
+        bad.append(f"{OUT}/{name}: {gate}; withdraw the row (tools/matrix_withdraw.py)")
     if hashlib.sha256(text.encode("utf-8")).hexdigest() != doc.get("run_sha256"):
         bad.append(f"{OUT}/{name}: run_sha256 is not the hash of the recorded run.json")
     if doc.get("signer") not in ("suite-workflow", "project-workflow"):
@@ -414,6 +430,14 @@ def main_suite(argv: list[str], opt: dict[str, str], root: str) -> int:
     if data is None:
         print(f"attestation: {why}; refused, nothing written")
         return 1
+    try:
+        run = json.loads(data.decode("utf-8"))
+    except ValueError:
+        run = None  # verify_suite refuses it
+    gate = passing(run) if isinstance(run, dict) else ""
+    if gate:
+        print(f"attestation: {gate}")  # XC-165: before any other message, no check id or count
+        return REFUSED_NOT_PASSING
     row = None
     slug = opt.get("--slug", "")
     if "--row-file" in opt:

@@ -31,6 +31,7 @@ BOT = "github-actions[bot]"
 CONSENT = {"listing": True, "data_license": True, "testnet_only": True, "badge": True}
 IDS = list(spec.CATALOG)
 MARK = "zq9MARKERvalue7"
+FAIL_ID = "ZQX7FAILCHECK"  # a planted failing check id and reason: it must reach no output and no file (XC-165 AC03)
 
 
 def row_doc() -> dict:
@@ -137,7 +138,12 @@ class Eligibility(unittest.TestCase):
                      doc=verified(self.commit, run_doc(self.commit), suite_status="rerun on current suite"))
 
     def test_one_failing_check(self) -> None:
-        self.refused("did not pass: P1", run=run_doc(self.commit, results={"P1": {"status": "fail"}}))
+        # Passing only (XC-165): a fail, a warning or any other status is the one neutral line, alone.
+        for st in ("fail", "warn", "error", None):
+            bad = self.why(run=run_doc(self.commit, results={"P1": {"status": st, "reason": FAIL_ID}}))
+            self.assertEqual(bad, [A.NOT_LISTED], st)
+        bad = self.why(run=run_doc(self.commit, results={FAIL_ID: {"status": "fail"}}), row={**row_doc(), "consent": {}})
+        self.assertEqual(bad, [A.NOT_LISTED])
 
     def test_zero_checks_run(self) -> None:
         na = AL.derived_na("server", {}, IDS)
@@ -277,6 +283,15 @@ class Merge(unittest.TestCase):
         tree = {**self.tree, f"{AL.OUT}/{SLUG}.json": json.dumps(bad, indent=1, sort_keys=True) + "\n"}
         self.refused("eligibility recomputed at the head fails", self.pr(tree=tree))
 
+    def test_a_head_with_a_failing_run_names_no_check(self) -> None:
+        run = run_doc(self.commit, results={"P1": {"status": "fail", "reason": FAIL_ID}, FAIL_ID: {"status": "warn"}})
+        tree = {**self.tree, f"{AL.OUT}/{SLUG}.json": json.dumps(verified(self.commit, run), indent=1, sort_keys=True)}
+        rc, out, actions = self.merge(self.pr(tree=tree))
+        self.assertIn(A.NOT_LISTED, out)
+        self.assertNotIn(FAIL_ID, out)
+        self.assertNotIn("P1", out)
+        self.assertEqual(actions, [], out)
+
     def test_expect_commit_is_refused(self) -> None:
         rc, out, actions = self.merge(self.pr(), extra=("--expect-commit", self.commit))
         self.assertEqual(rc, 2, out)
@@ -380,6 +395,64 @@ class NoLeak(unittest.TestCase):
         self.assertEqual(rc4, 0, o4)
         os.remove(facts)
         self.clean(o1, o2, o3, o4)
+
+    def tree_digest(self) -> dict[str, str]:
+        out = {}
+        for base, dirs, files in os.walk(self.root):
+            dirs[:] = [d for d in dirs if d != ".git"]
+            for f in files:
+                fp = os.path.join(base, f)
+                out[os.path.relpath(fp, self.root)] = hashlib.sha256(open(fp, "rb").read()).hexdigest()
+        return out
+
+    def test_a_failing_suite_run_is_refused_first_and_writes_nothing(self) -> None:
+        # XC-165 AC01/AC03 on the suite path: one neutral line, exit 3, no file written, no check id printed.
+        before = self.tree_digest()
+        outs = []
+        for st in ("fail", "warn", "error"):
+            run = os.path.join(self.out, f"run-{st}.json")
+            Path(run).write_text(json.dumps(run_doc(self.commit, results={
+                "P1": {"status": "pass"}, "P2": {"status": st, "reason": FAIL_ID}, FAIL_ID: {"status": st}})))
+            rc1, o1 = self.tool("attestation.py", "verify", "--suite", "--file", run, "--slug", SLUG, "--root",
+                                self.root, "--apply")
+            rc2, o2 = self.tool("attestation.py", "verify", "--suite", "--file", run, "--row-file", self.rowf,
+                                "--expect-commit", self.commit, "--root", self.root,
+                                "--out", os.path.join(self.out, "v.json"))
+            for rc, o in ((rc1, o1), (rc2, o2)):
+                self.assertEqual(rc, A.REFUSED_NOT_PASSING, o)
+                self.assertEqual(o.strip(), f"attestation: {A.NOT_LISTED}", o)
+            self.assertFalse(os.path.exists(os.path.join(self.out, "v.json")))
+            doc, why = A.verify_suite(run, SLUG, self.root, self.commit, row_doc())
+            self.assertEqual((doc, why), (None, [A.NOT_LISTED]))
+            doc_f = os.path.join(self.out, "doc.json")
+            json.dump(verified(self.commit, json.loads(Path(run).read_text())), open(doc_f, "w"))
+            rc3, o3 = self.tool("auto_listing.py", "check", "--row-file", self.rowf, "--doc", doc_f,
+                                "--expect-commit", self.commit, "--dry-run", "--root", self.root)
+            self.assertEqual(rc3, 1, o3)
+            self.assertIn(A.NOT_LISTED, o3)
+            self.assertNotIn("P2", o3)
+            outs += [o1, o2, o3]
+        self.assertEqual(self.tree_digest(), before)
+        for o in outs:
+            self.assertNotIn(FAIL_ID, o)
+
+    def test_apply_and_check_refuse_a_failing_suite_run(self) -> None:
+        run = run_doc(self.commit, results={"P2": {"status": "fail", "reason": FAIL_ID}, FAIL_ID: {"status": "fail"}})
+        before = self.tree_digest()
+        self.assertEqual(A.apply_suite(verified(self.commit, run), self.root), A.REFUSED_NOT_PASSING)
+        self.assertEqual(self.tree_digest(), before)
+        # A committed suite run edited to hold a failing check: the checks ask for withdrawal, naming no check.
+        self.assertEqual(A.apply_suite(verified(self.commit, run_doc(self.commit)), self.root), 0)
+        p = os.path.join(self.root, AL.OUT, f"{SLUG}.json")
+        json.dump(verified(self.commit, run), open(p, "w"), indent=1, sort_keys=True)
+        rc1, o1 = self.tool("attestation.py", "check", "--root", self.root)
+        rc2, o2 = self.tool("matrix_rows.py", "--check", "--root", self.root)
+        self.assertEqual((rc1, rc2), (1, 1), o1 + o2)
+        self.assertIn("withdraw the row (tools/matrix_withdraw.py)", o1)
+        self.assertIn("withdraw the row (tools/matrix_withdraw.py)", o2)
+        for o in (o1, o2):
+            self.assertNotIn(FAIL_ID, o)
+            self.assertNotIn("P2", o)
 
     def test_pin_suite_check(self) -> None:
         rc1, o1 = self.tool("pin_suite.py", "--check", "--root", ROOT)

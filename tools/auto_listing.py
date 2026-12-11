@@ -19,7 +19,8 @@
 A row is eligible only when all of these hold; anything else stays on the hand path (the owner reviews and merges):
   - the run was signed by the suite's own workflow (signer 'suite-workflow'), at the pinned commit, on a
     GitHub-hosted runner, for the row's repository (tools/attestation.py verify records these from the certificate)
-  - the suite is current, at least one check ran and every check that ran passed
+  - the suite is current, at least one check ran and every check that ran passed; a run with any other result is
+    refused with the single neutral line of tools/attestation.py (NOT_LISTED, XC-165), naming no check and no count
   - no check the package run grades (GRADED below: the tier-1 external checks for a server, S0-S4 for a facilitator)
     is missing; every other applicable check is recorded 'needs the self-hosted run' and the row is listed at tier 1,
     never tier 2; every not-applicable check carries the reason the suite derives from the row type and the offer the
@@ -157,6 +158,7 @@ def run_of(doc: dict[str, object]) -> dict[str, object] | None:
 
 def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, root: str) -> list[str]:
     """Every reason the row is not eligible for the automatic path; empty when it is."""
+    import attestation as A  # noqa: PLC0415
     import matrix_rows as M  # noqa: PLC0415
     bad: list[str] = []
     if not isinstance(row, dict):
@@ -186,6 +188,9 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
     run = run_of(doc)
     if run is None:
         return bad + ["the attested run.json is missing or not JSON"]
+    gate = A.passing(run)
+    if gate:
+        return [gate]  # passing only (XC-165): this one neutral line alone, no check id or count, nothing else
     if run.get("row") != slug:
         bad.append("the attested run.json names another row than this one")
     rc = run.get("consent")
@@ -204,7 +209,7 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
     res = run.get("results") if isinstance(run.get("results"), dict) else {}
     na = derived_na(str(kind), run.get("offer"), ids)
     ran = 0
-    failed: list[str] = []
+    failed = False
     missing: list[str] = []
     undeclared: list[str] = []
     for cid in ids:
@@ -212,8 +217,7 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
         st = e.get("status") if isinstance(e, dict) else None
         if st in ("pass", "fail", "warn"):
             ran += 1
-            if st != "pass":
-                failed.append(cid)
+            failed = failed or st != "pass"
         elif st == "not_applicable":
             if cid not in na or e.get("reason") != na[cid]:  # type: ignore[union-attr]
                 undeclared.append(cid)
@@ -226,7 +230,7 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
     if ran == 0:
         bad.append("no check ran")
     if failed:
-        bad.append(f"{len(failed)} check(s) that ran did not pass: {', '.join(failed[:20])}")
+        return [A.NOT_LISTED]  # unreachable after the gate above; kept fail-closed
     if missing:
         bad.append(f"{len(missing)} applicable check(s) missing: {', '.join(missing[:20])}")
     if undeclared:
