@@ -156,8 +156,8 @@ and the share link. `checkPaymentRequired(url)` is exported here too.
 
 **Exit codes.** 0 all pass; 1 a check failed; 2 usage error, or the run couldn't complete (a port in use, your server
 exited or never answered); 3 unsupported: your server offers no network the probe grades, or a check could not run
-(R11f without `@x402/extensions` and `viem`); an unsupported result takes precedence over a failed one. `--help` and
-`--version` exit 0.
+(R11f without `@x402/extensions` and `viem`), or R3-R9 never reached the fault they test (no `/settle` call); a failed
+check takes precedence: any failure exits 1, whatever else is unsupported. `--help` and `--version` exit 0.
 
 In GitHub Actions use the action at the repository root:
 

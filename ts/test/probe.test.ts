@@ -271,6 +271,7 @@ describe("CLI", () => {
       const st = Object.fromEntries(doc.results.map((x: any) => [x.check.split(" ")[0], x.status]));
       for (const id of ["R3", "R4", "R5", "R6", "R7", "R8", "R9"]) assert.equal(st[id], "unsupported", JSON.stringify(st));
       assert.equal(st.R1, fault === "refuse_before_settle" ? "fail" : "pass");
+      assert.match((await cli(["--help"])).out, /any failed check exits 1/);
     });
   }
   test("binding options are checked before anything starts", async () => {
