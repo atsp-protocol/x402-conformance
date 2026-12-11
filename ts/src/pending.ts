@@ -7,7 +7,7 @@
 // that knows it may have paid does.
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import { doubleTransaction, type Double } from "./double.js";
-import type { Result } from "./probe.js";
+import { refuseRoute, routeInit, tagMethod, type Result, type RouteRequest } from "./probe.js";
 import { freshPayload } from "./retry.js";
 import { paymentRef } from "./crash.js";
 
@@ -16,7 +16,7 @@ import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeF
 export const R18 = "R18 a pending, late or unanswered settlement ends served once after the payment is final, or refused "
   + "with the payment surfaced, never served before it is final";
 
-export interface PendingOptions extends OperatorPermission {
+export interface PendingOptions extends OperatorPermission, RouteRequest {
   network?: string;
   timeoutMs?: number;
   /** How many times the client retries while the facilitator keeps answering pending (default 3). */
@@ -27,9 +27,9 @@ interface Answer { status: number; served: boolean; surfaced: boolean; ref: stri
 
 const served = (s: number) => s >= 200 && s < 300;
 
-async function send(url: string, sig: string, refs: string[], t: number): Promise<Answer> {
+async function send(url: string, sig: string, refs: string[], t: number, rr?: RouteRequest): Promise<Answer> {
   try {
-    const r = await fetchNoFollow(url, { headers: { "PAYMENT-SIGNATURE": sig }, signal: AbortSignal.timeout(t) });
+    const r = await fetchNoFollow(url, { ...routeInit(rr, { "PAYMENT-SIGNATURE": sig }), signal: AbortSignal.timeout(t) });
     const body = await r.text();
     let ref: string | null = null;
     const pr = r.headers.get("payment-response");
@@ -49,9 +49,14 @@ const res = (pass: boolean, status: Result["status"], detail: unknown): Result =
 
 /** R18 against `url`, a paid route on a server wired to `double`. */
 export async function probePending(url: string, double: Double, opts: PendingOptions = {}): Promise<Result[]> {
+  refuseRoute(url, opts);   // a body with GET, or another method off loopback without permission: before anything is sent
+  return tagMethod(await probePendingRun(url, double, opts), opts);
+}
+
+async function probePendingRun(url: string, double: Double, opts: PendingOptions): Promise<Result[]> {
   const t = opts.timeoutMs ?? 15_000;
   const retries = Math.max(1, opts.retries ?? 3);
-  const first = await fetchNoFollow(url, { signal: AbortSignal.timeout(t) }).catch(() => null);
+  const first = await fetchNoFollow(url, { ...routeInit(opts), signal: AbortSignal.timeout(t) }).catch(() => null);
   await first?.arrayBuffer().catch(() => null);
   const h = first?.headers.get("payment-required");
   let required: any = null;
@@ -80,7 +85,7 @@ export async function probePending(url: string, double: Double, opts: PendingOpt
     double.mode = "settle_pending";
     const before = { ok: double.successes.length, calls: settleCalls() };
     const callsBefore = double.calls.length;
-    const pending = await send(url, p.sig, p.refs, t);
+    const pending = await send(url, p.sig, p.refs, t, opts);
     // XC-157: scenario 1's first request is R18's control; refused before any facilitator call, no pending, late or
     // unanswered settlement was ever reached, so R18 is not graded.
     if (refusedBeforeFacilitator(pending.served, facilitatorCallsSince(double.calls, callsBefore))) {
@@ -88,8 +93,8 @@ export async function probePending(url: string, double: Double, opts: PendingOpt
       return [res(false, "unsupported", { network: accepted.network, control: pending, reason: REFUSED })];
     }
     double.mode = "reference";
-    const retry = await send(url, p.sig, p.refs, t);
-    const again = await send(url, p.sig, p.refs, t);
+    const retry = await send(url, p.sig, p.refs, t, opts);
+    const again = await send(url, p.sig, p.refs, t, opts);
     const charged = double.successes.length - before.ok;
     scenarios.pending_then_success = { pending, retry, again, successful_settles: charged, settle_calls: settleCalls() - before.calls };
     if (pending.served) problems.push("the content was served while the settlement was pending");
@@ -103,7 +108,7 @@ export async function probePending(url: string, double: Double, opts: PendingOpt
     const p = payment();
     double.mode = "settle_pending";
     const answers: Answer[] = [];
-    for (let i = 0; i < retries; i++) answers.push(await send(url, p.sig, p.refs, t));
+    for (let i = 0; i < retries; i++) answers.push(await send(url, p.sig, p.refs, t, opts));
     double.mode = "reference";
     scenarios.pending_until_deadline = { answers };
     if (answers.some((a) => a.served)) problems.push("the content was served while the settlement was still pending");
@@ -118,10 +123,10 @@ export async function probePending(url: string, double: Double, opts: PendingOpt
     double.mode = "reference";
     const before = double.successes.length;
     double.onSettled = async () => {};
-    const lost = await send(url, p.sig, p.refs, t);
+    const lost = await send(url, p.sig, p.refs, t, opts);
     double.onSettled = undefined;
-    const retry = await send(url, p.sig, p.refs, t);
-    const again = await send(url, p.sig, p.refs, t);
+    const retry = await send(url, p.sig, p.refs, t, opts);
+    const again = await send(url, p.sig, p.refs, t, opts);
     const grants = [lost, retry, again].filter((a) => a.served).length;
     const settled = double.successes.length - before;
     const outcome = settled === 0 ? "not settled"

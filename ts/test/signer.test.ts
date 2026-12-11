@@ -471,6 +471,8 @@ async function offLoopbackRuns(permission?: string) {
   }
   return out;
 }
+/** Paid probes whose first request is an unpaid POST, refused off loopback without the permission before it is sent. */
+const UNPAID_POST_FIRST = new Set(["probeMcpTransport"]);
 /** Exported probes that send no payment, and so need no permission off loopback. */
 const SENDS_NO_PAYMENT: Record<string, string> = {
   probeUnpaidHead: "an unpaid HEAD (live mode's R16a has its own --operator-permission rule)",
@@ -484,7 +486,10 @@ test("signer: off loopback without the operator's permission: no exported paid p
   assert.ok("probeBinding (R11d, a query pair)" in out && "probeBinding (R11f, sign-in-with-x)" in out);
   assert.deepEqual(missing, [], "an exported probe with no off-loopback run and no reason");
   for (const [name, o] of Object.entries(out)) {
-    assert.ok(o.requests > 0, `${name}: no request reached the proxy, so the gate was never tested`);
+    // Every MCP request is a POST, so off loopback without the permission the session refuses before its first one
+    // (owner rule 2, post-route.test): X2 must then send nothing at all, and still name the host in its reason.
+    if (UNPAID_POST_FIRST.has(name)) assert.equal(o.requests, 0, `${name}: a request reached the host off loopback`);
+    else assert.ok(o.requests > 0, `${name}: no request reached the proxy, so the gate was never tested`);
     assert.equal(o.payments, 0, `${name} sent a payment off loopback without the operator's permission`);
     assert.ok(o.results.some(refusedOff), `${name}: ${JSON.stringify(o.results).slice(0, 400)}`);
     for (const r of o.results) if (refusedOff(r)) assert.equal(r.status, "unsupported", `${name} ${r.check}`);

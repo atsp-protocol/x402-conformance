@@ -9,7 +9,7 @@
 //        second replica settle again
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
-import type { Result } from "./probe.js";
+import { refuseRoute, routeInit, tagMethod, type Result, type RouteRequest } from "./probe.js";
 import { freshPayload, newPaymentId, NOT_DECLARED, PAYMENT_IDENTIFIER, withPaymentId } from "./retry.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
@@ -19,7 +19,7 @@ export const R12 = "R12 parallel requests that carry the same payment identifier
 export const R13 = "R13 the same payment identifier sent to two replicas is charged at most once, and every answer "
   + "that is served names that settlement";
 
-export interface ConcurrencyOptions extends OperatorPermission {
+export interface ConcurrencyOptions extends OperatorPermission, RouteRequest {
   /** Pay on this network when the route offers several. */
   network?: string;
   /** How many parallel requests R12 sends (default 8). */
@@ -37,8 +37,8 @@ const unsupported = (check: string, detail: object): Result =>
   ({ check, pass: false, status: "unsupported", detail: { ...detail, reason: NOT_DECLARED } });
 const served = (s: number) => s >= 200 && s < 300;
 
-async function offer(url: string, network?: string) {
-  const r = await fetchNoFollow(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+async function offer(url: string, network?: string, rr?: RouteRequest) {
+  const r = await fetchNoFollow(url, { ...routeInit(rr), signal: AbortSignal.timeout(15_000) }).catch(() => null);
   await r?.arrayBuffer().catch(() => null);
   const h = r?.headers.get("payment-required");
   let required: any = null;
@@ -54,9 +54,9 @@ function header(required: any, accepted: any, id: string): string {
     payload: freshPayload(accepted), ...(extensions ? { extensions } : {}) } as any);
 }
 
-async function send(url: string, sig: string, id: string) {
+async function send(url: string, sig: string, id: string, rr?: RouteRequest) {
   try {
-    const r = await fetchNoFollow(url, { headers: { "PAYMENT-SIGNATURE": sig, "Idempotency-Key": id },
+    const r = await fetchNoFollow(url, { ...routeInit(rr, { "PAYMENT-SIGNATURE": sig, "Idempotency-Key": id }),
       signal: AbortSignal.timeout(15_000) });
     await r.arrayBuffer();
     let ref: string | null = null;
@@ -83,7 +83,12 @@ function grade(check: string, answers: { status: number; ref: string | null }[],
 
 /** R12: `parallel` requests with one payment identifier, all at once, to `url`. */
 export async function probeParallel(url: string, double: Double, opts: ConcurrencyOptions = {}): Promise<Result[]> {
-  const o = await offer(url, opts.network);
+  refuseRoute(url, opts);   // a body with GET, or another method off loopback without permission: before anything is sent
+  return tagMethod(await probeParallelRun(url, double, opts), opts);
+}
+
+async function probeParallelRun(url: string, double: Double, opts: ConcurrencyOptions): Promise<Result[]> {
+  const o = await offer(url, opts.network, opts);
   if (!("accepted" in o)) {
     // A 3xx is not followed (XC-156): nothing was graded, and the redirect is not a failure in itself.
     if (isRedirect(o.status)) {
@@ -104,7 +109,7 @@ export async function probeParallel(url: string, double: Double, opts: Concurren
   const before = double.successes.length;
   try {
     const callsBefore = double.calls.length;
-    const answers = await Promise.all(Array.from({ length: n }, () => send(url, header(o.required, o.accepted, id), id)));
+    const answers = await Promise.all(Array.from({ length: n }, () => send(url, header(o.required, o.accepted, id), id, opts)));
     // XC-157: the batch is the check's control (attributed by its time window); not one answer served and not one
     // /verify or /settle in it means every payment was refused before any facilitator call: the check is not graded.
     if (refusedBeforeFacilitator(answers.some((x) => served(x.status)), facilitatorCallsSince(double.calls, callsBefore))) {
@@ -117,8 +122,13 @@ export async function probeParallel(url: string, double: Double, opts: Concurren
 
 /** R13: one payment identifier sent to replica `a`, then to replica `b`, then to both at once. */
 export async function probeReplicas(a: string, b: string, double: Double, opts: ConcurrencyOptions = {}): Promise<Result[]> {
-  const oa = await offer(a, opts.network);
-  const ob = await offer(b, opts.network);
+  refuseRoute([a, b], opts);   // a body with GET, or another method off loopback without permission: before anything is sent
+  return tagMethod(await probeReplicasRun(a, b, double, opts), opts);
+}
+
+async function probeReplicasRun(a: string, b: string, double: Double, opts: ConcurrencyOptions): Promise<Result[]> {
+  const oa = await offer(a, opts.network, opts);
+  const ob = await offer(b, opts.network, opts);
   if (!("accepted" in oa) || !("accepted" in ob)) {
     const statuses = [oa, ob].map((x) => ("accepted" in x ? 402 : x.status));
     // A replica that answered a 3xx, with no other non-402 answer, is unsupported (XC-156); any other answer fails as before.
@@ -145,10 +155,10 @@ export async function probeReplicas(a: string, b: string, double: Double, opts: 
   const before = double.successes.length;
   try {
     const callsBefore = double.calls.length;
-    const first = await send(a, header(oa.required, oa.accepted, id), id);
-    const other = await send(b, header(ob.required, ob.accepted, id), id);
-    const both = await Promise.all([send(a, header(oa.required, oa.accepted, id), id),
-      send(b, header(ob.required, ob.accepted, id), id)]);
+    const first = await send(a, header(oa.required, oa.accepted, id), id, opts);
+    const other = await send(b, header(ob.required, ob.accepted, id), id, opts);
+    const both = await Promise.all([send(a, header(oa.required, oa.accepted, id), id, opts),
+      send(b, header(ob.required, ob.accepted, id), id, opts)]);
     // XC-157: the batch is the check's control (attributed by its time window); not one answer served and not one
     // /verify or /settle in it means every payment was refused before any facilitator call: the check is not graded.
     if (refusedBeforeFacilitator([first, other, ...both].some((x) => served(x.status)),

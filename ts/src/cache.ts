@@ -7,7 +7,7 @@ import http from "node:http";
 import type { AddressInfo, Socket } from "node:net";
 import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
-import type { Result } from "./probe.js";
+import { refuseRoute, routeInit, tagMethod, type Result, type RouteRequest } from "./probe.js";
 import { freshPayload } from "./retry.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
@@ -15,7 +15,7 @@ import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeF
 export const R17 = "R17 an unpaid request for a paid URL through a shared cache gets 402: paid responses are private or "
   + "no-store, or vary on the payment header";
 
-export interface CacheOptions extends OperatorPermission { network?: string; timeoutMs?: number }
+export interface CacheOptions extends OperatorPermission, RouteRequest { network?: string; timeoutMs?: number }
 
 interface Entry { status: number; headers: Record<string, string>; body: Buffer; vary: Record<string, string> }
 
@@ -50,8 +50,14 @@ async function startCache(target: URL) {
     }
     const headers: Record<string, string> = {};
     for (const [k, v] of Object.entries(rq.headers)) if (typeof v === "string" && k !== "host" && k !== "connection") headers[k] = v;
+    // The request's own body goes on to the route (a POST route's JSON body, XC-145); GET and HEAD carry none.
+    const chunks: Buffer[] = [];
+    for await (const c of rq) chunks.push(c as Buffer);
+    const reqBody = chunks.length && rq.method !== "GET" && rq.method !== "HEAD" ? Buffer.concat(chunks) : undefined;
+    delete headers["content-length"];
     try {
-      const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { method: rq.method, headers, redirect: "manual" });
+      const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { method: rq.method, headers, redirect: "manual",
+        ...(reqBody ? { body: reqBody } : {}) });
       const body = Buffer.from(await up.arrayBuffer());
       const out: Record<string, string> = {};
       up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
@@ -81,12 +87,17 @@ const res = (pass: boolean, status: Result["status"], detail: unknown): Result =
 
 /** R17 against `url`, a paid GET route on a server wired to `double`. */
 export async function probeCacheLeak(url: string, double: Double, opts: CacheOptions = {}): Promise<Result[]> {
+  refuseRoute(url, opts);   // a body with GET, or another method off loopback without permission: before anything is sent
+  return tagMethod(await probeCacheLeakRun(url, double, opts), opts);
+}
+
+async function probeCacheLeakRun(url: string, double: Double, opts: CacheOptions): Promise<Result[]> {
   const t = opts.timeoutMs ?? 15_000;
   const target = new URL(url);
   const cache = await startCache(target);
   const front = `${cache.base}${target.pathname}${target.search}`;
   try {
-    const first = await fetchNoFollow(front, { signal: AbortSignal.timeout(t) }).catch(() => null);
+    const first = await fetchNoFollow(front, { ...routeInit(opts), signal: AbortSignal.timeout(t) }).catch(() => null);
     await first?.arrayBuffer().catch(() => null);
     const h = first?.headers.get("payment-required");
     let required: any = null;
@@ -105,7 +116,7 @@ export async function probeCacheLeak(url: string, double: Double, opts: CacheOpt
     const callsBefore = double.calls.length;
     const sig = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
       payload: freshPayload(accepted) } as any);
-    const paid = await fetchNoFollow(front, { headers: { "PAYMENT-SIGNATURE": sig }, signal: AbortSignal.timeout(t) });
+    const paid = await fetchNoFollow(front, { ...routeInit(opts, { "PAYMENT-SIGNATURE": sig }), signal: AbortSignal.timeout(t) });
     await paid.arrayBuffer();
     const mark = markedPrivate(paid.headers);
     const served = paid.status >= 200 && paid.status < 300;
@@ -113,7 +124,7 @@ export async function probeCacheLeak(url: string, double: Double, opts: CacheOpt
     if (refusedBeforeFacilitator(served, facilitatorCallsSince(double.calls, callsBefore))) {
       return [res(false, "unsupported", { network: accepted.network, paid: { status: paid.status }, reason: REFUSED })];
     }
-    const after = await fetchNoFollow(front, { signal: AbortSignal.timeout(t) });
+    const after = await fetchNoFollow(front, { ...routeInit(opts), signal: AbortSignal.timeout(t) });
     const body = await after.text();
     const fromCache = after.headers.get("x-cache") === "HIT";
     const leaked = after.status >= 200 && after.status < 300;
