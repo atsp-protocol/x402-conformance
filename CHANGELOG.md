@@ -236,6 +236,12 @@
   a failed one" (task XC-140, as amended). A CI step that treated 3 as "skip" no longer hides a failure behind it. 3 now
   means nothing failed and a check is unsupported.
 
+**Fixed**
+- macOS: the `x402conf-svm` JSON on a pipe was cut short when the run exited (task XC-140). The CLI called
+  `process.exit()` while stdout was still being written; on macOS a pipe is written asynchronously, so a report longer
+  than one pipe buffer (8 KB) reached `| jq` or a parent process truncated. XC-140's `facilitator_calls` made the probe's
+  report pass 8 KB. The CLI now exits once stdout has flushed. Linux writes pipes synchronously, so CI never showed it.
+
 ## 1.6.0 (2026-10-24)
 - The contract: XC-48, Release 1.6.0, carries the tasks that were still open when 1.5.0 was planned and the two added
   since: R17 to R19 (XC-18), the implementation matrix (XC-19), the framework quickstarts (XC-26), docs examples run by

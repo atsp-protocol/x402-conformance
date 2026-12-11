@@ -414,4 +414,8 @@ async function main(): Promise<number> {
   return results.every((r) => r.pass) ? 0 : 1;
 }
 
-main().then((c) => process.exit(c), (e) => { console.error(e); process.exit(2); });
+// Exit only once stdout has flushed. On macOS a pipe is written asynchronously, and process.exit() drops what is still
+// queued, so a report longer than one pipe buffer (8 KB) reached `| jq` or a parent process cut short. An empty write's
+// callback runs after every write queued before it. process.exitCode alone would wait for every open handle instead.
+const exitAfterFlush = (c: number) => { process.stdout.write("", () => process.exit(c)); };
+main().then(exitAfterFlush, (e) => { console.error(e); exitAfterFlush(2); });
