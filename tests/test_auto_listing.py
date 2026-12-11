@@ -1,0 +1,427 @@
+"""tools/auto_listing.py and the self-run of tools/maintainer_run.py (XC-168): a row is listed automatically only when
+the project's own CI ran the suite's reusable workflow at the pinned commit, every check that applies passed, and the
+signed run.json carries the row and all four consents. A labelled pull request merges only after 24 hours at an
+unchanged head, opened by the workflow from this repository, with no hold, and the eligibility recomputed at the head.
+No token, OIDC request token or gh output is ever printed or written."""
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import attestation as A  # noqa: E402
+import auto_listing as AL  # noqa: E402
+import maintainer_run as MR  # noqa: E402
+from x402conf import spec  # noqa: E402
+
+TOOLS = os.path.join(ROOT, "tools")
+SLUG = "example-pay"
+REPO = "example/example-pay"
+REPO_URL = "https://github.com/example/example-pay"
+HOST = REPO_URL[: -len(REPO)]  # the GitHub origin, with its trailing slash
+BOT = "github-actions[bot]"
+CONSENT = {"listing": True, "data_license": True, "testnet_only": True, "badge": True}
+IDS = list(spec.CATALOG)
+MARK = "zq9MARKERvalue7"
+
+
+def row_doc() -> dict:
+    return {"schema": "x402-conformance.matrix-row/1", "slug": SLUG, "project": "Example Pay", "type": "sdk",
+            "repo": REPO_URL, "site": None, "languages": ["TypeScript"], "chains": ["EVM"],
+            "networks": ["eip155:84532"], "environments": ["testnet"],
+            "testnet_endpoint": "https://example.com/paid", "version": "1.4.0", "contact": "@example",
+            "consent": {**CONSENT, "hook": True}, "source_issue": "https://github.com/example/example-pay/issues/7",
+            "evidence": None, "tier": None, "attestation": None, "program_start": "2026-10-25",
+            "program_end": "2027-04-25"}
+
+
+def run_doc(commit: str, **over: object) -> dict:
+    """A run.json the reusable workflow would write for a server that passes every check that applies to it."""
+    na = AL.derived_na("server", {}, IDS)
+    results = {cid: ({"status": "not_applicable", "reason": na[cid]} if cid in na else {"status": "pass"})
+               for cid in IDS}
+    run = {"schema": MR.RUN_SCHEMA, "row": SLUG, "consent": dict(CONSENT), "type": "server", "offer": {},
+           "results": results, "suite": {"repository": AL.REPOSITORY, "commit": commit, "version": "1.7.0"}}
+    for k, v in over.items():
+        if k == "results":
+            run["results"] = {**results, **v}  # type: ignore[dict-item]
+        else:
+            run[k] = v
+    return run
+
+
+def verified(commit: str, run: dict, **over: object) -> dict:
+    text = json.dumps(run, sort_keys=True)
+    doc = {"schema": A.SUITE_RUN, "slug": SLUG, "verified_at": "2026-12-11", "signer": "suite-workflow",
+           "signer_digest": commit, "runner": "github-hosted", "source_repository": REPO,
+           "run": REPO_URL + "/actions/runs/1", "suite_status": "current",
+           "pinned": {"commit": commit, "version": "1.7.0", "expected": "1.7.0"},
+           "run_sha256": hashlib.sha256(text.encode()).hexdigest(), "run_json": text}
+    doc.update(over)
+    return doc
+
+
+def make_root(git: bool = False) -> tuple[str, str]:
+    """A copy of the matrix, docs and evidence with the example row; with git=True a repository whose HEAD pins
+    itself (the pin's commit is HEAD, so the suite version at that commit is readable)."""
+    root = tempfile.mkdtemp(prefix="x402-al-")
+    for d in ("matrix", "docs", os.path.join("evidence", "impl-matrix")):
+        shutil.copytree(os.path.join(ROOT, d), os.path.join(root, d))
+    for f in ("README.md", "pyproject.toml"):
+        shutil.copy(os.path.join(ROOT, f), os.path.join(root, f))
+    with open(os.path.join(root, AL.ROWS, f"{SLUG}.json"), "w") as f:
+        json.dump(row_doc(), f)
+    commit = "a" * 40
+    if git:
+        g = ["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run(["git", "init", "-q", root], check=True)
+        subprocess.run([*g, "add", "-A"], check=True)
+        subprocess.run([*g, "commit", "-q", "-m", "base"], check=True)
+        commit = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True,
+                                check=True).stdout.strip()
+    p = os.path.join(root, AL.PIN)
+    pin = json.load(open(p))
+    pin.update({"tag": "v1.7.0", "commit": commit, "version": "1.7.0", "checks": IDS})
+    json.dump(pin, open(p, "w"))
+    if git:
+        subprocess.run(["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit",
+                        "-q", "-am", "pin the base commit"], check=True)
+    return root, commit
+
+
+class Eligibility(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root, self.commit = make_root()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.pin = json.load(open(os.path.join(self.root, AL.PIN)))
+
+    def why(self, doc: object = None, row: object = None, run: object = None) -> list[str]:
+        if doc is None:
+            doc = verified(self.commit, run if run is not None else run_doc(self.commit))
+        return AL.eligibility(row if row is not None else row_doc(), doc, self.pin, self.commit, self.root)
+
+    def refused(self, needle: str, **kw: object) -> None:
+        bad = self.why(**kw)  # type: ignore[arg-type]
+        self.assertTrue(any(needle in b for b in bad), bad)
+
+    def test_eligible_with_all_four_consents_and_the_row_in_the_signed_run(self) -> None:
+        run = run_doc(self.commit)
+        self.assertEqual(self.why(run=run), [])
+        self.assertEqual(set(run["consent"]), set(AL.CONSENT_KEYS))
+        self.assertEqual(run["row"], SLUG)
+
+    def test_project_workflow_signer(self) -> None:
+        self.refused("project's own workflow", doc=verified(self.commit, run_doc(self.commit), signer="project-workflow"))
+
+    def test_signer_at_another_commit(self) -> None:
+        self.refused("another commit", doc=verified(self.commit, run_doc(self.commit), signer_digest="b" * 40))
+
+    def test_self_hosted_runner(self) -> None:
+        self.refused("GitHub-hosted", doc=verified(self.commit, run_doc(self.commit), runner="self-hosted"))
+
+    def test_attestation_from_another_repository(self) -> None:
+        self.refused("another repository",
+                     doc=verified(self.commit, run_doc(self.commit), source_repository="example/other"))
+
+    def test_rerun_on_current_suite(self) -> None:
+        self.refused("rerun on current suite",
+                     doc=verified(self.commit, run_doc(self.commit), suite_status="rerun on current suite"))
+
+    def test_one_failing_check(self) -> None:
+        self.refused("did not pass", run=run_doc(self.commit, results={"P1": {"status": "fail"}}))
+
+    def test_zero_checks_run(self) -> None:
+        na = AL.derived_na("server", {}, IDS)
+        self.refused("no check ran", run=run_doc(self.commit, results={
+            cid: {"status": "not_run"} for cid in IDS if cid not in na}))
+
+    def test_a_missing_applicable_check(self) -> None:
+        self.refused("applicable check(s) missing: R1",
+                     run=run_doc(self.commit, results={"R1": {"status": "not_run", "reason": "not graded"}}))
+
+    def test_a_not_applicable_check_the_suite_did_not_derive(self) -> None:
+        self.refused("not applicable without the reason",
+                     run=run_doc(self.commit, results={"P1": {"status": "not_applicable", "reason": "no such route"}}))
+
+    def test_a_missing_consent_in_the_row(self) -> None:
+        row = row_doc()
+        row["consent"]["badge"] = False
+        self.refused("the row lacks consent: badge", row=row)
+
+    def test_signed_run_with_no_consent_and_four_ticks_in_the_issue_only(self) -> None:
+        self.refused("carries no consent", run=run_doc(self.commit, consent={}))
+
+    def test_signed_consent_lacking_one_key(self) -> None:
+        for key in AL.CONSENT_KEYS:
+            with self.subTest(key=key):
+                c = {k: True for k in AL.CONSENT_KEYS if k != key}
+                self.refused(f"the attested consent lacks: {key}", run=run_doc(self.commit, consent=c))
+
+    def test_signed_row_other_than_the_issues_row(self) -> None:
+        self.refused("another row", run=run_doc(self.commit, row="example-other"))
+
+    def test_no_pin_lists_nothing(self) -> None:
+        bad = AL.eligibility(row_doc(), verified(self.commit, run_doc(self.commit)), self.pin, "", self.root)
+        self.assertTrue(any("no suite release is pinned" in b for b in bad), bad)
+
+
+class Merge(unittest.TestCase):
+    NOW = "2026-12-12T12:00:00Z"
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.root, cls.commit = make_root(git=True)
+        # The row's files at the head: the verified attestation and what matrix_rows.py generates from it.
+        work = tempfile.mkdtemp(prefix="x402-al-head-")
+        shutil.rmtree(work)
+        shutil.copytree(cls.root, work, ignore=shutil.ignore_patterns(".git"))
+        cls.good = verified(cls.commit, run_doc(cls.commit))
+        assert A.apply_suite(dict(cls.good), work) == 0
+        cls.tree = {p: open(os.path.join(work, p), encoding="utf-8").read()
+                    for p in AL.allowed_paths(SLUG) if os.path.isfile(os.path.join(work, p))}
+        shutil.rmtree(work, ignore_errors=True)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        shutil.rmtree(cls.root, ignore_errors=True)
+
+    def pr(self, **over: object) -> dict:
+        p = {"number": 5, "author": BOT, "head_repository": "atsp-protocol/x402-conformance",
+             "base_repository": "atsp-protocol/x402-conformance", "head_sha": "c" * 40, "files": sorted(self.tree),
+             "labels": [AL.AUTO], "labelled_at": "2026-12-11T11:00:00Z", "labelled_by": BOT,
+             "labelled_sha": "c" * 40, "tree": dict(self.tree)}
+        p.update(over)
+        return p
+
+    def merge(self, *prs: dict, extra: tuple[str, ...] = ()) -> tuple[int, str, list]:
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        facts, rec = os.path.join(d, "facts.json"), os.path.join(d, "rec.json")
+        json.dump({"pulls": list(prs)}, open(facts, "w"))
+        p = subprocess.run([sys.executable, os.path.join(TOOLS, "auto_listing.py"), "merge", "--facts", facts,
+                            "--record", rec, "--now", self.NOW, "--root", self.root, *extra],
+                           capture_output=True, text=True)
+        actions = json.load(open(rec)) if os.path.isfile(rec) else []
+        return p.returncode, p.stdout + p.stderr, actions
+
+    def refused(self, needle: str, pr: dict) -> None:
+        rc, out, actions = self.merge(pr)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("not merged", out)
+        self.assertIn(needle, out)
+        self.assertEqual(actions, [], out)
+
+    def test_eligible_merges_and_records_the_pages_dispatch(self) -> None:
+        rc, out, actions = self.merge(self.pr())
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(actions, [{"merge": 5, "head": "c" * 40, "slug": SLUG}, {"dispatch": "pages.yml"}], out)
+
+    def test_an_extra_path(self) -> None:
+        self.refused("outside the row's files", self.pr(files=[*self.tree, "tools/auto_listing.py"]))
+
+    def test_a_head_from_a_fork(self) -> None:
+        self.refused("not a branch of this repository", self.pr(head_repository="fork"))
+
+    def test_another_opener(self) -> None:
+        self.refused(f"not opened by {BOT}", self.pr(author="example-user"))
+
+    def test_a_label_younger_than_24_hours(self) -> None:
+        self.refused("younger than 24 hours", self.pr(labelled_at="2026-12-11T13:00:00Z"))
+
+    def test_a_label_set_by_someone_else(self) -> None:
+        self.refused(f"not set by {BOT}", self.pr(labelled_by="example-user"))
+
+    def test_a_head_changed_after_labelling(self) -> None:
+        self.refused("head changed", self.pr(head_sha="d" * 40))
+
+    def test_the_hold_label(self) -> None:
+        self.refused(AL.HOLD, self.pr(labels=[AL.AUTO, AL.HOLD]))
+
+    def test_the_label_without_a_passing_recomputation(self) -> None:
+        bad = verified(self.commit, run_doc(self.commit), signer="project-workflow")
+        tree = {**self.tree, f"{AL.OUT}/{SLUG}.json": json.dumps(bad, indent=1, sort_keys=True) + "\n"}
+        self.refused("eligibility recomputed at the head fails", self.pr(tree=tree))
+
+    def test_expect_commit_is_refused(self) -> None:
+        rc, out, actions = self.merge(self.pr(), extra=("--expect-commit", self.commit))
+        self.assertEqual(rc, 2, out)
+        self.assertIn("never takes --expect-commit", out)
+        self.assertEqual(actions, [])
+
+
+STUB_GH = """#!/bin/sh
+echo "gh stderr {m}" >&2
+case "$1 $2" in
+  "attestation verify")
+    [ -f "$X402_STUB_FAIL" ] && {{ echo "verify failed {m}"; exit 1; }}
+    exec python3 "$X402_STUB_DIR/verify.py" "$3" ;;
+  "pr list") echo '[{{"number": 1, "labels": [], "comments": [{{"author": {{"login": "x"}}, "body": "{m}"}}]}}]' ;;
+  *) echo "{m}" ;;
+esac
+""".format(m=MARK)
+
+STUB_VERIFY = """import hashlib, json, os, sys
+c = os.environ["X402_STUB_COMMIT"]; url = os.environ["X402_STUB_REPO_URL"]
+d = hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest()
+# The issuer and the signer workflow are the tool's own constants (tools/attestation.py ISSUER, SIGNER_WORKFLOW).
+cert = {"issuer": os.environ["X402_STUB_ISSUER"], "buildSignerURI": os.environ["X402_STUB_SIGNER"] + "@" + c,
+        "buildSignerDigest": c, "runnerEnvironment": "github-hosted", "sourceRepositoryURI": url,
+        "runInvocationURI": url + "/actions/runs/1/%s"}
+print(json.dumps([{"verificationResult": {"signature": {"certificate": cert}, "statement": {
+    "subject": [{"name": "run.json", "digest": {"sha256": d}}]}}, "note": "%s"}]))
+""" % (MARK, MARK)
+
+
+class NoLeak(unittest.TestCase):
+    """A marker in GH_TOKEN, ACTIONS_ID_TOKEN_REQUEST_TOKEN and a stub gh's output (stdout and stderr) appears in
+    no output, written file or exception text, on a passing and a failing path."""
+
+    def setUp(self) -> None:
+        self.root, self.commit = make_root(git=True)
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.bin = tempfile.mkdtemp(prefix="x402-stub-")
+        self.addCleanup(shutil.rmtree, self.bin, True)
+        Path(self.bin, "gh").write_text(STUB_GH)
+        os.chmod(os.path.join(self.bin, "gh"), 0o755)
+        Path(self.bin, "verify.py").write_text(STUB_VERIFY)
+        self.out = tempfile.mkdtemp(prefix="x402-out-")
+        self.addCleanup(shutil.rmtree, self.out, True)
+        self.env = {**os.environ, "PATH": self.bin + os.pathsep + os.environ["PATH"], "GH_TOKEN": MARK,
+                    "ACTIONS_ID_TOKEN_REQUEST_TOKEN": MARK, "X402_STUB_DIR": self.bin,
+                    "X402_STUB_COMMIT": self.commit, "X402_STUB_REPO_URL": REPO_URL,
+                    "X402_STUB_ISSUER": A.ISSUER, "X402_STUB_SIGNER": HOST + A.SIGNER_WORKFLOW,
+                    "X402_STUB_FAIL": os.path.join(self.bin, "fail"), "BRANCH": "matrix-row/example-pay",
+                    "ISSUE_BODY": MARK, "ISSUE_URL": "https://github.com/example/example-pay/issues/7"}
+        self.rowf = os.path.join(self.out, "row.json")
+        json.dump(row_doc(), open(self.rowf, "w"))
+
+    def tool(self, name: str, *args: str) -> tuple[int, str]:
+        p = subprocess.run([sys.executable, os.path.join(TOOLS, name), *args], capture_output=True, text=True,
+                           env=self.env, cwd=self.out)
+        return p.returncode, p.stdout + p.stderr
+
+    def clean(self, *outputs: str) -> None:
+        for o in outputs:
+            self.assertNotIn(MARK, o)
+        for dirpath in (self.out, self.root):
+            for base, _dirs, files in os.walk(dirpath):
+                if ".git" in base.split(os.sep):
+                    continue
+                for f in files:
+                    self.assertNotIn(MARK.encode(), open(os.path.join(base, f), "rb").read(), os.path.join(base, f))
+
+    def test_attestation_verify_suite(self) -> None:
+        run = os.path.join(self.out, "run.json")
+        Path(run).write_text(json.dumps(run_doc(self.commit)))
+        args = ("verify", "--suite", "--file", run, "--row-file", self.rowf, "--expect-commit", self.commit,
+                "--root", self.root)
+        rc1, o1 = self.tool("attestation.py", *args, "--out", os.path.join(self.out, "ok.json"))
+        self.assertEqual(rc1, 0, o1)
+        self.assertIn("suite-workflow", o1)
+        Path(self.bin, "fail").write_text("")
+        rc2, o2 = self.tool("attestation.py", *args, "--out", os.path.join(self.out, "bad.json"))
+        self.assertIn("project-workflow", o2)
+        rc3, o3 = self.tool("attestation.py", "verify", "--suite", "--file", os.path.join(self.out, "none.json"),
+                            "--row-file", self.rowf, "--expect-commit", self.commit, "--root", self.root)
+        self.assertNotEqual(rc3, 0, o3)
+        self.clean(o1, o2, o3)
+
+    def test_auto_listing_check_label_and_merge(self) -> None:
+        doc = os.path.join(self.out, "doc.json")
+        json.dump(verified(self.commit, run_doc(self.commit)), open(doc, "w"))
+        rc1, o1 = self.tool("auto_listing.py", "check", "--row-file", self.rowf, "--doc", doc, "--expect-commit",
+                            self.commit, "--dry-run", "--root", self.root)
+        self.assertEqual(rc1, 0, o1)
+        json.dump(verified(self.commit, run_doc(self.commit), runner="self-hosted"), open(doc, "w"))
+        rc2, o2 = self.tool("auto_listing.py", "check", "--row-file", self.rowf, "--doc", doc, "--expect-commit",
+                            self.commit, "--dry-run", "--root", self.root)
+        self.assertEqual(rc2, 1, o2)
+        rc3, o3 = self.tool("auto_listing.py", "label", "--slug", SLUG, "--root", self.root)
+        self.assertIn("not eligible", o3)
+        facts = os.path.join(self.out, "facts.json")
+        json.dump({"pulls": [{"number": 1, "author": MARK, "files": [], "labels": []}]}, open(facts, "w"))
+        rc4, o4 = self.tool("auto_listing.py", "merge", "--facts", facts, "--now", "2026-12-12T00:00:00Z",
+                            "--record", os.path.join(self.out, "rec.json"), "--root", self.root)
+        self.assertEqual(rc4, 0, o4)
+        os.remove(facts)
+        self.clean(o1, o2, o3, o4)
+
+    def test_pin_suite_check(self) -> None:
+        rc1, o1 = self.tool("pin_suite.py", "--check", "--root", ROOT)
+        self.assertEqual(rc1, 0, o1)
+        rc2, o2 = self.tool("pin_suite.py", "--check", "--require-pinned", "--root", ROOT)
+        self.assertNotEqual(rc2, 0, o2)
+        rc3, o3 = self.tool("pin_suite.py", "--tag", "v0.0.0-none", "--root", self.root)
+        self.assertNotEqual(rc3, 0, o3)
+        self.clean(o1, o2, o3)
+
+
+def fake_grade(plan: dict, private: Path) -> tuple[dict, dict]:
+    del plan, private
+    return {}, {}
+
+
+class Package(unittest.TestCase):
+    """maintainer_run package --row writes the consent it was given and nothing else, and the row as given."""
+
+    def setUp(self) -> None:
+        self.root = tempfile.mkdtemp(prefix="x402-pkg-")
+        self.addCleanup(shutil.rmtree, self.root, True)
+        os.makedirs(os.path.join(self.root, "project", "demo"))
+        # A row file that says otherwise: it must never be read.
+        os.makedirs(os.path.join(self.root, "matrix", "rows"))
+        json.dump({**row_doc(), "slug": "example-row", "consent": {k: False for k in CONSENT}},
+                  open(os.path.join(self.root, "matrix", "rows", "example-row.json"), "w"))
+        self.n = 0
+
+    def run_json(self, consent: str | None, row: str = "example-row") -> dict:
+        self.n += 1
+        out = f"x402run{self.n}"
+        env = {"RUNNER_TEMP": self.root}
+        if consent is not None:
+            env["X402_CONSENT"] = consent
+        rc = MR.self_run(["package", "--row", row, "--base", "project", "--path", "demo", "--type", "server",
+                          "--runtime", "python", "--start", "python3 server.py", "--port", "4020", "--out", out,
+                          "--root", self.root], env, grade=fake_grade)
+        self.assertEqual(rc, 0)
+        return json.load(open(os.path.join(self.root, out, "run.json")))
+
+    def test_unset_or_empty_consent_holds_no_key(self) -> None:
+        self.assertEqual(self.run_json(None)["consent"], {})
+        self.assertEqual(self.run_json("")["consent"], {})
+
+    def test_all_four(self) -> None:
+        self.assertEqual(self.run_json("listing,data_license,testnet_only,badge")["consent"], CONSENT)
+
+    def test_one_left_out_holds_the_other_three(self) -> None:
+        for key in CONSENT:
+            with self.subTest(key=key):
+                given = ",".join(k for k in CONSENT if k != key)
+                self.assertEqual(self.run_json(given)["consent"], {k: True for k in CONSENT if k != key})
+
+    def test_an_unknown_token_adds_no_key(self) -> None:
+        got = self.run_json("listing,hook,maintainer_run,LISTING, badge")["consent"]
+        self.assertEqual(got, {"listing": True, "badge": True})
+
+    def test_the_row_is_written_verbatim_and_no_row_file_is_read(self) -> None:
+        got = self.run_json("listing", row="example-other-row")
+        self.assertEqual(got["row"], "example-other-row")
+        self.assertEqual(self.run_json("listing")["consent"], {"listing": True})
+
+    def test_a_refused_call_writes_nothing(self) -> None:
+        rc = MR.self_run(["package", "--row", "Bad Row", "--base", "project", "--path", "demo", "--type", "server",
+                          "--runtime", "python", "--start", "python3 server.py", "--port", "4020", "--out", "x",
+                          "--root", self.root], {"X402_CONSENT": "listing"}, grade=fake_grade)
+        self.assertEqual(rc, 2)
+        self.assertFalse(os.path.exists(os.path.join(self.root, "x")))
+
+
+if __name__ == "__main__":
+    unittest.main()
