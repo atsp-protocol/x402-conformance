@@ -102,6 +102,8 @@ Four distinct properties are often conflated; this check separates them:
 
 Limitation: a facilitator that never sees the requirements (settle-by-transaction-hash alone) cannot enforce the resource binding by itself; the enforcement point is the verifier that holds both the payload and the requirements it is being quoted against.
 
+The facilitator double the server checks run against (`ts/src/double.ts`) reports each settlement's transaction in the shape of a real one (task XC-158), so a seller that checks the facilitator's settle answer for consistency can be graded against it: for an exact EVM payload, `0x` and the SHA-256 of its signature (of its nonce when it has none) in hex, a bytes32 like a transaction hash; for an exact Solana payload, the base58 of the SHA-512 of its `transaction`, 64 bytes like a signature. The value is the same on every `/settle` of one payment and differs between payments. The shape follows the payload, not the requirement's network, because the probes compute the same value to find it in a server's answer (R18, R21); the two differ only for a malformed payment, a Solana-shaped payload under an eip155 requirement, which a seller should refuse before it settles.
+
 ## Lean models
 | theorem | statement | file |
 |---|---|---|
