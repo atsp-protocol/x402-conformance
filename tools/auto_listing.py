@@ -261,6 +261,15 @@ def opts(argv: list[str], keys: tuple[str, ...]) -> dict[str, str]:
     return out
 
 
+def check_ids(pin: dict[str, object], expect: str | None, root: str) -> list[str] | None:
+    """The check ids a run is held to. A pinned release brings its own list. Until one is pinned (the pin's tag is
+    unset) a run checked against --expect-commit is held to the catalogue at that commit; None if it can't be read."""
+    if pin.get("tag") or expect is None:
+        return [str(c) for c in (pin.get("checks") or [])]
+    import pin_suite  # noqa: PLC0415 - tools/ is on the path wherever auto_listing runs
+    return pin_suite.checks_at(root, expect)
+
+
 def cmd_check(argv: list[str], root: str) -> int:
     o = opts(argv, ("--slug", "--row-file", "--doc", "--expect-commit"))
     pin = load(os.path.join(root, PIN))
@@ -280,7 +289,11 @@ def cmd_check(argv: list[str], root: str) -> int:
     if expect is not None and not SHA.match(expect):
         print("auto_listing: --expect-commit takes a 40-hex commit")
         return 2
-    bad = eligibility(row, doc, pin, pinned_commit(pin, expect), root)
+    ids = check_ids(pin, expect, root)
+    if ids is None:
+        print(f"auto_listing: not eligible: the check catalogue at {expect} cannot be read in this clone")
+        return 1
+    bad = eligibility(row, doc, {**pin, "checks": ids}, pinned_commit(pin, expect), root)
     tag = " (dry run: nothing opened, labelled or merged)" if "--dry-run" in argv else ""
     if bad:
         print(f"auto_listing: not eligible{tag}; the row stays on the hand path:")

@@ -607,5 +607,25 @@ class SelfRunHelpers(unittest.TestCase):
         self.assertNotEqual(MR.results_map("server", {"live.json": live}, {})["S0"]["status"], "pass")
 
 
+class CheckIds(unittest.TestCase):
+    """Until a release is pinned, a run checked against --expect-commit is held to that commit's catalogue."""
+
+    def test_unpinned_takes_the_catalogue_at_the_commit(self) -> None:
+        root = tempfile.mkdtemp(prefix="x402-ids-")
+        self.addCleanup(shutil.rmtree, root, True)
+        shutil.copytree(os.path.join(ROOT, "src", "x402conf"), os.path.join(root, "src", "x402conf"))
+        g = ["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run(["git", "init", "-q", root], check=True)
+        subprocess.run([*g, "add", "-A"], check=True)
+        subprocess.run([*g, "commit", "-q", "-m", "base"], check=True)
+        commit = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True,
+                                check=True).stdout.strip()
+        stale = {"tag": None, "checks": IDS[:-6]}
+        self.assertEqual(AL.check_ids(stale, commit, root), IDS)
+        self.assertEqual(AL.check_ids({**stale, "tag": "v1.7.0"}, commit, root), IDS[:-6])
+        self.assertEqual(AL.check_ids(stale, None, root), IDS[:-6])
+        self.assertIsNone(AL.check_ids(stale, "b" * 40, root))
+
+
 if __name__ == "__main__":
     unittest.main()
