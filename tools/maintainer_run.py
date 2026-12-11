@@ -378,6 +378,36 @@ def loopback_get(url: str, timeout: float = 10) -> tuple[int, dict[str, str], by
         return 0, {}, b""
 
 
+def wait_http(url: str, seconds: float,
+              get: Callable[[str], tuple[int, dict[str, str], bytes]] = loopback_get) -> bool:
+    """True once the server itself answers over HTTP (any status). An open port is not enough: Docker Desktop's port
+    proxy accepts connections before the process in the container listens."""
+    end = time.time() + seconds
+    while time.time() < end:
+        if get(url)[0] != 0:
+            return True
+        time.sleep(0.3)
+    return False
+
+
+S0_HELD = "GET /supported answered HTTP 200 with a JSON object (the live run graded S1-S4 on it)"
+
+
+def s0_held(live: Any) -> bool:
+    """The live run records an S0 result only when S0 fails; S1-S4 are graded only on an HTTP 200 JSON object. So S0
+    held exactly when every result is http 200, carries no error and holds graded checks, none of them S0."""
+    results = live.get("results") if isinstance(live, dict) else None
+    if not isinstance(results, list) or not results:
+        return False
+    for r in results:
+        checks = r.get("checks") if isinstance(r, dict) else None
+        if (not isinstance(r, dict) or r.get("http") != 200 or r.get("error") or r.get("skipped")
+                or not isinstance(checks, list) or not checks
+                or any(not isinstance(c, dict) or str(c.get("check", "")).startswith("S0 ") for c in checks)):
+            return False
+    return True
+
+
 def offer_from(kind: str, port: int, route: str,
                get: Callable[[str], tuple[int, dict[str, str], bytes]] = loopback_get) -> dict[str, Any]:
     """What the server offers, from its own answers: the 402's PAYMENT-REQUIRED (extensions, schemes, Permit2) and
@@ -430,6 +460,8 @@ def results_map(kind: str, files: dict[str, Any], offer: dict[str, Any]) -> dict
         shutil.rmtree(d, ignore_errors=True)
     na = AL.derived_na(kind, offer, list(res))
     out: dict[str, dict[str, Any]] = {}
+    if kind == "facilitator" and res.get("S0", {}).get("status") == "not_run" and s0_held(files.get("live.json")):
+        res["S0"] = {"status": "pass", "reason": S0_HELD}
     for cid, e in res.items():
         st = e.get("status")
         if st == "not_run" and cid in na:
@@ -471,9 +503,9 @@ def container_grade(plan: dict[str, Any], private: Path) -> tuple[dict[str, Any]
             return None
         port = plan["port"]
         proc = subprocess.Popen(docker_cmd(tag, port, plan["start"]), stdout=log, stderr=log)
-        if not wait_port(port, 60):
+        ready = f"http://127.0.0.1:{port}" + ("/supported" if plan["type"] == "facilitator" else plan["route"])
+        if not wait_port(port, 60) or not wait_http(ready, 60):
             return None
-        time.sleep(0.5)
         offer = offer_from(plan["type"], port, plan["route"])
         target = f"http://127.0.0.1:{port}"
         if plan["type"] == "facilitator":
