@@ -10,8 +10,8 @@ checks passed out of applicable checks and the date:
 
 | tier | left | right |
 |---|---|---|
-| tier 1, run from outside the project's stack against its public testnet endpoint | External-verified · x402-conformance <tag> · Optitransfer | 8/9 checks · 2026-10-20 |
-| tier 2, the full suite in the project's own CI, attestation verified | Full suite (self-hosted) · x402-conformance <tag> · Optitransfer | 65/66 checks · 2026-10-22 |
+| tier 1, run from outside the project's stack against its public testnet endpoint | External-verified · x402-conformance <tag> · Optitransfer | 9/9 checks · 2026-10-20 |
+| tier 2, the full suite in the project's own CI, attestation verified | Full suite (self-hosted) · x402-conformance <tag> · Optitransfer | 66/66 checks · 2026-10-22 |
 
 (The counts above are illustrative.) A tier-1 badge covers only the external checks; the row shows how many checks
 need the self-hosted run. The badge links to the project's row on the
@@ -20,6 +20,10 @@ When the row is stale (no run within 30 days of the weekly release check, or beh
 more) the badge turns grey and reads "stale"; when a tier-2 attestation comes from an older suite release than the one
 pinned, it turns grey and reads "rerun on current suite". `python3 tools/matrix_rows.py --write` builds it from `matrix/rows/<slug>.json`
 and the evidence, and CI fails if a badge is missing, stale or has no listed row.
+
+The badge never shows a failing check: a row shows only the latest version whose run passed every check it ran. When a
+later run does not pass, the row is withdrawn once the project has its private result, and the badge at the same URL
+turns grey and reads "not listed", so a README that still embeds it says so. A later passing run lists it again.
 
 Listed projects display the badge in their README with attribution to Optitransfer/x402-conformance. Copy-paste
 README snippet, with your slug (each row in MATRIX.md and on the Pages matrix shows its own). It stays the same when

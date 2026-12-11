@@ -11,7 +11,9 @@ I acknowledge reports within 7 days. Supported version: the latest `main` and th
 
 ## Findings about third-party facilitators
 When this suite finds a failing safety check in someone else's facilitator, I report it to that operator
-privately first. I publish only after a fix, or 90 days after the report, whichever comes first. Without that operator's
+privately first. For a security finding, I publish only after a fix or 90 days after the report, whichever comes
+first. The conformance matrix never publishes a failing check. A matrix row shows only a run that passed every check it
+ran ([docs/MATRIX.md](docs/MATRIX.md)). Without that operator's
 permission, the live and resource modes send a third party only GET requests: `GET /supported` (S0 to S4) and one
 unpaid GET of a paid URL (P1 to P7), and that is tested. The resource-server probe sends paid requests, and with
 `--by-method` a `POST`, to the URL you give it, and nothing checks who runs that server, so point it only at a server you

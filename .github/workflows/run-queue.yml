@@ -293,8 +293,12 @@ jobs:
           commit=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['vendor']['commit'])" "$f")
           gh attestation verify "$f" --repo "$REPO" --source-digest "$commit" --source-ref "refs/tags/$REF" \
             --cert-oidc-issuer https://token.actions.githubusercontent.com --format json > "$d/verify.json" || echo '[]' > "$d/verify.json"
-          if ! python3 tools/attestation.py verify --file "$f" --gh-json "$d/verify.json" --slug "$SLUG" \
-               --now "$(date -u +%FT%TZ)" --apply > "$RUNNER_TEMP/out.txt"; then
+          rc=0
+          python3 tools/attestation.py verify --file "$f" --gh-json "$d/verify.json" --slug "$SLUG" \
+            --now "$(date -u +%FT%TZ)" --apply > "$RUNNER_TEMP/out.txt" || rc=$?
+          # A run that did not pass every check (exit 3): one neutral line, no comment, the row stays as it is (XC-165).
+          [ "$rc" -eq 3 ] && { echo "no change to the row"; exit 0; }
+          if [ "$rc" -ne 0 ]; then
             cat "$RUNNER_TEMP/out.txt"
             { echo "The attestation of $REF (run $RUN) could not be verified, so the row is unchanged:"; echo;
               sed 's/^attestation: /- /' "$RUNNER_TEMP/out.txt"; } > "$RUNNER_TEMP/c.md"
