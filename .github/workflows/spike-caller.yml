@@ -11,4 +11,4 @@ jobs:
       contents: read
       id-token: write
       attestations: write
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@bcee8f15b34f11d86507c147464e97f7e4b1279f
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@e643c950443563b654fcf56172e7555b5ea86f97
