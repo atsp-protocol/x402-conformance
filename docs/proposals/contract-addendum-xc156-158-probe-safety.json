@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. Three Proofline tasks from the outreach runs' suite gaps (the register's G42, G38, G39): XC-156, no live probe follows a redirect (the pacers' rule, XC-142, extended to every probe and client-check request); XC-157, the paid probes sign real EIP-3009 payments with a per-run throwaway key, and a payment refused before any facilitator call is not graded; XC-158, the facilitator double's eip155 transaction is a 32-byte hash. Each was measured on sellers in the outreach runs (names kept out). Nothing here is binding and vv does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed, unsigned",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[]",
  "applies_after": [

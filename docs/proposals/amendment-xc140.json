@@ -1,0 +1,67 @@
+{
+ "about": "PROPOSED, UNSIGNED. Amendment to the signed task XC-140. (1) XC-140-AC02 as signed names 'a faulty server that refuses every paid request before calling the facilitator'. Such a server can never reach R3 to R9: a server that makes no facilitator call fails R1, and probeResourceServer returns there ('if (!wired) return out', ts/src/probe.ts at main 3ce50eb), so R3 to R9 are never graded and 'graded unsupported' cannot happen. The amended AC02 names two servers that do reach R3 to R9 without a /settle call. (2) Grading R3 to R9 'unsupported' lets an unsupported check sit beside a failed one in one run for the first time; the CLI (ts/src/cli.ts, the probe command) returns 3 as soon as any check is unsupported, before it looks for a failure, so a failed R1 would exit 3, which its help text describes as 'the server offers no network the probe grades'. The amendment adds ts/src/cli.ts, README.md and ts/README.md (which since 1.5.0 says 'an unsupported result takes precedence over a failed one') to the scope and a criterion AC04: a failure exits 1 whatever else is unsupported. Nothing here is binding and CI does not read this file; it becomes part of the contract only when it is signed into proofline.json.",
+ "schema": "proofline/1",
+ "status": "merged into proofline.json (signed)",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks[XC-140]",
+ "applies_after": [
+  "XC-140"
+ ],
+ "tasks": [],
+ "changes": [
+  {
+   "task": "XC-140",
+   "field": "criteria[XC-140-AC02].statement",
+   "from": "A faulty server that refuses every paid request before calling the facilitator has R3 to R9 graded unsupported with the reason 'the fault was never reached (no /settle call)', none of them pass, and the summary does not count them as passed",
+   "to": "A faulty server that calls /verify and then refuses every paid request before /settle (refuse_before_settle in ts/example/server.ts), and one that serves the first paid request and then refuses every later one before it calls the facilitator at all (refuse_after_first), each have R3 to R9 graded unsupported with the reason 'the fault was never reached (no /settle call)', none of them pass, and the summary does not count them as passed",
+   "why": "read at main 3ce50eb, ts/src/probe.ts: R1 sets wired from the /verify and /settle calls of the first paid request, and 'if (!wired) return out' returns before R2. A server with no facilitator call is therefore graded on R0 and R1 only. The verifier command is unchanged."
+  },
+  {
+   "task": "XC-140",
+   "field": "scope.allow",
+   "from": [
+    "ts/src/probe.ts",
+    "ts/src/report.ts",
+    "ts/test/probe.test.ts",
+    "ts/example/**",
+    "docs/SPEC.md",
+    "docs/FIXES.md",
+    "CHANGELOG.md"
+   ],
+   "to": [
+    "ts/src/probe.ts",
+    "ts/src/report.ts",
+    "ts/test/probe.test.ts",
+    "ts/src/cli.ts",
+    "ts/example/**",
+    "docs/SPEC.md",
+    "docs/FIXES.md",
+    "CHANGELOG.md",
+    "README.md",
+    "ts/README.md"
+   ],
+   "why": "AC04: the probe command's exit code is set in ts/src/cli.ts; README.md's exit-code table and ts/README.md's 'Exit codes' paragraph describe it (ts/README.md says, since 1.5.0, 'an unsupported result takes precedence over a failed one', which AC04 reverses)."
+  },
+  {
+   "task": "XC-140",
+   "field": "criteria (added)",
+   "from": null,
+   "to": {
+    "id": "XC-140-AC04",
+    "statement": "A probe run in which a check failed exits 1 even when other checks are unsupported (refuse_before_settle: R1 fails, R3 to R9 unsupported, exit 1); a run with unsupported checks and no failure still exits 3 (refuse_after_first); and the CLI help, README.md's exit-code table and ts/README.md's exit codes say so; and CHANGELOG.md names it under 'Changed' as a change of the exit code: a run with a fail now exits 1 even when checks are unsupported, where before 1.7.0 it exited 3",
+    "verifier": {
+     "type": "command",
+     "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/probe.test.js '^CLI exit 1 on refuse_before_settle' '^CLI exit 3 on refuse_after_first'"
+    }
+   },
+   "why": "measured on main 3ce50eb's ts/src/cli.ts with this branch's probe: a run with R1 failed and R3 to R9 unsupported exits 3 (the '^CLI exit 1 on refuse_before_settle' test fails on base cli.ts for that reason only)."
+  },
+  {
+   "task": "XC-140",
+   "field": "description",
+   "from": "probeResourceServer (ts/src/probe.ts) counts the /verify and /settle calls each paid request makes (paid(), its 'settles' field), but R2 to R9 drop that count from their detail, and R3 to R9 are graded on 'not served' alone. So a fault the server never reached passes: a server that refuses a paid request before it asks the facilitator is graded as if it had handled the fault the check names. Each of R2 to R9 records facilitator_calls in its detail, /verify and /settle counted separately. R3 to R9 grade 'unsupported' when their request made no /settle call, with the reason 'the fault was never reached (no /settle call)', worded so a report can tell it apart from the 'unsupported' of R19 and R21 (the offer does not declare what they test); with a /settle call they are graded as today. R2 shows the calls of both presentations and is graded as today. The report's summary counts unsupported apart from passes.",
+   "to": "probeResourceServer (ts/src/probe.ts) counts the /verify and /settle calls each paid request makes (paid(), its 'settles' field), but R2 to R9 drop that count from their detail, and R3 to R9 are graded on 'not served' alone. So a fault the server never reached passes: a server that refuses a paid request before it asks the facilitator is graded as if it had handled the fault the check names. Each of R2 to R9 records facilitator_calls in its detail, /verify and /settle counted separately. R3 to R9 grade 'unsupported' when their request made no /settle call, with the reason 'the fault was never reached (no /settle call)', worded so a report can tell it apart from the 'unsupported' of R19 and R21 (the offer does not declare what they test); with a /settle call they are graded as today. R2 shows the calls of both presentations and is graded as today. The report's summary counts unsupported apart from passes. A server that makes no facilitator call at all fails R1, and the probe stops there, so R3 to R9 are reached only by a server that calls the facilitator at least once: AC02 names two such servers. Because R3 to R9 can now be unsupported in a run where another check failed, the CLI's probe command exits 1 whenever a check failed, whatever else is unsupported, and 3 only when nothing failed.",
+   "why": "says why AC02 names the servers it names, and what AC04 adds."
+  }
+ ]
+}
