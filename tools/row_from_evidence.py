@@ -42,6 +42,8 @@ MAINNET = frozenset({"solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "eip155:1", "eip
                      "eip155:10", "eip155:43114", "eip155:56", "eip155:1329", "eip155:143", "eip155:196", "eip155:480"})
 
 
+OWNER = "mgillr"  # the only account that starts or re-runs a maintainer run (tools/maintainer_run.py)
+
 def sha256(path: str) -> str:
     with open(path, "rb") as f:
         return hashlib.sha256(f.read()).hexdigest()
@@ -145,6 +147,12 @@ def main(argv: list[str]) -> int:
     if not argv or argv[0].startswith("-"):
         print(__doc__)
         return 2
+    if "--pr" in argv:  # the step that holds a write token: a re-run of that job alone reuses the run's outputs
+        who = {k: os.environ.get(k) for k in ("GITHUB_ACTOR", "GITHUB_TRIGGERING_ACTOR")}
+        if any(v != OWNER for v in who.values()):
+            print(f"row_from_evidence: --pr runs only when GITHUB_ACTOR and GITHUB_TRIGGERING_ACTOR are both {OWNER}")
+            print("row_from_evidence: refused, nothing written")
+            return 1
     bundle = argv[0]
     opt = {k: argv[argv.index(k) + 1] for k in ("--row", "--consent", "--root") if k in argv and argv.index(k) + 1 < len(argv)}
     root = os.path.abspath(opt.get("--root", ROOT))

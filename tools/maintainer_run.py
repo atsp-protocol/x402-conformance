@@ -53,9 +53,25 @@ VERSION = re.compile(r"^v?[0-9]+(\.[0-9]+){0,3}([-+][0-9A-Za-z.-]{1,40})?$")
 SEGMENT = re.compile(r"^[A-Za-z0-9_-]+$")
 TOKEN = re.compile(r"^[A-Za-z0-9_./:=@-]{1,120}$")
 PKG_NAME = re.compile(r"^(@[a-z0-9][a-z0-9._-]*/)?[A-Za-z0-9][A-Za-z0-9._-]{0,120}$")
-MAINNET = frozenset({"solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "eip155:1", "eip155:8453", "eip155:137",
-                     "eip155:42161", "eip155:10", "eip155:43114", "eip155:56", "eip155:1329", "eip155:143",
-                     "eip155:196", "eip155:480"})
+# An allowlist (a denylist misses chains): only these testnet ids may appear in a row a maintainer run reads.
+TESTNETS = frozenset({
+    "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",  # Solana devnet
+    "solana:4uhcVJyU9pJkvQyS88uRDiswHXSCkY3z",  # Solana testnet
+    "eip155:84532",  # Base Sepolia
+    "eip155:11155111",  # Ethereum Sepolia
+    "eip155:80002",  # Polygon Amoy
+    "eip155:421614",  # Arbitrum Sepolia
+    "eip155:11155420",  # OP Sepolia
+    "eip155:43113",  # Avalanche Fuji
+    "eip155:1328",  # Sei testnet
+    "eip155:10143",  # Monad testnet
+    "eip155:1952",  # X Layer testnet
+    "eip155:4801",  # World Chain Sepolia
+    "eip155:59141",  # Linea Sepolia
+    "eip155:300",  # zkSync Sepolia
+    "eip155:97",  # BNB Smart Chain testnet
+})
+NOT_TESTNET = "the row names a network that is not a listed testnet (a mainnet id, or one this suite does not know)"
 # A dispatch never says what to run: these inputs are refused outright.
 DISPATCH_TARGETS = ("X402_ENDPOINT", "X402_PACKAGE", "X402_URL", "X402_IMAGE")
 IMAGES = {"npm": "node:20-alpine", "pypi": "python:3.12-alpine"}
@@ -115,8 +131,8 @@ def load_row(root: Path, slug: str) -> dict[str, Any]:
     m: dict[str, Any] = raw if isinstance(raw, dict) else {}
     if m.get("testnet_id"):
         nets.add(str(m["testnet_id"]))
-    if nets & MAINNET:
-        raise Refused("the row names a mainnet network")
+    if nets - TESTNETS:
+        raise Refused(NOT_TESTNET)
     return row
 
 
@@ -137,8 +153,8 @@ def live_target(row: dict[str, Any]) -> tuple[str, str]:
     tid = str(m.get("testnet_id") or "")
     if fac and not tid:
         raise Refused("the row names a hosted facilitator but no testnet id written by the project")
-    if tid and tid in MAINNET:
-        raise Refused("the row names a mainnet network")
+    if tid and tid not in TESTNETS:
+        raise Refused(NOT_TESTNET)
     return url, tid
 
 

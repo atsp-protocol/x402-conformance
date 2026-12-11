@@ -178,6 +178,33 @@ class Refusals(unittest.TestCase):
                                                "testnet_id": "eip155:1"})
         self.refused(self.t.run("live", path=None), "mainnet")
 
+    def test_a_mainnet_outside_any_denylist(self) -> None:
+        for net in ("eip155:59144", "eip155:324", "eip155:2741"):
+            self.t.close()
+            self.t = Tree(networks=["eip155:84532", net])
+            self.refused(self.t.run(), "mainnet")
+
+    def test_an_unlisted_testnet_id(self) -> None:
+        self.t.close()
+        self.t = Tree(kind="live", maintainer={"kind": "live", "endpoint": "https://demo.example/paid",
+                                               "facilitator": "https://facilitator.example",
+                                               "testnet_id": "eip155:5000"})
+        self.refused(self.t.run("live", path=None), "not a listed testnet")
+
+    def test_row_pull_request_needs_both_owner_actors(self) -> None:
+        # a re-run of the sign job alone reuses the run job's outputs, so the step with the write token checks itself
+        repo = self.t.dir / "listing"
+        for who in ({"GITHUB_ACTOR": "mgillr", "GITHUB_TRIGGERING_ACTOR": "demo-user"},
+                    {"GITHUB_ACTOR": "demo-user", "GITHUB_TRIGGERING_ACTOR": "mgillr"}, {}):
+            env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_ACTOR", "GITHUB_TRIGGERING_ACTOR")}
+            r = subprocess.run([sys.executable, str(ROOT / "tools" / "row_from_evidence.py"), "--bundle",
+                                str(self.t.dir), "--row", "demo-pkg", "--consent",
+                                "https://github.com/example-org/demo/issues/1", "--root", str(repo), "--no-matrix",
+                                "--pr"], capture_output=True, text=True, env={**env, **who})
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("GITHUB_TRIGGERING_ACTOR are both mgillr", r.stdout)
+            self.assertFalse(repo.exists())
+
     def test_hosted_facilitator_without_testnet_id(self) -> None:
         self.t.close()
         self.t = Tree(kind="live", maintainer={"kind": "live", "endpoint": "https://demo.example/paid",

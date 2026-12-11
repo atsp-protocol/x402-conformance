@@ -31,7 +31,9 @@ the exception path, "by arrangement, with written permission", is a maintainer r
 - the row naming what to run (`maintainer`: a live endpoint and the testnet id, or a package's registry, name, start
   command and port). The run always takes these from the row, never from the dispatch.
 
-It runs only from `.github/workflows/maintainer-run.yml`, started and re-run only by the owner's account. The package
+It runs only from `.github/workflows/maintainer-run.yml`, started and re-run only by the owner's account; the step that
+opens the row pull request checks both actors itself, since re-running that job alone reuses the run's outputs. Every
+network in the row must be on the suite's testnet list (`TESTNETS` in the tool); any other id is refused. The package
 kind starts the package with exactly `docker run --rm --cap-drop ALL --security-opt no-new-privileges --read-only
 --tmpfs /tmp -p 127.0.0.1:P:P`, and the suite runs outside the container (`tools/maintainer_run.py`).
 
