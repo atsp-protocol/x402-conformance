@@ -20,7 +20,8 @@ jobs:
           X402_GITHUB_SHA: ${{ github.sha }}
           X402_GITHUB_WORKFLOW_SHA: ${{ github.workflow_sha }}
           X402_GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
-        run: python3 -c "import json,os; json.dump({k[5:].lower(): os.environ[k] for k in sorted(os.environ) if k.startswith('X402_')}, open('spike.json','w'), indent=1)"
+        run: |
+          python3 -c "import json,os; json.dump({k[5:].lower(): os.environ[k] for k in sorted(os.environ) if k.startswith('X402_')}, open('spike.json','w'), indent=1)"
       - run: cat spike.json
       - uses: actions/attest-build-provenance@v2
         with:
