@@ -15,7 +15,8 @@ import { freshPayload } from "../src/retry.js";
 
 const BYTES32 = /^0x[0-9a-f]{64}$/;
 const EVM_OFFER = { scheme: "exact", network: BASE_SEPOLIA, payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
-  amount: "10000", asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", maxTimeoutSeconds: 60 };
+  amount: "10000", asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", maxTimeoutSeconds: 60,
+  extra: { name: "USDC", version: "2" } };   // the EIP-712 domain the probes sign over (XC-157)
 const SVM_OFFER = { scheme: "exact", network: DEVNET, payTo: "11111111111111111111111111111112", amount: "10000",
   asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", maxTimeoutSeconds: 60 };
 

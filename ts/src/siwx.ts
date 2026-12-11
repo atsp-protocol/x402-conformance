@@ -14,19 +14,19 @@
 // let in, or nothing after it means anything. Every message is signed by the same wallet, so a refusal is about the
 // rule under test, not about who signed.
 import http from "node:http";
-import { randomBytes } from "node:crypto";
 import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import { BASE_SEPOLIA, type Double } from "./double.js";
 import type { Result } from "./probe.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { type OperatorPermission, signedExactPayload, whyNotPaid } from "./signer.js";
 export const W1 = "W1 sign-in-with-x domain and uri are checked against the server's configured origin, never the "
   + "Host or X-Forwarded-Host header";
 export const W2 = "W2 a sign-in-with-x nonce is single-use: the same signed message is refused the second time";
 export const W3 = "W3 the sign-in-with-x time window is enforced: a stale or future issuedAt and a past "
   + "expirationTime are refused";
 
-export interface SiwxOptions { timeoutMs?: number }
+export interface SiwxOptions extends OperatorPermission { timeoutMs?: number }
 
 /** The host a W1 message is signed for: another site, never the server under test. */
 export const FOREIGN_HOST = "siwx-foreign.example";
@@ -80,15 +80,18 @@ export async function probeSiwx(url: string, double: Double, opts: SiwxOptions =
       + `${BASE_SEPOLIA} offer and a sign-in-with-x declaration for ${BASE_SEPOLIA} (eip191)`,
       ...(isRedirect(first.status) ? redirectDetail(first.status, first.location) : {}) });
   }
-  const wallet = accounts.privateKeyToAccount(accounts.generatePrivateKey());   // throwaway, holds nothing
+  // XC-157: the purchase below is an EIP-3009 payment signed by this wallet's own key, and the sign-in after it is a
+  // signed message: an offer that cannot be signed, or a host off loopback without the operator's permission, gets
+  // neither, and W1 to W3 are not graded.
+  const why = whyNotPaid(first.accepted, url, opts.operatorPermission);
+  if (why) return all(false, "unsupported", { network: first.accepted.network, reason: why });
+  const pk: string = accounts.generatePrivateKey();
+  const wallet = accounts.privateKeyToAccount(pk);   // throwaway, holds nothing; its key never leaves this function
   // Pay once, so this wallet has bought the route.
   double.mode = "reference";
-  const now = Math.floor(Date.now() / 1000);
   const payment = encodePaymentSignatureHeader({ x402Version: 2, resource: first.pr.resource, accepted: first.accepted,
-    payload: { signature: "0x" + randomBytes(65).toString("hex"), authorization: { from: wallet.address,
-      to: first.accepted.payTo, value: first.accepted.amount, validAfter: String(now - 60),
-      validBefore: String(now + Number(first.accepted.maxTimeoutSeconds ?? 60)),
-      nonce: "0x" + randomBytes(32).toString("hex") } } } as any);
+    payload: signedExactPayload(first.accepted, { key: Uint8Array.from(Buffer.from(pk.slice(2), "hex")),
+      from: wallet.address }) } as any);
   const paid = await request(url, { "PAYMENT-SIGNATURE": payment }, t);
   // A signed message from the server's own challenge, with fields overridden; signed as is, never checked locally.
   const message = async (over: Record<string, unknown> = {}) => {

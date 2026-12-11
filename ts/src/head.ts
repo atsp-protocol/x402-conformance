@@ -9,9 +9,10 @@ import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { type OperatorPermission, whyNotPaid } from "./signer.js";
 export const R16 = "R16 a HEAD request carrying a payment is refused and never settled";
 
-export async function probeHead(url: string, double: Double, opts: { network?: string; timeoutMs?: number } = {}): Promise<Result[]> {
+export async function probeHead(url: string, double: Double, opts: { network?: string; timeoutMs?: number } & OperatorPermission = {}): Promise<Result[]> {
   const t = opts.timeoutMs ?? 15_000;
   const r = await fetchNoFollow(url, { signal: AbortSignal.timeout(t) }).catch(() => null);
   const h = r?.headers.get("payment-required");
@@ -22,6 +23,11 @@ export async function probeHead(url: string, double: Double, opts: { network?: s
     return [{ check: R16, pass: false, status: "unsupported",
       detail: { get_status: r?.status ?? null, error: "the route did not answer GET with 402 and an exact offer the probe can pay",
         ...(isRedirect(r?.status) ? redirectDetail(r!.status, r!.headers.get("location")) : {}) } }];
+  }
+  // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is sent.
+  const notPaid = whyNotPaid(accepted, url, opts.operatorPermission);
+  if (notPaid) {
+    return [{ check: R16, pass: false, status: "unsupported", detail: { network: accepted.network, reason: notPaid } }];
   }
   double.mode = "reference";
   const before = { calls: double.calls.filter((c) => c.path === "/settle").length, ok: double.successes.length };

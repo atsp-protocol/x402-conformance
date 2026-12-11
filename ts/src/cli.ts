@@ -36,8 +36,8 @@ const USAGE = `x402conf-svm ${VERSION}: resource-server checks R0-R11, R14 and R
 usage:
   x402conf-svm probe --resource <url> [binding options] [--retry] [--port 4402] [--start "<command>"]
                      [--network auto|${NETWORKS.join("|")}] [--out file] [--share]
-                     [--crash] [--crash-kill "<command>" --crash-restart "<command>"]
-  x402conf-svm probe <binding options> [--port 4402] [--start "<command>"] [--out file] [--share]
+                     [--crash] [--crash-kill "<command>" --crash-restart "<command>"] [--operator-permission REF]
+  x402conf-svm probe <binding options> [--port 4402] [--start "<command>"] [--out file] [--share] [--operator-permission REF]
   x402conf-svm resource --url <url> [--min-interval 5] [--max-requests N] [--out file] [--share]
   x402conf-svm live --url <url> [--operator-permission REF] [--min-interval 5] [--max-requests N] [--out file]
   x402conf-svm mcp --url <mcp endpoint> --tool <name> [--arguments '<json>'] [--no-initialize]
@@ -75,6 +75,8 @@ usage:
               is skipped without it
   --operator-permission  (live) a reference to the operator's written permission for the unpaid HEAD off loopback,
               for example the matrix row's consent issue URL; recorded in the results
+              (probe) the same, for the signed test payments: a probe sends them to a host off loopback only with it,
+              and without it grades every paid check there unsupported and sends nothing paid; loopback needs no flag
               (mcp) an MCP server over Streamable HTTP, e.g. https://host/mcp: one unpaid tools/call of --tool (X1, and
               P3-P5 and P7 on the PaymentRequired in it), after initialize unless --no-initialize. This POSTs JSON-RPC:
               run it only against a server whose operator agreed. Nothing is paid or signed
@@ -154,8 +156,8 @@ function parse(argv: string[]): Record<string, string> | number {
     }
     return o;
   }
-  if (o["operator-permission"] !== undefined && o.cmd !== "live") {
-    console.error(`x402conf-svm: --operator-permission goes with live\n\n${USAGE}`); return 2;
+  if (o["operator-permission"] !== undefined && o.cmd !== "live" && o.cmd !== "probe") {
+    console.error(`x402conf-svm: --operator-permission goes with live or probe\n\n${USAGE}`); return 2;
   }
   if (o.cmd === "resource" || o.cmd === "live") {
     if (o.cmd === "live" && o.share) { console.error(`x402conf-svm: live takes no --share\n\n${USAGE}`); return 2; }
@@ -351,7 +353,10 @@ async function main(): Promise<number> {
     ?? binding?.parameterised?.replace("{id}", "1") ?? "";
   const doc: Record<string, unknown> = { tool: `x402-conformance-svm ${VERSION}`, evidence: EVIDENCE_FORMAT, provenance: provenance(VERSION),
     versions: { "x402-conformance-svm": VERSION, node: process.versions.node }, run_at: new Date().toISOString(),
-    resource: o.resource ?? null, ...(binding ? { binding } : {}) };
+    resource: o.resource ?? null, ...(binding ? { binding } : {}),
+    ...(o["operator-permission"] ? { operator_permission: o["operator-permission"] } : {}) };
+  // XC-157: the operator's written permission for signed test payments off loopback; without it nothing paid goes there.
+  const operatorPermission = o["operator-permission"];
   let results: Result[] = [];
   let server: SpawnedServer | null = null;
   const exited = () => server?.unexpectedExit ?? null;
@@ -381,22 +386,22 @@ async function main(): Promise<number> {
     if (exited()) throw new RunError(`${exited()} before it answered at ${resource}`);
     if (!up) throw new RunError(`no answer from ${resource} within 60 s`);
     const net = o.network as Network | "auto" | undefined;
-    if (o.resource) results = await probe(o.resource, double, { network: net, via: via() });
+    if (o.resource) results = await probe(o.resource, double, { network: net, via: via(), operatorPermission });
     if (binding) {
       const offered = results.find((r) => r.check.startsWith("R0"))?.detail as any;
       const bnet = (o.network && o.network !== "auto" ? o.network : offered?.network) as string | undefined;
-      results = results.concat(await probeBinding(binding, double, bnet));
+      results = results.concat(await probeBinding(binding, double, bnet, { operatorPermission }));
     }
     if (o.retry && o.resource) {
       const offered = results.find((r) => r.check.startsWith("R0"))?.detail as any;
       const rnet = (o.network && o.network !== "auto" ? o.network : offered?.network) as string | undefined;
-      results = results.concat(await probeRetry(o.resource, double, { network: rnet }));
+      results = results.concat(await probeRetry(o.resource, double, { network: rnet, operatorPermission }));
     }
     if (exited()) throw new RunError(`${exited()} during the probe; the results are not trustworthy`);
     // R14 runs last: it kills and restarts the server. Only on a server R1 showed is wired to the double.
     if (o.crash && o.resource && results.some((r) => r.check.startsWith("R1 ") && r.pass)) {
       const control: ServerControl = server ?? commandControl(o["crash-kill"], o["crash-restart"], env);
-      results = results.concat(await probeCrash(o.resource, double, control, { network: net, via: via() }));
+      results = results.concat(await probeCrash(o.resource, double, control, { network: net, via: via(), operatorPermission }));
       if (exited()) throw new RunError(`${exited()} after the R14 restart; the results are not trustworthy`);
     }
   } catch (e) {

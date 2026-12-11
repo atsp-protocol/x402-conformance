@@ -1,0 +1,113 @@
+{
+ "about": "What counts as loopback, one table for both languages (XC-157). ts = ts/src/pace.ts isLoopback (the pacer, R16a's HEAD gate and the signed-payment gate); py_pacing = x402conf.pacing.is_loopback (the pacer); py_cli = x402conf.cli._loopback (labels a report's target only). null = not asserted, with the reason in why.",
+ "cases": [
+  {
+   "url": "http://127.0.0.1:4020/paid",
+   "ts": true,
+   "py_pacing": true,
+   "py_cli": true
+  },
+  {
+   "url": "http://127.1.2.3/x",
+   "ts": true,
+   "py_pacing": true,
+   "py_cli": false,
+   "why": "py_cli labels only 127.0.0.1 and ::1 as loopback; it decides nothing"
+  },
+  {
+   "url": "http://2130706433/x",
+   "ts": true,
+   "py_pacing": false,
+   "py_cli": false,
+   "why": "WHATWG URL (TS) normalises a numeric IPv4 spelling to 127.0.0.1; Python's urlsplit does not, so Python treats it as off loopback (fails closed)"
+  },
+  {
+   "url": "http://0x7f000001/x",
+   "ts": true,
+   "py_pacing": false,
+   "py_cli": false,
+   "why": "as 2130706433"
+  },
+  {
+   "url": "http://127.1/x",
+   "ts": true,
+   "py_pacing": false,
+   "py_cli": false,
+   "why": "as 2130706433"
+  },
+  {
+   "url": "http://localhost:8080/x",
+   "ts": true,
+   "py_pacing": true,
+   "py_cli": true
+  },
+  {
+   "url": "http://LOCALHOST/x",
+   "ts": true,
+   "py_pacing": true,
+   "py_cli": true
+  },
+  {
+   "url": "http://[::1]:1/x",
+   "ts": true,
+   "py_pacing": true,
+   "py_cli": true
+  },
+  {
+   "url": "http://127.evil.example/x",
+   "ts": false,
+   "py_pacing": false,
+   "py_cli": false
+  },
+  {
+   "url": "http://127.0.0.1.nip.io/x",
+   "ts": false,
+   "py_pacing": false,
+   "py_cli": false
+  },
+  {
+   "url": "http://localhost.evil.example/x",
+   "ts": false,
+   "py_pacing": false,
+   "py_cli": false
+  },
+  {
+   "url": "http://localhost./x",
+   "ts": false,
+   "py_pacing": false,
+   "py_cli": false
+  },
+  {
+   "url": "http://127.0.0.1./x",
+   "ts": true,
+   "py_pacing": false,
+   "py_cli": false,
+   "why": "WHATWG URL (TS) parses an IPv4 address with a trailing dot as 127.0.0.1, which is where fetch connects; Python's urlsplit keeps the dot and treats it as off loopback (fails closed)"
+  },
+  {
+   "url": "http://0.0.0.0:1/x",
+   "ts": false,
+   "py_pacing": false,
+   "py_cli": false
+  },
+  {
+   "url": "http://10.0.0.1/x",
+   "ts": false,
+   "py_pacing": false,
+   "py_cli": false
+  },
+  {
+   "url": "https://example.com/x",
+   "ts": false,
+   "py_pacing": false,
+   "py_cli": false
+  },
+  {
+   "url": "http://[::ffff:127.0.0.1]/x",
+   "ts": false,
+   "py_pacing": null,
+   "py_cli": false,
+   "why": "TS fails closed on an IPv4-mapped address; Python's ipaddress calls it loopback from 3.13 and not before, so the pacer's answer depends on the Python version"
+  }
+ ]
+}

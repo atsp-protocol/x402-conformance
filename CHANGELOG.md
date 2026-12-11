@@ -9,6 +9,7 @@
 - P4 no longer fails a decimal amount on a network the pinned spec has no scheme document for (task XC-135): it reports
   a warning line naming the network, since that network may define decimal amounts; EVM and Solana entries are graded
   as before. Both CLIs; `tests/test_offline.py` (P4UndocumentedNetwork).
+- The paid server probes sign real EIP-3009 payments (task XC-157). Every exact EVM payment a probe sends was a random 65-byte signature from a fixed payer; a seller that checks the signature itself before it asks a facilitator refused every one, so its paid checks failed for the wrong reason. Now each is a `TransferWithAuthorization` signed over the offer's EIP-712 domain by a throwaway key made per run in memory (`ts/src/signer.ts`): `freshPayload` and the probe, crash and binding payloads. An exact EVM offer with no `extra.name` or `extra.version` is not paid, and its paid checks are "unsupported" ("no EIP-712 domain in the offer"). A check whose control payment was refused before any facilitator call is "unsupported" ("refused before any facilitator call"); R1 still fails a server that makes no facilitator call. Tests in `ts/test/signer.test.ts`, including EIP-712's own signed example and viem as the oracle for every signature.
 - R18 counts a transaction carried in `PAYMENT-RESPONSE` as surfacing the payment (task XC-137). R18 decoded the header
   but looked for the transaction in the raw header text, where it is base64-encoded, so a pending or refused answer
   that named the transaction only in `PAYMENT-RESPONSE` was graded as surfacing nothing. The decoded transaction now
@@ -272,12 +273,22 @@
   `text_only`, `rpc_error`, `serve_on_failure` and `result_first` builds are each caught.
 
 **Changed**
+- Probing a host off loopback now needs the operator's written permission for its paid checks (task XC-157):
+  `x402conf-svm probe --operator-permission REF` (recorded in the report as `operator_permission`), or the library
+  option `operatorPermission`. Without it a probe sends no payment and no signature there, grades each paid check
+  unsupported with a reason naming the host, and still runs its unpaid checks; loopback needs no flag. This covers every
+  exported probe that sends a payment, Permit2 (R21), upto and batch included.
+- x402-conformance-svm now depends at runtime on `@noble/curves` 1.9.7 and `@noble/hashes` 1.8.0 (exact versions; about 4 MB together), which it uses to sign the probes' payments (task XC-157). Its only other dependency is `@x402/core`.
 - The `x402conf-svm probe` exit code: a run with a failed check now exits 1 even when other checks are unsupported;
   before 1.7.0 it exited 3, which `ts/README.md` documented since 1.5.0 as "an unsupported result takes precedence over
   a failed one" (task XC-140, as amended). A CI step that treated 3 as "skip" no longer hides a failure behind it. 3 now
   means nothing failed and a check is unsupported.
 
 **Fixed**
+- A host name beginning `127.` (such as `127.example.net`) was treated as local by the TypeScript CLI's pacing and its
+  unpaid-HEAD permission check (R16a), so `live` sent that HEAD without `--operator-permission` and did not pace the
+  requests (task XC-157). Loopback is now localhost, `::1` or an IPv4 address in 127/8, decided on the parsed host.
+  `tests/loopback_cases.json` is one table both languages are tested against; Python already decided this way.
 - macOS: the `x402conf-svm` JSON on a pipe was cut short when the run exited (task XC-140). The CLI called
   `process.exit()` while stdout was still being written; on macOS a pipe is written asynchronously, so a report longer
   than one pipe buffer (8 KB) reached `| jq` or a parent process truncated. XC-140's `facilitator_calls` made the probe's
