@@ -168,6 +168,9 @@ class Base(unittest.TestCase):
         Path(self.facts).write_text(json.dumps(facts))
 
     def run_rw(self, *argv):
+        # approve checks the free period against today; run it on the fixture's day unless a test names one.
+        if argv and argv[0] == "approve" and "--today" not in argv:
+            argv = (*argv, "--today", self.today)
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             rc = rw.main(list(argv))
@@ -293,6 +296,15 @@ class OwnerGo(Base):
         before = Path(self.q).read_text()
         self.assertEqual(self.run_rw("approve", "--entry", self.q, "--by", "example-owner"), 2)
         self.assertEqual(Path(self.q).read_text(), before)
+
+    def test_approve_past_the_deadline_is_refused_even_while_waiting(self):
+        # No watch ran after the deadline, so the entry still says waiting; approve checks the date itself.
+        self.assertEqual(self.entry()["deadline"], "2026-12-01")
+        before = Path(self.q).read_text()
+        self.assertEqual(self.run_rw("approve", "--entry", self.q, "--by", "example-owner", "--today", "2026-12-02"), 2)
+        self.assertIn("free period ended 2026-12-01", self.last_err)
+        self.assertEqual(Path(self.q).read_text(), before)
+        self.assertEqual(self.run_rw("approve", "--entry", self.q, "--by", "example-owner", "--today", "2026-12-01"), 0)
 
     def test_approve_with_by_records_the_approver_and_time(self):
         self.assertEqual(self.run_rw("approve", "--entry", self.q, "--by", "example-owner"), 0)

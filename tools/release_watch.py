@@ -8,7 +8,7 @@ refuses any host but registry.npmjs.org, pypi.org and api.github.com, and anythi
 
   release_watch.py watch --watchlist FILE --queue DIR --digest FILE [--facts FILE] [--today YYYY-MM-DD]
   release_watch.py approve --entry FILE --by OWNER_LOGIN [--today YYYY-MM-DD]
-  release_watch.py done --entry FILE --report REF [--today YYYY-MM-DD]
+  release_watch.py done --entry FILE --report REF
 
 Exit 0 = done, 1 = a feed could not be read (the others are still queued), 2 = refused (bad watchlist, bad
 host, bad state change).
@@ -290,6 +290,15 @@ def approve(args: Any) -> int:
         raise Refused(f"no such entry: {args.entry}")
     if e.get("state") != WAITING:
         raise Refused("only an entry awaiting the owner's go can be approved; this one is {!r}".format(e.get("state")))
+    # The free period is the gate, not only the state: a waiting entry whose deadline has passed is not approvable,
+    # even if no watch has run since to mark it expired.
+    today = parse_day(args.today, "--today") if args.today else date.today()
+    try:
+        deadline = date.fromisoformat(str(e.get("deadline")))
+    except ValueError:
+        raise Refused("the entry has no readable deadline") from None
+    if today > deadline:
+        raise Refused(f"the free period ended {deadline.isoformat()}; a rerun now is not free")
     e["state"] = APPROVED
     e["approved_by"] = args.by
     e["approved_at"] = now_text()
@@ -325,6 +334,7 @@ def main(argv: list[str] | None = None) -> int:
     a = sub.add_parser("approve")
     a.add_argument("--entry", required=True)
     a.add_argument("--by")
+    a.add_argument("--today")
     d = sub.add_parser("done")
     d.add_argument("--entry", required=True)
     d.add_argument("--report")

@@ -56,6 +56,7 @@ python3 tools/matrix_withdraw.py --due --results DIR
    listed matrix row whose latest run did not pass, within the 14 days [MATRIX.md](MATRIX.md) promises.
 3. For each entry I agree to rerun:
    `python3 tools/release_watch.py approve --entry ~/private/rerun-queue/example-server.json --by OWNER_LOGIN`.
+   approve refuses an entry whose free period has ended, by today's date, even if no watch has marked it expired yet.
 4. The team runs the suite under the usual run rules and writes the report. Then:
    `python3 tools/release_watch.py done --entry FILE --report REF`.
 
