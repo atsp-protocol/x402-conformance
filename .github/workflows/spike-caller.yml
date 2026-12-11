@@ -1,0 +1,14 @@
+# Spike for XC-168 step (0): calls the reusable workflow by full path at commit A from this later commit B.
+name: conformance spike caller
+on:
+  push:
+    branches: [spike/workflow-sha]
+permissions:
+  contents: read
+jobs:
+  call:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@bcee8f15b34f11d86507c147464e97f7e4b1279f
