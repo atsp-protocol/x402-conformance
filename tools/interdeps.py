@@ -330,7 +330,9 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
                        "tools/matrix_rows.py", "matrix/**", ".github/workflows/matrix-row.yml",
                        "tools/matrix_freshness.py", ".github/workflows/matrix-freshness.yml",
                        "tools/run_queue.py", ".github/workflows/run-queue.yml", "tools/attestation.py",
-                       "tools/matrix_withdraw.py", "tools/release_watch.py"),
+                       "tools/matrix_withdraw.py", "tools/release_watch.py",
+                       "tools/auto_listing.py", "tools/pin_suite.py", ".github/workflows/conformance.yml",
+                       ".github/workflows/matrix-auto-merge.yml", ".github/workflows/e2e-listing.yml"),
      "the compatibility matrix: docs/compat-matrix.json and the table in docs/MATRIX.md, generated from the "
      "implementation-matrix runs and rebuilt on a schedule"),
     ("readme", "doc", ("README.md", "RELEASES.md"), "the project README and the release map"),
@@ -860,6 +862,15 @@ def align_problems(root: str) -> list[str]:
         p.append(f"docs/VV.md: a row for {a}, which is not in proofline.json")
     for a in sorted({a for a in got if got.count(a) > 1}):
         p.append(f"docs/VV.md: more than one row for {a}")
+    # every row has as many columns as the header (a cell break lost in an edit shifts the evidence column)
+    sep = re.search(r"(?m)^\|(?:\s*-+\s*\|)+\s*$", vv)
+    ncol = sep.group(0).count("|") - 1 if sep else 0
+    for line in vv.splitlines():
+        m = re.match(r"^\| XC-M?\d+ \|[^|]*\| (XC-M?\d+-AC\d+): ", line)
+        n = len(re.split(r"(?<!\\)\|", line.strip())) - 2
+        if m and n != ncol:
+            p.append(f"docs/VV.md: the row for {m.group(1)} has {n} columns, the header has {ncol} "
+                     f"(an unescaped | or a lost cell break)")
     # the architecture page names every module
     arch = read(root, "docs/ARCHITECTURE.md")
     for f in files:

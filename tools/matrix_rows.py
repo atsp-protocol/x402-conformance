@@ -187,8 +187,8 @@ def problems(row: object, root: str) -> list[str]:
             bad.append("environments: mainnet-only cannot be combined with testnet or devnet")
         if row.get("tier") == T.TIER2 and not row.get("attestation"):
             bad.append("tier 2 (Full suite (self-hosted)) needs a verified attestation in matrix/attestations/")
-        if row.get("tier") == T.TIER1 and not row.get("evidence"):
-            bad.append("tier 1 (External-verified) needs the run queue's evidence")
+        if row.get("tier") == T.TIER1 and not row.get("evidence") and not row.get("attestation"):
+            bad.append("tier 1 (External-verified) needs the run queue's evidence or the suite workflow's signed run")
     return bad
 
 
@@ -320,12 +320,28 @@ EXAMPLE = {
     "evidence": "evidence/impl-matrix/<slug>/run.json", "example": True,
 }
 EXAMPLE_LABEL = "Example (illustrative, not a real result)"
+SUITE_RUN = "x402-conformance.suite-run/1"  # tools/attestation.py verify --suite
+SELF_HOSTED = "needs the self-hosted run"  # tools/auto_listing.py R_SELF_HOSTED
 
 
 def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -> tuple[str | None, dict[str, object]]:
     """The row's tier and what its committed results say. Tier 2 comes only from a verified attestation in
     matrix/attestations/, tier 1 only from the run queue's external run in evidence/impl-matrix/."""
     att = os.path.join(root, str(r.get("attestation") or "-"))
+    if r.get("tier") == T.TIER1 and os.path.isfile(att):
+        doc = json.load(open(att, encoding="utf-8"))
+        if doc.get("schema") == SUITE_RUN:  # the suite's own workflow signed the package run (XC-168): tier 1
+            a = json.loads(doc["run_json"])
+            res = a["results"]
+            counts = T.denominator(res, T.TIER2)  # every check the run recorded, servers and facilitators alike
+            counts["needs_self_hosted"] = sum(1 for v in res.values() if v.get("reason") == SELF_HOSTED)
+            if any(not isinstance(v, dict) or v.get("status") not in ("pass", "not_applicable", "not_run")
+                   for v in res.values()):  # passing only (XC-165): a warning, or a check outside the catalogue
+                counts["failed"] = max(int(counts["failed"]), 1)
+            return T.TIER1, {"counts": counts, "last_run": str(doc.get("verified_at") or "")[:10],
+                             "suite_tag": tag_of(a["suite"].get("version")), "suite_status": doc.get("suite_status"),
+                             "na": {k: v.get("reason") for k, v in res.items() if v.get("status") == "not_applicable"},
+                             "evidence": f"{REPO}/blob/main/{r['attestation']}"}
     if r.get("tier") == T.TIER2 and os.path.isfile(att):
         doc = json.load(open(att, encoding="utf-8"))
         a = doc["attestation"]

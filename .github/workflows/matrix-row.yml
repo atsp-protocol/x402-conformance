@@ -91,7 +91,7 @@ jobs:
           # Commits carry the maintainer identity the repository's hygiene check requires.
           git config user.name "mgillr"
           git config user.email "36207807+mgillr@users.noreply.github.com"
-          git add matrix/rows matrix/attestations docs/MATRIX.md docs/site/badge docs/site/matrix
+          git add matrix/rows matrix/attestations docs/MATRIX.md docs/site/badge docs/site/matrix README.md
           if git diff --cached --quiet; then echo "no change to the row"; else
             git commit -m "Add or update the matrix row $SLUG (#$ISSUE)"
             git push origin "$BRANCH"
@@ -105,3 +105,9 @@ jobs:
           else
             gh issue comment "$ISSUE" --body "Your row is valid and the open pull request is updated for review."
           fi
+      - name: Label the pull request for the automatic path when the suite's own workflow signed the run
+        if: steps.check.outputs.rc == '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SLUG: ${{ steps.check.outputs.slug }}
+        run: python3 tools/auto_listing.py label --slug "$SLUG"

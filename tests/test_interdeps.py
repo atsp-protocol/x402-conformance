@@ -360,6 +360,20 @@ class Interdeps(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn("docs/SPEC.md: no row for F13", out)
 
+    def test_a_vv_row_that_lost_a_cell_break_or_gained_one_fails(self) -> None:
+        with open(os.path.join(self.copy, "docs", "VV.md"), encoding="utf-8") as h:
+            row = next(x for x in h.read().splitlines() if "| XC-97-AC09: " in x)
+        lost = row.replace("` | CI `vv` receipt", "` receipt", 1)
+        assert lost != row
+        edit(self.copy, "docs/VV.md", row, lost)
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("docs/VV.md: the row for XC-97-AC09 has 4 columns, the header has 5", out)
+        edit(self.copy, "docs/VV.md", lost, row.replace(" | XC-97-AC09: ", " | XC-97-AC09: a | b ", 1))
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("docs/VV.md: the row for XC-97-AC09 has 6 columns, the header has 5", out)
+
     def test_a_signed_task_called_proposed_in_unreleased_fails_and_fix_rewrites_it(self) -> None:
         edit(self.copy, "CHANGELOG.md", "## Unreleased\n", "## Unreleased\n- Something new (proposed task XC-33).\n")
         rc, out = run("--docs", root=self.copy)

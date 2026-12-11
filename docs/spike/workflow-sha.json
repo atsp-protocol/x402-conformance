@@ -1,0 +1,16 @@
+{
+ "schema": "x402-conformance.spike-workflow-sha/1",
+ "description": "XC-168 step (0): a reusable workflow called by full path at commit A from a later commit B on branch spike/workflow-sha. Inside the called job, job.workflow_sha is A and github.sha is B; the provenance certificate's buildSignerDigest is A, and gh attestation verify with --signer-workflow .github/workflows/conformance.yml passes with --signer-digest A and fails with --signer-digest B.",
+ "branch": "spike/workflow-sha",
+ "callee_commit": "e643c950443563b654fcf56172e7555b5ea86f97",
+ "caller_commit": "5012e33ff2b387714b447817a171bc3d47e86da7",
+ "github_sha": "5012e33ff2b387714b447817a171bc3d47e86da7",
+ "job_workflow_sha": "e643c950443563b654fcf56172e7555b5ea86f97",
+ "signer_digest": "e643c950443563b654fcf56172e7555b5ea86f97",
+ "caller_uses": "atsp-protocol/x402-conformance/.github/workflows/conformance.yml@e643c950443563b654fcf56172e7555b5ea86f97",
+ "run_url": "https://github.com/atsp-protocol/x402-conformance/actions/runs/48842930525",
+ "build_signer_uri": "https://github.com/atsp-protocol/x402-conformance/.github/workflows/conformance.yml@e643c950443563b654fcf56172e7555b5ea86f97",
+ "source_repository_digest": "5012e33ff2b387714b447817a171bc3d47e86da7",
+ "runner_environment": "github-hosted",
+ "verify_with_digest_b_exit": 1
+}
