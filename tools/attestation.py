@@ -3,7 +3,19 @@
 
     python3 tools/attestation.py verify --file ATTESTATION.json --slug SLUG --gh-json VERIFY.json
                                         [--now ISO] [--root DIR] [--apply]
+    python3 tools/attestation.py verify --suite (--file RUN.json | --file-env VAR) (--slug SLUG | --row-file ROW.json)
+                                        [--expect-commit SHA] [--out VERIFIED.json] [--now ISO] [--root DIR] [--apply]
+    python3 tools/attestation.py output --file RUN.json
     python3 tools/attestation.py check [--root DIR]
+
+--suite verifies a run.json signed by the suite's own reusable workflow (.github/workflows/conformance.yml, XC-168):
+it runs gh attestation verify with --repo <the row's repository>, --signer-workflow <the suite's workflow>,
+--signer-digest <the pinned commit> and --deny-self-hosted-runners, and records the signer as 'suite-workflow' only
+when that passes; anything else is recorded as 'project-workflow'. --file-env reads the run.json base64-encoded from
+an environment variable (the reusable workflow's run_json output, written by output). --expect-commit stands in for
+the pinned commit until a release is pinned; tools/auto_listing.py's label and merge paths never pass it. With --out
+the verified record is written there; with --apply it goes to matrix/attestations/<slug>.json and the row links it.
+output appends run_json=<base64 of RUN.json> to the file $GITHUB_OUTPUT names, and prints nothing of it.
 
 ATTESTATION.json is what the Action writes with `attest: true` (src/x402conf/tiers.py) in the project's own CI, on a
 release. VERIFY.json is the output of
@@ -26,6 +38,8 @@ matrix is regenerated; a pull request then goes up for review. check validates t
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import json
 import os
@@ -45,6 +59,10 @@ ISSUER = "https://token.actions.githubusercontent.com"
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 SECRET = re.compile(r"(?i)\b[0-9a-f]{64}\b|-----BEGIN|\bmnemonic\b|\bseed phrase\b|\bprivate key\b|\bsk_live_")
 SHA = re.compile(r"^[0-9a-f]{40}$")
+SUITE_RUN = "x402-conformance.suite-run/1"
+SIGNER_WORKFLOW = "atsp-protocol/x402-conformance/.github/workflows/conformance.yml"
+SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+MAX_RUN = 1 << 20
 
 
 def load(path: str) -> object:
@@ -191,6 +209,224 @@ def apply(doc: dict[str, object], root: str) -> int:
     return subprocess.run([sys.executable, os.path.join(ROOT, "tools", "matrix_rows.py"), "--write", "--root", root]).returncode
 
 
+def gh_verify(path: str, repo: str, commit: str) -> object:
+    """gh attestation verify, pinned to the suite's workflow at one commit on a GitHub-hosted runner. Its output is
+    parsed, never printed: None when it did not pass or could not run."""
+    args = ["gh", "attestation", "verify", path, "--repo", repo, "--signer-workflow", SIGNER_WORKFLOW,
+            "--signer-digest", commit, "--deny-self-hosted-runners", "--format", "json"]
+    try:
+        p = subprocess.run(args, capture_output=True, text=True, timeout=180, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if p.returncode != 0:
+        return None
+    try:
+        return json.loads(p.stdout)
+    except ValueError:
+        return None
+
+
+def signer_facts(path: str, repo: str, commit: str, root: str) -> dict[str, object]:
+    """Who signed this file, read back from the certificate gh verified: 'suite-workflow' only when gh passed with the
+    suite's signer workflow at commit, the subject is this file, the runner is GitHub-hosted and the source repository
+    is repo; 'project-workflow' otherwise."""
+    del root
+    other: dict[str, object] = {"signer": "project-workflow"}
+    if not SHA.match(commit) or not re.match(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", repo):
+        return other
+    try:
+        digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
+    except OSError:
+        return other
+    entries = gh_verify(path, repo, commit)
+    for e in entries if isinstance(entries, list) else []:
+        r = e.get("verificationResult") if isinstance(e, dict) else None
+        if not isinstance(r, dict):
+            continue
+        cert = (r.get("signature") or {}).get("certificate") or {}
+        subj = (r.get("statement") or {}).get("subject") or []
+        if not isinstance(cert, dict) or not any(isinstance(s, dict) and (s.get("digest") or {}).get("sha256") == digest
+                                                 for s in subj):
+            continue
+        run = str(cert.get("runInvocationURI") or "")
+        if (cert.get("issuer") == ISSUER
+                and str(cert.get("buildSignerURI") or "").startswith(f"https://github.com/{SIGNER_WORKFLOW}@")
+                and cert.get("buildSignerDigest") == commit
+                and cert.get("runnerEnvironment") == "github-hosted"
+                and cert.get("sourceRepositoryURI") == f"https://github.com/{repo}"):
+            ok_run = re.fullmatch(rf"https://github\.com/{re.escape(repo)}/actions/runs/[0-9]+(/attempts/[0-9]+)?", run)
+            return {"signer": "suite-workflow", "signer_digest": commit, "runner": "github-hosted",
+                    "source_repository": repo, "run": run if ok_run else None}
+        return other
+    return other
+
+
+def read_run(opt: dict[str, str]) -> tuple[bytes | None, str]:
+    """The run.json bytes, from --file or base64 from the variable --file-env names; never echoes the value."""
+    if "--file-env" in opt:
+        var = opt["--file-env"]
+        if not re.fullmatch(r"X402_[A-Z0-9_]+", var):
+            return None, "--file-env takes an X402_* variable name"
+        try:
+            data = base64.b64decode(os.environ.get(var, ""), validate=True)
+        except (binascii.Error, ValueError):
+            return None, f"{var} is not base64"
+        return (data or None), f"{var} is empty"
+    try:
+        with open(opt.get("--file", ""), "rb") as f:
+            return f.read(MAX_RUN + 1), ""
+    except OSError:
+        return None, "the run.json is missing"
+
+
+def expected_version(root: str, pin: dict[str, object], commit: str, expect: str | None) -> str | None:
+    if expect is None:
+        return str(pin.get("version")) if pin.get("version") else None
+    import pin_suite as P  # noqa: PLC0415
+    return P.version_at(root, commit)
+
+
+def verify_suite(run_path: str, slug: str, root: str, expect: str | None,
+                 row: dict[str, object] | None = None, now: str = "") -> tuple[dict[str, object] | None, list[str]]:
+    """Verify a run.json the suite's reusable workflow signed. The record keeps the signer facts, the suite status and
+    the signed bytes; eligibility is tools/auto_listing.py's to decide."""
+    if row is None:
+        rp = os.path.join(root, ROWS, f"{slug}.json")
+        if not SLUG.match(slug) or not os.path.isfile(rp):
+            return None, [f"no listed row {slug!r}"]
+        loaded = load(rp)
+        row = loaded if isinstance(loaded, dict) else None
+    if not isinstance(row, dict) or row.get("slug") != slug or not SLUG.match(slug):
+        return None, ["the row file is not the row named"]
+    pin = load(os.path.join(root, PIN))
+    assert isinstance(pin, dict)
+    if expect is not None and not SHA.match(expect):
+        return None, ["--expect-commit takes a 40-hex commit"]
+    commit = expect if expect is not None else str(pin.get("commit") or "")
+    if not SHA.match(commit):
+        return None, ["no suite release is pinned yet (matrix/queue/suite.json): nothing can be verified"]
+    try:
+        data = open(run_path, "rb").read(MAX_RUN + 1)
+    except OSError:
+        return None, ["the run.json is missing"]
+    if len(data) > MAX_RUN:
+        return None, ["the run.json is larger than 1 MiB"]
+    try:
+        text = data.decode("utf-8")
+        run = json.loads(text)
+    except ValueError:
+        return None, ["the run.json is not JSON"]
+    if not isinstance(run, dict):
+        return None, ["the run.json is not an object"]
+    if EMAIL.search(text) or SECRET.search(text.replace(commit, "")):
+        return None, ["the run.json has an email address or something that looks like a secret"]
+    facts = signer_facts(run_path, repo_of(row), commit, root)
+    s = run.get("suite") if isinstance(run.get("suite"), dict) else {}
+    version = expected_version(root, pin, commit, expect)
+    current = (s.get("repository") == pin.get("repository") and s.get("commit") == commit  # type: ignore[union-attr]
+               and version is not None and str(s.get("version")) == version)  # type: ignore[union-attr]
+    doc: dict[str, object] = {
+        "schema": SUITE_RUN, "slug": slug, "verified_at": now[:10] or None, **facts,
+        "suite_status": "current" if current else "rerun on current suite",
+        "pinned": {"commit": commit, "version": version, "expected": expect is not None},
+        "run_sha256": hashlib.sha256(data).hexdigest(), "run_json": text,
+    }
+    return doc, []
+
+
+def apply_suite(doc: dict[str, object], root: str) -> int:
+    slug = str(doc["slug"])
+    os.makedirs(os.path.join(root, OUT), exist_ok=True)
+    with open(os.path.join(root, OUT, f"{slug}.json"), "w", encoding="utf-8") as f:
+        json.dump(doc, f, indent=1, sort_keys=True)
+        f.write("\n")
+    rp = os.path.join(root, ROWS, f"{slug}.json")
+    row = load(rp)
+    assert isinstance(row, dict)
+    row["attestation"] = f"{OUT}/{slug}.json"
+    row["tier"] = T.TIER2
+    with open(rp, "w", encoding="utf-8") as f:
+        json.dump(row, f, indent=1, ensure_ascii=False)
+        f.write("\n")
+    return subprocess.run([sys.executable, os.path.join(ROOT, "tools", "matrix_rows.py"), "--write", "--root", root]).returncode
+
+
+def check_suite(name: str, doc: dict[str, object], row: dict[str, object]) -> list[str]:
+    bad: list[str] = []
+    text = str(doc.get("run_json") or "")
+    try:
+        run = json.loads(text)
+    except ValueError:
+        run = None
+    if doc.get("slug") != row.get("slug") or not isinstance(run, dict) or run.get("row") != row.get("slug"):
+        bad.append(f"{OUT}/{name}: the signed run.json is not this row's")
+    if hashlib.sha256(text.encode("utf-8")).hexdigest() != doc.get("run_sha256"):
+        bad.append(f"{OUT}/{name}: run_sha256 is not the hash of the recorded run.json")
+    if doc.get("signer") not in ("suite-workflow", "project-workflow"):
+        bad.append(f"{OUT}/{name}: no signer recorded")
+    if EMAIL.search(text) or SECRET.search(text.replace(str((doc.get("pinned") or {}).get("commit") or "-"), "")):  # type: ignore[union-attr]
+        bad.append(f"{OUT}/{name}: the run.json has an email address or something that looks like a secret")
+    if row.get("attestation") != f"{OUT}/{name}" or row.get("tier") != T.TIER2:
+        bad.append(f"{OUT}/{name}: the row does not link it as its tier-2 attestation")
+    return bad
+
+
+def output(opt: dict[str, str]) -> int:
+    target = os.environ.get("GITHUB_OUTPUT", "")
+    data, why = read_run({"--file": opt.get("--file", "")})
+    if data is None or len(data) > MAX_RUN:
+        print(f"attestation: {why or 'the run.json is larger than 1 MiB'}; no output written")
+        return 1
+    if not target:
+        print("attestation: GITHUB_OUTPUT is not set; no output written")
+        return 1
+    with open(target, "a", encoding="utf-8") as f:
+        f.write("run_json=" + base64.b64encode(data).decode("ascii") + "\n")
+    print(f"attestation: run_json output written ({len(data)} bytes)")
+    return 0
+
+
+def main_suite(argv: list[str], opt: dict[str, str], root: str) -> int:
+    expect = opt.get("--expect-commit", "") if "--expect-commit" in argv else None
+    if expect is not None and "--apply" in argv:
+        print("attestation: --expect-commit only verifies; it never applies")
+        return 2
+    data, why = read_run(opt)
+    if data is None:
+        print(f"attestation: {why}; refused, nothing written")
+        return 1
+    row = None
+    slug = opt.get("--slug", "")
+    if "--row-file" in opt:
+        try:
+            r = load(opt["--row-file"])
+        except (OSError, ValueError):
+            r = None
+        row = r if isinstance(r, dict) else {}
+        slug = str(row.get("slug") or "")
+    import tempfile  # noqa: PLC0415
+    d = tempfile.mkdtemp(prefix="x402-att-")
+    try:
+        f = os.path.join(d, "run.json")
+        with open(f, "wb") as fh:
+            fh.write(data)
+        doc, bad = verify_suite(f, slug, root, expect, row, opt.get("--now", ""))
+    finally:
+        import shutil  # noqa: PLC0415
+        shutil.rmtree(d, ignore_errors=True)
+    for b in bad:
+        print(f"attestation: {b}")
+    if doc is None:
+        print("attestation: refused, nothing written")
+        return 1
+    print(f"attestation: {doc['slug']}: signer {doc['signer']}, suite {doc['suite_status']}")
+    if "--out" in opt:
+        with open(opt["--out"], "w", encoding="utf-8") as fh:
+            json.dump(doc, fh, indent=1, sort_keys=True)
+            fh.write("\n")
+    return apply_suite(doc, root) if "--apply" in argv else 0
+
+
 def check(root: str) -> list[str]:
     bad: list[str] = []
     pin = load(os.path.join(root, PIN))
@@ -201,6 +437,10 @@ def check(root: str) -> list[str]:
             continue
         doc = load(os.path.join(d, name))
         rp = os.path.join(root, ROWS, name)
+        if isinstance(doc, dict) and doc.get("schema") == SUITE_RUN and os.path.isfile(rp):
+            row = load(rp)
+            bad += check_suite(name, doc, row if isinstance(row, dict) else {})
+            continue
         if not isinstance(doc, dict) or doc.get("schema") != VERIFIED or not os.path.isfile(rp):
             bad.append(f"{OUT}/{name}: not a verified attestation of a listed row")
             continue
@@ -215,9 +455,13 @@ def check(root: str) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    keys = ("--file", "--slug", "--gh-json", "--now", "--root")
+    keys = ("--file", "--slug", "--gh-json", "--now", "--root", "--file-env", "--row-file", "--expect-commit", "--out")
     opt = {k: argv[argv.index(k) + 1] for k in keys if k in argv and argv.index(k) + 1 < len(argv)}
     root = os.path.abspath(opt.get("--root", ROOT))
+    if argv[:1] == ["output"]:
+        return output(opt)
+    if argv[:1] == ["verify"] and "--suite" in argv:
+        return main_suite(argv, opt, root)
     if argv[:1] == ["verify"]:
         doc, bad = verify(opt, root)
         for b in bad:
