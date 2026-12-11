@@ -66,6 +66,27 @@ const FIXTURES: Record<string, Fixture> = {
   "valid header over 8 KB": [402, { "payment-required": b64(v2([svm], { extensions: { pad: { info: "x".repeat(7000) } } })) }, "{}"],
 };
 
+
+// P4 by network (XC-135, XC-143): XRPL exact entries and a network the pinned snapshot has no scheme document for.
+const xrpl = (network: string, asset: string, amount: string) => ({ scheme: "exact", network, asset,
+  payTo: "rN7n3473SaZBCG4dFL83w7a1RXtXtbk2D9", amount, maxTimeoutSeconds: 600 });
+const XRPL_IOU_HEX = "524C555344000000000000000000000000000000";  // scheme_exact_xrpl.md L130 and L173
+// [fixture name, entry, P4 passes, the network a warning names or null]; a name starting "valid" passes every check
+const P4_NETWORK_CASES: [string, Record<string, unknown>, boolean, string | null][] = [
+  ...["xrpl:0", "xrpl:1"].flatMap((n) => [
+    [`valid p4 xrpl ${n} XRP drops`, xrpl(n, "XRP", "1000000"), true, null],
+    ...["USD", XRPL_IOU_HEX].flatMap((c) => ["0.01", "10.5"].map((amt) =>
+      [`valid p4 xrpl ${n} ${c.length} ${amt}`, xrpl(n, c, amt), true, null])),
+  ] as [string, Record<string, unknown>, boolean, string | null][]),
+  ["valid p4 xrpl exponent", xrpl("xrpl:1", "USD", "1e-2"), true, "xrpl:1"],
+  ["p4 xrpl XRP 0.5", xrpl("xrpl:0", "XRP", "0.5"), false, null],
+  ...["0", "0.0", "-1", "+1", " 1", "1.", "abc"].map((amt) =>
+    [`p4 xrpl USD ${JSON.stringify(amt)}`, xrpl("xrpl:0", "USD", amt), false, null] as [string, Record<string, unknown>, boolean, string | null]),
+  ["p4 eip155 decimal", { ...evm, amount: "0.01" }, false, null],
+  ["valid p4 undocumented network decimal", xrpl("stellar:pubnet", "USDC", "0.5"), true, "stellar:pubnet"],
+];
+for (const [name, entry] of P4_NETWORK_CASES) FIXTURES[name] = [402, { "payment-required": b64(v2([entry])) }, "{}"];
+
 let base = "";
 let lastUA = "";
 const server = http.createServer((rq, rs) => {
@@ -126,6 +147,41 @@ describe("P6 and P7 in TypeScript", () => {
       [false, "warning"]);
     assert.equal(p7({ ...svm, scheme: "upto", extra: { paymentFlow: "escrow" } })!.pass, true);
     assert.equal(check402({ status: 402, headers: {}, body: JSON.stringify(v1) }).some((c) => c.check.startsWith("P7 ")), false);
+  });
+});
+
+
+describe("P4 by network (XC-135, XC-143)", () => {
+  type P4 = { check: string; pass: boolean; detail?: any };
+  const p4Of = (checks: P4[]) => checks.find((c) => c.check.startsWith("P4 "))!;
+  async function same(name: string, wantPass: boolean, warnNet: string | null) {
+    const ts = p4Of(check402({ status: 402, headers: FIXTURES[name][1], body: "{}" }) as P4[]);
+    const py = p4Of(await python(base + encodeURIComponent(name)) as P4[]);
+    assert.equal(ts.pass, wantPass, `${name}: ${JSON.stringify(ts)}`);
+    assert.equal(py.pass, wantPass, `${name} (Python): ${JSON.stringify(py)}`);
+    assert.deepEqual(ts.detail?.problems, py.detail?.problems, name);
+    assert.deepEqual(ts.detail?.warnings, py.detail?.warnings, name);
+    if (warnNet) {
+      const [w, ...rest] = ts.detail.warnings;
+      assert.equal(rest.length, 0, name);
+      assert.deepEqual([w.network, w.severity], [warnNet, "warning"], name);
+      assert.ok(w.warning.includes(warnNet), name);
+    } else {
+      assert.equal(ts.detail?.warnings, undefined, name);
+    }
+  }
+  test("P4 XRPL passes XRP drops and issued-currency decimals on xrpl:0 and xrpl:1, as Python does", async () => {
+    for (const [name, , pass, warn] of P4_NETWORK_CASES.filter(([n, , p, w]) => n.includes("xrpl") && p && !w)) {
+      await same(name, pass, warn);
+    }
+  });
+  test("P4 XRPL still fails the same entries as Python and warns on an exponent, naming the network", async () => {
+    const cases = P4_NETWORK_CASES.filter(([n, , p, w]) => (!p || w !== null) && !n.includes("undocumented"));
+    assert.equal(cases.length, 10);
+    for (const [name, , pass, warn] of cases) await same(name, pass, warn);
+  });
+  test("P4 on a network with no scheme document warns on a decimal, as Python does (XC-135)", async () => {
+    await same("valid p4 undocumented network decimal", true, "stellar:pubnet");
   });
 });
 

@@ -17,6 +17,53 @@ const NON_AUTHORIZATION_DEFAULTS: [string, string][] = [["upto", "solana:"]];
 
 const CAIP2 = /^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$/;
 const DIGITS = /^[0-9]+$/;
+// P4's amount rule by network (XC-135, XC-143), as in the Python harness. V2's general rule is atomic units, an
+// integer string greater than 0. The pinned spec snapshot has scheme documents for EVM (exact, upto) and SVM (exact),
+// which keep that rule, and for the exact scheme on XRPL (scheme_exact_xrpl.md): native XRP is an integer string of drops
+// (L179), and an issued currency (a 3-character code or 40 hex characters, L169-173) is the XRPL issued-currency value, a
+// decimal such as "10.5" (L189, L193-196). That document shows only plain decimals and does not rule on exponent
+// notation, so an issued-currency value in exponent notation is a warning. On a network the snapshot has no scheme
+// document for, an amount that the general rule refuses but that reads as a positive plain decimal may be that
+// network's own format: a warning, not a fail.
+const DOCUMENTED_NAMESPACES = ["eip155:", "solana:", "xrpl:"];
+const PLAIN_DECIMAL = /^([0-9]+)(?:\.([0-9]+))?$/;
+const EXPONENT_DECIMAL = /^([0-9]+)(?:\.([0-9]+))?[eE][+-]?[0-9]+$/;
+const XRPL_CURRENCY = /^(?:[\x21-\x7e]{3}|[0-9A-Fa-f]{40})$/;
+// $ in a JavaScript regex without the m flag matches only at the end, so "1000\n" is not an amount here either.
+
+/** s matches the pattern and its digits before any exponent are not all zero (so its value is greater than 0). */
+function positive(pattern: RegExp, s: string): boolean {
+  const m = pattern.exec(s);
+  return m !== null && /[1-9]/.test((m[1] ?? "") + (m[2] ?? ""));
+}
+
+/** [problem, warning] for an accepts[] entry's amount under P4: at most one of them is set. */
+function amountFinding(a: Record<string, any>, amountKey: string, version: number): [string | null, string | null] {
+  const amt = a[amountKey];
+  if (typeof amt === "string" && DIGITS.test(amt) && BigInt(amt) > 0n) return [null, null];
+  const general = `${amountKey} must be a string of atomic units greater than 0`;
+  const net = a.network;
+  if (version !== 2 || typeof amt !== "string" || typeof net !== "string" || !CAIP2.test(net)) return [general, null];
+  if (net.startsWith("xrpl:") && a.scheme === "exact") {
+    const asset = a.asset;
+    if (asset === "XRP") return ["amount must be a string of XRP drops (an integer) greater than 0 (XRPL exact scheme)", null];
+    if (typeof asset === "string" && XRPL_CURRENCY.test(asset)) {
+      if (positive(PLAIN_DECIMAL, amt)) return [null, null];
+      if (positive(EXPONENT_DECIMAL, amt)) {
+        return [null, `amount '${amt}' on ${net} is an issued-currency value in exponent notation; the pinned ` +
+          "XRPL exact scheme shows only plain decimal values and does not rule on it"];
+      }
+      return ["amount must be a positive plain decimal value for an XRPL issued currency (digits, at most one " +
+        "'.', digits after it)", null];
+    }
+    return [general, null];
+  }
+  if (!DOCUMENTED_NAMESPACES.some((n) => net.startsWith(n)) && positive(PLAIN_DECIMAL, amt)) {
+    return [null, `amount '${amt}' on ${net} is not in atomic units; the pinned spec has no scheme document for ` +
+      "this network, so its own amount format was not graded"];
+  }
+  return [general, null];
+}
 const SOLANA_V1 = new Set(["solana", "solana-devnet", "solana-mainnet", "solana-testnet"]);
 const EVM_V1 = new Set(["base", "base-sepolia", "avalanche", "avalanche-fuji", "polygon", "polygon-amoy", "ethereum",
   "sepolia", "iotex", "sei", "sei-testnet"]);
@@ -53,10 +100,8 @@ function acceptProblems(a: unknown, version: number): string[] {
   const p: string[] = [];
   const amountKey = version === 2 ? "amount" : "maxAmountRequired";
   for (const k of ["scheme", "network", "asset", "payTo"]) if (!str(a[k])) p.push(`${k} missing or not a non-empty string`);
-  const amt = a[amountKey];
-  if (!(typeof amt === "string" && DIGITS.test(amt) && BigInt(amt) > 0n)) {
-    p.push(`${amountKey} must be a string of atomic units greater than 0`);
-  }
+  const [problem] = amountFinding(a, amountKey, version);
+  if (problem) p.push(problem);
   const mts = a.maxTimeoutSeconds;
   if (!(typeof mts === "number" && Number.isInteger(mts) && mts > 0)) p.push("maxTimeoutSeconds must be a positive integer");
   if ("extra" in a && a.extra !== null && a.extra !== undefined && !obj(a.extra)) p.push("extra must be an object");
@@ -155,7 +200,15 @@ export function check402(resp: Answer): CheckResult[] {
   const entries = (accepts as unknown[]).map((a, i) => ({ index: i, scheme: obj(a) ? a.scheme ?? null : null,
     network: obj(a) ? a.network ?? null : null, problems: acceptProblems(a, version) }));
   const bad = entries.filter((e) => e.problems.length);
-  out.push(r(P4, bad.length === 0, { accepts: entries.length, problems: bad.slice(0, 10) }));
+  const p4: Record<string, unknown> = { accepts: entries.length, problems: bad.slice(0, 10) };
+  // A warning (XC-135, XC-143) is its own line in the detail, at warning severity, and does not fail P4.
+  const warns = (accepts as unknown[]).flatMap((a, i) => {
+    if (!obj(a)) return [];
+    const [, w] = amountFinding(a, version === 2 ? "amount" : "maxAmountRequired", version);
+    return w ? [{ index: i, network: a.network ?? null, severity: "warning", warning: w }] : [];
+  });
+  if (warns.length) p4.warnings = warns.slice(0, 10);
+  out.push(r(P4, bad.length === 0, p4));
   const xb = (accepts as unknown[]).flatMap((a, i) => {
     if (!obj(a)) return [];
     const pp = extraProblems(a);

@@ -190,6 +190,51 @@ HEADER_WARN, HEADER_ERROR = 8 * 1024, 16 * 1024
 # Scheme and network families whose default payment flow is not `authorization` (V2 6.1 and the scheme specs).
 NON_AUTHORIZATION_DEFAULTS: tuple[tuple[str, str], ...] = (("upto", "solana:"),)
 _DIGITS = re.compile(r"^[0-9]+\Z")  # \Z: "1000\n" is not an amount (in Python $ would match it)
+# P4's amount rule by network (XC-135, XC-143). V2's general rule is atomic units, an integer string greater than 0.
+# The pinned spec snapshot has scheme documents for EVM (exact, upto) and SVM (exact), which keep that rule, and for the
+# exact scheme on XRPL (scheme_exact_xrpl.md): native XRP is an integer string of drops (L179), and an issued currency
+# (a 3-character code or 40 hex characters, L169-173) is the XRPL issued-currency value, a decimal such as "10.5"
+# (L189, L193-196). That document shows only plain decimals and does not rule on exponent notation, so an issued-currency
+# value in exponent notation is a warning. On a network the snapshot has no scheme document for, an amount that the
+# general rule refuses but that reads as a positive plain decimal may be that network's own format: a warning, not a fail.
+_DOCUMENTED_NAMESPACES = ("eip155:", "solana:", "xrpl:")
+_PLAIN_DECIMAL = re.compile(r"^([0-9]+)(?:\.([0-9]+))?\Z")
+_EXPONENT_DECIMAL = re.compile(r"^([0-9]+)(?:\.([0-9]+))?[eE][+-]?[0-9]+\Z")
+_XRPL_CURRENCY = re.compile(r"^(?:[\x21-\x7e]{3}|[0-9A-Fa-f]{40})\Z")
+
+
+def _positive(pattern: re.Pattern[str], s: str) -> bool:
+    """s matches pattern and its digits before any exponent are not all zero (so its value is greater than 0)."""
+    m = pattern.match(s)
+    return m is not None and any(c in "123456789" for c in (m.group(1) or "") + (m.group(2) or ""))
+
+
+def _amount_finding(a: dict[str, Any], amount_key: str, version: int) -> tuple[str | None, str | None]:
+    """(problem, warning) for an accepts[] entry's amount under P4: at most one of them is set."""
+    amt = a.get(amount_key)
+    if isinstance(amt, str) and _DIGITS.match(amt) and int(amt) > 0:
+        return None, None
+    general = f"{amount_key} must be a string of atomic units greater than 0"
+    net = a.get("network")
+    if version != 2 or not isinstance(amt, str) or not isinstance(net, str) or not S.CAIP2.match(net):
+        return general, None
+    if net.startswith("xrpl:") and a.get("scheme") == "exact":
+        asset = a.get("asset")
+        if asset == "XRP":
+            return "amount must be a string of XRP drops (an integer) greater than 0 (XRPL exact scheme)", None
+        if isinstance(asset, str) and _XRPL_CURRENCY.match(asset):
+            if _positive(_PLAIN_DECIMAL, amt):
+                return None, None
+            if _positive(_EXPONENT_DECIMAL, amt):
+                return None, (f"amount '{amt}' on {net} is an issued-currency value in exponent notation; the pinned "
+                              "XRPL exact scheme shows only plain decimal values and does not rule on it")
+            return ("amount must be a positive plain decimal value for an XRPL issued currency (digits, at most one "
+                    "'.', digits after it)"), None
+        return general, None
+    if not net.startswith(_DOCUMENTED_NAMESPACES) and _positive(_PLAIN_DECIMAL, amt):
+        return None, (f"amount '{amt}' on {net} is not in atomic units; the pinned spec has no scheme document for "
+                      "this network, so its own amount format was not graded")
+    return general, None
 
 
 def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None) -> Json:
@@ -223,9 +268,9 @@ def _accept_problems(a: Any, version: int) -> list[str]:
     for k in ("scheme", "network", "asset", "payTo"):
         if not isinstance(a.get(k), str) or not a.get(k):
             p.append(f"{k} missing or not a non-empty string")
-    amt = a.get(amount_key)
-    if not (isinstance(amt, str) and _DIGITS.match(amt) and int(amt) > 0):
-        p.append(f"{amount_key} must be a string of atomic units greater than 0")
+    problem, _ = _amount_finding(a, amount_key, version)
+    if problem:
+        p.append(problem)
     mts = a.get("maxTimeoutSeconds")
     # JSON has one number type: 60 and 60.0 are the same value, and JSON.parse in the TypeScript port cannot tell
     # them apart. So an integral float is an integer here too; 60.5, NaN and booleans are not.
@@ -344,7 +389,14 @@ def check_402(resp: Json) -> list[CheckResult]:
                 "network": a.get("network") if isinstance(a, dict) else None,
                 "problems": _accept_problems(a, int(version))} for i, a in enumerate(accepts)]
     bad = [e for e in entries if e["problems"]]
-    out.append(result(P4, not bad, {"accepts": len(entries), "problems": bad[:10]}))
+    p4: Json = {"accepts": len(entries), "problems": bad[:10]}
+    # A warning (XC-135, XC-143) is its own line in the detail, at warning severity, and does not fail P4.
+    warns = [{"index": i, "network": a.get("network"), "severity": "warning", "warning": w}
+             for i, a in enumerate(accepts) if isinstance(a, dict)
+             for w in [_amount_finding(a, "amount" if int(version) == 2 else "maxAmountRequired", int(version))[1]] if w]
+    if warns:
+        p4["warnings"] = warns[:10]
+    out.append(result(P4, not bad, p4))
     xb = [{"index": i, "network": a.get("network"), "problems": pp} for i, a in enumerate(accepts)
           if isinstance(a, dict) and (pp := _extra_problems(a))]
     out.append(result(P5, not xb, {"problems": xb[:10]}))

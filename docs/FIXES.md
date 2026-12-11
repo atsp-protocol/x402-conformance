@@ -164,7 +164,13 @@ transport). If a proxy strips custom headers, allow it, and expose it to browser
 ## P4
 **What failed.** An `accepts` entry lacks `scheme`, `network`, `asset`, `payTo`, `amount` (V2; `maxAmountRequired` in
 V1) or `maxTimeoutSeconds`, or has the wrong type: the amount must be a string of atomic units above 0 (`"10000"`, not
-`"0.01"`), the network a CAIP-2 ID in V2, the timeout a positive integer.
+`"0.01"`), the network a CAIP-2 ID in V2, the timeout a positive integer. Exact offers on XRPL (`xrpl:`) follow the
+XRPL exact scheme instead: native XRP (`asset` `"XRP"`) is an integer string of drops (`"1000000"` is 1 XRP), and an
+issued currency (`asset` a 3-character code or 40 hex characters) is its decimal value (`"10.5"`, `"0.01"`): digits, at
+most one `.`, digits after it, no sign, above 0.
+**Warnings that do not fail P4.** An XRPL issued-currency value in exponent notation (`"1e-2"`): the scheme shows only
+plain decimals, so write `"0.01"`. A decimal amount on a network the pinned spec has no scheme document for: the suite
+cannot tell whether that network defines decimal amounts, so it names the network and does not grade the format.
 **How to fix it.** Let your x402 SDK build the requirements from a route config rather than writing them by hand.
 
 ## P5
