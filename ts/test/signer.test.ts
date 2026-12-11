@@ -523,9 +523,13 @@ test("signer: off loopback through the CLI: probe sends nothing paid without --o
   } finally { await p.close(); await s.close(); }
 });
 
-test("signer: off loopback means any host but localhost, ::1 and an IPv4 address in 127/8: a DNS name starting with 127. is off", () => {
-  for (const u of ["http://127.0.0.1:1/x", "http://127.1.2.3/x", "http://0x7f000001/x", "http://2130706433/x", "http://127.1/x",
-    "http://localhost:8080/x", "http://[::1]:1/x"]) assert.equal(L.isLoopback(u), true, u);
-  for (const u of ["http://127.evil.example/x", "http://127.0.0.1.nip.io/x", "http://0.0.0.0:1/x", "http://10.0.0.1/x",
-    "http://[::ffff:127.0.0.1]/x", "http://localhost.example/x", "https://example.com/x"]) assert.equal(L.isLoopback(u), false, u);
+test("signer: off loopback means any host but localhost, ::1 and an IPv4 address in 127/8: a DNS name starting with 127. is off", async () => {
+  const { readFileSync } = await import("node:fs");
+  const table = JSON.parse(readFileSync(fileURLToPath(new URL("../../../tests/loopback_cases.json", import.meta.url)), "utf8"));
+  assert.ok(table.cases.length >= 15);
+  for (const c of table.cases) assert.equal(L.isLoopback(c.url), c.ts, c.url);
+  // R16a's unpaid HEAD gate stands on the same function: a host name that begins 127. needs the operator's permission.
+  const { headNeedsPermission } = await import("../src/head-unpaid.js");
+  assert.equal(headNeedsPermission("http://127.evil.example/paid"), true);
+  assert.equal(headNeedsPermission("http://127.0.0.1:4020/paid"), false);
 });

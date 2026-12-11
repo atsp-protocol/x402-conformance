@@ -1170,3 +1170,21 @@ class P4XrplStillFails(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LoopbackTable(unittest.TestCase):
+    """XC-157: tests/loopback_cases.json is one table for both languages; ts/test/signer.test.ts checks the TS column."""
+
+    def test_python_columns(self):
+        from x402conf.pacing import is_loopback
+        with open(os.path.join(os.path.dirname(__file__), "loopback_cases.json"), encoding="utf-8") as f:
+            cases = json.load(f)["cases"]
+        self.assertGreaterEqual(len(cases), 15)
+        for c in cases:
+            if c["py_pacing"] is not None:
+                self.assertEqual(is_loopback(c["url"]), c["py_pacing"], c["url"])
+            self.assertEqual(cli._loopback(c["url"]), c["py_cli"], c["url"])
+        # The two languages agree on every row where neither column is excused by a "why".
+        for c in cases:
+            if "why" not in c:
+                self.assertEqual({c["ts"], c["py_pacing"], c["py_cli"]}, {c["ts"]}, c["url"])

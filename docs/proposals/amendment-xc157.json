@@ -72,9 +72,11 @@
     "ts/src/cli.ts",
     "ts/src/pace.ts",
     "ts/src/preempt.ts",
-    "ts/src/schemes.ts"
+    "ts/src/schemes.ts",
+    "tests/loopback_cases.json",
+    "tests/test_offline.py"
    ],
-   "why": "probe.ts and crash.ts build EIP-3009 payloads (AC01 is unreachable without probe.ts); ts/package.json + both lockfiles carry the two pinned dependencies (CI runs npm ci in ts/ and ts/mcp/; ts/mcp/package-lock.json lists the ts package's dependencies under '..'); ts/test/double.test.ts calls freshPayload with an offer without extra; ts/example/** so an example offer missing extra.name/version is fixed, not the test; docs/ARCHITECTURE.md names every ts/src module (interdeps MODULE_GLOBS), and signer.ts is new. README.md (L15 'It never signs, pays or touches mainnet', L489 'never signs or pays') and docs/site/index.html (L53, the same sentence) become false once the probes sign: they are corrected to 'never pays' plus the throwaway key (found in the build, 11 Dec). ts/src/siwx.ts: W1 to W3's purchase is EIP-3009 and is now signed by its wallet's own key. ts/src/cli.ts, ts/src/pace.ts, ts/src/preempt.ts, ts/src/schemes.ts: the off-loopback gate (owner's answer, 11 Dec): the CLI's --operator-permission for probe, isLoopback (which counted any DNS name starting with '127.' as loopback), and the Permit2, upto and batch probes, which send a payment too."
+   "why": "probe.ts and crash.ts build EIP-3009 payloads (AC01 is unreachable without probe.ts); ts/package.json + both lockfiles carry the two pinned dependencies (CI runs npm ci in ts/ and ts/mcp/; ts/mcp/package-lock.json lists the ts package's dependencies under '..'); ts/test/double.test.ts calls freshPayload with an offer without extra; ts/example/** so an example offer missing extra.name/version is fixed, not the test; docs/ARCHITECTURE.md names every ts/src module (interdeps MODULE_GLOBS), and signer.ts is new. README.md (L15 'It never signs, pays or touches mainnet', L489 'never signs or pays') and docs/site/index.html (L53, the same sentence) become false once the probes sign: they are corrected to 'never pays' plus the throwaway key (found in the build, 11 Dec). ts/src/siwx.ts: W1 to W3's purchase is EIP-3009 and is now signed by its wallet's own key. ts/src/cli.ts, ts/src/pace.ts, ts/src/preempt.ts, ts/src/schemes.ts: the off-loopback gate (owner's answer, 11 Dec): the CLI's --operator-permission for probe, isLoopback (which counted any DNS name starting with '127.' as loopback), and the Permit2, upto and batch probes, which send a payment too. tests/loopback_cases.json and tests/test_offline.py: one loopback table for both languages, checked by each."
   },
   {
    "task": "XC-157",
