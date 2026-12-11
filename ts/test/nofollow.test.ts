@@ -46,8 +46,8 @@ async function listen(handler: http.RequestListener, seen: Server["seen"]): Prom
 /** The server a redirect points at. It must never be reached. */
 const elsewhere = () => listen((_q, rs) => { rs.writeHead(200, { "content-type": "application/json" }); rs.end('{"content":"x"}'); }, []);
 
-const offer = (url: string, amount = "10000", extra: Record<string, unknown> = {}) => ({
-  x402Version: 2, resource: { url, mimeType: "application/json" },
+const offer = (url: string, amount = "10000", extra: Record<string, unknown> = {}, extensions?: Record<string, unknown>) => ({
+  x402Version: 2, resource: { url, mimeType: "application/json" }, ...(extensions ? { extensions } : {}),
   accepts: [{ scheme: "exact", network: DEVNET, amount, asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
     payTo: "11111111111111111111111111111112", maxTimeoutSeconds: 60, extra: { feePayer: DOUBLE_FEE_PAYER, ...extra } }],
 });
@@ -56,14 +56,15 @@ const offer = (url: string, amount = "10000", extra: Record<string, unknown> = {
  * added) and any request carrying PAYMENT-SIGNATURE or X-PAYMENT is answered 302 to `to`. "after-first": the first
  * request gets the 402 offer and every later one a 302 (a client check's own GET, then its forwarded requests). */
 async function target(mode: "all" | "paid" | "after-first", to: string,
-    opts: { price?: (path: string) => string; extra?: Record<string, unknown> } = {}): Promise<Server> {
+    opts: { price?: (path: string) => string; extra?: Record<string, unknown>; extensions?: Record<string, unknown> } = {}):
+    Promise<Server> {
   const seen: Server["seen"] = [];
   return listen((rq, rs) => {
     const paid = !!(rq.headers["payment-signature"] ?? rq.headers["x-payment"]);
     const redirect = mode === "all" || (mode === "paid" && paid) || (mode === "after-first" && seen.length > 1);
     if (redirect) { rs.writeHead(302, { location: `${to}/moved` }); return rs.end(); }
     const path = rq.url ?? "/";
-    const pr = offer(`http://127.0.0.1${path}`, opts.price?.(path) ?? "10000", opts.extra);
+    const pr = offer(`http://127.0.0.1${path}`, opts.price?.(path) ?? "10000", opts.extra, opts.extensions);
     rs.writeHead(402, { "content-type": "application/json",
       "payment-required": Buffer.from(JSON.stringify(pr)).toString("base64") });
     rs.end(JSON.stringify(pr));
@@ -86,12 +87,16 @@ function gradedAsRedirect(rs: Result[], to: string) {
 }
 
 type Family = { name: string; run(url: string, d: Awaited<ReturnType<typeof startDouble>>): Promise<Result[]>;
-  extra?: Record<string, unknown>; paidSite?: boolean };
+  extra?: Record<string, unknown>; extensions?: Record<string, unknown>; paidSite?: boolean };
+// R12 and R13 send their paid requests only on a route that declares payment-identifier (XC-136).
+const PAYMENT_ID = { "payment-identifier": { info: { required: false },
+  schema: { type: "object", properties: { required: { type: "boolean" }, id: { type: "string" } } } } };
 const FAMILIES: Family[] = [
   { name: "retry", run: (u, d) => probeRetry(u, d, { network: DEVNET, clientTimeoutMs: 200, settleDelayMs: 300 }), paidSite: true },
   { name: "head", run: (u, d) => probeHead(u, d, { network: DEVNET, timeoutMs: 5000 }), paidSite: true },
   { name: "flow", run: (u, d) => probeFlows(u, d, { network: DEVNET }), extra: { paymentFlow: "upfront" }, paidSite: true },
-  { name: "concurrency", run: (u, d) => probeParallel(u, d, { network: DEVNET, parallel: 2 }), paidSite: true },
+  { name: "concurrency", run: (u, d) => probeParallel(u, d, { network: DEVNET, parallel: 2 }), extensions: PAYMENT_ID,
+    paidSite: true },
   { name: "pending", run: (u, d) => probePending(u, d, { network: DEVNET, timeoutMs: 5000, retries: 1 }), paidSite: true },
   { name: "cache", run: (u, d) => probeCacheLeak(u, d, { network: DEVNET, timeoutMs: 5000 }), paidSite: true },
   { name: "abort", run: (u, d) => probeAbort(u, d, { network: DEVNET }), paidSite: true },
@@ -121,7 +126,7 @@ describe("nofollow", { concurrency: 4 }, () => {
         async () => {
           const away = await elsewhere();
           const t = await target("paid", away.base,
-            { extra: f.extra, price: (p) => (p.startsWith("/dear") ? "20000" : "10000") });
+            { extra: f.extra, extensions: f.extensions, price: (p) => (p.startsWith("/dear") ? "20000" : "10000") });
           const d = await startDouble(0);
           try {
             const rs = await f.run(t.url, d);
