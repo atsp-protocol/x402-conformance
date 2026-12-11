@@ -35,6 +35,8 @@ jobs:
         with: { go-version-file: examples/go/parity/go.mod, cache-dependency-path: examples/go/parity/go.sum }
       - run: pip install pyyaml==6.0.2
       - run: PYTHONPATH=src python -m unittest discover -s tests -v
+      - name: README's conformance matrix block equals the generator and lists only passing runs (XC-165)
+        run: PYTHONPATH=src python -m unittest -v tests.test_readme_matrix tests.test_passing_only
       - name: The interdependency map is current and the docs match the code
         run: python3 tools/interdeps.py --check && python3 tools/interdeps.py --drift
       - name: Check ids are stable since v1.6.0
