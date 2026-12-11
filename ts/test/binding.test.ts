@@ -65,22 +65,26 @@ async function runSiwxMainnetFirst() {
   }
 }
 
-// The SIWX server with an exact Solana devnet offer listed first on the expensive route only, sign-in-with-x declared
-// for it too, and every SIGN-IN-WITH-X it receives counted.
-async function runSiwxSolanaFirstOnExpensive() {
+// The SIWX server with an exact Solana devnet offer on the expensive route only: listed before its exact Base Sepolia
+// offer ("first"), or in its place ("only"); sign-in-with-x declared for it too; the chain of every SIGN-IN-WITH-X it
+// receives recorded.
+async function runSiwxSolanaOnExpensive(where: "first" | "only") {
   const double = await startDouble(0);
-  let signIns = 0;
+  const chains: string[] = [];
   const pre = (req: any, res: any, next: () => void) => {
-    if (typeof req.headers["sign-in-with-x"] === "string") signIns++;
+    const h = req.headers["sign-in-with-x"];
+    if (typeof h === "string") chains.push(String(parseSIWxHeader(h).chainId));
     const set = res.setHeader.bind(res);
     res.setHeader = (name: string, value: any) => {
       if (String(name).toLowerCase() !== "payment-required" || !String(req.url).includes("/expensive")) {
         return set(name, value);
       }
       const pr: any = decodePaymentRequiredHeader(String(value));
-      pr.accepts = [{ ...pr.accepts[0], network: DEVNET }, ...pr.accepts];
+      const solana = { ...pr.accepts[0], network: DEVNET };
+      pr.accepts = where === "first" ? [solana, ...pr.accepts] : [solana];
       const ext = pr.extensions["sign-in-with-x"];
-      ext.supportedChains = [{ ...ext.supportedChains[0], chainId: DEVNET }, ...ext.supportedChains];
+      const solanaChain = { ...ext.supportedChains[0], chainId: DEVNET };
+      ext.supportedChains = where === "first" ? [solanaChain, ...ext.supportedChains] : [solanaChain];
       return set(name, encodePaymentRequiredHeader(pr));
     };
     next();
@@ -90,7 +94,7 @@ async function runSiwxSolanaFirstOnExpensive() {
     const results = await probeBinding({ siwx: { cheap: `${srv.base}/siwx/cheap`, expensive: `${srv.base}/siwx/expensive` } },
       double, BASE_SEPOLIA);
     const paths = double.calls.map((c) => c.path);
-    return { r: results.find((x) => x.check.startsWith("R11f "))!, signIns, paths,
+    return { r: results.find((x) => x.check.startsWith("R11f "))!, chains, paths,
       facilitatorCalls: paths.filter((p) => p === "/verify" || p === "/settle").length };
   } finally {
     await srv.close();
@@ -99,11 +103,18 @@ async function runSiwxSolanaFirstOnExpensive() {
 }
 
 describe("R11f sign-in-with-x binding", () => {
-  test("R11f: an expensive route whose first exact offer is not EVM is refused before any payment or sign-in", async () => {
-    const { r, signIns, facilitatorCalls, paths } = await runSiwxSolanaFirstOnExpensive();
-    assert.equal(r.pass, false, JSON.stringify(r, null, 1));
-    assert.match(String((r.detail as any).error), /exact EVM offer/, JSON.stringify(r, null, 1));
-    assert.equal(signIns, 0, "a SIGN-IN-WITH-X was sent");
+  test("R11f: an exact Solana offer listed before the exact Base Sepolia one: the EVM offer is tested, Solana never signed",
+    async () => {
+      const { r, chains } = await runSiwxSolanaOnExpensive("first");
+      assert.ok(chains.length > 0, `no SIGN-IN-WITH-X reached the server: ${JSON.stringify(r)}`);
+      assert.deepEqual(chains.filter((c) => c !== BASE_SEPOLIA), [], `chains signed for: ${chains.join(", ")}`);
+      assert.equal(r.status, "pass", JSON.stringify(r, null, 1));
+    });
+  test("R11f: an expensive route with no exact EVM offer is unsupported, with nothing paid or signed", async () => {
+    const { r, chains, facilitatorCalls, paths } = await runSiwxSolanaOnExpensive("only");
+    assert.equal(r.status, "unsupported", JSON.stringify(r, null, 1));
+    assert.match(String((r.detail as any).reason), /no exact EVM offer/, JSON.stringify(r, null, 1));
+    assert.deepEqual(chains, [], "a SIGN-IN-WITH-X was sent");
     assert.equal(facilitatorCalls, 0, `the facilitator double was asked to verify or settle: ${paths.join(", ")}`);
   });
   test("R11f: with a mainnet offer listed first, the sign-in is signed for the gated test-chain offer only", async () => {
