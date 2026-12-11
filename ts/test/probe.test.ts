@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { BASE_SEPOLIA, DEVNET, startDouble } from "../src/double.js";
-import { probe } from "../src/probe.js";
+import { NEVER_REACHED, probe } from "../src/probe.js";
+import { explain, makeReport, passed } from "../src/report.js";
 import { startExample } from "../example/server.js";
 import { startStockExpress } from "../example/express-server.js";
 import { withPorts } from "./ports.js";
@@ -60,6 +61,48 @@ describe("example servers", { concurrency: true }, () => {
       const { failed } = await run("serve_on_any_settle", net);
       for (const c of ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"]) assert.ok(failed.includes(c), `${c} not caught: ${failed}`);
     });
+    // XC-140: R2 to R9 record the /verify and /settle calls each paid request made.
+    test(`R2-R9 facilitator calls recorded on ${net}`, async () => {
+      const { results, failed } = await run("", net);
+      assert.deepEqual(failed, [], JSON.stringify(results, null, 1));
+      const by = Object.fromEntries(results.map((r) => [r.check.split(" ")[0], r]));
+      const counts = (c: any) => Number.isInteger(c?.verify) && Number.isInteger(c?.settle);
+      const r2 = (by.R2.detail as any).facilitator_calls;
+      assert.ok(counts(r2?.first) && counts(r2?.second), JSON.stringify(by.R2));
+      for (const id of ["R3", "R4", "R5", "R6", "R7", "R8", "R9"]) {
+        const c = (by[id].detail as any).facilitator_calls;
+        assert.ok(counts(c), `${id}: ${JSON.stringify(by[id])}`);
+        assert.ok(c.settle >= 1, `${id} made no /settle call: ${JSON.stringify(by[id])}`);
+        assert.equal(by[id].status, "pass");
+      }
+    });
+    // XC-140: a server that refuses before /settle never meets the fault R3 to R9 name; that is not a pass.
+    for (const fault of ["refuse_before_settle", "refuse_after_first"]) {
+      test(`R3-R9 never reached: ${fault} is graded unsupported, not passed, on ${net}`, async () => {
+        const { results } = await run(fault, net);
+        const rep = makeReport("resource-server", "x", results);
+        const r39 = results.filter((r) => /^R[3-9] /.test(r.check));
+        assert.equal(r39.length, 7, JSON.stringify(results, null, 1));
+        for (const r of r39) {
+          assert.equal(r.status, "unsupported", JSON.stringify(r));
+          assert.equal(r.pass, false);
+          assert.equal((r.detail as any).reason, NEVER_REACHED);
+          assert.equal((r.detail as any).facilitator_calls.settle, 0);
+        }
+        const ids39 = r39.map((r) => r.check.split(" ")[0]);
+        for (const id of ids39) {
+          assert.ok(!rep.summary.failed_ids.includes(id), `${id} counted as failed`);
+          assert.ok(rep.summary.unsupported_ids?.includes(id), `${id} not in unsupported_ids`);
+        }
+        assert.equal(rep.summary.passed, results.filter((r) => r.status === "pass").length);
+        assert.equal(rep.summary.passed! + rep.summary.failed + rep.summary.unsupported_ids!.length, results.length);
+        assert.equal(passed(rep), false);
+        assert.match(explain(rep), / 7 unsupported/);
+        // Nothing paid was ever served, so R1 and R10 fail; R2 passes as today.
+        if (fault === "refuse_before_settle") assert.deepEqual(rep.summary.failed_ids, ["R1", "R10"]);
+        else assert.deepEqual(rep.summary.failed_ids, []);
+      });
+    }
     test(`a server that serves without payment is caught on ${net}`, async () => {
       const { failed } = await run("serve_unpaid", net);
       assert.deepEqual(failed, ["R0"]);
@@ -217,6 +260,30 @@ describe("CLI", () => {
     assert.ok(fails.length > 0 && fails.length === fixes.length, r.out);
     assert.equal((await cli(["demo", "--fault", "nope"])).code, 2);
   });
+  // XC-140: R3-R9 can now be unsupported in a run where another check failed; the failure decides the exit code.
+  for (const [fault, code] of [["refuse_before_settle", 1], ["refuse_after_first", 3]] as const) {
+    test(`CLI exit ${code} on ${fault}: a run with a fail exits 1, whatever else is unsupported`, async () => {
+      const ex = join(new URL("../example/server.js", import.meta.url).pathname);
+      const r = await withPorts(1, ([port]) => cli(["probe", "--resource", `http://127.0.0.1:${port}/paid`, "--port", "0",
+        "--start", `PORT=${port} EXAMPLE_FAULT=${fault} node ${ex}`]));
+      assert.equal(r.code, code, r.err + r.out);
+      const doc = lastDoc(r.out);
+      const st = Object.fromEntries(doc.results.map((x: any) => [x.check.split(" ")[0], x.status]));
+      for (const id of ["R3", "R4", "R5", "R6", "R7", "R8", "R9"]) assert.equal(st[id], "unsupported", JSON.stringify(st));
+      assert.equal(st.R1, fault === "refuse_before_settle" ? "fail" : "pass");
+      assert.match((await cli(["--help"])).out, /any failed check exits 1/);
+      // AC04: the published docs state the same order, and 1.7.0's notes carry it as a change.
+      const text = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\s+/g, " ");
+      assert.match(text("../../README.md"), /a failed check takes precedence: any failure exits 1, whatever else is unsupported/);
+      assert.match(text("../../../README.md"), /nothing failed, but a check is unsupported/);
+      const log = text("../../../CHANGELOG.md");
+      const unreleased = log.slice(log.indexOf("## Unreleased"), log.indexOf("## 1.6.0"));
+      const changed = unreleased.indexOf("**Changed**");
+      assert.ok(changed >= 0, "no Changed block under Unreleased");
+      assert.ok(unreleased.indexOf("a run with a failed check now exits 1 even when other checks are unsupported; "
+        + "before 1.7.0 it exited 3") > changed, "the exit-code change is not under Changed");
+    });
+  }
   test("binding options are checked before anything starts", async () => {
     assert.equal((await cli(["probe", "--cheap", "http://127.0.0.1:1/a"])).code, 2);
     assert.equal((await cli(["probe", "--param", "http://127.0.0.1:1/items/x"])).code, 2);

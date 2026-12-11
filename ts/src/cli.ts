@@ -9,7 +9,8 @@
 // X402_FACILITATOR_URL pointing at it, waits for the resource to answer, runs R0-R10, and with the binding options
 // R11 (payment-to-request binding), and with --crash R14 (a crash between /settle and the response). Every result carries its profile, spec basis and fix link (evidence v2).
 // Exit codes: 0 all pass; 1 a check failed; 2 usage error, or the run could not be completed (port taken, server
-// exited or never answered); 3 unsupported (the server offers no network the probe can grade).
+// exited or never answered); 3 nothing failed but a check is unsupported (the server offers no network the probe can
+// grade, or R3-R9 never reached their fault). A failed check exits 1 whatever else is unsupported (XC-140).
 import { readFileSync, writeFileSync } from "node:fs";
 import { NETWORKS, PortInUseError, startDouble, type Network } from "./double.js";
 import { probe, type Result } from "./probe.js";
@@ -89,7 +90,8 @@ usage:
 Every run's JSON has the same check IDs and report fields as the Python CLI, the Action, the test matchers, the MCP
 server and the Docker image. X402CONF_VIA names the entry point in the report and User-Agent (no telemetry).
 exit codes: 0 all pass, 1 a check failed, 2 usage error or the run could not complete,
-            3 unsupported (the server offers no network the probe grades)`;
+            3 nothing failed but a check could not be graded (unsupported: the server offers no network the probe
+              grades, or R3-R9 never reached the fault they test); any failed check exits 1`;
 
 const BINDING = ["cheap", "expensive", "by-method", "by-query", "param", "siwx-cheap", "siwx-expensive"];
 const FLAGS = new Set(["--resource", "--port", "--start", "--out", "--network", "--url", "--crash-kill", "--crash-restart",
@@ -406,6 +408,8 @@ async function main(): Promise<number> {
   doc.results = results.map(label);
   finish(o, "resource-server", resource, doc.results as Labelled[], doc);
   if (doc.error) { console.error(`x402conf-svm: ${doc.error}`); return 2; }
+  // A failure outranks "unsupported": a run in which any check failed exits 1, whatever else could not be graded (XC-140).
+  if (results.some((r) => !r.pass && r.status === "fail")) return 1;
   if (results.some((r) => r.status === "unsupported")) return 3;
   return results.every((r) => r.pass) ? 0 : 1;
 }

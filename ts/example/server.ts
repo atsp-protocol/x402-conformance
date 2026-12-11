@@ -6,6 +6,9 @@
 //   serve_on_any_settle  calls /settle but serves whatever it answers or throws
 //   serve_unpaid         serves the paid route with no payment at all (R0)
 //   no_payment_response  settles correctly but drops the PAYMENT-RESPONSE header (R10)
+//   refuse_before_settle calls /verify, then refuses every paid request before /settle (R1; R3-R9 never reached)
+//   refuse_after_first   serves the first paid request properly, then refuses every later one before it asks the
+//                        facilitator anything (R3-R9 never reached)
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { HTTPFacilitatorClient, x402HTTPResourceServer, x402ResourceServer } from "@x402/core/server";
@@ -34,6 +37,7 @@ export async function startExample(facilitatorUrl: string, fault = "", port = 0,
     "GET /paid": { accepts: accepts as any, description: "example paid route" },
   });
   await app.initialize();
+  let paidSeen = 0;
   const server = http.createServer(async (rq, res) => {
     const url = new URL(rq.url ?? "/", `http://${rq.headers.host ?? "127.0.0.1"}`);
     const adapter: HTTPAdapter = {
@@ -51,9 +55,13 @@ export async function startExample(facilitatorUrl: string, fault = "", port = 0,
     try {
       const paymentHeader = adapter.getHeader("payment-signature") ?? adapter.getHeader("x-payment");
       if (fault === "serve_unpaid" && !paymentHeader) return send(200, {}, { content: "paid content" });
+      if (paymentHeader && fault === "refuse_after_first" && ++paidSeen > 1) {
+        return send(429, {}, { error: "too many paid requests" });
+      }
       const r = await app.processHTTPRequest({ adapter, path: url.pathname, method: adapter.getMethod(), paymentHeader });
       if (r.type === "no-payment-required") return send(200, {}, { free: true });
       if (r.type === "payment-error") return send(r.response.status, r.response.headers, r.response.body);
+      if (fault === "refuse_before_settle") return send(402, {}, { error: "payment refused" });
       if (fault === "serve_after_verify") {
         send(200, {}, { content: "paid content" });
         app.processSettlement(r.paymentPayload, r.paymentRequirements).catch(() => {});

@@ -293,6 +293,17 @@ crashed. The error is in `resource-server.json` and the job log.
 `duplicate_settlement` answer and never serve on it.
 
 ## R3
+**R3 to R9 "unsupported": the fault was never reached (no /settle call).** Each of R3 to R9 records the `/verify` and
+`/settle` calls its paid request made (`facilitator_calls` in the detail; R2 records both presentations'). When the
+request was not served and made no `/settle` call, your server refused it before the fault the check sets up (for
+example a rate limit after the first paid request, or a refusal right after `/verify`), so the check could not grade it:
+it is `unsupported` with the reason `the fault was never reached (no /settle call)`, never a pass. This differs from
+R19's and R21's `unsupported`, where the offer does not declare what they test. Content served is still a failure,
+whatever the server asked the facilitator. The CLI exits 1 if any check failed, and 3 only when nothing failed but a
+check is unsupported.
+**How to fix it.** Let each paid request of a probe run reach `/settle`: lift a per-client limit or a payer block for the
+probe's run, and settle every payment that `/verify` accepts.
+
 **What failed.** Your route served content while `/settle` never answered (F6). The double holds the request open
 and never answers; your server passes if it serves nothing until the probe's 60 s deadline, whatever its own
 facilitator timeout. (Before 1.3.0 the double answered success after 30 s, which wrongly failed servers that waited
