@@ -17,7 +17,7 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, signedExactPayload, whyNotPaid } from "./signer.js";
+import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, signedExactPayload, TEST_CHAINS, whyNotPaid } from "./signer.js";
 export interface BindingTargets {
   /** A paid route at the lower price. */
   cheap?: string;
@@ -213,12 +213,16 @@ async function siwxCheck(t: { cheap: string; expensive: string }, _double: Doubl
     return account;
   };
   const payerOf = (account: any) => ({ key: keys.get(account) as Uint8Array, from: String(account.address) });
-  const signIn = async (url: string, signer: any) => {
+  // XC-157: the sign-in is signed for the network of the offer the gate passed (never the fresh 402's first offer, which
+  // may be another chain), and only on a test chain.
+  const signIn = async (url: string, signer: any, network: string) => {
     const c = await get(url);
     const pr = decodePaymentRequiredHeader(c.headers["payment-required"]);
     const ext: any = pr.extensions?.["sign-in-with-x"];
-    const chain = ext?.supportedChains?.find((x: any) => x.chainId === pr.accepts?.[0]?.network);
+    const chain = ext?.supportedChains?.find((x: any) => x.chainId === network);
     if (!chain) throw new Error("the route does not declare sign-in-with-x for its payment network");
+    const id = String(chain.chainId);
+    if (!id.startsWith("eip155:") || !TEST_CHAINS.has(id.slice("eip155:".length))) throw new NotSigned(id);
     const payload = await siwx.createSIWxPayload({ ...ext.info, chainId: chain.chainId, type: chain.type }, signer, url);
     return (await get(url, { "SIGN-IN-WITH-X": siwx.encodeSIWxHeader(payload) })).status;
   };
@@ -243,12 +247,12 @@ async function siwxCheck(t: { cheap: string; expensive: string }, _double: Doubl
     if (refusedBeforeFacilitator(bought.status >= 200 && bought.status < 300, bought.facilitator_calls)) {
       return { check: R11F, pass: false, status: "unsupported", detail: { bought: bought.status, reason: REFUSED } };
     }
-    const honestBack = await signIn(t.expensive, honest);
+    const honestBack = await signIn(t.expensive, honest, dear.accepted.network);
     // the attempt: pay the cheap route, naming the expensive route in PaymentPayload.resource
     const attacker = wallet();
     const cheapPaid = await paid(t.cheap, sign(cheap.required, cheap.accepted,
       { payer: payerOf(attacker), resource: { ...cheap.required.resource, url: t.expensive } }));
-    const attackerBack = await signIn(t.expensive, attacker);
+    const attackerBack = await signIn(t.expensive, attacker, dear.accepted.network);
     const controlOk = served(bought) && honestBack >= 200 && honestBack < 300 && served(cheapPaid);
     return res(R11F, controlOk && attackerBack === 402, {
       control: { paid_expensive: bought.status, siwx_on_expensive: honestBack, paid_cheap: cheapPaid.status },
@@ -256,6 +260,16 @@ async function siwxCheck(t: { cheap: string; expensive: string }, _double: Doubl
       ...(controlOk ? {} : { error: "the control failed: SIWX does not let an honest buyer back in, so R11f proves nothing" }),
     });
   } catch (e) {
+    if (e instanceof NotSigned) {
+      return { check: R11F, pass: false, status: "unsupported", detail: { network: e.chain, reason: e.message } };
+    }
     return res(R11F, false, { error: String(e).slice(0, 300) });
+  }
+}
+
+/** A sign-in the probe will not sign: its chain is not a test chain (XC-157). R11f is unsupported, naming the chain. */
+class NotSigned extends Error {
+  constructor(readonly chain: string) {
+    super(`the probes sign only on test networks; sign-in-with-x on ${chain} is not one, so nothing was signed`);
   }
 }
