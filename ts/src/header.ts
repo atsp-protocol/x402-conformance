@@ -13,7 +13,7 @@
 // server as an empty one.
 import { decodePaymentRequiredHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
-import type { Result } from "./probe.js";
+import { refuseRoute, routeInit, tagMethod, type Result, type RouteRequest } from "./probe.js";
 import { RequestBudgetExceeded } from "./pace.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
@@ -87,7 +87,9 @@ function structured(status: number, header: string | null, body: string): boolea
 
 export interface UnpaidAnswer { status: number; paymentRequired: string | null; body: string; location?: string | null }
 
-export interface MalformedHeaderOptions {
+export interface MalformedHeaderOptions extends RouteRequest {
+  /** The operator's written permission, for a method other than GET to a host off loopback (XC-145). */
+  operatorPermission?: string;
   /** The fetch to send with, e.g. a paced one from createPacedFetch for a live target. Defaults to fetchNoFollow. */
   fetch?: typeof fetch;
   /** The unpaid answer the caller already has for this URL. The probe then sends only the malformed values and the
@@ -102,8 +104,8 @@ export interface MalformedHeaderOptions {
   headers?: PaymentHeaderName[];
 }
 
-async function getUnpaid(f: typeof fetch, url: string): Promise<UnpaidAnswer | null> {
-  const r = await f(url, { signal: AbortSignal.timeout(15_000) })
+async function getUnpaid(f: typeof fetch, url: string, rr?: RouteRequest): Promise<UnpaidAnswer | null> {
+  const r = await f(url, { ...routeInit(rr), signal: AbortSignal.timeout(15_000) })
     .catch((e) => { if (e instanceof RequestBudgetExceeded) throw e; return null; });
   if (!r) return null;
   const body = await r.text().catch(() => "");
@@ -114,6 +116,12 @@ async function getUnpaid(f: typeof fetch, url: string): Promise<UnpaidAnswer | n
  * that does not use it, pass `{ calls: [] }`. */
 export async function probeMalformedHeader(url: string, double: Pick<Double, "calls">,
     opts: MalformedHeaderOptions = {}): Promise<Result[]> {
+  refuseRoute(url, opts);   // a body with GET, or another method off loopback without permission: before anything is sent
+  return tagMethod(await probeMalformedHeaderRun(url, double, opts), opts);
+}
+
+async function probeMalformedHeaderRun(url: string, double: Pick<Double, "calls">,
+    opts: MalformedHeaderOptions): Promise<Result[]> {
   const f = opts.fetch ?? fetchNoFollow;
   // A 3xx is not followed (XC-156): nothing was graded, and the redirect is not a failure in itself.
   const moved = (status: number, location: string | null | undefined, sent: number): Result =>
@@ -125,7 +133,7 @@ export async function probeMalformedHeader(url: string, double: Pick<Double, "ca
     return [res(false, { status: opts.unpaidGetStatus,
       error: "the route did not answer an unpaid request with 402, so nothing was graded" })];
   }
-  const unpaid = opts.unpaid ?? await getUnpaid(f, url);
+  const unpaid = opts.unpaid ?? await getUnpaid(f, url, opts);
   // the unpaid GETs this probe sent itself: the one before the batch unless the caller passed its answer, and the control
   let unpaidRequests = opts.unpaid ? 0 : 1;
   if (unpaid && isRedirect(unpaid.status)) return [moved(unpaid.status, unpaid.location, unpaidRequests)];
@@ -147,7 +155,7 @@ export async function probeMalformedHeader(url: string, double: Pick<Double, "ca
     for (const sentIn of headers) {
       const before = facilitator();
       try {
-        const r = await f(url, { headers: { [sentIn]: value }, signal: AbortSignal.timeout(15_000) });
+        const r = await f(url, { ...routeInit(opts, { [sentIn]: value }), signal: AbortSignal.timeout(15_000) });
         const body = await r.text();
         const calls = facilitator() - before;
         const isStructured = structured(r.status, r.headers.get("payment-required"), body);
@@ -161,7 +169,7 @@ export async function probeMalformedHeader(url: string, double: Pick<Double, "ca
       }
     }
   }
-  const after = await getUnpaid(f, url);
+  const after = await getUnpaid(f, url, opts);
   unpaidRequests += 1;
   const controlAfter = { status: after?.status ?? 0 };
   const failed = cases.filter((c) => !c.pass);

@@ -11,14 +11,18 @@
 //       PaymentRequired in x402.payment.required whose accepts equal the PAYMENT-REQUIRED offers of the HTTP route
 //       (specs/transports-v2/a2a.md). No payment is sent.
 import { decodePaymentRequiredHeader } from "@x402/core/http";
-import type { Result } from "./probe.js";
+import { type Result, whyRouteRefused } from "./probe.js";
+import type { OperatorPermission } from "./signer.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 export const D1 = "D1 /discovery/resources and /discovery/search answer in the V2 section 8 shapes, with complete "
   + "items, and honour limit and the network filter";
 export const G1 = "G1 an A2A payment-required task carries the same requirements as the HTTP 402 it mirrors";
 
-export interface DiscoveryOptions { timeoutMs?: number; query?: string }
+export interface DiscoveryOptions extends OperatorPermission {
+  timeoutMs?: number;
+  query?: string;
+}
 
 const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v);
 const REQ = ["scheme", "network", "amount", "asset", "payTo"] as const;
@@ -140,9 +144,13 @@ export interface A2aTarget {
   text?: string;
 }
 
-/** Runs G1: one unpaid message/send and one unpaid GET. No payment is sent. */
+/** Runs G1: one unpaid message/send and one unpaid GET. No payment is sent. message/send is a POST: to an agent off
+ * loopback it goes only with the operator's written permission (opts.operatorPermission, owner rule 2); without it G1
+ * is unsupported and nothing is sent, not even the GET. */
 export async function checkA2aMirrorsHttp(target: A2aTarget, opts: DiscoveryOptions = {}): Promise<Result[]> {
   const t = opts.timeoutMs ?? 15_000;
+  const refused = whyRouteRefused(target.a2aUrl, "POST", opts.operatorPermission);
+  if (refused) return [{ check: G1, pass: false, status: "unsupported", detail: { method: "POST", reason: refused } }];
   const http = await fetchNoFollow(target.httpUrl, { signal: AbortSignal.timeout(t) }).catch(() => null);
   let required: any = null;
   try { const h = http?.headers.get("payment-required"); required = h ? decodePaymentRequiredHeader(h) : null; }

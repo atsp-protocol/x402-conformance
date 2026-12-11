@@ -178,7 +178,7 @@ def run_live(base: str, *, timeout: float = 10, opener: Opener | None = None,
             "checks": check_supported(r["json"]), "kinds_total": len(r["json"].get("kinds") or []), "raw": r["raw"]}
 
 
-# ---------------- resource servers, GET only: the 402 answer ----------------
+# ---------------- resource servers, GET by default: the 402 answer ----------------
 P1 = "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)"
 P2 = "P2 the PaymentRequired object is present and decodes (V2: base64 JSON in PAYMENT-REQUIRED; V1: JSON body)"
 P3 = "P3 PaymentRequired has x402Version, resource and a non-empty accepts[] (V2 5.1.2; V1 5.1)"
@@ -237,17 +237,30 @@ def _amount_finding(a: dict[str, Any], amount_key: str, version: int) -> tuple[s
     return general, None
 
 
-def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None) -> Json:
-    """One unpaid GET. A 402 arrives as an HTTPError from urllib; its status, headers and body are the result."""
-    req = urllib.request.Request(url, method="GET", headers={"accept": "application/json",
-                                                                       "user-agent": user_agent()})
+def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None, method: str = "GET",
+              body: bytes | None = None, operator_permission: str | None = None) -> Json:
+    """One unpaid request: GET, or the method and JSON body of a route paid on POST only (XC-145). A 402 arrives as an
+    HTTPError from urllib; its status, headers and body are the result. The request body is never recorded. A method
+    other than GET goes to a host off loopback only with operator_permission (the owner rule); without it, UsageError
+    is raised before anything is sent, so a library caller meets the same gate as the CLI."""
+    method = method.upper()
+    if body is not None and method in ("GET", "HEAD"):
+        raise UsageError(f"a request body needs a method other than GET or HEAD (got {method})")
+    if method != "GET" and not pacing.is_loopback(url) and not (operator_permission or "").strip():
+        host = urllib.parse.urlsplit(url).netloc or "an unparsable URL"
+        raise UsageError(f"a {method} request goes to a host off loopback only with the operator's written permission "
+                         f"(--operator-permission); {host} is off loopback, so nothing was sent")
+    sent = {"accept": "application/json", "user-agent": user_agent()}
+    if body is not None:
+        sent["content-type"] = "application/json"
+    req = urllib.request.Request(url, data=body, method=method, headers=sent)
     t0 = time.time()
     try:
         with (opener or pacing.urlopen_no_redirect)(req, timeout=timeout) as r:
-            status, headers, body = int(r.status), dict(r.headers.items()), r.read(MAX_BYTES + 1)
+            status, headers, got = int(r.status), dict(r.headers.items()), r.read(MAX_BYTES + 1)
     except urllib.error.HTTPError as e:
-        status, headers, body = int(e.code), dict(e.headers.items()) if e.headers else {}, e.read(MAX_BYTES + 1)
-    return {"status": status, "headers": {k.lower(): v for k, v in headers.items()}, "body": body[:MAX_BYTES],
+        status, headers, got = int(e.code), dict(e.headers.items()) if e.headers else {}, e.read(MAX_BYTES + 1)
+    return {"status": status, "headers": {k.lower(): v for k, v in headers.items()}, "body": got[:MAX_BYTES],
             "ms": int((time.time() - t0) * 1000)}
 
 
@@ -432,19 +445,32 @@ def offers_of(resp: Json) -> list[Any]:
 
 def run_resource(url: str, *, timeout: float = 15, opener: Opener | None = None, well_known: bool = False,
                  manifests: dict[str, Json] | None = None, unpaid_head: bool = False, malformed_header: bool = False,
-                 operator_permission: str | None = None) -> Json:
+                 operator_permission: str | None = None, method: str = "GET", body: bytes | None = None) -> Json:
     """One unpaid GET (P1-P7, and P9 when the 402 carries the bazaar extension). With well_known, also one GET of the
     origin's /.well-known/x402 (P10), shared through `manifests` by every target on the same origin. With
     malformed_header, R24 (one unpaid GET per MALFORMED_HEADERS value); with unpaid_head, R16a (one unpaid
-    HEAD), which off loopback is sent only with operator_permission and is skipped without it (external.py)."""
+    HEAD), which off loopback is sent only with operator_permission and is skipped without it (external.py).
+    With method (and body) for a route paid on POST only (XC-145), the one request uses them and each P result's
+    detail names the method; a GET run's results are unchanged."""
+    method = method.upper()
+    mode = "resource-GET-only" if method == "GET" else "resource-unpaid"
     try:
-        r = fetch_402(url, timeout=timeout, opener=opener)
+        r = fetch_402(url, timeout=timeout, opener=opener, method=method, body=body,
+                      operator_permission=operator_permission)
+    except UsageError:
+        raise
     except RequestBudgetExceeded as e:
-        return {"target": url, "mode": "resource-GET-only", "skipped": str(e), "checks": []}
+        return {"target": url, "mode": mode, "skipped": str(e), "checks": []}
     except Exception as e:  # noqa: BLE001
-        return {"target": url, "mode": "resource-GET-only", "error": repr(e)[:200],
+        return {"target": url, "mode": mode, "error": repr(e)[:200],
                 "checks": [result(P1, False, {"error": repr(e)[:200]})]}
-    out = {"target": url, "mode": "resource-GET-only", "http": r["status"], "ms": r["ms"], "checks": check_402(r)}
+    checks = check_402(r)
+    if method != "GET":
+        checks = [{**c, "detail": {**(c["detail"] if isinstance(c.get("detail"), dict) else {}), "method": method}}
+                  for c in checks]
+    out = {"target": url, "mode": mode, "http": r["status"], "ms": r["ms"], "checks": checks}
+    if method != "GET":
+        out["method"] = method
     if well_known and r["status"] == 402:
         out["checks"] += well_known_checks(url, offers_of(r), timeout=timeout, opener=opener, manifests=manifests)
     if (unpaid_head or malformed_header) and r["status"] == 402:

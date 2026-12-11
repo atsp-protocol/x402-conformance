@@ -99,7 +99,7 @@ flowchart LR
 | `evidence/` | Dated live results with raw bodies and hashes, and the devnet run in `evidence/devnet` |
 
 ## Boundaries
-- Live and resource modes are GET-only, and this is enforced in code and tested (`test_live_mode_is_get_only`, `test_resource_mode_is_get_only`).
+- Live mode is GET-only, and resource mode and the server probes send GET by default, enforced in code and tested (`test_live_mode_is_get_only`, `test_resource_mode_is_get_only`); a method other than GET (resource's `--method POST`, a probe's `method`) goes to a host off loopback only with `--operator-permission` (`operatorPermission`, `operator_permission` in the library, which refuses before any request: `refuseRoute` in `ts/src/probe.ts`, `fetch_402` in `src/x402conf/harness.py`), and resource's unpaid request carries no payment or signature (`tests.test_offline.ResourcePost`, `ts/test/post-route.test.ts`).
 - A facilitator credential comes only from the environment, is sent only to the one host named with it, and is never printed (`test_auth_header_only_to_its_host_and_never_printed`).
 - The suite holds no keys of yours. The devnet runner uses throwaway devnet keypairs from a directory outside the repository (`X402C_KEYS`); they are never committed, and the runner refuses a keys directory inside the repository.
 - The devnet runner refuses any network but Solana devnet (checked by genesis hash) and any third-party facilitator without the operator's written permission.

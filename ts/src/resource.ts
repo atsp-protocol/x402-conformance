@@ -4,6 +4,7 @@
 import { makeReport, userAgent, type CheckResult, type Report, type Via } from "./report.js";
 
 import { fetchNoFollow } from "./nofollow.js";
+import { refuseRoute, routeInit, tagMethod, type RouteRequest } from "./probe.js";
 export const P1 = "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)";
 export const P2 = "P2 the PaymentRequired object is present and decodes (V2: base64 JSON in PAYMENT-REQUIRED; V1: JSON body)";
 export const P3 = "P3 PaymentRequired has x402Version, resource and a non-empty accepts[] (V2 5.1.2; V1 5.1)";
@@ -236,9 +237,11 @@ export function check402(resp: Answer): CheckResult[] {
 }
 
 /** One unpaid GET. Redirects are followed, as the Python CLI does. */
-export async function fetch402(url: string, opts: { timeoutMs?: number; via?: Via; fetch?: typeof fetch } = {}):
+export async function fetch402(url: string, opts: { timeoutMs?: number; via?: Via; fetch?: typeof fetch; operatorPermission?: string } & RouteRequest = {}):
     Promise<Answer> {
-  const res = await (opts.fetch ?? fetchNoFollow)(url, { method: "GET", headers: { accept: "application/json", "user-agent": userAgent(opts.via) },
+  // The method and JSON body of a route paid on POST only (XC-145); GET with no body by default.
+  refuseRoute(url, opts);   // another method off loopback needs the operator's written permission
+  const res = await (opts.fetch ?? fetchNoFollow)(url, { ...routeInit(opts, { accept: "application/json", "user-agent": userAgent(opts.via) }),
     signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000) });
   const headers: Record<string, string> = {};
   res.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
@@ -246,12 +249,14 @@ export async function fetch402(url: string, opts: { timeoutMs?: number; via?: Vi
   return { status: res.status, headers, body: buf.toString("utf8") };
 }
 
-/** P1-P7 against a URL: one unpaid GET, never a payment. */
-export async function checkPaymentRequired(url: string, opts: { timeoutMs?: number; via?: Via; fetch?: typeof fetch } = {}):
-    Promise<Report> {
+/** P1-P7 against a URL: one unpaid request (GET, or the method and body given for a route paid on POST only), never
+ * a payment. Each result names the method when it is not GET (XC-145). */
+export async function checkPaymentRequired(url: string,
+    opts: { timeoutMs?: number; via?: Via; fetch?: typeof fetch; operatorPermission?: string } & RouteRequest = {}): Promise<Report> {
   const via = opts.via ?? "library";
+  refuseRoute(url, opts);   // a body with GET, or another method off loopback without permission: before anything is sent
   try {
-    return makeReport("resource-402", url, check402(await fetch402(url, opts)), via);
+    return makeReport("resource-402", url, tagMethod(check402(await fetch402(url, opts)) as any, opts) as any, via);
   } catch (e) {
     const msg = String(e instanceof Error ? e.message : e).slice(0, 200);
     return makeReport("resource-402", url, [r(P1, false, { error: msg })], via);

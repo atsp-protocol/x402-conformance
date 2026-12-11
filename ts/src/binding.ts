@@ -14,7 +14,7 @@
 import { randomBytes } from "node:crypto";
 import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
-import type { Result } from "./probe.js";
+import { type Result, whyRouteRefused } from "./probe.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, signedExactPayload, TEST_CHAINS, whyNotPaid } from "./signer.js";
@@ -33,7 +33,13 @@ export interface BindingTargets {
   siwx?: { cheap: string; expensive: string };
 }
 
-async function get(url: string, headers: Record<string, string> = {}, timeoutMs = 15_000, method = "GET") {
+/** The one unpaid sender here. A method other than GET to a host off loopback without the operator's permission is
+ * refused before anything is sent (owner rule 2); the R11c swap asks first and grades it unsupported, so this throw is
+ * reached only by a caller that skipped that question. */
+async function get(url: string, headers: Record<string, string> = {}, timeoutMs = 15_000, method = "GET",
+    permission?: string) {
+  const refused = whyRouteRefused(url, method, permission);
+  if (refused) throw new RangeError(refused);
   const r = await fetchNoFollow(url, { method, headers, signal: AbortSignal.timeout(timeoutMs) });
   const h: Record<string, string> = {};
   r.headers.forEach((v, k) => { h[k] = v; });
@@ -50,8 +56,9 @@ function payloadFor(accepted: any, payer?: { key: Uint8Array; from: string }): R
   return { transaction: randomBytes(160).toString("base64") };
 }
 
-async function challenge(url: string, network?: string | ((network: string) => boolean), method = "GET") {
-  const r = await get(url, {}, 15_000, method);
+async function challenge(url: string, network?: string | ((network: string) => boolean), method = "GET",
+    permission?: string) {
+  const r = await get(url, {}, 15_000, method, permission);
   const h = r.headers["payment-required"];
   let pr: any = null;
   try { pr = h ? decodePaymentRequiredHeader(h) : null; } catch { pr = null; }
@@ -78,7 +85,7 @@ export async function probeBinding(t: BindingTargets, double: Double, network?: 
   const paid = async (url: string, header: string, method = "GET") => {
     double.mode = "reference";
     const before = double.calls.length;
-    const r = await get(url, { "PAYMENT-SIGNATURE": header }, 15_000, method);
+    const r = await get(url, { "PAYMENT-SIGNATURE": header }, 15_000, method, opts.operatorPermission);
     return { status: r.status, settles: double.calls.slice(before).filter((c) => c.path === "/settle").length,
       paymentResponse: !!r.headers["payment-response"], facilitator_calls: facilitatorCallsSince(double.calls, before) };
   };
@@ -143,8 +150,16 @@ export async function probeBinding(t: BindingTargets, double: Double, network?: 
 
   // R11c and R11d: the same substitution as R11a, where the two requests differ only in method or only in query.
   const swap = async (check: string, a: { url: string; method: string }, b: { url: string; method: string }) => {
-    const ca = await challenge(a.url, network, a.method);
-    const cb = await challenge(b.url, network, b.method);
+    // Owner rule 2: an unpaid request with a method other than GET goes off loopback only with the operator's
+    // permission. Asked before the first request, so a refused pair sends nothing at all.
+    const refused = whyRouteRefused(a.url, a.method, opts.operatorPermission)
+      ?? whyRouteRefused(b.url, b.method, opts.operatorPermission);
+    if (refused) {
+      out.push({ check, pass: false, status: "unsupported", detail: { methods: [a.method, b.method], reason: refused } });
+      return;
+    }
+    const ca = await challenge(a.url, network, a.method, opts.operatorPermission);
+    const cb = await challenge(b.url, network, b.method, opts.operatorPermission);
     const moved = movedPair(check, [ca, cb], { statuses: [ca.status, cb.status] });
     if (moved) { out.push(moved); return; }
     if (!ca.accepted || !cb.accepted || BigInt(ca.accepted.amount) === BigInt(cb.accepted.amount)) {
