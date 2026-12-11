@@ -1,5 +1,14 @@
 # Changelog
 ## Unreleased
+- P4 grades XRPL exact amounts by the pinned XRPL scheme (task XC-143): native XRP is an integer string of drops, and an
+  issued currency (a 3-character code or 40 hex characters) is a positive plain decimal value such as "10.5", which P4
+  failed as "not atomic units". An issued-currency value in exponent notation is a warning naming the network. The
+  scheme document, specs/schemes/exact/scheme_exact_xrpl.md at the pinned commit, is added to the spec snapshot byte
+  for byte. Both CLIs; `tests/test_offline.py` (P4XrplPasses, P4XrplStillFails) and `ts/test/resource.test.ts`
+  ("P4 XRPL ...", the cases also in the parity table with the Python CLI).
+- P4 no longer fails a decimal amount on a network the pinned spec has no scheme document for (task XC-135): it reports
+  a warning line naming the network, since that network may define decimal amounts; EVM and Solana entries are graded
+  as before. Both CLIs; `tests/test_offline.py` (P4UndocumentedNetwork).
 - R18 counts a transaction carried in `PAYMENT-RESPONSE` as surfacing the payment (task XC-137). R18 decoded the header
   but looked for the transaction in the raw header text, where it is base64-encoded, so a pending or refused answer
   that named the transaction only in `PAYMENT-RESPONSE` was graded as surfacing nothing. The decoded transaction now

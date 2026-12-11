@@ -1083,5 +1083,90 @@ class CIConcurrency(unittest.TestCase):
                 self.assertNotEqual(ci_concurrency_problems(text), [], name)
 
 
+
+def _p4(accepts: list) -> dict:
+    """P4's result for a V2 402 whose PAYMENT-REQUIRED header carries these accepts[] entries."""
+    import base64
+    pr = {"x402Version": 2, "resource": {"url": "http://127.0.0.1/paid"}, "accepts": accepts}
+    hdr = base64.b64encode(json.dumps(pr).encode()).decode()
+    checks = H.check_402({"status": 402, "headers": {"payment-required": hdr}, "body": b""})
+    return [c for c in checks if c["check"].startswith("P4 ")][0]
+
+
+def _entry(network: str, asset: str, amount: str, scheme: str = "exact") -> dict:
+    return {"scheme": scheme, "network": network, "asset": asset, "payTo": "rN7n3473SaZBCG4dFL83w7a1RXtXtbk2D9",
+            "amount": amount, "maxTimeoutSeconds": 600}
+
+
+XRPL_IOU_HEX = "524C555344000000000000000000000000000000"  # scheme_exact_xrpl.md L130 and L173
+
+
+class P4UndocumentedNetwork(unittest.TestCase):
+    """XC-135-AC01. A decimal amount on a network the pinned snapshot has no scheme document for passes P4 with a
+    warning naming that network; a decimal amount on eip155 still fails."""
+
+    def test_decimal_on_an_undocumented_network_is_a_warning(self):
+        r = _p4([_entry("stellar:pubnet", "USDC", "0.5")])
+        self.assertTrue(r["pass"], r)
+        self.assertEqual(r["detail"]["problems"], [])
+        [w] = r["detail"]["warnings"]
+        self.assertEqual((w["index"], w["network"], w["severity"]), (0, "stellar:pubnet", "warning"))
+        self.assertIn("stellar:pubnet", w["warning"])
+        self.assertIn("no scheme document", w["warning"])
+
+    def test_decimal_on_eip155_still_fails(self):
+        r = _p4([_entry("eip155:84532", "0x036CbD53842c5426634e7929541eC2318f3dCF7e", "0.01")])
+        self.assertFalse(r["pass"], r)
+        self.assertNotIn("warnings", r["detail"])
+        self.assertIn("atomic units", r["detail"]["problems"][0]["problems"][0])
+
+    def test_only_the_decimal_is_excused(self):
+        # a decimal is the network's possible format; text, a sign or zero is not an amount on any network
+        for amt in ("abc", "-1", "0", "0.0", "1."):
+            r = _p4([_entry("stellar:pubnet", "USDC", amt)])
+            self.assertFalse(r["pass"], amt)
+            self.assertNotIn("warnings", r["detail"], amt)
+
+
+class P4XrplPasses(unittest.TestCase):
+    """XC-143-AC01. The Python P4 passes exact entries on xrpl:0 and xrpl:1: XRP with integer drops, and an issued
+    currency ("USD" and a 40-hex code) with "0.01" and "10.5"."""
+
+    def test_each_passes_without_a_warning(self):
+        for net in ("xrpl:0", "xrpl:1"):
+            cases = [("XRP", "1000000")] + [(cur, amt) for cur in ("USD", XRPL_IOU_HEX) for amt in ("0.01", "10.5")]
+            for asset, amt in cases:
+                r = _p4([_entry(net, asset, amt)])
+                self.assertTrue(r["pass"], (net, asset, amt, r))
+                self.assertNotIn("warnings", r["detail"], (net, asset, amt))
+
+
+class P4XrplStillFails(unittest.TestCase):
+    """XC-143-AC02. The Python P4 still fails XRP with "0.5", an issued currency with "0", "0.0", "-1", "+1", " 1",
+    "1." or "abc", and an eip155:84532 entry with "0.01"; an issued currency with "1e-2" passes with a warning line
+    naming the network."""
+
+    def test_each_fails(self):
+        cases = [("xrpl:0", "XRP", "0.5")] + [("xrpl:0", "USD", a) for a in ("0", "0.0", "-1", "+1", " 1", "1.", "abc")]
+        cases += [("eip155:84532", "0x036CbD53842c5426634e7929541eC2318f3dCF7e", "0.01")]
+        for net, asset, amt in cases:
+            r = _p4([_entry(net, asset, amt)])
+            self.assertFalse(r["pass"], (net, asset, amt))
+            self.assertNotIn("warnings", r["detail"], (net, asset, amt))
+
+    def test_exponent_is_a_warning_naming_the_network(self):
+        r = _p4([_entry("xrpl:1", "USD", "1e-2")])
+        self.assertTrue(r["pass"], r)
+        [w] = r["detail"]["warnings"]
+        self.assertEqual((w["network"], w["severity"]), ("xrpl:1", "warning"))
+        self.assertIn("xrpl:1", w["warning"])
+        self.assertIn("exponent", w["warning"])
+
+    def test_xrpl_is_documented_so_xc135_does_not_apply(self):
+        # a decimal on xrpl with an asset that is neither XRP nor a currency code is graded by V2's general rule
+        r = _p4([_entry("xrpl:0", "not-a-currency", "0.5")])
+        self.assertFalse(r["pass"], r)
+        self.assertNotIn("warnings", r["detail"])
+
 if __name__ == "__main__":
     unittest.main()
