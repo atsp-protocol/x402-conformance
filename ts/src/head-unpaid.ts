@@ -5,7 +5,7 @@
 // the server refuses HEAD outright with 405 Method Not Allowed and no PAYMENT-RESPONSE: a 405 is decided by the router
 // before any handler runs (RFC 9110 15.5.6), so it meets the property too, and no x402 clause requires HEAD to be priced.
 import { decodePaymentRequiredHeader } from "@x402/core/http";
-import type { Result } from "./probe.js";
+import { type Result, whyRouteRefused } from "./probe.js";
 import { isLoopback, RequestBudgetExceeded } from "./pace.js";
 
 import { fetchNoFollow } from "./nofollow.js";
@@ -26,11 +26,16 @@ export interface UnpaidHeadOptions {
   fetch?: typeof fetch;
   /** The status of an unpaid GET the caller already sent to this URL; the probe then sends only the HEAD. */
   unpaidGetStatus?: number;
+  /** The operator's written permission for the HEAD to a host off loopback (owner rule 2: an unpaid request other than
+   * GET goes there only with it). Without it, off loopback, R16a is unsupported and nothing is sent. */
+  operatorPermission?: string;
 }
 
 export async function probeUnpaidHead(url: string, opts: UnpaidHeadOptions = {}): Promise<Result[]> {
   const t = opts.timeoutMs ?? 15_000;
   const f = opts.fetch ?? fetchNoFollow;
+  const notSent = whyRouteRefused(url, "HEAD", opts.operatorPermission);
+  if (notSent) return [{ check: R16A, pass: false, status: "unsupported", detail: { method: "HEAD", reason: notSent } }];
   let getStatus = opts.unpaidGetStatus;
   if (getStatus === undefined) {
     const get = await f(url, { redirect: "manual", signal: AbortSignal.timeout(t) }).catch(keepBudget);

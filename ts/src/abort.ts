@@ -9,12 +9,12 @@
 import http from "node:http";
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
-import type { Result } from "./probe.js";
+import { refuseRoute, routeInit, tagMethod, type Result, type RouteRequest } from "./probe.js";
 import { freshPayload, newPaymentId, withPaymentId } from "./retry.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, whyNotPaid } from "./signer.js";
-export interface AbortOptions extends OperatorPermission {
+export interface AbortOptions extends OperatorPermission, RouteRequest {
   /** Pay on this network when the route offers several. */
   network?: string;
   /** How long the double holds /settle after the client has gone (default 1500 ms). */
@@ -31,7 +31,7 @@ const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const settleCalls = (double: Double) => double.calls.filter((c) => c.path === "/settle").length;
 
 /** Sends the paid request and destroys the connection as soon as the double has received a new /settle call. */
-function payAndDisconnect(url: string, sig: string, double: Double, waitMs: number):
+function payAndDisconnect(url: string, sig: string, double: Double, waitMs: number, rr?: RouteRequest):
     Promise<{ disconnected: boolean; status: number | null }> {
   const before = settleCalls(double);
   return new Promise((done) => {
@@ -42,7 +42,8 @@ function payAndDisconnect(url: string, sig: string, double: Double, waitMs: numb
       clearInterval(timer);
       done(v);
     };
-    const rq = http.request(url, { method: "GET", headers: { "PAYMENT-SIGNATURE": sig } }, (rs) => {
+    const init = routeInit(rr, { "PAYMENT-SIGNATURE": sig });
+    const rq = http.request(url, { method: init.method, headers: init.headers }, (rs) => {
       rs.resume();
       // The server answered before its /settle was seen: there was nothing in flight to abort.
       finish({ disconnected: false, status: rs.statusCode ?? null });
@@ -58,13 +59,13 @@ function payAndDisconnect(url: string, sig: string, double: Double, waitMs: numb
         finish({ disconnected: false, status: null });
       }
     }, 5);
-    rq.end();
+    rq.end(init.body);
   });
 }
 
-async function resend(url: string, sig: string) {
+async function resend(url: string, sig: string, rr?: RouteRequest) {
   try {
-    const r = await fetchNoFollow(url, { headers: { "PAYMENT-SIGNATURE": sig }, signal: AbortSignal.timeout(15_000) });
+    const r = await fetchNoFollow(url, { ...routeInit(rr, { "PAYMENT-SIGNATURE": sig }), signal: AbortSignal.timeout(15_000) });
     const body = await r.text();
     let ref: string | null = null;
     const pr = r.headers.get("payment-response");
@@ -76,8 +77,13 @@ async function resend(url: string, sig: string) {
 }
 
 export async function probeAbort(url: string, double: Double, opts: AbortOptions = {}): Promise<Result[]> {
+  refuseRoute(url, opts);   // a body with GET, or another method off loopback without permission: before anything is sent
+  return tagMethod(await probeAbortRun(url, double, opts), opts);
+}
+
+async function probeAbortRun(url: string, double: Double, opts: AbortOptions): Promise<Result[]> {
   const delay = opts.settleDelayMs ?? 1500;
-  const r = await fetchNoFollow(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  const r = await fetchNoFollow(url, { ...routeInit(opts), signal: AbortSignal.timeout(15_000) }).catch(() => null);
   const h = r?.headers.get("payment-required");
   let required: any = null;
   try { required = h ? decodePaymentRequiredHeader(h) : null; } catch { required = null; }
@@ -108,7 +114,7 @@ export async function probeAbort(url: string, double: Double, opts: AbortOptions
   const callsBefore = double.calls.length;
   let aborted: { disconnected: boolean; status: number | null };
   try {
-    aborted = await payAndDisconnect(url, sig, double, opts.settleStartMs ?? 10_000);
+    aborted = await payAndDisconnect(url, sig, double, opts.settleStartMs ?? 10_000, opts);
     // Let the in-flight /settle answer and the server's after-settle work run before looking.
     if (aborted.disconnected) {
       const end = Date.now() + delay + 3000;
@@ -135,7 +141,7 @@ export async function probeAbort(url: string, double: Double, opts: AbortOptions
   if (settledOnAbort === 0) {
     return [res(true, { network: accepted.network, settled_on_abort: 0, successful_settles: 0 })];
   }
-  const retry = await resend(url, sig);
+  const retry = await resend(url, sig, opts);
   const charges = double.successes.length - before.successes;
   const result = served(retry.status) || (!!firstTx && (retry.ref === firstTx || retry.body.includes(firstTx)));
   return [res(charges === 1 && result, {

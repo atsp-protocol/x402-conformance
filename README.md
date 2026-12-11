@@ -86,7 +86,8 @@ report everywhere. Failures you choose to share build the public
 - **S4** a Solana `exact` kind has no valid fee payer (error), or its fee payer isn't listed under `signers` (warning:
   the spec doesn't say it must be, I infer it from what `signers` is for)
 
-**Any paid URL, read-only (`x402conf resource`, one unpaid `GET` each), any network, V1 or V2:**
+**Any paid URL, read-only (`x402conf resource`, one unpaid `GET` each, or one `POST` with `--method POST --body FILE`
+for a route paid on POST only), any network, V1 or V2:**
 - **P1** an unpaid request isn't answered with HTTP 402
 - **P2** there's no `PAYMENT-REQUIRED` header (V2) or V1 JSON body, or it doesn't decode
 - **P3** `x402Version`, `resource` or a non-empty `accepts` is missing
@@ -489,8 +490,13 @@ post the results, and send a tests-only pull request with the Action and badge. 
 
 ## Safety
 
-The suite holds no keys of yours and never pays. Its probes sign each test payment with a throwaway key made in memory for the run, which holds nothing and is never written, and send them to a host off loopback only with the operator's written permission (`--operator-permission`); without it the paid checks there are unsupported and nothing paid is sent. `live` and `resource` are GET-only, and that's tested. The
-probe's facilitator double listens on loopback only and never touches a chain. A facilitator credential, if you give
+The suite holds no keys of yours and never pays. Its probes sign each test payment with a throwaway key made in
+memory for the run, which holds nothing and is never written, and send them to a host off loopback only with the
+operator's written permission (`--operator-permission`); without it the paid checks there are unsupported and nothing
+paid is sent. `live` is GET-only, and `resource` and the server probes send GET by default; an unpaid POST (`resource --method POST`,
+a probe's `method`) goes to a host off loopback only with `--operator-permission` (`operatorPermission` or `operator_permission` in
+the library, which refuses it before any request), and `resource` never sends a payment or a signature. Both are tested. The probe's facilitator
+double listens on loopback only and never touches a chain. A facilitator credential, if you give
 one, comes from the environment, goes only to the host you name and is never printed. The devnet runner refuses
 mainnet and any third-party facilitator without written permission.
 

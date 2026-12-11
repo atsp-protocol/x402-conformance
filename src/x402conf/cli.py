@@ -1,7 +1,9 @@
 """Command line.
 
     x402conf live <facilitator-base-url> ... [--evidence DIR] [--fail-on-error]   S0-S4, GET /supported only
-    x402conf resource <paid-url> ... [--fail-on-error] [--share] [--well-known]   P1-P7 and P9, one unpaid GET per URL;
+    x402conf resource <paid-url> ... [--fail-on-error] [--share] [--well-known]   P1-P7 and P9, one unpaid GET per URL
+             [--method POST --body FILE]                                         (or one POST with the body, XC-145; off
+                                                                                  loopback with --operator-permission);
              [--malformed-header] [--unpaid-head --operator-permission REF]      P10 with --well-known; R24 (one unpaid
                                                                                   GET per malformed value); R16a (one unpaid
                                                                                   HEAD)
@@ -363,7 +365,8 @@ def parser() -> argparse.ArgumentParser:
     rs = sub.add_parser("resource", help="P1-P7 and P9 over one unpaid GET of a paid URL: the 402 answer and its "
                                          "PaymentRequired; P10 with --well-known",
                         description="P1-P7 (and P9 when the 402 carries the bazaar extension): one unpaid GET per URL, "
-                                    "any network, V1 or V2. Never pays or POSTs.")
+                                    "any network, V1 or V2; or one request with --method and --body for a route paid "
+                                    "on POST only. Never pays.")
     rs.add_argument("targets", nargs="+", metavar="PAID_URL")
     rs.add_argument("--fail-on-error", action="store_true", help=fe)
     rs.add_argument("--well-known", action="store_true",
@@ -374,6 +377,12 @@ def parser() -> argparse.ArgumentParser:
     rs.add_argument("--unpaid-head", action="store_true",
                     help="also R16a: one unpaid HEAD after a 402. HEAD is not a GET: off loopback it is sent only with "
                          "--operator-permission, and skipped without it")
+    rs.add_argument("--method", default="GET", metavar="METHOD",
+                    help="the paid route's method, for a route paid on POST only (default GET); recorded in each P "
+                         "result and the pacing log. Off loopback a method other than GET needs --operator-permission")
+    rs.add_argument("--body", metavar="FILE", default=None,
+                    help="a JSON file sent as the request body (needs --method POST or another method that takes a "
+                         "body); never written to the output")
     rs.add_argument("--operator-permission", metavar="REF", default=None,
                     help="reference to the operator's written permission for requests other than GET off loopback "
                          "(for example the row's consent issue URL); recorded in the results")
@@ -761,15 +770,42 @@ def main(argv: list[str] | None = None) -> int:
             print(f"x402conf {a.mode}: {e}", file=sys.stderr)
             return 2
     if a.mode == "resource":
+        method = a.method.upper()
+        body: bytes | None = None
+        if not re.fullmatch(r"[A-Z]+", method):
+            print(f"x402conf resource: --method takes an HTTP method, e.g. POST (got {a.method!r})", file=sys.stderr)
+            return 2
+        if a.body is not None and method in ("GET", "HEAD"):
+            print("x402conf resource: --body needs --method POST (or another method that takes a body)", file=sys.stderr)
+            return 2
+        if method != "GET" and a.malformed_header:
+            print("x402conf resource: --malformed-header sends GET requests; it does not go with --method", file=sys.stderr)
+            return 2
+        # The owner rule: live requests to third parties are GET only. A request with another method goes to a host off
+        # loopback only with the operator's written permission, as R16a's HEAD does (XC-145).
+        off = [t for t in a.targets if method != "GET" and not PG.is_loopback(t)]
+        if off and not (a.operator_permission or "").strip():
+            print(f"x402conf resource: --method {method} off loopback needs --operator-permission REF (the operator's "
+                  f"written permission for requests other than GET): {', '.join(off)}", file=sys.stderr)
+            return 2
+        if a.body is not None:
+            try:
+                with open(a.body, "rb") as fb:
+                    body = fb.read()
+            except OSError as e:
+                print(f"x402conf resource: --body {a.body} could not be read: {e.strerror}", file=sys.stderr)
+                return 2
         manifests: dict[str, Any] = {}
         rruns = [H.run_resource(t, opener=pacer.wrap(), well_known=a.well_known, manifests=manifests,
                                 unpaid_head=a.unpaid_head, malformed_header=a.malformed_header,
-                                operator_permission=a.operator_permission)
+                                operator_permission=a.operator_permission, method=method, body=body)
                  for t in a.targets]
-        mode = "resource-unpaid" if a.unpaid_head or a.malformed_header else "resource-GET-only"
+        mode = ("resource-unpaid" if a.unpaid_head or a.malformed_header or method != "GET"
+                else "resource-GET-only")
         reports = [make_report("resource-402", r["target"], r["checks"]) for r in rruns]
+        extra = {"method": method, "operator_permission": a.operator_permission} if method != "GET" else {}
         print(json.dumps({"tool": f"x402-conformance {__version__}", **_evidence(), "run_at": stamp,
-                          "mode": mode, "via": H.via(), "links": LINKS, "results": rruns,
+                          "mode": mode, "via": H.via(), "links": LINKS, "results": rruns, **extra,
                           "pacing": pacer.summary()},
                          indent=1, sort_keys=True))
         if a.share:

@@ -27,6 +27,9 @@ export interface RunOptions {
   deadlineMs?: number;
   /** Which runner this is, for the report and the User-Agent. Default "testing". */
   via?: Via;
+  /** The paid route's method (default GET) and its JSON body, for a route paid on POST only (XC-145). */
+  method?: string;
+  body?: string;
 }
 
 /** R0-R10 against a server you start in-process. Never throws for a failing server: the report says what failed. */
@@ -36,7 +39,8 @@ export async function runConformance(opts: RunOptions): Promise<Report> {
   let srv: StartedServer | undefined;
   try {
     srv = await opts.start(double.url);
-    const results = await probe(srv.url, double, { network: opts.network, deadlineMs: opts.deadlineMs ?? 20_000, via });
+    const results = await probe(srv.url, double, { network: opts.network, deadlineMs: opts.deadlineMs ?? 20_000, via,
+      method: opts.method, body: opts.body });
     return makeReport("resource-server", srv.url, results, via);
   } catch (e) {
     return makeReport("resource-server", srv?.url ?? "(server did not start)", [], via,
