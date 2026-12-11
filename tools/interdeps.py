@@ -862,6 +862,15 @@ def align_problems(root: str) -> list[str]:
         p.append(f"docs/VV.md: a row for {a}, which is not in proofline.json")
     for a in sorted({a for a in got if got.count(a) > 1}):
         p.append(f"docs/VV.md: more than one row for {a}")
+    # every row has as many columns as the header (a cell break lost in an edit shifts the evidence column)
+    sep = re.search(r"(?m)^\|(?:\s*-+\s*\|)+\s*$", vv)
+    ncol = sep.group(0).count("|") - 1 if sep else 0
+    for line in vv.splitlines():
+        m = re.match(r"^\| XC-M?\d+ \|[^|]*\| (XC-M?\d+-AC\d+): ", line)
+        n = len(re.split(r"(?<!\\)\|", line.strip())) - 2
+        if m and n != ncol:
+            p.append(f"docs/VV.md: the row for {m.group(1)} has {n} columns, the header has {ncol} "
+                     f"(an unescaped | or a lost cell break)")
     # the architecture page names every module
     arch = read(root, "docs/ARCHITECTURE.md")
     for f in files:
