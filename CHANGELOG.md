@@ -1,5 +1,16 @@
 # Changelog
 ## Unreleased
+- Every unpaid request other than GET goes to a host off loopback only with the operator's written permission, in the
+  checks that send one of their own as well as in the route probes (a follow-up to XC-145). R11c's POST
+  (`probeBinding` with `byMethod`), G1's `message/send` (`checkA2aMirrorsHttp`), every request of an MCP session
+  (`checkMcpPaymentRequired`, `checkMcpSeller`, `unpaidToolCall`, `probeMcpTransport`, `McpSession`) and the library's
+  R16a HEAD (`probeUnpaidHead`) were sent without it. Off loopback without `operatorPermission` each is now graded
+  unsupported before its first request, with a reason naming the host. `x402conf-svm mcp` off loopback needs
+  `--operator-permission REF`, which the output records; without it the command exits 2 and sends nothing. A live mcp
+  run against a third party now needs the flag. `ts/test/post-route.test.ts` (the "POST route: unpaid send gate: ..." tests:
+  one reads ts/src with the TypeScript parser and lists every function that holds a way to send, a fetch passed in
+  included, and fails on one it does not list; one runs every public function of both entry points off loopback and sees
+  each request by its method on the wire; one per gate, and the mcp CLI test).
 - R11f signs its sign-in-with-x message for the network of the offer the payment gate passed, and only on an EVM test
   chain (a follow-up to XC-157). It signed for the first chain the fresh 402 declared, which could be Base mainnet
   (eip155:8453) when that was listed first. Each SIWX route's first exact offer on an EVM test chain is now the one
@@ -7,6 +18,19 @@
   offer makes R11f unsupported, with nothing paid or signed; a route that does not answer 402 is still a failure.
   `ts/test/binding.test.ts` (the five "R11f: ..." tests on a mainnet offer listed first, an exact Solana or Base mainnet
   offer listed first, an expensive route that answers 200, and no exact EVM offer).
+- The server probes and both resource modes can send a POST with a JSON body, for a route paid on POST only (task
+  XC-145). A JSON-RPC endpoint, say, answers a GET as an unpriced or unknown route, so no check reached its payment path
+  and P1 failed on a correct seller. `x402conf resource` and `x402conf-svm resource` take `--method POST --body FILE`
+  and send their one unpaid request that way; every library probe (`probe`, `runConformance`, R12/R13, R17, R18, R20,
+  R23, R24, `checkPaymentRequired`) takes `method` and `body`, and every request it sends to the paid route carries
+  them, its payment header beside them; the R17 cache forwards the body. Each result's detail names the method when it
+  is not GET, and the pacing record names it; the body is never written to the output. GET stays the default and a GET
+  run's results are unchanged; HEAD probes keep HEAD. A body with GET or HEAD is refused before anything is sent. Off
+  loopback, a method other than GET needs `--operator-permission REF` in both CLIs, which the output records, and the
+  library refuses it before any request unless `operatorPermission` (`operator_permission` in Python's `fetch_402` and
+  `run_resource`) is given.
+  `ts/example/post-server.ts` is a POST-only paid route; `ts/test/post-route.test.ts` and
+  `tests.test_offline.ResourcePost` check what each probe sends.
 - P4 grades XRPL exact amounts by the pinned XRPL scheme (task XC-143): native XRP is an integer string of drops, and an
   issued currency (a 3-character code or 40 hex characters) is a positive plain decimal value such as "10.5", which P4
   failed as "not atomic units". An issued-currency value in exponent notation is a warning naming the network. The

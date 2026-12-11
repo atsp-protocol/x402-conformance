@@ -1167,6 +1167,162 @@ class P4XrplStillFails(unittest.TestCase):
         r = _p4([_entry("xrpl:0", "not-a-currency", "0.5")])
         self.assertFalse(r["pass"], r)
         self.assertNotIn("warnings", r["detail"])
+POST_BODY = b'{"jsonrpc": "2.0", "id": 1, "method": "tts.synthesize", "params": {"text": "hello"}}'
+
+
+def _post_only_route(test):
+    """A route paid on POST only (XC-145): a POST with a JSON object body answers 402 with an exact offer, a POST
+    without one 400, a GET 200 with an info body. Every request is recorded as (method, whether it had a JSON body)."""
+    import base64
+    import http.server
+    import threading
+    seen = []
+    pr = {"x402Version": 2, "resource": {"url": "http://127.0.0.1/rpc"}, "accepts": [
+        {"scheme": "exact", "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+         "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "amount": "1000",
+         "maxTimeoutSeconds": 60, "extra": {"name": "USDC", "version": "2"}}]}
+
+    class Fake(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _answer(self, status, body, headers=()):
+            self.send_response(status)
+            self.send_header("content-type", "application/json")
+            for k, v in headers:
+                self.send_header(k, v)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            seen.append(("GET", False))
+            self._answer(200, b'{"jsonrpc": "2.0", "info": "POST a JSON-RPC request to this endpoint"}')
+
+        def do_POST(self):
+            raw = self.rfile.read(int(self.headers.get("content-length") or 0))
+            try:
+                ok = isinstance(json.loads(raw), dict)
+            except ValueError:
+                ok = False
+            seen.append(("POST", ok))
+            if not ok:
+                return self._answer(400, b'{"error": "a JSON object body is required"}')
+            self._answer(402, b"{}", [("payment-required", base64.b64encode(json.dumps(pr).encode()).decode())])
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    test.addCleanup(srv.server_close)
+    test.addCleanup(srv.shutdown)
+    return f"http://127.0.0.1:{srv.server_address[1]}/rpc", seen
+
+
+class ResourcePost(unittest.TestCase):
+    """XC-145-AC03. x402conf resource --method POST --body FILE sends one POST with the body, passes P1-P7, each P
+    result and the pacing record name POST, and the body is not written to the output. GET stays the default."""
+
+    def _body_file(self):
+        fd, path = tempfile.mkstemp(suffix=".json")
+        with os.fdopen(fd, "wb") as f:
+            f.write(POST_BODY)
+        self.addCleanup(os.remove, path)
+        return path
+
+    def _run(self, argv):
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
+            code = cli.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_one_post_with_the_body_passes_p1_to_p7(self):
+        url, seen = _post_only_route(self)
+        code, out, _ = self._run(["resource", url, "--method", "POST", "--body", self._body_file(), "--fail-on-error"])
+        self.assertEqual(code, 0, out)
+        self.assertEqual(seen, [("POST", True)])
+        doc = json.loads(out)
+        self.assertEqual(doc["mode"], "resource-unpaid")
+        checks = doc["results"][0]["checks"]
+        self.assertEqual(sorted(c["check"].split()[0] for c in checks), ["P1", "P2", "P3", "P4", "P5", "P6", "P7"])
+        self.assertEqual([c["check"].split()[0] for c in checks if not c["pass"]], [])
+        for c in checks:
+            self.assertEqual(c["detail"]["method"], "POST", c["check"])
+        self.assertEqual([(r["method"], r["url"]) for r in doc["pacing"]["requests"]], [("POST", url)])
+        self.assertNotIn("tts.synthesize", out)
+
+    def test_get_stays_the_default(self):
+        url, seen = _post_only_route(self)
+        code, out, _ = self._run(["resource", url])
+        self.assertEqual(code, 0)
+        self.assertEqual(seen, [("GET", False)])
+        doc = json.loads(out)
+        self.assertEqual(doc["mode"], "resource-GET-only")
+        p1 = doc["results"][0]["checks"][0]
+        self.assertEqual((p1["check"].split()[0], p1["pass"], p1["detail"]["http"]), ("P1", False, 200))
+        self.assertNotIn("method", p1["detail"])
+        self.assertEqual([r["method"] for r in doc["pacing"]["requests"]], ["GET"])
+
+    def test_a_body_without_a_method_that_takes_one_is_a_usage_error(self):
+        url, seen = _post_only_route(self)
+        body = self._body_file()
+        for argv in (["resource", url, "--body", body], ["resource", url, "--method", "HEAD", "--body", body],
+                     ["resource", url, "--method", "POST", "--malformed-header"],
+                     ["resource", url, "--method", "PO ST"]):
+            code, _, err = self._run(argv)
+            self.assertEqual(code, 2, argv)
+            self.assertIn("x402conf resource:", err, argv)
+        self.assertEqual(seen, [])
+        with self.assertRaises(H.UsageError):
+            H.fetch_402(url, method="GET", body=POST_BODY)
+        self.assertEqual(seen, [])
+
+    def test_a_post_off_loopback_needs_operator_permission(self):
+        # 192.0.2.1 is TEST-NET-1 (RFC 5737). A fake opener stands in for the network for the whole test, so even a
+        # build without the check sends nothing; it records what would have gone out.
+        import urllib.error
+        from unittest import mock
+
+        from x402conf import pacing as PG
+        sent = []
+
+        def fake(req, *a, **kw):
+            sent.append((req.get_method(), req.full_url, req.data))
+            raise urllib.error.URLError("not sent in a test")
+        body = self._body_file()
+        far = "http://192.0.2.1/rpc"
+        with mock.patch.object(PG, "urlopen_no_redirect", fake):
+            code, out, err = self._run(["resource", far, "--method", "POST", "--body", body])
+            self.assertEqual((code, out, sent), (2, "", []))
+            self.assertIn("needs --operator-permission", err)
+            # a DNS name that only starts with "127." is not loopback (it resolves wherever its owner points it)
+            code, out, err = self._run(["resource", "http://127.evil.example/rpc", "--method", "POST", "--body", body])
+            self.assertEqual((code, out, sent), (2, "", []))
+            self.assertIn("needs --operator-permission", err)
+            code, out, _ = self._run(["resource", far, "--method", "POST", "--body", body,
+                                      "--operator-permission", "https://example.org/consent/1"])
+        self.assertEqual(code, 0)
+        self.assertEqual(sent, [("POST", far, POST_BODY)])
+        doc = json.loads(out)
+        self.assertEqual((doc["method"], doc["operator_permission"]), ("POST", "https://example.org/consent/1"))
+        self.assertEqual([r["method"] for r in doc["pacing"]["requests"]], ["POST"])
+
+    def test_the_library_sends_a_post_off_loopback_only_with_operator_permission(self):
+        # The same gate in the library: fetch_402 and run_resource refuse before the opener is called, so a recording
+        # opener sees nothing; with the permission it sees the one POST.
+        import urllib.error
+        sent = []
+
+        def fake(req, *a, **kw):
+            sent.append((req.get_method(), req.full_url, req.data))
+            raise urllib.error.URLError("not sent in a test")
+        far = "http://192.0.2.1/rpc"
+        for url, perm in ((far, None), (far, "  "), ("http://127.evil.example/rpc", None)):
+            with self.assertRaisesRegex(H.UsageError, "POST request goes to a host off loopback only with"):
+                H.fetch_402(url, method="POST", body=POST_BODY, opener=fake, operator_permission=perm)
+            with self.assertRaisesRegex(H.UsageError, "POST request goes to a host off loopback only with"):
+                H.run_resource(url, method="POST", body=POST_BODY, opener=fake, operator_permission=perm)
+        self.assertEqual(sent, [])
+        H.run_resource(far, method="POST", body=POST_BODY, opener=fake,
+                       operator_permission="https://example.org/consent/1")
+        self.assertEqual(sent, [("POST", far, POST_BODY)])
 
 if __name__ == "__main__":
     unittest.main()

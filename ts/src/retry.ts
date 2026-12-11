@@ -22,7 +22,7 @@ import { randomBytes } from "node:crypto";
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, decodePaymentSignatureHeader,
   encodePaymentSignatureHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
-import type { Result } from "./probe.js";
+import { refuseRoute, routeInit, tagMethod, type Result, type RouteRequest } from "./probe.js";
 import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, signedExactPayload, whyNotPaid } from "./signer.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
@@ -30,7 +30,7 @@ export const PAYMENT_IDENTIFIER = "payment-identifier";
 /** XC-136: the reason R12, R13, R20a and R20c give when the route's 402 does not declare payment-identifier. */
 export const NOT_DECLARED = "the route's 402 does not declare the payment-identifier extension, so this check was not graded";
 
-export interface RetryOptions extends OperatorPermission {
+export interface RetryOptions extends OperatorPermission, RouteRequest {
   /** Pay on this network when the route offers several. */
   network?: string;
   /** How long the client waits for the first attempt (default 400 ms). */
@@ -64,9 +64,9 @@ export function withPaymentId(required: any, id: string): Record<string, unknown
   return { ...required.extensions, [PAYMENT_IDENTIFIER]: { ...declared, info: { ...(declared.info ?? {}), id } } };
 }
 
-async function send(url: string, headers: Record<string, string>, timeoutMs: number) {
+async function send(url: string, headers: Record<string, string>, timeoutMs: number, rr?: RouteRequest) {
   try {
-    const r = await fetchNoFollow(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+    const r = await fetchNoFollow(url, { ...routeInit(rr, headers), signal: AbortSignal.timeout(timeoutMs) });
     const body = await r.text();
     let ref: string | null = null;
     const pr = r.headers.get("payment-response");
@@ -90,10 +90,15 @@ async function settled(double: Double, n: number, ms: number) {
 }
 
 export async function probeRetry(url: string, double: Double, opts: RetryOptions = {}): Promise<Result[]> {
+  refuseRoute(url, opts);   // a body with GET, or another method off loopback without permission: before anything is sent
+  return tagMethod(await probeRetryRun(url, double, opts), opts);
+}
+
+async function probeRetryRun(url: string, double: Double, opts: RetryOptions): Promise<Result[]> {
   const out: Result[] = [];
   const wait = opts.clientTimeoutMs ?? 400;
   const delay = Math.max(opts.settleDelayMs ?? 1500, wait + 500);
-  const r = await fetchNoFollow(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  const r = await fetchNoFollow(url, { ...routeInit(opts), signal: AbortSignal.timeout(15_000) }).catch(() => null);
   const h = r?.headers.get("payment-required");
   let required: any = null;
   try { required = h ? decodePaymentRequiredHeader(h) : null; } catch { required = null; }
@@ -133,7 +138,7 @@ export async function probeRetry(url: string, double: Double, opts: RetryOptions
     double.settleDelayMs = delay;
     const before = { successes: double.successes.length, answers: double.settleAnswers };
     const callsBefore = double.calls.length;
-    const first = await send(url, { "PAYMENT-SIGNATURE": sig, "Idempotency-Key": id }, wait);
+    const first = await send(url, { "PAYMENT-SIGNATURE": sig, "Idempotency-Key": id }, wait, opts);
     // The first settle may never have been asked for (the server refused before /settle); wait only for one that was.
     const asked = double.calls.filter((c) => c.path === "/settle").length > before.answers;
     if (asked) await settled(double, before.answers + 1, delay + 3000);
@@ -160,7 +165,7 @@ export async function probeRetry(url: string, double: Double, opts: RetryOptions
       out.push({ check: R20A, pass: false, status: "unsupported", detail: why });
       r20c = { check: R20C, pass: false, status: "unsupported", detail: why };
     } else {
-    const retry = await send(url, { "PAYMENT-SIGNATURE": header(id), "Idempotency-Key": id }, 15_000);
+    const retry = await send(url, { "PAYMENT-SIGNATURE": header(id), "Idempotency-Key": id }, 15_000, opts);
     const charges = double.successes.length - before.successes;
     const earlier = served(retry.status) || (!!firstTx && (retry.ref === firstTx || retry.body.includes(firstTx)));
     out.push(res(R20A, first.timedOut && charges === 1 && earlier,
@@ -191,7 +196,7 @@ export async function probeRetry(url: string, double: Double, opts: RetryOptions
         detail: { first: { timed_out: first.timedOut, status: first.status }, reason: REFUSED } });
     } else {
     const settlesBefore = double.calls.filter((c) => c.path === "/settle").length;
-    const retry = await send(url, { "PAYMENT-SIGNATURE": sig, "Idempotency-Key": id }, 15_000);
+    const retry = await send(url, { "PAYMENT-SIGNATURE": sig, "Idempotency-Key": id }, 15_000, opts);
     const charges = double.successes.length - before.successes;
     const resettled = double.calls.filter((c) => c.path === "/settle").length - settlesBefore;
     const original = served(retry.status) || (!!firstTx && (retry.ref === firstTx || retry.body.includes(firstTx)));
