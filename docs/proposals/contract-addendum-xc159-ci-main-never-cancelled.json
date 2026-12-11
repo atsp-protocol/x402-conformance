@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. A new task, XC-159: a run on main is never cancelled by the next merge. Measured on main, 11 Dec 2026: the check runs of ab6c5f3, cd6e8ca and f5517c8 were CANCELLED, not failed, because ci.yml's concurrency block cancels main's run in flight on every merge. Nothing here is binding and vv does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed, unsigned",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[] (new XC-159)",
  "applies_after": [

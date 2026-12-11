@@ -144,7 +144,7 @@ graph LR
   XC_156["XC-156<br/>No live probe follows a redirect: the server pro..."]
   XC_157["XC-157<br/>The paid probes sign a real EIP-3009 authorizati..."]
   XC_158["XC-158<br/>The facilitator double answers an eip155 settlem..."]
-  XC_159("XC-159<br/>A run on main is never cancelled by the next mer...")
+  XC_159["XC-159<br/>A run on main is never cancelled by the next mer..."]
   XC_M1["XC-M1<br/>M1 Devnet runner: F1-F6 over real x402 V2 /verif..."]
   XC_M2["XC-M2<br/>M2 Facilitator matrix: >= 3 devnet facilitator r..."]
   XC_M3["XC-M3<br/>M3 Lean models: timeouts, settlement_pending rec..."]
@@ -464,7 +464,7 @@ graph LR
   classDef done fill:#e6f4ea,stroke:#2e7d32
   classDef proposed stroke-dasharray: 4 3
   class XC_00,XC_01,XC_02,XC_03,XC_04,XC_05,XC_06,XC_07,XC_08,XC_09,XC_10,XC_11,XC_12,XC_13,XC_14,XC_15,XC_16,XC_17,XC_18,XC_19,XC_20,XC_21,XC_22,XC_23,XC_24,XC_25,XC_26,XC_27,XC_28,XC_29,XC_30,XC_31,XC_39,XC_40,XC_41,XC_42,XC_43,XC_44,XC_45,XC_46,XC_48,XC_49,XC_50,XC_123,XC_124,XC_125,XC_M1,XC_M3,XC_M4 done
-  class XC_127,XC_159 proposed
+  class XC_127 proposed
 ```
 
 Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
@@ -609,7 +609,7 @@ Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
 | XC-156 No live probe follows a redirect: the server probes, the client checks' upstream requests and the devnet runner treat a 3xx as the answer | implement | signed | XC-142, XC-151 | XC-157 | R1, R12, R13, R16, R17, R18, R20, R23, R24, C2, C3, C5, P9, P10, W1 | 7 (command 7) | `ts/src/retry.ts`; `ts/src/discovery.ts`; `ts/src/cache.ts`; `ts/src/pending.ts`; `ts/src/head.ts`; `ts/src/flow.ts`; `ts/src/concurrency.ts`; `ts/src/abort.ts`; `ts/src/siwx.ts`; `ts/src/probe.ts`; `ts/src/binding.ts`; `ts/src/client-status.ts`; `ts/src/client-offers.ts`; `ts/src/client-version.ts`; `ts/src/client-content.ts`; `ts/src/resource.ts`; `ts/src/mcp-transport.ts`; `ts/src/header.ts`; `ts/src/head-unpaid.ts`; `ts/src/pace.ts`; `ts/src/nofollow.ts`; `ts/test/nofollow.test.ts`; `src/x402conf/devnet/runner.py`; `tests/test_offline.py`; `tools/no_follow_guard.py`; `docs/ARCHITECTURE.md`; `tools/interdeps.py`; `README.md`; `ts/README.md`; `docs/SPEC.md`; `docs/USING.md`; `CHANGELOG.md` |
 | XC-157 The paid probes sign a real EIP-3009 authorization with a per-run throwaway key, and a payment the server refuses before any facilitator call is not graded | implement | signed | XC-140, XC-151, XC-156 | - | R1, R12, R13, R16, R17, R18, R20, R23 | 5 (command 5) | `ts/src/retry.ts`; `ts/src/binding.ts`; `ts/src/cache.ts`; `ts/src/abort.ts`; `ts/src/concurrency.ts`; `ts/src/delivery.ts`; `ts/src/flow.ts`; `ts/src/head.ts`; `ts/src/mcp-transport.ts`; `ts/src/pending.ts`; `ts/src/status.ts`; `ts/src/report.ts`; `ts/src/signer.ts`; `ts/test/signer.test.ts`; `ts/test/retry.test.ts`; `docs/SPEC.md`; `docs/FIXES.md`; `CHANGELOG.md` |
 | XC-158 The facilitator double answers an eip155 settlement with a 32-byte transaction hash | implement | signed | XC-151 | - | R1, R2, R18, R20, R23 | 4 (command 4) | `ts/src/double.ts`; `ts/test/double.test.ts`; `ts/test/pending.test.ts`; `ts/test/retry.test.ts`; `ts/test/abort.test.ts`; `docs/SPEC.md`; `CHANGELOG.md` |
-| XC-159 A run on main is never cancelled by the next merge | implement | proposed | XC-125 | - | R-CI | 1 (command 1) | `.github/workflows/ci.yml`; `tests/test_offline.py`; `CHANGELOG.md` |
+| XC-159 A run on main is never cancelled by the next merge | implement | signed | XC-125 | - | R-CI | 1 (command 1) | `.github/workflows/ci.yml`; `tests/test_offline.py`; `CHANGELOG.md` |
 | XC-M1 M1 Devnet runner: F1-F6 over real x402 V2 /verify and /settle on Solana devnet | implement | done | XC-05 | XC-51 | R-GRANT | 5 (command 1, file_exists 1, grep 1, pushed 1, scope 1) | `src/x402conf/devnet/**`; `tests/test_devnet.py`; `evidence/devnet/**` |
 | XC-M2 M2 Facilitator matrix: >= 3 devnet facilitator reports, with operator permission | verify | signed | XC-05 | - | R-GRANT | 4 (command 1, grep 1, pushed 1, scope 1) | `evidence/matrix/**`; `docs/MATRIX.md` |
 | XC-M3 M3 Lean models: timeouts, settlement_pending reconciliation, concurrent settles | verify | done | XC-05 | XC-24 | R-GRANT | 4 (file_exists 1, grep 1, pushed 1, scope 1) | `lean/X402Conformance/Pending.lean` |

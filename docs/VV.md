@@ -14,7 +14,7 @@ verifies `proofline.json.sig` against `guard/owner.pub`. Anyone can repeat that 
 `node tools/verify-sig.mjs` or `npx -y @optitransfer/proofline@next contract verify-sig`.
 
 <!-- docs-aligned:summary -->
-**At a glance** (generated from `proofline.json` and `vv/claims.json`): 141 tasks and 877 acceptance criteria, 877 of them mandatory, one row each below. 49 tasks are claimed done. 92 signed tasks are open: XC-32 to XC-38, XC-47, XC-51 to XC-98, XC-110, XC-126, XC-128 to XC-158, XC-M2, XC-M5, XC-M6.
+**At a glance** (generated from `proofline.json` and `vv/claims.json`): 142 tasks and 878 acceptance criteria, 878 of them mandatory, one row each below. 49 tasks are claimed done. 93 signed tasks are open: XC-32 to XC-38, XC-47, XC-51 to XC-98, XC-110, XC-126, XC-128 to XC-159, XC-M2, XC-M5, XC-M6.
 <!-- /docs-aligned:summary -->
 
 | task | requirement | criterion | artefact | evidence |
@@ -897,6 +897,7 @@ verifies `proofline.json.sig` against `guard/owner.pub`. Anyone can repeat that 
 | XC-158 | R1, R2, R18, R20, R23 | XC-158-AC02: On solana the double's transaction is the base58 encoding of 64 bytes (SHA-512 of the payment's identifying field), the same on every /settle of the same payment | `cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/double.test.js '^double: solana transaction shape'` | CI `vv` receipt (proposed; binds once signed) |
 | XC-158 | R1, R2, R18, R20, R23 | XC-158-AC03: A loopback seller that refuses a settle answer whose eip155 transaction is not bytes32 accepts the double's answer and serves the paid request | `cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/double.test.js '^double: a consistency-checking seller '` | CI `vv` receipt (proposed; binds once signed) |
 | XC-158 | R1, R2, R18, R20, R23 | XC-158-AC04: The tests of the checks that compare transactions (R18, R20, R23) pass unchanged (a regression guard; the alternative '.' makes name_guard require that every test in these files ran and passed, and that at least one did) | `cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/pending.test.js dist/test/retry.test.js dist/test/abort.test.js -- '.'` | CI `vv` receipt (proposed; binds once signed) |
+| XC-159 | R-CI | XC-159-AC01: ci.yml's concurrency group is ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }} and its cancel-in-progress is ${{ github.event_name == 'pull_request' }}, and the check refuses each planted block (the block before this task, one group for main with cancel-in-progress false, the per-commit group with cancel-in-progress true, and no concurrency block) | `PYTHONPATH=src python3 -m unittest -v tests.test_offline.CIConcurrency` | CI `vv` receipt (proposed; binds once signed) |
 
 Requirement ids: R-OPEN/R-GOV (open source, governance), R-S1..R-S4 and R-SAFE-GET (live checks, GET only), R-F1..R-F6 (safety checks),
 R-LEAN (proofs), R-DOCS, R-CI, R-EVID (evidence), R-HYG (hygiene), R-GRANT (the roadmap milestones M1-M6 in [ROADMAP.md](ROADMAP.md), my proposal), R-ADOPT (integrations that bring other
