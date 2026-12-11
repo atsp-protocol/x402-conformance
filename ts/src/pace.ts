@@ -3,6 +3,7 @@
 // than maxRequests in total when a cap is set (it throws RequestBudgetExceeded before anything leaves the machine),
 // and logs one line per request. Loopback targets are counted and logged but not spaced. No request follows a redirect
 // (XC-142): a 3xx is the answer, and its Location is kept in the record.
+import { fetchNoFollow } from "./nofollow.js";
 
 export const DEFAULT_MIN_INTERVAL_MS = 5_000;
 
@@ -36,7 +37,7 @@ export function createPacedFetch(opts: PaceOptions = {}): PacedFetch {
   const gap = opts.minIntervalMs ?? DEFAULT_MIN_INTERVAL_MS;
   if (!(gap >= 0)) throw new RangeError("--min-interval must be 0 or more seconds");
   if (opts.maxRequests !== undefined && !(opts.maxRequests >= 1)) throw new RangeError("--max-requests must be at least 1");
-  const base = opts.fetch ?? fetch;
+  const base = opts.fetch ?? fetchNoFollow;
   const now = opts.now ?? (() => Date.now());
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((ok) => setTimeout(ok, ms)));
   const log = opts.log ?? ((l: string) => process.stderr.write(l + "\n"));

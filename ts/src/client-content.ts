@@ -21,6 +21,7 @@ import type { AddressInfo } from "node:net";
 import { decodePaymentRequiredHeader } from "@x402/core/http";
 import type { Result } from "./probe.js";
 
+import { fetchNoFollow } from "./nofollow.js";
 /** A client under test: it fetches `url` and returns what it hands its caller, a parsed resource or a Response. */
 export type ContentClient = (url: string) => Promise<unknown>;
 
@@ -117,7 +118,7 @@ async function oneShape(client: ContentClient, shape: Shape, header: string, req
 export async function checkClientRejectsPaymentRequiredContent(client: ContentClient, url: string,
     opts: ClientContentOptions = {}): Promise<Result> {
   // The route must ask for payment: its own offer is what the 2xx answers carry.
-  const probe = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  const probe = await fetchNoFollow(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
   await probe?.arrayBuffer().catch(() => null);
   const header = probe?.headers.get("payment-required") ?? null;
   let required: any = null;

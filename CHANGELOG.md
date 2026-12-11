@@ -1,5 +1,17 @@
 # Changelog
 ## Unreleased
+- A run on main is never cancelled by the next merge (task XC-159). ci.yml put every push to main in one concurrency group with cancel-in-progress, so each merge cancelled main's run in flight and the commit showed a red mark with no failing job. A push to main now gets a group of its own commit and is never cancelled, running or pending; a pull request keeps one group per PR, and its new push still cancels its old run. `tests/test_offline.py` reads the block and refuses the old one, one group with cancel false, the per-commit group with cancel true, and no block.
+- No live probe follows a redirect (task XC-156, as amended). XC-142 covered the pacers; every other TypeScript probe and
+  client check still called the global `fetch`, which follows a 3xx inside the call, so the follow-up was not counted,
+  not recorded, could go to another origin, and for a paid probe carried `PAYMENT-SIGNATURE` there. Now every `fetch` in
+  `ts/src` goes through `fetchNoFollow` (`ts/src/nofollow.ts`) or sends with redirect `manual`, including the defaults
+  used when a caller passes no fetch: `fetch402` and `checkPaymentRequired`, the MCP session, R24's malformed-header
+  probe, the unpaid `HEAD` probe and the pacer. The devnet runner (`src/x402conf/devnet/runner.py`) opens with
+  `pacing.urlopen_no_redirect`. A probe that meets a 3xx grades its check `unsupported` with the status, `Location` and
+  reason, never failed: before, R0, R11, R12, R13, the R20 control, R23 and D1 would have failed a route that only
+  redirects. `tools/no_follow_guard.py` rejects a `fetch(` without redirect `manual` and the global `fetch` used as a
+  value; `ts/test/nofollow.test.ts` points each probe family, each client check, the library entry points and R24 at a
+  302 to a second loopback server, which must receive nothing.
 - The facilitator double reports a settlement transaction in a real one's shape (task XC-158). For an exact EVM payment it was `double-tx-<hash>-<length>`, which a seller that checks the facilitator's settle answer (a bytes32 transaction on EVM) rightly refused, so no paid check could be graded against such a seller. It is now `0x` and the SHA-256 of the payment's signature in hex; for an exact Solana payment, the base58 of the SHA-512 of its transaction (64 bytes). It is still the same on every `/settle` of one payment. `doubleTransaction`, exported by the package, returns the new value. Tests in `ts/test/double.test.ts`, one with a loopback seller that refuses a settle answer whose EVM transaction is not bytes32.
 - The paid probes echo a declared payment-identifier extension with its schema and keep the route's info (task XC-150).
   The probes of R12, R13 (`ts/src/concurrency.ts`), R20a to R20c (`ts/src/retry.ts`) and R23 (`ts/src/abort.ts`) built

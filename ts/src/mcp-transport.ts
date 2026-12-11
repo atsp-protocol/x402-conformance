@@ -14,6 +14,7 @@ import { NETWORKS } from "./double.js";
 import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
 import { RequestBudgetExceeded } from "./pace.js";
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 
 export const X1 = "X1 a paid MCP tool called without a payment answers a tool result with isError true, the "
   + "PaymentRequired object in structuredContent and the same object JSON-encoded in content[0].text";
@@ -27,7 +28,7 @@ export interface McpOptions {
   network?: string;
   /** How long one JSON-RPC request may take. A server still holding a paid call at the deadline has served nothing. */
   timeoutMs?: number;
-  /** The fetch to send with, e.g. a paced one for a live server (createPacedFetch). Defaults to the global fetch. */
+  /** The fetch to send with, e.g. a paced one for a live server (createPacedFetch). Defaults to fetchNoFollow. */
   fetch?: typeof fetch;
   /** X1 only: false skips initialize and notifications/initialized for a server that answers tools/call without a
    * session, so the check is one request. Defaults to true. */
@@ -39,6 +40,8 @@ const PROTOCOL = "2025-06-18";
 export interface RpcAnswer {
   status: number;
   timedOut: boolean;
+  /** A 3xx's Location: the session does not follow it (XC-156). */
+  location?: string | null;
   /** The JSON-RPC `result`, when the answer carried one. */
   result?: any;
   /** The JSON-RPC `error`, when the answer carried one. */
@@ -50,7 +53,7 @@ export interface RpcAnswer {
 export class McpSession {
   private session: string | null = null;
   private next = 1;
-  constructor(public url: string, private timeoutMs = 15_000, private fetchImpl: typeof fetch = fetch) {}
+  constructor(public url: string, private timeoutMs = 15_000, private fetchImpl: typeof fetch = fetchNoFollow) {}
 
   private async post(body: unknown, expectAnswer: boolean): Promise<RpcAnswer> {
     const headers: Record<string, string> = { "content-type": "application/json",
@@ -64,6 +67,11 @@ export class McpSession {
       if (e instanceof RequestBudgetExceeded) throw e;
       const n = (e as Error)?.name;
       return { status: 0, timedOut: n === "TimeoutError" || n === "AbortError", raw: String(e).slice(0, 300) };
+    }
+    // XC-156: a 3xx is the answer; its Location is kept for the check that grades it, and nothing is sent there.
+    if (isRedirect(r.status)) {
+      await r.arrayBuffer().catch(() => null);
+      return { status: r.status, timedOut: false, raw: "", location: r.headers.get("location") };
     }
     const sid = r.headers.get("mcp-session-id");
     if (sid) this.session = sid;
@@ -156,15 +164,19 @@ export async function checkMcpPaymentRequired(target: McpTarget, opts: McpOption
 /** X1 and the unpaid answer it graded, so a caller can grade the offer in it too. */
 export async function unpaidToolCall(target: McpTarget, opts: McpOptions = {}):
     Promise<{ results: Result[]; answer: RpcAnswer | null }> {
-  const s = new McpSession(target.url, opts.timeoutMs ?? 15_000, opts.fetch ?? fetch);
+  const s = new McpSession(target.url, opts.timeoutMs ?? 15_000, opts.fetch ?? fetchNoFollow);
+  const moved = (a: RpcAnswer): Result => ({ check: X1, pass: false, status: "unsupported",
+    detail: { tool: target.tool, status: a.status, ...redirectDetail(a.status, a.location) } });
   if (opts.initialize !== false) {
     const init = await s.initialize();
+    if (isRedirect(init.status)) return { answer: null, results: [moved(init)] };
     if (!init.result) {
       return { answer: null, results: [{ check: X1, pass: false, status: "fail", detail: {
         error: "the MCP initialize request got no result", status: init.status, answer: init.error ?? init.raw } }] };
     }
   }
   const a = await s.callTool(target.tool, target.arguments ?? {});
+  if (isRedirect(a.status)) return { answer: null, results: [moved(a)] };
   const problems = paymentRequiredProblems(a);
   const pass = problems.length === 0;
   return { answer: a, results: [{ check: X1, pass, status: pass ? "pass" : "fail", detail: { tool: target.tool,
@@ -182,7 +194,7 @@ const settleCount = (d: Double) => d.calls.filter((c) => c.path === "/settle").l
 /** Runs X2 against an MCP server whose facilitator URL is the double's. */
 export async function probeMcpTransport(target: McpTarget, double: Double, opts: McpOptions = {}): Promise<Result[]> {
   const timeoutMs = opts.timeoutMs ?? 15_000;
-  const s = new McpSession(target.url, timeoutMs, opts.fetch ?? fetch);
+  const s = new McpSession(target.url, timeoutMs, opts.fetch ?? fetchNoFollow);
   const init = await s.initialize();
   const unpaid = init.result ? await s.callTool(target.tool, target.arguments ?? {}) : init;
   const sc = unpaid.result?.structuredContent ?? (() => {

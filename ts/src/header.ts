@@ -16,6 +16,7 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { RequestBudgetExceeded } from "./pace.js";
 
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 const CHECK = "R24 a malformed, non-base64 or non-object payment header gets 402 or 400 with a structured error, "
   + "never a 5xx or an unhandled exception";
 const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64");
@@ -84,10 +85,10 @@ function structured(status: number, header: string | null, body: string): boolea
   return false;
 }
 
-export interface UnpaidAnswer { status: number; paymentRequired: string | null; body: string }
+export interface UnpaidAnswer { status: number; paymentRequired: string | null; body: string; location?: string | null }
 
 export interface MalformedHeaderOptions {
-  /** The fetch to send with, e.g. a paced one from createPacedFetch for a live target. Defaults to global fetch. */
+  /** The fetch to send with, e.g. a paced one from createPacedFetch for a live target. Defaults to fetchNoFollow. */
   fetch?: typeof fetch;
   /** The unpaid answer the caller already has for this URL. The probe then sends only the malformed values and the
    * control after them. */
@@ -106,14 +107,20 @@ async function getUnpaid(f: typeof fetch, url: string): Promise<UnpaidAnswer | n
     .catch((e) => { if (e instanceof RequestBudgetExceeded) throw e; return null; });
   if (!r) return null;
   const body = await r.text().catch(() => "");
-  return { status: r.status, paymentRequired: r.headers.get("payment-required"), body };
+  return { status: r.status, paymentRequired: r.headers.get("payment-required"), body, location: r.headers.get("location") };
 }
 
 /** R24. `double` is the facilitator double the server uses, to count /verify and /settle calls; against a live server
  * that does not use it, pass `{ calls: [] }`. */
 export async function probeMalformedHeader(url: string, double: Pick<Double, "calls">,
     opts: MalformedHeaderOptions = {}): Promise<Result[]> {
-  const f = opts.fetch ?? fetch;
+  const f = opts.fetch ?? fetchNoFollow;
+  // A 3xx is not followed (XC-156): nothing was graded, and the redirect is not a failure in itself.
+  const moved = (status: number, location: string | null | undefined, sent: number): Result =>
+    ({ check: CHECK, pass: false, status: "unsupported", detail: { status, unpaid_requests: sent, ...redirectDetail(status, location) } });
+  if (opts.unpaidGetStatus !== undefined && isRedirect(opts.unpaidGetStatus) && !opts.unpaid) {
+    return [moved(opts.unpaidGetStatus, null, 0)];
+  }
   if (opts.unpaidGetStatus !== undefined && opts.unpaidGetStatus !== 402 && !opts.unpaid) {
     return [res(false, { status: opts.unpaidGetStatus,
       error: "the route did not answer an unpaid request with 402, so nothing was graded" })];
@@ -121,6 +128,7 @@ export async function probeMalformedHeader(url: string, double: Pick<Double, "ca
   const unpaid = opts.unpaid ?? await getUnpaid(f, url);
   // the unpaid GETs this probe sent itself: the one before the batch unless the caller passed its answer, and the control
   let unpaidRequests = opts.unpaid ? 0 : 1;
+  if (unpaid && isRedirect(unpaid.status)) return [moved(unpaid.status, unpaid.location, unpaidRequests)];
   if (unpaid?.status !== 402) {
     return [res(false, { status: unpaid?.status ?? null, unpaid_requests: unpaidRequests,
       error: "the route did not answer an unpaid request with 402, so nothing was graded" })];

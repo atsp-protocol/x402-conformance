@@ -8,24 +8,26 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
 
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 export const R16 = "R16 a HEAD request carrying a payment is refused and never settled";
 
 export async function probeHead(url: string, double: Double, opts: { network?: string; timeoutMs?: number } = {}): Promise<Result[]> {
   const t = opts.timeoutMs ?? 15_000;
-  const r = await fetch(url, { signal: AbortSignal.timeout(t) }).catch(() => null);
+  const r = await fetchNoFollow(url, { signal: AbortSignal.timeout(t) }).catch(() => null);
   const h = r?.headers.get("payment-required");
   let required: any = null;
   try { required = h ? decodePaymentRequiredHeader(h) : null; } catch { required = null; }
   const accepted = required?.accepts?.find((a: any) => a.scheme === "exact" && (!opts.network || a.network === opts.network));
   if (r?.status !== 402 || !accepted) {
     return [{ check: R16, pass: false, status: "unsupported",
-      detail: { get_status: r?.status ?? null, error: "the route did not answer GET with 402 and an exact offer the probe can pay" } }];
+      detail: { get_status: r?.status ?? null, error: "the route did not answer GET with 402 and an exact offer the probe can pay",
+        ...(isRedirect(r?.status) ? redirectDetail(r!.status, r!.headers.get("location")) : {}) } }];
   }
   double.mode = "reference";
   const before = { calls: double.calls.filter((c) => c.path === "/settle").length, ok: double.successes.length };
   const sig = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
     payload: freshPayload(accepted) } as any);
-  const head = await fetch(url, { method: "HEAD", headers: { "PAYMENT-SIGNATURE": sig }, signal: AbortSignal.timeout(t) })
+  const head = await fetchNoFollow(url, { method: "HEAD", headers: { "PAYMENT-SIGNATURE": sig }, signal: AbortSignal.timeout(t) })
     .catch((e) => ({ status: 0, headers: new Headers(), error: String(e) }) as any);
   await new Promise((ok) => setTimeout(ok, 250));
   const settleCalls = double.calls.filter((c) => c.path === "/settle").length - before.calls;

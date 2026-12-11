@@ -13,6 +13,7 @@
 import { decodePaymentRequiredHeader } from "@x402/core/http";
 import type { Result } from "./probe.js";
 
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 export const D1 = "D1 /discovery/resources and /discovery/search answer in the V2 section 8 shapes, with complete "
   + "items, and honour limit and the network filter";
 export const G1 = "G1 an A2A payment-required task carries the same requirements as the HTTP 402 it mirrors";
@@ -49,13 +50,13 @@ export function itemProblems(it: unknown, where: string): string[] {
 
 async function getJson(url: string, timeoutMs: number) {
   try {
-    const r = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs) });
+    const r = await fetchNoFollow(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs) });
     const text = await r.text();
     let body: unknown = undefined;
     try { body = JSON.parse(text); } catch { body = undefined; }
-    return { status: r.status, body, text: text.slice(0, 200) };
+    return { status: r.status, body, text: text.slice(0, 200), location: r.headers.get("location") };
   } catch (e) {
-    return { status: 0, body: undefined, text: String(e).slice(0, 200) };
+    return { status: 0, body: undefined, text: String(e).slice(0, 200), location: null };
   }
 }
 
@@ -71,6 +72,12 @@ export async function checkDiscovery(facilitatorUrl: string, opts: DiscoveryOpti
   if (absent(list.status) && absent(search.status)) {
     return [{ check: D1, pass: false, status: "unsupported", detail: { resources_status: list.status,
       search_status: search.status, note: "the facilitator serves no discovery endpoints; they are optional" } }];
+  }
+  // A 3xx is not followed (XC-156): the endpoint that redirected could not be graded, and that is not a failure.
+  const moved = [list, search].find((x) => isRedirect(x.status));
+  if (moved) {
+    return [{ check: D1, pass: false, status: "unsupported", detail: { resources_status: list.status,
+      search_status: search.status, ...redirectDetail(moved.status, moved.location) } }];
   }
   const errors: string[] = [];
   const detail: Record<string, unknown> = { resources_status: list.status, search_status: search.status };
@@ -136,17 +143,18 @@ export interface A2aTarget {
 /** Runs G1: one unpaid message/send and one unpaid GET. No payment is sent. */
 export async function checkA2aMirrorsHttp(target: A2aTarget, opts: DiscoveryOptions = {}): Promise<Result[]> {
   const t = opts.timeoutMs ?? 15_000;
-  const http = await fetch(target.httpUrl, { signal: AbortSignal.timeout(t) }).catch(() => null);
+  const http = await fetchNoFollow(target.httpUrl, { signal: AbortSignal.timeout(t) }).catch(() => null);
   let required: any = null;
   try { const h = http?.headers.get("payment-required"); required = h ? decodePaymentRequiredHeader(h) : null; }
   catch { required = null; }
   if (http?.status !== 402 || !Array.isArray(required?.accepts)) {
     return [{ check: G1, pass: false, status: "unsupported", detail: { http_status: http?.status ?? 0,
-      error: "the HTTP route did not answer 402 with a PAYMENT-REQUIRED header to compare against" } }];
+      error: "the HTTP route did not answer 402 with a PAYMENT-REQUIRED header to compare against",
+      ...(isRedirect(http?.status) ? redirectDetail(http!.status, http!.headers.get("location")) : {}) } }];
   }
   let answer: any = null, status = 0;
   try {
-    const r = await fetch(target.a2aUrl, { method: "POST", headers: { "content-type": "application/json" },
+    const r = await fetchNoFollow(target.a2aUrl, { method: "POST", headers: { "content-type": "application/json" },
       signal: AbortSignal.timeout(t), body: JSON.stringify({ jsonrpc: "2.0", id: "x402-conformance-g1",
         method: "message/send", params: { message: { kind: "message", role: "user", messageId: `g1-${Date.now()}`,
           parts: [{ kind: "text", text: target.text ?? "run the paid skill" }] } } }) });

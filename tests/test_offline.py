@@ -98,6 +98,62 @@ class Offline(unittest.TestCase):
         self.assertTrue(g.settle_and_credit(p, req))
         self.assertFalse(g.settle_and_credit(p, req))
 
+    def test_devnet_runner_does_not_follow_redirects(self):
+        """XC-156: the devnet runner's requests use the no-redirect opener. A loopback facilitator that answers 302 to a
+        second loopback server: the 3xx comes back as the answer and the second server receives nothing."""
+        import http.server
+        import threading
+        import urllib.error
+
+        from x402conf.devnet import runner as R
+
+        hits: list[str] = []
+
+        class Away(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                hits.append(self.path)
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"{}")
+            do_POST = do_GET
+            def log_message(self, *a):
+                pass
+
+        away = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Away)
+        to = f"http://127.0.0.1:{away.server_address[1]}"
+        seen: list[str] = []
+
+        class Moved(http.server.BaseHTTPRequestHandler):
+            def _moved(self):
+                seen.append(self.path)
+                n = int(self.headers.get("content-length") or 0)
+                if n:
+                    self.rfile.read(n)
+                self.send_response(302)
+                self.send_header("location", to + "/moved")
+                self.end_headers()
+            do_GET = do_POST = _moved
+            def log_message(self, *a):
+                pass
+
+        moved = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Moved)
+        for srv in (away, moved):
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            fac = R.HttpFacilitator(f"http://127.0.0.1:{moved.server_address[1]}", timeout=5)
+            with self.assertRaises(urllib.error.HTTPError) as got:
+                fac.supported()
+            self.assertEqual(got.exception.code, 302)
+            with self.assertRaises(urllib.error.HTTPError) as got:
+                fac.verify({"x402Version": 2}, {"scheme": "exact", "network": S.SOLANA_DEVNET})
+            self.assertEqual(got.exception.code, 302)
+            self.assertEqual(seen, ["/supported", "/verify"])
+            self.assertEqual(hits, [], "the 302's Location received a request")
+        finally:
+            for srv in (away, moved):
+                srv.shutdown()
+                srv.server_close()
+
     def test_devnet_fixture_targets_devnet(self):
         fx = M.load_fixture("devnet")
         self.assertEqual(fx["requirements"]["network"], "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1")
@@ -965,6 +1021,66 @@ class P1StillFails(unittest.TestCase):
             rep = cli.make_report("resource-402", run["target"], run["checks"])
             self.assertEqual(rep["summary"]["failed_ids"], ["P1"], route)
             self.assertTrue(cli.failed_errors([run]), route)
+
+
+def ci_concurrency(text):
+    """The top-level `concurrency:` block of a workflow file, as {key: value} with whitespace collapsed (XC-159). Read
+    as text, so the check needs no YAML library."""
+    out, inside = {}, False
+    for line in text.splitlines():
+        if line.startswith("concurrency:"):
+            inside = True
+            continue
+        if inside:
+            if not line.startswith((" ", "\t")) or not line.strip():
+                break
+            if line.strip().startswith("#"):
+                continue
+            key, _, value = line.strip().partition(":")
+            out[key.strip()] = " ".join(value.split())
+    return out
+
+
+# A push to main gets a group of its own commit, so neither a running nor a pending run on main is ever cancelled by the
+# next merge; a pull request keeps one group per PR and its new push still cancels its old run (XC-159).
+CI_GROUP = "ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}"
+CI_CANCEL = "${{ github.event_name == 'pull_request' }}"
+
+
+def ci_concurrency_problems(text):
+    c = ci_concurrency(text)
+    problems = []
+    if c.get("group") != CI_GROUP:
+        problems.append(f"group is {c.get('group')!r}, not {CI_GROUP!r}: a push to main must get its own commit's group")
+    if c.get("cancel-in-progress") != CI_CANCEL:
+        problems.append(f"cancel-in-progress is {c.get('cancel-in-progress')!r}, not {CI_CANCEL!r}")
+    return problems
+
+
+class CIConcurrency(unittest.TestCase):
+    """XC-159: a run on main is never cancelled by the next merge."""
+
+    def test_ci_main_run_is_never_cancelled_by_the_next_merge(self):
+        path = os.path.join(os.path.dirname(__file__), "..", ".github", "workflows", "ci.yml")
+        with open(path) as f:
+            self.assertEqual(ci_concurrency_problems(f.read()), [])
+
+    def test_ci_concurrency_check_refuses_each_planted_block(self):
+        good = f"name: ci\nconcurrency:\n  group: {CI_GROUP}\n  cancel-in-progress: {CI_CANCEL}\njobs:\n"
+        self.assertEqual(ci_concurrency_problems(good), [])
+        planted = {
+            # main's block before XC-159: every merge cancels main's run in flight
+            "cancel true": "concurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\njobs:\n",
+            # not cancelling the running one is not enough: a newer run in the same group still cancels a pending one
+            "one group for main, cancel false": "concurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: false\n",
+            # the per-commit group with cancel left on
+            "per-commit group, cancel true": f"concurrency:\n  group: {CI_GROUP}\n  cancel-in-progress: true\n",
+            # no concurrency block at all
+            "no block": "name: ci\njobs:\n  lint:\n    runs-on: ubuntu-latest\n",
+        }
+        for name, text in planted.items():
+            with self.subTest(name):
+                self.assertNotEqual(ci_concurrency_problems(text), [], name)
 
 
 if __name__ == "__main__":

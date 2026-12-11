@@ -3,6 +3,7 @@
 // answers and fails if they ever disagree.
 import { makeReport, userAgent, type CheckResult, type Report, type Via } from "./report.js";
 
+import { fetchNoFollow } from "./nofollow.js";
 export const P1 = "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)";
 export const P2 = "P2 the PaymentRequired object is present and decodes (V2: base64 JSON in PAYMENT-REQUIRED; V1: JSON body)";
 export const P3 = "P3 PaymentRequired has x402Version, resource and a non-empty accepts[] (V2 5.1.2; V1 5.1)";
@@ -184,7 +185,7 @@ export function check402(resp: Answer): CheckResult[] {
 /** One unpaid GET. Redirects are followed, as the Python CLI does. */
 export async function fetch402(url: string, opts: { timeoutMs?: number; via?: Via; fetch?: typeof fetch } = {}):
     Promise<Answer> {
-  const res = await (opts.fetch ?? fetch)(url, { method: "GET", headers: { accept: "application/json", "user-agent": userAgent(opts.via) },
+  const res = await (opts.fetch ?? fetchNoFollow)(url, { method: "GET", headers: { accept: "application/json", "user-agent": userAgent(opts.via) },
     signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000) });
   const headers: Record<string, string> = {};
   res.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
