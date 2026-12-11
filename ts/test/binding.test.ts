@@ -65,7 +65,47 @@ async function runSiwxMainnetFirst() {
   }
 }
 
+// The SIWX server with an exact Solana devnet offer listed first on the expensive route only, sign-in-with-x declared
+// for it too, and every SIGN-IN-WITH-X it receives counted.
+async function runSiwxSolanaFirstOnExpensive() {
+  const double = await startDouble(0);
+  let signIns = 0;
+  const pre = (req: any, res: any, next: () => void) => {
+    if (typeof req.headers["sign-in-with-x"] === "string") signIns++;
+    const set = res.setHeader.bind(res);
+    res.setHeader = (name: string, value: any) => {
+      if (String(name).toLowerCase() !== "payment-required" || !String(req.url).includes("/expensive")) {
+        return set(name, value);
+      }
+      const pr: any = decodePaymentRequiredHeader(String(value));
+      pr.accepts = [{ ...pr.accepts[0], network: DEVNET }, ...pr.accepts];
+      const ext = pr.extensions["sign-in-with-x"];
+      ext.supportedChains = [{ ...ext.supportedChains[0], chainId: DEVNET }, ...ext.supportedChains];
+      return set(name, encodePaymentRequiredHeader(pr));
+    };
+    next();
+  };
+  const srv = await startSiwxServer(double.url, "fixed", 0, pre);
+  try {
+    const results = await probeBinding({ siwx: { cheap: `${srv.base}/siwx/cheap`, expensive: `${srv.base}/siwx/expensive` } },
+      double, BASE_SEPOLIA);
+    const paths = double.calls.map((c) => c.path);
+    return { r: results.find((x) => x.check.startsWith("R11f "))!, signIns, paths,
+      facilitatorCalls: paths.filter((p) => p === "/verify" || p === "/settle").length };
+  } finally {
+    await srv.close();
+    await double.close();
+  }
+}
+
 describe("R11f sign-in-with-x binding", () => {
+  test("R11f: an expensive route whose first exact offer is not EVM is refused before any payment or sign-in", async () => {
+    const { r, signIns, facilitatorCalls, paths } = await runSiwxSolanaFirstOnExpensive();
+    assert.equal(r.pass, false, JSON.stringify(r, null, 1));
+    assert.match(String((r.detail as any).error), /exact EVM offer/, JSON.stringify(r, null, 1));
+    assert.equal(signIns, 0, "a SIGN-IN-WITH-X was sent");
+    assert.equal(facilitatorCalls, 0, `the facilitator double was asked to verify or settle: ${paths.join(", ")}`);
+  });
   test("R11f: with a mainnet offer listed first, the sign-in is signed for the gated test-chain offer only", async () => {
     const { r, chains } = await runSiwxMainnetFirst();
     assert.ok(chains.length > 0, `no SIGN-IN-WITH-X reached the server: ${JSON.stringify(r)}`);

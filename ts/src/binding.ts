@@ -231,7 +231,8 @@ async function siwxCheck(t: { cheap: string; expensive: string }, _double: Doubl
     const dear = await challenge(t.expensive);
     const moved = movedPair(R11F, [cheap, dear], { statuses: [cheap.status, dear.status] });
     if (moved) return moved;
-    if (!cheap.accepted || !dear.accepted || !String(cheap.accepted.network).startsWith("eip155:")) {
+    if (!cheap.accepted || !dear.accepted || !String(cheap.accepted.network).startsWith("eip155:")
+        || !String(dear.accepted.network).startsWith("eip155:")) {
       return res(R11F, false, { error: "both SIWX routes must answer 402 with an exact EVM offer" });
     }
     // XC-157: an offer the signer may not use, or a host off loopback without the operator's permission: nothing is sent.
@@ -267,9 +268,11 @@ async function siwxCheck(t: { cheap: string; expensive: string }, _double: Doubl
   }
 }
 
-/** A sign-in the probe will not sign: its chain is not a test chain (XC-157). R11f is unsupported, naming the chain. */
+/** A sign-in the probe will not sign: its chain is not a test chain (XC-157). R11f is unsupported, naming the chain.
+ * A backstop: both offers must be exact EVM and pass whyNotPaid (test chains only) before any sign-in, so the probe
+ * does not reach this today; it stays so a later change to that gate cannot sign a sign-in on another chain. */
 class NotSigned extends Error {
   constructor(readonly chain: string) {
-    super(`the probes sign only on test networks; sign-in-with-x on ${chain} is not one, so nothing was signed`);
+    super(`the probes sign sign-in-with-x only on EVM test chains; ${chain} is not one, so nothing was signed`);
   }
 }

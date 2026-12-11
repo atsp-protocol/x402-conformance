@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- R11f signs its sign-in-with-x message for the network of the offer the payment gate passed, and only on an EVM test
+  chain (a follow-up to XC-157). It signed for the first chain the fresh 402 declared, which could be Base mainnet
+  (eip155:8453) when that was listed first. Both SIWX routes must now offer exact EVM first; an expensive route whose first
+  exact offer is another chain is a failure before any payment or sign-in. `ts/test/binding.test.ts` ("R11f: with a
+  mainnet offer listed first ...", "R11f: an expensive route whose first exact offer is not EVM ...").
 - P4 grades XRPL exact amounts by the pinned XRPL scheme (task XC-143): native XRP is an integer string of drops, and an
   issued currency (a 3-character code or 40 hex characters) is a positive plain decimal value such as "10.5", which P4
   failed as "not atomic units". An issued-currency value in exponent notation is a warning naming the network. The
