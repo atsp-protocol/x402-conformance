@@ -1,0 +1,65 @@
+# XC-168: the automatic listing end to end on the two demos. Each demo is run through the suite's reusable workflow
+# (called here by its local path), its signed run.json is verified with tools/attestation.py and
+# tools/auto_listing.py check --dry-run prints whether it would be eligible. Nothing is opened, labelled or merged, and
+# a demo is never listed. Until a release is pinned, verify and check take the run's own commit (--expect-commit).
+name: e2e-listing
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  demo-project:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    uses: ./.github/workflows/conformance.yml
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    with:
+      row: demo-project
+      consent: listing,data_license,testnet_only,badge
+      path: tests/fixtures/demo-project
+      type: server
+      runtime: python
+      start: python3 server.py
+      port: "4020"
+  demo-facilitator:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    uses: ./.github/workflows/conformance.yml
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    with:
+      row: demo-facilitator
+      consent: listing,data_license,testnet_only,badge
+      path: tests/fixtures/demo-facilitator
+      type: facilitator
+      runtime: python
+      start: python3 facilitator.py
+      port: "4021"
+  verify:
+    needs: [demo-project, demo-facilitator]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      attestations: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      X402_COMMIT: ${{ github.sha }}
+      X402_PROJECT_RUN: ${{ needs.demo-project.outputs.run_json }}
+      X402_FACILITATOR_RUN: ${{ needs.demo-facilitator.outputs.run_json }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 tools/attestation.py verify --suite --file-env X402_PROJECT_RUN --row-file tests/fixtures/demo-project/row.json --expect-commit "$X402_COMMIT" --out verified-project.json
+      - run: python3 tools/attestation.py verify --suite --file-env X402_FACILITATOR_RUN --row-file tests/fixtures/demo-facilitator/row.json --expect-commit "$X402_COMMIT" --out verified-facilitator.json
+      - run: python3 tools/auto_listing.py check --row-file tests/fixtures/demo-project/row.json --doc verified-project.json --expect-commit "$X402_COMMIT" --dry-run
+      - run: python3 tools/auto_listing.py check --row-file tests/fixtures/demo-facilitator/row.json --doc verified-facilitator.json --expect-commit "$X402_COMMIT" --dry-run
