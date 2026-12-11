@@ -36,7 +36,7 @@
     "P10",
     "W1"
    ],
-   "description": "XC-142 made the two pacers (Pacer.wrap, createPacedFetch) and every Python path without an opener of its own send without following a 3xx. The TypeScript probes outside the pacer still call the global fetch with no redirect option, so fetch follows a 3xx inside the call: the follow-up is not counted, not spaced, not recorded, can go to another origin, and for the paid probes it carries the probe's PAYMENT-SIGNATURE there. At main 3ce50eb the sites are ts/src retry.ts, discovery.ts, cache.ts, pending.ts, head.ts, flow.ts, concurrency.ts, abort.ts, siwx.ts, probe.ts, binding.ts, and the upstream requests of client-status.ts, client-offers.ts, client-version.ts and client-content.ts; and src/x402conf/devnet/runner.py opens with urllib's default. Every one of them sends with redirect 'manual' (TypeScript) or pacing.urlopen_no_redirect (Python), through one helper per language, so a 3xx is returned to the check as its answer and nothing is sent to its Location. Not in scope, with the reason: ts/src/mock-server.ts (our own loopback servers), the readiness poll of ts/src/cli.ts (our own server on 127.0.0.1), and src/x402conf/cli.py's GitHub API call (a fixed host, not a target). A check that meets a 3xx grades it by XC-129's rule, as P1 does.",
+   "description": "XC-142 made the two pacers (Pacer.wrap, createPacedFetch) and every Python path without an opener of its own send without following a 3xx. The TypeScript probes outside the pacer still call the global fetch with no redirect option, so fetch follows a 3xx inside the call: the follow-up is not counted, not spaced, not recorded, can go to another origin, and for the paid probes it carries the probe's PAYMENT-SIGNATURE there. At main 3ce50eb the sites are ts/src retry.ts, discovery.ts, cache.ts, pending.ts, head.ts, flow.ts, concurrency.ts, abort.ts, siwx.ts, probe.ts, binding.ts, and the upstream requests of client-status.ts, client-offers.ts, client-version.ts and client-content.ts; and src/x402conf/devnet/runner.py opens with urllib's default. Every one of them sends with redirect 'manual' (TypeScript) or pacing.urlopen_no_redirect (Python), through one helper per language, so a 3xx is returned to the check as its answer and nothing is sent to its Location. Not in scope, with the reason: ts/src/mock-server.ts (our own loopback servers), the readiness poll answers() in ts/src/cli.ts (our own server on 127.0.0.1; exempt by that function, not the whole file, so a new fetch elsewhere in cli.ts is still caught), and src/x402conf/cli.py's GitHub API call (a fixed host, not a target). A check that meets a 3xx grades it by XC-129's rule, as P1 does.",
    "scope": {
     "allow": [
      "ts/src/retry.ts",
@@ -68,7 +68,7 @@
     {
      "id": "XC-156-AC01",
      "mandatory": true,
-     "statement": "Every fetch call in ts/src, apart from mock-server.ts and the readiness poll of cli.ts, sends with redirect 'manual' or through the one helper; a planted fetch without it, added to a copy of probe.ts, fails the guard",
+     "statement": "Every fetch call in ts/src, apart from ts/src/mock-server.ts and the function answers() in ts/src/cli.ts, sends with redirect 'manual' or through the one helper (the guard exits 0); with --plant the guard checks a copy of probe.ts with one added fetch that has no redirect option, and exits 0 only when it REJECTS that copy",
      "verifier": {
       "type": "command",
       "cmd": "python3 tools/no_follow_guard.py ts/src && python3 tools/no_follow_guard.py --plant"
@@ -104,10 +104,10 @@
     {
      "id": "XC-156-AC05",
      "mandatory": true,
-     "statement": "The existing probe and client-check tests pass unchanged (a regression guard: it passes on the base by design)",
+     "statement": "The existing probe and client-check tests pass unchanged (a regression guard: it passes on the base by design; the alternative '.' makes name_guard require that every test in these files ran and passed, and that at least one did)",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/retry.test.js dist/test/head.test.js dist/test/flow.test.js dist/test/concurrency.test.js dist/test/pending.test.js dist/test/cache.test.js dist/test/abort.test.js dist/test/discovery.test.js dist/test/siwx.test.js dist/test/probe.test.js dist/test/binding.test.js dist/test/client-status.test.js dist/test/client-offers.test.js dist/test/client-version.test.js dist/test/client-content.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/retry.test.js dist/test/head.test.js dist/test/flow.test.js dist/test/concurrency.test.js dist/test/pending.test.js dist/test/cache.test.js dist/test/abort.test.js dist/test/discovery.test.js dist/test/siwx.test.js dist/test/probe.test.js dist/test/binding.test.js dist/test/client-status.test.js dist/test/client-offers.test.js dist/test/client-version.test.js dist/test/client-content.test.js -- '.'"
      }
     }
    ],
@@ -123,7 +123,8 @@
    "owner": "mgillr",
    "depends_on": [
     "XC-140",
-    "XC-151"
+    "XC-151",
+    "XC-156"
    ],
    "requirements": [
     "R1",
@@ -135,7 +136,7 @@
     "R20",
     "R23"
    ],
-   "description": "freshPayload (ts/src/retry.ts L45-55 at 3ce50eb) builds every paid probe's EVM payment with a random 65-byte signature and a fixed 0xabab... payer, and is used by retry, cache, abort, concurrency, delivery, flow, head, mcp-transport, pending and status. A seller that verifies the EIP-3009 signature itself before calling a facilitator, which is correct and defensive, refuses every probe payment and never calls /verify: the checks then report 'nothing was settled' as a failure, and R16 passes for the wrong reason (the HEAD's payment is refused for its signature, not for being a HEAD). The probes sign a real TransferWithAuthorization over the offer's own EIP-712 domain (extra.name, extra.version, the chainId of its eip155 network, the asset as verifyingContract) with a throwaway key made once per run in memory, never funded and never written (binding.ts L172 already makes one). An offer without extra.name or extra.version cannot be signed: the probe sends no payment and the check is graded unsupported with that reason (P5 names the missing fields). When the facilitator double records no /verify and no /settle for a case's payment and the server refused it, the check is graded unsupported ('refused before any facilitator call'), never pass or fail, using XC-140's record of facilitator calls. Solana payloads are out of scope (no Solana signer in the probes); they keep their current shape.",
+   "description": "freshPayload (ts/src/retry.ts L45-55 at 3ce50eb) builds every paid probe's EVM payment with a random 65-byte signature and a fixed 0xabab... payer, and is used by retry, cache, abort, concurrency, delivery, flow, head, mcp-transport, pending and status. A seller that verifies the EIP-3009 signature itself before calling a facilitator, which is correct and defensive, refuses every probe payment and never calls /verify: the checks then report 'nothing was settled' as a failure, and R16 passes for the wrong reason (the HEAD's payment is refused for its signature, not for being a HEAD). The probes sign a real TransferWithAuthorization over the offer's own EIP-712 domain (extra.name, extra.version, the chainId of its eip155 network, the asset as verifyingContract) with a throwaway key made once per run in memory, never funded and never written (binding.ts L172 already makes one). An offer without extra.name or extra.version cannot be signed: the probe sends no payment and the check is graded unsupported with that reason (P5 names the missing fields). When the facilitator double records no /verify and no /settle for a case's payment and the server refused it, the check is graded unsupported ('refused before any facilitator call'), never pass or fail, using XC-140's record of facilitator calls. Solana payloads are out of scope (no Solana signer in the probes); they keep their current shape. It is built after XC-156, which changes the same probe files.",
    "scope": {
     "allow": [
      "ts/src/retry.ts",
@@ -198,10 +199,10 @@
     {
      "id": "XC-157-AC05",
      "mandatory": true,
-     "statement": "The existing paid-probe tests pass unchanged against the facilitator double (a regression guard)",
+     "statement": "The existing paid-probe tests pass unchanged against the facilitator double (a regression guard; the alternative '.' makes name_guard require that every test in these files ran and passed, and that at least one did)",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/retry.test.js dist/test/cache.test.js dist/test/abort.test.js dist/test/concurrency.test.js dist/test/delivery.test.js dist/test/flow.test.js dist/test/head.test.js dist/test/mcp-transport.test.js dist/test/pending.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/retry.test.js dist/test/cache.test.js dist/test/abort.test.js dist/test/concurrency.test.js dist/test/delivery.test.js dist/test/flow.test.js dist/test/head.test.js dist/test/mcp-transport.test.js dist/test/pending.test.js -- '.'"
      }
     }
    ],
@@ -225,13 +226,14 @@
     "R20",
     "R23"
    ],
-   "description": "doubleTransaction (ts/src/double.ts L50-58 at 3ce50eb) reports 'double-tx-<hash>-<length>' as the transaction of every settlement, on every network. On eip155 a transaction hash is 32 bytes, 0x and 64 hex digits; a seller that checks the facilitator's settle answer for consistency (transaction is bytes32 on EVM, the network matches, the payer is the signer) rightly refuses the double's answer, so every paid check is ungradable against it even with a real signature (XC-157). On eip155 the double answers 0x followed by the SHA-256 of the payment payload's identifying field in hex (the same value on every /settle of the same payment, as today); on solana it answers a base58 string of 64 bytes derived the same way. Checks that compare a server's answer with the double's transaction (R18, R20, R23 and XC-137's rule) keep working because they read the transaction from the double, not a fixed prefix.",
+   "description": "doubleTransaction (ts/src/double.ts L50-58 at 3ce50eb) reports 'double-tx-<hash>-<length>' as the transaction of every settlement, on every network. On eip155 a transaction hash is 32 bytes, 0x and 64 hex digits; a seller that checks the facilitator's settle answer for consistency (transaction is bytes32 on EVM, the network matches, the payer is the signer) rightly refuses the double's answer, so every paid check is ungradable against it even with a real signature (XC-157). On eip155 the double answers 0x followed by the SHA-256 of the payment payload's identifying field in hex (the same value on every /settle of the same payment, as today); on solana it answers the base58 encoding of the SHA-512 of the same field (64 bytes, a signature's length). Checks that compare a server's answer with the double's transaction (R18, R20, R23 and XC-137's rule) keep working because they read the transaction from the double, not a fixed prefix.",
    "scope": {
     "allow": [
      "ts/src/double.ts",
      "ts/test/double.test.ts",
      "ts/test/pending.test.ts",
      "ts/test/retry.test.ts",
+     "ts/test/abort.test.ts",
      "docs/SPEC.md",
      "CHANGELOG.md"
     ]
@@ -249,7 +251,7 @@
     {
      "id": "XC-158-AC02",
      "mandatory": true,
-     "statement": "On solana the double's transaction is base58 and decodes to 64 bytes",
+     "statement": "On solana the double's transaction is the base58 encoding of 64 bytes (SHA-512 of the payment's identifying field), the same on every /settle of the same payment",
      "verifier": {
       "type": "command",
       "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/double.test.js '^double: solana transaction shape'"
@@ -267,10 +269,10 @@
     {
      "id": "XC-158-AC04",
      "mandatory": true,
-     "statement": "The tests of the checks that compare transactions (R18, R20, R23) pass unchanged (a regression guard)",
+     "statement": "The tests of the checks that compare transactions (R18, R20, R23) pass unchanged (a regression guard; the alternative '.' makes name_guard require that every test in these files ran and passed, and that at least one did)",
      "verifier": {
       "type": "command",
-      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/pending.test.js dist/test/retry.test.js"
+      "cmd": "cd ts && npm ci --silent && npx tsc -p . && node ../tools/name_guard.mjs dist/test/pending.test.js dist/test/retry.test.js dist/test/abort.test.js -- '.'"
      }
     }
    ],
