@@ -1,0 +1,198 @@
+{
+ "about": "PROPOSED, UNSIGNED. One Proofline task, XC-164: release 1.7.0 from main at 0605567332cd, closing 47 tasks merged since 1.6.0 and adding 22 checks. Owner's go in chat, 2026-12-11: 'uprev and release and update the marketplace and packages'. Nothing here is binding and CI does not read this file; the task becomes part of the contract only when the owner key signs it into proofline.json.",
+ "schema": "proofline/1",
+ "status": "merged into proofline.json (signed)",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks[]",
+ "applies_after": [
+  "XC-48"
+ ],
+ "tasks": [
+  {
+   "id": "XC-164",
+   "title": "Release 1.7.0: everything merged since 1.6.0",
+   "phase": "release",
+   "owner": "mgillr",
+   "depends_on": [
+    "XC-33",
+    "XC-34",
+    "XC-35",
+    "XC-36",
+    "XC-37",
+    "XC-38",
+    "XC-47",
+    "XC-53",
+    "XC-55",
+    "XC-56",
+    "XC-58",
+    "XC-75",
+    "XC-82",
+    "XC-83",
+    "XC-85",
+    "XC-86",
+    "XC-87",
+    "XC-88",
+    "XC-89",
+    "XC-90",
+    "XC-93",
+    "XC-94",
+    "XC-95",
+    "XC-96",
+    "XC-98",
+    "XC-110",
+    "XC-123",
+    "XC-124",
+    "XC-125",
+    "XC-128",
+    "XC-129",
+    "XC-130",
+    "XC-131",
+    "XC-135",
+    "XC-136",
+    "XC-137",
+    "XC-140",
+    "XC-141",
+    "XC-142",
+    "XC-143",
+    "XC-150",
+    "XC-151",
+    "XC-155",
+    "XC-156",
+    "XC-157",
+    "XC-158",
+    "XC-159"
+   ],
+   "requirements": [
+    "R-RELEASE"
+   ],
+   "description": "As XC-48, for 1.7.0: versions, changelog, corpus-v1.7 and the Marketplace tag v1, once every task merged since 1.6.0 passes its criteria on main and is claimed. It adds the checks P9, P10, F14a, F15, F16, W1, W2, W3, D1, G1, R20c, R21, C4, C5, U1, U2, U3, B1, B2, B3, X1, X2. Publishing (signed tags, PyPI, npm svm and mcp, GHCR, the GitHub release with its signed RELEASE-SUMS, moving v1) stays with the owner.",
+   "scope": {
+    "allow": [
+     "pyproject.toml",
+     "src/x402conf/__init__.py",
+     "ts/package.json",
+     "ts/package-lock.json",
+     "ts/mcp/package.json",
+     "ts/mcp/package-lock.json",
+     "ts/mcp/server.json",
+     "src/x402conf/devnet/node/package.json",
+     "src/x402conf/devnet/node/package-lock.json",
+     "CHANGELOG.md",
+     "README.md",
+     "docs/**",
+     "RELEASES.md",
+     "CITATION.cff",
+     "tools/build_coverage.py",
+     "tests/test_coverage_doc.py",
+     "vv/claims.json"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-164-AC01",
+     "mandatory": true,
+     "statement": "Every version string is 1.7.0 in the tree of tag v1.7.0",
+     "verifier": {
+      "type": "command",
+      "cmd": "python3 tools/interdeps.py --versions 1.7.0 --at v1.7.0",
+      "expect_exit": 0,
+      "timeout_s": 60
+     }
+    },
+    {
+     "id": "XC-164-AC02",
+     "mandatory": true,
+     "statement": "CHANGELOG has a 1.7.0 section",
+     "verifier": {
+      "type": "grep",
+      "file": "CHANGELOG.md",
+      "pattern": "^## 1\\.7\\.0 ",
+      "must": "present"
+     }
+    },
+    {
+     "id": "XC-164-AC03",
+     "mandatory": true,
+     "statement": "Tags v1.7.0 and corpus-v1.7 are on origin (pushed by the owner)",
+     "verifier": {
+      "type": "command",
+      "cmd": "git ls-remote --exit-code --tags origin refs/tags/v1.7.0 refs/tags/corpus-v1.7 | test $(wc -l) -eq 2",
+      "expect_exit": 0,
+      "timeout_s": 60
+     }
+    },
+    {
+     "id": "XC-164-AC04",
+     "mandatory": true,
+     "statement": "Every changed file is inside this task's scope",
+     "verifier": {
+      "type": "scope"
+     }
+    },
+    {
+     "id": "XC-164-AC05",
+     "mandatory": true,
+     "statement": "Committed and pushed to main",
+     "verifier": {
+      "type": "pushed"
+     }
+    },
+    {
+     "id": "XC-164-AC06",
+     "mandatory": true,
+     "statement": "The interdependency map is current and the docs match the code",
+     "verifier": {
+      "type": "command",
+      "cmd": "python3 tools/interdeps.py --check && python3 tools/interdeps.py --drift",
+      "expect_exit": 0,
+      "timeout_s": 120
+     }
+    },
+    {
+     "id": "XC-164-AC07",
+     "mandatory": true,
+     "statement": "CHANGELOG's 1.7.0 section names every check it adds and every task it closes",
+     "verifier": {
+      "type": "command",
+      "cmd": "python3 -c \"import re,sys;s=open('CHANGELOG.md').read();i=s.find('\\n## 1.7.0');assert i>=0,'no 1.7.0 section';j=s.find('\\n## ',i+1);t=s[i:j if j>0 else len(s)];m=[c for c in 'P9 P10 F14a F15 F16 W1 W2 W3 D1 G1 R20c R21 C4 C5 U1 U2 U3 B1 B2 B3 X1 X2 XC-33 XC-34 XC-35 XC-36 XC-37 XC-38 XC-47 XC-53 XC-55 XC-56 XC-58 XC-75 XC-82 XC-83 XC-85 XC-86 XC-87 XC-88 XC-89 XC-90 XC-93 XC-94 XC-95 XC-96 XC-98 XC-110 XC-123 XC-124 XC-125 XC-128 XC-129 XC-130 XC-131 XC-135 XC-136 XC-137 XC-140 XC-141 XC-142 XC-143 XC-150 XC-151 XC-155 XC-156 XC-157 XC-158 XC-159'.split() if not re.search('(?<![A-Za-z0-9])'+c+'(?![0-9a-z])',t)];print(m);sys.exit(1 if m else 0)\"",
+      "expect_exit": 0,
+      "timeout_s": 30
+     }
+    },
+    {
+     "id": "XC-164-AC08",
+     "mandatory": true,
+     "statement": "docs/RELEASES.md has a 1.7.0 section naming every check it adds and every task it closes",
+     "verifier": {
+      "type": "command",
+      "cmd": "python3 -c \"import re,sys;s=open('docs/RELEASES.md').read();i=s.find('\\n## 1.7.0');assert i>=0,'no 1.7.0 section';j=s.find('\\n## ',i+1);t=s[i:j if j>0 else len(s)];m=[c for c in 'P9 P10 F14a F15 F16 W1 W2 W3 D1 G1 R20c R21 C4 C5 U1 U2 U3 B1 B2 B3 X1 X2 XC-33 XC-34 XC-35 XC-36 XC-37 XC-38 XC-47 XC-53 XC-55 XC-56 XC-58 XC-75 XC-82 XC-83 XC-85 XC-86 XC-87 XC-88 XC-89 XC-90 XC-93 XC-94 XC-95 XC-96 XC-98 XC-110 XC-123 XC-124 XC-125 XC-128 XC-129 XC-130 XC-131 XC-135 XC-136 XC-137 XC-140 XC-141 XC-142 XC-143 XC-150 XC-151 XC-155 XC-156 XC-157 XC-158 XC-159'.split() if not re.search('(?<![A-Za-z0-9])'+c+'(?![0-9a-z])',t)];print(m);sys.exit(1 if m else 0)\"",
+      "expect_exit": 0,
+      "timeout_s": 30
+     }
+    },
+    {
+     "id": "XC-164-AC09",
+     "mandatory": true,
+     "statement": "README.md names every check 1.7.0 adds",
+     "verifier": {
+      "type": "command",
+      "cmd": "python3 -c \"import re,sys;t=open('README.md').read();m=[c for c in 'P9 P10 F14a F15 F16 W1 W2 W3 D1 G1 R20c R21 C4 C5 U1 U2 U3 B1 B2 B3 X1 X2'.split() if not re.search('(?<![A-Za-z0-9])'+c+'(?![0-9a-z])',t)];print(m);sys.exit(1 if m else 0)\"",
+      "expect_exit": 0,
+      "timeout_s": 30
+     }
+    },
+    {
+     "id": "XC-164-AC10",
+     "mandatory": true,
+     "statement": "The Marketplace tag v1 points at the same commit as v1.7.0 (moved by the owner)",
+     "verifier": {
+      "type": "command",
+      "cmd": "a=$(git ls-remote origin 'refs/tags/v1^{}' | cut -f1); b=$(git ls-remote origin 'refs/tags/v1.7.0^{}' | cut -f1); test -n \"$a\" && test \"$a\" = \"$b\"",
+      "expect_exit": 0,
+      "timeout_s": 60
+     }
+    }
+   ]
+  }
+ ]
+}

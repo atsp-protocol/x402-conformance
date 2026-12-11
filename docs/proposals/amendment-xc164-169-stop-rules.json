@@ -1,0 +1,60 @@
+{
+ "schema": "proofline/1",
+ "status": "merged into proofline.json (signed)",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks[XC-164..XC-169].stop_rules",
+ "about": "PROPOSED, UNSIGNED. Adds the contract's standard stop rule, word for word as 57 signed tasks carry it (XC-159 among them), to the six tasks the XC-164, XC-165-167 and XC-168-169 addenda add, which have none. proofline contract validate reports 'no stop_rules' for each of them. It changes no criterion, scope or description. Nothing here is binding and CI does not read this file; it binds once merged into proofline.json and the owner signs.",
+ "applies_after": [
+  "XC-164",
+  "XC-165",
+  "XC-166",
+  "XC-167",
+  "XC-168",
+  "XC-169"
+ ],
+ "tasks": [],
+ "changes": [
+  {
+   "task": "XC-164",
+   "field": "stop_rules",
+   "to": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  },
+  {
+   "task": "XC-165",
+   "field": "stop_rules",
+   "to": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  },
+  {
+   "task": "XC-166",
+   "field": "stop_rules",
+   "to": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  },
+  {
+   "task": "XC-167",
+   "field": "stop_rules",
+   "to": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  },
+  {
+   "task": "XC-168",
+   "field": "stop_rules",
+   "to": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  },
+  {
+   "task": "XC-169",
+   "field": "stop_rules",
+   "to": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  }
+ ]
+}
