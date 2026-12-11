@@ -29,8 +29,9 @@ offer is read from the server's own 402 (one loopback GET of the route and of /.
 the row as given by --row, the consent as given in X402_CONSENT (listing, data_license, testnet_only and badge, each
 present only when named; nothing is filled in or taken from a row file), the type, the offer, one result per catalogue
 check (the not-applicable reasons are tools/auto_listing.py's derived ones; a check the package run does not grade
-is not_run, 'needs the self-hosted run') and the suite's repository, commit and version. It is written whether the checks passed or not; tools/auto_listing.py decides eligibility. Exit 0 when the
-run completed, 1 when the server could not be built or started, 2 on a refusal.
+is not_run, 'needs the self-hosted run') and the suite's repository, commit and version. It is written whether the
+checks passed or not; tools/auto_listing.py decides eligibility. Exit 0 when the run completed, 1 when the server
+could not be built or started, 2 on a refusal.
 
 Every run prints one line, 'maintainer run finished', and exits 0 whether it passed or not. The suite's output goes to a
 private file under $RUNNER_TEMP. Only when every check it ran passed does it write DIR/run.json, README.md and
@@ -39,11 +40,11 @@ SHA256SUMS. It writes passed=true or passed=false to $GITHUB_OUTPUT. A refusal (
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
 import re
-import base64
 import secrets
 import shlex
 import shutil
@@ -448,8 +449,8 @@ def results_map(kind: str, files: dict[str, Any], offer: dict[str, Any]) -> dict
     and not_run for everything else (an applicable check that is missing)."""
     sys.path.insert(0, str(ROOT / "src"))
     sys.path.insert(0, str(ROOT / "tools"))
-    from x402conf import tiers as T  # noqa: PLC0415
     import auto_listing as AL  # noqa: PLC0415
+    from x402conf import tiers as T  # noqa: PLC0415
     d = tempfile.mkdtemp(prefix="mrun-res-")
     try:
         for name, doc in files.items():

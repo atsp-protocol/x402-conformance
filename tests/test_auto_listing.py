@@ -284,27 +284,27 @@ class Merge(unittest.TestCase):
         self.assertEqual(actions, [])
 
 
-STUB_GH = """#!/bin/sh
-echo "gh stderr {m}" >&2
+STUB_GH = f"""#!/bin/sh
+echo "gh stderr {MARK}" >&2
 case "$1 $2" in
   "attestation verify")
-    [ -f "$X402_STUB_FAIL" ] && {{ echo "verify failed {m}"; exit 1; }}
+    [ -f "$X402_STUB_FAIL" ] && {{ echo "verify failed {MARK}"; exit 1; }}
     exec python3 "$X402_STUB_DIR/verify.py" "$3" ;;
-  "pr list") echo '[{{"number": 1, "labels": [], "comments": [{{"author": {{"login": "x"}}, "body": "{m}"}}]}}]' ;;
-  *) echo "{m}" ;;
+  "pr list") echo '[{{"number": 1, "labels": [], "comments": [{{"author": {{"login": "x"}}, "body": "{MARK}"}}]}}]' ;;
+  *) echo "{MARK}" ;;
 esac
-""".format(m=MARK)
+"""
 
-STUB_VERIFY = """import hashlib, json, os, sys
+STUB_VERIFY = f"""import hashlib, json, os, sys
 c = os.environ["X402_STUB_COMMIT"]; url = os.environ["X402_STUB_REPO_URL"]
 d = hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest()
 # The issuer and the signer workflow are the tool's own constants (tools/attestation.py ISSUER, SIGNER_WORKFLOW).
-cert = {"issuer": os.environ["X402_STUB_ISSUER"], "buildSignerURI": os.environ["X402_STUB_SIGNER"] + "@" + c,
+cert = {{"issuer": os.environ["X402_STUB_ISSUER"], "buildSignerURI": os.environ["X402_STUB_SIGNER"] + "@" + c,
         "buildSignerDigest": c, "runnerEnvironment": "github-hosted", "sourceRepositoryURI": url,
-        "runInvocationURI": url + "/actions/runs/1/%s"}
-print(json.dumps([{"verificationResult": {"signature": {"certificate": cert}, "statement": {
-    "subject": [{"name": "run.json", "digest": {"sha256": d}}]}}, "note": "%s"}]))
-""" % (MARK, MARK)
+        "runInvocationURI": url + "/actions/runs/1/{MARK}"}}
+print(json.dumps([{{"verificationResult": {{"signature": {{"certificate": cert}}, "statement": {{
+    "subject": [{{"name": "run.json", "digest": {{"sha256": d}}}}]}}}}, "note": "{MARK}"}}]))
+"""
 
 
 class NoLeak(unittest.TestCase):

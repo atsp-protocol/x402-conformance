@@ -108,8 +108,8 @@ def load_pin(root: str) -> dict[str, object]:
     try:
         with open(os.path.join(root, PIN), encoding="utf-8") as f:
             pin = json.load(f)
-    except (OSError, ValueError):
-        raise Refused(f"{PIN} is missing or not JSON")
+    except (OSError, ValueError) as e:
+        raise Refused(f"{PIN} is missing or not JSON") from e
     if not isinstance(pin, dict):
         raise Refused(f"{PIN} is not an object")
     return pin
