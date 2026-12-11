@@ -113,7 +113,7 @@ def tearDownModule():
     socket.socket.connect = _saved["connect"]
     bad = bad_requests(ALL_REQUESTS)
     if bad:
-        raise AssertionError("requests outside fetch or off the allowed hosts: %r" % bad)
+        raise AssertionError(f"requests outside fetch or off the allowed hosts: {bad!r}")
 
 
 # ---- write recording (audit hook, installed once) ----
@@ -131,11 +131,11 @@ def _hook(event, args):
         path, mode, flags = (list(args) + [None, None, None])[:3]
         writes = (isinstance(mode, str) and any(c in mode for c in "wax+")) or (
             mode is None and isinstance(flags, int) and flags & WFLAGS)
-        if writes and isinstance(path, (str, bytes, os.PathLike)):
+        if writes and isinstance(path, str | bytes | os.PathLike):
             rec.append((os.getcwd(), path))
     elif event in EVENTS:
         for a in args:
-            if isinstance(a, (str, bytes, os.PathLike)):
+            if isinstance(a, str | bytes | os.PathLike):
                 rec.append((os.getcwd(), a))
 
 

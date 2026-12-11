@@ -24,7 +24,7 @@ import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 HOSTS = ("registry.npmjs.org", "pypi.org", "api.github.com")
 FEED_TYPES = ("npm", "pypi", "github-releases", "github-tags")
@@ -54,12 +54,12 @@ def kind_of(e: Exception) -> str:
 def check_url(url: str) -> str:
     """Return url if it is https on an allowed host with no userinfo, port or IP; raise Refused otherwise."""
     if not isinstance(url, str) or any(c.isspace() for c in url) or "\\" in url:
-        raise Refused("refused URL: %r" % (url,))
+        raise Refused(f"refused URL: {url!r}")
     parts = urllib.parse.urlsplit(url)
     if parts.scheme != "https":
-        raise Refused("refused URL (https only): %s" % url)
+        raise Refused(f"refused URL (https only): {url}")
     if parts.netloc not in HOSTS or parts.hostname not in HOSTS:
-        raise Refused("refused URL (host not a public registry or api.github.com): %s" % url)
+        raise Refused(f"refused URL (host not a public registry or api.github.com): {url}")
     return url
 
 
@@ -76,11 +76,11 @@ def fetch(url: str) -> Any:
     with opener.open(req, timeout=20) as resp:
         body = resp.read(MAX_BODY + 1)
     if len(body) > MAX_BODY:
-        raise Refused("answer too large: %s" % url)
+        raise Refused(f"answer too large: {url}")
     return json.loads(body)
 
 
-def parse_version(text: Any) -> Optional[Tuple[int, ...]]:
+def parse_version(text: Any) -> tuple[int, ...] | None:
     """A release version as a tuple; None for a pre-release or anything else."""
     if not isinstance(text, str):
         return None
@@ -90,7 +90,7 @@ def parse_version(text: Any) -> Optional[Tuple[int, ...]]:
     return tuple(int(p) for p in m.group(1).split("."))
 
 
-def newer(a: Tuple[int, ...], b: Tuple[int, ...]) -> bool:
+def newer(a: tuple[int, ...], b: tuple[int, ...]) -> bool:
     n = max(len(a), len(b))
     return a + (0,) * (n - len(a)) > b + (0,) * (n - len(b))
 
@@ -104,32 +104,32 @@ def add_months(d: date, months: int) -> date:
 
 def parse_day(text: Any, what: str) -> date:
     if not isinstance(text, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
-        raise Refused("%s must be YYYY-MM-DD: %r" % (what, text))
+        raise Refused(f"{what} must be YYYY-MM-DD: {text!r}")
     return datetime.strptime(text, "%Y-%m-%d").date()
 
 
-def feed_url(feed: Dict[str, Any]) -> str:
+def feed_url(feed: dict[str, Any]) -> str:
     kind = feed.get("type")
     if kind not in FEED_TYPES:
-        raise Refused("feed type must be one of %s: %r" % (", ".join(FEED_TYPES), kind))
+        raise Refused("feed type must be one of {}: {!r}".format(", ".join(FEED_TYPES), kind))
     if "url" in feed:
         return check_url(feed["url"])
     name = feed.get("name")
     if kind in ("npm", "pypi"):
         if not isinstance(name, str) or not NAME.fullmatch(name):
-            raise Refused("bad package name: %r" % (name,))
+            raise Refused(f"bad package name: {name!r}")
         if kind == "npm":
             return check_url("https://registry.npmjs.org/" + urllib.parse.quote(name, safe="@"))
         return check_url("https://pypi.org/pypi/" + urllib.parse.quote(name) + "/json")
     if not isinstance(name, str) or not REPO.fullmatch(name):
-        raise Refused("bad GitHub repo (owner/name): %r" % (name,))
+        raise Refused(f"bad GitHub repo (owner/name): {name!r}")
     tail = "releases?per_page=30" if kind == "github-releases" else "tags?per_page=100"
     return check_url("https://api.github.com/repos/" + name + "/" + tail)
 
 
-def latest(kind: str, data: Any) -> Optional[str]:
+def latest(kind: str, data: Any) -> str | None:
     """The newest release version a feed's answer names, or None."""
-    names: List[str] = []
+    names: list[str] = []
     if kind == "npm" and isinstance(data, dict):
         tags = data.get("dist-tags")
         if isinstance(tags, dict) and isinstance(tags.get("latest"), str):
@@ -142,7 +142,7 @@ def latest(kind: str, data: Any) -> Optional[str]:
         names = [r.get("tag_name") for r in data if isinstance(r, dict) and not r.get("draft") and not r.get("prerelease")]
     elif kind == "github-tags" and isinstance(data, list):
         names = [r.get("name") for r in data if isinstance(r, dict)]
-    best: Optional[str] = None
+    best: str | None = None
     for n in names:
         v = parse_version(n)
         if v is not None and (best is None or newer(v, parse_version(best) or ())):
@@ -150,12 +150,12 @@ def latest(kind: str, data: Any) -> Optional[str]:
     return best
 
 
-def load_watchlist(path: str) -> List[Dict[str, Any]]:
+def load_watchlist(path: str) -> list[dict[str, Any]]:
     """Every project checked, and every feed URL built and refused if bad, before any request is made."""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
-        raise Refused("cannot read watchlist: %s" % kind_of(e))
+        raise Refused(f"cannot read watchlist: {kind_of(e)}") from None
     projects = data.get("projects") if isinstance(data, dict) else None
     if not isinstance(projects, list) or not projects:
         raise Refused("watchlist needs a non-empty 'projects' list")
@@ -166,37 +166,37 @@ def load_watchlist(path: str) -> List[Dict[str, Any]]:
             raise Refused("each project needs a 'project' name")
         slug = re.sub(r"[^A-Za-z0-9._-]+", "-", p["project"]).strip("-.")
         if not slug or slug in seen:
-            raise Refused("project names must be distinct: %r" % p["project"])
+            raise Refused("project names must be distinct: {!r}".format(p["project"]))
         seen.add(slug)
         tested = parse_version(p.get("last_tested"))
         if tested is None:
-            raise Refused("%s: last_tested must be a release version" % p["project"])
-        report = parse_day(p.get("report_date"), "%s report_date" % p["project"])
+            raise Refused("{}: last_tested must be a release version".format(p["project"]))
+        report = parse_day(p.get("report_date"), "{} report_date".format(p["project"]))
         end = parse_day(p["free_period_end"], "free_period_end") if "free_period_end" in p else add_months(report, 6)
         feeds = p.get("feeds")
         if not isinstance(feeds, list) or not feeds:
-            raise Refused("%s: needs a non-empty 'feeds' list" % p["project"])
+            raise Refused("{}: needs a non-empty 'feeds' list".format(p["project"]))
+        if not all(isinstance(f, dict) for f in feeds):
+            raise Refused("{}: each feed must be an object".format(p["project"]))
         out.append({"project": p["project"], "slug": slug, "last_tested": p["last_tested"], "report_date": report,
                     "end": end, "reminder": add_months(report, 5),
-                    "feeds": [(f.get("type"), feed_url(f)) for f in feeds if isinstance(f, dict)] if all(isinstance(f, dict) for f in feeds) else None})
-        if out[-1]["feeds"] is None:
-            raise Refused("%s: each feed must be an object" % p["project"])
+                    "feeds": [(f.get("type"), feed_url(f)) for f in feeds]})
     return out
 
 
-def read_entry(path: Path) -> Optional[Dict[str, Any]]:
+def read_entry(path: Path) -> dict[str, Any] | None:
     if not path.is_file():
         return None
     try:
         e = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        raise Refused("unreadable queue entry: %s" % path.name)
+        raise Refused(f"unreadable queue entry: {path.name}") from None
     if not isinstance(e, dict):
-        raise Refused("queue entry is not an object: %s" % path.name)
+        raise Refused(f"queue entry is not an object: {path.name}")
     return e
 
 
-def write_entry(path: Path, entry: Dict[str, Any]) -> None:
+def write_entry(path: Path, entry: dict[str, Any]) -> None:
     path.write_text(json.dumps(entry, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
@@ -212,22 +212,22 @@ def watch(args: Any) -> int:
         try:
             facts = json.loads(Path(args.facts).read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as e:
-            raise Refused("cannot read --facts: %s" % kind_of(e))
+            raise Refused(f"cannot read --facts: {kind_of(e)}") from None
         if not isinstance(facts, dict):
             raise Refused("--facts must map URL to answer")
     queue = Path(args.queue)
     queue.mkdir(exist_ok=True)
     errors = []
     for p in projects:
-        best: Optional[Tuple[str, str]] = None
+        best: tuple[str, str] | None = None
         for kind, url in p["feeds"]:
             try:
                 data = facts[url] if facts is not None else fetch(url)
             except KeyError:
-                errors.append("%s: no fact for %s" % (p["project"], url))
+                errors.append("{}: no fact for {}".format(p["project"], url))
                 continue
             except (urllib.error.HTTPError, urllib.error.URLError, OSError, json.JSONDecodeError, Refused) as e:
-                errors.append("%s: %s on %s" % (p["project"], kind_of(e), url))
+                errors.append("{}: {} on {}".format(p["project"], kind_of(e), url))
                 continue
             v = latest(kind, data)
             if v is not None and (best is None or newer(parse_version(v) or (), parse_version(best[0]) or ())):
@@ -250,19 +250,19 @@ def watch(args: Any) -> int:
             if old.get("state") == DONE:
                 done_dir = queue / "done"
                 done_dir.mkdir(exist_ok=True)
-                path.rename(done_dir / ("%s-%s.json" % (p["slug"], old.get("new_version"))))
+                path.rename(done_dir / ("{}-{}.json".format(p["slug"], old.get("new_version"))))
         expired = today > p["end"]
         write_entry(path, {"project": p["project"], "old_version": p["last_tested"], "new_version": best[0],
                            "feed": best[1], "found_at": today.isoformat(), "deadline": p["end"].isoformat(),
-                           "state": ("expired: free period ended %s" % p["end"].isoformat()) if expired else WAITING})
+                           "state": ("expired: free period ended {}".format(p["end"].isoformat())) if expired else WAITING})
     write_digest(Path(args.digest), queue, today, errors)
     for e in errors:
         print("release_watch: " + e, file=sys.stderr)
     return 1 if errors else 0
 
 
-def write_digest(path: Path, queue: Path, today: date, errors: List[str]) -> None:
-    lines = ["# Release watch digest, %s" % today.isoformat(), "",
+def write_digest(path: Path, queue: Path, today: date, errors: list[str]) -> None:
+    lines = [f"# Release watch digest, {today.isoformat()}", "",
              "Nothing here has been run. Each entry waits for the owner's go:",
              "`python3 tools/release_watch.py approve --entry FILE --by OWNER_LOGIN`.", "",
              "Also run `python3 tools/matrix_withdraw.py --due --results DIR` in this session (docs/RERUNS.md).", ""]
@@ -272,12 +272,12 @@ def write_digest(path: Path, queue: Path, today: date, errors: List[str]) -> Non
         if state == DONE:
             continue
         if state == REMINDER:
-            lines.append("- %s: renewal reminder, free period ends %s" % (e.get("project"), e.get("deadline")))
+            lines.append("- {}: renewal reminder, free period ends {}".format(e.get("project"), e.get("deadline")))
         else:
-            lines.append("- %s: %s to %s (%s), %s, deadline %s" % (e.get("project"), e.get("old_version"),
+            lines.append("- {}: {} to {} ({}), {}, deadline {}".format(e.get("project"), e.get("old_version"),
                          e.get("new_version"), e.get("feed"), state, e.get("deadline")))
     for err in errors:
-        lines.append("- feed error: %s" % err)
+        lines.append(f"- feed error: {err}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -287,9 +287,9 @@ def approve(args: Any) -> int:
     path = Path(args.entry)
     e = read_entry(path)
     if e is None:
-        raise Refused("no such entry: %s" % args.entry)
+        raise Refused(f"no such entry: {args.entry}")
     if e.get("state") != WAITING:
-        raise Refused("only an entry awaiting the owner's go can be approved; this one is %r" % e.get("state"))
+        raise Refused("only an entry awaiting the owner's go can be approved; this one is {!r}".format(e.get("state")))
     e["state"] = APPROVED
     e["approved_by"] = args.by
     e["approved_at"] = now_text()
@@ -303,9 +303,9 @@ def done(args: Any) -> int:
     path = Path(args.entry)
     e = read_entry(path)
     if e is None:
-        raise Refused("no such entry: %s" % args.entry)
+        raise Refused(f"no such entry: {args.entry}")
     if e.get("state") != APPROVED:
-        raise Refused("only an approved entry can be done; this one is %r" % e.get("state"))
+        raise Refused("only an approved entry can be done; this one is {!r}".format(e.get("state")))
     e["state"] = DONE
     e["report"] = args.report
     e["done_at"] = now_text()
@@ -313,7 +313,7 @@ def done(args: Any) -> int:
     return 0
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="release_watch.py", description="Queue new releases for the owner's go.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     w = sub.add_parser("watch")
@@ -332,7 +332,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         return {"watch": watch, "approve": approve, "done": done}[args.cmd](args)
     except Refused as e:
-        print("release_watch: refused: %s" % e, file=sys.stderr)
+        print(f"release_watch: refused: {e}", file=sys.stderr)
         return 2
 
 
