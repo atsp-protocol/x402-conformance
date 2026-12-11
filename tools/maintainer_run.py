@@ -251,24 +251,15 @@ def suite_cmd(target: str, live: bool) -> list[str]:
 
 
 def all_passed(doc: Any) -> bool:
-    """At least one check ran and every check that ran passed (not_applicable and not_run do not count)."""
-    seen = 0
-    results = doc.get("results") if isinstance(doc, dict) else None
-    for r in results if isinstance(results, list) else []:
-        inner = r.get("checks") if isinstance(r, dict) else None
-        checks: list[Any] = inner if isinstance(inner, list) else [r]
-        for c in checks:
-            if not isinstance(c, dict):
-                return False
-            st = c.get("status")
-            if st is None and "pass" in c:
-                st = "pass" if c["pass"] is True else ("not_applicable" if c["pass"] is None else "fail")
-            if st in ("not_applicable", "not_run", "skipped", "skip"):
-                continue
-            if st != "pass":
-                return False
-            seen += 1
-    return seen > 0
+    """The passing-only rule of tools/row_from_evidence.py (XC-165): at least one check passed and every check is a
+    pass or not applicable. A fail, a warning, unsupported, not_run or anything unknown is not a pass."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    from row_from_evidence import outcomes
+
+    got = outcomes(doc)
+    return "pass" in got and "other" not in got
 
 
 # ------------------------------------------------------------------------------------------------------------ run

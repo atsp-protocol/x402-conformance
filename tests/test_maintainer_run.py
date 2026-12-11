@@ -476,5 +476,17 @@ class Isolation(unittest.TestCase):
             t.close()
 
 
+
+class PassRule(unittest.TestCase):
+    """A maintainer run publishes only under the passing-only rule of XC-165."""
+
+    def test_a_not_run_or_warning_check_is_not_a_pass(self) -> None:
+        ok = {"pass": True, "status": "pass"}
+        self.assertTrue(M.all_passed({"results": [ok, {"status": "not_applicable"}]}))
+        for other in ({"status": "not_run"}, {"status": "warning"}, {"status": "unsupported"}, {"pass": False}):
+            self.assertFalse(M.all_passed({"results": [ok, other]}), other)
+        self.assertFalse(M.all_passed({"results": []}))
+        self.assertFalse(M.all_passed({"results": [ok], "error": "boom"}))
+
 if __name__ == "__main__":
     unittest.main()
