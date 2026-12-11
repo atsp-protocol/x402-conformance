@@ -15,6 +15,16 @@
   payment-identifier extension, so this check was not graded", and their requests are not sent, so nothing is paid for
   them. On a route that declares it they are graded as before. R20b, the same signed payment resent, is graded either
   way. The stock `@x402/express` example declares no extension, so its R12, R13, R20a and R20c are now `unsupported`.
+- R2 to R9 record the facilitator calls of each paid request, and a fault the server never reached is not a pass (task
+  XC-140, as amended). Each of R2 to R9 now carries `facilitator_calls` (`verify` and `settle` counted apart; R2 has
+  `first` and `second`), counted on the deadline path too. R3 to R9 are graded `unsupported`, with the reason "the fault
+  was never reached (no /settle call)", when their request was not served and made no `/settle` call: before, a server
+  that refused every request before `/settle` (a rate limit after the first paid request, a refusal right after
+  `/verify`) passed all seven. Content served is still a failure, whatever the calls. The report's summary adds `passed`
+  and `unsupported_ids`, so unsupported checks are counted apart from passes; the required `unsupported` boolean stays.
+  The `probe` command exits 1 when any check failed, whatever else is unsupported; before, any unsupported check made it
+  exit 3, the code for "no network the probe grades". Tests in `ts/test/probe.test.ts` use two new faults of the example
+  server, `refuse_before_settle` and `refuse_after_first`.
 - R18 fails a settled payment that is never served (task XC-141). In R18's third scenario the double completes the
   settlement but the server never hears back, and the same payment is then retried twice. Before, a server that refused
   the lost answer and both retries with the payment named passed, although the payment was settled and the content was
@@ -234,6 +244,13 @@
   `content[0].text`. X2 runs the R0-R10 faults on a paid tool call: the tool's result comes back only on a final,
   first-time settle, with `_meta["x402/payment-response"]`. The control is `ts/example/mcp-server.ts`; the
   `text_only`, `rpc_error`, `serve_on_failure` and `result_first` builds are each caught.
+
+**Changed**
+- The `x402conf-svm probe` exit code: a run with a failed check now exits 1 even when other checks are unsupported;
+  before 1.7.0 it exited 3, which `ts/README.md` documented since 1.5.0 as "an unsupported result takes precedence over
+  a failed one" (task XC-140, as amended). A CI step that treated 3 as "skip" no longer hides a failure behind it. 3 now
+  means nothing failed and a check is unsupported.
+
 ## 1.6.0 (2026-10-24)
 - The contract: XC-48, Release 1.6.0, carries the tasks that were still open when 1.5.0 was planned and the two added
   since: R17 to R19 (XC-18), the implementation matrix (XC-19), the framework quickstarts (XC-26), docs examples run by
