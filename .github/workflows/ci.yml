@@ -29,12 +29,15 @@ jobs:
         python: ["3.10", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-python@v5
         with: { python-version: "${{ matrix.python }}" }
       - uses: actions/setup-go@v5
         with: { go-version-file: examples/go/parity/go.mod, cache-dependency-path: examples/go/parity/go.sum }
       - run: pip install pyyaml==6.0.2
       - run: PYTHONPATH=src python -m unittest discover -s tests -v
+      - name: The suite pin and the automatic listing (tags fetched)
+        run: PYTHONPATH=src python -m unittest -v tests.test_pin_suite tests.test_auto_listing && python3 tools/pin_suite.py --check
       - name: The interdependency map is current and the docs match the code
         run: python3 tools/interdeps.py --check && python3 tools/interdeps.py --drift
       - name: Check ids are stable since v1.6.0

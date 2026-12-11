@@ -105,3 +105,9 @@ jobs:
           else
             gh issue comment "$ISSUE" --body "Your row is valid and the open pull request is updated for review."
           fi
+      - name: Label the pull request for the automatic path when the suite's own workflow signed the run
+        if: steps.check.outputs.rc == '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SLUG: ${{ steps.check.outputs.slug }}
+        run: python3 tools/auto_listing.py label --slug "$SLUG"

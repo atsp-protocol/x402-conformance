@@ -1,0 +1,31 @@
+# XC-168: merge a matrix row's pull request that tools/auto_listing.py labelled 'matrix-row: auto', once the label is
+# 24 hours old at an unchanged head, no 'matrix-row: hold' label is on it, and eligibility recomputed here from the
+# files at that head passes (the label alone is never enough). Then pages.yml is started, because a merge by the
+# workflow token starts no push workflow. The owner vetoes with 'matrix-row: hold' or by closing the pull request.
+name: matrix-auto-merge
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+  attestations: read
+concurrency:
+  group: matrix-auto-merge
+  cancel-in-progress: false
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 tools/auto_listing.py merge
