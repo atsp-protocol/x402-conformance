@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- The facilitator double reports a settlement transaction in a real one's shape (task XC-158). For an exact EVM payment it was `double-tx-<hash>-<length>`, which a seller that checks the facilitator's settle answer (a bytes32 transaction on EVM) rightly refused, so no paid check could be graded against such a seller. It is now `0x` and the SHA-256 of the payment's signature in hex; for an exact Solana payment, the base58 of the SHA-512 of its transaction (64 bytes). It is still the same on every `/settle` of one payment. `doubleTransaction`, exported by the package, returns the new value. Tests in `ts/test/double.test.ts`, one with a loopback seller that refuses a settle answer whose EVM transaction is not bytes32.
 - R2 to R9 record the facilitator calls of each paid request, and a fault the server never reached is not a pass (task
   XC-140, as amended). Each of R2 to R9 now carries `facilitator_calls` (`verify` and `settle` counted apart; R2 has
   `first` and `second`), counted on the deadline path too. R3 to R9 are graded `unsupported`, with the reason "the fault
