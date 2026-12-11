@@ -4,7 +4,7 @@
 //                   (P1-P7, one unpaid request; a method other than GET off loopback needs --operator-permission)
 // x402conf-svm live --url <url> [--operator-permission REF] [--min-interval 5] [--max-requests N] [--out file]
 //                   (P1-P7, R24 and, on loopback or with --operator-permission, R16a; unpaid, paced)
-// x402conf-svm mcp --url <mcp endpoint> --tool <name> [--arguments JSON] [--no-initialize] [--min-interval 5]
+// x402conf-svm mcp --url <mcp endpoint> --tool <name> [--arguments JSON] [--no-initialize] [--operator-permission REF] [--min-interval 5]
 //                  [--max-requests N] [--out file]   (X1, P3-P5 and P7 on one unpaid tools/call, paced)
 // Starts the facilitator double on 127.0.0.1:<port>, optionally starts your resource server with
 // X402_FACILITATOR_URL pointing at it, waits for the resource to answer, runs R0-R10, and with the binding options
@@ -41,7 +41,7 @@ usage:
   x402conf-svm probe <binding options> [--port 4402] [--start "<command>"] [--out file] [--share] [--operator-permission REF]
   x402conf-svm resource --url <url> [--method POST --body FILE [--operator-permission REF]] [--min-interval 5] [--max-requests N] [--out file] [--share]
   x402conf-svm live --url <url> [--operator-permission REF] [--min-interval 5] [--max-requests N] [--out file]
-  x402conf-svm mcp --url <mcp endpoint> --tool <name> [--arguments '<json>'] [--no-initialize]
+  x402conf-svm mcp --url <mcp endpoint> --tool <name> [--arguments '<json>'] [--no-initialize] [--operator-permission REF]
                    [--min-interval 5] [--max-requests N] [--out file]
   x402conf-svm demo [--fault ${MOCK_FAULTS.join("|")}] [--out file]
   x402conf-svm --help | --version
@@ -74,14 +74,16 @@ usage:
               ${liveRequestCount({ head: true, v1: false, v2: true })} requests on a V2 route, ${liveRequestCount({ head: true, v1: true, v2: true })} when it advertises V1 and V2 (one fewer without the HEAD).
               Nothing is paid or signed. HEAD is not a GET: off loopback R16a runs only with --operator-permission, and
               is skipped without it
+              (mcp) an MCP server over Streamable HTTP, e.g. https://host/mcp: one unpaid tools/call of --tool (X1, and
+              P3-P5 and P7 on the PaymentRequired in it), after initialize unless --no-initialize. This POSTs JSON-RPC:
+              run it only against a server whose operator agreed. Nothing is paid or signed
   --operator-permission  (live) a reference to the operator's written permission for the unpaid HEAD off loopback,
               for example the matrix row's consent issue URL; recorded in the results
               (probe) the same, for the signed test payments: a probe sends them to a host off loopback only with it,
               and without it grades every paid check there unsupported and sends nothing paid; loopback needs no flag
               (resource) the same, for --method POST: a request other than GET goes to a host off loopback only with it
-              (mcp) an MCP server over Streamable HTTP, e.g. https://host/mcp: one unpaid tools/call of --tool (X1, and
-              P3-P5 and P7 on the PaymentRequired in it), after initialize unless --no-initialize. This POSTs JSON-RPC:
-              run it only against a server whose operator agreed. Nothing is paid or signed
+              (mcp) the same, for the JSON-RPC POSTs: mcp runs against a host off loopback only with it, and
+              records it in the results
   --tool      (mcp) the paid tool to call
   --arguments (mcp) the tool's arguments as a JSON object (default {})
   --no-initialize  (mcp) call the tool without initialize, for a server that needs no session: 1 request, not 3
@@ -148,8 +150,14 @@ function parse(argv: string[]): Record<string, string> | number {
     if (!o.url || !o.tool || o.share || o.resource || o.start || o.port || o.network || o.crash || o.retry ||
         o["crash-kill"] || o["crash-restart"] || BINDING.some((b) => o[b])) {
       console.error("x402conf-svm: mcp takes --url and --tool (and optionally --arguments, --no-initialize, " +
-        `--min-interval, --max-requests, --out)\n\n${USAGE}`);
+        `--min-interval, --max-requests, --operator-permission, --out)\n\n${USAGE}`);
       return 2;
+    }
+    // Owner rule 2: every MCP request is a POST, and an unpaid request other than GET goes to a host off loopback only
+    // with the operator's written permission. Refused here, before anything is sent, as resource --method is.
+    if (!isLoopback(o.url) && !(o["operator-permission"] ?? "").trim()) {
+      console.error("x402conf-svm: mcp off loopback needs --operator-permission REF (the operator's written " +
+        `permission: every MCP request is a POST): ${o.url}`); return 2;
     }
     let a: unknown;
     try { a = JSON.parse(o.arguments ?? "{}"); } catch { a = null; }
@@ -160,7 +168,7 @@ function parse(argv: string[]): Record<string, string> | number {
   }
   const nonGet = (o.method ?? "GET").toUpperCase() !== "GET";
   if (o["operator-permission"] !== undefined && o.cmd !== "live" && o.cmd !== "probe" && !(o.cmd === "resource" && nonGet)) {
-    console.error(`x402conf-svm: --operator-permission goes with live, probe, or resource with --method\n\n${USAGE}`); return 2;
+    console.error(`x402conf-svm: --operator-permission goes with live, probe, mcp, or resource with --method\n\n${USAGE}`); return 2;
   }
   // XC-145: a route paid on POST only. --method and --body go with resource; a body needs a method other than GET.
   if ((o.method !== undefined || o.body !== undefined) && o.cmd !== "resource") {
@@ -284,7 +292,10 @@ async function liveMain(o: Record<string, string>): Promise<number> {
     const answer = await fetch402(o.url, { via: via(), fetch: f });
     results = check402(answer) as Result[];
     if (answer.status === 402) {
-      if (head) results.push(...await probeUnpaidHead(o.url, { fetch: f, unpaidGetStatus: answer.status }));
+      if (head) {
+        results.push(...await probeUnpaidHead(o.url, { fetch: f, unpaidGetStatus: answer.status,
+          operatorPermission: o["operator-permission"] }));
+      }
       else skipped.push("R16a: an unpaid HEAD is not a GET; off loopback it needs --operator-permission");
       results.push(...await probeMalformedHeader(o.url, { calls: [] }, { fetch: f, unpaidGetStatus: answer.status }));
     } else {
@@ -306,12 +317,13 @@ async function liveMain(o: Record<string, string>): Promise<number> {
 async function mcpMain(o: Record<string, string>): Promise<number> {
   const f = pacedFetch(o);
   const doc: Record<string, unknown> = { tool: `x402-conformance-svm ${VERSION}`, evidence: EVIDENCE_FORMAT, provenance: provenance(VERSION),
-    run_at: new Date().toISOString(), target: o.url, mcp_tool: o.tool, mode: "mcp-unpaid" };
+    run_at: new Date().toISOString(), target: o.url, mcp_tool: o.tool, mode: "mcp-unpaid",
+    ...(o["operator-permission"] ? { operator_permission: o["operator-permission"] } : {}) };
   let results: Result[] = [];
   const skipped: string[] = [];
   try {
     results = await checkMcpSeller({ url: o.url, tool: o.tool, arguments: JSON.parse(o.arguments ?? "{}") },
-      { fetch: f as typeof fetch, initialize: !o["no-initialize"] });
+      { fetch: f as typeof fetch, initialize: !o["no-initialize"], operatorPermission: o["operator-permission"] });
   } catch (e) {
     if (!(e instanceof RequestBudgetExceeded)) throw e;
     skipped.push(e.message);

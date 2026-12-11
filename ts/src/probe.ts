@@ -61,17 +61,28 @@ export function routeInit(rr: RouteRequest | undefined, headers: Record<string, 
 export function refuseRoute(urls: string | readonly (string | undefined)[],
     rr: (RouteRequest & OperatorPermission) | undefined): void {
   routeInit(rr);
-  const method = (rr?.method ?? "GET").toUpperCase();
-  if (method === "GET" || (rr?.operatorPermission ?? "").trim()) return;
+  const why = whyRouteRefused(urls, rr?.method, rr?.operatorPermission);
+  if (why) throw new RangeError(why);
+}
+
+/** Why an unpaid request with this method is not sent to these URLs, or null: a method other than GET to a host off
+ * loopback (anything but localhost, 127/8 and ::1) needs the operator's written permission (owner rule 2). The probes
+ * that send an unpaid POST of their own (R11c, G1, the MCP session) and the unpaid HEAD (R16a) ask this before their
+ * first request and grade the check unsupported; refuseRoute throws it. Names the host only, never the path or query. */
+export function whyRouteRefused(urls: string | readonly (string | undefined)[], method: string | undefined,
+    permission: string | undefined): string | null {
+  const m = (method ?? "GET").toUpperCase();
+  if (m === "GET" || (permission ?? "").trim()) return null;
   for (const u of (typeof urls === "string" ? [urls] : urls)) {
     if (u === undefined) continue;
     let host: string, off: boolean;
     try { host = new URL(u).host; off = !isLoopback(u); } catch { host = "an unparsable URL"; off = true; }
     if (off) {
-      throw new RangeError(`a ${method} request goes to a host off loopback only with the operator's written ` +
-        `permission (--operator-permission); ${host} is off loopback, so nothing was sent`);
+      return `a ${m} request goes to a host off loopback only with the operator's written ` +
+        `permission (--operator-permission); ${host} is off loopback, so nothing was sent`;
     }
   }
+  return null;
 }
 
 /** The method each result names in its detail: only when it is not GET, so a GET run's details stay as before

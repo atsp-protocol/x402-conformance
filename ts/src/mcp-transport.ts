@@ -11,7 +11,7 @@
 //       each get no tool result.
 import type { Double, Mode } from "./double.js";
 import { NETWORKS } from "./double.js";
-import type { Result } from "./probe.js";
+import { type Result, whyRouteRefused } from "./probe.js";
 import { freshPayload } from "./retry.js";
 import { RequestBudgetExceeded } from "./pace.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
@@ -48,15 +48,23 @@ export interface RpcAnswer {
   /** The JSON-RPC `error`, when the answer carried one. */
   error?: any;
   raw: string;
+  /** Set when the session refused to send (owner rule 2: every MCP request is a POST, and goes to a host off loopback
+   * only with the operator's written permission); nothing was sent and the reason names the host. */
+  refused?: string;
 }
 
 /** A Streamable HTTP MCP session: initialize once, then send requests carrying the session id the server issued. */
 export class McpSession {
   private session: string | null = null;
   private next = 1;
-  constructor(public url: string, private timeoutMs = 15_000, private fetchImpl: typeof fetch = fetchNoFollow) {}
+  constructor(public url: string, private timeoutMs = 15_000, private fetchImpl: typeof fetch = fetchNoFollow,
+    private operatorPermission?: string) {}
 
   private async post(body: unknown, expectAnswer: boolean): Promise<RpcAnswer> {
+    // Owner rule 2: an unpaid request with a method other than GET goes off loopback only with the operator's
+    // permission. Every request of the session is a POST, so the check sits here, before each one.
+    const refused = whyRouteRefused(this.url, "POST", this.operatorPermission);
+    if (refused) return { status: 0, timedOut: false, raw: "", refused };
     const headers: Record<string, string> = { "content-type": "application/json",
       accept: "application/json, text/event-stream", "mcp-protocol-version": PROTOCOL };
     if (this.session) headers["mcp-session-id"] = this.session;
@@ -165,11 +173,14 @@ export async function checkMcpPaymentRequired(target: McpTarget, opts: McpOption
 /** X1 and the unpaid answer it graded, so a caller can grade the offer in it too. */
 export async function unpaidToolCall(target: McpTarget, opts: McpOptions = {}):
     Promise<{ results: Result[]; answer: RpcAnswer | null }> {
-  const s = new McpSession(target.url, opts.timeoutMs ?? 15_000, opts.fetch ?? fetchNoFollow);
+  const s = new McpSession(target.url, opts.timeoutMs ?? 15_000, opts.fetch ?? fetchNoFollow, opts.operatorPermission);
   const moved = (a: RpcAnswer): Result => ({ check: X1, pass: false, status: "unsupported",
     detail: { tool: target.tool, status: a.status, ...redirectDetail(a.status, a.location) } });
+  const refused = (a: RpcAnswer): Result => ({ check: X1, pass: false, status: "unsupported",
+    detail: { tool: target.tool, method: "POST", reason: a.refused } });
   if (opts.initialize !== false) {
     const init = await s.initialize();
+    if (init.refused) return { answer: null, results: [refused(init)] };
     if (isRedirect(init.status)) return { answer: null, results: [moved(init)] };
     if (!init.result) {
       return { answer: null, results: [{ check: X1, pass: false, status: "fail", detail: {
@@ -177,6 +188,7 @@ export async function unpaidToolCall(target: McpTarget, opts: McpOptions = {}):
     }
   }
   const a = await s.callTool(target.tool, target.arguments ?? {});
+  if (a.refused) return { answer: null, results: [refused(a)] };
   if (isRedirect(a.status)) return { answer: null, results: [moved(a)] };
   const problems = paymentRequiredProblems(a);
   const pass = problems.length === 0;
@@ -195,8 +207,11 @@ const settleCount = (d: Double) => d.calls.filter((c) => c.path === "/settle").l
 /** Runs X2 against an MCP server whose facilitator URL is the double's. */
 export async function probeMcpTransport(target: McpTarget, double: Double, opts: McpOptions = {}): Promise<Result[]> {
   const timeoutMs = opts.timeoutMs ?? 15_000;
-  const s = new McpSession(target.url, timeoutMs, opts.fetch ?? fetchNoFollow);
+  const s = new McpSession(target.url, timeoutMs, opts.fetch ?? fetchNoFollow, opts.operatorPermission);
   const init = await s.initialize();
+  if (init.refused) {
+    return [{ check: X2, pass: false, status: "unsupported", detail: { method: "POST", reason: init.refused } }];
+  }
   const unpaid = init.result ? await s.callTool(target.tool, target.arguments ?? {}) : init;
   const sc = unpaid.result?.structuredContent ?? (() => {
     try { return JSON.parse(unpaid.result?.content?.[0]?.text ?? ""); } catch { return null; }

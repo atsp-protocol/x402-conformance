@@ -1,5 +1,14 @@
 # Changelog
 ## Unreleased
+- Every unpaid request other than GET goes to a host off loopback only with the operator's written permission, in the
+  checks that send one of their own as well as in the route probes (a follow-up to XC-145). R11c's POST
+  (`probeBinding` with `byMethod`), G1's `message/send` (`checkA2aMirrorsHttp`), every request of an MCP session
+  (`checkMcpPaymentRequired`, `checkMcpSeller`, `unpaidToolCall`, `probeMcpTransport`, `McpSession`) and the library's
+  R16a HEAD (`probeUnpaidHead`) were sent without it. Off loopback without `operatorPermission` each is now graded
+  unsupported before its first request, with a reason naming the host. `x402conf-svm mcp` off loopback needs
+  `--operator-permission REF`, which the output records; without it the command exits 2 and sends nothing. A live mcp
+  run against a third party now needs the flag. `ts/test/post-route.test.ts` (the "POST route: off loopback ..." tests,
+  which read the list of probes from the library and see each request by its method on the wire, and the mcp CLI test).
 - R11f signs its sign-in-with-x message for the network of the offer the payment gate passed, and only on an EVM test
   chain (a follow-up to XC-157). It signed for the first chain the fresh 402 declared, which could be Base mainnet
   (eip155:8453) when that was listed first. Each SIWX route's first exact offer on an EVM test chain is now the one

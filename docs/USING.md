@@ -76,7 +76,12 @@ the library, every server probe takes `method` and `body` in its options (`probe
 `checkPaymentRequired`): every request it sends to the paid route carries them, its payment header beside them. Off
 loopback the library refuses a method other than GET before anything is sent unless `operatorPermission` is given
 (`operator_permission` in Python's `fetch_402` and `run_resource`). GET is
-the default, and a GET run's results are unchanged. HEAD probes (R16, R16a) keep HEAD.
+the default, and a GET run's results are unchanged. HEAD probes (R16, R16a) keep HEAD. The checks that send an unpaid
+request other than GET of their own follow the same rule: R11c's POST (`probeBinding` with `byMethod`), G1's
+`message/send` (`checkA2aMirrorsHttp`), every request of an MCP session (`checkMcpPaymentRequired`, `checkMcpSeller`,
+`unpaidToolCall`, `probeMcpTransport`, `McpSession`) and R16a's HEAD (`probeUnpaidHead`). Off loopback without
+`operatorPermission` each is graded unsupported before its first request, with a reason naming the host, and nothing
+is sent.
 
 `x402conf resource --share` does the same in Python: one anonymised case file per URL, and the link for each failing
 one. Both CLIs produce identical cases from the same report; CI checks both against
@@ -103,11 +108,12 @@ GET that P1-P7 already sent. A `HEAD` is not a `GET`: off loopback both CLIs sen
 `--operator-permission <ref>`, a reference to the operator's written permission (the devnet runner's convention), which
 the results record; without it R16a is skipped and the rest still runs.
 
-`x402conf-svm mcp --url https://host/mcp --tool <name> [--arguments '<json>'] [--no-initialize]` is the same for a paid
+`x402conf-svm mcp --url https://host/mcp --tool <name> [--arguments '<json>'] [--no-initialize] [--operator-permission REF]` is the same for a paid
 MCP tool over Streamable HTTP: one unpaid `tools/call` (after `initialize` and `notifications/initialized` unless
 `--no-initialize`, so 1 or 3 requests), graded X1 on the tool result and P3, P4, P5 and P7 on the `PaymentRequired`
-in it. MCP is JSON-RPC over `POST`, so this is not a read-only `GET`: nothing is paid or signed, but run it only
-against a server whose operator agreed.
+in it. MCP is JSON-RPC over `POST`, so this is not a read-only `GET`: nothing is paid or signed, and off loopback it
+runs only with `--operator-permission REF`, a reference to the operator's written permission, which the output records;
+without it the command is a usage error (exit 2) and sends nothing.
 
 The Node `resource` command is a port of the Python one with the same check IDs; CI runs both on 37 answers and
 fails if they ever disagree. `--share` writes the case next to `--out`, with `.json` replaced by `.case.json` (or `./x402-conformance-case.json`
