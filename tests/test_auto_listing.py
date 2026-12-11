@@ -305,6 +305,7 @@ case "$1 $2" in
   "attestation verify")
     [ -f "$X402_STUB_FAIL" ] && {{ echo "verify failed {MARK}"; exit 1; }}
     exec python3 "$X402_STUB_DIR/verify.py" "$3" ;;
+  "run download") [ -n "$X402_STUB_RUN" ] && cp "$X402_STUB_RUN" "$9/run.json"; echo "{MARK}" ;;
   "pr list") echo '[{{"number": 1, "labels": [], "comments": [{{"author": {{"login": "x"}}, "body": "{MARK}"}}]}}]' ;;
   *) echo "{MARK}" ;;
 esac
@@ -436,23 +437,50 @@ class NoLeak(unittest.TestCase):
         for o in outs:
             self.assertNotIn(FAIL_ID, o)
 
-    def test_apply_and_check_refuse_a_failing_suite_run(self) -> None:
-        run = run_doc(self.commit, results={"P2": {"status": "fail", "reason": FAIL_ID}, FAIL_ID: {"status": "fail"}})
+    def test_label_refuses_a_failing_linked_run_with_one_neutral_line(self) -> None:
+        from test_matrix_rows import body  # noqa: PLC0415
+        run = os.path.join(self.out, "linked.json")
+        json.dump(run_doc(self.commit, results={"P2": {"status": "warn", "reason": FAIL_ID}, FAIL_ID: {"status": "fail"}}),
+                  open(run, "w"))
+        self.env.update(X402_STUB_RUN=run, ISSUE_BODY=body(**{
+            "Full-suite run with an attestation (optional)": REPO_URL + "/actions/runs/5"}))
         before = self.tree_digest()
-        self.assertEqual(A.apply_suite(verified(self.commit, run), self.root), A.REFUSED_NOT_PASSING)
+        rc, o = self.tool("auto_listing.py", "label", "--slug", SLUG, "--root", self.root)
+        self.assertEqual(rc, 0, o)
+        self.assertIn("not eligible", o)
+        self.assertIn(f"auto_listing: - {A.NOT_LISTED}", o)
+        listed = [ln for ln in o.splitlines() if ln.startswith("auto_listing: - ")]
+        self.assertEqual(listed, [f"auto_listing: - {A.NOT_LISTED}"])
+        self.assertNotIn(FAIL_ID, o)
+        self.assertNotIn("P2", o)
         self.assertEqual(self.tree_digest(), before)
-        # A committed suite run edited to hold a failing check: the checks ask for withdrawal, naming no check.
+        os.remove(run)
+        self.clean(o)
+
+    def test_apply_and_check_refuse_a_failing_suite_run(self) -> None:
+        before = self.tree_digest()
         self.assertEqual(A.apply_suite(verified(self.commit, run_doc(self.commit)), self.root), 0)
+        good = self.tree_digest()
         p = os.path.join(self.root, AL.OUT, f"{SLUG}.json")
-        json.dump(verified(self.commit, run), open(p, "w"), indent=1, sort_keys=True)
-        rc1, o1 = self.tool("attestation.py", "check", "--root", self.root)
-        rc2, o2 = self.tool("matrix_rows.py", "--check", "--root", self.root)
-        self.assertEqual((rc1, rc2), (1, 1), o1 + o2)
-        self.assertIn("withdraw the row (tools/matrix_withdraw.py)", o1)
-        self.assertIn("withdraw the row (tools/matrix_withdraw.py)", o2)
-        for o in (o1, o2):
-            self.assertNotIn(FAIL_ID, o)
-            self.assertNotIn("P2", o)
+        # A fail, a warning alone, and a failing check outside the catalogue (which the counts do not see).
+        for res in ({"P2": {"status": "fail", "reason": FAIL_ID}, FAIL_ID: {"status": "fail"}},
+                    {"P2": {"status": "warn", "reason": FAIL_ID}}, {FAIL_ID: {"status": "fail"}}):
+            with self.subTest(res=sorted(res)):
+                run = run_doc(self.commit, results=res)
+                self.assertEqual(A.apply_suite(verified(self.commit, run), self.root), A.REFUSED_NOT_PASSING)
+                self.assertEqual(self.tree_digest(), good)
+                # A committed suite run edited to hold it: the checks ask for withdrawal, naming no check.
+                json.dump(verified(self.commit, run), open(p, "w"), indent=1, sort_keys=True)
+                rc1, o1 = self.tool("attestation.py", "check", "--root", self.root)
+                rc2, o2 = self.tool("matrix_rows.py", "--check", "--root", self.root)
+                self.assertEqual((rc1, rc2), (1, 1), o1 + o2)
+                self.assertIn("withdraw the row (tools/matrix_withdraw.py)", o1)
+                self.assertIn("withdraw the row (tools/matrix_withdraw.py)", o2)
+                for o in (o1, o2):
+                    self.assertNotIn(FAIL_ID, o)
+                    self.assertNotIn("P2", o)
+                self.assertEqual(A.apply_suite(verified(self.commit, run_doc(self.commit)), self.root), 0)
+        self.assertNotEqual(before, good)
 
     def test_pin_suite_check(self) -> None:
         rc1, o1 = self.tool("pin_suite.py", "--check", "--root", ROOT)

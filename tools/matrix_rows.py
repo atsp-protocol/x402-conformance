@@ -335,6 +335,9 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
             res = a["results"]
             counts = T.denominator(res, T.TIER2)  # every check the run recorded, servers and facilitators alike
             counts["needs_self_hosted"] = sum(1 for v in res.values() if v.get("reason") == SELF_HOSTED)
+            if any(not isinstance(v, dict) or v.get("status") not in ("pass", "not_applicable", "not_run")
+                   for v in res.values()):  # passing only (XC-165): a warning, or a check outside the catalogue
+                counts["failed"] = max(int(counts["failed"]), 1)
             return T.TIER1, {"counts": counts, "last_run": str(doc.get("verified_at") or "")[:10],
                              "suite_tag": tag_of(a["suite"].get("version")), "suite_status": doc.get("suite_status"),
                              "na": {k: v.get("reason") for k, v in res.items() if v.get("status") == "not_applicable"},
