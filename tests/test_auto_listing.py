@@ -455,6 +455,7 @@ class NoLeak(unittest.TestCase):
             self.assertNotIn(FAIL_ID, o)
 
     def test_label_refuses_a_failing_linked_run_with_one_neutral_line(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the verifier runs with PYTHONPATH=src only
         from test_matrix_rows import body  # noqa: PLC0415
         run = os.path.join(self.out, "linked.json")
         json.dump(run_doc(self.commit, results={"P2": {"status": "warn", "reason": FAIL_ID}, FAIL_ID: {"status": "fail"}}),
