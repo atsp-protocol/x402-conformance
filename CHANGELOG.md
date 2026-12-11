@@ -1,5 +1,12 @@
 # Changelog
 ## Unreleased
+- Payment-identifier checks are not graded on a route that does not declare the extension (task XC-136). R12, R13, R20a
+  and R20c grade how a server deduplicates one payment identifier; on a route whose 402 does not declare
+  `payment-identifier` they were graded as failures, while R19 and R21 return `unsupported` when a route does not offer
+  what they test. Now they return `unsupported` with the reason "the route's 402 does not declare the
+  payment-identifier extension, so this check was not graded", and their requests are not sent, so nothing is paid for
+  them. On a route that declares it they are graded as before. R20b, the same signed payment resent, is graded either
+  way. The stock `@x402/express` example declares no extension, so its R12, R13, R20a and R20c are now `unsupported`.
 - R2 to R9 record the facilitator calls of each paid request, and a fault the server never reached is not a pass (task
   XC-140, as amended). Each of R2 to R9 now carries `facilitator_calls` (`verify` and `settle` counted apart; R2 has
   `first` and `second`), counted on the deadline path too. R3 to R9 are graded `unsupported`, with the reason "the fault

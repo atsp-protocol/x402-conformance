@@ -18,6 +18,7 @@ import { checkClientRetry, probeRetry } from "../src/retry.js";
 import { BASE_SEPOLIA, DEVNET, startRetryServer, type RetryFault } from "../example/retry-server.js";
 import { retryingClient, type ClientFault } from "../example/retry-clients.js";
 import type { Result } from "../src/probe.js";
+import { startStockExpress } from "../example/express-server.js";
 
 const NETS = [["Solana devnet", DEVNET], ["Base Sepolia", BASE_SEPOLIA]] as const;
 const find = (rs: Result[], id: string) => {
@@ -88,6 +89,36 @@ async function conflictServer(network: string, refusal: Refusal = { status: 409,
 async function client(fault: ClientFault, network: string) {
   const h = await server("", network);
   try { return await checkClientRetry(retryingClient(network, fault), h.s.url, h.double); } finally { await h.close(); }
+}
+
+// XC-136: the stock @x402/express example (example/express-server.ts) does not declare payment-identifier, so R20a and
+// R20c are not graded on it; a route that declares it and settles the retry again (settle_both) still fails both.
+async function undeclared(network: string) {
+  const double = await startDouble(0);
+  const s = await startStockExpress(double.url, network);
+  try { return { results: await probeRetry(s.url, double, { network }), double }; } finally {
+    await s.close(); await double.close();
+  }
+}
+const NOT_DECLARED = /does not declare the payment-identifier extension/;
+
+for (const [name, net] of NETS) {
+  for (const id of ["R20a", "R20c"]) {
+    test(`payment-identifier not declared: ${id} is unsupported on a route that does not declare it, and fails on one that declares it and charges twice, ${name}`,
+      async () => {
+        const u = await undeclared(net);
+        const x = find(u.results, id);
+        assert.equal(x.status, "unsupported", JSON.stringify(x));
+        assert.equal(x.pass, false);
+        assert.match(String((x.detail as any).reason), NOT_DECLARED);
+        assert.equal((find(u.results, "R20").detail as any).declares_payment_identifier, false);
+        const d = await run("settle_both", net);
+        const y = find(d.results, id);
+        assert.equal(y.status, "fail", JSON.stringify(y));
+        assert.equal(y.pass, false);
+        assert.ok((y.detail as any).successful_settles > 1, JSON.stringify(y.detail));
+      });
+  }
 }
 
 for (const [name, net] of NETS) {

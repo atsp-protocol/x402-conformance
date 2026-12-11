@@ -10,7 +10,7 @@
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
-import { freshPayload, newPaymentId, PAYMENT_IDENTIFIER } from "./retry.js";
+import { freshPayload, newPaymentId, NOT_DECLARED, PAYMENT_IDENTIFIER } from "./retry.js";
 
 export const R12 = "R12 parallel requests that carry the same payment identifier are charged at most once, and every "
   + "one that is served names that settlement";
@@ -28,6 +28,11 @@ export interface ConcurrencyOptions {
 
 const res = (check: string, pass: boolean, detail: unknown): Result =>
   ({ check, pass, status: pass ? "pass" : "fail", detail });
+// XC-136: R12 and R13 grade how a server deduplicates one payment identifier. On a route whose 402 does not declare
+// the payment-identifier extension there is nothing to deduplicate by, so they are not graded and nothing is paid.
+const declares = (required: any) => !!required?.extensions?.[PAYMENT_IDENTIFIER];
+const unsupported = (check: string, detail: object): Result =>
+  ({ check, pass: false, status: "unsupported", detail: { ...detail, reason: NOT_DECLARED } });
 const served = (s: number) => s >= 200 && s < 300;
 
 async function offer(url: string, network?: string) {
@@ -80,6 +85,7 @@ export async function probeParallel(url: string, double: Double, opts: Concurren
   if (!("accepted" in o)) {
     return [res(R12, false, { status: o.status, error: "the route did not answer 402 with an exact offer, so nothing was graded" })];
   }
+  if (!declares(o.required)) return [unsupported(R12, { network: o.accepted.network })];
   const n = Math.max(2, opts.parallel ?? 8);
   const id = newPaymentId();
   double.mode = "reference";
@@ -98,6 +104,10 @@ export async function probeReplicas(a: string, b: string, double: Double, opts: 
   if (!("accepted" in oa) || !("accepted" in ob)) {
     return [res(R13, false, { status: [oa, ob].map((x) => ("accepted" in x ? 402 : x.status)),
       error: "a replica did not answer 402 with an exact offer, so nothing was graded" })];
+  }
+  if (!declares(oa.required) || !declares(ob.required)) {
+    return [unsupported(R13, { network: oa.accepted.network,
+      declares_payment_identifier: { "replica a": declares(oa.required), "replica b": declares(ob.required) } })];
   }
   const id = newPaymentId();
   double.mode = "reference";
