@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. Amendment to the signed task XC-156 (11 December 2026). (1) The description ends 'A check that meets a 3xx grades it by XC-129's rule, as P1 does'. XC-129's not_applicable spread over the R families would change their grades and the probe command's exit code (ts/src/cli.ts, outside the scope), and R0, R12, R13, the R20 control, R11, R23 and D1 grade any non-402 answer a failure, so a route with a benign redirect, graded on its real 402 while fetch followed, would newly FAIL. As amended, a 3xx is 'unsupported' with the redirect in the detail (AC02 restated, AC06 added). (2) Three defaults pass the global fetch as a value and follow a 3xx for callers that pass no paced fetch: resource.ts, mcp-transport.ts and header.ts (R24); head-unpaid.ts and pace.ts take the same default but pass redirect 'manual'. They join the scope, the guard refuses fetch used as a value (AC01 restated) and AC07 tests the three that followed. Nothing here is binding and CI does not read this file; it becomes part of the contract only when it is signed into proofline.json.",
  "schema": "proofline/1",
- "status": "proposed",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[XC-156]",
  "applies_after": [
