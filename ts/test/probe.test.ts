@@ -272,6 +272,16 @@ describe("CLI", () => {
       for (const id of ["R3", "R4", "R5", "R6", "R7", "R8", "R9"]) assert.equal(st[id], "unsupported", JSON.stringify(st));
       assert.equal(st.R1, fault === "refuse_before_settle" ? "fail" : "pass");
       assert.match((await cli(["--help"])).out, /any failed check exits 1/);
+      // AC04: the published docs state the same order, and 1.7.0's notes carry it as a change.
+      const text = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\s+/g, " ");
+      assert.match(text("../../README.md"), /a failed check takes precedence: any failure exits 1, whatever else is unsupported/);
+      assert.match(text("../../../README.md"), /nothing failed, but a check is unsupported/);
+      const log = text("../../../CHANGELOG.md");
+      const unreleased = log.slice(log.indexOf("## Unreleased"), log.indexOf("## 1.6.0"));
+      const changed = unreleased.indexOf("**Changed**");
+      assert.ok(changed >= 0, "no Changed block under Unreleased");
+      assert.ok(unreleased.indexOf("a run with a failed check now exits 1 even when other checks are unsupported; "
+        + "before 1.7.0 it exited 3") > changed, "the exit-code change is not under Changed");
     });
   }
   test("binding options are checked before anything starts", async () => {
