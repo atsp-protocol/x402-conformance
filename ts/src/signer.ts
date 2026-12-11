@@ -125,8 +125,9 @@ export function whyUnsignable(accepted: any): string | null {
     return "the offer's amount is not an integer string of atomic units, so nothing was signed";
   }
   const timeout = accepted?.maxTimeoutSeconds;
-  if (timeout !== undefined && !(typeof timeout === "number" && Number.isFinite(timeout) && timeout >= 0)) {
-    return "the offer's maxTimeoutSeconds is not a number, so nothing was signed";
+  // validBefore is now + the timeout, signed as a uint256: a fraction or a number past 2^53 would not be an integer.
+  if (timeout !== undefined && !(typeof timeout === "number" && Number.isSafeInteger(timeout) && timeout >= 0)) {
+    return "the offer's maxTimeoutSeconds is not a whole number of seconds, so nothing was signed";
   }
   return null;
 }

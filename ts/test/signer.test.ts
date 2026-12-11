@@ -242,7 +242,8 @@ test("signer: recovers to the throwaway wallet's address through sign-in-with-x 
 
 test("signer: no domain, nor a usable amount, payTo or timeout: the results come back unsupported and nothing is paid", async () => {
   const d = await startDouble(0);
-  const bad = [{ amount: "0.01" }, { payTo: "abc" }, { maxTimeoutSeconds: "soon" }];
+  const bad = [{ amount: "0.01" }, { payTo: "abc" }, { maxTimeoutSeconds: "soon" }, { maxTimeoutSeconds: 60.5 },
+    { maxTimeoutSeconds: 1e308 }];
   try {
     for (const change of bad) {
       const s = await startSeller(d.url, "take", { ...offer(), ...change }, PI);
