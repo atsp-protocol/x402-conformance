@@ -13,7 +13,7 @@
    "task": "XC-156",
    "field": "criteria[XC-156-AC01].statement",
    "from": "Every fetch call in ts/src, apart from ts/src/mock-server.ts and the function answers() in ts/src/cli.ts, sends with redirect 'manual' or through the one helper (the guard exits 0); with --plant the guard checks a copy of probe.ts with one added fetch that has no redirect option, and exits 0 only when it REJECTS that copy",
-   "to": "Every fetch call in ts/src, apart from ts/src/mock-server.ts and the function answers() in ts/src/cli.ts, sends with redirect 'manual' or through the one helper, and the global fetch is never used as a value (a default parameter, '?? fetch', an argument or an assignment) outside that helper (the guard exits 0); with --plant the guard checks a copy of probe.ts that passes clean, then with one added fetch( that has no redirect option, then with the global fetch added as a default value, and exits 0 only when it REJECTS each planted copy",
+   "to": "Every fetch call in ts/src, apart from ts/src/mock-server.ts and the function answers() in ts/src/cli.ts, sends with redirect 'manual' or through the one helper, and the global fetch is never used as a value (a default parameter, '?? fetch', an argument, an assignment or an object shorthand; globalThis.fetch, window.fetch and self.fetch count as the global) outside that helper (the guard exits 0); with --plant the guard checks a copy of probe.ts that passes clean, then with one added fetch( that has no redirect option, then with the global fetch added as a default value, as an object shorthand and as a globalThis.fetch( call, and exits 0 only when it REJECTS each planted copy",
    "why": "the global fetch passed as a value (resource.ts L187, mcp-transport.ts L53/L159/L185, header.ts L116 at main f026030) follows a 3xx and is invisible to a call-site guard. The verifier command is unchanged."
   },
   {
@@ -94,13 +94,13 @@
    "to": {
     "id": "XC-156-AC06",
     "mandatory": true,
-    "statement": "A 3xx is never graded a failure for itself: R0, R12, R13 (a replica that answered 3xx, the other 402 or 3xx), the R20 control, R11 (its control, R11c, R11d and R11f, a pair with one 3xx and the other 402 or 3xx), R23 and D1, whose other non-402 answers stay failures, grade a 3xx 'unsupported' with the redirect in the detail",
+    "statement": "A 3xx is never graded a failure for itself: R0, R12, R13 (a replica that answered 3xx, the other 402 or 3xx), the R20 control, R11 (its control, R11c, R11d and R11f, a pair with one 3xx and the other 402 or 3xx), R23 and D1, whose other non-402 answers stay failures, grade a 3xx 'unsupported' with the redirect in the detail; and every probe and check the library exports is run against a route that answers 302 to everything, or is exempt with a reason, and none grades fail",
     "verifier": {
      "type": "command",
-     "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/nofollow.test.js '^nofollow: probe probe: a route that answers 302' '^nofollow: probe concurrency: a route that answers 302' '^nofollow: probe concurrency: a replica that answers 302' '^nofollow: probe retry: a route that answers 302' '^nofollow: probe binding: a route that answers 302' '^nofollow: probe binding: a pair where one route answers 302' '^nofollow: probe abort: a route that answers 302' '^nofollow: probe discovery: a facilitator whose discovery endpoints answer 302'"
+     "cmd": "cd ts && node ../tools/name_guard.mjs dist/test/nofollow.test.js '^nofollow: probe probe: a route that answers 302' '^nofollow: probe concurrency: a route that answers 302' '^nofollow: probe concurrency: a replica that answers 302' '^nofollow: probe retry: a route that answers 302' '^nofollow: probe binding: a route that answers 302' '^nofollow: probe binding: a pair where one route answers 302' '^nofollow: probe abort: a route that answers 302' '^nofollow: probe discovery: a facilitator whose discovery endpoints answer 302' '^nofollow: probe every exported probe and check grades a 302'"
     }
    },
-   "why": "a 3xx must not become a new failure on the families whose non-402 path fails; R23 (abort) and D1 were found during the build."
+   "why": "a 3xx must not become a new failure on the families whose non-402 path fails; R23 (abort) and D1 were found during the build. The enumerating test is named here too, so this criterion fails when a probe the hand list does not name breaks the rule."
   },
   {
    "task": "XC-156",

@@ -9,8 +9,9 @@ Exit 0 when every site is clean, 1 naming each bad site as file:line, 2 on a usa
 fetch follows a 3xx inside the call unless it is told not to: the follow-up is not counted, not spaced, not recorded,
 can go to another origin, and for a paid probe it carries PAYMENT-SIGNATURE there. So, in ts/src:
   - a call written fetch(...) must pass redirect: "manual" in its arguments (ts/src/nofollow.ts's fetchNoFollow does);
-  - fetch used as a value (a default parameter, `opts.fetch ?? fetch`, an argument) is refused, because the call it
-    reaches cannot be checked here; use fetchNoFollow as the value instead. `typeof fetch` and a property named fetch
+  - fetch used as a value (a default parameter, `opts.fetch ?? fetch`, an argument, an object shorthand `{ fetch }`)
+    is refused, because the call it reaches cannot be checked here; use fetchNoFollow as the value instead.
+    `globalThis.fetch`, `window.fetch` and `self.fetch` are the same global. `typeof fetch` and a property named fetch
     (`fetch: f`, `fetch?: ...`, `opts.fetch`) are not uses of the global;
   - exempt, with the reason: ts/src/mock-server.ts (our own loopback servers) and the body of the function answers()
     in ts/src/cli.ts (the readiness poll of our own server on 127.0.0.1). Only that function: a new fetch elsewhere in
@@ -18,8 +19,9 @@ can go to another origin, and for a paid probe it carries PAYMENT-SIGNATURE ther
 Comments, strings and regular-expression literals are masked before matching, so a fetch( in a comment is not a site.
 
 --plant checks the guard itself: a clean copy of probe.ts must pass, and the same copy with one added fetch( that has
-no redirect option, and again with the global fetch added as a default value, must each be rejected, naming that line.
-It exits 0 only when all three hold.
+no redirect option, then the global fetch added as a default value, as an object shorthand and as a globalThis.fetch(
+call, must each be rejected, naming that line.
+It exits 0 only when every one holds.
 """
 from __future__ import annotations
 
@@ -33,7 +35,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXEMPT_FILES = {"mock-server.ts"}
 EXEMPT_FUNCTIONS = {"cli.ts": ["answers"]}
 MANUAL = re.compile(r"""redirect\s*:\s*["'`]manual["'`]""")
-CALL_OR_VALUE = re.compile(r"(?<![\w$.])fetch(?![\w$])")
+# the global fetch: bare, or reached through globalThis, window or self (a property named fetch elsewhere is not it)
+CALL_OR_VALUE = re.compile(r"(?:(?<![\w$.])|(?<=\bglobalThis\.)|(?<=\bwindow\.)|(?<=\bself\.))fetch(?![\w$])")
 REGEX_BEFORE = set("(,=:[!&|?{};+-*%<>~^")
 
 
@@ -145,8 +148,6 @@ def check_file(path: str, shown: str | None = None) -> list[str]:
             continue  # a type, not a use
         if re.match(r"\s*\??\s*:", rest) and not re.search(r"[?:]\s*$", before[-1:] or ""):
             continue  # a property named fetch: `fetch: f`, `fetch?: typeof fetch`
-        if re.match(r"\s*[,}]", rest) and re.search(r"[{,]\s*$", before):
-            continue  # shorthand property `{ fetch }` names a local or parameter called fetch; it is checked where bound
         bad.append(f"{where}: the global fetch used as a value (its calls cannot be checked here; use fetchNoFollow)")
     return bad
 
@@ -174,11 +175,13 @@ def plant() -> int:
         plants = {
             "a call": "export async function planted(url: string) {\n  return fetch(url, { method: \"GET\" });\n}\n",
             "a value": "export const plantedDefault = (o: { fetch?: typeof fetch }) => o.fetch ?? fetch;\n",
+            "a shorthand": "export const plantedOptions = () => ({ fetch });\n",
+            "a globalThis call": "export const plantedGlobal = (u: string) => globalThis.fetch(u);\n",
         }
         for what, code in plants.items():
             shutil.copyfile(src, copy)
             body = open(copy, encoding="utf-8").read()
-            line = body.count("\n") + 1 + (1 if what == "a call" else 0) + 1
+            line = body.count("\n") + 2 + (1 if what == "a call" else 0)
             with open(copy, "a", encoding="utf-8") as f:
                 f.write("\n" + code)
             got = check_file(copy, "probe.ts (planted)")
