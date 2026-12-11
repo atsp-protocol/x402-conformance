@@ -21,6 +21,13 @@
   `.github/workflows/maintainer-run.yml`, started by the owner's account, and only for a row whose consent includes
   the new form box. A run that does not pass publishes nothing. Labels: "Maintainer-verified (live)" and
   "Maintainer-verified (package)". `tools/row_from_evidence.py` gains `--bundle`, `--pr` and `--no-matrix`.
+
+- Release watch (task XC-167): `tools/release_watch.py` finds new releases of projects I have run and reported, from
+  npm, PyPI and GitHub only, and queues each one for my go (`awaiting-owner-go`). It runs nothing, sends no mail and
+  writes only its queue and digest. An entry moves only through `approve --by` and `done --report`. A release after
+  the six-month free period is queued as expired and cannot be approved, and a renewal reminder is written at five
+  months. The watchlist is private and never committed. `docs/RERUNS.md` describes the owner-go session, including
+  `matrix_withdraw.py --due`. Tests are in `tests/test_release_watch.py`: Watch, OwnerGo, Expiry, Hosts and Writes.
 - Every unpaid request other than GET goes to a host off loopback only with the operator's written permission, in the
   checks that send one of their own as well as in the route probes (a follow-up to XC-145). R11c's POST
   (`probeBinding` with `byMethod`), G1's `message/send` (`checkA2aMirrorsHttp`), every request of an MCP session
