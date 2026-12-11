@@ -421,6 +421,8 @@ it targets. Transaction links, the full `run.json` and its hash are in [evidence
 other facilitators go in the [matrix](docs/MATRIX.md), which is opt-in: a project is listed only after it accepts, and I
 run the suite against a third party only with the operator's permission. Verify-only F checks against open-source
 facilitators built at a pinned commit and run on loopback as my own instance are signed as XC-51 and not built yet.
+New releases of projects I have reported are queued for my go, never rerun or mailed by themselves
+([docs/RERUNS.md](docs/RERUNS.md)).
 
 ## Roadmap
 

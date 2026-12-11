@@ -1,5 +1,11 @@
 # Changelog
 ## Unreleased
+- Release watch (task XC-167): `tools/release_watch.py` finds new releases of projects I have run and reported, from
+  npm, PyPI and GitHub only, and queues each one for my go (`awaiting-owner-go`). It runs nothing, sends no mail and
+  writes only its queue and digest. An entry moves only through `approve --by` and `done --report`. A release after
+  the six-month free period is queued as expired and cannot be approved, and a renewal reminder is written at five
+  months. The watchlist is private and never committed. `docs/RERUNS.md` describes the owner-go session, including
+  `matrix_withdraw.py --due`. Tests are in `tests/test_release_watch.py`: Watch, OwnerGo, Expiry, Hosts and Writes.
 - R11f signs its sign-in-with-x message for the network of the offer the payment gate passed, and only on an EVM test
   chain (a follow-up to XC-157). It signed for the first chain the fresh 402 declared, which could be Base mainnet
   (eip155:8453) when that was listed first. Each SIWX route's first exact offer on an EVM test chain is now the one
