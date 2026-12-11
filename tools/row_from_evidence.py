@@ -125,8 +125,11 @@ def open_pr(root: str, row: str, tier: str) -> int:
     branch = f"matrix/{row}-{tier or 'row'}"
     paths = [os.path.join(ROWS, row), "docs"]
     msg = f"matrix: list {row} ({tier or 'evidence'})"
-    for cmd in (["git", "checkout", "-b", branch], ["git", "add", "--", *paths], ["git", "commit", "-q", "-m", msg],
-                ["git", "push", "-q", "origin", branch],
+    # The sign job checks out with persist-credentials: false, so git gets GH_TOKEN through gh, and the runner has
+    # no git identity, so the commit names the Actions bot.
+    bot = ["-c", "user.name=github-actions[bot]", "-c", "user.email=41898299+github-actions[bot]@users.noreply.github.com"]
+    for cmd in (["git", "checkout", "-b", branch], ["git", "add", "--", *paths], ["git", *bot, "commit", "-q", "-m", msg],
+                ["gh", "auth", "setup-git"], ["git", "push", "-q", "origin", branch],
                 ["gh", "pr", "create", "--head", branch, "--title", msg, "--body",
                  f"A {tier or 'evidence'} run of {row} passed every check it ran. Nothing merges automatically."]):
         rc = subprocess.run(cmd, cwd=root).returncode

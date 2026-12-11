@@ -226,6 +226,14 @@ class Refusals(unittest.TestCase):
         self.t = Tree(kind="live", maintainer={"kind": "live", "endpoint": "http://demo.example/paid"})
         self.refused(self.t.run("live", path=None), "https")
 
+    def test_package_dispatch_of_a_live_row_runs_live(self) -> None:
+        # The workflow always passes `package`; a live row is still checked as a live row.
+        self.t = Tree(kind="live", maintainer={"kind": "live", "endpoint": "http://demo.example/paid"})
+        self.refused(self.t.run("package", path=None), "https")
+
+    def test_live_dispatch_of_a_package_row(self) -> None:
+        self.refused(self.t.run("live", path=None), "'live'")
+
     def test_owner_and_consent_pass_the_gate(self) -> None:
         # The good case gets past every refusal (here to the registry lookup, which answers 200).
         plan = M.package_plan(M.load_row(self.t.root, "demo-pkg"), "1.2.3", self.t.root, None, lambda u: 200)

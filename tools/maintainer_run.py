@@ -352,7 +352,13 @@ def main(argv: list[str] | None = None, env: dict[str, str] | None = None,
         if not VERSION.fullmatch(args.version):
             raise Refused("bad version")
         row = load_row(root, args.slug)
-        if args.kind == "live":
+        # The row decides the kind. The workflow always passes `package`, so a live row is dispatched the same way;
+        # `live` is the narrower ask and never starts a container for a package row.
+        m = row.get("maintainer")
+        kind = m.get("kind") if isinstance(m, dict) else None
+        if args.kind == "live" and kind != "live":
+            raise Refused("the row does not arrange a 'live' maintainer run")
+        if kind == "live":
             if rel is not None:
                 raise Refused("--path is for the package kind")
             target, _tid = live_target(row)
