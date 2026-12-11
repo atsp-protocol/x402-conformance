@@ -20,8 +20,10 @@ A row is eligible only when all of these hold; anything else stays on the hand p
   - the run was signed by the suite's own workflow (signer 'suite-workflow'), at the pinned commit, on a
     GitHub-hosted runner, for the row's repository (tools/attestation.py verify records these from the certificate)
   - the suite is current, at least one check ran and every check that ran passed
-  - no applicable check is missing, and every not-applicable check carries the reason the suite derives from the row
-    type and the offer the probe read (DERIVED_NA below); there is no other way to declare a check not applicable
+  - no check the package run grades (GRADED below: the tier-1 external checks for a server, S0-S4 for a facilitator)
+    is missing; every other applicable check is recorded 'needs the self-hosted run' and the row is listed at tier 1,
+    never tier 2; every not-applicable check carries the reason the suite derives from the row type and the offer the
+    probe read (derived_na below); there is no other way to declare a check not applicable
   - the row form is valid with all four consents, and the signed run.json names this row and carries all four
     consents (listing, data_license, testnet_only, badge): ticks in an issue alone never make a row automatic
 
@@ -86,6 +88,12 @@ R_A2A = "the server does not use the A2A transport"
 R_BAZAAR = "the 402 carries no bazaar extension"
 R_WELLKNOWN = "the origin serves no /.well-known/x402"
 R_PERMIT2 = "the offer has no EVM exact Permit2 transfer"
+# What the package run grades from outside the container (unpaid requests to 127.0.0.1): a server the tier-1 external
+# checks, a facilitator S0-S4 (GET /supported). Every other applicable check needs the project's own self-hosted run
+# and is recorded not_run with this reason; it never counts as passed, and the row is listed at tier 1, not tier 2.
+GRADED = {"server": frozenset({"P1", "P2", "P3", "P4", "P5", "P6", "P7", "P9", "P10", "R16a", "R24"}),
+          "facilitator": frozenset({"S0", "S1", "S2", "S3", "S4"})}
+R_SELF_HOSTED = "needs the self-hosted run"
 
 
 def family(cid: str) -> str:
@@ -208,6 +216,9 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
         elif st == "not_applicable":
             if cid not in na or e.get("reason") != na[cid]:  # type: ignore[union-attr]
                 undeclared.append(cid)
+        elif (st == "not_run" and cid not in na and cid not in GRADED.get(str(kind), ())
+              and e.get("reason") == R_SELF_HOSTED):  # type: ignore[union-attr]
+            continue  # outside what the package run grades: shown as needing the self-hosted run
         else:
             missing.append(cid)
     extra = sorted(set(res) - set(ids))  # type: ignore[arg-type]
