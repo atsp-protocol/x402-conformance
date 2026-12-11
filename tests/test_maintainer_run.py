@@ -37,6 +37,7 @@ const http = require('http');
 const port = Number(process.argv[2]); const mode = process.argv[3] || 'pass';
 const pr = '%PR%';
 const marker = Buffer.from('%MARK%', 'base64').toString();
+if (mode === 'log') { console.log('demo server log ' + marker); console.error('demo server err ' + marker); }
 http.createServer((req, res) => {
   if (req.url.startsWith('/.well-known')) { res.writeHead(404, {'content-length': '0'}); return res.end(); }
   if (mode === 'fail') { res.writeHead(200, {'content-type': 'text/plain', 'x-demo': marker}); return res.end(marker); }
@@ -296,6 +297,29 @@ class NoLeak(unittest.TestCase):
                     continue
                 for p, data in tree_text(root):
                     if p == private[0] / "suite.json":
+                        continue
+                    self.assertNotIn(marker.encode(), data, str(p))
+        finally:
+            t.close()
+
+    def test_passing_run_keeps_the_server_log_private(self) -> None:
+        # A run that passes publishes its bundle; what the package printed stays in the private folder.
+        marker = "demo-log-" + base64.b32encode(os.urandom(10)).decode().lower()
+        t = Tree(mode="log", marker=marker)
+        try:
+            cwd = Path.cwd()
+            rc, out, err = t.run()
+            self.assertEqual((rc, out, err), (0, "maintainer run finished\n", ""))
+            self.assertEqual(t.passed(), "passed=true\n")
+            self.assertTrue((t.root / "mrun" / "run.json").is_file())
+            private = [p for p in t.temp.iterdir()]
+            self.assertEqual(len(private), 1)
+            self.assertIn(marker.encode(), (private[0] / "docker.log").read_bytes())
+            for root in (t.dir, cwd / "mrun", ROOT / "mrun"):
+                if not root.exists():
+                    continue
+                for p, data in tree_text(root):
+                    if p.is_relative_to(private[0]):
                         continue
                     self.assertNotIn(marker.encode(), data, str(p))
         finally:
