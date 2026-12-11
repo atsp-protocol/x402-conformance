@@ -240,7 +240,7 @@ test("signer: recovers to the throwaway wallet's address through sign-in-with-x 
   } finally { await s.close(); await fac.close(); await d.close(); }
 });
 
-test("signer: no domain, nor a usable amount, payTo or timeout: the results come back unsupported and nothing is paid", async () => {
+test("signer: no domain nor a usable amount, payTo or timeout: the results come back unsupported and nothing is paid", async () => {
   const d = await startDouble(0);
   const bad = [{ amount: "0.01" }, { payTo: "abc" }, { maxTimeoutSeconds: "soon" }, { maxTimeoutSeconds: 60.5 },
     { maxTimeoutSeconds: 1e308 }];
@@ -336,7 +336,7 @@ test("signer: no domain in the offer: nothing is paid, and every paid check is u
   } finally { await s.close(); await dear.close(); await d.close(); }
 });
 
-test("signer: refused before the facilitator: those checks are unsupported, R1 stays a failure, the CLI exits 1", async () => {
+test("signer: refused before the facilitator is called: those checks are unsupported, R1 stays a failure, the CLI exits 1", async () => {
   const d = await startDouble(0);
   const s = await startSeller(d.url, "refuse", offer(), PI);
   const dear = await startSeller(d.url, "refuse", offer("20000"), PI);
@@ -369,7 +369,7 @@ test("signer: refused before the facilitator: those checks are unsupported, R1 s
   } finally { await s.close(); await dear.close(); await d.close(); }
 });
 
-test("signer: refused before the facilitator, the control: a seller that serves without the facilitator still fails", async () => {
+test("signer: refused before the facilitator is called, the control: a seller that serves without the facilitator still fails", async () => {
   const d = await startDouble(0);
   const s = await startSeller(d.url, "serve-free", offer(), PI);
   try {
