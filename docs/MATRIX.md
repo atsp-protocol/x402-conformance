@@ -199,7 +199,7 @@ runner, your repository, the row and all four consents in the signed `run.json`)
 
 - it was opened by `github-actions[bot]` from a branch of this repository;
 - it changes only that row's files (`matrix/rows/<slug>.json`, `matrix/attestations/<slug>.json` and the generated
-  table, badge and Pages files, which `tools/matrix_rows.py --check` proves are generated);
+  table, README matrix block, badge and Pages files, which `tools/matrix_rows.py --check` proves are generated);
 - it has carried the label for 24 hours at an unchanged head, with no `matrix-row: hold` label;
 - the eligibility, recomputed from the files at that head, still passes.
 

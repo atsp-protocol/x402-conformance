@@ -241,6 +241,16 @@ class Merge(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertEqual(actions, [{"merge": 5, "head": "c" * 40, "slug": SLUG}, {"dispatch": "pages.yml"}], out)
 
+    def test_the_row_pr_carries_the_regenerated_readme_block(self) -> None:
+        # matrix_rows.py --write rewrites README's matrix block (XC-165), so README.md is one of the row's files.
+        self.assertIn("README.md", self.tree)
+        self.assertNotEqual(self.tree["README.md"], open(os.path.join(self.root, "README.md"), encoding="utf-8").read())
+        self.assertIn(SLUG, self.tree["README.md"])
+
+    def test_a_head_with_a_stale_readme(self) -> None:
+        stale = {**self.tree, "README.md": open(os.path.join(self.root, "README.md"), encoding="utf-8").read()}
+        self.refused("tools/matrix_rows.py --check fails at the head", self.pr(tree=stale))
+
     def test_an_extra_path(self) -> None:
         self.refused("outside the row's files", self.pr(files=[*self.tree, "tools/auto_listing.py"]))
 

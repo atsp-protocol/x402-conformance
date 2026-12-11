@@ -64,7 +64,7 @@ STAMP = "matrix-row: auto at "
 ROWS = "matrix/rows"
 OUT = "matrix/attestations"
 PIN = "matrix/queue/suite.json"
-GENERATED = ("docs/MATRIX.md", "docs/site/matrix/index.html", "docs/site/matrix/rows.json")
+GENERATED = ("README.md", "docs/MATRIX.md", "docs/site/matrix/index.html", "docs/site/matrix/rows.json")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 
