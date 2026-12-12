@@ -24,7 +24,7 @@ Release map: [RELEASES.md](RELEASES.md). What the suite covers, check by check: 
 How the project is run: [GOVERNANCE.md](GOVERNANCE.md).
 
 <!-- docs-aligned:counts -->
-The catalogue has 85 checks in 11 families: 41 normative, 29 security profile and 15 resilience ([docs/COVERAGE.md](docs/COVERAGE.md)). The contract, `proofline.json`, has 151 tasks and 970 acceptance criteria; 94 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](docs/VV.md)). 1 more are proposed in unsigned addenda (XC-127).
+The catalogue has 85 checks in 11 families: 41 normative, 29 security profile and 15 resilience ([docs/COVERAGE.md](docs/COVERAGE.md)). The contract, `proofline.json`, has 151 tasks and 970 acceptance criteria; 101 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](docs/VV.md)). 1 more are proposed in unsigned addenda (XC-127).
 <!-- /docs-aligned:counts -->
 
 ## 60-second quickstart
@@ -520,7 +520,9 @@ a probe's `method`) goes to a host off loopback only with `--operator-permission
 the library, which refuses it before any request), and `resource` never sends a payment or a signature. Both are tested. The probe's facilitator
 double listens on loopback only and never touches a chain. A facilitator credential, if you give
 one, comes from the environment, goes only to the host you name and is never printed. The devnet runner refuses
-mainnet and any third-party facilitator without written permission.
+mainnet and any third-party facilitator without written permission. A facilitator maintainer run sends one GET
+/supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no payment, only to a
+devnet or testnet endpoint whose operator gave written permission; it never follows a redirect.
 
 ## Security
 

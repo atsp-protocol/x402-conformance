@@ -127,3 +127,16 @@ body:
       options:
         - label: Optitransfer may run the suite against the endpoint or package named here, by arrangement
           required: false
+  - type: checkboxes
+    id: facilitator_operator
+    attributes:
+      label: Facilitator operator
+      description: >-
+        Optional, for the facilitator kind of maintainer run (Maintainer-verified (facilitator), S0-S4, F15, F16): tick
+        this only if you operate the facilitator named in this issue. It is your written permission for one GET
+        /supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no payment, on
+        your devnet or testnet facilitator, at least 5 s apart. Name the facilitator's https URL and its testnet id in
+        this issue; mainnet is never run.
+      options:
+        - label: I operate this facilitator and give Optitransfer written permission for the unpaid facilitator run
+          required: false

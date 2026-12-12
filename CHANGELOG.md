@@ -1,5 +1,12 @@
 # Changelog
 ## Unreleased
+- XC-171, a facilitator kind of maintainer run: a row whose facilitator's operator gave written permission (the
+  matrix-row form's Facilitator operator box, `consent.facilitator_operator`) and that names its devnet or testnet
+  facilitator and testnet id can be run as `maintainer-facilitator`. The run (`src/x402conf/unpaid_facilitator.py`)
+  sends one GET /supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no
+  payment, at least 5 s apart, follows no redirect, and grades S0-S4, F15 and F16. A passing run is listed with the
+  badge "Maintainer-verified (facilitator) · S0-S4, F15, F16"; every other facilitator check shows as needing the
+  self-hosted run. The suite's testnet list gains Sui testnet and Arc testnet.
 - `x402conf live` writes S0 on a pass too (task XC-132). Before, S0 appeared in the results only when GET /supported
   failed to answer HTTP 200 with a JSON object, so a raw file from a passing run had S1 to S4 and could not show that
   S0 was checked. S0 now comes first on every run, with the HTTP status and the body type as its detail.
