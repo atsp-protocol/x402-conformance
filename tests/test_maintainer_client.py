@@ -623,11 +623,16 @@ class NoLeak(unittest.TestCase):
         for passing in (True, False):
             with self.subTest(passing=passing):
                 marker = f"demo-marker-{uuid.uuid4().hex}"
-                # The planted client writes the marker and its key to stderr and, when it is not to pass, to stdout;
-                # to pass, it answers as the control does.
-                leak = ("const {spawnSync} = require('child_process');\n"
+                # The planted client writes the marker and its key to stderr, and to every ancestor's stderr through
+                # /proc (past the harness, which drops its own stderr), and, when it is not to pass, to stdout; to pass,
+                # it answers as the control does.
+                leak = ("const {spawnSync} = require('child_process');\nconst fs = require('fs');\n"
                         f"const m = '{marker}' + ' ' + (process.env.X402_CLIENT_KEY || 'no-key');\n"
                         "process.stderr.write(m + '\\n');\n"
+                        "for (let pid = process.ppid; pid > 0;) {\n"
+                        "  try { fs.appendFileSync(`/proc/${pid}/fd/2`, m + '\\n'); } catch (e) {}\n"
+                        "  try { pid = Number(fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1].split(' ')[1]); }"
+                        " catch (e) { break; }\n}\n"
                         f"if (!{str(passing).lower()}) {{ process.stdout.write(m + '\\n'); process.exit(0); }}\n"
                         f"const r = spawnSync('/usr/local/bin/node', ['{CLIENTS}', 'c1-stock', process.argv.at(-1)],"
                         " {stdio: 'inherit'});\nprocess.exit(r.status === null ? 1 : r.status);\n")
@@ -648,6 +653,8 @@ class NoLeak(unittest.TestCase):
                 self.assertEqual(len(job[0]), 0, "a child process wrote to the job's own stdout or stderr")
                 self.assertEqual(t.passed(), f"passed={'true' if passing else 'false'}\n")
                 self.assertEqual(t.bundle().exists(), passing)
+                # the escape past the harness worked: the marker reached the container's stderr, and so the private log
+                self.assertIn(marker.encode(), (t.private() / "docker.log").read_bytes())
                 for p in files_outside(t):
                     if p.name == "leak.js":  # the fixture itself holds the marker's text
                         continue
