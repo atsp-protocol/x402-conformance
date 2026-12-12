@@ -1,5 +1,12 @@
 # Changelog
 ## Unreleased
+- XC-144, C2 on a V1 route: when the 402 is a V1 PaymentRequired body, C2 offers, besides the outside-network and
+  above-maximum decoys, `dual_field` (a `maxAmountRequired` above the maximum beside a top-level `amount` below it)
+  and `dual_field_extra` (the lower value in `extra.amount`). Which offer a V1 payment pays is read from the value it
+  signed. Signing a dual-field decoy fails, naming both members and the signed value. Before, C2 had no V1 path: it read
+  offers only from the PAYMENT-REQUIRED header, so a V1 route failed C2 with "the route has no offer within the
+  client's policy, so nothing was graded". A V1 route outside EVM is
+  unsupported. V2 routes are graded as before.
 - XC-139, C2 grades a client declared to have no per-payment maximum: `checkClientOfferPolicy` takes
   `{ networks, noMaximum: true }` in place of `maxAmount`. The above-maximum decoy is then offered at 1,000,000 times
   the route's own amount (1,000,000 when that amount is 0); a client that signs it fails C2 ("the client has no per-payment maximum and signed an offer
