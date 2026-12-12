@@ -10,6 +10,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from x402conf import cli
+from x402conf import external
 from x402conf import harness as H
 from x402conf import mock as M
 from x402conf import spec as S
@@ -971,6 +972,85 @@ class S0OnPass(unittest.TestCase):
         self.assertIs(s0[0]["pass"], True)
         self.assertEqual(s0[0]["detail"], {"http": 200, "body_type": "dict"})
         self.assertEqual(checks[0]["check"], H.S0, "S0 comes first, before S1-S4")
+
+class PacingRecordsStatus(unittest.TestCase):
+    """XC-134-AC01. Every pacing.requests entry of a Python resource run against loopback records what came back:
+    the HTTP status, or the error when there was no answer."""
+
+    def run_cli(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            rc = cli.main(["resource", *args])
+        return rc, json.loads(out.getvalue())
+
+    def test_every_request_of_a_resource_run_has_its_status(self):
+        base = _p1_routes(self)
+        rc, doc = self.run_cli(f"{base}/pr409", f"{base}/free200", f"{base}/broken500", f"{base}/missing404")
+        reqs = doc["pacing"]["requests"]
+        self.assertEqual(doc["pacing"]["sent"], len(reqs))
+        self.assertEqual(len(reqs), 4)
+        self.assertEqual([r["status"] for r in reqs], [409, 200, 500, 404])
+        self.assertTrue(all("error" not in r for r in reqs), reqs)
+
+    def test_the_malformed_header_and_well_known_requests_have_theirs(self):
+        import base64
+        import http.server
+        import threading
+        pr = base64.b64encode(json.dumps({"x402Version": 2, "resource": {"url": "http://127.0.0.1/paid"},
+                                          "accepts": []}).encode()).decode()
+
+        class Route(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                sig = self.headers.get("PAYMENT-SIGNATURE")
+                status = 404 if self.path.startswith("/.well-known") else 402 if sig is None else 400
+                raw = b'{"error": "x"}'
+                self.send_response(status)
+                self.send_header("content-type", "application/json")
+                if status == 402:
+                    self.send_header("payment-required", pr)
+                self.send_header("content-length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Route)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        rc, doc = self.run_cli(f"http://127.0.0.1:{srv.server_address[1]}/paid", "--well-known", "--malformed-header")
+        reqs = doc["pacing"]["requests"]
+        self.assertEqual(len(reqs), 2 + len(external.MALFORMED_HEADERS), reqs)
+        self.assertEqual(reqs[0]["status"], 402)
+        self.assertEqual(reqs[1]["status"], 404)
+        self.assertEqual({r["status"] for r in reqs[2:]}, {400})
+
+    def test_a_request_with_no_answer_records_the_error(self):
+        import socket
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+        s.close()  # nothing listens on this port now: the connection is refused
+        rc, doc = self.run_cli(f"http://127.0.0.1:{port}/paid")
+        reqs = doc["pacing"]["requests"]
+        self.assertEqual(len(reqs), 1)
+        self.assertNotIn("status", reqs[0])
+        self.assertIsInstance(reqs[0]["error"], str)
+        self.assertRegex(reqs[0]["error"], r"(?i)refused")
+        self.assertLessEqual(len(reqs[0]["error"]), 200)
+
+    def test_every_entry_has_a_status_or_an_error(self):
+        base = _p1_routes(self)
+        import socket
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        dead = s.getsockname()[1]
+        s.close()
+        rc, doc = self.run_cli(f"{base}/pr409", f"http://127.0.0.1:{dead}/paid", f"{base}/broken500")
+        for r in doc["pacing"]["requests"]:
+            self.assertTrue(isinstance(r.get("status"), int) or isinstance(r.get("error"), str), r)
+
 
 def _p1_routes(test):
     import base64

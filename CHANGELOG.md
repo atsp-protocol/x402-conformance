@@ -3,6 +3,9 @@
 - `x402conf live` writes S0 on a pass too (task XC-132). Before, S0 appeared in the results only when GET /supported
   failed to answer HTTP 200 with a JSON object, so a raw file from a passing run had S1 to S4 and could not show that
   S0 was checked. S0 now comes first on every run, with the HTTP status and the body type as its detail.
+- Each `pacing.requests` entry records what came back (task XC-134): the HTTP status, or, when there was no answer,
+  the error (its type and reason, at most 200 characters). Before, the record of what was sent to a host gave the
+  time, method, URL and wait but not the answer. In both the Python pacer and the TypeScript paced fetch.
 
 ## 1.7.0 (2026-12-12)
 - The contract: XC-164, Release 1.7.0, carries every task merged since 1.6.0. It adds twenty-two checks: P9 and P10
