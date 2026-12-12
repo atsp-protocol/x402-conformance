@@ -1,0 +1,238 @@
+{
+  "about": "PROPOSED, UNSIGNED. Drafted for after v1.7.0 (XC-164). Only the owner signs or folds.",
+  "schema": "proofline/1",
+  "status": "merged into proofline.json (signed)",
+  "proposed_by": "mgillr",
+  "target": "proofline.json",
+  "applies_after": "XC-164 (v1.7.0) released",
+  "not_contract_tasks": {
+    "restate": [
+      {
+        "id": "XC-98-AC05",
+        "from": "The row schema has tier (external-verified, full-suite-self-hosted, maintainer-live, maintainer-package or null) and attestation (matrix/attestations/<slug>.json); the queue's external run publishes a tier-1 row; committed attestations match their rows",
+        "to": "The row schema has tier (external-verified, full-suite-self-hosted, maintainer-live, maintainer-package, maintainer-facilitator or null) and attestation (matrix/attestations/<slug>.json); the queue's external run publishes a tier-1 row; committed attestations match their rows",
+        "cmd_from": "python3 -c \"import json,sys;p=json.load(open('matrix/schema/row.schema.json'))['properties'];ok=set(p['tier']['enum'])=={'external-verified','full-suite-self-hosted','maintainer-live','maintainer-package',None} and 'matrix/attestations' in p['attestation']['pattern'];sys.exit(0 if ok else 1)\" && python3 tools/attestation.py check && PYTHONPATH=src python3 -m unittest -v tests.test_run_queue.RunQueue.test_publish_turns_the_external_run_into_a_tier_1_row tests.test_run_queue.RunQueue.test_attest_requests_follow_the_same_rules",
+        "cmd_to": "python3 -c \"import json,sys;p=json.load(open('matrix/schema/row.schema.json'))['properties'];ok=set(p['tier']['enum'])=={'external-verified','full-suite-self-hosted','maintainer-live','maintainer-package','maintainer-facilitator',None} and 'matrix/attestations' in p['attestation']['pattern'];sys.exit(0 if ok else 1)\" && python3 tools/attestation.py check && PYTHONPATH=src python3 -m unittest -v tests.test_run_queue.RunQueue.test_publish_turns_the_external_run_into_a_tier_1_row tests.test_run_queue.RunQueue.test_attest_requests_follow_the_same_rules",
+        "why": "the tier enum is pinned as an exact set; the XC-171 shape edit turns it red on a scratch tree (measured)"
+      }
+    ],
+    "owner_rule_change": {
+      "from": "Devnet only for /verify and /settle, against facilitators run by me or with the operator's permission.",
+      "to": "Devnet only for a payment to /verify and /settle, against facilitators run by me or with the operator's permission. Unpaid fault bodies, with no signature and no payment, may go to /verify and /settle on an operator's devnet or testnet endpoint with the operator's written permission; never mainnet.",
+      "decision": "owner: yes, 11 Dec 2026, verbatim as above."
+    },
+    "decisions": [
+      "O1 (badge): the badge and the MATRIX.md tier row name the checks the tier covers: S0-S4, F15, F16 (AC02, AC06).",
+      "O2 (/settle under F15): a mapping, not a new check; no new catalogue id.",
+      "O3 (TESTNETS): in scope; sui:testnet and eip155:5042002 added, each with a source line (AC12). Sources: https://docs.arc.io/arc/references/connect-to-arc (Chain ID 5042002, caipNetworkId eip155:5042002); https://github.com/ChainAgnostic/namespaces/blob/main/sui/caip2.md (CAIP-2 sui:testnet).",
+      "O4 (add-facilitator.yml): one pointer line to the matrix-row form for this badge (AC02).",
+      "O5 (F16): kept; invalid_payload is not_run, not fail (AC05). With one Sui id in TESTNETS, F16 is not_run for a Sui row (no unadvertised testnet of the family)."
+    ]
+  },
+  "tasks": [
+    {
+      "id": "XC-171",
+      "title": "Maintainer-verified (facilitator): S0-S4 and unpaid /verify and /settle fault cases against an operator's devnet or testnet endpoint, by written permission",
+      "phase": "verify",
+      "owner": "mgillr",
+      "team": "engineering",
+      "agent": "code agent",
+      "depends_on": [
+        "XC-164",
+        "XC-166",
+        "XC-168"
+      ],
+      "requirements": [
+        "R-MATRIX",
+        "R-ADOPT"
+      ],
+      "deadline": {
+        "from": "signed into proofline.json and every depends_on task done",
+        "days": 4
+      },
+      "lease": {
+        "hours": 24,
+        "heartbeat_hours": 2,
+        "on_lapse": [
+          "retry by the same agent",
+          "reassign to the next free agent",
+          "raise to the owner"
+        ]
+      },
+      "description": "A hosted facilitator can use no tier today: tier 1 and the live maintainer kind look at a seller's paid URL, and tier 2 needs the operator's own CI. This adds a third maintainer kind, 'facilitator', with its own tier and badge. It runs, from the row only (never the dispatch), against the facilitator endpoint the operator wrote in the row: one GET /supported (S0-S4, the existing check_supported), the three F15 bodies (non-object, empty object, scheme and network only) to POST /verify and to POST /settle, and one F16 body (a requirement for a testnet of the same family the facilitator does not advertise) to POST /verify. That is eight requests at most, at least 5 s apart, as tier 1. No body carries a signature or a payment; the run signs nothing, holds no key and never touches a chain. Every network sent is in maintainer_run's TESTNETS; a mainnet id is refused before any request. The operator's written permission is the add-row issue with the form's new facilitator_operator box ticked (consent.facilitator_operator), recorded as the run's operator permission. The row decides the kind, so maintainer-run.yml is unchanged and only the owner's account starts it (XC-166). Passing-only (XC-165): a run with any graded fail writes nothing public and its results go to the operator privately. A /settle answer is closed when it is HTTP 400, or success false with errorReason invalid_payload; a 5xx or success true is open. With it, the owner folds: XC-98-AC05 restated (below), and the owner_rules sentence (below) if he agrees that unpaid fault bodies may go to a testnet (owner: yes, 11 Dec 2026). TESTNETS gains sui:testnet and eip155:5042002 (Arc testnet), each with its source on the same line; a tier-1 run sends nothing new for them (a live run sends GETs only and ignores testnet_id; for a package run TESTNETS only gates the row and the network never reaches the container). docs/ARCHITECTURE.md names the new module in its components table; tools/interdeps.py changes only as far as interdeps --check, --docs and --drift demand for the new module and test file. Out of scope: any signed payment, key or chain call (F1-F14a and S5 need a signed payment); mainnet and any network not in TESTNETS; new catalogue ids (the check count stays as it is); changes to maintainer-run.yml, the queue (run_queue) or tier-1 caps; naming any real project or operator in the repository.",
+      "evidence_required": [
+        "branch head from git ls-remote, with every verifier's exit code run as signed",
+        "the recording double's request log for one passing and one failing run",
+        "the planted-marker NoLeak output",
+        "interdeps --check, --docs, --drift and --gate green on the branch"
+      ],
+      "scope": {
+        "allow": [
+          "matrix/schema/row.schema.json",
+          ".github/ISSUE_TEMPLATE/matrix-row.yml",
+          ".github/ISSUE_TEMPLATE/add-facilitator.yml",
+          "docs/MATRIX.md",
+          "docs/ARCHITECTURE.md",
+          "docs/INTERDEPENDENCY.md",
+          "README.md",
+          "CHANGELOG.md",
+          "src/x402conf/tiers.py",
+          "src/x402conf/unpaid_facilitator.py",
+          "tools/maintainer_run.py",
+          "tools/auto_listing.py",
+          "tools/matrix_rows.py",
+          "tools/row_from_evidence.py",
+          "tools/interdeps.py",
+          "tests/test_maintainer_facilitator.py"
+        ]
+      },
+      "criteria": [
+        {
+          "id": "XC-171-AC01",
+          "mandatory": true,
+          "statement": "The row schema adds tier 'maintainer-facilitator', maintainer kind 'facilitator' and an optional boolean consent.facilitator_operator (not required); nothing else in the schema is loosened",
+          "verifier": {
+            "type": "command",
+            "cmd": "python3 -c \"import json,sys;p=json.load(open('matrix/schema/row.schema.json'))['properties'];c=p['consent'];m=p['maintainer']['properties'];ok='maintainer-facilitator' in p['tier']['enum'] and 'facilitator' in m['kind']['enum'] and c['properties']['facilitator_operator']['type']=='boolean' and 'facilitator_operator' not in c['required'] and c.get('additionalProperties') is False;sys.exit(0 if ok else 1)\"",
+            "expect_exit": 0,
+            "timeout_s": 300
+          }
+        },
+        {
+          "id": "XC-171-AC02",
+          "mandatory": true,
+          "statement": "The form carries the operator's box (id facilitator_operator), tiers.py labels the tier 'Maintainer-verified (facilitator)', MATRIX.md lists the tier with its badge text, which names the checks it covers (S0-S4, F15, F16), and no longer says a hosted facilitator can use no tier; add-facilitator.yml carries a pointer naming this badge and the matrix-row form",
+          "verifier": {
+            "type": "command",
+            "cmd": "grep -q 'id: facilitator_operator' .github/ISSUE_TEMPLATE/matrix-row.yml && grep -q '\"Maintainer-verified (facilitator)\"' src/x402conf/tiers.py && grep -q 'Maintainer-verified (facilitator) · S0-S4, F15, F16 · x402-conformance' docs/MATRIX.md && ! grep -q 'neither tier (a hosted facilitator' docs/MATRIX.md && grep -q 'Maintainer-verified (facilitator)' .github/ISSUE_TEMPLATE/add-facilitator.yml && grep -q 'matrix-row' .github/ISSUE_TEMPLATE/add-facilitator.yml",
+            "expect_exit": 0,
+            "timeout_s": 300
+          }
+        },
+        {
+          "id": "XC-171-AC03",
+          "mandatory": true,
+          "statement": "Refusals, each before any request is sent (a recording loopback double sees nothing): the row lacks consent.maintainer_run or consent.facilitator_operator; the row's maintainer kind is not 'facilitator'; maintainer.facilitator is not a plain https URL; maintainer.testnet_id is missing or not in TESTNETS (a mainnet id included); the dispatch names an endpoint or package. Every network the run sends comes from the row (testnet_id) or from TESTNETS (the F16 network), never from the facilitator's answers",
+          "verifier": {
+            "type": "command",
+            "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_maintainer_facilitator.Refusals",
+            "expect_exit": 0,
+            "timeout_s": 300,
+            "min_tests": 6,
+            "max_skipped": 0
+          }
+        },
+        {
+          "id": "XC-171-AC04",
+          "mandatory": true,
+          "statement": "Requests, on a recording loopback double: at most eight in a run, at least 5 s apart (injected clock); only GET /supported, POST /verify and POST /settle; every POST body's paymentPayload is one of the F15 bodies or the F16 body (scheme and network only) and no request carries a signature, an authorization, a transaction, a PAYMENT-SIGNATURE or X-PAYMENT header, or a credential; a 3xx from the endpoint is recorded as the answer and its Location is never requested",
+          "verifier": {
+            "type": "command",
+            "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_maintainer_facilitator.Requests",
+            "expect_exit": 0,
+            "timeout_s": 300,
+            "min_tests": 3,
+            "max_skipped": 0
+          }
+        },
+        {
+          "id": "XC-171-AC05",
+          "mandatory": true,
+          "statement": "Grading against faulty doubles: a 5xx or success true on any F15 body at /verify or /settle fails F15; F16 passes on isValid false with invalidReason unsupported_scheme or invalid_network, fails on isValid true or a 5xx, and is not_run with a reason on invalid_payload (the payload was checked first, so the unpaid body cannot reach the network check) or when TESTNETS has no unadvertised testnet of the row's family; a /supported that fails S0-S2 fails them; S3 and S4 are graded as check_supported grades them, unchanged; the reference double passes S0-S2, F15 and F16; no new status value",
+          "verifier": {
+            "type": "command",
+            "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_maintainer_facilitator.Grading",
+            "expect_exit": 0,
+            "timeout_s": 300,
+            "min_tests": 5,
+            "max_skipped": 0
+          }
+        },
+        {
+          "id": "XC-171-AC06",
+          "mandatory": true,
+          "statement": "Passing-only and listing: a passing run writes a row with tier maintainer-facilitator and the badge 'Maintainer-verified (facilitator) · S0-S4, F15, F16 · x402-conformance <tag> · Optitransfer'; a run with any graded fail writes no bundle and no row and prints exactly 'maintainer run finished'; the listing grades S0-S4, F15 and F16 for this kind and shows every other facilitator check as needing the self-hosted run",
+          "verifier": {
+            "type": "command",
+            "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_maintainer_facilitator.Listing",
+            "expect_exit": 0,
+            "timeout_s": 300,
+            "min_tests": 3,
+            "max_skipped": 0
+          }
+        },
+        {
+          "id": "XC-171-AC07",
+          "mandatory": true,
+          "statement": "No leak: with a planted failing double whose answers carry a unique marker, the marker is in no file outside the run's private output file, and stdout and stderr carry nothing but 'maintainer run finished'",
+          "verifier": {
+            "type": "command",
+            "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_maintainer_facilitator.NoLeak",
+            "expect_exit": 0,
+            "timeout_s": 300,
+            "min_tests": 1,
+            "max_skipped": 0
+          }
+        },
+        {
+          "id": "XC-171-AC08",
+          "mandatory": true,
+          "statement": "The task's test file names no real project: every URL in it is on an example domain or loopback, or is a GitHub URL whose owner name starts with demo or example",
+          "verifier": {
+            "type": "command",
+            "cmd": "test -f tests/test_maintainer_facilitator.py || { echo missing tests/test_maintainer_facilitator.py; exit 1; }; ! grep -h -o -E 'https?://[A-Za-z0-9.-]+(/[A-Za-z0-9_.@%-]+){0,2}' tests/test_maintainer_facilitator.py | grep -v -E '://((example\\.(com|org|net)|[a-z0-9-]+\\.example|127\\.0\\.0\\.1|localhost)(/.*)?|github\\.com/(example|demo)[A-Za-z0-9_.-]*(/.*)?)$'",
+            "expect_exit": 0,
+            "timeout_s": 300
+          }
+        },
+        {
+          "id": "XC-171-AC09",
+          "mandatory": true,
+          "statement": "The run's HTTP module has no signing path: src/x402conf/unpaid_facilitator.py imports nothing from the devnet runner, the payer or eip712, and names no key, keypair or signing library",
+          "verifier": {
+            "type": "command",
+            "cmd": "test -f src/x402conf/unpaid_facilitator.py && ! grep -E -q 'eip712|NodePayer|X402C_KEYS|keypair|secret_key|private_key|nacl|secp256k1|ed25519|[.]devnet|^[[:space:]]*(from|import)[[:space:]].*devnet' src/x402conf/unpaid_facilitator.py",
+            "expect_exit": 0,
+            "timeout_s": 300
+          }
+        },
+        {
+          "id": "XC-171-AC10",
+          "mandatory": true,
+          "statement": "README's Safety section says what the facilitator run sends, and to whom",
+          "verifier": {
+            "type": "command",
+            "cmd": "awk '/^## Safety/{f=1;next} /^## /{f=0} f' README.md | tr '\\n' ' ' | grep -q -F 'one GET /supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no payment, only to a devnet or testnet endpoint whose operator gave written permission'",
+            "expect_exit": 0,
+            "timeout_s": 300
+          }
+        },
+        {
+          "id": "XC-171-AC11",
+          "mandatory": true,
+          "statement": "No regression: every signed command criterion of XC-165, XC-166 and XC-168 (32, plus XC-98-AC05; their scope criteria are checked by proofline itself), and XC-98-AC05 as restated with this task, passes on the branch, run exactly as signed",
+          "verifier": {
+            "type": "command",
+            "cmd": "python3 - <<'PY'\nimport json,subprocess,sys\nd=json.load(open('proofline.json'))\nwant=lambda c: c['id'].split('-AC')[0] in ('XC-165','XC-166','XC-168') or c['id']=='XC-98-AC05'\nbad=[]\nn=0\nfor t in d['tasks']:\n  for c in t.get('criteria',[]):\n    v=c['verifier']\n    if not want(c) or v.get('type')!='command': continue\n    n+=1\n    try:\n      r=subprocess.run(['bash','-c',v['cmd']],capture_output=True,timeout=v.get('timeout_s',300))\n      rc=r.returncode\n    except subprocess.TimeoutExpired:\n      rc='timeout'\n    if rc!=v.get('expect_exit',0): bad.append((c['id'],rc))\nprint(n,'criteria',bad)\nsys.exit(0 if n>=33 and not bad else 1)\nPY",
+            "expect_exit": 0,
+            "timeout_s": 3600
+          }
+        },
+        {
+          "id": "XC-171-AC12",
+          "mandatory": true,
+          "statement": "TESTNETS in tools/maintainer_run.py holds exactly its 15 ids plus sui:testnet and eip155:5042002 (Arc testnet), and no other id, each with its source URL in a comment on the same line",
+          "verifier": {
+            "type": "command",
+            "cmd": "python3 -c \"import sys;sys.path.insert(0,'tools');import maintainer_run as m;old=set('solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1 solana:4uhcVJyU9pJkvQyS88uRDiswHXSCkY3z eip155:84532 eip155:11155111 eip155:80002 eip155:421614 eip155:11155420 eip155:43113 eip155:1328 eip155:10143 eip155:1952 eip155:4801 eip155:59141 eip155:300 eip155:97'.split());sys.exit(0 if old|{'sui:testnet','eip155:5042002'}==set(m.TESTNETS) else 1)\" && grep -q -E '\"sui:testnet\",[[:space:]]*#.*https://github[.]com/ChainAgnostic/namespaces/blob/main/sui/caip2[.]md' tools/maintainer_run.py && grep -q -E '\"eip155:5042002\",[[:space:]]*#.*https://docs[.]arc[.]io/arc/references/connect-to-arc' tools/maintainer_run.py",
+            "expect_exit": 0,
+            "timeout_s": 300
+          }
+        }
+      ],
+      "stop_rules": [
+        "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+      ]
+    }
+  ]
+}
