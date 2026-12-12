@@ -8,11 +8,13 @@ import tempfile
 import time
 import unittest
 import xml.etree.ElementTree as ET
+from typing import Any
 
 from x402conf import cli
 from x402conf import harness as H
 from x402conf import mock as M
 from x402conf import spec as S
+from x402conf.types import Json
 
 
 def fails(results):
@@ -1344,3 +1346,103 @@ class LoopbackTable(unittest.TestCase):
         for c in cases:
             if "why" not in c:
                 self.assertEqual({c["ts"], c["py_pacing"], c["py_cli"]}, {c["ts"]}, c["url"])
+
+
+# XC-146: a route's GET and HEAD 402 answers, each with its own bazaar discovery info (None: no extensions).
+BAZAAR_QUERY = {"type": "http", "method": "GET", "queryParams": {"city": "Zurich"}}
+BAZAAR_BODY = {"type": "http", "method": "POST", "bodyType": "json", "body": {"city": "Zurich"}}
+
+
+def _bazaar_routes(test: unittest.TestCase, routes: dict[str, tuple[Any, Any]]) -> tuple[str, list[tuple[str, str]]]:
+    import base64
+    import http.server
+    import threading
+    hits: list[tuple[str, str]] = []
+
+    def pr(inp: Any) -> str:
+        doc: dict[str, Any] = {"x402Version": 2, "resource": {"url": "http://127.0.0.1/paid"}, "accepts": [
+            {"scheme": "exact", "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+             "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "amount": "1000", "maxTimeoutSeconds": 60,
+             "extra": {"name": "USDC", "version": "2"}}]}
+        if inp is not None:
+            doc["extensions"] = {"bazaar": {"info": {"input": inp}, "schema": {"type": "object"}}}
+        return base64.b64encode(json.dumps(doc).encode()).decode()
+
+    class Fake(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _answer(self, get: bool) -> None:
+            hits.append((self.command, self.path))
+            g, h = routes[self.path]
+            body = b"{}"
+            self.send_response(402)
+            self.send_header("content-type", "application/json")
+            self.send_header("payment-required", pr(g if get else h))
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            if get:
+                self.wfile.write(body)
+
+        def do_GET(self):
+            self._answer(True)
+
+        def do_HEAD(self):
+            self._answer(False)
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    test.addCleanup(srv.server_close)
+    test.addCleanup(srv.shutdown)
+    return f"http://127.0.0.1:{srv.server_address[1]}", hits
+
+
+def _r16a(run: Json) -> Json:
+    return next(c for c in run["checks"] if c["check"].startswith("R16a "))
+
+
+class BazaarGetHeadMismatch(unittest.TestCase):
+    """XC-146-AC01. A route whose GET 402 bazaar info.input says GET with queryParams and whose HEAD 402 says POST
+    with a body: with unpaid_head, R16a's detail carries the mismatch on its own line at warning severity, naming both
+    values, R16a still passes, and only the GET and the HEAD are sent. Without unpaid_head nothing changes."""
+
+    def test_the_mismatch_line_names_both_values(self):
+        base, hits = _bazaar_routes(self, {"/paid": (BAZAAR_QUERY, BAZAAR_BODY)})
+        r16a = _r16a(H.run_resource(base + "/paid", unpaid_head=True))
+        self.assertTrue(r16a["pass"], r16a)
+        self.assertEqual(r16a["severity"], "error")
+        [w] = r16a["detail"]["warnings"]
+        self.assertEqual((w["severity"], w["get"], w["head"]),
+                         ("warning", {"method": "GET", "shape": "queryParams"}, {"method": "POST", "shape": "body"}))
+        self.assertIn("GET says GET with queryParams, HEAD says POST with body", w["warning"])
+        self.assertEqual(hits, [("GET", "/paid"), ("HEAD", "/paid")])
+
+    def test_a_method_case_or_a_shape_difference_alone(self):
+        get_lower = dict(BAZAAR_QUERY, method="get")
+        head_body = {"type": "http", "method": "GET", "body": {"city": "Zurich"}}
+        base, _ = _bazaar_routes(self, {"/case": (get_lower, BAZAAR_QUERY), "/shape": (BAZAAR_QUERY, head_body)})
+        self.assertNotIn("warnings", _r16a(H.run_resource(base + "/case", unpaid_head=True))["detail"])
+        [w] = _r16a(H.run_resource(base + "/shape", unpaid_head=True))["detail"]["warnings"]
+        self.assertEqual((w["get"]["shape"], w["head"]["shape"]), ("queryParams", "body"))
+
+    def test_without_unpaid_head_nothing_changes(self):
+        base, hits = _bazaar_routes(self, {"/paid": (BAZAAR_QUERY, BAZAAR_BODY)})
+        run = H.run_resource(base + "/paid")
+        self.assertFalse([c for c in run["checks"] if c["check"].startswith("R16a ")])
+        self.assertNotIn("warnings", json.dumps([c["detail"] for c in run["checks"] if c["check"].startswith("P9 ")]))
+        self.assertEqual(hits, [("GET", "/paid")])
+
+
+class BazaarGetHeadAgree(unittest.TestCase):
+    """XC-146-AC03. A route whose GET and HEAD info agree, a route with no bazaar info, and a route with info on one
+    answer only get no mismatch line, and each sends only its GET and its HEAD."""
+
+    def test_no_line_and_no_extra_request(self):
+        base, hits = _bazaar_routes(self, {"/agree": (BAZAAR_BODY, BAZAAR_BODY), "/none": (None, None),
+                                           "/get-only": (BAZAAR_QUERY, None)})
+        for route in ("/agree", "/none", "/get-only"):
+            r16a = _r16a(H.run_resource(base + route, unpaid_head=True))
+            self.assertTrue(r16a["pass"], (route, r16a))
+            self.assertNotIn("warnings", r16a["detail"], route)
+        self.assertEqual(hits, [("GET", "/agree"), ("HEAD", "/agree"), ("GET", "/none"), ("HEAD", "/none"),
+                                ("GET", "/get-only"), ("HEAD", "/get-only")])

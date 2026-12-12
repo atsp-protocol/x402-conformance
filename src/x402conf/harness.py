@@ -432,13 +432,18 @@ def check_402(resp: Json) -> list[CheckResult]:
     return out
 
 
-def offers_of(resp: Json) -> list[Any]:
-    """The live accepts[] of a 402 answer (header first, then a V1 body), or [] when there is none."""
+def payment_required_of(resp: Json) -> Any:
+    """The decoded PaymentRequired of a 402 answer (header first, then a V1 body), or None when there is none."""
     try:
         hv = resp["headers"].get("payment-required")
-        pr = _decode_header(hv.strip()) if hv else json.loads(resp["body"] or b"null")
+        return _decode_header(hv.strip()) if hv else json.loads(resp["body"] or b"null")
     except Exception:  # noqa: BLE001
-        return []
+        return None
+
+
+def offers_of(resp: Json) -> list[Any]:
+    """The live accepts[] of a 402 answer (header first, then a V1 body), or [] when there is none."""
+    pr = payment_required_of(resp)
     acc = pr.get("accepts") if isinstance(pr, dict) else None
     return acc if isinstance(acc, list) else []
 
@@ -481,7 +486,8 @@ def run_resource(url: str, *, timeout: float = 15, opener: Opener | None = None,
             unpaid_head = False
         try:
             if unpaid_head:
-                out["checks"].append(X.unpaid_head(url, r["status"], timeout=timeout, opener=opener))
+                out["checks"].append(X.unpaid_head(url, r["status"], timeout=timeout, opener=opener,
+                                                   get_pr=payment_required_of(r)))
             if malformed_header:
                 out["checks"].append(X.malformed_header(url, r["status"], timeout=timeout, opener=opener))
         except RequestBudgetExceeded as e:
