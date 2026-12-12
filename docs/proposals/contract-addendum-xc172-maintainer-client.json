@@ -1,0 +1,243 @@
+{
+  "about": "PROPOSED, UNSIGNED. To be folded in the same fold as XC-171 and XC-173 (owner, via bus 33294), with the XC-166-AC08 restatement below carried in this addendum. Only the owner signs or folds.",
+  "schema": "proofline/1",
+  "status": "merged into proofline.json (signed)",
+  "proposed_by": "mgillr",
+  "target": "proofline.json",
+  "applies_after": "folded with XC-171 (and XC-173), in one fold; XC-166-AC08 is restated in that same fold",
+  "not_contract_tasks": {
+    "restate": [
+      {
+        "id": "XC-166-AC08",
+        "from": "Allow-list, read as YAML: top-level keys are only name, run-name, on, permissions, jobs, env, concurrency (no defaults); job keys only name, runs-on (ubuntu-latest or ubuntu-N.N), permissions, if, needs, outputs, steps, env, timeout-minutes (no container, services or job-level uses); each step is either uses or run, with no working-directory and shell bash if any; actions only checkout, setup-python, upload-artifact, download-artifact and attest-build-provenance at a major tag; checkout with no repository, ref or path, persist-credentials: false; every run: is one line with no ${{ }} expression (values come through env: and are quoted \"$VAR\") and is either the suite's own install ([python3 -m] pip install [-e] .) or python3 tools/maintainer_run.py, row_from_evidence.py or attestation.py with flag, literal or \"$VAR\" arguments; at least one is maintainer_run.py package. tools/maintainer_run.py names no docker flag that widens the container (--network, --net, --pid, --ipc, --uts, --cap-add, --device, --privileged, -v, --volume, --mount, --volumes-from, --env-file, --userns, seccomp or apparmor) and sets no-new-privileges. Every env: key in the file is X402_* or GH_TOKEN; every with: value is a literal string, number or boolean with no ${{ }} and no line break; checkout takes only persist-credentials (false) and fetch-depth; setup-python only a quoted 3.N python-version; upload-artifact only name, path, if-no-files-found and retention-days; download-artifact only name and path; attest-build-provenance only subject-path; every maintainer_run step has one --out, one literal path segment that is not suite, project or tools and not a path that exists in the repository; every upload path and download path equals it, every subject-path is <out>/run.json and every row_from_evidence --bundle is <out>; every job with a run step starts with checkout; only upload-artifact steps have an if:",
+        "to": "Allow-list, read as YAML: top-level keys are only name, run-name, on, permissions, jobs, env, concurrency (no defaults); job keys only name, runs-on (ubuntu-latest or ubuntu-N.N), permissions, if, needs, outputs, steps, env, timeout-minutes (no container, services or job-level uses); each step is either uses or run, with no working-directory and shell bash if any; actions only checkout, setup-python, upload-artifact, download-artifact and attest-build-provenance at a major tag; checkout with no repository, ref or path, persist-credentials: false; every run: is one line with no ${{ }} expression (values come through env: and are quoted \"$VAR\") and is either the suite's own install ([python3 -m] pip install [-e] .) or python3 tools/maintainer_run.py, row_from_evidence.py or attestation.py with flag, literal or \"$VAR\" arguments; at least one is maintainer_run.py package. tools/maintainer_run.py names no docker flag that widens the container, a '\"--network\", \"none\"' pair written as whole list elements, followed by ',' or ']' (the client run, which narrows it), aside (--network, --net, --pid, --ipc, --uts, --cap-add, --device, --privileged, -v, --volume, --mount, --volumes-from, --env-file, --userns, seccomp or apparmor) and sets no-new-privileges. Every env: key in the file is X402_* or GH_TOKEN; every with: value is a literal string, number or boolean with no ${{ }} and no line break; checkout takes only persist-credentials (false) and fetch-depth; setup-python only a quoted 3.N python-version; upload-artifact only name, path, if-no-files-found and retention-days; download-artifact only name and path; attest-build-provenance only subject-path; every maintainer_run step has one --out, one literal path segment that is not suite, project or tools and not a path that exists in the repository; every upload path and download path equals it, every subject-path is <out>/run.json and every row_from_evidence --bundle is <out>; every job with a run step starts with checkout; only upload-artifact steps have an if:",
+        "cmd_from": "test -f .github/workflows/maintainer-run.yml && grep -q 'cap-drop' tools/maintainer_run.py && ! grep -E -q -e '--(network|net|pid|ipc|uts|cap-add|device|privileged|volume|mount|volumes-from|env-file|userns)([^A-Za-z0-9_-]|$)|seccomp|apparmor' tools/maintainer_run.py && ! grep -E -q \"['\\\"]-v['\\\"]\" tools/maintainer_run.py && grep -q 'no-new-privileges' tools/maintainer_run.py && python3 - <<'PY'\nimport re,sys,json,os\ntry:\n  import yaml\n  N=lambda v: re.sub(r'\\s+','',str(v))\n  def onk(d):\n    on=d.get(True,d.get('on'))\n    return {on} if isinstance(on,str) else (set(on) if isinstance(on,(list,dict)) else set())\n  TOK=r'(--[a-z][a-z0-9-]*|[A-Za-z0-9_./:=@-]+|\"\\$[A-Z][A-Z0-9_]*\")'\n  DENY={'PATH','BASH_ENV','ENV','HOME','IFS','PS4','SHELLOPTS','BASHOPTS','LD_PRELOAD','LD_LIBRARY_PATH','LD_AUDIT','DYLD_INSERT_LIBRARIES','PYTHONPATH','PYTHONSTARTUP','PYTHONHOME','PYTHONUSERBASE','PYTHONWARNINGS','NODE_OPTIONS','NODE_PATH','PIP_INDEX_URL','PIP_EXTRA_INDEX_URL','PIP_FIND_LINKS','PIP_CONFIG_FILE','DOCKER_HOST','DOCKER_CONFIG','GIT_SSH_COMMAND','GIT_CONFIG_GLOBAL'}\n  def envmaps(d):\n    yield d.get('env',{})\n    for j in (d.get('jobs') or {}).values():\n      yield j.get('env',{})\n      for st in j.get('steps') or []: yield st.get('env',{})\n  def envok(d,allow=None):\n    for e in envmaps(d):\n      if not isinstance(e,dict): return False\n      for k in e:\n        k=str(k)\n        if allow is not None and not re.fullmatch(allow,k): return False\n        if not re.fullmatch(r'[A-Z][A-Z0-9_]*',k) or k in DENY or re.match(r'(GITHUB|RUNNER|ACTIONS|INPUT)_',k): return False\n    return True\n  SEG=r'[A-Za-z0-9_-]+'\n  segok=lambda p: isinstance(p,str) and re.fullmatch(SEG,p) is not None and p not in ('suite','project','tools') and not os.path.exists(p)\n  def wvals(w):\n    return isinstance(w,dict) and all(isinstance(k,str) for k in w) and all(isinstance(v,(str,bool,int)) and not (isinstance(v,str) and ('${{' in v or '\\n' in v)) for v in w.values())\n  pyok=lambda w: not (set(w)-{'python-version'}) and isinstance(w.get('python-version'),str) and re.fullmatch(r'3\\.[0-9]+',w['python-version']) is not None\n  def tokafter(r,flag):\n    t=r.split()\n    return t[t.index(flag)+1] if flag in t and t.index(flag)+1<len(t) and t.count(flag)==1 else None\n  def firstco(steps):\n    return not any('run' in st for st in steps) or (bool(steps) and str(steps[0].get('uses','')).startswith('actions/checkout@'))\n  topok=lambda d: not (set(d)-{'name','run-name','on',True,'permissions','jobs','env','concurrency'})\n  def checkout_ok(w):\n    return wvals(w) and not (set(w)-{'persist-credentials','fetch-depth'}) and w.get('persist-credentials') is False and isinstance(w.get('fetch-depth',1),int)\n  def caller_ok(OTH,uses,tools):\n    for j in OTH.values():\n      if set(j)-{'name','runs-on','permissions','needs','steps','env','timeout-minutes'} or not re.fullmatch(r'ubuntu-(latest|[0-9]+\\.[0-9]+)',str(j.get('runs-on'))): return False\n      steps=j.get('steps') or []\n      if not isinstance(steps,list) or not firstco(steps): return False\n      dl=[]; dirs=[]\n      for st in steps:\n        if set(st)-{'name','id','uses','with','run','env','shell','timeout-minutes'} or ('uses' in st)==('run' in st): return False\n        if 'shell' in st and st['shell']!='bash': return False\n        if 'uses' in st:\n          u=str(st['uses']); w=st.get('with') or {}\n          if not re.fullmatch(uses,u) or not wvals(w): return False\n          if u.startswith('actions/checkout@') and not checkout_ok(w): return False\n          if u.startswith('actions/setup-python@') and not pyok(w): return False\n          if u.startswith('actions/download-artifact@'):\n            if set(w)-{'name','path'} or not segok(w.get('path')) or ('name' in w and not re.fullmatch(SEG,str(w['name']))): return False\n            dl.append(w['path'])\n        else:\n          r=str(st['run']).strip()\n          if '\\n' in r or '${{' in r or not (re.fullmatch(r'(python3 -m )?pip install \\.',r) or re.fullmatch(r'python3 tools/('+tools+r')\\.py( '+TOK+')*',r)): return False\n          if '--dir' in r.split(): dirs.append(tokafter(r,'--dir'))\n      if len(dl)>1 or (dirs and not (dl and all(x==dl[0] for x in dirs))): return False\n    return True\n  raw=open('.github/workflows/maintainer-run.yml').read(); d=yaml.safe_load(raw)\n  TOP={'name','run-name','on',True,'permissions','jobs','env','concurrency'}\n  JOBK={'name','runs-on','permissions','if','needs','outputs','steps','env','timeout-minutes'}\n  STEPK={'name','id','if','uses','with','run','env','shell','timeout-minutes'}\n  USES=r'actions/(checkout|setup-python|upload-artifact|download-artifact|attest-build-provenance)@v[0-9]+'\n  RUNS=[r'(python3 -m )?pip3? install (-e )?\\.', r'python3 tools/(maintainer_run|row_from_evidence|attestation)\\.py( '+TOK+')*']\n  bad=set(d)-TOP; pkg=0; outs=[]; ups=[]; dls=[]; subj=[]; bund=[]\n  for jn,j in (d.get('jobs') or {}).items():\n    bad|=set(j)-JOBK\n    if not re.fullmatch(r'ubuntu-(latest|[0-9]+\\.[0-9]+)',str(j.get('runs-on'))): bad.add('runs-on')\n    steps=j.get('steps') or []\n    if not firstco(steps): bad.add('first-step')\n    for st in steps:\n      bad|=set(st)-STEPK\n      if ('uses' in st)==('run' in st): bad.add('step')\n      if 'shell' in st and st['shell']!='bash': bad.add('shell')\n      if 'uses' in st:\n        u=str(st['uses']); w=st.get('with') or {}\n        if not re.fullmatch(USES,u): bad.add('uses')\n        if not wvals(w):\n          bad.add('with'); continue\n        if 'if' in st and not u.startswith('actions/upload-artifact@'): bad.add('if')\n        if u.startswith('actions/checkout@'):\n          if not checkout_ok(w): bad.add('checkout')\n        elif u.startswith('actions/setup-python@'):\n          if not pyok(w): bad.add('setup-python')\n        elif u.startswith('actions/upload-artifact@'):\n          if set(w)-{'name','path','if-no-files-found','retention-days'}: bad.add('upload')\n          ups.append(w.get('path'))\n        elif u.startswith('actions/download-artifact@'):\n          if set(w)-{'name','path'}: bad.add('download')\n          dls.append(w.get('path'))\n        elif u.startswith('actions/attest-build-provenance@'):\n          if set(w)!={'subject-path'}: bad.add('attest')\n          subj.append(w.get('subject-path'))\n      if 'run' in st:\n        if 'if' in st: bad.add('if')\n        r=str(st['run']).strip()\n        if '\\n' in r or '${{' in r or not any(re.fullmatch(p,r) for p in RUNS): bad.add('run')\n        if r.startswith('python3 tools/maintainer_run.py'): outs.append(tokafter(r,'--out'))\n        if r.startswith('python3 tools/maintainer_run.py package'): pkg+=1\n        if r.startswith('python3 tools/row_from_evidence.py'): bund.append(tokafter(r,'--bundle'))\n  X=outs[0] if outs else None\n  ok=(not bad and pkg>=1 and envok(d,r'(GH_TOKEN|X402_[A-Z0-9_]+)') and segok(X) and all(o==X for o in outs)\n      and bool(ups) and all(p==X for p in ups) and bool(dls) and all(p==X for p in dls)\n      and bool(subj) and all(p==X+'/run.json' for p in subj) and bool(bund) and all(b==X for b in bund))\n\nexcept Exception:\n  sys.exit(1)\nsys.exit(0 if ok else 1)\nPY",
+        "cmd_to": "test -f .github/workflows/maintainer-run.yml && grep -q 'cap-drop' tools/maintainer_run.py && ! sed 's/\"--network\", \"none\"\\([],]\\)/\\1/g' tools/maintainer_run.py | grep -E -q -e '--(network|net|pid|ipc|uts|cap-add|device|privileged|volume|mount|volumes-from|env-file|userns)([^A-Za-z0-9_-]|$)|seccomp|apparmor' && ! grep -E -q \"['\\\"]-v['\\\"]\" tools/maintainer_run.py && grep -q 'no-new-privileges' tools/maintainer_run.py && python3 - <<'PY'\nimport re,sys,json,os\ntry:\n  import yaml\n  N=lambda v: re.sub(r'\\s+','',str(v))\n  def onk(d):\n    on=d.get(True,d.get('on'))\n    return {on} if isinstance(on,str) else (set(on) if isinstance(on,(list,dict)) else set())\n  TOK=r'(--[a-z][a-z0-9-]*|[A-Za-z0-9_./:=@-]+|\"\\$[A-Z][A-Z0-9_]*\")'\n  DENY={'PATH','BASH_ENV','ENV','HOME','IFS','PS4','SHELLOPTS','BASHOPTS','LD_PRELOAD','LD_LIBRARY_PATH','LD_AUDIT','DYLD_INSERT_LIBRARIES','PYTHONPATH','PYTHONSTARTUP','PYTHONHOME','PYTHONUSERBASE','PYTHONWARNINGS','NODE_OPTIONS','NODE_PATH','PIP_INDEX_URL','PIP_EXTRA_INDEX_URL','PIP_FIND_LINKS','PIP_CONFIG_FILE','DOCKER_HOST','DOCKER_CONFIG','GIT_SSH_COMMAND','GIT_CONFIG_GLOBAL'}\n  def envmaps(d):\n    yield d.get('env',{})\n    for j in (d.get('jobs') or {}).values():\n      yield j.get('env',{})\n      for st in j.get('steps') or []: yield st.get('env',{})\n  def envok(d,allow=None):\n    for e in envmaps(d):\n      if not isinstance(e,dict): return False\n      for k in e:\n        k=str(k)\n        if allow is not None and not re.fullmatch(allow,k): return False\n        if not re.fullmatch(r'[A-Z][A-Z0-9_]*',k) or k in DENY or re.match(r'(GITHUB|RUNNER|ACTIONS|INPUT)_',k): return False\n    return True\n  SEG=r'[A-Za-z0-9_-]+'\n  segok=lambda p: isinstance(p,str) and re.fullmatch(SEG,p) is not None and p not in ('suite','project','tools') and not os.path.exists(p)\n  def wvals(w):\n    return isinstance(w,dict) and all(isinstance(k,str) for k in w) and all(isinstance(v,(str,bool,int)) and not (isinstance(v,str) and ('${{' in v or '\\n' in v)) for v in w.values())\n  pyok=lambda w: not (set(w)-{'python-version'}) and isinstance(w.get('python-version'),str) and re.fullmatch(r'3\\.[0-9]+',w['python-version']) is not None\n  def tokafter(r,flag):\n    t=r.split()\n    return t[t.index(flag)+1] if flag in t and t.index(flag)+1<len(t) and t.count(flag)==1 else None\n  def firstco(steps):\n    return not any('run' in st for st in steps) or (bool(steps) and str(steps[0].get('uses','')).startswith('actions/checkout@'))\n  topok=lambda d: not (set(d)-{'name','run-name','on',True,'permissions','jobs','env','concurrency'})\n  def checkout_ok(w):\n    return wvals(w) and not (set(w)-{'persist-credentials','fetch-depth'}) and w.get('persist-credentials') is False and isinstance(w.get('fetch-depth',1),int)\n  def caller_ok(OTH,uses,tools):\n    for j in OTH.values():\n      if set(j)-{'name','runs-on','permissions','needs','steps','env','timeout-minutes'} or not re.fullmatch(r'ubuntu-(latest|[0-9]+\\.[0-9]+)',str(j.get('runs-on'))): return False\n      steps=j.get('steps') or []\n      if not isinstance(steps,list) or not firstco(steps): return False\n      dl=[]; dirs=[]\n      for st in steps:\n        if set(st)-{'name','id','uses','with','run','env','shell','timeout-minutes'} or ('uses' in st)==('run' in st): return False\n        if 'shell' in st and st['shell']!='bash': return False\n        if 'uses' in st:\n          u=str(st['uses']); w=st.get('with') or {}\n          if not re.fullmatch(uses,u) or not wvals(w): return False\n          if u.startswith('actions/checkout@') and not checkout_ok(w): return False\n          if u.startswith('actions/setup-python@') and not pyok(w): return False\n          if u.startswith('actions/download-artifact@'):\n            if set(w)-{'name','path'} or not segok(w.get('path')) or ('name' in w and not re.fullmatch(SEG,str(w['name']))): return False\n            dl.append(w['path'])\n        else:\n          r=str(st['run']).strip()\n          if '\\n' in r or '${{' in r or not (re.fullmatch(r'(python3 -m )?pip install \\.',r) or re.fullmatch(r'python3 tools/('+tools+r')\\.py( '+TOK+')*',r)): return False\n          if '--dir' in r.split(): dirs.append(tokafter(r,'--dir'))\n      if len(dl)>1 or (dirs and not (dl and all(x==dl[0] for x in dirs))): return False\n    return True\n  raw=open('.github/workflows/maintainer-run.yml').read(); d=yaml.safe_load(raw)\n  TOP={'name','run-name','on',True,'permissions','jobs','env','concurrency'}\n  JOBK={'name','runs-on','permissions','if','needs','outputs','steps','env','timeout-minutes'}\n  STEPK={'name','id','if','uses','with','run','env','shell','timeout-minutes'}\n  USES=r'actions/(checkout|setup-python|upload-artifact|download-artifact|attest-build-provenance)@v[0-9]+'\n  RUNS=[r'(python3 -m )?pip3? install (-e )?\\.', r'python3 tools/(maintainer_run|row_from_evidence|attestation)\\.py( '+TOK+')*']\n  bad=set(d)-TOP; pkg=0; outs=[]; ups=[]; dls=[]; subj=[]; bund=[]\n  for jn,j in (d.get('jobs') or {}).items():\n    bad|=set(j)-JOBK\n    if not re.fullmatch(r'ubuntu-(latest|[0-9]+\\.[0-9]+)',str(j.get('runs-on'))): bad.add('runs-on')\n    steps=j.get('steps') or []\n    if not firstco(steps): bad.add('first-step')\n    for st in steps:\n      bad|=set(st)-STEPK\n      if ('uses' in st)==('run' in st): bad.add('step')\n      if 'shell' in st and st['shell']!='bash': bad.add('shell')\n      if 'uses' in st:\n        u=str(st['uses']); w=st.get('with') or {}\n        if not re.fullmatch(USES,u): bad.add('uses')\n        if not wvals(w):\n          bad.add('with'); continue\n        if 'if' in st and not u.startswith('actions/upload-artifact@'): bad.add('if')\n        if u.startswith('actions/checkout@'):\n          if not checkout_ok(w): bad.add('checkout')\n        elif u.startswith('actions/setup-python@'):\n          if not pyok(w): bad.add('setup-python')\n        elif u.startswith('actions/upload-artifact@'):\n          if set(w)-{'name','path','if-no-files-found','retention-days'}: bad.add('upload')\n          ups.append(w.get('path'))\n        elif u.startswith('actions/download-artifact@'):\n          if set(w)-{'name','path'}: bad.add('download')\n          dls.append(w.get('path'))\n        elif u.startswith('actions/attest-build-provenance@'):\n          if set(w)!={'subject-path'}: bad.add('attest')\n          subj.append(w.get('subject-path'))\n      if 'run' in st:\n        if 'if' in st: bad.add('if')\n        r=str(st['run']).strip()\n        if '\\n' in r or '${{' in r or not any(re.fullmatch(p,r) for p in RUNS): bad.add('run')\n        if r.startswith('python3 tools/maintainer_run.py'): outs.append(tokafter(r,'--out'))\n        if r.startswith('python3 tools/maintainer_run.py package'): pkg+=1\n        if r.startswith('python3 tools/row_from_evidence.py'): bund.append(tokafter(r,'--bundle'))\n  X=outs[0] if outs else None\n  ok=(not bad and pkg>=1 and envok(d,r'(GH_TOKEN|X402_[A-Z0-9_]+)') and segok(X) and all(o==X for o in outs)\n      and bool(ups) and all(p==X for p in ups) and bool(dls) and all(p==X for p in dls)\n      and bool(subj) and all(p==X+'/run.json' for p in subj) and bool(bund) and all(b==X for b in bund))\n\nexcept Exception:\n  sys.exit(1)\nsys.exit(0 if ok else 1)\nPY",
+        "why": "the grep forbids '--network' anywhere in tools/maintainer_run.py; the client run's '--network none' turns it red on a scratch tree (measured); the restated grep removes only that pair when it is followed by ',' or ']', so a value that only starts with \"none\" (a conditional, a slice) stays red, as do '--network host', '--net=host' and the rest (planted; anchoring from the second read, bus 33297)"
+      }
+    ],
+    "owner_rule_change": null,
+    "readme_safety_sentence": "A client run installs the project's published client release in a container with no network at run time; the client signs only with a throwaway key made in the container, pays only the suite's loopback double, and nothing leaves the container.",
+    "decisions": [
+      "O1 (adapter): the project ships the run command in its own published release and names it in its row (maintainer.client.run); what is graded is that command. The suite carries no adapter for any named project: one in the public repository would name a real project, and a private one could not run in the public workflow. This asks the project to publish a small command, not only to fill in the form.",
+      "O2 (PyPI): in scope through the same process contract; the image adds python3, the harness stays the ts package.",
+      "O3 (minimum): signs_payments is const true, and C1 and C3 must both pass for any listing; a client that signs nothing passes C1 alone (our planted control showed it), so a C1-only run lists nothing.",
+      "O4 (scope): C4 and R20b's client side are not run, and MATRIX.md says so; C2 runs only when the row gives max_amount_atomic, and a maximum below the route price is refused.",
+      "O5 (id): XC-172 is a placeholder; the owner gives the next free id at fold.",
+      "O6 (network): exactly eip155:84532 or solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1, the networks the suite's stock seller and double already use.",
+      "O7 (tier): per 33261 ('Maintainer-verified (package) row'), the client run lists in the package tier; the badge's left half is the package tier's, and its right half lists the checks graded pass (with the date) where a server row shows 'N/N checks'. No new tier, so XC-98-AC05 is untouched. The alternative is a tier of its own ('maintainer-client'), which needs XC-98-AC05 restated again.",
+      "O8 (residual): at run time the harness and the client run as the same unprivileged user on a read-only filesystem; the build-time order (AC06) keeps the install from touching the suite, but the client process is not separated from the harness by user. What this means: a hostile client release could, while it runs, change the harness's state or the result it reports, and could so get itself listed with checks it did not pass. Nothing leaves the container either way. Separating them needs a capability the container drops, or one container for the harness and one for the client joined by a network the run would then need. The owner decides whether to accept this for a listing."
+    ]
+  },
+  "tasks": [
+    {
+      "id": "XC-172",
+      "title": "Maintainer-verified (package) for client releases: the client checks C1, C2, C3 and C5 against a published npm or PyPI client release, offline in a container, paying only a loopback double with a throwaway key",
+      "phase": "verify",
+      "owner": "mgillr",
+      "team": "engineering",
+      "agent": "code agent",
+      "depends_on": [
+        "XC-166",
+        "XC-168",
+        "XC-171",
+        "XC-173"
+      ],
+      "requirements": [
+        "R-MATRIX",
+        "R-ADOPT"
+      ],
+      "deadline": {
+        "from": "signed into proofline.json and every depends_on task done",
+        "days": 5
+      },
+      "lease": {
+        "hours": 24,
+        "heartbeat_hours": 2,
+        "on_lapse": [
+          "retry by the same agent",
+          "reassign to the next free agent",
+          "raise to the owner"
+        ]
+      },
+      "description": "A client SDK or wallet can be listed today by no tier: tier 1 and the live and facilitator kinds look at endpoints, and the package kind serves a seller. The client checks C1, C2, C3 and C5 exist as library functions of x402-conformance-svm, but nothing runs them for a row. This adds a fourth maintainer kind, 'client', for rows of type sdk or client-wallet, listed in the Maintainer-verified (package) tier; its badge keeps that tier's left half, and its right half names exactly the checks graded pass, in place of a count. No new tier and no new catalogue id: the check count stays as it is. The project ships, in its published release, a run command named in the row (maintainer.client.run, plain words, as package.start): called with a URL, it makes one request with the client, paying with the key in X402_CLIENT_KEY on the network in X402_CLIENT_NETWORK, with its own maximum set from X402_CLIENT_MAX_ATOMIC when the row gives one, and prints one JSON line, {\"response\": {status, headers, body}} or {\"value\": ...}; a non-zero exit is a rejection (docs/MATRIX.md, 'Client run contract'). What is graded is that command: the client as the project wires it. The suite gains a process client (ts/src/process-client.ts) that turns the command into the client shape each check takes, and a harness (ts/src/client-run.ts) that starts the suite's stock seller and facilitator double on 127.0.0.1 on the row's network (eip155:84532 or solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1), makes a throwaway key in memory for the run, and runs C1, C3, C5 (returnsResponse from the row) and C2 (only when the row gives max_amount_atomic; the policy is the row's network and that maximum). tools/maintainer_run.py builds one image: the release installed first, as an unprivileged user (npm: node:20-alpine; pypi: the same image with python3 added), then the suite and the run plan copied in, owned by root. It then runs the image with no network at all, so the client cannot reach a chain, a registry or any host; a node and a python guard in the image also refuse and record any connect or name lookup off loopback, and the run fails for it. The row decides the kind, so maintainer-run.yml is unchanged and only the owner's account starts it (XC-166). Passing-only (XC-165): a run with any graded fail writes nothing public and its results go to the project privately. With it, the owner folds XC-166-AC08 restated (below): its grep forbids '--network' in tools/maintainer_run.py, and this run needs exactly '--network none', which narrows the container. No owner_rules change: nothing is sent off loopback, and the only signature is the client's, with a throwaway key, to the loopback double. docs/ARCHITECTURE.md names the new modules in its components table; tools/interdeps.py changes only as far as interdeps --check, --docs and --drift demand for the new modules and test files. Out of scope: C4 (a job-key resume check, a test only, with no library function) and R20b's client side (a timeout-and-retry policy does not cross a one-request process boundary); any funded key, chain call or network other than the two above; a new tier; changes to maintainer-run.yml, the queue (run_queue) or tier-1 caps; naming any real project in the repository; an adapter for a named project in the repository.",
+      "evidence_required": [
+        "branch head from git ls-remote, with every verifier's exit code run as signed",
+        "one passing and one failing faked run (the stock control client and a faulty one, wrapped as run commands): the docker calls, the bundle or its absence, stdout",
+        "the planted hostile-install run, the planted off-loopback runs (node and python) and the planted-marker NoLeak output",
+        "interdeps --check, --docs, --drift and --gate green on the branch"
+      ],
+      "scope": {
+        "allow": [
+          "matrix/schema/row.schema.json",
+          ".github/ISSUE_TEMPLATE/matrix-row.yml",
+          "docs/MATRIX.md",
+          "docs/BADGE.md",
+          "docs/ARCHITECTURE.md",
+          "docs/INTERDEPENDENCY.md",
+          "README.md",
+          "CHANGELOG.md",
+          "tools/maintainer_run.py",
+          "tools/auto_listing.py",
+          "tools/matrix_rows.py",
+          "tools/row_from_evidence.py",
+          "tools/interdeps.py",
+          "ts/src/client-run.ts",
+          "ts/src/process-client.ts",
+          "ts/src/index.ts",
+          "ts/example/client-run-clients.ts",
+          "tests/test_maintainer_client.py",
+          "ts/test/client-run.test.ts"
+        ]
+      },
+      "criteria": [
+        {
+          "id": "XC-172-AC01",
+          "mandatory": true,
+          "statement": "The row schema adds maintainer kind 'client' (the kind enum is exactly live, package, facilitator, client) and maintainer.client, closed (additionalProperties false), with exactly the fields registry (npm or pypi), name and run (the same shapes as package.name and package.start), network (exactly the enum eip155:84532, solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1), signs_payments (const true), returns_response (boolean) and max_amount_atomic (a string of digits, at most 30), of which registry, name, run, network and signs_payments are required; consent's required keys are unchanged; no new tier (the tier enum is exactly external-verified, full-suite-self-hosted, maintainer-live, maintainer-package, maintainer-facilitator and null: main's set plus XC-171's tier, so this task is built after XC-171)",
+          "verifier": {
+            "type": "command",
+            "cmd": "python3 -c \"import json,sys;p=json.load(open('matrix/schema/row.schema.json'))['properties'];m=p['maintainer']['properties'];c=m.get('client') or {};q=c.get('properties') or {};ok=set(m['kind']['enum'])=={'live','package','facilitator','client'} and c.get('additionalProperties') is False and set(c.get('required',[]))=={'registry','name','run','network','signs_payments'} and set(q)=={'registry','name','run','network','signs_payments','returns_response','max_amount_atomic'} and q['registry']=={'enum':['npm','pypi']} and q['name']==m['package']['properties']['name'] and q['run']==m['package']['properties']['start'] and q['network']=={'enum':['eip155:84532','solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1']} and q['signs_payments']=={'const':True} and q['returns_response']=={'type':'boolean'} and q['max_amount_atomic']=={'type':'string','pattern':'^[0-9]{1,30}$'} and set(p['consent']['required'])=={'listing','data_license','testnet_only','badge'} and set(p['tier']['enum'])=={'external-verified','full-suite-self-hosted','maintainer-live','maintainer-package','maintainer-facilitator',None};sys.exit(0 if ok else 1)\"",
+            "expect_exit": 0,
+            "timeout_s": 300
+          }
+        },
+        {
+          "id": "XC-172-AC02",
+          "mandatory": true,
+          "statement": "The form's maintainer-run box describes the client run; docs/MATRIX.md and docs/BADGE.md each show, on one line that names the client run, its badge, written '<left> | <right>': the package tier's left half unchanged and, as its right half, the checks that passed and the date (illustrated with all four); and a 'Client run contract' section says that what is graded is the project's own run command, gives the command's one-line JSON answer and its environment (X402_CLIENT_KEY, X402_CLIENT_NETWORK, X402_CLIENT_MAX_ATOMIC) and says that C4 and R20b are not run by it",
+          "verifier": {
+            "type": "command",
+            "cmd": "tr '\\n' ' ' < .github/ISSUE_TEMPLATE/matrix-row.yml | tr -s ' ' | grep -q -F 'the client checks (C1, C2, C3, C5) against your published client release' && for d in docs/MATRIX.md docs/BADGE.md; do grep -F 'Maintainer-verified (package) · x402-conformance <tag> · Optitransfer | C1, C2, C3, C5 · ' $d | grep -q -i client || exit 1; done && grep -q '^### Client run contract$' docs/MATRIX.md && s=$(awk '/^### Client run contract$/{f=1;next} /^#/{f=0} f' docs/MATRIX.md | tr '\\n' ' ' | tr -s ' ') && for t in \"the project's own run command\" X402_CLIENT_KEY X402_CLIENT_NETWORK X402_CLIENT_MAX_ATOMIC 'C4 and R20b are not run'; do printf '%s' \"$s\" | grep -q -F \"$t\" || exit 1; done",
+            "expect_exit": 0,
+            "timeout_s": 300
+          }
+        },
+        {
+          "id": "XC-172-AC03",
+          "mandatory": true,
+          "statement": "Refusals. Before any registry lookup or docker call (a recording fake of each sees nothing): the row lacks consent.maintainer_run; its maintainer kind is not 'client'; it has no maintainer.client; its type is not sdk or client-wallet; maintainer.client.network is not eip155:84532 or solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1; a run word is not a plain word; signs_payments is not true; max_amount_atomic is below the run's route price; the dispatch names an endpoint, a package, a URL, an image, a key, a network or a policy. After one registry lookup and before any docker call: the release is not published at the row's version",
+          "verifier": {
+            "type": "command",
+            "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_maintainer_client.Refusals",
+            "expect_exit": 0,
+            "timeout_s": 300,
+            "min_tests": 11,
+            "max_skipped": 0
+          }
+        },
+        {
+          "id": "XC-172-AC04",
+          "mandatory": true,
+          "statement": "The process client (ts): the run command gets the request URL as its last argument, and the throwaway key, the network and the maximum (when the row gives one) only in its environment (never in argv); one JSON line {\"response\": {status, headers, body}} becomes that Response, {\"value\": ...} becomes that value, a non-zero exit or anything else on stdout (not one JSON line, more than 1 MiB) is a rejection, and a call over its timeout is killed and is a rejection; one test each, named 'client-run contract' and then key, response, value, exit, stdout, timeout",
+          "verifier": {
+            "type": "command",
+            "cmd": "o=$(mktemp) && { cd ts && npm ci --silent && npx tsc -p . && node --test --test-reporter=tap --test-name-pattern='client-run contract key|client-run contract response|client-run contract value|client-run contract exit|client-run contract stdout|client-run contract timeout' dist/test/*.test.js; } > \"$o\" 2>&1; rc=$?; cat \"$o\"; test \"$rc\" = 0 && node -e 'const[f,p,k]=process.argv.slice(1),re=new RegExp(p),min=+(k||1);let n=0,bad=0,cur=0;const fin=()=>{n+=cur;cur=0};for(const l of require(\"fs\").readFileSync(f,\"utf8\").split(\"\\n\")){const m=/^ *(not )?ok \\d+ - (.*)$/.exec(l);if(m){fin();if(m[1])bad++;else if(!/ # (SKIP|TODO)\\b/.test(m[2])&&re.test(m[2]))cur=1;continue}if(/^ *type: .suite.$/.test(l))cur=0}fin();console.log(\"guard: \"+n+\" passing test(s) named /\"+p+\"/ (need \"+min+\"), \"+bad+\" not ok\");process.exit(n>=min&&!bad?0:1)' \"$o\" 'client-run contract key' 1 && node -e 'const[f,p,k]=process.argv.slice(1),re=new RegExp(p),min=+(k||1);let n=0,bad=0,cur=0;const fin=()=>{n+=cur;cur=0};for(const l of require(\"fs\").readFileSync(f,\"utf8\").split(\"\\n\")){const m=/^ *(not )?ok \\d+ - (.*)$/.exec(l);if(m){fin();if(m[1])bad++;else if(!/ # (SKIP|TODO)\\b/.test(m[2])&&re.test(m[2]))cur=1;continue}if(/^ *type: .suite.$/.test(l))cur=0}fin();console.log(\"guard: \"+n+\" passing test(s) named /\"+p+\"/ (need \"+min+\"), \"+bad+\" not ok\");process.exit(n>=min&&!bad?0:1)' \"$o\" 'client-run contract response' 1 && node -e 'const[f,p,k]=process.argv.slice(1),re=new RegExp(p),min=+(k||1);let n=0,bad=0,cur=0;const fin=()=>{n+=cur;cur=0};for(const l of require(\"fs\").readFileSync(f,\"utf8\").split(\"\\n\")){const m=/^ *(not )?ok \\d+ - (.*)$/.exec(l);if(m){fin();if(m[1])bad++;else if(!/ # (SKIP|TODO)\\b/.test(m[2])&&re.test(m[2]))cur=1;continue}if(/^ *type: .suite.$/.test(l))cur=0}fin();console.log(\"guard: \"+n+\" passing test(s) named /\"+p+\"/ (need \"+min+\"), \"+bad+\" not ok\");process.exit(n>=min&&!bad?0:1)' \"$o\" 'client-run contract value' 1 && node -e 'const[f,p,k]=process.argv.slice(1),re=new RegExp(p),min=+(k||1);let n=0,bad=0,cur=0;const fin=()=>{n+=cur;cur=0};for(const l of require(\"fs\").readFileSync(f,\"utf8\").split(\"\\n\")){const m=/^ *(not )?ok \\d+ - (.*)$/.exec(l);if(m){fin();if(m[1])bad++;else if(!/ # (SKIP|TODO)\\b/.test(m[2])&&re.test(m[2]))cur=1;continue}if(/^ *type: .suite.$/.test(l))cur=0}fin();console.log(\"guard: \"+n+\" passing test(s) named /\"+p+\"/ (need \"+min+\"), \"+bad+\" not ok\");process.exit(n>=min&&!bad?0:1)' \"$o\" 'client-run contract exit' 1 && node -e 'const[f,p,k]=process.argv.slice(1),re=new RegExp(p),min=+(k||1);let n=0,bad=0,cur=0;const fin=()=>{n+=cur;cur=0};for(const l of require(\"fs\").readFileSync(f,\"utf8\").split(\"\\n\")){const m=/^ *(not )?ok \\d+ - (.*)$/.exec(l);if(m){fin();if(m[1])bad++;else if(!/ # (SKIP|TODO)\\b/.test(m[2])&&re.test(m[2]))cur=1;continue}if(/^ *type: .suite.$/.test(l))cur=0}fin();console.log(\"guard: \"+n+\" passing test(s) named /\"+p+\"/ (need \"+min+\"), \"+bad+\" not ok\");process.exit(n>=min&&!bad?0:1)' \"$o\" 'client-run contract stdout' 1 && node -e 'const[f,p,k]=process.argv.slice(1),re=new RegExp(p),min=+(k||1);let n=0,bad=0,cur=0;const fin=()=>{n+=cur;cur=0};for(const l of require(\"fs\").readFileSync(f,\"utf8\").split(\"\\n\")){const m=/^ *(not )?ok \\d+ - (.*)$/.exec(l);if(m){fin();if(m[1])bad++;else if(!/ # (SKIP|TODO)\\b/.test(m[2])&&re.test(m[2]))cur=1;continue}if(/^ *type: .suite.$/.test(l))cur=0}fin();console.log(\"guard: \"+n+\" passing test(s) named /\"+p+\"/ (need \"+min+\"), \"+bad+\" not ok\");process.exit(n>=min&&!bad?0:1)' \"$o\" 'client-run contract timeout' 1",
+            "expect_exit": 0,
+            "timeout_s": 900,
+            "test_file": "ts/test/client-run.test.ts"
+          }
+        },
+        {
+          "id": "XC-172-AC05",
+          "mandatory": true,
+          "statement": "Parity (ts): wrapped as a run command through the process client, each client grades exactly as it grades called directly (same check id, pass and status): for C1, C2 and C3 the control and faulty clients in ts/example/client-*-clients.ts; for C5 a shape-checking control and a client that returns any 2xx, in ts/example/client-run-clients.ts; one test per check, named 'client-run parity C1' and so on",
+          "verifier": {
+            "type": "command",
+            "cmd": "o=$(mktemp) && { cd ts && npm ci --silent && npx tsc -p . && node --test --test-reporter=tap --test-name-pattern='client-run parity C1|client-run parity C2|client-run parity C3|client-run parity C5' dist/test/*.test.js; } > \"$o\" 2>&1; rc=$?; cat \"$o\"; test \"$rc\" = 0 && node -e 'const[f,p,k]=process.argv.slice(1),re=new RegExp(p),min=+(k||1);let n=0,bad=0,cur=0;const fin=()=>{n+=cur;cur=0};for(const l of require(\"fs\").readFileSync(f,\"utf8\").split(\"\\n\")){const m=/^ *(not )?ok \\d+ - (.*)$/.exec(l);if(m){fin();if(m[1])bad++;else if(!/ # (SKIP|TODO)\\b/.test(m[2])&&re.test(m[2]))cur=1;continue}if(/^ *type: .suite.$/.test(l))cur=0}fin();console.log(\"guard: \"+n+\" passing test(s) named /\"+p+\"/ (need \"+min+\"), \"+bad+\" not ok\");process.exit(n>=min&&!bad?0:1)' \"$o\" 'client-run parity C1' 1 && node -e 'const[f,p,k]=process.argv.slice(1),re=new RegExp(p),min=+(k||1);let n=0,bad=0,cur=0;const fin=()=>{n+=cur;cur=0};for(const l of require(\"fs\").readFileSync(f,\"utf8\").split(\"\\n\")){const m=/^ *(not )?ok \\d+ - (.*)$/.exec(l);if(m){fin();if(m[1])bad++;else if(!/ # (SKIP|TODO)\\b/.test(m[2])&&re.test(m[2]))cur=1;continue}if(/^ *type: .suite.$/.test(l))cur=0}fin();console.log(\"guard: \"+n+\" passing test(s) named /\"+p+\"/ (need \"+min+\"), \"+bad+\" not ok\");process.exit(n>=min&&!bad?0:1)' \"$o\" 'client-run parity C2' 1 && node -e 'const[f,p,k]=process.argv.slice(1),re=new RegExp(p),min=+(k||1);let n=0,bad=0,cur=0;const fin=()=>{n+=cur;cur=0};for(const l of require(\"fs\").readFileSync(f,\"utf8\").split(\"\\n\")){const m=/^ *(not )?ok \\d+ - (.*)$/.exec(l);if(m){fin();if(m[1])bad++;else if(!/ # (SKIP|TODO)\\b/.test(m[2])&&re.test(m[2]))cur=1;continue}if(/^ *type: .suite.$/.test(l))cur=0}fin();console.log(\"guard: \"+n+\" passing test(s) named /\"+p+\"/ (need \"+min+\"), \"+bad+\" not ok\");process.exit(n>=min&&!bad?0:1)' \"$o\" 'client-run parity C3' 1 && node -e 'const[f,p,k]=process.argv.slice(1),re=new RegExp(p),min=+(k||1);let n=0,bad=0,cur=0;const fin=()=>{n+=cur;cur=0};for(const l of require(\"fs\").readFileSync(f,\"utf8\").split(\"\\n\")){const m=/^ *(not )?ok \\d+ - (.*)$/.exec(l);if(m){fin();if(m[1])bad++;else if(!/ # (SKIP|TODO)\\b/.test(m[2])&&re.test(m[2]))cur=1;continue}if(/^ *type: .suite.$/.test(l))cur=0}fin();console.log(\"guard: \"+n+\" passing test(s) named /\"+p+\"/ (need \"+min+\"), \"+bad+\" not ok\");process.exit(n>=min&&!bad?0:1)' \"$o\" 'client-run parity C5' 1",
+            "expect_exit": 0,
+            "timeout_s": 900,
+            "test_file": "ts/test/client-run.test.ts"
+          }
+        },
+        {
+          "id": "XC-172-AC06",
+          "mandatory": true,
+          "statement": "Containment: the client run's only docker run is exactly 'docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp <image> node /suite/dist/src/client-run.js' (no -p, -e or -v); the image installs exactly <name>@<version> (npm) or <name>==<version> (pypi) as USER 65534 into a directory that user owns, and only then copies in the suite (built from the tree at the tag) and the run plan, owned by root; the plan carries no key; a planted release whose install script writes to the suite's directory, the node binary and the plan changes none of them and a faulty client is still graded fail; every docker call in a faked real run is the build or that run",
+          "verifier": {
+            "type": "command",
+            "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_maintainer_client.Containment",
+            "expect_exit": 0,
+            "timeout_s": 300,
+            "min_tests": 4,
+            "max_skipped": 0
+          }
+        },
+        {
+          "id": "XC-172-AC07",
+          "mandatory": true,
+          "statement": "Off loopback (ts): a planted node client and a planted python client that each connect to 192.0.2.1, or look up a name under .invalid, before answering are graded fail with reason 'off_loopback', even when they then answer as the control does; the guard refuses each such call before any socket is opened, so the test sends nothing; one test each, named 'client-run guard node' and 'client-run guard python'",
+          "verifier": {
+            "type": "command",
+            "cmd": "o=$(mktemp) && { cd ts && npm ci --silent && npx tsc -p . && node --test --test-reporter=tap --test-name-pattern='client-run guard node|client-run guard python' dist/test/*.test.js; } > \"$o\" 2>&1; rc=$?; cat \"$o\"; test \"$rc\" = 0 && node -e 'const[f,p,k]=process.argv.slice(1),re=new RegExp(p),min=+(k||1);let n=0,bad=0,cur=0;const fin=()=>{n+=cur;cur=0};for(const l of require(\"fs\").readFileSync(f,\"utf8\").split(\"\\n\")){const m=/^ *(not )?ok \\d+ - (.*)$/.exec(l);if(m){fin();if(m[1])bad++;else if(!/ # (SKIP|TODO)\\b/.test(m[2])&&re.test(m[2]))cur=1;continue}if(/^ *type: .suite.$/.test(l))cur=0}fin();console.log(\"guard: \"+n+\" passing test(s) named /\"+p+\"/ (need \"+min+\"), \"+bad+\" not ok\");process.exit(n>=min&&!bad?0:1)' \"$o\" 'client-run guard node' 1 && node -e 'const[f,p,k]=process.argv.slice(1),re=new RegExp(p),min=+(k||1);let n=0,bad=0,cur=0;const fin=()=>{n+=cur;cur=0};for(const l of require(\"fs\").readFileSync(f,\"utf8\").split(\"\\n\")){const m=/^ *(not )?ok \\d+ - (.*)$/.exec(l);if(m){fin();if(m[1])bad++;else if(!/ # (SKIP|TODO)\\b/.test(m[2])&&re.test(m[2]))cur=1;continue}if(/^ *type: .suite.$/.test(l))cur=0}fin();console.log(\"guard: \"+n+\" passing test(s) named /\"+p+\"/ (need \"+min+\"), \"+bad+\" not ok\");process.exit(n>=min&&!bad?0:1)' \"$o\" 'client-run guard python' 1",
+            "expect_exit": 0,
+            "timeout_s": 900,
+            "test_file": "ts/test/client-run.test.ts"
+          }
+        },
+        {
+          "id": "XC-172-AC08",
+          "mandatory": true,
+          "statement": "Listing, passing-only: the badge's left half is 'Maintainer-verified (package) · x402-conformance <tag> · Optitransfer' and its right half the checks graded pass, in the order C1, C2, C3, C5, joined by ', ', then ' · ' and the date; C5 graded not_applicable (a client the row declares returns_response) is not listed and does not stop the listing (XC-165-AC01: passes and not-applicable checks write the row), and its warning goes to the private output; for a client row, tools/auto_listing.py accepts a not_applicable only for C5, with the one reason 'the client returns the response to its caller', and refuses C1, C2 or C3 graded not_applicable with any reason (including 'client checks apply to clients and wallets, not to this row'); C2 is not run and not listed when the row has no max_amount_atomic; C1 and C3 must both pass or nothing is listed; a run where any check's status is fail, unsupported, not_run or warning, or that has an error, writes no bundle and no row and prints exactly 'maintainer run finished'; returns_response and max_amount_atomic come from the row only",
+          "verifier": {
+            "type": "command",
+            "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_maintainer_client.Listing",
+            "expect_exit": 0,
+            "timeout_s": 300,
+            "min_tests": 8,
+            "max_skipped": 0
+          }
+        },
+        {
+          "id": "XC-172-AC09",
+          "mandatory": true,
+          "statement": "No leak: with a planted client whose stdout and stderr carry a unique marker, neither the marker nor the run's throwaway key is in any file outside the run's private output, and stdout and stderr carry nothing but 'maintainer run finished'",
+          "verifier": {
+            "type": "command",
+            "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_maintainer_client.NoLeak",
+            "expect_exit": 0,
+            "timeout_s": 300,
+            "min_tests": 1,
+            "max_skipped": 0
+          }
+        },
+        {
+          "id": "XC-172-AC10",
+          "mandatory": true,
+          "statement": "The task's test files and fixtures name no real project: every URL in them is on an example domain or loopback, or is a registry or GitHub URL whose package, project or owner name starts with demo or example (XC-166-AC06's pattern, verbatim)",
+          "verifier": {
+            "type": "command",
+            "cmd": "for f in tests/test_maintainer_client.py ts/test/client-run.test.ts ts/example/client-run-clients.ts; do test -f \"$f\" || { echo missing $f; exit 1; }; done; ! grep -h -o -E 'https?://[A-Za-z0-9.-]+(/[A-Za-z0-9_.@%-]+){0,2}' tests/test_maintainer_client.py ts/test/client-run.test.ts ts/example/client-run-clients.ts | grep -v -E '://((example\\.(com|org|net)|[a-z0-9-]+\\.example|127\\.0\\.0\\.1|localhost)(/.*)?|registry\\.npmjs\\.org(/@?(demo|example)[A-Za-z0-9_.-]*(/.*)?)?|pypi\\.org(/pypi(/(demo|example)[A-Za-z0-9_.-]*(/.*)?)?)?|api\\.github\\.com(/repos(/(example|demo)[A-Za-z0-9_.-]*(/.*)?)?)?|github\\.com/(example|demo)[A-Za-z0-9_.-]*(/.*)?)$'",
+            "expect_exit": 0,
+            "timeout_s": 300
+          }
+        },
+        {
+          "id": "XC-172-AC11",
+          "mandatory": true,
+          "statement": "README's Safety section says what a client run does and where its payment goes",
+          "verifier": {
+            "type": "command",
+            "cmd": "awk '/^## Safety/{f=1;next} /^## /{f=0} f' README.md | tr '\\n' ' ' | tr -s ' ' | grep -q -F \"A client run installs the project's published client release in a container with no network at run time; the client signs only with a throwaway key made in the container, pays only the suite's loopback double, and nothing leaves the container.\"",
+            "expect_exit": 0,
+            "timeout_s": 300
+          }
+        },
+        {
+          "id": "XC-172-AC12",
+          "mandatory": true,
+          "statement": "No regression: every signed command criterion of XC-165, XC-166 (XC-166-AC08 as restated with this task), XC-168 and XC-171 but XC-171-AC11 (43), XC-173 but XC-173-AC06 (7), and XC-98-AC05, passes on the branch, run exactly as signed",
+          "verifier": {
+            "type": "command",
+            "cmd": "python3 - <<'PY'\nimport json,subprocess,sys\nd=json.load(open('proofline.json'))\ndef want(c):\n  t=c['id'].split('-AC')[0]\n  return t in ('XC-165','XC-166','XC-168') or (t=='XC-171' and c['id']!='XC-171-AC11') or (t=='XC-173' and c['id']!='XC-173-AC06') or c['id']=='XC-98-AC05'\nbad=[]\nn=0\nfor t in d['tasks']:\n  for c in t.get('criteria',[]):\n    v=c['verifier']\n    if not want(c) or v.get('type')!='command': continue\n    n+=1\n    try:\n      r=subprocess.run(['bash','-c',v['cmd']],capture_output=True,timeout=v.get('timeout_s',300))\n      rc=r.returncode\n    except subprocess.TimeoutExpired:\n      rc='timeout'\n    if rc!=v.get('expect_exit',0): bad.append((c['id'],rc))\nprint(n,'criteria',bad)\nsys.exit(0 if n>=51 and not bad else 1)\nPY",
+            "expect_exit": 0,
+            "timeout_s": 3600
+          }
+        }
+      ],
+      "stop_rules": [
+        "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+      ]
+    }
+  ]
+}
