@@ -4,6 +4,7 @@
 import { makeReport, userAgent, type CheckResult, type Report, type Via } from "./report.js";
 
 import { fetchNoFollow } from "./nofollow.js";
+import { isLoopback } from "./pace.js";
 import { refuseRoute, routeInit, tagMethod, type RouteRequest } from "./probe.js";
 export const P1 = "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)";
 export const P2 = "P2 the PaymentRequired object is present and decodes (V2: base64 JSON in PAYMENT-REQUIRED; V1: JSON body)";
@@ -71,7 +72,8 @@ const EVM_V1 = new Set(["base", "base-sepolia", "avalanche", "avalanche-fuji", "
 const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const MAX_BYTES = 1 << 20;
 
-export interface Answer { status: number; headers: Record<string, string>; body: string }
+// url (XC-147): the URL asked, set by fetch402, so check402 can tell an https route off loopback from the answer alone
+export interface Answer { status: number; headers: Record<string, string>; body: string; url?: string }
 
 function b58len(s: string): number {
   let n = 0n;
@@ -159,6 +161,20 @@ export function notAPaidRoute(status: number, ev: Record<string, unknown>): bool
 }
 
 /** Grade one unpaid answer. Pure: no network. */
+export const HSTS_WARNING = "this https route takes payments and its 402 answer has no Strict-Transport-Security, so an " +
+  "attacker on the path can downgrade a client to plain http; hardening, not a spec rule";
+
+/** XC-147: on an https URL off loopback, whether the 402 answer carries Strict-Transport-Security, and a warning line
+ * when it does not. Read from the answer P1 already has, so nothing is sent; it never fails P1. Empty for an http or
+ * loopback URL, or an answer recorded without its URL. Same rule as _hsts in harness.py. */
+function hsts(resp: Answer): Record<string, unknown> {
+  let https = false;
+  try { https = !!resp.url && new URL(resp.url).protocol === "https:" && !isLoopback(resp.url); } catch { https = false; }
+  if (!https) return {};
+  if ((resp.headers["strict-transport-security"] ?? "").trim()) return { hsts: true };
+  return { hsts: false, warnings: [{ severity: "warning", warning: HSTS_WARNING }] };
+}
+
 export function check402(resp: Answer): CheckResult[] {
   if (resp.status !== 402) {
     const ev = p1Evidence(resp);
@@ -166,7 +182,7 @@ export function check402(resp: Answer): CheckResult[] {
       ? { check: P1, pass: false, status: "not_applicable", severity: "warning", detail: { ...ev, warning: P1_NOT_A_PAID_ROUTE } }
       : r(P1, false, ev)];
   }
-  const out: CheckResult[] = [r(P1, true, { http: resp.status })];
+  const out: CheckResult[] = [r(P1, true, { http: resp.status, ...hsts(resp) })];
   let pr: unknown = null;
   let where: string | null = null, err: string | null = null;
   const hv = resp.headers["payment-required"];
@@ -246,7 +262,7 @@ export async function fetch402(url: string, opts: { timeoutMs?: number; via?: Vi
   const headers: Record<string, string> = {};
   res.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
   const buf = Buffer.from(await res.arrayBuffer()).subarray(0, MAX_BYTES);
-  return { status: res.status, headers, body: buf.toString("utf8") };
+  return { status: res.status, headers, body: buf.toString("utf8"), url };
 }
 
 /** P1-P7 against a URL: one unpaid request (GET, or the method and body given for a route paid on POST only), never
