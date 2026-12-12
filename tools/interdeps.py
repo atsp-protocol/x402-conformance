@@ -36,8 +36,9 @@ covers and on a component that covers nothing.
         <!-- docs-aligned:NAME --> markers (README counts and pins, the architecture status, the VV summary) are
         current; CHANGELOG.md starts with ## Unreleased and no doc names a version older than the latest release;
         docs/SPEC.md and docs/FIXES.md cover every built check; docs/VV.md has one row per criterion; the architecture
-        page names every module; the README Action tables name every input and output; an F range in a current doc or a shipped text
-        (RANGE_TEXTS) is the devnet F1 to F6 or the offline run's own range, read from harness.check_safety;
+        page names every module; the README Action tables name every input and output; an F range in a current doc
+        or a shipped text (RANGE_TEXTS) is the devnet F1 to F6 or the offline run's own range, read from
+        harness.check_safety;
         no doc calls a signed task proposed; relative links and anchors resolve, except under
         docs/spec-snapshots/, which is the upstream's text; and --drift passes.
         --fix rewrites the generated blocks, the Unreleased task wording, docs/INTERDEPENDENCY.md and the generated

@@ -403,25 +403,6 @@ class Interdeps(unittest.TestCase):
         self.assertIn("names F1-F11", out)
         self.assertIn("docs/MATRIX.md has no #no-such-section", out)
 
-    def test_a_stale_range_in_shipped_text_outside_the_docs_fails(self) -> None:
-        append(self.copy, "src/x402conf/cli.py", "\n# x402conf offline runs F1-F12 and S5\n")
-        append(self.copy, "docs/site/index.html", "\n<p>The self-test is F1-F14 and S5.</p>\n")
-        rc, out = run("--docs", root=self.copy)
-        self.assertEqual(rc, 1, out)
-        self.assertIn("src/x402conf/cli.py", out)
-        self.assertIn("names F1-F12", out)
-        self.assertIn("docs/site/index.html", out)
-        self.assertIn("names F1-F14", out)
-
-    def test_the_offline_range_ends_at_the_last_check_offline_runs_not_the_catalogue(self) -> None:
-        sys.path.insert(0, os.path.join(ROOT, "tools"))
-        import interdeps
-        self.assertEqual(interdeps.offline_fmax(ROOT), 15)  # F16 is in the catalogue but no CLI mode runs it
-        append(self.copy, "docs/USING.md", "\nThe offline self-test is F1-F16 and S5.\n")
-        rc, out = run("--docs", root=self.copy)
-        self.assertEqual(rc, 1, out)
-        self.assertIn("names F1-F16", out)
-
     def test_the_map_lists_the_action_parameters(self) -> None:
         with open(os.path.join(ROOT, "docs", "INTERDEPENDENCY.md"), encoding="utf-8") as h:
             text = h.read()

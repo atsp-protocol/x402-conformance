@@ -391,8 +391,8 @@ def parser() -> argparse.ArgumentParser:
                     help="opt-in: write an anonymised corpus case per URL and print the link to submit a failing one; "
                          "nothing is sent")
     sub.add_parser("offline", help="F1-F15, F14a and S5 against the built-in reference and fault-injected facilitator doubles",
-                   description="Self-test of the suite: F1-F15, F14a and S5 against in-process doubles. Exits 1 unless the reference "
-                               "passes and every fault-injected double is caught. It does not test your code.")
+                   description="Self-test of the suite: F1-F15, F14a and S5 against in-process doubles. Exits 1 unless the "
+                               "reference passes and every fault-injected double is caught. It does not test your code.")
     rp = sub.add_parser("report", help="convert results JSON in a directory to SARIF 2.1.0 and JUnit XML",
                         description="Convert live.json, resource-402.json, resource-server.json and offline.json to "
                                     "SARIF or JUnit")
