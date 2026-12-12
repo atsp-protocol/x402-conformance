@@ -174,8 +174,11 @@ def run_live(base: str, *, timeout: float = 10, opener: Opener | None = None,
     if r["status"] != 200 or not isinstance(r["json"], dict):
         return {"target": base, "mode": "live-GET-only", "http": r["status"], "ms": r["ms"], "raw": r["raw"],
                 "checks": [result(S0, False, {"http": r["status"], "body_type": type(r["json"]).__name__})]}
+    # S0 is written on a pass too (XC-132), so the raw results show that it was checked and what it saw.
+    s0 = result(S0, True, {"http": r["status"], "body_type": type(r["json"]).__name__})
     return {"target": base, "mode": "live-GET-only", "http": r["status"], "ms": r["ms"],
-            "checks": check_supported(r["json"]), "kinds_total": len(r["json"].get("kinds") or []), "raw": r["raw"]}
+            "checks": [s0, *check_supported(r["json"])], "kinds_total": len(r["json"].get("kinds") or []),
+            "raw": r["raw"]}
 
 
 # ---------------- resource servers, GET by default: the 402 answer ----------------
@@ -364,6 +367,19 @@ def _hsts(resp: Json) -> Json:
     return {"hsts": False, "warnings": [{"severity": "warning", "warning": HSTS_WARNING}]}
 
 
+AS_SENT_MAX = 64
+
+
+def _as_sent(v: Any) -> Any:
+    """XC-149: a value as the entry sent it, for P4's detail: a string cut to 64 characters, an object or array as its
+    compact JSON cut to 64, anything else (a number, true, false, null) as it is. resource.ts asSent is the same."""
+    if isinstance(v, str):
+        return v[:AS_SENT_MAX]
+    if isinstance(v, dict | list):
+        return json.dumps(v, separators=(",", ":"), ensure_ascii=False)[:AS_SENT_MAX]
+    return v
+
+
 def check_402(resp: Json) -> list[CheckResult]:
     out: list[CheckResult] = []
     status = resp["status"]
@@ -418,7 +434,12 @@ def check_402(resp: Json) -> list[CheckResult]:
     entries = [{"index": i, "scheme": a.get("scheme") if isinstance(a, dict) else None,
                 "network": a.get("network") if isinstance(a, dict) else None,
                 "problems": _accept_problems(a, int(version))} for i, a in enumerate(accepts)]
-    bad = [e for e in entries if e["problems"]]
+    # XC-149: a failing entry also keeps its amount (maxAmountRequired in V1) and asset as sent, so a reader can tell
+    # which offer failed without asking again; an entry that passes is not repeated.
+    akey = "amount" if int(version) == 2 else "maxAmountRequired"
+    bad = [{**e, "amount": _as_sent(a.get(akey)) if isinstance(a, dict) else None,
+            "asset": _as_sent(a.get("asset")) if isinstance(a, dict) else None}
+           for e, a in zip(entries, accepts, strict=True) if e["problems"]]
     p4: Json = {"accepts": len(entries), "problems": bad[:10]}
     # A warning (XC-135, XC-143) is its own line in the detail, at warning severity, and does not fail P4.
     warns = [{"index": i, "network": a.get("network"), "severity": "warning", "warning": w}

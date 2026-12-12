@@ -9,7 +9,7 @@ import time
 import unittest
 import xml.etree.ElementTree as ET
 
-from x402conf import cli
+from x402conf import cli, external
 from x402conf import harness as H
 from x402conf import mock as M
 from x402conf import spec as S
@@ -935,6 +935,122 @@ class P1Evidence(unittest.TestCase):
 P1_NA_BODY = json.dumps({"error": "this route does not charge at this time"})
 
 
+class S0OnPass(unittest.TestCase):
+    """XC-132-AC01. x402conf live against a loopback /supported that answers 200 with a JSON object writes S0, pass
+    true, with the status and the body type, in the results it prints (not only on a failure)."""
+
+    def test_s0_written_on_a_pass(self):
+        import http.server
+        import threading
+        body = json.dumps({"kinds": [{"x402Version": 2, "scheme": "exact", "network": "eip155:84532"}],
+                           "extensions": [], "signers": {}}).encode()
+
+        class Supported(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                self.send_response(200 if self.path == "/supported" else 404)
+                self.send_header("content-type", "application/json")
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Supported)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            rc = cli.main(["live", base])
+        self.assertEqual(rc, 0)
+        checks = json.loads(out.getvalue())["results"][0]["checks"]
+        s0 = [c for c in checks if c["check"].split()[0] == "S0"]
+        self.assertEqual(len(s0), 1, [c["check"] for c in checks])
+        self.assertIs(s0[0]["pass"], True)
+        self.assertEqual(s0[0]["detail"], {"http": 200, "body_type": "dict"})
+        self.assertEqual(checks[0]["check"], H.S0, "S0 comes first, before S1-S4")
+
+class PacingRecordsStatus(unittest.TestCase):
+    """XC-134-AC01. Every pacing.requests entry of a Python resource run against loopback records what came back:
+    the HTTP status, or the error when there was no answer."""
+
+    def run_cli(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            rc = cli.main(["resource", *args])
+        return rc, json.loads(out.getvalue())
+
+    def test_every_request_of_a_resource_run_has_its_status(self):
+        base = _p1_routes(self)
+        rc, doc = self.run_cli(f"{base}/pr409", f"{base}/free200", f"{base}/broken500", f"{base}/missing404")
+        reqs = doc["pacing"]["requests"]
+        self.assertEqual(doc["pacing"]["sent"], len(reqs))
+        self.assertEqual(len(reqs), 4)
+        self.assertEqual([r["status"] for r in reqs], [409, 200, 500, 404])
+        self.assertTrue(all("error" not in r for r in reqs), reqs)
+
+    def test_the_malformed_header_and_well_known_requests_have_theirs(self):
+        import base64
+        import http.server
+        import threading
+        pr = base64.b64encode(json.dumps({"x402Version": 2, "resource": {"url": "http://127.0.0.1/paid"},
+                                          "accepts": []}).encode()).decode()
+
+        class Route(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                sig = self.headers.get("PAYMENT-SIGNATURE")
+                status = 404 if self.path.startswith("/.well-known") else 402 if sig is None else 400
+                raw = b'{"error": "x"}'
+                self.send_response(status)
+                self.send_header("content-type", "application/json")
+                if status == 402:
+                    self.send_header("payment-required", pr)
+                self.send_header("content-length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Route)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        rc, doc = self.run_cli(f"http://127.0.0.1:{srv.server_address[1]}/paid", "--well-known", "--malformed-header")
+        reqs = doc["pacing"]["requests"]
+        self.assertEqual(len(reqs), 2 + len(external.MALFORMED_HEADERS), reqs)
+        self.assertEqual(reqs[0]["status"], 402)
+        self.assertEqual(reqs[1]["status"], 404)
+        self.assertEqual({r["status"] for r in reqs[2:]}, {400})
+
+    def test_a_request_with_no_answer_records_the_error(self):
+        import socket
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+        s.close()  # nothing listens on this port now: the connection is refused
+        rc, doc = self.run_cli(f"http://127.0.0.1:{port}/paid")
+        reqs = doc["pacing"]["requests"]
+        self.assertEqual(len(reqs), 1)
+        self.assertNotIn("status", reqs[0])
+        self.assertIsInstance(reqs[0]["error"], str)
+        self.assertRegex(reqs[0]["error"], r"(?i)refused")
+        self.assertLessEqual(len(reqs[0]["error"]), 200)
+
+    def test_every_entry_has_a_status_or_an_error(self):
+        base = _p1_routes(self)
+        import socket
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        dead = s.getsockname()[1]
+        s.close()
+        rc, doc = self.run_cli(f"{base}/pr409", f"http://127.0.0.1:{dead}/paid", f"{base}/broken500")
+        for r in doc["pacing"]["requests"]:
+            self.assertTrue(isinstance(r.get("status"), int) or isinstance(r.get("error"), str), r)
+
+
 def _p1_routes(test):
     import base64
     import http.server
@@ -1411,3 +1527,48 @@ class HstsWarning(unittest.TestCase):
         self.assertEqual(fails(checks), set())
         self.assertEqual(checks[0]["detail"]["warnings"][0]["warning"], H.HSTS_WARNING)
         self.assertEqual(sent, [("GET", "https://pay.example/paid")])
+
+
+_KEEP_ASSET = "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
+_KEEP_EVM = {"scheme": "exact", "network": "eip155:84532", "asset": _KEEP_ASSET,
+             "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "amount": "1000", "maxTimeoutSeconds": 60,
+             "extra": {"name": "USDC", "version": "2"}}
+
+
+class P4KeepsAmount(unittest.TestCase):
+    """XC-149-AC01. A failing accepts[] entry's P4 detail keeps its amount (maxAmountRequired in V1) and asset as
+    sent, each cut to 64 characters; an entry that passes is not repeated."""
+
+    def test_second_entry_keeps_its_amount_and_asset(self):
+        r = _p4([_KEEP_EVM, {**_KEEP_EVM, "amount": "0.5"}])
+        self.assertFalse(r["pass"], r)
+        probs = r["detail"]["problems"]
+        self.assertEqual(len(probs), 1, probs)  # the first entry passes and is not repeated
+        p = probs[0]
+        self.assertEqual((p["index"], p["network"], p["amount"], p["asset"]), (1, "eip155:84532", "0.5", _KEEP_ASSET))
+        self.assertTrue(p["problems"], p)
+
+    def test_v1_keeps_max_amount_required(self):
+        e = {k: v for k, v in _KEEP_EVM.items() if k != "amount"}
+        e.update({"network": "base-sepolia", "maxAmountRequired": "0.5", "resource": "http://127.0.0.1/paid",
+                  "description": "x"})
+        body = json.dumps({"x402Version": 1, "accepts": [e]}).encode()
+        r = [c for c in H.check_402({"status": 402, "headers": {}, "body": body}) if c["check"].startswith("P4 ")][0]
+        self.assertFalse(r["pass"], r)
+        p = r["detail"]["problems"][0]
+        self.assertEqual((p["index"], p["amount"], p["asset"]), (0, "0.5", _KEEP_ASSET))
+        self.assertNotIn("maxAmountRequired", p)
+
+    def test_values_are_cut_to_64_characters(self):
+        long_asset = "\U0001F600" * 70  # one code point each, as TypeScript's Array.from counts them
+        r = _p4([{**_KEEP_EVM, "amount": "9" * 100 + ".5", "asset": long_asset}])
+        p = r["detail"]["problems"][0]
+        self.assertEqual(p["amount"], "9" * 64)
+        self.assertEqual(p["asset"], "\U0001F600" * 64)
+
+    def test_absent_odd_and_non_object_values(self):
+        e = {k: v for k, v in _KEEP_EVM.items() if k != "asset"}
+        r = _p4(["x", {**e, "amount": {"value": "0.5"}}])
+        a, b = r["detail"]["problems"]
+        self.assertEqual((a["index"], a["amount"], a["asset"]), (0, None, None))
+        self.assertEqual((b["index"], b["amount"], b["asset"]), (1, '{"value":"0.5"}', None))
