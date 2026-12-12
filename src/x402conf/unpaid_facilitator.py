@@ -32,6 +32,7 @@ from typing import Any
 
 from . import spec as S
 from .harness import S0, check_supported, result
+from .types import CheckResult
 
 MODE = "facilitator-unpaid"
 MIN_INTERVAL = 5.0
@@ -185,7 +186,7 @@ def run(base: str, testnet_id: str, testnets: Iterable[str], *, transport: Trans
     if testnet_id not in nets:
         raise ValueError("the testnet id is not on the suite's testnet list")
     s = Session(base, transport, clock, sleep)
-    checks: list[dict[str, Any]] = []
+    checks: list[CheckResult] = []
     not_run: dict[str, str] = {}
     sup = s.send("GET", "/supported")
     doc = sup["json"]
