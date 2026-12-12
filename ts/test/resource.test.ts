@@ -63,6 +63,9 @@ const FIXTURES: Record<string, Fixture> = {
   "upto scheme ignored by P5": [402, { "payment-required": b64(v2([{ ...svm, scheme: "upto", extra: {} }])) }, "{}"],
   "upto with paymentFlow": [402, { "payment-required": b64(v2([{ ...svm, scheme: "upto", extra: { paymentFlow: "escrow" } }])) }, "{}"],
   "valid paymentFlow empty": [402, { "payment-required": b64(v2([{ ...svm, extra: { ...svm.extra, paymentFlow: "" } }])) }, "{}"],
+  "p4 keeps amount second entry": [402, { "payment-required": b64(v2([evm, { ...evm, amount: "0.5" }])) }, "{}"],
+  "p4 keeps amount cut to 64": [402, { "payment-required": b64(v2(["x", { ...evm, amount: "9".repeat(100) + ".5",
+    asset: "\u{1F600}".repeat(70) }, { ...evm, asset: undefined, amount: { value: "0.5" } }])) }, "{}"],
   "valid header over 8 KB": [402, { "payment-required": b64(v2([svm], { extensions: { pad: { info: "x".repeat(7000) } } })) }, "{}"],
 };
 
@@ -325,4 +328,36 @@ describe("P1 still fails", () => {
       assert.deepEqual(rep.summary.failed_ids, ["P1"]);
     });
   }
+});
+
+describe("P4 keeps amount (XC-149)", () => {
+  type P4 = { check: string; pass: boolean; detail?: any };
+  const p4Of = (checks: P4[]) => checks.find((c) => c.check.startsWith("P4 "))!;
+  test("P4 keeps amount: the second entry's amount 0.5 and asset on eip155:84532, as Python does", async () => {
+    const name = "p4 keeps amount second entry";
+    const ts = p4Of(check402({ status: 402, headers: FIXTURES[name][1], body: "{}" }) as P4[]);
+    assert.equal(ts.pass, false, JSON.stringify(ts));
+    assert.equal(ts.detail.problems.length, 1, JSON.stringify(ts));  // the first entry passes and is not repeated
+    const [p] = ts.detail.problems;
+    assert.deepEqual([p.index, p.network, p.amount, p.asset], [1, "eip155:84532", "0.5", evm.asset]);
+    assert.ok(p.problems.length > 0);
+    const py = p4Of(await python(base + encodeURIComponent(name)) as P4[]);
+    assert.deepEqual(ts.detail.problems, py.detail.problems);
+  });
+  test("P4 keeps amount: V1 keeps maxAmountRequired under amount", () => {
+    const body = JSON.stringify({ ...v1, accepts: [{ ...v1.accepts[0], maxAmountRequired: "0.5" }] });
+    const ts = p4Of(check402({ status: 402, headers: {}, body }) as P4[]);
+    const [p] = ts.detail.problems;
+    assert.deepEqual([ts.pass, p.index, p.amount, p.asset, "maxAmountRequired" in p], [false, 0, "0.5", evm.asset, false]);
+  });
+  test("P4 keeps amount: cut to 64 code points, an object as its JSON, a non-object entry as null, as Python does", async () => {
+    const name = "p4 keeps amount cut to 64";
+    const ts = p4Of(check402({ status: 402, headers: FIXTURES[name][1], body: "{}" }) as P4[]);
+    const [a, b, c] = ts.detail.problems;
+    assert.deepEqual([a.index, a.amount, a.asset], [0, null, null]);
+    assert.deepEqual([b.index, b.amount, b.asset], [1, "9".repeat(64), "\u{1F600}".repeat(64)]);
+    assert.deepEqual([c.index, c.amount, c.asset], [2, '{"value":"0.5"}', null]);
+    const py = p4Of(await python(base + encodeURIComponent(name)) as P4[]);
+    assert.deepEqual(ts.detail.problems, py.detail.problems);
+  });
 });

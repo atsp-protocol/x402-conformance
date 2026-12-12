@@ -11,6 +11,9 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from x402conf import tiers as T  # noqa: E402
+
 TOOL = os.path.join(ROOT, "tools", "run_queue.py")
 ISSUE = "https://github.com/atsp-protocol/x402-conformance/issues/7"
 NOW = "2026-10-25T19:00:00Z"
@@ -187,7 +190,8 @@ class RunQueue(unittest.TestCase):
         self.assertIn("9/9 checks \u00b7 2026-10-20", svg)
         md = open(os.path.join(self.root, "docs", "MATRIX.md")).read()
         self.assertIn("| External-verified | testnet | 1.5.0 |", md)
-        self.assertIn("| 9/9 | 9 exercised / 2 NA / 68 needs self-hosted | v1.6.0 |", md)
+        rest = len(T.pinned_checks()) - 11  # the row is counted against the repository's pin (tiers.pinned_checks)
+        self.assertIn(f"| 9/9 | 9 exercised / 2 NA / {rest} needs self-hosted | v1.6.0 |", md)
 
     def test_attest_requests_follow_the_same_rules(self) -> None:
         f = os.path.join(self.root, "a.md")
