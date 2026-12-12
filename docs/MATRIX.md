@@ -27,16 +27,25 @@ not a certification of x402 conformance.
 | **Full suite (self-hosted)** | every check in the catalogue, including the facilitator, fault-injection, crash, retry and binding checks that only work inside the stack | the project's own CI, on each release | the project, with the Action and `attest: true`; the queue verifies the signed attestation and never reruns it | "Full suite (self-hosted) · x402-conformance <tag> · Optitransfer" |
 | **Maintainer-verified (live)** | the external checks of tier 1, unpaid GETs only, paced as tier 1, no signing | the row's own testnet endpoint, as the project wrote it in its row; a hosted facilitator named in the row is never contacted unless its operator is the project | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (live) · x402-conformance <tag> · Optitransfer" |
 | **Maintainer-verified (package)** | the suite against the project's published npm or PyPI release at the row's version, served on 127.0.0.1 from a container (testnet ids, no chain call, no funded key) | GitHub's runner | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (package) · x402-conformance <tag> · Optitransfer" |
+| **Maintainer-verified (facilitator)** | S0-S4, F15 and F16 only: one GET /supported and at most seven unpaid /verify and /settle fault bodies, at least 5 s apart, with no signature and no payment; every other facilitator check needs the self-hosted run | the row's own devnet or testnet facilitator, only with its operator's written permission (the form's Facilitator operator box) | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (facilitator) · S0-S4, F15, F16 · x402-conformance <tag> · Optitransfer" |
 
 ### Maintainer runs, by arrangement
 
-For a project that can use neither tier (a hosted facilitator, an SDK or an MCP tool with no paid URL, or no CI step),
+For a project that cannot use tier 1 or tier 2 (a facilitator, an SDK or an MCP tool with no paid URL, or no CI step),
 the exception path, "by arrangement, with written permission", is a maintainer run. It needs:
 
 - the project's written consent: the form's "Optitransfer may run the suite against the endpoint or package named
   here, by arrangement" box, ticked (`consent.maintainer_run` in its row);
-- the row naming what to run (`maintainer`: a live endpoint and the testnet id, or a package's registry, name, start
-  command and port). The run always takes these from the row, never from the dispatch.
+- the row naming what to run (`maintainer`: a live endpoint and the testnet id, a package's registry, name, start
+  command and port, or a facilitator's https URL and testnet id). The run always takes these from the row, never from
+  the dispatch.
+- for the facilitator kind, also the written permission of the facilitator's operator: the form's Facilitator operator
+  box, ticked (`consent.facilitator_operator` in its row). Without it, or without a testnet id on the suite's list, the
+  run is refused before any request. The run sends one GET /supported and at most seven unpaid /verify and /settle
+  fault bodies, with no signature and no payment, at least 5 s apart, and never follows a redirect
+  (`src/x402conf/unpaid_facilitator.py`). It grades S0-S4, F15 and F16; F16 is not run, with its reason, when the
+  facilitator checks the payload before the network or the suite's testnet list has no testnet of the row's family
+  that /supported leaves out. Every other facilitator check needs the self-hosted run.
 
 It runs only from `.github/workflows/maintainer-run.yml`, started and re-run only by the owner's account; the step that
 opens the row pull request checks both actors itself, since re-running that job alone reuses the run's outputs. Every

@@ -147,6 +147,10 @@
     "maintainer_run": {
      "description": "Optional: 'Optitransfer may run the suite against the endpoint or package named here, by arrangement' (XC-166). Without it no maintainer run is made for this row",
      "type": "boolean"
+    },
+    "facilitator_operator": {
+     "description": "Optional: 'I operate the facilitator named here and give Optitransfer written permission to send it one GET /supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no payment, on a devnet or testnet' (XC-171). Without it no facilitator maintainer run is made for this row",
+     "type": "boolean"
     }
    }
   },
@@ -163,7 +167,7 @@
    "description": "Tier 1: the run queue's external run, committed by tools/row_from_evidence.py"
   },
   "tier": {
-   "description": "Written by the tools, never by the form: external-verified (tier 1, the run queue's external run) or full-suite-self-hosted (tier 2, a verified attestation of the project's own full-suite run); maintainer-live or maintainer-package (a maintainer run by arrangement, tools/maintainer_run.py)",
+   "description": "Written by the tools, never by the form: external-verified (tier 1, the run queue's external run) or full-suite-self-hosted (tier 2, a verified attestation of the project's own full-suite run); maintainer-live, maintainer-package or maintainer-facilitator (a maintainer run by arrangement, tools/maintainer_run.py)",
    "type": [
     "string",
     "null"
@@ -173,6 +177,7 @@
     "full-suite-self-hosted",
     "maintainer-live",
     "maintainer-package",
+    "maintainer-facilitator",
     null
    ]
   },
@@ -270,7 +275,8 @@
     "kind": {
      "enum": [
       "live",
-      "package"
+      "package",
+      "facilitator"
      ]
     },
     "endpoint": {

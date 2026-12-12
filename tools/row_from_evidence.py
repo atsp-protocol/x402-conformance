@@ -4,9 +4,9 @@
     python3 tools/row_from_evidence.py BUNDLE_DIR --row NAME --consent URL [--root DIR]
     python3 tools/row_from_evidence.py --bundle DIR --row NAME --consent URL [--pr] [--no-matrix]
 
-A maintainer run's bundle (tools/maintainer_run.py, XC-166) carries its tier in run.json ('maintainer-live' or
-'maintainer-package'); the row keeps it. --pr commits the row on a new branch and opens the pull request (the
-maintainer-run workflow's sign job); nothing merges automatically. --no-matrix skips regenerating the matrix.
+A maintainer run's bundle (tools/maintainer_run.py, XC-166, XC-171) carries its tier in run.json ('maintainer-live',
+'maintainer-package' or 'maintainer-facilitator'); the row keeps it. --pr commits the row on a new branch and opens the
+pull request (the maintainer-run workflow's sign job); nothing merges automatically. --no-matrix skips regenerating the matrix.
 
 BUNDLE_DIR is what the Action's evidence mode uploads (run.json as the tool wrote it, README.md, SHA256SUMS), or a
 directory with a run.json from the CLI. --consent is the issue or pull request where the project agreed to be listed.
@@ -104,6 +104,23 @@ def outcomes(doc: object) -> list[str]:
     return out
 
 
+FACILITATOR_MODE = "facilitator-unpaid"
+
+
+def facilitator_not_run_ok(doc: dict[str, object]) -> bool:
+    """A facilitator run (XC-171) records the checks it did not run beside its results. Only F16 may be missing, and
+    only for one of the two reasons the suite accepts; anything else is not a pass. True for every other run."""
+    if doc.get("mode") != FACILITATOR_MODE:
+        return True
+    src = os.path.join(ROOT, "src")
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    from x402conf.unpaid_facilitator import F16_NOT_RUN
+
+    nr = doc.get("not_run")
+    return isinstance(nr, dict) and not set(nr) - {"F16"} and all(v in F16_NOT_RUN for v in nr.values())
+
+
 def passing(run: str) -> str:
     """'' when the run at path run passed every check it ran, else the one neutral line to print."""
     try:
@@ -113,7 +130,7 @@ def passing(run: str) -> str:
     if not isinstance(doc, dict) or not isinstance(doc.get("results"), list):
         return ""  # not a run at all: problems() refuses it
     got = outcomes(doc)
-    if "other" in got:
+    if "other" in got or not facilitator_not_run_ok(doc):
         return NOT_LISTED
     return "" if "pass" in got else NO_RUN
 
@@ -143,7 +160,7 @@ def problems(bundle: str, row: str, consent: str) -> list[str]:
     results = doc.get("results") if isinstance(doc, dict) else None
     probe = isinstance(results, list) and bool(results) and all(
         isinstance(r, dict) and isinstance(r.get("check"), str) and ("status" in r or "pass" in r) for r in results)
-    external = isinstance(doc, dict) and doc.get("mode") in ("resource-GET-only", "resource-unpaid")
+    external = isinstance(doc, dict) and doc.get("mode") in ("resource-GET-only", "resource-unpaid", FACILITATOR_MODE)
     get_only = (external and isinstance(results, list)
                 and bool(results) and all(isinstance(r, dict) and isinstance(r.get("checks"), list) and r["checks"]
                                           and all(isinstance(c, dict) and isinstance(c.get("check"), str) and "pass" in c
@@ -151,7 +168,7 @@ def problems(bundle: str, row: str, consent: str) -> list[str]:
     if not (probe or get_only):
         out.append("run.json is not a probe run: it needs results, each with a check and a status (the Action's "
                    "resource-server.json or x402conf-svm probe --out), or the run queue's external unpaid run "
-                   "(x402conf resource)")
+                   "(x402conf resource), or a maintainer run's facilitator run")
     main = sorted(networks(doc) & MAINNET)
     if main:
         out.append(f"the run was graded on a mainnet network ({', '.join(main)})")
@@ -166,7 +183,7 @@ def problems(bundle: str, row: str, consent: str) -> list[str]:
     return out
 
 
-MAINTAINER_TIERS = ("maintainer-live", "maintainer-package")
+MAINTAINER_TIERS = ("maintainer-live", "maintainer-package", "maintainer-facilitator")
 
 
 def tier_of(bundle: str) -> str:
