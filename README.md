@@ -455,7 +455,7 @@ three client checks (C1-C3), and a `/verify` answer for every advertised kind (S
 asset (F12), with the n-replica Lean models (`Replicas.lean`) and the R20 corpus case. 1.6.0 (2026-10-24) adds caches
 and late settlement (R17, R18), `upfront` and `escrow` flows (R19), asset and network substitution at the facilitator
 (F13, F14), and the adoption track: framework quickstarts, docs examples run by CI, the implementation and compatibility
-matrices and the published mutation matrix. 1.7.0 (2026-12-11) adds the MCP transport (X1, X2) and `x402conf-svm mcp`,
+matrices and the published mutation matrix. 1.7.0 (2026-12-12) adds the MCP transport (X1, X2) and `x402conf-svm mcp`,
 settlement preemption (R21) and the same-id re-signed retry (R20c), the `upto` and `batch-settlement` schemes (U1 to
 U3, B1 to B3), A2A and discovery (D1, G1), SIWX normative checks (W1 to W3), P9 and P10, the cross-network replay of a
 real signature (F14a), malformed `/verify` bodies and testnet registration (F15, F16), two client checks (C4, C5),
