@@ -9,8 +9,7 @@ import time
 import unittest
 import xml.etree.ElementTree as ET
 
-from x402conf import cli
-from x402conf import external
+from x402conf import cli, external
 from x402conf import harness as H
 from x402conf import mock as M
 from x402conf import spec as S
