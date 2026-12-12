@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- XC-146, R16a compares the bazaar discovery info of a route's GET and HEAD 402 answers. With `--unpaid-head`, when
+  both answers carry `extensions.bazaar.info.input` and they describe different paid calls (a different method, or
+  `queryParams` against a `body`), R16a's detail carries the mismatch on its own line at warning severity, naming both
+  values. It does not fail R16a and sends no extra request. In TypeScript, `probeUnpaidHead` compares when it sends
+  its own GET, or when the caller passes that GET's header as `unpaidGetPaymentRequired`.
 - XC-171, a facilitator kind of maintainer run: a row whose facilitator's operator gave written permission (the
   matrix-row form's Facilitator operator box, `consent.facilitator_operator`) and that names its devnet or testnet
   facilitator and testnet id can be run as `maintainer-facilitator`. The run (`src/x402conf/unpaid_facilitator.py`)
