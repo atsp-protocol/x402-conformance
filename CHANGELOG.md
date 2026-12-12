@@ -18,6 +18,14 @@
 - Each `pacing.requests` entry records what came back (task XC-134): the HTTP status, or, when there was no answer,
   the error (its type and reason, at most 200 characters). Before, the record of what was sent to a host gave the
   time, method, URL and wait but not the answer. In both the Python pacer and the TypeScript paced fetch.
+- The suite pin is set to v1.7.0 (task XC-169): `matrix/queue/suite.json` names tag v1.7.0, commit
+  685000eaa79e28ca9387681daf6fef19125aa0a8, version 1.7.0 and that release's 85 check ids, written by
+  `python3 tools/pin_suite.py --tag v1.7.0`. Tier-2 attestations and automatic listings are now verified against this
+  release, with no `--expect-commit`. `.github/workflows/acceptance-listing.yml` (dispatched by hand only) calls
+  `atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1.7.0`, the published tag, the way a project's own
+  CI calls it, on the two demo projects, then verifies both signed runs with `tools/attestation.py verify --suite` and
+  runs `tools/auto_listing.py check --dry-run`. No project is invited to automatic listing until that run, dispatched
+  on main, prints 'eligible' for both demos.
 
 ## 1.7.0 (2026-12-12)
 - The contract: XC-164, Release 1.7.0, carries every task merged since 1.6.0. It adds twenty-two checks: P9 and P10
