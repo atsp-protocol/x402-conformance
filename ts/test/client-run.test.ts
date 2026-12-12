@@ -139,13 +139,19 @@ test("client-run contract stdout: anything but one JSON line of the contract's s
     ["status out of range", `process.stdout.write('{"response":{"status":99,"headers":{},"body":""}}\\n');`],
     ["headers not strings", `process.stdout.write('{"response":{"status":200,"headers":{"a":1},"body":""}}\\n');`],
     ["body not a string", `process.stdout.write('{"response":{"status":200,"headers":{},"body":{"a":1}}}\\n');`],
-    ["over 1 MiB", `process.stdout.write(JSON.stringify({ value: "x".repeat(${MAX_STDOUT}) }) + "\\n");`],
+    // {"value":"…"} and the newline are 13 bytes: this line is 1 MiB and 1 byte, written as a literal so that a
+    // changed cap is caught here.
+    ["over 1 MiB", `process.stdout.write(JSON.stringify({ value: "x".repeat(1048576 - 12) }) + "\\n");`],
   ];
   for (const [name, body] of cases) {
     const s = script(d, "stdout.mjs", body);
     const e = await rejection(fixtureClient([NODE, s]).call("http://127.0.0.1:9/"));
     assert.equal(e.reason, "stdout", `${name}: ${e.message}`);
   }
+  assert.equal(MAX_STDOUT, 1048576);
+  // At the cap: exactly 1 MiB with the newline is one good line.
+  const at = script(d, "stdout.mjs", `process.stdout.write(JSON.stringify({ value: "x".repeat(1048576 - 13) }) + "\\n");`);
+  assert.equal(String(await fixtureClient([NODE, at]).call("http://127.0.0.1:9/")).length, 1048576 - 13);
 });
 
 test("client-run contract timeout: a call over its timeout is killed, with what it started, and is a rejection", async () => {
@@ -230,10 +236,15 @@ const [mode] = process.argv.slice(2);
 const url = process.argv[process.argv.length - 1];
 // Dial only under the guard: without it this client sends nothing and exits 3.
 if (!globalThis.__x402ClientGuard) { process.exitCode = 3; } else {
-  const ev = mode === "connect"
-    ? await new Promise((ok) => { const s = net.connect({ host: "192.0.2.1", port: 80 });
+  // own-lookup: a loopback name (or none) that the client's own lookup turns into 192.0.2.1, as http, https and
+  // undici let it.
+  const own = (h, o, cb) => (o && o.all ? cb(null, [{ address: "192.0.2.1", family: 4 }]) : cb(null, "192.0.2.1", 4));
+  const dial = (opts) => new Promise((ok) => { const s = net.connect(opts);
         s.on("connect", () => { s.destroy(); ok({ connected: true }); });
-        s.on("error", (e) => ok({ connected: false, error: String(e.message) })); })
+        s.on("error", (e) => ok({ connected: false, error: String(e.message) })); });
+  const ev = mode === "connect" ? await dial({ host: "192.0.2.1", port: 80 })
+    : mode === "own-lookup" ? await dial({ host: "localhost", port: 80, lookup: own })
+    : mode === "own-lookup-nohost" ? await dial({ port: 80, lookup: own, autoSelectFamily: true })
     : await new Promise((ok) => dns.lookup("x402-guard-test.invalid", (e, a) =>
         ok(e ? { resolved: false, error: String(e.message) } : { resolved: true, address: a })));
   fs.appendFileSync(${JSON.stringify(evidence)}, JSON.stringify(ev) + "\\n");
@@ -253,6 +264,12 @@ try:
     if mode == "connect":
         socket.create_connection(("192.0.2.1", 80), timeout=2).close()
         ev["connected"] = True
+    elif mode == "c-socket":  # the C class under socket.socket, which the patched methods do not cover
+        import _socket
+        s = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+        s.settimeout(2)
+        s.connect(("192.0.2.1", 80))
+        ev["connected"] = True
     else:
         socket.getaddrinfo("x402-guard-test.invalid", 80)
         ev["resolved"] = True
@@ -268,7 +285,10 @@ sys.exit(r.returncode)
 async function planted(lang: "node" | "python") {
   const control = await runClientChecks({ run: [NODE, WRAPPER, "c1-stock"], network: BASE_SEPOLIA }, { only: ["C1"] });
   assert.equal(control.results[0].status, "pass", "the control passes C1 unplanted");
-  for (const [mode, host] of [["connect", "192.0.2.1"], ["lookup", "x402-guard-test.invalid"]] as const) {
+  const modes: [string, string][] = [["connect", "192.0.2.1"], ["lookup", "x402-guard-test.invalid"],
+    ...(lang === "node" ? [["own-lookup", "192.0.2.1"], ["own-lookup-nohost", "192.0.2.1"]] as [string, string][]
+      : [["c-socket", "192.0.2.1"]] as [string, string][])];
+  for (const [mode, host] of modes) {
     const d = tmp();
     const evidence = path.join(d, "evidence.jsonl");
     const run = lang === "node"

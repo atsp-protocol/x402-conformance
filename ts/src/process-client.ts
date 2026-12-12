@@ -82,6 +82,20 @@ function hostOf(args) {
   }
   return undefined;
 }
+// A caller's own lookup (options.lookup, which http, https and undici pass through) can turn a loopback name into any
+// address: every address it yields, one or the all:true list, is checked before the socket may use it.
+function guardLookup(fn) {
+  return function (hostname, opts, cb) {
+    if (typeof opts === "function") { cb = opts; opts = {}; }
+    return fn.call(this, hostname, opts, (err, address, family) => {
+      if (err) return cb(err, address, family);
+      const all = Array.isArray(address) ? address.map((a) => a && a.address) : [address];
+      const bad = all.find((a) => !loopback(a));
+      if (bad !== undefined) { record("connect", bad); return cb(refusal("connection", bad)); }
+      return cb(err, address, family);
+    });
+  };
+}
 const connect = net.Socket.prototype.connect;
 net.Socket.prototype.connect = function (...args) {
   const host = hostOf(args);
@@ -89,6 +103,13 @@ net.Socket.prototype.connect = function (...args) {
     record("connect", host);
     process.nextTick(() => this.destroy(refusal("connection", host)));
     return this;
+  }
+  const list = Array.isArray(args[0]) ? args[0] : args;
+  const o = list[0];
+  if (o && typeof o === "object" && !o.path && o.lookup !== undefined) {
+    const own = Object.assign({}, o);  // read once: a getter cannot hand the socket another function later
+    if (typeof own.lookup === "function") own.lookup = guardLookup(own.lookup);
+    list[0] = own;
   }
   return connect.apply(this, args);
 };
@@ -251,6 +272,29 @@ def _guarded_byname_ex(host):
     return _byname_ex(host)
 
 
+# The C socket class (_socket.socket), and anything built on it, is not patched above: an audit hook sees every
+# connect, send and lookup of either class, cannot be removed, and refuses before the call is made.
+_AUDIT = {"socket.connect": "connect", "socket.sendto": "connect", "socket.sendmsg": "connect",
+          "socket.getaddrinfo": "lookup", "socket.gethostbyname": "lookup", "socket.gethostbyaddr": "lookup"}
+
+
+def _audit(event, args):
+    kind = _AUDIT.get(event)
+    if kind is None:
+        return
+    if kind == "connect":
+        sock, address = args[0], args[1]
+        if getattr(sock, "family", None) not in _INET or address is None or _loopback(_host(address)):
+            return
+        _record("connect", _host(address))
+        raise ConnectionRefusedError(_errno.ECONNREFUSED, "client-run guard: refused a connection to %s" % (_host(address),))
+    host = args[0] if args else None
+    if not _loopback(host):
+        _record("lookup", host)
+        raise _socket.gaierror(_socket.EAI_NONAME, "client-run guard: refused a lookup of %s" % (host,))
+
+
+_sys.addaudithook(_audit)
 _socket.socket.connect = _guarded_connect
 _socket.socket.connect_ex = _guarded_connect_ex
 _socket.socket.sendto = _guarded_sendto

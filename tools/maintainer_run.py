@@ -4,6 +4,7 @@
     python3 tools/maintainer_run.py live    --slug S --version V --out DIR [--root R]
     python3 tools/maintainer_run.py package --slug S --version V --out DIR [--path project/DIR] [--root R]
     python3 tools/maintainer_run.py facilitator --slug S --version V --out DIR [--root R]
+    python3 tools/maintainer_run.py client  --slug S --version V --out DIR [--path project/DIR] [--root R]
 
 Only the owner's account starts one (GITHUB_ACTOR and GITHUB_TRIGGERING_ACTOR must both be mgillr), only from
 .github/workflows/maintainer-run.yml, and only for a row in matrix/rows/<slug>.json whose consent.maintainer_run is
@@ -24,6 +25,16 @@ when the row also carries consent.facilitator_operator (the facilitator's operat
 testnet id from TESTNETS (row.maintainer.testnet_id). One GET /supported and at most seven unpaid /verify and /settle
 fault bodies (F15, F16), at least 5 s apart, with no signature and no payment (src/x402conf/unpaid_facilitator.py). A
 row of this kind is run as this kind whichever kind the dispatch names; --path is refused.
+
+client (XC-172): a client or wallet library (row type sdk or client-wallet, row.maintainer.client) at the row's version
+is installed as user 65534 into /app of an image, and only then are the suite, built from this tree, and its plan copied
+in, owned by root. The plan names the row's run words, network, returns_response and max_amount_atomic, and no key. The
+only run is client_docker_cmd(): docker run with no network at all, every capability dropped, no new privileges, a
+read-only root and a /tmp tmpfs, of node /suite/dist/src/client-run.js: the suite's stock seller and facilitator double, on loopback inside the
+container, grade the client's own run command (ts/src/client-run.ts) with a throwaway key made in memory. C1 and C3 must
+pass, C2 runs and must pass only when the row gives max_amount_atomic, and C5 passes or is not applicable for a row that
+declares returns_response; anything else lists nothing. The bundle names the checks graded pass and no detail.
+A workflow dispatch of package runs a client row as a client run.
 
     python3 tools/maintainer_run.py package --row SLUG --base project --path DIR --type server|facilitator
                                             --runtime python|node --start CMD --port P [--route /PATH] --out DIR
@@ -103,6 +114,7 @@ TESTNETS = frozenset({
 NOT_TESTNET = "the row names a network that is not a listed testnet (a mainnet id, or one this suite does not know)"
 # A dispatch never says what to run: these inputs are refused outright.
 DISPATCH_TARGETS = ("X402_ENDPOINT", "X402_PACKAGE", "X402_URL", "X402_IMAGE")
+DISPATCH_CLIENT = re.compile(r"KEY|SECRET|MNEMONIC|SEED|NETWORK|CHAIN|POLICY|MAX|AMOUNT")
 IMAGES = {"npm": "node:20-alpine", "pypi": "python:3.12-alpine"}
 REGISTRY = {"npm": "https://registry.npmjs.org/{name}/{version}",
             "pypi": "https://pypi.org/pypi/{name}/{version}/json"}
@@ -124,6 +136,10 @@ def check_dispatch(env: dict[str, str]) -> None:
     named = [k for k in DISPATCH_TARGETS if env.get(k)]
     if named:
         raise Refused("the dispatch names an endpoint or package; it comes from the row only")
+    # XC-172: nor a key, a network or a policy (a maximum): the client run makes its own throwaway key and takes the
+    # network and the maximum from the row.
+    if any(k.startswith("X402_") and DISPATCH_CLIENT.search(k) and v for k, v in env.items()):
+        raise Refused("the dispatch names a key, a network or a policy; it comes from the row only")
 
 
 def check_rel_path(p: str) -> Path:
@@ -408,6 +424,197 @@ def run_package(plan: dict[str, Any], version: str, root: Path, private: Path) -
         log.close()
 
 
+# ------------------------------------------------------------------------------------------- client kind (XC-172)
+CLIENT_TYPES = ("sdk", "client-wallet")
+# The networks the suite's stock seller and facilitator double run on (ts/src/client-run.ts CLIENT_NETWORKS).
+CLIENT_NETWORKS = ("eip155:84532", "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1")
+CLIENT_FIELDS = frozenset({"registry", "name", "run", "network", "signs_payments", "returns_response",
+                           "max_amount_atomic"})
+# The run's route price in atomic units: the stock seller (ts/example/retry-server.ts) asks "$0.01" of USDC, 6 decimals,
+# on both networks. A client maximum below it could never pay, so the row is refused before anything runs.
+ROUTE_PRICE_ATOMIC = 10000
+ATOMIC = re.compile(r"^[0-9]{1,30}$")
+CLIENT_ORDER = ("C1", "C2", "C3", "C5")
+CLIENT_HOME = "/app"
+CLIENT_RUN = ["node", "/suite/dist/src/client-run.js"]
+SUITE_TS = ROOT / "ts"
+
+
+def client_plan(row: dict[str, Any], version: str, root: Path, rel: Path | None,
+                fetch: Callable[[str], int] | None = None) -> dict[str, Any]:
+    """The client run's plan, from the row only. Every refusal but the last comes before any registry lookup."""
+    m = maintainer(row, "client")
+    c = m.get("client")
+    if not isinstance(c, dict):
+        raise Refused("the row has no maintainer.client")
+    if row.get("type") not in CLIENT_TYPES:
+        raise Refused("a client run is for a row of type sdk or client-wallet")
+    if set(c) - CLIENT_FIELDS:
+        raise Refused("maintainer.client has a field the row schema does not have")
+    registry, name = str(c.get("registry") or ""), str(c.get("name") or "")
+    if registry not in IMAGES or not PKG_NAME.fullmatch(name):
+        raise Refused("maintainer.client needs registry npm or pypi and a package name")
+    run = c.get("run")
+    if not isinstance(run, list) or not run or len(run) > 12 or not all(
+            isinstance(t, str) and TOKEN.fullmatch(t) for t in run):
+        raise Refused("maintainer.client.run must be a list of plain words")
+    if c.get("network") not in CLIENT_NETWORKS:
+        raise Refused(f"maintainer.client.network must be {' or '.join(CLIENT_NETWORKS)}")
+    if c.get("signs_payments") is not True:
+        raise Refused("maintainer.client.signs_payments must be true: a client that signs nothing is not graded")
+    rr = c.get("returns_response", False)
+    if not isinstance(rr, bool):
+        raise Refused("maintainer.client.returns_response must be true or false")
+    mx = c.get("max_amount_atomic")
+    if mx is not None:
+        if not isinstance(mx, str) or not ATOMIC.fullmatch(mx):
+            raise Refused("maintainer.client.max_amount_atomic must be digits, at most 30")
+        if int(mx) < ROUTE_PRICE_ATOMIC:
+            raise Refused(f"maintainer.client.max_amount_atomic is below the run's route price ({ROUTE_PRICE_ATOMIC})")
+    if str(row.get("version") or "") != version:
+        raise Refused(f"version {version} is not the row's version")
+    if rel is not None:
+        d = root / rel
+        if not d.is_dir():
+            raise Refused(f"{rel} is not a directory")
+        if local_version(d) != version:
+            raise Refused(f"the package under {rel} is not version {version}")
+    elif not published(registry, name, version, fetch):
+        raise Refused(f"{name} {version} is not a published {registry} release")
+    return {"registry": registry, "name": name, "run": list(run), "network": c["network"], "returns_response": rr,
+            "max_amount_atomic": mx, "dir": (root / rel) if rel is not None else None}
+
+
+def client_run_plan(plan: dict[str, Any]) -> dict[str, Any]:
+    """plan.json as the harness reads it (ts/src/client-run.ts ClientPlan). It carries no key: the harness makes a
+    throwaway key in memory in the container."""
+    out: dict[str, Any] = {"run": plan["run"], "cwd": CLIENT_HOME, "network": plan["network"],
+                           "returns_response": plan["returns_response"]}
+    if plan["max_amount_atomic"] is not None:
+        out["max_amount_atomic"] = plan["max_amount_atomic"]
+    return out
+
+
+def client_docker_cmd(image: str) -> list[str]:
+    """The client run's only container command: no network at all, no port, no mount, no environment."""
+    return ["docker", "run", "--rm", "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+            "--read-only", "--tmpfs", "/tmp", image, *CLIENT_RUN]
+
+
+def client_dockerfile(plan: dict[str, Any], version: str) -> str:
+    """Stage one builds the suite from this tree. Stage two installs the release first, as user 65534 into /app,
+    which that user owns, and only then copies in the suite and the plan, owned by root: the release's install
+    scripts run before the suite is there and cannot write to it, to the node binary or to the plan. The system
+    directories come first on PATH, so a release that ships a program named node (or python3) cannot stand in for the
+    harness's node in the run command; the release's own programs are found after them. A PyPI release goes into
+    /app/py, which a root-owned .pth file puts on the system python's path."""
+    py = plan["registry"] == "pypi"
+    if plan["dir"] is not None:  # a package directory under project/ (CI fixtures), installed as a copy
+        src = "COPY --chown=65534:65534 pkg /pkg\n"
+        pip_what, npm_what = "/pkg", "--install-links /pkg"
+    else:
+        src = ""
+        pip_what, npm_what = f"{plan['name']}=={version}", f"{plan['name']}@{version}"
+    root_setup = (("RUN apk add --no-cache python3 py3-pip && echo " + CLIENT_HOME + "/py > \"$(python3 -c "
+                   "'import sysconfig; print(sysconfig.get_paths()[\"purelib\"])')/x402-client.pth\"\n") if py else "")
+    install = (f"RUN pip install --no-cache-dir --target {CLIENT_HOME}/py {pip_what}\n" if py
+               else f"RUN npm install --omit=dev --no-audit --no-fund {npm_what}\n")
+    return ("FROM node:20-alpine AS suite\n"
+            "COPY suite /src\n"
+            "RUN cd /src && npm ci --no-audit --no-fund && npm run build\n"
+            "FROM node:20-alpine\n"
+            + root_setup
+            + f"RUN mkdir {CLIENT_HOME} && chown 65534:65534 {CLIENT_HOME}\n"
+            + src
+            + f"USER 65534\nWORKDIR {CLIENT_HOME}\nENV HOME={CLIENT_HOME}\n"
+            + install
+            + "USER 0\n"
+            "COPY --from=suite --chown=0:0 /src /suite\n"
+            "COPY --chown=0:0 plan.json /suite/plan.json\n"
+            f"ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:{CLIENT_HOME}/node_modules/.bin:"
+            f"{CLIENT_HOME}/py/bin\n"
+            f"USER 65534\nWORKDIR {CLIENT_HOME}\n")
+
+
+def client_context(plan: dict[str, Any], version: str, private: Path) -> Path:
+    """The build context: the suite's ts sources (no node_modules, no dist), plan.json and, for a fixture, the package."""
+    ctx = private / "ctx"
+    ctx.mkdir()
+    skip = shutil.ignore_patterns("node_modules", "dist", ".git")
+    shutil.copytree(SUITE_TS, ctx / "suite", ignore=skip)
+    if plan["dir"] is not None:
+        shutil.copytree(plan["dir"], ctx / "pkg", ignore=skip)
+    (ctx / "plan.json").write_text(json.dumps(client_run_plan(plan), sort_keys=True) + "\n", encoding="utf-8")
+    (ctx / "Dockerfile").write_text(client_dockerfile(plan, version), encoding="utf-8")
+    return ctx
+
+
+def client_results(out: Any, plan: dict[str, Any], private: Path) -> list[dict[str, Any]] | None:
+    """The public results of a client run, or None when nothing may be listed. Only what the check graded goes into
+    them: the check id (never text from the container), pass, status and, for C5 not applicable, the one reason.
+    Every detail, and C5's warning, stays in the private output."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    from auto_listing import client_listable, R_RETURNS
+
+    if not isinstance(out, dict) or out.get("error") or out.get("refused") or not isinstance(out.get("results"), list):
+        return None
+    got: dict[str, dict[str, Any]] = {}
+    for r in out["results"]:
+        if not isinstance(r, dict) or not isinstance(r.get("check"), str):
+            return None
+        cid = r["check"].split(" ")[0]
+        st = r.get("status")
+        if cid in got or cid not in CLIENT_ORDER or (st == "pass") != (r.get("pass") is True):
+            return None
+        e: dict[str, Any] = {"check": cid, "status": st, "pass": st == "pass"}
+        if st == "not_applicable":
+            e["reason"] = R_RETURNS if cid == "C5" and plan["returns_response"] else ""
+            detail = r.get("detail") if isinstance(r.get("detail"), dict) else {}
+            if detail.get("warning"):
+                with open(private / "client-warnings.txt", "a", encoding="utf-8") as f:
+                    f.write(f"{cid}: {detail['warning']}\n")
+        got[cid] = e
+    if client_listable({k: {"status": v["status"], "reason": v.get("reason")} for k, v in got.items()},
+                       returns_response=plan["returns_response"],
+                       has_max=plan["max_amount_atomic"] is not None):
+        return None
+    return [got[c] for c in CLIENT_ORDER if c in got]
+
+
+def suite_version() -> str:
+    return str(json.loads((SUITE_TS / "package.json").read_text(encoding="utf-8")).get("version") or "")
+
+
+def run_client(plan: dict[str, Any], version: str, private: Path) -> dict[str, Any] | None:
+    """Builds the image and runs it once with no network: the only two docker calls (the runner is thrown away after
+    the job, so nothing is cleaned up with a third). Everything the build and the run print goes to the private
+    output; the run.json it returns holds no detail."""
+    tag = f"x402-mrun-{secrets.token_hex(6)}"
+    ctx = client_context(plan, version, private)
+    with open(private / "docker.log", "wb") as log:
+        b = subprocess.run(["docker", "build", "-q", "-t", tag, "-f", str(ctx / "Dockerfile"), str(ctx)],
+                           stdout=log, stderr=log, timeout=1800, check=False)
+        if b.returncode != 0:
+            return None
+        with open(private / "client.json", "wb") as f:
+            r = subprocess.run(client_docker_cmd(tag), stdout=f, stderr=log, timeout=900, check=False)
+    raw = (private / "client.json").read_text(encoding="utf-8", errors="replace").strip().splitlines()
+    if r.returncode != 0 or len(raw) != 1:
+        return None
+    try:
+        out = json.loads(raw[0])
+    except ValueError:
+        return None
+    results = client_results(out, plan, private)
+    if results is None:
+        return None
+    return {"tier": TIER_PACKAGE, "kind": "client", "results": results, "network": plan["network"],
+            "suite_version": suite_version(),
+            "package": {"registry": plan["registry"], "name": plan["name"], "version": version}}
+
+
 # ------------------------------------------------------------------------------------------- self-run (XC-168)
 CONSENT_KEYS = ("listing", "data_license", "testnet_only", "badge")
 RUNTIMES = {"python": IMAGES["pypi"], "node": IMAGES["npm"]}
@@ -668,7 +875,7 @@ def main(argv: list[str] | None = None, env: dict[str, str] | None = None,
     if any(a == "--row" or a.startswith("--row=") for a in raw):
         return self_run(raw, env)
     ap = argparse.ArgumentParser(prog="maintainer_run.py", description=__doc__.split("\n\n")[0])
-    ap.add_argument("kind", choices=("live", "package", "facilitator"))
+    ap.add_argument("kind", choices=("live", "package", "facilitator", "client"))
     ap.add_argument("--slug", required=True)
     ap.add_argument("--version", required=True)
     ap.add_argument("--out", required=True)
@@ -692,10 +899,11 @@ def main(argv: list[str] | None = None, env: dict[str, str] | None = None,
         # `live` is the narrower ask and never starts a container for a package row.
         m = row.get("maintainer")
         kind = m.get("kind") if isinstance(m, dict) else None
-        if args.kind in ("live", "facilitator") and kind != args.kind:
+        if args.kind in ("live", "facilitator", "client") and kind != args.kind:
             raise Refused(f"the row does not arrange a '{args.kind}' maintainer run")
         fac: tuple[str, str] | None = None
         plan: dict[str, Any] | None = None
+        cplan: dict[str, Any] | None = None
         if kind == "facilitator":
             if rel is not None:
                 raise Refused("--path is for the package kind")
@@ -704,7 +912,11 @@ def main(argv: list[str] | None = None, env: dict[str, str] | None = None,
             if rel is not None:
                 raise Refused("--path is for the package kind")
             target, _tid = live_target(row)
+        elif kind == "client":
+            cplan = client_plan(row, args.version, root, rel, fetch)
         else:
+            if isinstance(m, dict) and "client" in m:
+                raise Refused("the row's maintainer.client needs maintainer kind 'client'")
             plan = package_plan(row, args.version, root, rel, fetch)
     except Refused as e:
         print(f"maintainer_run: refused: {e}", file=sys.stderr)
@@ -715,6 +927,8 @@ def main(argv: list[str] | None = None, env: dict[str, str] | None = None,
     try:
         if fac is not None:
             doc = run_facilitator(fac[0], fac[1], private, transport, clock, sleep)
+        elif cplan is not None:
+            doc = run_client(cplan, args.version, private)
         elif plan is None:
             doc = run_suite(suite_cmd(target, live=True), private)
             if doc is not None:
