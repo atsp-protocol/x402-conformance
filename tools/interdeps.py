@@ -36,7 +36,8 @@ covers and on a component that covers nothing.
         <!-- docs-aligned:NAME --> markers (README counts and pins, the architecture status, the VV summary) are
         current; CHANGELOG.md starts with ## Unreleased and no doc names a version older than the latest release;
         docs/SPEC.md and docs/FIXES.md cover every built check; docs/VV.md has one row per criterion; the architecture
-        page names every module; the README Action tables name every input and output; offline ranges name F1-F14;
+        page names every module; the README Action tables name every input and output; an F range in a current doc or a shipped text
+        (RANGE_TEXTS) is the devnet F1 to F6 or the offline run's own range, read from harness.check_safety;
         no doc calls a signed task proposed; relative links and anchors resolve, except under
         docs/spec-snapshots/, which is the upstream's text; and --drift passes.
         --fix rewrites the generated blocks, the Unreleased task wording, docs/INTERDEPENDENCY.md and the generated
@@ -685,6 +686,10 @@ NEVER_WRITE = ("proofline.json", ".sig", "guard/")
 CURRENT = ("README.md", "RELEASES.md", "docs/ARCHITECTURE.md", "docs/COVERAGE.md", "docs/ROADMAP.md", "docs/MATRIX.md",
            "docs/USING.md", "docs/RUN-IT-YOURSELF.md", "docs/BADGE.md", "docs/ADOPTION.md", "docs/THREAT-MODEL.md",
            "ts/mcp/README.md", "CONTRIBUTING.md", "SECURITY.md")
+# Shipped text outside the docs that names check ranges: the Action, the CLI help, the MCP tools, the npm README, the
+# site and the bug form. The F range rule reads these too (XC-173).
+RANGE_TEXTS = ("action.yml", "src/x402conf/cli.py", "src/x402conf/harness.py", "ts/mcp/src/tools.ts", "ts/README.md",
+               "docs/site/index.html", ".github/ISSUE_TEMPLATE/bug.yml")
 # Every module the architecture page has to name. A row may name a file, its directory (with the trailing slash) or,
 # for the Lean models, the file name.
 MODULE_GLOBS = ("src/x402conf/*.py", "src/x402conf/devnet/*.py", "ts/src/*.ts", "tools/*", "lean/X402Conformance/*.lean")
@@ -891,9 +896,9 @@ def align_problems(root: str) -> list[str]:
     for o in outs:
         if not re.search(rf"(?m)^\| `{re.escape(o)}` \|", readme):
             p.append(f"README.md: the Action outputs table has no row for `{o}`")
-    # current-state docs: the offline range is F1 to the last F check, the devnet range F1 to F6
-    fmax = max((int(c[1:]) for c in cat if re.fullmatch(r"F\d+", c)), default=0)
-    for path in CURRENT:
+    # current-state docs and shipped text: an F range is the devnet F1 to F6 or the offline run's F1 to its last check
+    fmax = offline_fmax(root)
+    for path in CURRENT + RANGE_TEXTS:
         text = read(root, path)
         if path == "docs/COVERAGE.md":
             text = re.sub(r"<!-- generated from.*?<!-- end generated -->", "", text, flags=re.S)
@@ -908,6 +913,15 @@ def align_problems(root: str) -> list[str]:
     # relative links and anchors in the tracked Markdown
     p += broken_links(root, files)
     return p
+
+
+def offline_fmax(root: str) -> int:
+    """The last numbered F check `x402conf offline` runs, read from harness.check_safety: its result titles ("F3 ...")
+    and its _fN( calls. A catalogue check no mode runs (F16 in 1.7.0) does not extend the range."""
+    src = read(root, "src/x402conf/harness.py")
+    body = src.split("\ndef check_safety(", 1)[1].split("\ndef ", 1)[0] if "\ndef check_safety(" in src else ""
+    ids = {int(n) for n in re.findall(r'"F(\d+)a? ', body) + re.findall(r"\b_f(\d+)a?\(", body)}
+    return max(ids, default=0)
 
 
 def anchors(text: str) -> set[str]:
