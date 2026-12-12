@@ -1,5 +1,8 @@
 # Changelog
 ## Unreleased
+- XC-149: P4's detail keeps, for each accepts[] entry that fails, its amount (`maxAmountRequired` in V1) and asset as
+  sent, each cut to 64 characters, so a reader can tell which offer failed without asking again. Entries that pass
+  are not repeated. Both CLIs.
 - XC-139, C2 grades a client declared to have no per-payment maximum: `checkClientOfferPolicy` takes
   `{ networks, noMaximum: true }` in place of `maxAmount`. The above-maximum decoy is then offered at 1,000,000 times
   the route's own amount (1,000,000 when that amount is 0); a client that signs it fails C2 ("the client has no per-payment maximum and signed an offer
