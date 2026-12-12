@@ -81,6 +81,10 @@ PAYMENT_ID = ("R12", "R13", "R14", "R20a", "R20c")
 R_FACILITATOR = "the row is a facilitator: resource-server checks do not apply"
 R_SERVER = "the row is a resource server: facilitator checks do not apply"
 R_CLIENT = "client checks apply to clients and wallets, not to this row"
+# XC-172: a client row's only not-applicable check is C5, for a client the row declares returns_response (a fetch
+# wrapper that hands the Response back by design); C1, C2 and C3 are graded on every client row.
+R_RETURNS = "the client returns the response to its caller"
+CLIENT_GRADED = ("C1", "C2", "C3", "C5")
 R_SIWX = "the offer carries no sign-in-with-x extension"
 R_PAYID = "the offer carries no payment-identifier extension"
 R_UPTO = "the offer has no upto scheme"
@@ -139,6 +143,32 @@ def derived_na(kind: str, offer: object, ids: list[str]) -> dict[str, str]:
         elif cid == "R21" and o.get("permit2") is not True:
             na[cid] = R_PERMIT2
     return na
+
+
+def client_listable(results: dict[str, dict[str, object]], *, returns_response: bool, has_max: bool) -> list[str]:
+    """Every reason a client run (tools/maintainer_run.py, kind client) is not listed; empty when it is. results maps
+    a check id to its status and, for a not-applicable one, its reason. Passing only (XC-165): C1 and C3 must pass; C2
+    runs and must pass exactly when the row gives max_amount_atomic; C5 passes, or is not applicable with the one
+    reason R_RETURNS when the row declares returns_response. Any other status, check or reason lists nothing."""
+    bad: list[str] = []
+    want = ["C1", "C3", "C5"] + (["C2"] if has_max else [])
+    extra = sorted(set(results) - set(want))
+    if extra:
+        bad.append(f"result(s) for checks this client run does not grade: {', '.join(extra)}")
+    for cid in want:
+        e = results.get(cid)
+        st = e.get("status") if isinstance(e, dict) else None
+        if st == "pass":
+            continue
+        if st == "not_applicable" and cid == "C5" and returns_response and e.get("reason") == R_RETURNS:  # type: ignore[union-attr]
+            continue
+        if st == "not_applicable":
+            bad.append(f"{cid} is not applicable to a client row" if cid != "C5" else
+                       f"C5 is not applicable only with the reason '{R_RETURNS}', for a row that declares "
+                       "returns_response")
+        else:
+            bad.append(f"{cid} did not pass" if st is not None else f"{cid} has no result")
+    return bad
 
 
 def load(path: str) -> object:

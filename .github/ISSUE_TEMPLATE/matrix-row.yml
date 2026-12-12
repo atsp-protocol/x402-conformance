@@ -122,8 +122,11 @@ body:
       description: >-
         Optional, for a hosted facilitator, an SDK or an MCP tool that cannot use tier 1 or tier 2: by arrangement,
         Optitransfer runs the external checks against your testnet endpoint (unpaid GETs, paced, no signing) or the
-        full suite against your published npm or PyPI release in a container on GitHub's runner. We agree what to run
-        with you in this issue first; nothing is listed unless every check it ran passed (docs/MATRIX.md).
+        full suite against your published npm or PyPI release in a container on GitHub's runner. For a client SDK or
+        wallet, Optitransfer runs the client checks (C1, C2, C3, C5) against your published client release, through
+        the run command your release ships (docs/MATRIX.md, Client run contract), in a container with no network,
+        signing only with a throwaway key and paying only the suite's loopback double. We agree what to run with you
+        in this issue first; nothing is listed unless every check it ran passed (docs/MATRIX.md).
       options:
         - label: Optitransfer may run the suite against the endpoint or package named here, by arrangement
           required: false

@@ -524,6 +524,10 @@ mainnet and any third-party facilitator without written permission. A facilitato
 /supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no payment, only to a
 devnet or testnet endpoint whose operator gave written permission; it never follows a redirect.
 
+A client run installs the project's published client release in a container with no network at run time; the client signs only with a throwaway key made in the container, pays only the suite's loopback double, and nothing leaves the container.
+The run's results carry only each check's id, status and outcome; what the client printed and every detail stay in the
+run's private output (docs/MATRIX.md, Client run contract).
+
 ## Security
 
 Please report vulnerabilities through GitHub private vulnerability reporting

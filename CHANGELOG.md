@@ -7,6 +7,21 @@
   payment, at least 5 s apart, follows no redirect, and grades S0-S4, F15 and F16. A passing run is listed with the
   badge "Maintainer-verified (facilitator) · S0-S4, F15, F16"; every other facilitator check shows as needing the
   self-hosted run. The suite's testnet list gains Sui testnet and Arc testnet.
+- A client SDK or wallet can be listed (task XC-172): a fourth maintainer kind, `client`, for rows of type sdk or
+  client-wallet, listed in the Maintainer-verified (package) tier. `maintainer.client` names the published release
+  (npm or PyPI), the run command the release ships, the network (`eip155:84532` or
+  `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`), `signs_payments: true`, and optionally `returns_response` and
+  `max_amount_atomic`. `tools/maintainer_run.py client` installs exactly that release as an unprivileged user, adds the
+  suite and the plan after it, owned by root, and runs the image once with no network, no port, no mount and no
+  environment; inside, `ts/src/client-run.ts` starts the stock seller and facilitator double on 127.0.0.1, makes a
+  throwaway key and grades C1, C3, C5 and, with a maximum, C2 through `ts/src/process-client.ts` (docs/MATRIX.md,
+  Client run contract). C4 and R20b are not run. The badge's right half names the checks that passed. Only C5 may be
+  not applicable, with the one reason "the client returns the response to its caller", for a row that declares
+  `returns_response`; `tools/auto_listing.py` (`client_listable`) and `tools/row_from_evidence.py` refuse anything
+  else, reading `returns_response` and the maximum from the row only. The dispatch may not name a key, a network or a
+  policy. The process client's guard refuses and records a connection or lookup off loopback in node and python
+  processes that load it, including a caller's own `lookup` and python's `_socket` class; the container without a
+  network is the wall relied on.
 
 ## 1.7.0 (2026-12-12)
 - The contract: XC-164, Release 1.7.0, carries every task merged since 1.6.0. It adds twenty-two checks: P9 and P10
