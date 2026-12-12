@@ -517,8 +517,15 @@ class NoLeak(unittest.TestCase):
     def test_pin_suite_check(self) -> None:
         rc1, o1 = self.tool("pin_suite.py", "--check", "--root", ROOT)
         self.assertEqual(rc1, 0, o1)
-        rc2, o2 = self.tool("pin_suite.py", "--check", "--require-pinned", "--root", ROOT)
+        # A null pin (the state before a release is pinned) fails --require-pinned, whatever the repository pins.
+        nul = tempfile.mkdtemp(prefix="x402-nul-")
+        self.addCleanup(shutil.rmtree, nul, True)
+        os.makedirs(os.path.join(nul, "matrix", "queue"))
+        with open(os.path.join(nul, AL.PIN), "w") as f:
+            json.dump({"tag": None, "commit": None, "version": None}, f)
+        rc2, o2 = self.tool("pin_suite.py", "--check", "--require-pinned", "--root", nul)
         self.assertNotEqual(rc2, 0, o2)
+        self.assertIn("not pinned", o2)
         rc3, o3 = self.tool("pin_suite.py", "--tag", "v0.0.0-none", "--root", self.root)
         self.assertNotEqual(rc3, 0, o3)
         self.clean(o1, o2, o3)
