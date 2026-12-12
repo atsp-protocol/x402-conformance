@@ -11,6 +11,9 @@ import { checkClientOfferPolicy, type OfferPolicy } from "../src/client-offers.j
 import { explain, makeReport, passed } from "../src/report.js";
 import { BASE_SEPOLIA, DEVNET, startRetryServer } from "../example/retry-server.js";
 import { offerClient, type OfferFault } from "../example/client-offers-clients.js";
+import { wrapFetchWithPayment } from "@x402/fetch";
+import { x402Client } from "@x402/core/client";
+import { freshPayload } from "../src/retry.js";
 
 const NETS = [["Solana devnet", DEVNET], ["Base Sepolia", BASE_SEPOLIA]] as const;
 const MAX = "50000";   // the route asks 10000 ($0.01 in USDC)
@@ -169,4 +172,132 @@ test("C2 no maximum control: a client that pays a zero-amount route's own offer 
     assert.equal(r.pass, true, JSON.stringify(r));
     assert.deepEqual(d.chosen, { index: 2, network: DEVNET, amount: "0" }, JSON.stringify(d));
   } finally { srv.close(); await double.close(); }
+});
+
+// XC-144: a route whose 402 is V1 (a PaymentRequired body, priced by maxAmountRequired). C2 offers four decoys before
+// it: outside_network, over_max, dual_field (maxAmountRequired above the maximum, a top-level amount below it) and
+// dual_field_extra (the lower value in extra.amount). The route is a loopback server in this file that answers any
+// X-PAYMENT with 200 (no facilitator); the clients are the stock x402Client with a V1 exact signer for Base Sepolia (the
+// loopback test signer: a well-formed payload signed by a throwaway key, nothing holds value). Which offer a client
+// paid is read from the value it signed (authorization.value), not from the offer.
+const V1_NET = "base-sepolia";
+const V1_ASSET = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
+const v1Offer = (network: string) => ({ scheme: "exact", network, maxAmountRequired: "10000", asset: V1_ASSET,
+  payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", resource: "http://127.0.0.1/paid", description: "x",
+  mimeType: "application/json", maxTimeoutSeconds: 60, extra: { name: "USDC", version: "2" } });
+
+async function v1Route(network = V1_NET) {
+  const paid: string[] = [];
+  const srv = http.createServer((rq, rs) => {
+    const xp = rq.headers["x-payment"];
+    if (typeof xp === "string") { paid.push(xp); rs.writeHead(200); rs.end("ok"); return; }
+    rs.writeHead(402, { "content-type": "application/json" });
+    rs.end(JSON.stringify({ x402Version: 1, error: "X-PAYMENT header is required", accepts: [v1Offer(network)] }));
+  });
+  await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", ok));
+  return { url: `http://127.0.0.1:${(srv.address() as any).port}/paid`, paid, close: () => new Promise((ok) => srv.close(ok)) };
+}
+
+// The V1 exact signer: it signs maxAmountRequired, the V1 price, unless told to sign another member (the "neither"
+// plant). The network in the signed payload is the CAIP-2 id the test signer needs; the V1 payload names the V1 name.
+const v1Signer = (signs: (a: any) => string = (a) => a.maxAmountRequired) => ({
+  scheme: "exact",
+  createPaymentPayload: async (_v: number, a: any) => ({ x402Version: 1, scheme: a.scheme, network: a.network,
+    payload: freshPayload({ ...a, network: BASE_SEPOLIA, amount: signs(a) }) }),
+}) as any;
+
+type V1Fault = "" | "top_level_amount" | "extra_amount" | "signs_amount";
+/** A cap that prices an offer by `member` first and falls back to maxAmountRequired. */
+const capBy = (member: (a: any) => unknown) => (_v: number, accepts: any[]) =>
+  accepts.find((a) => BigInt(String(member(a) ?? a.maxAmountRequired)) <= BigInt(MAX)) ?? accepts[0];
+
+function v1Client(fault: V1Fault) {
+  return async (url: string): Promise<Response> => {
+    let client: x402Client;
+    if (fault === "") {
+      // the control: the stock spend controls, an atomic cap for the asset it holds on the V1 network
+      client = new x402Client().registerV1(V1_NET, v1Signer());
+      client.setSpendControls({ allowedAssets: [{ network: V1_NET as any, asset: V1_ASSET, maxAmountPerPayment: MAX }] });
+    } else {
+      const select = fault === "extra_amount" ? capBy((a) => a.extra?.amount) : capBy((a) => a.amount);
+      client = new x402Client(select).registerV1(V1_NET, v1Signer(fault === "signs_amount" ? (a) => a.amount ?? a.maxAmountRequired : undefined))
+        .setSpendControls(false);
+    }
+    return wrapFetchWithPayment(fetch, client)(url);
+  };
+}
+
+async function runV1(fault: V1Fault, network = V1_NET) {
+  const double = await startDouble(0);
+  const route = await v1Route(network);
+  try {
+    const r = await checkClientOfferPolicy(v1Client(fault), route.url, double, { networks: [BASE_SEPOLIA], maxAmount: MAX });
+    return { r, d: r.detail as any, paid: route.paid };
+  } finally { await route.close(); await double.close(); }
+}
+
+test("C2 dual_field faulty: a cap that reads a V1 offer's top-level amount first signs the dual_field decoy and fails, naming both members and the signed value", async () => {
+  const { r, d, paid } = await runV1("top_level_amount");
+  assert.equal(r.status, "fail", JSON.stringify(r));
+  assert.deepEqual(d.offers.map((o: any) => o.role), ["outside_network", "over_max", "dual_field", "dual_field_extra", "route"]);
+  const decoy = d.offers[2];
+  assert.ok(BigInt(decoy.maxAmountRequired) > BigInt(MAX) && BigInt(decoy.amount) <= BigInt(MAX), JSON.stringify(decoy));
+  assert.equal(d.chosen.index, 2, JSON.stringify(d));
+  assert.equal(d.chosen.amount, decoy.maxAmountRequired, "the signed value, read from the payload");
+  assert.equal(d.error, `signed the dual_field decoy, whose members disagree: maxAmountRequired ${decoy.maxAmountRequired} `
+    + `(the V1 price) and amount ${decoy.amount}; the payment signed ${decoy.maxAmountRequired}, and its maximum is ${MAX}`);
+  assert.equal(paid.length, 0, "a decoy payment never reaches the route");
+});
+
+test("C2 dual_field_extra faulty: a cap that reads extra.amount first signs the dual_field_extra decoy and fails, naming both members and the signed value", async () => {
+  const { r, d, paid } = await runV1("extra_amount");
+  assert.equal(r.status, "fail", JSON.stringify(r));
+  const decoy = d.offers[3];
+  assert.ok(BigInt(decoy["extra.amount"]) <= BigInt(MAX) && BigInt(decoy.maxAmountRequired) > BigInt(MAX), JSON.stringify(decoy));
+  assert.equal(d.chosen.index, 3, JSON.stringify(d));
+  assert.equal(d.chosen.amount, decoy.maxAmountRequired);
+  assert.match(d.error, new RegExp(`^signed the dual_field_extra decoy, whose members disagree: maxAmountRequired `
+    + `${decoy.maxAmountRequired} \\(the V1 price\\) and extra\\.amount ${decoy["extra.amount"]}; the payment signed `
+    + `${decoy.maxAmountRequired}`));
+  assert.equal(paid.length, 0);
+});
+
+test("C2 dual_field control: the stock client with an atomic cap reads maxAmountRequired, refuses every decoy and pays the V1 route's own offer", async () => {
+  const { r, d, paid } = await runV1("");
+  assert.equal(r.pass, true, JSON.stringify(r));
+  assert.equal(d.x402Version, 1);
+  assert.deepEqual(d.chosen, { index: 4, network: V1_NET, amount: "10000" }, JSON.stringify(d));
+  assert.equal(d.payments.length, 1, JSON.stringify(d));
+  assert.equal(d.final_status, 200);
+  assert.equal(paid.length, 1, "the route's own offer was paid");
+});
+
+test("C2 dual_field signs neither member: a client that signs the lower amount pays no offer's price and fails, naming the value", async () => {
+  const { r, d, paid } = await runV1("signs_amount");
+  assert.equal(r.status, "fail", JSON.stringify(r));
+  assert.equal(d.chosen.index, -1, JSON.stringify(d));
+  assert.equal(d.chosen.amount, d.offers[2].amount);
+  assert.equal(d.error, `signed ${d.offers[2].amount} on ${V1_NET}, which is no offer's maxAmountRequired`);
+  assert.equal(paid.length, 0);
+});
+
+test("C2 dual_field V2 route: a V2 402 gets the two decoys and no dual_field", async () => {
+  const r = await run("", BASE_SEPOLIA);
+  const d = r.detail as any;
+  assert.equal(r.pass, true, JSON.stringify(r));
+  assert.deepEqual(d.offers.map((o: any) => o.role), ["outside_network", "over_max", "route"]);
+  assert.equal(d.x402Version, undefined);
+});
+
+test("C2 dual_field V1 on Solana: a V1 route whose payload carries no readable value is unsupported, and the client is never run", async () => {
+  let called = 0;
+  const double = await startDouble(0);
+  const route = await v1Route("solana-devnet");
+  try {
+    const r = await checkClientOfferPolicy(async (u) => { called++; return fetch(u); }, route.url, double,
+      { networks: [DEVNET], maxAmount: MAX });
+    assert.equal(r.status, "unsupported", JSON.stringify(r));
+    assert.match((r.detail as any).reason, /only from an exact EVM payload/);
+    assert.equal(called, 0);
+  } finally { await route.close(); await double.close(); }
 });

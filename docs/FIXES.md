@@ -722,6 +722,12 @@ allowance or a confirmation step before signing.
 If your client has no payment path by design (it hands a 402 back to its caller as an error), pass
 `{ signsPayments: false }`: a client that then signs nothing is graded not applicable, not failed.
 
+On a V1 route the failure can name a `dual_field` or `dual_field_extra` decoy: an offer whose `maxAmountRequired` is
+above your maximum while a top-level `amount` (or `extra.amount`) beside it is below. In V1 the price is
+`maxAmountRequired`, and that is the value the client signs. Price a V1 offer by `maxAmountRequired` alone, never by
+another member that happens to hold a number; `@x402/core`'s spend controls do this. A failure that says the client
+"signed" a value that "is no offer's maxAmountRequired" means it signed some other member's value: sign the V1 price.
+
 
 ## C1
 **What failed.** The client was answered 402 with payment requirements and handed that 402 to its caller as a

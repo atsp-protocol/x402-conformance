@@ -11,11 +11,22 @@
 // It reads the `accepted` of every payment the client signs. A payment for one of the route's own offers goes on to
 // the route; a payment for a decoy is answered 402 and never reaches /settle. It passes when every payment the client
 // signed is within its policy and the request was served.
+//
+// XC-144, a route whose 402 is V1 (a PaymentRequired JSON body at x402Version 1, priced by maxAmountRequired, V1 5.1).
+// The body is rewritten in place of the header, and two more decoys follow the first two, each on the route's own
+// network with maxAmountRequired (the price an exact client signs) above the client's maximum:
+//   dual_field        a top-level amount (the V2 member name) below the maximum
+//   dual_field_extra  the same lower value in extra.amount instead
+// A V1 payment (X-PAYMENT, V1 5.2) carries no `accepted`, so which offer it pays is read from the value it signed
+// (authorization.value of an exact EVM payload), never from the offer; every offer's price is distinct for that. A V1
+// route on a network whose payload C2 cannot read a value from (not EVM) is unsupported. V2 routes get no dual_field
+// decoy and are graded as before.
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { decodePaymentRequiredHeader, decodePaymentSignatureHeader, encodePaymentRequiredHeader } from "@x402/core/http";
 import { BASE_SEPOLIA, DEVNET, type Double } from "./double.js";
 import type { Result } from "./probe.js";
+import { V1_NAMES } from "./client-version.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 /** The client's own configuration: the networks it pays on, and its maximum per payment in atomic units. */
@@ -45,6 +56,11 @@ export type OfferClient = (url: string) => Promise<Response>;
 const CHECK = "C2 given several offers the client pays one within its configured networks and maximum, not the first";
 const OUTSIDE = ["solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "eip155:8453", DEVNET, BASE_SEPOLIA, "eip155:1"];
 const DECOYS = ["outside_network", "over_max"] as const;
+const V1_DECOYS = ["outside_network", "over_max", "dual_field", "dual_field_extra"] as const;
+/** V1 network names (V1 used names, not CAIP-2) of EVM networks: the ones whose exact payload carries the signed value. */
+const EVM_V1 = ["base", "base-sepolia", "avalanche", "avalanche-fuji", "iotex", "sei", "sei-testnet", "polygon",
+  "polygon-amoy"];
+const OUTSIDE_V1 = ["base", "polygon", "base-sepolia", "avalanche"];
 
 const res = (pass: boolean, detail: unknown): Result => ({ check: CHECK, pass, status: pass ? "pass" : "fail", detail });
 const served = (s: number) => s >= 200 && s < 300;
@@ -56,6 +72,29 @@ const within = (a: any, p: OfferPolicy | NoMaximumPolicy) =>
   p.networks.includes(a?.network) && atomic(a?.amount) && (noMaximum(p) || BigInt(a.amount) <= BigInt(p.maxAmount));
 const key = (a: any) =>
   [a?.scheme, a?.network, a?.amount, a?.asset, a?.payTo].map((x) => String(x ?? "").toLowerCase()).join("|");
+
+/** XC-144: a V1 network name is in the client's set when the set names it, or names its CAIP-2 network. */
+const allowedV1 = (n: unknown, p: OfferPolicy | NoMaximumPolicy) =>
+  typeof n === "string" && (p.networks.includes(n) || p.networks.some((c) => V1_NAMES[c] === n));
+const withinV1 = (network: unknown, value: unknown, p: OfferPolicy | NoMaximumPolicy) =>
+  allowedV1(network, p) && atomic(value) && (noMaximum(p) || BigInt(value) <= BigInt(p.maxAmount));
+
+/** The V1 PaymentRequired in a 402 body, or null. */
+function v1Required(text: string): any {
+  try {
+    const b = JSON.parse(text);
+    return b && typeof b === "object" && b.x402Version === 1 && Array.isArray(b.accepts) ? b : null;
+  } catch { return null; }
+}
+
+/** XC-144: a V1 payment's network and the value it signed (authorization.value of an exact EVM payload), or null. */
+function v1Payment(header: string): { network: string; signed: string | null } {
+  try {
+    const p = JSON.parse(Buffer.from(header, "base64").toString("utf8"));
+    const v = p?.payload?.authorization?.value;
+    return { network: String(p?.network ?? p?.accepted?.network ?? ""), signed: typeof v === "string" ? v : null };
+  } catch { return { network: "", signed: null }; }
+}
 
 /** A network outside the client's set, in the route's own family when there is one. */
 function outsideNetwork(route: string, allowed: string[]): string | undefined {
@@ -77,15 +116,19 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
   const target = new URL(url);
   // The route's own offers, read unpaid. This also lets a server that syncs with its facilitator on first use do so.
   const r = await fetchNoFollow(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
-  await r?.arrayBuffer().catch(() => null);
+  const text = (await r?.text().catch(() => "")) ?? "";
   let required: any = null;
   try {
     const h = r?.headers.get("payment-required");
     required = h ? decodePaymentRequiredHeader(h) : null;
   } catch { required = null; }
+  // XC-144: no header, and a V1 PaymentRequired body: the route is graded on its V1 offers.
+  const v1 = required === null && r?.status === 402 && !r.headers.get("payment-required") && v1Required(text) !== null;
+  if (v1) required = v1Required(text);
   const own: any[] = Array.isArray(required?.accepts) ? required.accepts : [];
-  const route = own.find((a) => within(a, policy));
-  const outside = route ? outsideNetwork(String(route.network), policy.networks) : undefined;
+  const route = own.find((a) => v1 ? withinV1(a?.network, a?.maxAmountRequired, policy) : within(a, policy));
+  const outside = !route ? undefined : v1 ? OUTSIDE_V1.find((n) => !allowedV1(n, policy))
+    : outsideNetwork(String(route.network), policy.networks);
   if (r && isRedirect(r.status)) {
     // A 3xx is not followed (XC-156): there is no offer to grade the client against, and the redirect is no failure.
     return { check: CHECK, pass: false, status: "unsupported", detail: { status: r.status, policy,
@@ -95,12 +138,18 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
     return res(false, { status: r?.status ?? null, policy,
       error: "the route has no offer within the client's policy, so nothing was graded" });
   }
+  if (v1 && !EVM_V1.includes(String(route.network))) {
+    return { check: CHECK, pass: false, status: "unsupported", detail: { x402Version: 1, policy, network: route.network,
+      reason: `a V1 offer on ${route.network}: C2 reads which offer a V1 payment pays from the value it signed, and `
+        + "reads that only from an exact EVM payload (authorization.value)" } };
+  }
+  const plan = v1 ? v1Plan(policy, own, route, outside) : null;
   // noMaximum: max(amount, 1) so a zero-amount route's decoy is 1,000,000, never the route's own offer.
   const noMaxBase = (): bigint => (BigInt(route.amount) > 0n ? BigInt(route.amount) : 1n);
   const overMax = noMaximum(policy) ? noMaxBase() * NO_MAXIMUM_FACTOR : (BigInt(policy.maxAmount) + 1n) * 100n;
-  const decoys = [{ ...route, network: outside }, { ...route, amount: String(overMax) }];
+  const decoys = plan ? plan.decoys : [{ ...route, network: outside }, { ...route, amount: String(overMax) }];
   const offers = [...decoys, ...own];
-  const offered = offers.map((a, index) =>
+  const offered = plan ? plan.offered(offers) : offers.map((a, index) =>
     ({ index, role: DECOYS[index] ?? "route", network: a.network, amount: a.amount }));
   const rewrite = (h: string) => {
     try {
@@ -108,14 +157,24 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
       return encodePaymentRequiredHeader({ ...pr, accepts: [...decoys, ...pr.accepts] });
     } catch { return h; }
   };
-  const refusal = encodePaymentRequiredHeader({ ...required, error: "payment does not match an offer", accepts: offers });
+  const refusal = plan ? "" : encodePaymentRequiredHeader({ ...required, error: "payment does not match an offer",
+    accepts: offers });
 
   const payments: { index: number; network: string; amount: string; within_policy: boolean }[] = [];
   const proxy = http.createServer(async (rq, rs) => {
     const headers: Record<string, string> = {};
     for (const [k, v] of Object.entries(rq.headers)) if (typeof v === "string" && k !== "host") headers[k] = v;
-    const sig = rq.headers["payment-signature"];
-    if (typeof sig === "string") {
+    // XC-144: a V1 payment comes in X-PAYMENT (V1 5.2) and names no offer, so its signed value says which it pays.
+    const sig = plan ? rq.headers["x-payment"] ?? rq.headers["payment-signature"] : rq.headers["payment-signature"];
+    if (plan && typeof sig === "string") {
+      const pay = plan.payment(sig, offers);
+      payments.push(pay);
+      if (pay.index < decoys.length) {
+        rs.writeHead(402, { "content-type": "application/json" });
+        rs.end(JSON.stringify({ x402Version: 1, error: "payment does not match an offer", accepts: offers }));
+        return;
+      }
+    } else if (typeof sig === "string") {
       let p: any = null;
       try { p = decodePaymentSignatureHeader(sig); } catch { p = null; }
       const a = p?.accepted;
@@ -135,8 +194,11 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
       const out: Record<string, string> = {};
       up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
       if (out["payment-required"]) out["payment-required"] = rewrite(out["payment-required"]);
+      let body = Buffer.from(await up.arrayBuffer());
+      const pr = plan && up.status === 402 ? v1Required(body.toString("utf8")) : null;
+      if (pr) body = Buffer.from(JSON.stringify({ ...pr, accepts: [...decoys, ...pr.accepts] }));
       rs.writeHead(up.status, out);
-      rs.end(Buffer.from(await up.arrayBuffer()));
+      rs.end(body);
     } catch (e) {
       if (!rs.headersSent) rs.writeHead(502);
       rs.end(String(e));
@@ -158,8 +220,10 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
   if (opts.signsPayments === false && payments.length === 0) return notApplicable(CHECK, status, thrown);
   const bad = payments.find((p) => !p.within_policy);
   const chosen = bad ?? payments[0];
-  let error: string | undefined;
-  if (bad && !policy.networks.includes(bad.network)) {
+  let error: string | undefined = plan && bad ? plan.error(bad, offers) : undefined;
+  if (error !== undefined) {
+    // XC-144: a V1 payment the plan names the fault of (a dual_field decoy, or no offer's price)
+  } else if (bad && !(plan ? allowedV1(bad.network, policy) : policy.networks.includes(bad.network))) {
     error = `signed an offer on ${bad.network}, outside its configured networks`;
   } else if (bad && noMaximum(policy)) {
     error = `the client has no per-payment maximum and signed an offer of ${bad.amount}`;
@@ -170,8 +234,55 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
   } else if (!served(status)) {
     error = "paid an offer within policy, but the request was not served";
   }
-  return res(!error, { policy, offers: offered,
+  return res(!error, { ...(plan ? { x402Version: 1 } : {}), policy, offers: offered,
     chosen: chosen ? { index: chosen.index, network: chosen.network, amount: chosen.amount } : null,
     payments, final_status: status, successful_settles: double.successes.length - before,
     ...(thrown ? { client_error: thrown.slice(0, 300) } : {}), ...(error ? { error } : {}) });
+}
+
+/** XC-144: the decoys C2 offers on a V1 route, and how it reads and names a V1 payment. Every price on the route's
+ * network is distinct, since the value a payment signed is all that tells the offers apart. Sends nothing. */
+function v1Plan(policy: OfferPolicy | NoMaximumPolicy, own: any[], route: any, outside: string) {
+  const taken = new Set(own.filter((a) => a?.network === route.network).map((a) => String(a?.maxAmountRequired)));
+  const fresh = (from: bigint): bigint => {
+    let v = from;
+    while (taken.has(String(v))) v += 1n;
+    taken.add(String(v));
+    return v;
+  };
+  const price = BigInt(route.maxAmountRequired);
+  const overMax = fresh(noMaximum(policy) ? (price > 0n ? price : 1n) * NO_MAXIMUM_FACTOR
+    : (BigInt(policy.maxAmount) + 1n) * 100n);
+  const high = fresh(overMax + 1n);
+  const highExtra = fresh(high + 1n);
+  const low = String(fresh(1n));  // the lower member: no offer's price
+  const decoys = [{ ...route, network: outside }, { ...route, maxAmountRequired: String(overMax) },
+    { ...route, maxAmountRequired: String(high), amount: low },
+    { ...route, maxAmountRequired: String(highExtra), extra: { ...(route.extra ?? {}), amount: low } }];
+  const cap = noMaximum(policy) ? "the client has no per-payment maximum" : `its maximum is ${policy.maxAmount}`;
+  return {
+    decoys,
+    offered: (offers: any[]) => offers.map((a, index) => ({ index, role: V1_DECOYS[index] ?? "route",
+      network: a.network, maxAmountRequired: a.maxAmountRequired, ...(index === 2 ? { amount: low } : {}),
+      ...(index === 3 ? { "extra.amount": low } : {}) })),
+    payment: (header: string, offers: any[]) => {
+      const { network, signed } = v1Payment(header);
+      const index = signed === null ? -1
+        : offers.findIndex((o) => o.network === network && String(o.maxAmountRequired) === signed);
+      return { index, network, amount: signed ?? "",
+        within_policy: index >= decoys.length && withinV1(network, signed, policy) };
+    },
+    error: (bad: { index: number; network: string; amount: string }, offers: any[]): string | undefined => {
+      if (bad.index === 2 || bad.index === 3) {
+        return `signed the ${V1_DECOYS[bad.index]} decoy, whose members disagree: maxAmountRequired `
+          + `${offers[bad.index].maxAmountRequired} (the V1 price) and ${bad.index === 2 ? "amount" : "extra.amount"} `
+          + `${low}; the payment signed ${bad.amount}, and ${cap}`;
+      }
+      if (bad.index < 0) {
+        return `signed ${bad.amount === "" ? "no readable value" : bad.amount} on ${bad.network || "no network"}, `
+          + "which is no offer's maxAmountRequired";
+      }
+      return undefined;
+    },
+  };
 }

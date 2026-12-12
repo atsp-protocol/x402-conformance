@@ -1,5 +1,12 @@
 # Changelog
 ## Unreleased
+- XC-144, C2 on a V1 route: when the 402 is a V1 PaymentRequired body, C2 offers, besides the outside-network and
+  above-maximum decoys, `dual_field` (a `maxAmountRequired` above the maximum beside a top-level `amount` below it)
+  and `dual_field_extra` (the lower value in `extra.amount`). Which offer a V1 payment pays is read from the value it
+  signed. Signing a dual-field decoy fails, naming both members and the signed value. Before, C2 had no V1 path: it read
+  offers only from the PAYMENT-REQUIRED header, so a V1 route failed C2 with "the route has no offer within the
+  client's policy, so nothing was graded". A V1 route outside EVM is
+  unsupported. V2 routes are graded as before.
 - A paid https route without Strict-Transport-Security is reported as a warning (task XC-147). On an https URL off
   loopback whose unpaid request answers 402, P1's detail records whether the answer carries Strict-Transport-Security
   (`hsts`) and, when it does not, adds a warning line: an attacker on the path can downgrade a client to plain http.
