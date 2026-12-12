@@ -275,7 +275,7 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("spec-anchors", "code", ("tools/spec_anchors.py",),
      "pins each normative check id to a line of the vendored upstream spec and checks the USENIX crosswalk"),
     ("interdeps-map", "doc", ("docs/INTERDEPENDENCY.md",), "this map"),
-    ("interdeps-tests", "test", ("tests/test_interdeps.py",), "the generator's tests"),
+    ("interdeps-tests", "test", ("tests/test_interdeps.py", "tests/test_interdeps_shipped_ranges.py"), "the generator's tests"),
     ("coverage", "code", ("tools/build_coverage.py",), "the generator of the check table in docs/COVERAGE.md"),
     ("traceability", "code", ("tools/traceability.py",),
      "the generator of docs/TRACEABILITY.md: every check classified normative (with its spec anchor) or hardening"),
