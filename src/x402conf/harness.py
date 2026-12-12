@@ -347,6 +347,19 @@ def not_a_paid_route(status: int, ev: Json) -> bool:
     return redirect_or_client_error and ev["payment_required_header"] is False and ev["x402_body"] is False
 
 
+AS_SENT_MAX = 64
+
+
+def _as_sent(v: Any) -> Any:
+    """XC-149: a value as the entry sent it, for P4's detail: a string cut to 64 characters, an object or array as its
+    compact JSON cut to 64, anything else (a number, true, false, null) as it is. resource.ts asSent is the same."""
+    if isinstance(v, str):
+        return v[:AS_SENT_MAX]
+    if isinstance(v, dict | list):
+        return json.dumps(v, separators=(",", ":"), ensure_ascii=False)[:AS_SENT_MAX]
+    return v
+
+
 def check_402(resp: Json) -> list[CheckResult]:
     out: list[CheckResult] = []
     status = resp["status"]
@@ -401,7 +414,12 @@ def check_402(resp: Json) -> list[CheckResult]:
     entries = [{"index": i, "scheme": a.get("scheme") if isinstance(a, dict) else None,
                 "network": a.get("network") if isinstance(a, dict) else None,
                 "problems": _accept_problems(a, int(version))} for i, a in enumerate(accepts)]
-    bad = [e for e in entries if e["problems"]]
+    # XC-149: a failing entry also keeps its amount (maxAmountRequired in V1) and asset as sent, so a reader can tell
+    # which offer failed without asking again; an entry that passes is not repeated.
+    akey = "amount" if int(version) == 2 else "maxAmountRequired"
+    bad = [{**e, "amount": _as_sent(a.get(akey)) if isinstance(a, dict) else None,
+            "asset": _as_sent(a.get("asset")) if isinstance(a, dict) else None}
+           for e, a in zip(entries, accepts, strict=True) if e["problems"]]
     p4: Json = {"accepts": len(entries), "problems": bad[:10]}
     # A warning (XC-135, XC-143) is its own line in the detail, at warning severity, and does not fail P4.
     warns = [{"index": i, "network": a.get("network"), "severity": "warning", "warning": w}

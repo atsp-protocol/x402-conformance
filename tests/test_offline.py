@@ -1344,3 +1344,48 @@ class LoopbackTable(unittest.TestCase):
         for c in cases:
             if "why" not in c:
                 self.assertEqual({c["ts"], c["py_pacing"], c["py_cli"]}, {c["ts"]}, c["url"])
+
+
+_KEEP_ASSET = "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
+_KEEP_EVM = {"scheme": "exact", "network": "eip155:84532", "asset": _KEEP_ASSET,
+             "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "amount": "1000", "maxTimeoutSeconds": 60,
+             "extra": {"name": "USDC", "version": "2"}}
+
+
+class P4KeepsAmount(unittest.TestCase):
+    """XC-149-AC01. A failing accepts[] entry's P4 detail keeps its amount (maxAmountRequired in V1) and asset as
+    sent, each cut to 64 characters; an entry that passes is not repeated."""
+
+    def test_second_entry_keeps_its_amount_and_asset(self):
+        r = _p4([_KEEP_EVM, {**_KEEP_EVM, "amount": "0.5"}])
+        self.assertFalse(r["pass"], r)
+        probs = r["detail"]["problems"]
+        self.assertEqual(len(probs), 1, probs)  # the first entry passes and is not repeated
+        p = probs[0]
+        self.assertEqual((p["index"], p["network"], p["amount"], p["asset"]), (1, "eip155:84532", "0.5", _KEEP_ASSET))
+        self.assertTrue(p["problems"], p)
+
+    def test_v1_keeps_max_amount_required(self):
+        e = {k: v for k, v in _KEEP_EVM.items() if k != "amount"}
+        e.update({"network": "base-sepolia", "maxAmountRequired": "0.5", "resource": "http://127.0.0.1/paid",
+                  "description": "x"})
+        body = json.dumps({"x402Version": 1, "accepts": [e]}).encode()
+        r = [c for c in H.check_402({"status": 402, "headers": {}, "body": body}) if c["check"].startswith("P4 ")][0]
+        self.assertFalse(r["pass"], r)
+        p = r["detail"]["problems"][0]
+        self.assertEqual((p["index"], p["amount"], p["asset"]), (0, "0.5", _KEEP_ASSET))
+        self.assertNotIn("maxAmountRequired", p)
+
+    def test_values_are_cut_to_64_characters(self):
+        long_asset = "\U0001F600" * 70  # one code point each, as TypeScript's Array.from counts them
+        r = _p4([{**_KEEP_EVM, "amount": "9" * 100 + ".5", "asset": long_asset}])
+        p = r["detail"]["problems"][0]
+        self.assertEqual(p["amount"], "9" * 64)
+        self.assertEqual(p["asset"], "\U0001F600" * 64)
+
+    def test_absent_odd_and_non_object_values(self):
+        e = {k: v for k, v in _KEEP_EVM.items() if k != "asset"}
+        r = _p4(["x", {**e, "amount": {"value": "0.5"}}])
+        a, b = r["detail"]["problems"]
+        self.assertEqual((a["index"], a["amount"], a["asset"]), (0, None, None))
+        self.assertEqual((b["index"], b["amount"], b["asset"]), (1, '{"value":"0.5"}', None))

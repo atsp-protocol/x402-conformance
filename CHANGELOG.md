@@ -1,5 +1,8 @@
 # Changelog
 ## Unreleased
+- XC-149: P4's detail keeps, for each accepts[] entry that fails, its amount (`maxAmountRequired` in V1) and asset as
+  sent, each cut to 64 characters, so a reader can tell which offer failed without asking again. Entries that pass
+  are not repeated. Both CLIs.
 - XC-171, a facilitator kind of maintainer run: a row whose facilitator's operator gave written permission (the
   matrix-row form's Facilitator operator box, `consent.facilitator_operator`) and that names its devnet or testnet
   facilitator and testnet id can be run as `maintainer-facilitator`. The run (`src/x402conf/unpaid_facilitator.py`)

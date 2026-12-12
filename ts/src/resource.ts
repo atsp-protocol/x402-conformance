@@ -159,6 +159,17 @@ export function notAPaidRoute(status: number, ev: Record<string, unknown>): bool
 }
 
 /** Grade one unpaid answer. Pure: no network. */
+/** XC-149: a value as the entry sent it, for P4's detail: a string cut to 64 characters (code points, as Python
+ * slices), an object or array as its compact JSON cut to 64, anything else as it is; undefined (absent) is null.
+ * _as_sent in harness.py is the same. */
+export const AS_SENT_MAX = 64;
+function asSent(v: unknown): unknown {
+  const cut = (s: string) => Array.from(s).slice(0, AS_SENT_MAX).join("");
+  if (typeof v === "string") return cut(v);
+  if (v !== null && typeof v === "object") return cut(JSON.stringify(v));
+  return v === undefined ? null : v;
+}
+
 export function check402(resp: Answer): CheckResult[] {
   if (resp.status !== 402) {
     const ev = p1Evidence(resp);
@@ -200,7 +211,14 @@ export function check402(resp: Answer): CheckResult[] {
   if ((version !== 1 && version !== 2) || !hasAccepts) return out;
   const entries = (accepts as unknown[]).map((a, i) => ({ index: i, scheme: obj(a) ? a.scheme ?? null : null,
     network: obj(a) ? a.network ?? null : null, problems: acceptProblems(a, version) }));
-  const bad = entries.filter((e) => e.problems.length);
+  // XC-149: a failing entry also keeps its amount (maxAmountRequired in V1) and asset as sent, so a reader can tell
+  // which offer failed without asking again; an entry that passes is not repeated.
+  const akey = version === 2 ? "amount" : "maxAmountRequired";
+  const bad = entries.flatMap((e, i) => {
+    if (!e.problems.length) return [];
+    const a = (accepts as unknown[])[i];
+    return [{ ...e, amount: obj(a) ? asSent(a[akey]) : null, asset: obj(a) ? asSent(a.asset) : null }];
+  });
   const p4: Record<string, unknown> = { accepts: entries.length, problems: bad.slice(0, 10) };
   // A warning (XC-135, XC-143) is its own line in the detail, at warning severity, and does not fail P4.
   const warns = (accepts as unknown[]).flatMap((a, i) => {
