@@ -15,8 +15,8 @@ Grading, from the answers alone:
       HTTP 400, or success false with errorReason invalid_payload. Anything else (a 5xx, isValid or success true, a
       3xx, another status, a body that is not JSON) fails F15.
   F16 isValid false with invalidReason unsupported_scheme or invalid_network passes (a 5xx is still a fail). isValid
-      true, a 5xx or any other answer fails. invalid_payload, or HTTP 400 with no F16 reason, is not run: the payload
-      was checked first, so the unpaid body never reached the network check. It is also not run when the list has no
+      true, a 5xx or any other answer, a bare HTTP 400 included, fails. invalid_payload is not run: the payload was
+      checked first, so the unpaid body never reached the network check. It is also not run when the list has no
       testnet of the row's family that /supported leaves out.
 When S0 fails no POST is sent, and F15 and F16 are not run.
 """
