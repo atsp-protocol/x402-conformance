@@ -8,6 +8,14 @@ body:
       value: >-
         I check public facilitators with one `GET /supported` (S0-S4) and list the results with the raw body and its hash.
         The F checks over real `/verify` and `/settle` run on Solana devnet only with your written permission.
+  - type: markdown
+    attributes:
+      value: >-
+        If you operate a devnet or testnet facilitator and want a listed row with the Maintainer-verified (facilitator)
+        badge (S0-S4, F15, F16: one `GET /supported` and at most seven unpaid `/verify` and `/settle` fault bodies, no
+        signature, no payment), use the matrix-row form instead
+        (https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) and tick Facilitator
+        operator there.
   - type: input
     id: url
     attributes: { label: Facilitator base URL, placeholder: "https://facilitator.example.com" }

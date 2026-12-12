@@ -520,7 +520,9 @@ a probe's `method`) goes to a host off loopback only with `--operator-permission
 the library, which refuses it before any request), and `resource` never sends a payment or a signature. Both are tested. The probe's facilitator
 double listens on loopback only and never touches a chain. A facilitator credential, if you give
 one, comes from the environment, goes only to the host you name and is never printed. The devnet runner refuses
-mainnet and any third-party facilitator without written permission.
+mainnet and any third-party facilitator without written permission. A facilitator maintainer run sends one GET
+/supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no payment, only to a
+devnet or testnet endpoint whose operator gave written permission; it never follows a redirect.
 
 ## Security
 
