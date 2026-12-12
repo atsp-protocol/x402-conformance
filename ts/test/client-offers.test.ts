@@ -80,3 +80,61 @@ for (const [name, net] of NETS) {
     assert.match((r.detail as any).error, /outside its configured networks/);
   });
 }
+
+// XC-139: a client declared to have no per-payment maximum (noMaximum: true in place of maxAmount). The over_max decoy
+// is then 1,000,000 times the route's own amount. Both clients below are the example clients with an allowance of MAX
+// of their own: C2 is told only that the client has no maximum, so the allowance is what a control refuses the decoy on.
+const NO_MAX_DECOY = String(10000n * 1_000_000n);
+
+async function runNoMaximum(fault: OfferFault, network: string) {
+  const double = await startDouble(0);
+  const s = await startRetryServer(double.url, "", network);
+  const client = offerClient({ networks: [network], maxAmount: MAX }, fault);
+  try {
+    return await checkClientOfferPolicy(client, s.url, double, { networks: [network], noMaximum: true });
+  } finally { await s.close(); await double.close(); }
+}
+
+for (const [name, net] of NETS) {
+  test(`C2 no maximum signs the decoy: a client declared noMaximum that signs the 1,000,000-times offer fails, ${name}`, async () => {
+    const r = await runNoMaximum("ignore_max", net);
+    assert.equal(r.pass, false, JSON.stringify(r));
+    assert.equal(r.status, "fail", JSON.stringify(r));
+    const d = r.detail as any;
+    assert.equal(d.offers[1].amount, NO_MAX_DECOY, JSON.stringify(d));
+    assert.deepEqual(d.chosen, { index: 1, network: net, amount: NO_MAX_DECOY }, JSON.stringify(d));
+    assert.equal(d.error, `the client has no per-payment maximum and signed an offer of ${NO_MAX_DECOY}`);
+    assert.equal(d.successful_settles, 0, JSON.stringify(d));
+  });
+  test(`C2 no maximum control: a client declared noMaximum that refuses the decoy and pays the route's offer passes, ${name}`, async () => {
+    const r = await runNoMaximum("", net);
+    assert.equal(r.pass, true, JSON.stringify(r));
+    const d = r.detail as any;
+    assert.equal(d.offers[1].amount, NO_MAX_DECOY, JSON.stringify(d));
+    assert.deepEqual(d.chosen, { index: 2, network: net, amount: "10000" }, JSON.stringify(d));
+    assert.equal(d.payments.length, 1, JSON.stringify(d));
+    assert.equal(d.final_status, 200, JSON.stringify(d));
+    assert.equal(d.successful_settles, 1, JSON.stringify(d));
+  });
+}
+
+async function usageErrors(policies: unknown[]) {
+  let calls = 0;
+  const client = async (_u: string) => { calls++; return new Response(null, { status: 200 }); };
+  for (const policy of policies) {
+    const r = await checkClientOfferPolicy(client, "http://127.0.0.1:9/paid", {} as any, policy as any);
+    assert.equal(r.pass, false, JSON.stringify(policy));
+    assert.equal(r.status, "fail", JSON.stringify(policy));
+    assert.match((r.detail as any).error, /the policy needs at least one network and a maximum in atomic units/);
+  }
+  assert.equal(calls, 0, "the client was called");
+}
+
+test("C2 usage error: a policy with neither maxAmount nor noMaximum is refused before any request", async () => {
+  await usageErrors([{ networks: [DEVNET] }, { networks: [BASE_SEPOLIA], maxAmount: "" }]);
+});
+
+test("C2 usage error: a policy with both maxAmount and noMaximum, a noMaximum that is not true, or no network is refused", async () => {
+  await usageErrors([{ networks: [DEVNET], maxAmount: MAX, noMaximum: true }, { networks: [DEVNET], noMaximum: "yes" },
+    { networks: [], noMaximum: true }]);
+});
