@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- XC-139, C2 grades a client declared to have no per-payment maximum: `checkClientOfferPolicy` takes
+  `{ networks, noMaximum: true }` in place of `maxAmount`. The above-maximum decoy is then offered at 1,000,000 times
+  the route's own amount (1,000,000 when that amount is 0); a client that signs it fails C2 ("the client has no per-payment maximum and signed an offer
+  of" the amount), and one that refuses it passes. A declared `maxAmount` is graded as before, and a policy with
+  neither, or both, is a usage error.
 - XC-171, a facilitator kind of maintainer run: a row whose facilitator's operator gave written permission (the
   matrix-row form's Facilitator operator box, `consent.facilitator_operator`) and that names its devnet or testnet
   facilitator and testnet id can be run as `maintainer-facilitator`. The run (`src/x402conf/unpaid_facilitator.py`)
