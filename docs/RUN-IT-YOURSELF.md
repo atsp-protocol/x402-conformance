@@ -30,8 +30,9 @@ pipx run --spec x402-conformance x402conf resource --min-interval 5 --max-reques
 ## GitHub Action
 
 The same checks in CI. With `evidence: true` the Action also writes your row's evidence bundle (the run.json as the
-tool wrote it, a README and `SHA256SUMS`) and uploads it as an artifact. Evidence mode refuses a mainnet network
-before it sends any request.
+tool wrote it, a README and `SHA256SUMS`) and uploads it as an artifact; `evidence-upload: false` keeps it in the
+`evidence-dir` output instead, if you'd rather seal or filter it first. Evidence mode refuses a mainnet network before
+it sends any request.
 
 <!-- runnable: actions -->
 ```yaml
@@ -49,9 +50,6 @@ jobs:
           row: myserver-1.2.0
 ```
 
-`evidence-upload: false` keeps the bundle in the `evidence-dir` output without uploading it, if you'd rather seal or
-filter it yourself first.
-
 For tier 2 of the matrix, Full suite (self-hosted), run it on each release with `attest: true`. The Action writes one
 entry per catalogue check (with a reason for each check you list in `not-applicable`), signs it with GitHub artifact
 attestations and uploads it as `x402-conformance-attestation-<row>`. The job needs `id-token: write` and
@@ -59,16 +57,11 @@ attestations and uploads it as `x402-conformance-attestation-<row>`. The job nee
 
 <!-- runnable: actions -->
 ```yaml
-on:
-  release:
-    types: [published]
+on: { release: { types: [published] } }
 jobs:
   x402:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-      attestations: write
+    permissions: { contents: read, id-token: write, attestations: write }
     steps:
       - uses: actions/checkout@v4
       - uses: atsp-protocol/x402-conformance@v1
@@ -82,19 +75,17 @@ jobs:
 ```
 
 The job summary lists every check and ends with the "Tested with x402-conformance" line and the version. The
-`evidence`, `row`, `attest` and `not-applicable` inputs come with the first release after 1.6.0; until then use
-`@main` (an attestation made with `@main` is listed as "rerun on current suite" until a release is pinned).
+`evidence`, `row`, `attest` and `not-applicable` inputs came in 1.7.0, so pin `@v1.7.0` or follow `@v1`; an attestation
+made with `@main` is listed as "rerun on current suite" until a release is pinned.
 
 ## MCP
 
-In any MCP client, add the server and ask it to check your endpoint:
+In any MCP client, add the server and ask it to check your endpoint ([USING.md](USING.md) lists its tools):
 
 <!-- runnable: json -->
 ```json
 { "mcpServers": { "x402-conformance": { "command": "npx", "args": ["-y", "x402-conformance-mcp"] } } }
 ```
-
-See [USING.md](USING.md) for the tools it offers.
 
 ## Get listed or update your row
 
@@ -118,10 +109,7 @@ tier (or both):
    ```yaml
    jobs:
      x402-conformance:
-       permissions:
-         contents: read
-         id-token: write
-         attestations: write
+       permissions: { contents: read, id-token: write, attestations: write }
        uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@<release tag>
        with:
          row: <your row slug>
@@ -138,11 +126,10 @@ tier (or both):
 Can't add a CI step? A full run against a hosted testnet staging stack is possible by arrangement, with written
 permission. It is the exception, not part of the queue.
 
-A workflow checks the issue and opens a pull request with your row for review. Your row shows its tier, checks
-passed out of applicable checks, the failed count, the denominator (exercised / not applicable / needs the
-self-hosted run), the suite tag, the version tested and the date, with a link to the evidence. It never shows a score
-or a rank. If a check fails, I tell you privately first (SECURITY.md). Once your row is listed you display its badge
-([BADGE.md](BADGE.md)). The public results are CC BY 4.0 ([DATA-LICENSE](../DATA-LICENSE)).
+A workflow checks the issue and opens a pull request with your row for review. A row is listed only when every check
+it ran passed; it shows the tier, the checks it ran, the suite tag, the version tested and the date, with a link to
+the evidence, never a score or a rank. If a check fails, I tell you privately first (SECURITY.md) and nothing is
+published. Once listed, you display the badge ([BADGE.md](BADGE.md)). Results are CC BY 4.0 ([DATA-LICENSE](../DATA-LICENSE)).
 
 Is a check missing? Propose one with the
 [check proposal](https://github.com/atsp-protocol/x402-conformance/issues/new?template=check-proposal.yml) form.

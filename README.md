@@ -24,7 +24,7 @@ Release map: [RELEASES.md](RELEASES.md). What the suite covers, check by check: 
 How the project is run: [GOVERNANCE.md](GOVERNANCE.md).
 
 <!-- docs-aligned:counts -->
-The catalogue has 85 checks in 11 families: 41 normative, 29 security profile and 15 resilience ([docs/COVERAGE.md](docs/COVERAGE.md)). The contract, `proofline.json`, has 148 tasks and 938 acceptance criteria; 49 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](docs/VV.md)). 1 more are proposed in unsigned addenda (XC-127).
+The catalogue has 85 checks in 11 families: 41 normative, 29 security profile and 15 resilience ([docs/COVERAGE.md](docs/COVERAGE.md)). The contract, `proofline.json`, has 148 tasks and 938 acceptance criteria; 93 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](docs/VV.md)). 1 more are proposed in unsigned addenda (XC-127).
 <!-- /docs-aligned:counts -->
 
 ## 60-second quickstart
@@ -139,10 +139,11 @@ on loopback, points your server at it through `X402_FACILITATOR_URL` and pays yo
   retry is never settled. The same check grades a client's own retry (`checkClientRetry`): it must resend the payment
   or keep the payment id
 
-**Your resource server and client, from code (new in 1.5.0, R17 to R19 in 1.6.0):** these checks are functions that
-`x402-conformance-svm` exports. The CLIs, the Action, `runConformance`, the pytest plugin and the MCP server don't run
-them. Start the facilitator double with `startDouble()`, point your server or client at its `url` and pass the double
-to each check ([docs/USING.md](docs/USING.md#checks-you-call-from-code) has an example). Your server must:
+**Your resource server and client, from code (new in 1.5.0, R17 to R19 in 1.6.0, the rest below in 1.7.0):** these
+checks are functions that `x402-conformance-svm` exports. The CLIs, the Action, `runConformance`, the pytest plugin
+and the MCP server don't run them. Start the facilitator double with `startDouble()`, point your server or client at
+its `url` and pass the double to each check ([docs/USING.md](docs/USING.md#checks-you-call-from-code) has an example).
+Your server must:
 - **R12** settle one payment-identifier id once when eight requests carry it at the same time, each with a fresh
   payment, and serve no response that doesn't name that settlement (`probeParallel`)
 - **R13** settle one payment-identifier id once across two replicas: sent to one, then the other, then both at once
@@ -169,7 +170,7 @@ to each check ([docs/USING.md](docs/USING.md#checks-you-call-from-code) has an e
   (`PAYMENT-SIGNATURE`, the V1 `X-PAYMENT` or both), with 402 or 400 and a structured error, never a 5xx, a dropped
   connection, the content or a facilitator call, and keep answering the unpaid request with 402 (`probeMalformedHeader`)
 
-On a paid route that declares sign-in-with-x (unreleased), your server must (`probeSiwx`):
+On a paid route that declares sign-in-with-x, your server must (`probeSiwx`):
 - **W1** check the message's `domain` and `uri` against its configured public origin, never against `Host` or
   `X-Forwarded-Host`
 - **W2** let one signed message in once: a nonce it has seen is refused
@@ -183,12 +184,16 @@ Your client must:
   for a network outside its set (`checkClientOfferPolicy`)
 - **C3** pay with `PAYMENT-SIGNATURE` at `x402Version` 2 when the 402 also carries a V1 body, and never fall back to V1
   (`checkClientKeepsV2`)
+- **C4** after a crash between the settle and its own record, reuse the settled result for the job key and not sign a
+  second payment (graded on the reference pattern in the suite's own tests; there is no exported check for it yet)
+- **C5** surface a 2xx whose body is an x402 payment-required object, or that carries `PAYMENT-REQUIRED`, as an error,
+  never as the resource (`checkClientRejectsPaymentRequiredContent`)
 
 A client that has no payment path by design (it hands a 402 back to its caller as an error) is graded **not
 applicable** on C2 and C3 when you pass `{ signsPayments: false }` and it signs nothing; the report lists it under
 `summary.not_applicable` and it does not fail the run.
 
-On the `upto` and `batch-settlement` schemes (unreleased), your server must:
+On the `upto` and `batch-settlement` schemes, your server must:
 - **U1** never settle more than the maximum the client signed, whatever the metered usage (`probeUpto`)
 - **U2** report the amount it settled in `PAYMENT-RESPONSE` (`probeUpto`)
 - **U3** declare only a payment flow `upto` allows on its network, never `upfront` (`probeUpto`)
@@ -197,13 +202,13 @@ On the `upto` and `batch-settlement` schemes (unreleased), your server must:
 - **B2** claim each channel once per redemption run, at its latest voucher (`probeBatch`)
 - **B3** report a partly failed redemption run per channel, and claim only the failed channels again (`probeBatch`)
 
-Your facilitator's discovery API and your A2A agent (unreleased) must:
+Your facilitator's discovery API and your A2A agent must:
 - **D1** answer `/discovery/resources` and `/discovery/search` in the V2 section 8 shapes, every item complete, and
   honour `limit` and the `network` filter (`checkDiscovery`, GET only, no double)
 - **G1** answer an unpaid A2A `message/send` with an `input-required` task whose `x402.payment.required` asks for the
   same offers as the HTTP route's 402 (`checkA2aMirrorsHttp`, which sends no payment)
 
-Your paid MCP tools (unreleased), over Streamable HTTP, must:
+Your paid MCP tools, over Streamable HTTP, must:
 - **X1** answer an unpaid call with a tool result, not a JSON-RPC error: `isError: true`, the `PaymentRequired` object
   in `structuredContent` and the same JSON in `content[0].text` (`checkMcpPaymentRequired`, which sends no payment and
   needs no double)
@@ -214,20 +219,21 @@ Every result carries its **profile** (`normative`: the spec says MUST; `security
 leaves open; `resilience`: behaviour under failure), its spec **basis** and a **fix** link (results format
 `x402-conformance-evidence/2`).
 
-**Safety suite (`x402conf offline` and `devnet`, F1-F16, F14a and S5):** a malformed payment accepted (F1), an underpayment
-accepted (F2), a payment settled twice (F3), a memo or nonce replayed (F4), success before confirmation, or
-`settlement_pending` without a transaction and network (F5), a timeout or garbage answer credited (F6), a pending
+**Safety suite (`x402conf offline` and `devnet`, F1-F16, F14a and S5):** a malformed payment accepted (F1), an
+underpayment accepted (F2), a payment settled twice (F3), a memo or nonce replayed (F4), success before confirmation,
+or `settlement_pending` without a transaction and network (F5), a timeout or garbage answer credited (F6), a pending
 payment never finalised or credited twice (F7), a failure stuck pending (F8), a broken `/settle` transport credited
 (F9), a payment accepted under requirements it wasn't made for (F10), `/verify` committing payment state (F11),
 `/verify` accepting, or refusing without a reason, a payment on a network the facilitator doesn't advertise or in an
-asset with no token contract (F12), a payment in a different asset at the quoted amount and recipient accepted (F13), a
-payment authorized for another network accepted when amount, recipient and asset match (F14), an EIP-3009 signature
+asset with no token contract (F12), a payment in a different asset at the quoted amount and recipient accepted (F13),
+a payment authorized for another network accepted when amount, recipient and asset match (F14), an EIP-3009 signature
 over an EIP-712 domain without `chainId` replayed from one network onto another and accepted (F14a, a real signature
-from a throwaway key generated per run), and a facilitator whose
-`/supported` lists no kinds, or a listed kind that `/verify` answers with an exception or with `isValid: false` and no
-`invalidReason` (S5). F13 and F14 are new in 1.6.0, F12 and S5 in 1.5.0. `offline` runs them against built-in doubles:
-it's a self-test of the suite and doesn't test your code. `devnet` runs F1-F6 over real `/verify` and `/settle` on
-Solana devnet.
+from a throwaway key generated per run), a non-object, empty or authorization-less `/verify` body answered with an
+HTTP 5xx instead of `invalid_payload` (F15), a facilitator registered for one testnet accepting another testnet of the
+same family or a family wildcard (F16), and a facilitator whose `/supported` lists no kinds, or a listed kind that
+`/verify` answers with an exception or with `isValid: false` and no `invalidReason` (S5). F14a, F15 and F16 are new in
+1.7.0, F13 and F14 in 1.6.0, F12 and S5 in 1.5.0. `offline` runs them against built-in doubles: it's a self-test of
+the suite and doesn't test your code. `devnet` runs F1-F6 over real `/verify` and `/settle` on Solana devnet.
 
 [docs/SPEC.md](docs/SPEC.md) quotes the spec text behind every check, and [docs/FIXES.md](docs/FIXES.md) explains, for
 every check, what failed, why it matters and how to fix it.
@@ -248,7 +254,7 @@ Packages: [x402-conformance on PyPI](https://pypi.org/project/x402-conformance/)
 historical, it grades Base Sepolia too). `x402conf --version` and `x402conf-svm --version` print the version.
 
 <!-- docs-aligned:pins -->
-Pin `x402-conformance==1.6.0`, `x402-conformance-svm@1.6.0` or the Action at `@v1.6.0` if you want a fixed version; `@v1` follows the latest 1.x release.
+Pin `x402-conformance==1.7.0`, `x402-conformance-svm@1.7.0` or the Action at `@v1.7.0` if you want a fixed version; `@v1` follows the latest 1.x release.
 <!-- /docs-aligned:pins -->
 
 ## CLI
@@ -449,9 +455,12 @@ three client checks (C1-C3), and a `/verify` answer for every advertised kind (S
 asset (F12), with the n-replica Lean models (`Replicas.lean`) and the R20 corpus case. 1.6.0 (2026-10-24) adds caches
 and late settlement (R17, R18), `upfront` and `escrow` flows (R19), asset and network substitution at the facilitator
 (F13, F14), and the adoption track: framework quickstarts, docs examples run by CI, the implementation and compatibility
-matrices and the published mutation matrix. On `main` since 1.6.0, not released yet: the MCP transport (X1, X2) and
-`x402conf-svm mcp`, settlement preemption (R21), the `upto` and `batch-settlement` schemes (U1 to U3, B1 to B3), A2A and
-discovery (D1, G1), SIWX normative checks (W1 to W3), P9 and P10, paced live targets, and the opt-in two-tier matrix.
+matrices and the published mutation matrix. 1.7.0 (2026-12-11) adds the MCP transport (X1, X2) and `x402conf-svm mcp`,
+settlement preemption (R21) and the same-id re-signed retry (R20c), the `upto` and `batch-settlement` schemes (U1 to
+U3, B1 to B3), A2A and discovery (D1, G1), SIWX normative checks (W1 to W3), P9 and P10, the cross-network replay of a
+real signature (F14a), malformed `/verify` bodies and testnet registration (F15, F16), two client checks (C4, C5),
+paid probes that sign real test payments with a per-run throwaway key, paced live targets with no redirect followed,
+and the opt-in two-tier matrix.
 Next: the release gate for dropping the experimental label (XC-32). Every check is labelled normative, security profile or resilience, and every check ships with a
 passing control and a faulty build it catches. The plan and the release gate for dropping the experimental label are in
 [docs/ROADMAP.md](docs/ROADMAP.md); every release and what it added is in [docs/RELEASES.md](docs/RELEASES.md).

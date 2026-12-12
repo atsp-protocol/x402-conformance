@@ -1,22 +1,28 @@
 # Roadmap
 
-**Where it stands.** 1.6.0 is the current release (2026-10-24), and it is still marked experimental. S0 to S4 check
-a facilitator's `GET /supported`; S5 and F1 to F16 run against fault-injected facilitator doubles (and F1 to F6 over
-real `/verify` and `/settle` on Solana devnet); P1 to P7 check any paid URL's 402 answer with one unpaid GET; R0 to R10,
-R14 and R20 put a misbehaving facilitator in front of your own paid route on Solana devnet or Base Sepolia from the CLI
-and the Action, R11 and R11a to R11f check payment-to-request binding on that route, and R12, R13, R15 to R19, R16a and
-R22 to R24 run from code; C1 to C3 grade a client; and
-the Lean models cover the credit rule, nonces, timeouts, `settlement_pending` and concurrent settles. There are no
-public users yet. [RELEASES.md](RELEASES.md) lists every release and what it added.
+**Where it stands.** 1.7.0 is the current release (2026-12-11), and it is still marked experimental. S0 to S4 check a
+facilitator's `GET /supported`; S5 and F1 to F16 run against fault-injected facilitator doubles (and F1 to F6 over
+real `/verify` and `/settle` on Solana devnet); P1 to P7 check any paid URL's 402 answer with one unpaid GET; R0 to
+R10, R14 and R20 (with R20c) put a misbehaving facilitator in front of your own paid route on Solana devnet or Base
+Sepolia from the CLI and the Action, R11 and R11a to R11f check payment-to-request binding on that route, and R12,
+R13, R15 to R19, R16a, R21, R22 to R24, W1 to W3, D1, G1, U1 to U3, B1 to B3, X1 and X2 run from code; P9 and P10
+check discovery metadata and the host manifest; C1 to C3 and C5 grade a client; and the Lean models cover the credit
+rule, nonces, timeouts, `settlement_pending` and concurrent settles. There are no public users yet.
+[RELEASES.md](RELEASES.md) lists every release and what it added.
 
-**What 1.6.0 shipped, and what is next.** 1.5.0 (2026-10-23) added thirteen checks (S5, F12, R12, R13, R15, R16, R16a,
-R22, R23, R24, C1, C2 and C3), the generated interdependency map with the docs-versus-code gate, the n-replica Lean
-models (XC-24) and the R20 corpus case (XC-22). 1.6.0 closes the release task XC-48: R17 to R19 (XC-18), the
-implementation matrix (XC-19), the framework quickstarts (XC-26), docs examples run by CI (XC-27), the compatibility
-matrix (XC-28), the mutation matrix with the false-positive register (XC-29), and two facilitator checks built from a
-public reviewer's comment, F13 for asset substitution (XC-49) and F14 for network substitution (XC-50); each new check
-has a passing control and a faulty build it catches. Next are XC-32 to XC-37 under
-[Later](#later-breadth-once-the-depth-is-there) and the release gate below.
+**What 1.6.0 and 1.7.0 shipped, and what is next.** 1.5.0 (2026-10-23) added thirteen checks (S5, F12, R12, R13, R15,
+R16, R16a, R22, R23, R24, C1, C2 and C3), the generated interdependency map with the docs-versus-code gate, the
+n-replica Lean models (XC-24) and the R20 corpus case (XC-22). 1.6.0 closes the release task XC-48: R17 to R19
+(XC-18), the implementation matrix (XC-19), the framework quickstarts (XC-26), docs examples run by CI (XC-27), the
+compatibility matrix (XC-28), the mutation matrix with the false-positive register (XC-29), and two facilitator checks
+built from a public reviewer's comment, F13 for asset substitution (XC-49) and F14 for network substitution (XC-50);
+each new check has a passing control and a faulty build it catches. 1.7.0 closes the release task XC-164 with
+twenty-two checks: the MCP transport (X1, X2, XC-33), settlement preemption (R21, XC-34), the `upto` and
+`batch-settlement` schemes (U1 to U3, B1 to B3, XC-35), discovery and A2A (D1, G1, XC-36), the sign-in-with-x rules
+(W1 to W3, XC-37), the same-id re-signed retry (R20c, XC-38), P9 and P10 (XC-85), F14a (XC-123), F15, F16 and C4
+(XC-58) and C5 (XC-131), with paid probes that sign real test payments with a throwaway key, paced live targets and
+the opt-in two-tier matrix ([RELEASES.md](RELEASES.md#170) has the whole list). Next is the release gate below
+(XC-32).
 
 **Where it's going.** Having many checks is not the same as covering the security boundary that matters. The question
 a seller actually needs answered is: *does this payment authorise this request, is what was bought actually
