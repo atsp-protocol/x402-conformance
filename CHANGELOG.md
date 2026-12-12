@@ -1,7 +1,7 @@
 # Changelog
 ## Unreleased
 
-## 1.7.0 (2026-12-11)
+## 1.7.0 (2026-12-12)
 - The contract: XC-164, Release 1.7.0, carries every task merged since 1.6.0. It adds twenty-two checks: P9 and P10
   (XC-85), F14a (XC-123), F15, F16 and C4 (XC-58), C5 (XC-131), R20c (XC-38), R21 (XC-34), W1, W2 and W3 (XC-37), D1
   and G1 (XC-36), U1, U2, U3, B1, B2 and B3 (XC-35), and X1 and X2 (XC-33, with the `x402conf-svm mcp` command of

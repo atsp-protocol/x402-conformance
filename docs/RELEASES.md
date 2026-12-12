@@ -18,7 +18,7 @@ signed tag `mcp-v1.6.1` (the `v1.6.0` commit plus the publish scripts), with its
 
 | release | published | tag commit | PyPI `x402-conformance` | npm `x402-conformance-svm` | npm `x402-conformance-mcp` | GHCR image |
 |---|---|---|---|---|---|---|
-| [1.7.0](#170) | 2026-12-11 | the `v1.7.0` tag | 1.7.0 | 1.7.0 | 1.7.0 | `1.7.0`, `1`, `latest` |
+| [1.7.0](#170) | 2026-12-12 | the `v1.7.0` tag | 1.7.0 | 1.7.0 | 1.7.0 | `1.7.0`, `1`, `latest` |
 | [1.6.0](#160) | 2026-10-24 | the `v1.6.0` tag | 1.6.0 | 1.6.0 | 1.6.1 (1.6.0 deprecated) | `1.6.0` |
 | [1.5.0](#150) | 2026-10-23 | the `v1.5.0` tag | 1.5.0 | 1.5.0 | 1.5.0 | `1.5.0` |
 | [1.4.0](#140) | 2026-10-23 | `aee0f84a` | 1.4.0 | 1.4.0 | 1.4.0 | `1.4.0` |
@@ -38,7 +38,7 @@ runs the latest 1.x release.
 
 ## 1.7.0
 
-Published 2026-12-11. Twenty-two checks added since 1.6.0 (P9, P10, F14a, F15, F16, C4, C5, R20c, R21, W1, W2, W3, D1,
+Published 2026-12-12. Twenty-two checks added since 1.6.0 (P9, P10, F14a, F15, F16, C4, C5, R20c, R21, W1, W2, W3, D1,
 G1, U1, U2, U3, B1, B2, B3, X1, X2), paid probes that sign real test payments with a throwaway key, no redirect
 followed anywhere, the opt-in two-tier matrix, spec traceability and cross-SDK parity; it closes the release task
 XC-164.
@@ -95,7 +95,7 @@ XC-164.
   (XC-126) ship here and that task stays open.
 - `x402conf-svm probe` exits 1 when a check failed, even when others are unsupported (it exited 3).
   `x402-conformance-svm` now depends on `@noble/curves` and `@noble/hashes` to sign the probes' payments. Every change
-  is in [CHANGELOG.md](../CHANGELOG.md#170-2026-12-11).
+  is in [CHANGELOG.md](../CHANGELOG.md#170-2026-12-12).
 
 ## 1.6.0
 

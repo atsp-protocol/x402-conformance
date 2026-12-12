@@ -98,7 +98,7 @@ inputs:
     default: "4402"
   offline:
     description: >-
-      Also run the F1-F12 and S5 self-test of the suite against its reference and fault-injected doubles. It checks the suite,
+      Also run the F1-F15, F14a and S5 self-test of the suite against its reference and fault-injected doubles. It checks the suite,
       not your code. On by default in 1.x for compatibility; set "false" to skip it.
     required: false
     default: "true"
@@ -217,7 +217,7 @@ runs:
         # shellcheck disable=SC2086
         python3 -m x402conf live $X402C_TARGETS --evidence "$X402C_DIR/evidence" > "$X402C_DIR/live.json" \
           || rm -f "$X402C_DIR/live.json"
-    - name: Resource 402 checks P1-P7 (one unpaid GET per URL)
+    - name: Resource 402 checks P1-P7 and P9 (one unpaid GET per URL)
       if: inputs.resources != ''
       shell: bash
       env:
@@ -287,7 +287,7 @@ runs:
         if [ -n "$X402C_CRASH_RESTART" ]; then args+=(--crash-restart "$X402C_CRASH_RESTART"); fi
         # The exit code is read from the results file by the summary step; a missing file is a failure there.
         "$node_dir/bin/node" "$GITHUB_ACTION_PATH/ts/dist/src/cli.js" "${args[@]}" > /dev/null || true
-    - name: Offline self-test F1-F12 and S5
+    - name: Offline self-test F1-F15, F14a and S5
       if: inputs.offline == 'true'
       shell: bash
       env:

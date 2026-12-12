@@ -128,7 +128,7 @@ export const demoTool: ToolDef<{ fault: z.ZodOptional<z.ZodEnum<any>> }> = {
 export const explainTool: ToolDef<{ id: z.ZodString }> = {
   name: "x402_explain_check",
   title: "Explain a check and how to fix it",
-  description: "Returns what a check (S0-S4, P1-P7, F1-F11, R0-R11) tests, why it matters for the seller's money, and " +
+  description: "Returns what any check in the catalogue (for example S1, P5, F14a, R11a or W2) tests, why it matters for the seller's money, and " +
     "how to fix a failure, from the suite's FIXES.md.",
   input: { id: z.string().regex(/^[A-Za-z]{1,2}[0-9X]{0,2}[a-z]?$/).describe("Check id, e.g. R3 or P5") },
   readOnly: true,
