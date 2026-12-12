@@ -171,9 +171,9 @@ def grade_f16(a: dict[str, Any]) -> tuple[str, str]:
         return "fail", f"HTTP {st}"
     if isinstance(j, dict) and j.get("isValid") is True:
         return "fail", "isValid true for a network the facilitator does not advertise"
-    if st < 500 and isinstance(j, dict) and j.get("isValid") is False and reason in F16_REASONS:
+    if isinstance(j, dict) and j.get("isValid") is False and reason in F16_REASONS:
         return "pass", str(reason)
-    if reason == "invalid_payload" or (st == 400 and reason not in F16_REASONS):
+    if reason == "invalid_payload":
         return "not_run", F16_PAYLOAD_FIRST
     return "fail", f"HTTP {st}, invalidReason {reason!r}"
 

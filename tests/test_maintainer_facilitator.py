@@ -112,6 +112,10 @@ class Double:
                 return h.answer(400, self.m({"isValid": False, "invalidReason": "invalid_payload"}))
             if "f16_bare_400" in self.faults:
                 return h.answer(400, b"bad request")
+            if "f16_other_400" in self.faults:
+                return h.answer(400, self.m({"isValid": False, "invalidReason": "invalid_scheme"}))
+            if "f16_reason_no_isvalid" in self.faults:
+                return h.answer(400, self.m({"invalidReason": "invalid_network"}))
             return h.answer(200, {"isValid": False, "invalidReason": "invalid_network"})
         shape = "non_object" if not isinstance(payload, dict) else "empty_object" if not payload else "authorization_less"
         if verify and f"verify_500_{shape}" in self.faults:
@@ -479,10 +483,20 @@ class Grading(unittest.TestCase):
         self.assertEqual(doc["not_run"], {"F16": U.F16_PAYLOAD_FIRST})
         self.assertIs(c["F15"]["pass"], True)
 
-    def test_f16_bare_400_is_not_run(self) -> None:
-        doc, c = self.graded(faults=("f16_bare_400",))
-        self.assertNotIn("F16", c)
-        self.assertEqual(doc["not_run"], {"F16": U.F16_PAYLOAD_FIRST})
+    def test_f16_400_without_isvalid_false_fails(self) -> None:
+        for fault in ("f16_bare_400", "f16_other_400", "f16_reason_no_isvalid"):
+            with self.subTest(fault=fault):
+                doc, c = self.graded(faults=(fault,))
+                self.assertIn("F16", c, "F16 was not graded")
+                self.assertIs(c["F16"]["pass"], False)
+                self.assertEqual(doc["not_run"], {})
+                self.assertIs(c["F15"]["pass"], True)
+
+    def test_f16_400_invalid_payload_is_not_run(self) -> None:
+        self.assertEqual(U.grade_f16({"status": 400, "json": {"isValid": False, "invalidReason": "invalid_payload"}}),
+                         ("not_run", U.F16_PAYLOAD_FIRST))
+        self.assertEqual(U.grade_f16({"status": 400, "json": None})[0], "fail")
+        self.assertEqual(U.grade_f16({"status": 400, "json": {"invalidReason": "invalid_network"}})[0], "fail")
 
     def test_f16_no_unadvertised_testnet(self) -> None:
         d = Double()
@@ -591,13 +605,19 @@ class Listing(unittest.TestCase):
             self.assertGreaterEqual(T.denominator(T.facilitator_results(res), T.TIER_MFACILITATOR)["failed"], 1, cid)
 
     def test_f16_not_run_still_lists(self) -> None:
-        run = Run(faults=("f16_payload_first",))
-        try:
-            rc, out, err = run.main()
-            self.assertEqual((rc, out, err), (0, "maintainer run finished\n", ""))
-            self.assertTrue((run.bundle / "run.json").is_file())
-        finally:
-            run.close()
+        for fault, why in (("f16_payload_first", U.F16_PAYLOAD_FIRST),):
+            with self.subTest(fault=fault):
+                run = Run(faults=(fault,))
+                try:
+                    rc, out, err = run.main()
+                    self.assertEqual((rc, out, err), (0, "maintainer run finished\n", ""))
+                    self.assertTrue((run.bundle / "run.json").is_file(), "the run was not listed")
+                    doc = json.loads((run.bundle / "run.json").read_text(encoding="utf-8"))
+                    self.assertEqual(doc["not_run"], {"F16": why})
+                    self.assertTrue(RE.facilitator_not_run_ok(doc))
+                    self.assertEqual(RE.problems(str(run.bundle), "demo-fac-1.0.0", ISSUE), [])
+                finally:
+                    run.close()
 
     def test_graded_fail_writes_nothing(self) -> None:
         for faults in (("settle_success",), ("f16_accepts",), ("supported_500",), ("verify_500_empty_object",)):
