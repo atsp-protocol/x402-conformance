@@ -30,10 +30,11 @@ client (XC-172): a client or wallet library (row type sdk or client-wallet, row.
 is installed as user 65534 into /app of an image, and only then are the suite, built from this tree, and its plan copied
 in, owned by root. The plan names the row's run words, network, returns_response and max_amount_atomic, and no key. The
 only run is client_docker_cmd(): docker run with no network at all, every capability dropped, no new privileges, a
-read-only root and a /tmp tmpfs, of node /suite/dist/src/client-run.js: the suite's stock seller and facilitator double, on loopback inside the
-container, grade the client's own run command (ts/src/client-run.ts) with a throwaway key made in memory. C1 and C3 must
-pass, C2 runs and must pass only when the row gives max_amount_atomic, and C5 passes or is not applicable for a row that
-declares returns_response; anything else lists nothing. The bundle names the checks graded pass and no detail.
+read-only root and a /tmp tmpfs, of node /suite/dist/src/client-run.js: the suite's stock seller and facilitator double,
+on loopback inside the container, grade the client's own run command (ts/src/client-run.ts) with a throwaway key made in
+memory. C1 and C3 must pass, C2 runs and must pass only when the row gives max_amount_atomic, and C5 passes or is not
+applicable for a row that declares returns_response; anything else lists nothing. The bundle names the checks graded
+pass and no detail.
 A workflow dispatch of package runs a client row as a client run.
 
     python3 tools/maintainer_run.py package --row SLUG --base project --path DIR --type server|facilitator
@@ -556,7 +557,7 @@ def client_results(out: Any, plan: dict[str, Any], private: Path) -> list[dict[s
     here = str(Path(__file__).resolve().parent)
     if here not in sys.path:
         sys.path.insert(0, here)
-    from auto_listing import client_listable, R_RETURNS
+    from auto_listing import R_RETURNS, client_listable
 
     if not isinstance(out, dict) or out.get("error") or out.get("refused") or not isinstance(out.get("results"), list):
         return None

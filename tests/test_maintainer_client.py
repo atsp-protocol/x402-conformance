@@ -325,22 +325,22 @@ class Containment(unittest.TestCase):
                 plan = {"registry": registry, "name": NAME, "run": STOCK, "network": "eip155:84532",
                         "returns_response": True, "max_amount_atomic": None, "dir": None}
                 lines = M.client_dockerfile(plan, VERSION).splitlines()
-                install = [i for i, l in enumerate(lines) if l.startswith("RUN ") and what in l.split()]
+                install = [i for i, ln in enumerate(lines) if ln.startswith("RUN ") and what in ln.split()]
                 self.assertEqual(len(install), 1, lines)
                 i = install[0]
-                users = [(j, l) for j, l in enumerate(lines) if l.startswith("USER ")]
-                self.assertEqual([l for j, l in users if j < i][-1], "USER 65534")
+                users = [(j, ln) for j, ln in enumerate(lines) if ln.startswith("USER ")]
+                self.assertEqual([ln for j, ln in users if j < i][-1], "USER 65534")
                 self.assertIn("RUN mkdir /app && chown 65534:65534 /app", lines[:i])
                 self.assertIn("WORKDIR /app", lines[:i])
                 suite = lines.index("COPY --from=suite --chown=0:0 /src /suite")
                 planl = lines.index("COPY --chown=0:0 plan.json /suite/plan.json")
                 self.assertLess(i, suite)
                 self.assertLess(i, planl)
-                self.assertEqual([l for j, l in users if i < j < suite][-1], "USER 0")
+                self.assertEqual([ln for j, ln in users if i < j < suite][-1], "USER 0")
                 self.assertEqual(lines[-2:], ["USER 65534", "WORKDIR /app"])
                 stage2 = lines.index("FROM node:20-alpine")
-                self.assertFalse(any("/suite" in l for l in lines[stage2:i]), "the suite is in before the install")
-                path = next(l for l in lines if l.startswith("ENV PATH="))[len("ENV PATH="):].split(":")
+                self.assertFalse(any("/suite" in ln for ln in lines[stage2:i]), "the suite is in before the install")
+                path = next(ln for ln in lines if ln.startswith("ENV PATH="))[len("ENV PATH="):].split(":")
                 self.assertLess(path.index("/usr/local/bin"), path.index("/app/node_modules/.bin"))
                 self.assertLess(path.index("/usr/bin"), path.index("/app/py/bin"))
 
@@ -405,7 +405,7 @@ class Containment(unittest.TestCase):
         # the node binary is the base image's, the plan is the one written, and the suite is the control's
         base = docker_out("run", "--rm", "--network", "none", "--entrypoint", "/bin/sh", "node:20-alpine", "-c",
                           "sha256sum /usr/local/bin/node").split()[0]
-        node_sum, plan_sum = [l.split()[0] for l in sums.strip().splitlines()]
+        node_sum, plan_sum = (ln.split()[0] for ln in sums.strip().splitlines())
         self.assertEqual(node_sum, base)
         self.assertEqual(plan_sum, hashlib.sha256((hostile.private() / "ctx" / "plan.json").read_bytes()).hexdigest())
         self.assertEqual(tree, good.split("---\n")[2])
@@ -641,9 +641,10 @@ class NoLeak(unittest.TestCase):
                 calls: list[list[str]] = []
                 real = subprocess.run
 
-                def record(cmd: Any, *a: Any, **k: Any) -> subprocess.CompletedProcess:
-                    calls.append([str(x) for x in cmd])
-                    return real(cmd, *a, **k)
+                def record(cmd: Any, *a: Any, _calls: list[list[str]] = calls, _real: Any = real,
+                           **k: Any) -> subprocess.CompletedProcess:
+                    _calls.append([str(x) for x in cmd])
+                    return _real(cmd, *a, **k)
 
                 with job_output() as job, mock.patch.object(M.subprocess, "run", record):
                     rc, out, err = t.run()
