@@ -6,7 +6,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { after, before, describe, test } from "node:test";
-import { check402, checkPaymentRequired } from "../src/resource.js";
+import { check402, checkPaymentRequired, fetch402, HSTS_WARNING } from "../src/resource.js";
 import { userAgent } from "../src/report.js";
 
 const SRC = fileURLToPath(new URL("../../../src", import.meta.url));
@@ -328,6 +328,52 @@ describe("P1 still fails", () => {
       assert.deepEqual(rep.summary.failed_ids, ["P1"]);
     });
   }
+});
+
+// XC-147: a paid https route off loopback whose 402 has no Strict-Transport-Security gets a warning line in P1's detail.
+// It never changes P1's grade, is not reported for http or loopback URLs, and comes from the answer P1 already has.
+describe("P1 HSTS (XC-147)", () => {
+  const HSTS = { "strict-transport-security": "max-age=31536000; includeSubDomains" };
+  const p1 = (url: string | undefined, headers: Record<string, string>) =>
+    check402({ status: 402, headers: { "payment-required": b64(v2([evm])), ...headers }, body: "", ...(url ? { url } : {}) })[0]!;
+  const others = (url: string | undefined, headers: Record<string, string>) =>
+    check402({ status: 402, headers: { "payment-required": b64(v2([evm])), ...headers }, body: "", ...(url ? { url } : {}) })
+      .slice(1).map((c) => [c.check, c.pass, c.severity, c.detail]);
+  test("P1 HSTS: an https 402 without Strict-Transport-Security gets the warning line and P1 still passes", () => {
+    const r = p1("https://pay.example/paid", {});
+    assert.deepEqual([r.pass, r.status, r.severity], [true, "pass", "error"]);
+    assert.deepEqual(r.detail, { http: 402, hsts: false, warnings: [{ severity: "warning", warning: HSTS_WARNING }] });
+    assert.match(HSTS_WARNING, /Strict-Transport-Security/);
+    assert.equal((p1("https://pay.example/paid", { "strict-transport-security": "  " }).detail as { hsts: boolean }).hsts, false);
+    // the other checks are the same as on the same answer recorded without its URL
+    assert.deepEqual(others("https://pay.example/paid", {}), others(undefined, {}));
+  });
+  test("P1 HSTS: an https 402 with Strict-Transport-Security gets no warning line", () => {
+    const r = p1("HTTPS://pay.example/paid", HSTS);
+    assert.deepEqual([r.pass, r.status, r.severity], [true, "pass", "error"]);
+    assert.deepEqual(r.detail, { http: 402, hsts: true });
+  });
+  test("P1 HSTS: an http or loopback 402 gets neither, with or without the header", () => {
+    for (const url of ["http://pay.example/paid", "https://127.0.0.1:8443/paid", "https://localhost/paid", "https://[::1]/paid", undefined]) {
+      for (const h of [{}, HSTS]) {
+        const r = p1(url, h);
+        assert.deepEqual([r.pass, r.status, r.detail], [true, "pass", { http: 402 }], `${url}`);
+      }
+    }
+  });
+  test("P1 HSTS: fetch402 records the URL and the warning needs no extra request", async () => {
+    const sent: string[] = [];
+    const fake = (async (u: string | URL | Request, init?: RequestInit) => {
+      sent.push(`${init?.method ?? "GET"} ${String(u)}`);
+      return new Response(null, { status: 402, headers: { "payment-required": b64(v2([evm])) } });
+    }) as typeof fetch;
+    const answer = await fetch402("https://pay.example/paid", { fetch: fake });
+    assert.equal(answer.url, "https://pay.example/paid");
+    const results = check402(answer);
+    assert.deepEqual(results.filter((c) => !c.pass).map((c) => c.check), []);
+    assert.deepEqual((results[0]!.detail as { warnings: unknown }).warnings, [{ severity: "warning", warning: HSTS_WARNING }]);
+    assert.deepEqual(sent, ["GET https://pay.example/paid"]);
+  });
 });
 
 describe("P4 keeps amount (XC-149)", () => {
