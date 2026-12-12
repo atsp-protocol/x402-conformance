@@ -6,7 +6,8 @@ one log line per request on stderr. Loopback targets (127.0.0.0/8, ::1, localhos
 spaced, so local servers and CI runs are not slowed down. A request that would go over the cap is not sent:
 RequestBudgetExceeded is raised before anything leaves the machine, and the caller reports the target as skipped.
 No request follows a redirect (XC-142): a 3xx is the answer the check grades, its Location is kept in the pacing entry,
-and nothing is sent to it."""
+and nothing is sent to it. Each entry also records what came back (XC-134): the HTTP status, or the error when there
+was no answer."""
 
 from __future__ import annotations
 
@@ -37,6 +38,14 @@ def urlopen_no_redirect(req: Any, *a: Any, **kw: Any) -> Any:
     """urllib.request.urlopen's signature, never following a redirect (XC-142). Every path of the suite that sends a
     request without an opener of its own uses this one."""
     return _NO_REDIRECT.open(req, *a, **kw)
+
+
+def no_answer(e: BaseException) -> str:
+    """What the pacing record says for a request that got no HTTP answer: the error's type and urllib's reason, cut
+    to 200 characters. It names the failure, never a body."""
+    reason = getattr(e, "reason", None)
+    text = f"{type(e).__name__}: {reason if reason is not None else e}"
+    return text[:200]
 
 
 class RequestBudgetExceeded(RuntimeError):
@@ -102,12 +111,26 @@ class Pacer:
             method = req.get_method() if hasattr(req, "get_method") else "GET"
             self.before(method, url, note)
             entry = self.requests[-1]
+            # XC-134: the record of what was sent also shows what came back: the HTTP status, or the error when there
+            # was no answer
             try:
-                return base(req, *a, **kw)
+                resp = base(req, *a, **kw)
             except urllib.error.HTTPError as e:
+                entry["status"] = e.code
                 if 300 <= e.code < 400:   # XC-142: the 3xx is the answer; where it pointed is kept, nothing is sent there
                     entry["location"] = e.headers.get("Location") if e.headers else None
                 raise
+            except Exception as e:
+                entry["error"] = no_answer(e)
+                raise
+            status = getattr(resp, "status", None)
+            if status is None and hasattr(resp, "getcode"):
+                status = resp.getcode()
+            if isinstance(status, int):
+                entry["status"] = status
+            else:
+                entry["error"] = "the answer carried no HTTP status"
+            return resp
 
         return paced
 

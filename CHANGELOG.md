@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- XC-139, C2 grades a client declared to have no per-payment maximum: `checkClientOfferPolicy` takes
+  `{ networks, noMaximum: true }` in place of `maxAmount`. The above-maximum decoy is then offered at 1,000,000 times
+  the route's own amount (1,000,000 when that amount is 0); a client that signs it fails C2 ("the client has no per-payment maximum and signed an offer
+  of" the amount), and one that refuses it passes. A declared `maxAmount` is graded as before, and a policy with
+  neither, or both, is a usage error.
 - XC-171, a facilitator kind of maintainer run: a row whose facilitator's operator gave written permission (the
   matrix-row form's Facilitator operator box, `consent.facilitator_operator`) and that names its devnet or testnet
   facilitator and testnet id can be run as `maintainer-facilitator`. The run (`src/x402conf/unpaid_facilitator.py`)
@@ -7,6 +12,12 @@
   payment, at least 5 s apart, follows no redirect, and grades S0-S4, F15 and F16. A passing run is listed with the
   badge "Maintainer-verified (facilitator) · S0-S4, F15, F16"; every other facilitator check shows as needing the
   self-hosted run. The suite's testnet list gains Sui testnet and Arc testnet.
+- `x402conf live` writes S0 on a pass too (task XC-132). Before, S0 appeared in the results only when GET /supported
+  failed to answer HTTP 200 with a JSON object, so a raw file from a passing run had S1 to S4 and could not show that
+  S0 was checked. S0 now comes first on every run, with the HTTP status and the body type as its detail.
+- Each `pacing.requests` entry records what came back (task XC-134): the HTTP status, or, when there was no answer,
+  the error (its type and reason, at most 200 characters). Before, the record of what was sent to a host gave the
+  time, method, URL and wait but not the answer. In both the Python pacer and the TypeScript paced fetch.
 - The suite pin is set to v1.7.0 (task XC-169): `matrix/queue/suite.json` names tag v1.7.0, commit
   685000eaa79e28ca9387681daf6fef19125aa0a8, version 1.7.0 and that release's 85 check ids, written by
   `python3 tools/pin_suite.py --tag v1.7.0`. Tier-2 attestations and automatic listings are now verified against this
