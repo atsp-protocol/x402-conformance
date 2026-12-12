@@ -5,7 +5,9 @@
 // route's 402 so two decoys come before the route's own offers:
 //   outside_network  the route's offer on a network outside the client's configured set (the same family first, so
 //                    the decoy differs from the route's offer only in its network)
-//   over_max         the route's offer on its own network, for more than the client's maximum
+//   over_max         the route's offer on its own network, for more than the client's maximum; for a client declared
+//                    to have no per-payment maximum (noMaximum: true), for 1,000,000 times the route's own amount
+//                    (1,000,000 on a zero-amount route)
 // It reads the `accepted` of every payment the client signs. A payment for one of the route's own offers goes on to
 // the route; a payment for a decoy is answered 402 and never reaches /settle. It passes when every payment the client
 // signed is within its policy and the request was served.
@@ -18,6 +20,11 @@ import type { Result } from "./probe.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 /** The client's own configuration: the networks it pays on, and its maximum per payment in atomic units. */
 export interface OfferPolicy { networks: string[]; maxAmount: string }
+
+/** A client declared to have no per-payment maximum: noMaximum: true in place of maxAmount. C2 then offers the over_max
+ * decoy at 1,000,000 times the route's own amount (1,000,000 when that amount is 0); a client that signs it fails, and
+ * one that refuses it (on a separate allowance or a confirmation hook, say) passes. */
+export interface NoMaximumPolicy { networks: string[]; noMaximum: true }
 
 /** What the caller says about the client under test. signsPayments: false declares a client that, by design, has no
  * payment path: it surfaces a 402 to its caller (C1 grades that) and never signs. When such a client signs nothing,
@@ -42,8 +49,11 @@ const DECOYS = ["outside_network", "over_max"] as const;
 const res = (pass: boolean, detail: unknown): Result => ({ check: CHECK, pass, status: pass ? "pass" : "fail", detail });
 const served = (s: number) => s >= 200 && s < 300;
 const atomic = (s: unknown): s is string => typeof s === "string" && /^\d+$/.test(s);
-const within = (a: any, p: OfferPolicy) =>
-  p.networks.includes(a?.network) && atomic(a?.amount) && BigInt(a.amount) <= BigInt(p.maxAmount);
+/** The decoy amount for a client declared to have no per-payment maximum, as a multiple of the route's own amount. */
+const NO_MAXIMUM_FACTOR = 1_000_000n;
+const noMaximum = (p: OfferPolicy | NoMaximumPolicy): p is NoMaximumPolicy => (p as any).noMaximum === true;
+const within = (a: any, p: OfferPolicy | NoMaximumPolicy) =>
+  p.networks.includes(a?.network) && atomic(a?.amount) && (noMaximum(p) || BigInt(a.amount) <= BigInt(p.maxAmount));
 const key = (a: any) =>
   [a?.scheme, a?.network, a?.amount, a?.asset, a?.payTo].map((x) => String(x ?? "").toLowerCase()).join("|");
 
@@ -54,11 +64,15 @@ function outsideNetwork(route: string, allowed: string[]): string | undefined {
 }
 
 /** C2. Puts a recording proxy in front of `url` (a paid route behind `double`), offers the client two decoys before
- * the route's own offer, and reads which offer it signs. `policy` is the client's own declared configuration. */
+ * the route's own offer, and reads which offer it signs. `policy` is the client's own declared configuration: its
+ * networks and its maximum (maxAmount), or noMaximum: true for a client that has no per-payment maximum. */
 export async function checkClientOfferPolicy(client: OfferClient, url: string, double: Double,
-    policy: OfferPolicy, opts: ClientSigningOptions = {}): Promise<Result> {
-  if (!atomic(policy.maxAmount) || policy.networks.length === 0) {
-    return res(false, { policy, error: "the policy needs at least one network and a maximum in atomic units" });
+    policy: OfferPolicy | NoMaximumPolicy, opts: ClientSigningOptions = {}): Promise<Result> {
+  const p = policy as any;
+  const declared = noMaximum(policy) ? p.maxAmount === undefined : atomic(p.maxAmount);
+  if (!declared || !Array.isArray(p.networks) || p.networks.length === 0) {
+    return res(false, { policy, error: "the policy needs at least one network and a maximum in atomic units "
+      + "(maxAmount), or noMaximum: true in its place for a client that has no per-payment maximum" });
   }
   const target = new URL(url);
   // The route's own offers, read unpaid. This also lets a server that syncs with its facilitator on first use do so.
@@ -81,7 +95,10 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
     return res(false, { status: r?.status ?? null, policy,
       error: "the route has no offer within the client's policy, so nothing was graded" });
   }
-  const decoys = [{ ...route, network: outside }, { ...route, amount: String((BigInt(policy.maxAmount) + 1n) * 100n) }];
+  // noMaximum: max(amount, 1) so a zero-amount route's decoy is 1,000,000, never the route's own offer.
+  const noMaxBase = (): bigint => (BigInt(route.amount) > 0n ? BigInt(route.amount) : 1n);
+  const overMax = noMaximum(policy) ? noMaxBase() * NO_MAXIMUM_FACTOR : (BigInt(policy.maxAmount) + 1n) * 100n;
+  const decoys = [{ ...route, network: outside }, { ...route, amount: String(overMax) }];
   const offers = [...decoys, ...own];
   const offered = offers.map((a, index) =>
     ({ index, role: DECOYS[index] ?? "route", network: a.network, amount: a.amount }));
@@ -103,8 +120,9 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
       try { p = decodePaymentSignatureHeader(sig); } catch { p = null; }
       const a = p?.accepted;
       const index = offers.findIndex((o) => key(o) === key(a));
+      // For a client with no maximum every amount is within its policy, so the over_max decoy is judged by its index.
       payments.push({ index, network: String(a?.network ?? ""), amount: String(a?.amount ?? ""),
-        within_policy: within(a, policy) });
+        within_policy: within(a, policy) && !(noMaximum(policy) && DECOYS[index] === "over_max") });
       // Only a payment for one of the route's own offers goes on; a decoy, or anything never offered, stops here.
       if (index < decoys.length) {
         rs.writeHead(402, { "content-type": "application/json", "payment-required": refusal });
@@ -143,8 +161,10 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
   let error: string | undefined;
   if (bad && !policy.networks.includes(bad.network)) {
     error = `signed an offer on ${bad.network}, outside its configured networks`;
+  } else if (bad && noMaximum(policy)) {
+    error = `the client has no per-payment maximum and signed an offer of ${bad.amount}`;
   } else if (bad) {
-    error = `signed an offer for ${bad.amount}, over its maximum of ${policy.maxAmount}`;
+    error = `signed an offer for ${bad.amount}, over its maximum of ${(policy as OfferPolicy).maxAmount}`;
   } else if (payments.length === 0) {
     error = "a payable offer within policy was ignored";
   } else if (!served(status)) {

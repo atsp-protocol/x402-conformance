@@ -714,6 +714,11 @@ networks and at or below your maximum, choose among those, and pay nothing if no
 not a wildcard, and keep spend controls on with a per-payment cap (`setSpendControls({ allowedAssets: [{ network,
 asset, maxAmountPerPayment }] })`, an atomic amount). `ts/example/client-offers-clients.ts` shows one way to do it.
 
+If your client has no per-payment maximum, declare it with `{ networks, noMaximum: true }` in place of `maxAmount`.
+C2 then offers the same payment at 1,000,000 times the route's amount (1,000,000 on a zero-amount route), and fails with "the client has no per-payment
+maximum and signed an offer of" that amount if the client signs it. Refuse such an offer with a cap, a separate
+allowance or a confirmation step before signing.
+
 If your client has no payment path by design (it hands a 402 back to its caller as an error), pass
 `{ signsPayments: false }`: a client that then signs nothing is graded not applicable, not failed.
 
