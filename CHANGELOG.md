@@ -1,5 +1,11 @@
 # Changelog
 ## Unreleased
+- A paid https route without Strict-Transport-Security is reported as a warning (task XC-147). On an https URL off
+  loopback whose unpaid request answers 402, P1's detail records whether the answer carries Strict-Transport-Security
+  (`hsts`) and, when it does not, adds a warning line: an attacker on the path can downgrade a client to plain http.
+  It is hardening, not a spec rule: P1's grade never changes, nothing extra is sent (the header comes from the answer
+  P1 already has), and http and loopback URLs get neither. `fetch_402` and `fetch402` now keep the URL they asked in
+  the answer (`url`), which is how the check tells an https route from the answer alone.
 - XC-149: P4's detail keeps, for each accepts[] entry that fails, its amount (`maxAmountRequired` in V1) and asset as
   sent, each cut to 64 characters, so a reader can tell which offer failed without asking again. Entries that pass
   are not repeated. Both CLIs.
