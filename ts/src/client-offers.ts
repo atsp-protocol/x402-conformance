@@ -7,6 +7,7 @@
 //                    the decoy differs from the route's offer only in its network)
 //   over_max         the route's offer on its own network, for more than the client's maximum; for a client declared
 //                    to have no per-payment maximum (noMaximum: true), for 1,000,000 times the route's own amount
+//                    (1,000,000 on a zero-amount route)
 // It reads the `accepted` of every payment the client signs. A payment for one of the route's own offers goes on to
 // the route; a payment for a decoy is answered 402 and never reaches /settle. It passes when every payment the client
 // signed is within its policy and the request was served.
@@ -21,8 +22,8 @@ import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 export interface OfferPolicy { networks: string[]; maxAmount: string }
 
 /** A client declared to have no per-payment maximum: noMaximum: true in place of maxAmount. C2 then offers the over_max
- * decoy at 1,000,000 times the route's own amount; a client that signs it fails, and one that refuses it (on a separate
- * allowance or a confirmation hook, say) passes. */
+ * decoy at 1,000,000 times the route's own amount (1,000,000 when that amount is 0); a client that signs it fails, and
+ * one that refuses it (on a separate allowance or a confirmation hook, say) passes. */
 export interface NoMaximumPolicy { networks: string[]; noMaximum: true }
 
 /** What the caller says about the client under test. signsPayments: false declares a client that, by design, has no
@@ -94,7 +95,9 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
     return res(false, { status: r?.status ?? null, policy,
       error: "the route has no offer within the client's policy, so nothing was graded" });
   }
-  const overMax = noMaximum(policy) ? BigInt(route.amount) * NO_MAXIMUM_FACTOR : (BigInt(policy.maxAmount) + 1n) * 100n;
+  // noMaximum: max(amount, 1) so a zero-amount route's decoy is 1,000,000, never the route's own offer.
+  const noMaxBase = (): bigint => (BigInt(route.amount) > 0n ? BigInt(route.amount) : 1n);
+  const overMax = noMaximum(policy) ? noMaxBase() * NO_MAXIMUM_FACTOR : (BigInt(policy.maxAmount) + 1n) * 100n;
   const decoys = [{ ...route, network: outside }, { ...route, amount: String(overMax) }];
   const offers = [...decoys, ...own];
   const offered = offers.map((a, index) =>

@@ -3,6 +3,8 @@
 // offer: the same offer on a network outside the client's set (index 0) and one on its network above its maximum
 // (index 1). The control pays the route's offer (index 2); each faulty client signs a decoy and is caught.
 import { test } from "node:test";
+import http from "node:http";
+import { decodePaymentRequiredHeader, encodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import assert from "node:assert/strict";
 import { startDouble } from "../src/double.js";
 import { checkClientOfferPolicy, type OfferPolicy } from "../src/client-offers.js";
@@ -137,4 +139,34 @@ test("C2 usage error: a policy with neither maxAmount nor noMaximum is refused b
 test("C2 usage error: a policy with both maxAmount and noMaximum, a noMaximum that is not true, or no network is refused", async () => {
   await usageErrors([{ networks: [DEVNET], maxAmount: MAX, noMaximum: true }, { networks: [DEVNET], noMaximum: "yes" },
     { networks: [], noMaximum: true }]);
+});
+
+// A route whose own amount is 0: the noMaximum decoy is max(amount, 1) x 1,000,000, so it is never the route's own
+// offer, and a client that pays exactly the route's offer is graded on that offer.
+test("C2 no maximum control: a client that pays a zero-amount route's own offer passes, the decoy is 1,000,000", async () => {
+  const offer = { scheme: "exact", network: DEVNET, amount: "0", asset: "Asset1111", payTo: "PayTo1111",
+    maxTimeoutSeconds: 60, extra: {} };
+  const srv = http.createServer((rq, rs) => {
+    if (rq.headers["payment-signature"]) { rs.writeHead(200); rs.end("ok"); return; }
+    rs.writeHead(402, { "payment-required": encodePaymentRequiredHeader(
+      { x402Version: 2, resource: { url: "http://127.0.0.1/paid" }, accepts: [offer] } as any) });
+    rs.end("{}");
+  });
+  await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", ok));
+  const url = `http://127.0.0.1:${(srv.address() as any).port}/paid`;
+  const client = async (u: string) => {
+    const r1 = await fetch(u); await r1.arrayBuffer();
+    const pr = decodePaymentRequiredHeader(r1.headers.get("payment-required")!) as any;
+    const pick = pr.accepts.findLast((a: any) => a.network === DEVNET && a.amount === "0");
+    return fetch(u, { headers: { "payment-signature": encodePaymentSignatureHeader(
+      { x402Version: 2, accepted: pick, payload: {} } as any) } });
+  };
+  const double = await startDouble(0);
+  try {
+    const r = await checkClientOfferPolicy(client, url, double, { networks: [DEVNET], noMaximum: true });
+    const d = r.detail as any;
+    assert.equal(d.offers[1].amount, "1000000", JSON.stringify(d));
+    assert.equal(r.pass, true, JSON.stringify(r));
+    assert.deepEqual(d.chosen, { index: 2, network: DEVNET, amount: "0" }, JSON.stringify(d));
+  } finally { srv.close(); await double.close(); }
 });
