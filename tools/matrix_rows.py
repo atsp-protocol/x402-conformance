@@ -69,6 +69,10 @@ CONSENTS = {"listing": "list this project", "data_license": "CC BY 4.0", "testne
             "badge": "Display the badge in our README with attribution to Optitransfer/x402-conformance"}
 HOOK = ("Free run program", "Install the notify hook")
 MAINTAINER = ("Maintainer run", "Optitransfer may run the suite against the endpoint or package named here, by arrangement")
+# The facilitator kind's written permission (XC-171), from the facilitator's operator. Written to the row only when
+# ticked, so a row without it reads as before.
+FACILITATOR_OPERATOR = ("Facilitator operator",
+                        "I operate this facilitator and give Optitransfer written permission for the unpaid facilitator run")
 UNPAID_HEAD = "also allow one unpaid HEAD request per tier-1 run"  # R16a off loopback needs the operator's permission
 WORDING = re.compile(r"(?i)\bcertified\b|\boverall score\b|\brank(ed|ing)?\b|\b[0-9]{1,3}\s*/\s*100\b|\bscore\s*:")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -137,6 +141,8 @@ def from_issue(body: str, issue_url: str, today: str = "") -> tuple[dict[str, ob
     ticked["unpaid_head"] = bool(re.search(r"^- \[[xX]\] .*" + re.escape(UNPAID_HEAD), s.get(HOOK[0], ""), re.M | re.I))
     ticked["maintainer_run"] = bool(re.search(r"^- \[[xX]\] .*" + re.escape(MAINTAINER[1]), s.get(MAINTAINER[0], ""),
                                               re.M | re.I))
+    if re.search(r"^- \[[xX]\] .*" + re.escape(FACILITATOR_OPERATOR[1]), s.get(FACILITATOR_OPERATOR[0], ""), re.M | re.I):
+        ticked["facilitator_operator"] = True
     endpoint = s.get(LABELS["testnet_endpoint"], "").strip()
     envs = items(s.get(LABELS["environments"], ""))
     if ticked["hook"] and not (endpoint and "testnet" in envs):
@@ -275,7 +281,8 @@ def badge_text(tier: str, suite_tag: str, passed: object, applicable: object, da
                stale: bool, rerun: bool) -> tuple[str, str]:
     """The two halves of a row's badge. Left: the tier, the suite tag and Optitransfer. Right: checks passed out of
     applicable checks and the date, or grey 'stale' / 'rerun on current suite'."""
-    left = f"{T.TIER_LABEL[tier]} \u00b7 x402-conformance {suite_tag} \u00b7 Optitransfer"
+    covers = f" \u00b7 {T.FACILITATOR_COVERS}" if tier == T.TIER_MFACILITATOR else ""  # what the kind graded (XC-171)
+    left = f"{T.TIER_LABEL[tier]}{covers} \u00b7 x402-conformance {suite_tag} \u00b7 Optitransfer"
     right = ("rerun on current suite" if rerun else "stale" if stale else f"{passed}/{applicable} checks \u00b7 {day}")
     return left, right
 
@@ -353,12 +360,18 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
     if run:
         tier = str(r.get("tier")) if r.get("tier") in T.MAINTAINER_TIERS else T.TIER1
         p = os.path.join(root, str(run["run"]))
-        res = T.tier1_results(T.results_from_run(p)) if os.path.isfile(p) else {}
         doc = json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else {}
+        if tier == T.TIER_MFACILITATOR:  # S0-S4, F15, F16 graded; the rest needs the self-hosted run (XC-171)
+            nr = doc.get("not_run") if isinstance(doc, dict) else None
+            res = T.facilitator_results(T.results_from_run(p), nr if isinstance(nr, dict) else {}) \
+                if os.path.isfile(p) else {}
+        else:
+            res = T.tier1_results(T.results_from_run(p)) if os.path.isfile(p) else {}
         version = ((doc.get("versions") or {}).get("x402-conformance") if isinstance(doc, dict) else None)
         st = "current" if pin(root).get("version") and norm(version) == norm(pin(root).get("version")) \
             else "rerun on current suite"
-        return tier, {"counts": T.denominator(res, T.TIER1), "last_run": str(run.get("run_at") or "")[:10],
+        counts = T.denominator(res, T.TIER_MFACILITATOR if tier == T.TIER_MFACILITATOR else T.TIER1)
+        return tier, {"counts": counts, "last_run": str(run.get("run_at") or "")[:10],
                          "suite_tag": tag_of(version), "suite_status": st,
                          "na": {k: v.get("reason") for k, v in res.items() if v.get("status") == "not_applicable"},
                          "evidence": f"{REPO}/blob/main/{run['run']}"}

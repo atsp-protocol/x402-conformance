@@ -1,5 +1,12 @@
 # Changelog
 ## Unreleased
+- XC-171, a facilitator kind of maintainer run: a row whose facilitator's operator gave written permission (the
+  matrix-row form's Facilitator operator box, `consent.facilitator_operator`) and that names its devnet or testnet
+  facilitator and testnet id can be run as `maintainer-facilitator`. The run (`src/x402conf/unpaid_facilitator.py`)
+  sends one GET /supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no
+  payment, at least 5 s apart, follows no redirect, and grades S0-S4, F15 and F16. A passing run is listed with the
+  badge "Maintainer-verified (facilitator) · S0-S4, F15, F16"; every other facilitator check shows as needing the
+  self-hosted run. The suite's testnet list gains Sui testnet and Arc testnet.
 
 ## 1.7.0 (2026-12-12)
 - The contract: XC-164, Release 1.7.0, carries every task merged since 1.6.0. It adds twenty-two checks: P9 and P10
