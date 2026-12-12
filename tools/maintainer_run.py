@@ -611,7 +611,8 @@ def run_client(plan: dict[str, Any], version: str, private: Path) -> dict[str, A
     if results is None:
         return None
     return {"tier": TIER_PACKAGE, "kind": "client", "results": results, "network": plan["network"],
-            "suite_version": suite_version(),
+            "suite_version": suite_version(), "versions": {"x402-conformance": suite_version()},
+            "run_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "package": {"registry": plan["registry"], "name": plan["name"], "version": version}}
 
 

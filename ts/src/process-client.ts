@@ -13,10 +13,13 @@
 // surfaces an error to its caller. The rejection's message never quotes the command's output.
 //
 // The guard: writeGuards puts a node preload and a python sitecustomize in a directory, and guardEnv points the
-// command at them (NODE_OPTIONS --require and PYTHONPATH). In every node or python process the command starts, they
+// command at them (NODE_OPTIONS --require and PYTHONPATH). In the node and python processes that load them, they
 // refuse any connection or name lookup that is not loopback before a socket is opened, and record it as one JSON line
 // in the file named by X402_GUARD_LOG. The client run grades a check fail (reason off_loopback) when its log grew.
-// The container the client runs in has no network at all; the guard is the second wall and the record of the attempt.
+// Not every process loads them: python run with -I, -S or -E, a child started with an environment that drops
+// NODE_OPTIONS or PYTHONPATH, and any program that is neither node nor python. So an empty log does not prove that
+// nothing tried. The wall relied on is the container the client runs in, which has no network at all; the guard is
+// a second wall and the record of the attempts it sees.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
