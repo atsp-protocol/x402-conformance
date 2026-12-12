@@ -1462,6 +1462,73 @@ class LoopbackTable(unittest.TestCase):
                 self.assertEqual({c["ts"], c["py_pacing"], c["py_cli"]}, {c["ts"]}, c["url"])
 
 
+# a valid EVM exact entry, so every P check but P1's hardening line is quiet
+_HSTS_EVM = {**_entry("eip155:84532", "0x036CbD53842c5426634e7929541eC2318f3dCF7e", "1000"),
+             "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "extra": {"name": "USDC", "version": "2"}}
+
+
+def _p1_of_402(url: str | None, headers: dict) -> dict:
+    """P1's result for a valid V2 402 answer recorded with these headers (a PAYMENT-REQUIRED header is added) and URL."""
+    import base64
+    pr = {"x402Version": 2, "resource": {"url": "https://pay.example/paid"},
+          "accepts": [_HSTS_EVM]}
+    resp = {"status": 402, "headers": {"payment-required": base64.b64encode(json.dumps(pr).encode()).decode(), **headers},
+            "body": b""}
+    if url is not None:
+        resp["url"] = url
+    return [c for c in H.check_402(resp) if c["check"].startswith("P1 ")][0]
+
+
+class HstsWarning(unittest.TestCase):
+    """XC-147-AC01: a recorded https 402 answer without Strict-Transport-Security gets the warning line in P1's detail;
+    one with it does not; an http answer gets neither. P1 passes in every case, and nothing extra is sent."""
+
+    HSTS = {"strict-transport-security": "max-age=31536000; includeSubDomains"}
+
+    def test_https_without_hsts_gets_the_warning_line_and_p1_still_passes(self):
+        p1 = _p1_of_402("https://pay.example/paid", {})
+        self.assertEqual((p1["pass"], p1["severity"]), (True, "error"))
+        self.assertIs(p1["detail"]["hsts"], False)
+        self.assertEqual(p1["detail"]["warnings"], [{"severity": "warning", "warning": H.HSTS_WARNING}])
+        self.assertIn("Strict-Transport-Security", H.HSTS_WARNING)
+        # a header present but blank is not HSTS
+        self.assertIn("warnings", _p1_of_402("https://pay.example/paid", {"strict-transport-security": "  "})["detail"])
+
+    def test_https_with_hsts_gets_no_warning_line(self):
+        p1 = _p1_of_402("HTTPS://pay.example/paid", self.HSTS)
+        self.assertEqual(p1["pass"], True)
+        self.assertEqual(p1["detail"], {"http": 402, "hsts": True})
+
+    def test_http_and_loopback_get_neither(self):
+        for url in ("http://pay.example/paid", "https://127.0.0.1:8443/paid", "https://localhost/paid",
+                    "https://[::1]/paid", None):
+            for headers in ({}, self.HSTS):
+                with self.subTest(url=url, headers=headers):
+                    p1 = _p1_of_402(url, headers)
+                    self.assertEqual((p1["pass"], p1["detail"]), (True, {"http": 402}))
+
+    def test_fetch_402_records_the_url_and_the_warning_needs_no_extra_request(self):
+        # The real path: fetch_402 keeps the URL it asked, check_402 reads the header from that one answer.
+        import base64
+        import email.message
+        import urllib.error
+        sent = []
+        pr = {"x402Version": 2, "resource": {"url": "https://pay.example/paid"},
+              "accepts": [_HSTS_EVM]}
+
+        def fake(req, *a, **kw):
+            sent.append((req.get_method(), req.full_url))
+            hdrs = email.message.Message()
+            hdrs["Payment-Required"] = base64.b64encode(json.dumps(pr).encode()).decode()
+            raise urllib.error.HTTPError(req.full_url, 402, "Payment Required", hdrs, io.BytesIO(b""))
+        answer = H.fetch_402("https://pay.example/paid", opener=fake)
+        self.assertEqual(answer["url"], "https://pay.example/paid")
+        checks = H.check_402(answer)
+        self.assertEqual(fails(checks), set())
+        self.assertEqual(checks[0]["detail"]["warnings"][0]["warning"], H.HSTS_WARNING)
+        self.assertEqual(sent, [("GET", "https://pay.example/paid")])
+
+
 _KEEP_ASSET = "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
 _KEEP_EVM = {"scheme": "exact", "network": "eip155:84532", "asset": _KEEP_ASSET,
              "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "amount": "1000", "maxTimeoutSeconds": 60,
