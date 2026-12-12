@@ -1,0 +1,147 @@
+{
+ "about": "Release-blocking text sweep for 1.7.0, owner request 12 Dec 2026",
+ "schema": "proofline-addendum",
+ "status": "merged into proofline.json (signed)",
+ "proposed_by": "mgillr",
+ "target": "atsp-protocol/x402-conformance proofline.json",
+ "applies_after": "XC-164 merged (#172), before the v1.7.0 tag",
+ "not_contract_tasks": {},
+ "tasks": [
+  {
+   "id": "XC-173",
+   "title": "Every shipped text names the 1.7.0 checks: no stale check range in the Action, the CLI help, the npm READMEs, the MCP tool text or the site",
+   "phase": "integrate",
+   "owner": "mgillr",
+   "team": "engineering",
+   "agent": "code agent",
+   "depends_on": [
+    "XC-164"
+   ],
+   "requirements": [
+    "R-ADOPT"
+   ],
+   "deadline": {
+    "from": "signed into proofline.json",
+    "days": 1
+   },
+   "lease": {
+    "hours": 12,
+    "heartbeat_hours": 2,
+    "on_lapse": [
+     "retry by the same agent",
+     "reassign to the next free agent",
+     "raise to the owner"
+    ]
+   },
+   "description": "1.7.0 adds P9, P10, F14a, F15, F16, R20c, C4, C5 and more, but text that ships with the release still names older ranges: action.yml and the x402conf help say the offline self-test is F1-F12 and S5, the MCP explain tool says F1-F11, and the project site says F1-F14 and its check table lacks P9, P10, F14a, F15, F16, R20c, C4 and C5. This task brings every shipped text in line with the code's catalogue (src/x402conf/spec.py CATALOG, ts/src/catalog.ts), judged per mode against the ids each mode actually runs. Text that records history (docs/VV.md, docs/proposals/, past CHANGELOG and RELEASES entries, 'since 1.x' notes) is left as it is. Generated files are regenerated from their source, never edited by hand. Text only: no check, verifier, grading or tier changes. F16 runs in no CLI mode today (it is unit-tested only); adding it to a mode is code and is not this task.",
+   "scope": {
+    "allow": [
+     ".github/ISSUE_TEMPLATE/bug.yml",
+     "action.yml",
+     "src/x402conf/cli.py",
+     "src/x402conf/harness.py",
+     "ts/mcp/src/tools.ts",
+     "ts/README.md",
+     "ts/mcp/README.md",
+     "README.md",
+     "docs/**",
+     "tools/interdeps.py",
+     "tests/**",
+     "ts/test/**",
+     "ts/mcp/test/**"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-173-AC01",
+     "mandatory": true,
+     "statement": "No shipped text writes an F range ending at F11, F12, F13, F14 or F16 (written 'F1-' or 'F1 to ' before that end id): no mode runs F16 (it is unit-tested only), so the offline set is written F1-F15, F14a and S5",
+     "verifier": {
+      "type": "command",
+      "cmd": "! grep -n -E 'F1-F1(1|2|3|4|6)([^0-9a-z]|$)|F1 to F1(1|2|3|4|6)([^0-9a-z]|$)' .github/ISSUE_TEMPLATE/bug.yml action.yml src/x402conf/cli.py src/x402conf/harness.py ts/mcp/src/tools.ts ts/README.md ts/mcp/README.md README.md docs/site/index.html docs/USING.md docs/ARCHITECTURE.md docs/RUN-IT-YOURSELF.md tools/interdeps.py",
+      "expect_exit": 0,
+      "timeout_s": 60
+     }
+    },
+    {
+     "id": "XC-173-AC02",
+     "mandatory": true,
+     "statement": "The project site names every check added since 1.6.0 (the list XC-164-AC09 holds the README to)",
+     "verifier": {
+      "type": "command",
+      "cmd": "python3 -c \"import re,sys;t=open('docs/site/index.html').read();m=[c for c in 'P9 P10 F14a F15 F16 W1 W2 W3 D1 G1 R20c R21 C4 C5 U1 U2 U3 B1 B2 B3 X1 X2'.split() if not re.search('(?<![A-Za-z0-9])'+c+'(?![0-9a-z])',t)];print(m);sys.exit(1 if m else 0)\"",
+      "expect_exit": 0,
+      "timeout_s": 60
+     }
+    },
+    {
+     "id": "XC-173-AC03",
+     "mandatory": true,
+     "statement": "The MCP explain tool's description names no check range (it can explain every catalogue id)",
+     "verifier": {
+      "type": "command",
+      "cmd": "python3 -c \"import re,sys;t=open('ts/mcp/src/tools.ts').read();d=t.split('export const explainTool',1)[1].split('input:',1)[0];m=re.findall(r'[A-Z]{1,2}[0-9]+[a-z]?(?:-| to )[A-Z]{0,2}[0-9]+',d);print(m);sys.exit(1 if m else 0)\"",
+      "expect_exit": 0,
+      "timeout_s": 60
+     }
+    },
+    {
+     "id": "XC-173-AC04",
+     "mandatory": true,
+     "statement": "The interdependency map, the docs-aligned blocks and the drift check are all current",
+     "verifier": {
+      "type": "command",
+      "cmd": "python3 tools/interdeps.py --check && python3 tools/interdeps.py --docs && python3 tools/interdeps.py --drift",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-173-AC05",
+     "mandatory": true,
+     "statement": "The CLI help still parses and the offline self-test still passes",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m x402conf --help >/dev/null && PYTHONPATH=src python3 -m x402conf offline --help >/dev/null && PYTHONPATH=src python3 -m x402conf offline",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-173-AC07",
+     "mandatory": true,
+     "statement": "interdeps --docs takes the offline range from the checks the offline run actually runs, not from the catalogue, and scans the shipped texts too (action.yml, src/x402conf/cli.py, src/x402conf/harness.py, ts/mcp/src/tools.ts, docs/site/index.html, .github/ISSUE_TEMPLATE/bug.yml): a planted stale range in each of them is refused, and the real tree passes",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m pytest -q tests/test_interdeps_shipped_ranges.py",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-173-AC08",
+     "mandatory": true,
+     "statement": "The bug template's check-id field names no check range",
+     "verifier": {
+      "type": "command",
+      "cmd": "python3 -c \"import re,sys;t=open('.github/ISSUE_TEMPLATE/bug.yml').read();m=re.findall(r'[A-Z]{1,2}[0-9]+[a-z]?(?:-| to )[A-Z]{0,2}[0-9]+',t);print(m);sys.exit(1 if m else 0)\"",
+      "expect_exit": 0,
+      "timeout_s": 60
+     }
+    },
+    {
+     "id": "XC-173-AC06",
+     "mandatory": true,
+     "statement": "Only files in the task's scope change",
+     "verifier": {
+      "type": "scope"
+     }
+    }
+   ],
+   "stop_rules": [
+    "Any change to a check's logic, grading, tier or badge text: stop, it belongs in its own task",
+    "A history record (docs/VV.md, docs/proposals/, past CHANGELOG or RELEASES entries) would change: stop"
+   ]
+  }
+ ]
+}
