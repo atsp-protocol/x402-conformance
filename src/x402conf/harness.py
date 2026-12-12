@@ -174,8 +174,11 @@ def run_live(base: str, *, timeout: float = 10, opener: Opener | None = None,
     if r["status"] != 200 or not isinstance(r["json"], dict):
         return {"target": base, "mode": "live-GET-only", "http": r["status"], "ms": r["ms"], "raw": r["raw"],
                 "checks": [result(S0, False, {"http": r["status"], "body_type": type(r["json"]).__name__})]}
+    # S0 is written on a pass too (XC-132), so the raw results show that it was checked and what it saw.
+    s0 = result(S0, True, {"http": r["status"], "body_type": type(r["json"]).__name__})
     return {"target": base, "mode": "live-GET-only", "http": r["status"], "ms": r["ms"],
-            "checks": check_supported(r["json"]), "kinds_total": len(r["json"].get("kinds") or []), "raw": r["raw"]}
+            "checks": [s0, *check_supported(r["json"])], "kinds_total": len(r["json"].get("kinds") or []),
+            "raw": r["raw"]}
 
 
 # ---------------- resource servers, GET by default: the 402 answer ----------------

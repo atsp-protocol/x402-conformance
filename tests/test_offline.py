@@ -935,6 +935,43 @@ class P1Evidence(unittest.TestCase):
 P1_NA_BODY = json.dumps({"error": "this route does not charge at this time"})
 
 
+class S0OnPass(unittest.TestCase):
+    """XC-132-AC01. x402conf live against a loopback /supported that answers 200 with a JSON object writes S0, pass
+    true, with the status and the body type, in the results it prints (not only on a failure)."""
+
+    def test_s0_written_on_a_pass(self):
+        import http.server
+        import threading
+        body = json.dumps({"kinds": [{"x402Version": 2, "scheme": "exact", "network": "eip155:84532"}],
+                           "extensions": [], "signers": {}}).encode()
+
+        class Supported(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                self.send_response(200 if self.path == "/supported" else 404)
+                self.send_header("content-type", "application/json")
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Supported)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            rc = cli.main(["live", base])
+        self.assertEqual(rc, 0)
+        checks = json.loads(out.getvalue())["results"][0]["checks"]
+        s0 = [c for c in checks if c["check"].split()[0] == "S0"]
+        self.assertEqual(len(s0), 1, [c["check"] for c in checks])
+        self.assertIs(s0[0]["pass"], True)
+        self.assertEqual(s0[0]["detail"], {"http": 200, "body_type": "dict"})
+        self.assertEqual(checks[0]["check"], H.S0, "S0 comes first, before S1-S4")
+
 def _p1_routes(test):
     import base64
     import http.server
