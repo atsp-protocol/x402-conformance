@@ -3,6 +3,7 @@
 
     python3 tools/maintainer_run.py live    --slug S --version V --out DIR [--root R]
     python3 tools/maintainer_run.py package --slug S --version V --out DIR [--path project/DIR] [--root R]
+    python3 tools/maintainer_run.py facilitator --slug S --version V --out DIR [--root R]
 
 Only the owner's account starts one (GITHUB_ACTOR and GITHUB_TRIGGERING_ACTOR must both be mgillr), only from
 .github/workflows/maintainer-run.yml, and only for a row in matrix/rows/<slug>.json whose consent.maintainer_run is
@@ -17,6 +18,12 @@ package directory under project/ (CI fixtures), is installed into a container im
 docker run --rm --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp -p 127.0.0.1:P:P IMAGE CMD.
 The suite runs outside the container against http://127.0.0.1:P, so the package's install and start scripts cannot
 reach the suite's install or the evidence directory.
+
+facilitator (XC-171): the row's own devnet or testnet facilitator (row.maintainer.facilitator, a plain https URL), only
+when the row also carries consent.facilitator_operator (the facilitator's operator gave written permission) and a
+testnet id from TESTNETS (row.maintainer.testnet_id). One GET /supported and at most seven unpaid /verify and /settle
+fault bodies (F15, F16), at least 5 s apart, with no signature and no payment (src/x402conf/unpaid_facilitator.py). A
+row of this kind is run as this kind whichever kind the dispatch names; --path is refused.
 
     python3 tools/maintainer_run.py package --row SLUG --base project --path DIR --type server|facilitator
                                             --runtime python|node --start CMD --port P [--route /PATH] --out DIR
@@ -65,6 +72,9 @@ OWNER = "mgillr"
 FINISHED = "maintainer run finished"
 TIER_LIVE = "maintainer-live"
 TIER_PACKAGE = "maintainer-package"
+TIER_FACILITATOR = "maintainer-facilitator"
+LABEL = {TIER_LIVE: "Maintainer-verified (live)", TIER_PACKAGE: "Maintainer-verified (package)",
+         TIER_FACILITATOR: "Maintainer-verified (facilitator)"}
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 VERSION = re.compile(r"^v?[0-9]+(\.[0-9]+){0,3}([-+][0-9A-Za-z.-]{1,40})?$")
 SEGMENT = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -87,6 +97,8 @@ TESTNETS = frozenset({
     "eip155:59141",  # Linea Sepolia
     "eip155:300",  # zkSync Sepolia
     "eip155:97",  # BNB Smart Chain testnet
+    "sui:testnet",  # Sui testnet, https://github.com/ChainAgnostic/namespaces/blob/main/sui/caip2.md
+    "eip155:5042002",  # Arc testnet, https://docs.arc.io/arc/references/connect-to-arc
 })
 NOT_TESTNET = "the row names a network that is not a listed testnet (a mainnet id, or one this suite does not know)"
 # A dispatch never says what to run: these inputs are refused outright.
@@ -262,6 +274,57 @@ def wait_port(port: int, seconds: float) -> bool:
     return False
 
 
+def facilitator_target(row: dict[str, Any]) -> tuple[str, str]:
+    """The facilitator kind's target and testnet id, both from the row only."""
+    if (row.get("consent") or {}).get("facilitator_operator") is not True:
+        raise Refused("the row has no consent.facilitator_operator: the facilitator's operator has not given written "
+                      "permission")
+    m = maintainer(row, "facilitator")
+    url = str(m.get("facilitator") or "")
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or parts.query \
+            or parts.fragment or re.search(r"[\s\\]", url):
+        raise Refused("the row's facilitator is not a plain https URL")
+    tid = str(m.get("testnet_id") or "")
+    if not tid:
+        raise Refused("the row names no testnet id for its facilitator")
+    if tid not in TESTNETS:
+        raise Refused(NOT_TESTNET)
+    return url, tid
+
+
+def run_facilitator(target: str, tid: str, private: Path, transport: Callable[..., Any] | None,
+                    clock: Callable[[], float] | None, sleep: Callable[[float], None] | None) -> dict[str, Any]:
+    """The facilitator kind's run, in this process. Its full document (answers included) goes only to a private file."""
+    src = str(ROOT / "src")
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    from x402conf import __version__
+    from x402conf import unpaid_facilitator as U
+
+    kw: dict[str, Any] = {k: v for k, v in (("transport", transport), ("clock", clock), ("sleep", sleep)) if v}
+    doc = U.run(target, tid, TESTNETS, **kw)
+    doc.update({"tier": TIER_FACILITATOR, "tool": f"x402-conformance {__version__}",
+                "versions": {"x402-conformance": __version__},
+                "run_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+    (private / "facilitator.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return doc
+
+
+def facilitator_passed(doc: dict[str, Any]) -> bool:
+    """Passing only, and narrower than all_passed: S0-S4 and F15 passed, F16 passed or was not run for one of the two
+    reasons the suite accepts, and nothing else was left out."""
+    from row_from_evidence import facilitator_not_run_ok
+
+    if not all_passed(doc) or not facilitator_not_run_ok(doc):  # all_passed puts this folder on sys.path
+        return False
+    nr = doc.get("not_run") or {}
+    ids = {str(c.get("check", "")).split(" ")[0] for r in doc.get("results") or [] if isinstance(r, dict)
+           for c in r.get("checks") or [] if isinstance(c, dict)}
+    need = {"S0", "S1", "S2", "S3", "S4", "F15"} | ({"F16"} if "F16" not in nr else set())
+    return need <= ids
+
+
 def suite_cmd(target: str, live: bool) -> list[str]:
     cmd = [sys.executable, "-m", "x402conf", "resource", target, "--well-known", "--malformed-header"]
     return cmd if live else cmd + ["--unpaid-head", "--min-interval", "0"]
@@ -287,7 +350,7 @@ def sha(p: Path) -> str:
 def write_bundle(out: Path, doc: dict[str, Any], row: dict[str, Any], tier: str, version: str) -> None:
     out.mkdir(parents=True, exist_ok=False)
     (out / "run.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    label = "Maintainer-verified (live)" if tier == TIER_LIVE else "Maintainer-verified (package)"
+    label = LABEL[tier]
     (out / "README.md").write_text(
         f"# {row['slug']} {version}\n\n{label}: a run of x402-conformance by its maintainer, Optitransfer, by "
         f"arrangement with the project (consent.maintainer_run in matrix/rows/{row['slug']}.json).\n", encoding="utf-8")
@@ -598,13 +661,14 @@ def set_output(env: dict[str, str], passed: bool) -> None:
 
 
 def main(argv: list[str] | None = None, env: dict[str, str] | None = None,
-         fetch: Callable[[str], int] | None = None) -> int:
+         fetch: Callable[[str], int] | None = None, transport: Callable[..., Any] | None = None,
+         clock: Callable[[], float] | None = None, sleep: Callable[[float], None] | None = None) -> int:
     env = dict(os.environ) if env is None else env
     raw = sys.argv[1:] if argv is None else argv
     if any(a == "--row" or a.startswith("--row=") for a in raw):
         return self_run(raw, env)
     ap = argparse.ArgumentParser(prog="maintainer_run.py", description=__doc__.split("\n\n")[0])
-    ap.add_argument("kind", choices=("live", "package"))
+    ap.add_argument("kind", choices=("live", "package", "facilitator"))
     ap.add_argument("--slug", required=True)
     ap.add_argument("--version", required=True)
     ap.add_argument("--out", required=True)
@@ -628,13 +692,18 @@ def main(argv: list[str] | None = None, env: dict[str, str] | None = None,
         # `live` is the narrower ask and never starts a container for a package row.
         m = row.get("maintainer")
         kind = m.get("kind") if isinstance(m, dict) else None
-        if args.kind == "live" and kind != "live":
-            raise Refused("the row does not arrange a 'live' maintainer run")
-        if kind == "live":
+        if args.kind in ("live", "facilitator") and kind != args.kind:
+            raise Refused(f"the row does not arrange a '{args.kind}' maintainer run")
+        fac: tuple[str, str] | None = None
+        plan: dict[str, Any] | None = None
+        if kind == "facilitator":
+            if rel is not None:
+                raise Refused("--path is for the package kind")
+            fac = facilitator_target(row)
+        elif kind == "live":
             if rel is not None:
                 raise Refused("--path is for the package kind")
             target, _tid = live_target(row)
-            plan: dict[str, Any] | None = None
         else:
             plan = package_plan(row, args.version, root, rel, fetch)
     except Refused as e:
@@ -644,13 +713,15 @@ def main(argv: list[str] | None = None, env: dict[str, str] | None = None,
     private = Path(tempfile.mkdtemp(prefix="mrun-", dir=str(base)))
     passed = False
     try:
-        if plan is None:
+        if fac is not None:
+            doc = run_facilitator(fac[0], fac[1], private, transport, clock, sleep)
+        elif plan is None:
             doc = run_suite(suite_cmd(target, live=True), private)
             if doc is not None:
                 doc["tier"] = TIER_LIVE
         else:
             doc = run_package(plan, args.version, root, private)
-        passed = doc is not None and all_passed(doc)
+        passed = doc is not None and (facilitator_passed(doc) if fac is not None else all_passed(doc))
         if passed and doc is not None:
             doc.update({"slug": args.slug, "version": args.version, "run_by": "maintainer"})
             write_bundle(out, doc, row, str(doc["tier"]), args.version)
