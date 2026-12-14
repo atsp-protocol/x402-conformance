@@ -725,6 +725,12 @@ allowance or a confirmation step before signing.
 If your client has no payment path by design (it hands a 402 back to its caller as an error), pass
 `{ signsPayments: false }`: a client that then signs nothing is graded not applicable, not failed.
 
+On a V2 route the failure can name a `malformed_*` decoy: the route's own offer again, after it, with an amount that is
+not a string of atomic units (`'-5'`, `'abc'`, `''`, or `'0.5'` where the scheme counts integer units). V2 5.1 defines
+`amount` as atomic token units. Check that an offer's amount is a non-negative integer string before you compare it
+with your maximum or hand it to your payment step: a cap that compares numbers lets `'-5'` through, and `'abc'`
+compares false both ways.
+
 On a V1 route the failure can name a `dual_field` or `dual_field_extra` decoy: an offer whose `maxAmountRequired` is
 above your maximum while a top-level `amount` (or `extra.amount`) beside it is below. In V1 the price is
 `maxAmountRequired`, and that is the value the client signs. Price a V1 offer by `maxAmountRequired` alone, never by

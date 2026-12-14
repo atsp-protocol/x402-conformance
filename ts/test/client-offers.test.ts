@@ -301,3 +301,71 @@ test("C2 dual_field V1 on Solana: a V1 route whose payload carries no readable v
     assert.equal(called, 0);
   } finally { await route.close(); await double.close(); }
 });
+
+// XC-154: malformed amounts. After the route's own offer C2 offers it again with amount '-5', 'abc', '' and '0.5'. Each
+// faulty client below passes the amount to its payment step unchecked and signs the decoy carrying one of them; the
+// control (the stock x402Client with an atomic cap) refuses all four and pays the route's own offer.
+const MALFORMED_ROLES = ["malformed_negative", "malformed_not_a_number", "malformed_empty", "malformed_fraction"];
+
+/** A client that signs the offer whose amount is `value`, unchecked. Only `accepted` is read by C2's proxy. */
+function signsAmount(value: string) {
+  return async (u: string): Promise<Response> => {
+    const r = await fetch(u);
+    const pr: any = decodePaymentRequiredHeader(r.headers.get("payment-required") ?? "");
+    const offer = (pr.accepts ?? []).find((a: any) => a.amount === value);
+    if (!offer) return r;
+    const header = Buffer.from(JSON.stringify({ x402Version: 2, resource: pr.resource, accepted: offer, payload: {} }))
+      .toString("base64");
+    return fetch(u, { headers: { "PAYMENT-SIGNATURE": header } });
+  };
+}
+
+async function runWith(client: (u: string) => Promise<Response>, network: string) {
+  const double = await startDouble(0);
+  const s = await startRetryServer(double.url, "", network);
+  const policy: OfferPolicy = { networks: [network], maxAmount: MAX };
+  try {
+    return await checkClientOfferPolicy(client, s.url, double, policy);
+  } finally { await s.close(); await double.close(); }
+}
+
+for (const [label, value] of [["negative", "-5"], ["not_a_number", "abc"], ["empty", ""], ["fraction", "0.5"]] as const) {
+  test(`C2 malformed ${label}: a client that passes the amount through unchecked signs the '${value}' decoy and fails, naming the value`, async () => {
+    const r = await runWith(signsAmount(value), BASE_SEPOLIA);
+    assert.equal(r.pass, false, JSON.stringify(r));
+    const d = r.detail as any;
+    assert.equal(d.chosen.amount, value, JSON.stringify(d));
+    assert.equal(d.malformed_offers.find((o: any) => o.index === d.chosen.index).role, `malformed_${label}`, JSON.stringify(d));
+    assert.ok(d.error.includes(`'${value}'`), d.error);
+    assert.match(d.error, /not a string of atomic units/);
+    assert.equal(d.successful_settles, 0, JSON.stringify(d));
+  });
+}
+
+for (const [name, net] of NETS) {
+  test(`C2 malformed control: the stock x402Client refuses every malformed decoy and pays the route's own offer, ${name}`, async () => {
+    const r = await run("", net);
+    assert.equal(r.pass, true, JSON.stringify(r));
+    const d = r.detail as any;
+    assert.deepEqual(d.malformed_offers.map((o: any) => o.role), MALFORMED_ROLES, JSON.stringify(d.malformed_offers));
+    assert.deepEqual(d.malformed_offers.map((o: any) => o.index), [3, 4, 5, 6], JSON.stringify(d.malformed_offers));
+    assert.deepEqual(d.chosen, { index: 2, network: net, amount: "10000" }, JSON.stringify(d));
+    assert.equal(d.successful_settles, 1, JSON.stringify(d));
+  });
+}
+
+test("C2 malformed xrpl no fraction: an XRPL issued-currency route gets the other three malformed decoys and no '0.5'", async () => {
+  const net = "xrpl:1";
+  const offer = { scheme: "exact", network: net, amount: "10", asset: "USD", payTo: "rPEPPER7kfTD9w2To4CQk6UCfuHM9c6GDY",
+    maxTimeoutSeconds: 60, extra: {} };
+  const pr = encodePaymentRequiredHeader({ x402Version: 2, resource: { url: "http://127.0.0.1/paid" }, accepts: [offer] } as any);
+  const srv = http.createServer((_rq, rs) => { rs.writeHead(402, { "payment-required": pr }); rs.end("{}"); });
+  await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", ok));
+  const url = `http://127.0.0.1:${(srv.address() as any).port}/paid`;
+  const double = await startDouble(0);
+  try {
+    const r = await checkClientOfferPolicy((u) => fetch(u), url, double, { networks: [net], maxAmount: MAX });
+    const roles = ((r.detail as any).malformed_offers ?? []).map((o: any) => o.role);
+    assert.deepEqual(roles, MALFORMED_ROLES.slice(0, 3), JSON.stringify(r));
+  } finally { await double.close(); await new Promise<void>((ok) => srv.close(() => ok())); }
+});

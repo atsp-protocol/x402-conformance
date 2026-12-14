@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- C2 also offers malformed amounts (XC-154). After a V2 route's own offer it offers that offer again with amount `'-5'`,
+  `'abc'`, `''` and, where the scheme counts integer atomic units, `'0.5'` (an XRPL issued currency, whose value is a
+  decimal, gets no fractional decoy). A client that signs one fails C2 and the detail names the value; a client that
+  refuses them and pays the route's own offer passes. They are listed in the result's `malformed_offers`, so `offers`
+  and every existing C2 case read as before.
 - `tools/merchant_rows.py`, the passive check of a merchant or paid-API row that accepted (XC-92, issue #177). XC-92's
   first four criteria named this tool and `tests/test_merchant_rows.py`, and neither file existed. `--run <slug>`
   sends nothing unless `matrix/rows/<slug>.json` exists, is of type merchant-paid-api, has the four consents ticked,

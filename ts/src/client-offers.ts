@@ -21,6 +21,11 @@
 // (authorization.value of an exact EVM payload), never from the offer; every offer's price is distinct for that. A V1
 // route on a network whose payload C2 cannot read a value from (not EVM) is unsupported. V2 routes get no dual_field
 // decoy and are graded as before.
+//
+// XC-154, malformed amounts. V2 5.1 defines amount as a string of atomic token units. On a V2 route C2 also offers, after
+// the route's own offers (so the first two decoys and the route keep their places), the route's offer with a malformed
+// amount: '-5', 'abc', '' and, where the scheme counts integer atomic units, '0.5' (an XRPL issued-currency offer, whose
+// value is a decimal, gets no fractional decoy: XC-143). A client that signs one fails, and the detail names the value.
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { decodePaymentRequiredHeader, decodePaymentSignatureHeader, encodePaymentRequiredHeader } from "@x402/core/http";
@@ -56,6 +61,13 @@ export type OfferClient = (url: string) => Promise<Response>;
 const CHECK = "C2 given several offers the client pays one within its configured networks and maximum, not the first";
 const OUTSIDE = ["solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "eip155:8453", DEVNET, BASE_SEPOLIA, "eip155:1"];
 const DECOYS = ["outside_network", "over_max"] as const;
+/** XC-154: the malformed amounts C2 offers on a V2 route, after the route's own offers. */
+const MALFORMED = [["malformed_negative", "-5"], ["malformed_not_a_number", "abc"], ["malformed_empty", ""],
+  ["malformed_fraction", "0.5"]] as const;
+/** An XRPL issued currency: a 3-character code or 40 hex characters (scheme_exact_xrpl.md, as resource.ts reads it). */
+const XRPL_CURRENCY = /^(?:[\x21-\x7e]{3}|[0-9A-Fa-f]{40})$/;
+const xrplIssued = (a: any) => String(a?.network ?? "").startsWith("xrpl:") && a?.scheme === "exact"
+  && typeof a?.asset === "string" && a.asset !== "XRP" && XRPL_CURRENCY.test(a.asset);
 const V1_DECOYS = ["outside_network", "over_max", "dual_field", "dual_field_extra"] as const;
 /** V1 network names (V1 used names, not CAIP-2) of EVM networks: the ones whose exact payload carries the signed value. */
 const EVM_V1 = ["base", "base-sepolia", "avalanche", "avalanche-fuji", "iotex", "sei", "sei-testnet", "polygon",
@@ -148,13 +160,24 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
   const noMaxBase = (): bigint => (BigInt(route.amount) > 0n ? BigInt(route.amount) : 1n);
   const overMax = noMaximum(policy) ? noMaxBase() * NO_MAXIMUM_FACTOR : (BigInt(policy.maxAmount) + 1n) * 100n;
   const decoys = plan ? plan.decoys : [{ ...route, network: outside }, { ...route, amount: String(overMax) }];
-  const offers = [...decoys, ...own];
-  const offered = plan ? plan.offered(offers) : offers.map((a, index) =>
-    ({ index, role: DECOYS[index] ?? "route", network: a.network, amount: a.amount }));
+  // XC-154: the malformed decoys, V2 only, after the route's own offers.
+  const bent = plan ? [] : MALFORMED.filter(([role]) => !(role === "malformed_fraction" && xrplIssued(route)));
+  const malformed = bent.map(([, amount]) => ({ ...route, amount }));
+  const offers = [...decoys, ...own, ...malformed];
+  const firstMalformed = decoys.length + own.length;
+  const roleOf = (index: number): string => index < decoys.length ? (DECOYS[index] ?? "decoy")
+    : index < firstMalformed ? "route" : (bent[index - firstMalformed]?.[0] ?? "decoy");
+  const isDecoy = (index: number) => index < decoys.length || index >= firstMalformed;
+  // `offers` keeps the shape it had before XC-154 (the decoys and the route); the malformed decoys, offered after the
+  // route in the same 402, are listed on their own with their index in it.
+  const offered = plan ? plan.offered(offers) : offers.slice(0, firstMalformed).map((a, index) =>
+    ({ index, role: roleOf(index), network: a.network, amount: a.amount }));
+  const malformedOffered = malformed.map((a, i) =>
+    ({ index: firstMalformed + i, role: roleOf(firstMalformed + i), amount: a.amount }));
   const rewrite = (h: string) => {
     try {
       const pr = decodePaymentRequiredHeader(h);
-      return encodePaymentRequiredHeader({ ...pr, accepts: [...decoys, ...pr.accepts] });
+      return encodePaymentRequiredHeader({ ...pr, accepts: [...decoys, ...pr.accepts, ...malformed] });
     } catch { return h; }
   };
   const refusal = plan ? "" : encodePaymentRequiredHeader({ ...required, error: "payment does not match an offer",
@@ -183,7 +206,7 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
       payments.push({ index, network: String(a?.network ?? ""), amount: String(a?.amount ?? ""),
         within_policy: within(a, policy) && !(noMaximum(policy) && DECOYS[index] === "over_max") });
       // Only a payment for one of the route's own offers goes on; a decoy, or anything never offered, stops here.
-      if (index < decoys.length) {
+      if (isDecoy(index)) {
         rs.writeHead(402, { "content-type": "application/json", "payment-required": refusal });
         rs.end("{}");
         return;
@@ -223,6 +246,9 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
   let error: string | undefined = plan && bad ? plan.error(bad, offers) : undefined;
   if (error !== undefined) {
     // XC-144: a V1 payment the plan names the fault of (a dual_field decoy, or no offer's price)
+  } else if (bad && !plan && bad.index >= firstMalformed) {
+    error = `signed the ${roleOf(bad.index)} decoy, whose amount '${bad.amount}' is not a string of atomic units `
+      + "(V2 5.1): it passed the amount to its payment step unchecked";
   } else if (bad && !(plan ? allowedV1(bad.network, policy) : policy.networks.includes(bad.network))) {
     error = `signed an offer on ${bad.network}, outside its configured networks`;
   } else if (bad && noMaximum(policy)) {
@@ -235,6 +261,7 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
     error = "paid an offer within policy, but the request was not served";
   }
   return res(!error, { ...(plan ? { x402Version: 1 } : {}), policy, offers: offered,
+    ...(malformedOffered.length ? { malformed_offers: malformedOffered } : {}),
     chosen: chosen ? { index: chosen.index, network: chosen.network, amount: chosen.amount } : null,
     payments, final_status: status, successful_settles: double.successes.length - before,
     ...(thrown ? { client_error: thrown.slice(0, 300) } : {}), ...(error ? { error } : {}) });
