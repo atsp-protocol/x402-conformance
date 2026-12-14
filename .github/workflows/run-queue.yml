@@ -176,8 +176,12 @@ jobs:
           (cd queue-state && git add -A && git commit -qm "run-queue: $SLUG $result" && \
             for i in 1 2 3; do git push -q origin HEAD:run-queue && break; git pull -q --rebase origin run-queue; done)
           issue=$(python3 -c "import json,sys;print(json.load(open('matrix/rows/'+sys.argv[1]+'.json'))['source_issue'])" "$SLUG")
+          # Public-safe: this issue is public, so no check name, result or count goes here. Results go to the maintainer privately.
           if [ "$result" = ok ]; then
             gh issue comment "$issue" --body "A free run of your project finished (run $GITHUB_RUN_ID). I'll send you the full results privately first; your row is updated after that."
+          else
+            gh issue comment "$issue" --body "A free run of your project finished (run $GITHUB_RUN_ID). Your row is not listed for this run. The maintainer will contact you privately about next steps; once a rerun passes every check it ran, your row is listed again."
+            echo "::notice title=run-queue needs fixes::$SLUG run $GITHUB_RUN_ID: not passing; row stays off the matrix until a passing rerun; results sealed to the maintainer" >> "$GITHUB_STEP_SUMMARY"
           fi
   publish:
     if: >-
