@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- R24 keeps the requests it sent when `--max-requests` runs out part-way through `x402conf resource --malformed-header`
+  (XC-133). Before, the run recorded only "skipped" and dropped the malformed-header requests it had already sent, with
+  their statuses. Now the R24 result lists every case sent, each with its status, says it is incomplete and how many
+  values were not sent, and is never a pass. The run still carries its "skipped" note. In the queue's tier grading, an
+  R24 cut short is not_run, with the request budget as its reason, when every case sent passed, and fail when one did not.
 - `tools/merchant_rows.py`, the passive check of a merchant or paid-API row that accepted (XC-92, issue #177). XC-92's
   first four criteria named this tool and `tests/test_merchant_rows.py`, and neither file existed. `--run <slug>`
   sends nothing unless `matrix/rows/<slug>.json` exists, is of type merchant-paid-api, has the four consents ticked,

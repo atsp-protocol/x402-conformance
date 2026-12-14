@@ -185,12 +185,18 @@ def malformed_header(url: str, get_status: int, *, timeout: float = 15, opener: 
         return result(R24, False, {"status": get_status,
                                    "error": "the route did not answer an unpaid request with 402, so nothing was graded"})
     cases: list[dict[str, Any]] = []
-    for name, value in MALFORMED_HEADERS.items():
+    not_sent = 0
+    budget = ""
+    for i, (name, value) in enumerate(MALFORMED_HEADERS.items()):
         t0 = time.time()
         try:
             r = _send(url, "GET", {"PAYMENT-SIGNATURE": value}, timeout, opener)
-        except RequestBudgetExceeded:
-            raise
+        except RequestBudgetExceeded as e:
+            # XC-133: --max-requests ran out part-way. Keep every case already sent, with its status; the values not
+            # sent were not checked, so the result is incomplete and never a pass.
+            not_sent = len(MALFORMED_HEADERS) - i
+            budget = str(e)
+            break
         except Exception as e:  # noqa: BLE001
             cases.append({"header": name, "status": 0, "structured_error": False, "pass": False,
                           "error": f"no answer: {repr(e)[:160]}"})
@@ -212,4 +218,10 @@ def malformed_header(url: str, get_status: int, *, timeout: float = 15, opener: 
                            else f"a malformed header ({worst['header']}) got no answer: the connection was dropped"
                            if worst["status"] == 0 else
                            f"a malformed header ({worst['header']}) got {worst['status']} without a structured error")
-    return result(R24, not failed, detail)
+    if not_sent:
+        detail["incomplete"] = True
+        detail["not_sent"] = not_sent
+        detail["budget"] = budget
+        detail.setdefault("error", f"incomplete: --max-requests was reached after {len(cases)} of "
+                                   f"{len(MALFORMED_HEADERS)} malformed values; {not_sent} were not sent")
+    return result(R24, not failed and not not_sent, detail)
