@@ -16,7 +16,6 @@ from x402conf import mock as M
 from x402conf import spec as S
 from x402conf.types import Json
 
-
 # XC-174: three tests read the output of one plain `x402conf demo --dir` run (provenance, the badge, the job summary).
 # It runs once per module (about 4 s); each test gets its own copy of the directory and writes only in its copy. The
 # demo's own test (test_demo_passes_in_under_60_seconds_with_no_wallet) still makes and times its own run.
