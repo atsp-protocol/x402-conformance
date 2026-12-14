@@ -14,7 +14,7 @@ verifies `proofline.json.sig` against `guard/owner.pub`. Anyone can repeat that 
 `node tools/verify-sig.mjs` or `npx -y @optitransfer/proofline@next contract verify-sig`.
 
 <!-- docs-aligned:summary -->
-**At a glance** (generated from `proofline.json` and `vv/claims.json`): 155 tasks and 998 acceptance criteria, 997 of them mandatory, one row each below. 102 tasks are claimed done. 53 signed tasks are open: XC-32, XC-51, XC-52, XC-54, XC-57, XC-59 to XC-74, XC-76 to XC-81, XC-84, XC-91, XC-92, XC-126, XC-132 to XC-134, XC-138, XC-139, XC-144, XC-146 to XC-149, XC-152 to XC-154, XC-169, XC-172, XC-174, XC-206 to XC-208, XC-M2, XC-M5, XC-M6.
+**At a glance** (generated from `proofline.json` and `vv/claims.json`): 155 tasks and 998 acceptance criteria, 997 of them mandatory, one row each below. 111 tasks are claimed done. 44 signed tasks are open: XC-32, XC-51, XC-52, XC-54, XC-57, XC-59 to XC-74, XC-76 to XC-81, XC-84, XC-91, XC-92, XC-126, XC-133, XC-138, XC-148, XC-152 to XC-154, XC-172, XC-174, XC-207, XC-208, XC-M2, XC-M5, XC-M6.
 <!-- /docs-aligned:summary -->
 
 How a row is written. The criterion and artefact cells are written from `proofline.json` by one rule, and
