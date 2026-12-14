@@ -7,6 +7,9 @@ is called, and every request goes through the run's pacer (at least 5 s apart of
   R16a  one unpaid HEAD. It passes when the HEAD is answered 402 with a PAYMENT-REQUIRED offer, like GET, or refused
         with 405 and no PAYMENT-RESPONSE. HEAD is not a GET, so off loopback it is sent only with the operator's
         permission (--operator-permission REF, the convention of the devnet runner); without it R16a is skipped.
+        When the GET and the HEAD are both answered 402 and both carry extensions.bazaar.info.input, R16a's detail
+        also compares the two (XC-146): a different method or input shape (queryParams or body) is reported on its own
+        line in the detail, at warning severity, naming both values. It does not fail R16a and sends nothing more.
   R24   one unpaid GET per malformed PAYMENT-SIGNATURE value. The values are ts/src/header.ts MALFORMED_HEADERS,
         in the same order, including the XC-90 additions. Each must get 402 or 400 with a structured error, never a
         5xx, a dropped connection or the content. The tier-1 queue still budgets the original five inside eight
@@ -78,16 +81,48 @@ def _send(url: str, method: str, headers: dict[str, str], timeout: float, opener
     return {"status": status, "headers": {k.lower(): v for k, v in hdrs.items()}, "body": body}
 
 
-def _offers(header: str | None) -> int:
+def _decoded(header: str | None) -> Any:
     if not header:
-        return 0
+        return None
     from .harness import _decode_header
     try:
-        pr = _decode_header(header.strip())
+        return _decode_header(header.strip())
     except Exception:  # noqa: BLE001
-        return 0
+        return None
+
+
+def _offers(header: str | None) -> int:
+    pr = _decoded(header)
     acc = pr.get("accepts") if isinstance(pr, dict) else None
     return len(acc) if isinstance(acc, list) else 0
+
+
+def bazaar_call(pr: Any) -> dict[str, Any] | None:
+    """The paid call a PaymentRequired's bazaar discovery info describes: info.input's method and its input shape
+    (which of queryParams and body it carries), or None when there is no info.input object."""
+    ext = pr.get("extensions") if isinstance(pr, dict) else None
+    bz = ext.get("bazaar") if isinstance(ext, dict) else None
+    info = bz.get("info") if isinstance(bz, dict) else None
+    inp = info.get("input") if isinstance(info, dict) else None
+    if not isinstance(inp, dict):
+        return None
+    shape = "+".join(k for k in ("queryParams", "body") if k in inp) or "none"
+    return {"method": inp.get("method"), "shape": shape}
+
+
+def bazaar_mismatch(get_pr: Any, head_pr: Any) -> dict[str, Any] | None:
+    """XC-146: the warning line for a GET and a HEAD 402 whose bazaar info describes different paid calls, or None
+    when they agree or either answer has no info.input."""
+    g, h = bazaar_call(get_pr), bazaar_call(head_pr)
+    if g is None or h is None:
+        return None
+    same = str(g["method"] or "").upper() == str(h["method"] or "").upper() and g["shape"] == h["shape"]
+    if same:
+        return None
+    return {"severity": "warning", "get": g, "head": h,
+            "warning": (f"the GET and the HEAD 402 describe different paid calls in extensions.bazaar.info.input: "
+                        f"GET says {g['method']} with {g['shape']}, HEAD says {h['method']} with {h['shape']}; a "
+                        "client that builds its paid call from one answer sends the wrong call for the other")}
 
 
 def _structured(status: int, header: str | None, body: bytes) -> bool:
@@ -107,8 +142,11 @@ def _structured(status: int, header: str | None, body: bytes) -> bool:
     return False
 
 
-def unpaid_head(url: str, get_status: int, *, timeout: float = 15, opener: Opener | None = None) -> CheckResult:
-    """R16a on a route whose unpaid GET was answered get_status. The caller checks the operator's permission."""
+def unpaid_head(url: str, get_status: int, *, timeout: float = 15, opener: Opener | None = None,
+                get_pr: Any = None) -> CheckResult:
+    """R16a on a route whose unpaid GET was answered get_status. The caller checks the operator's permission. With
+    get_pr, the GET's decoded PaymentRequired, a HEAD 402 whose bazaar info differs from it gets a warning line
+    (XC-146)."""
     from .harness import result
     if get_status != 402:
         return result(R16A, False, {"get_status": get_status, "error": "the route did not answer an unpaid GET with 402"})
@@ -134,6 +172,9 @@ def unpaid_head(url: str, get_status: int, *, timeout: float = 15, opener: Opene
         detail["error"] = "an unpaid HEAD reached the protected handler"
     elif not ok:
         detail["error"] = "the unpaid HEAD was neither answered 402 with a PAYMENT-REQUIRED offer nor refused with 405"
+    mismatch = bazaar_mismatch(get_pr, _decoded(pr)) if status == 402 else None
+    if mismatch:
+        detail["warnings"] = [mismatch]
     return result(R16A, ok, detail)
 
 
