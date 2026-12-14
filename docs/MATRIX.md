@@ -128,6 +128,36 @@ every check". `python3 tools/matrix_withdraw.py --due --results <private folder>
 run did not pass, with the days since that run, and exits non-zero at 14 days or more; it reads a folder outside the
 repository and writes nothing.
 
+### Merchant and paid-API rows: the passive check
+
+A merchant or paid API that accepted (a row of type merchant-paid-api with the four consents, the issue or pull
+request where it agreed, and a public https testnet endpoint) can be checked from outside with one command, run by
+hand:
+
+    python3 tools/merchant_rows.py --run <slug>
+
+It reads everything from `matrix/rows/<slug>.json` and refuses any slug without such a row before a request is sent.
+A run is two GET requests at least 5 s apart, through a pacer that allows three:
+
+1. the origin's `/robots.txt`. If it disallows the endpoint's path for the suite's user agent (`x402-conformance`),
+   the run stops with "not run: robots". It also stops when `robots.txt` cannot be read (a redirect, 401, 403, 429, a
+   5xx or no answer) or is longer than 500 KiB: only a 404 or a 410 counts as no `robots.txt`. A rule is honoured
+   under both readings in use, RFC 9309 (the longest match wins) and the older first-match order; either one stops
+   the run.
+2. the endpoint, once and unpaid. The 402 challenge is graded as `x402conf resource` grades it: P1 to P7, and P9 when
+   the bazaar extension is present.
+
+The tool never sends a payment header, never signs, never sends anything but a GET, never asks a `/verify`, `/settle`
+or `/supported` path on any host, and never follows a redirect. Each of these is refused before the request leaves the
+machine and checked again afterwards on the run's pacing log; `python3 tools/merchant_rows.py --check <bundle>` runs
+the same check on a saved bundle. A row that offers mainnet only is not run ("mainnet only, not run") and nothing is
+fetched. A 402 that offers a network outside the suite's testnet list is not graded.
+
+A run that passes every check it ran goes through `tools/row_from_evidence.py` with the row's own consent issue and
+becomes the row's evidence. A run that does not pass changes nothing here: the tool prints one line, and the full
+results stay in the bundle, outside the repository, for the project. No list of merchants is committed, and CI never
+runs `--run`.
+
 ## Listed projects
 
 <!-- matrix-rows:start -->
