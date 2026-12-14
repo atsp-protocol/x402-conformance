@@ -1239,11 +1239,82 @@ class P4UndocumentedNetwork(unittest.TestCase):
         self.assertIn("atomic units", r["detail"]["problems"][0]["problems"][0])
 
     def test_only_the_decimal_is_excused(self):
-        # a decimal is the network's possible format; text, a sign or zero is not an amount on any network
-        for amt in ("abc", "-1", "0", "0.0", "1."):
+        # a decimal is the network's possible format; text, a sign or a zero decimal is not an amount on any network
+        for amt in ("abc", "-1", "0.0", "1."):
             r = _p4([_entry("stellar:pubnet", "USDC", amt)])
             self.assertFalse(r["pass"], amt)
             self.assertNotIn("warnings", r["detail"], amt)
+
+
+class P4ZeroAmount(unittest.TestCase):
+    """An integer string with the value zero is in atomic units, and V2 5.1.2 of the pinned spec does not say whether
+    zero is allowed: P4 passes it with a warning naming the network. An amount that is missing, null, negative, not an
+    integer or not a string still fails, and so does zero under the XRPL exact scheme. V1's maxAmountRequired is graded
+    the same way."""
+
+    EVM = {"scheme": "exact", "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+           "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "maxTimeoutSeconds": 60,
+           "extra": {"name": "USDC", "version": "2", "freeTrial": True}}
+    SVM = {"scheme": "exact", "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "maxTimeoutSeconds": 60,
+           "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", "payTo": "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin",
+           "extra": {"feePayer": "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin", "freeTrial": True}}
+
+    def test_zero_passes_with_a_warning_beside_priced_offers(self):
+        for entry in (self.EVM, self.SVM, _entry("stellar:pubnet", "USDC", "0")):
+            for zero in ("0", "000"):
+                accepts = [dict(entry, amount="10000"), dict(entry, amount=zero)]
+                r = _p4(accepts)
+                self.assertTrue(r["pass"], r)
+                self.assertEqual(r["detail"]["problems"], [])
+                [w] = r["detail"]["warnings"]
+                self.assertEqual((w["index"], w["network"], w["severity"]), (1, entry["network"], "warning"))
+                self.assertIn("value zero", w["warning"])
+                self.assertIn("does not say whether an amount of zero is allowed", w["warning"])
+
+    def test_every_other_bad_amount_still_fails(self):
+        missing = {k: v for k, v in self.EVM.items()}
+        self.assertFalse(_p4([missing])["pass"])
+        for amt in (None, "-0", "-1", "+0", "0.0", "0.01", "1e3", "", " 0", "0\n", 0, 0.0, False, [0], {"v": "0"}):
+            for entry in (self.EVM, self.SVM):
+                r = _p4([dict(entry, amount=amt)])
+                self.assertFalse(r["pass"], (entry["network"], amt))
+                self.assertNotIn("warnings", r["detail"], (entry["network"], amt))
+
+    def test_zero_under_the_xrpl_exact_scheme_still_fails(self):
+        for asset in ("XRP", "USD"):
+            r = _p4([_entry("xrpl:0", asset, "0")])
+            self.assertFalse(r["pass"], asset)
+            self.assertNotIn("warnings", r["detail"], asset)
+
+    def test_a_v1_zero_is_a_warning_too_and_a_v1_decimal_still_fails(self):
+        body = {"x402Version": 1, "error": "X-PAYMENT header is required", "accepts": [
+            {"scheme": "exact", "network": "base-sepolia", "maxAmountRequired": "0", "asset": "0xabc", "payTo": "0xdef",
+             "resource": "https://api.example/x", "description": "d", "maxTimeoutSeconds": 60,
+             "extra": {"name": "USDC", "version": "2"}}]}
+        def p4():
+            checks = H.check_402({"status": 402, "headers": {}, "body": json.dumps(body).encode()})
+            return [c for c in checks if c["check"].startswith("P4 ")][0]
+        r = p4()
+        self.assertTrue(r["pass"], r)
+        [w] = r["detail"]["warnings"]
+        self.assertEqual((w["index"], w["severity"]), (0, "warning"))
+        self.assertTrue(w["warning"].startswith("maxAmountRequired '0' is a string of atomic units with the value zero"))
+        for amt in ("0.0", "-1", None, 0):
+            body["accepts"][0]["maxAmountRequired"] = amt
+            r = p4()
+            self.assertFalse(r["pass"], amt)
+            self.assertNotIn("warnings", r["detail"], amt)
+
+    def test_a_network_that_is_not_caip2_still_fails_p4_beside_the_zero_warning(self):
+        r = _p4([dict(self.EVM, network="base-sepolia", amount="0")])
+        self.assertFalse(r["pass"], r)
+        self.assertEqual(r["detail"]["problems"][0]["problems"], ["network is not CAIP-2"])
+        self.assertEqual(len(r["detail"]["warnings"]), 1)
+
+    def test_the_failure_text_no_longer_says_greater_than_0(self):
+        r = _p4([dict(self.EVM, amount="0.01")])
+        self.assertEqual(r["detail"]["problems"][0]["problems"],
+                         ["amount must be a string of atomic units (an integer with no sign, decimal point or exponent)"])
 
 
 class P4XrplPasses(unittest.TestCase):
