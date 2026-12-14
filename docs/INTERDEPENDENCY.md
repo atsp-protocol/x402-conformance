@@ -1215,14 +1215,14 @@ Read from `action.yml`: each step, the check ids its name gives, the inputs it c
 
 | file | version |
 |---|---|
-| `pyproject.toml` | 1.7.0 |
-| `src/x402conf/__init__.py` | 1.7.0 |
-| `ts/mcp/package-lock.json` | 1.7.0 |
-| `ts/mcp/package-lock.json packages[""]` | 1.7.0 |
-| `ts/mcp/package.json` | 1.7.0 |
-| `ts/mcp/server.json` | 1.7.0 |
-| `ts/mcp/server.json packages[0]` | 1.7.0 |
-| `ts/mcp/server.json packages[1]` | 1.7.0 |
-| `ts/package-lock.json` | 1.7.0 |
-| `ts/package-lock.json packages[""]` | 1.7.0 |
-| `ts/package.json` | 1.7.0 |
+| `pyproject.toml` | 1.7.1 |
+| `src/x402conf/__init__.py` | 1.7.1 |
+| `ts/mcp/package-lock.json` | 1.7.1 |
+| `ts/mcp/package-lock.json packages[""]` | 1.7.1 |
+| `ts/mcp/package.json` | 1.7.1 |
+| `ts/mcp/server.json` | 1.7.1 |
+| `ts/mcp/server.json packages[0]` | 1.7.1 |
+| `ts/mcp/server.json packages[1]` | 1.7.1 |
+| `ts/package-lock.json` | 1.7.1 |
+| `ts/package-lock.json packages[""]` | 1.7.1 |
+| `ts/package.json` | 1.7.1 |

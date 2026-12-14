@@ -1,5 +1,15 @@
 # Changelog
 ## Unreleased
+
+## 1.7.1 (2026-12-14)
+- The contract: XC-208, Release 1.7.1, carries everything merged since 1.7.0. A patch release: it adds no check id
+  (the check-id registry changes only each 1.7.0 check's first release, from "unreleased" to v1.7.0). It fixes the
+  three reported issues: #177 (`tools/merchant_rows.py` and its tests, named by XC-92, did not exist), #180
+  (`tools/interdeps.py --docs` did not compare a `docs/VV.md` row's cells with the signed contract) and #198 (P4
+  failed an amount of zero written as `"0"`, which the pinned spec does not forbid). The entries below for XC-92,
+  XC-132, XC-134, XC-139, XC-144, XC-146, XC-147, XC-149, XC-169, XC-171 and XC-172 landed on main and ship in
+  1.7.1. XC-171 is claimed already; each of the others is claimed on its own once it passes every mandatory
+  criterion on main (XC-92 also waits on XC-54).
 - `tools/merchant_rows.py`, the passive check of a merchant or paid-API row that accepted (XC-92, issue #177). XC-92's
   first four criteria named this tool and `tests/test_merchant_rows.py`, and neither file existed. `--run <slug>`
   sends nothing unless `matrix/rows/<slug>.json` exists, is of type merchant-paid-api, has the four consents ticked,
