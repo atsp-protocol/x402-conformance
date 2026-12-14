@@ -1,5 +1,12 @@
 # Changelog
 ## Unreleased
+- P4 no longer fails an offer whose amount is zero written as an integer string (`"0"`), in V2 (`amount`) or V1
+  (`maxAmountRequired`). It is in atomic units, and V2 5.1.2 of the pinned spec does not say whether zero is allowed,
+  so P4 passes with a warning line that names the entry. Before, P4 failed it with "amount must be a string of atomic
+  units greater than 0", which the pinned text does not support (issue #198). The failure text for a malformed amount
+  is now "must be a string of atomic units (an integer with no sign, decimal point or exponent)". Unchanged: an amount
+  that is missing, null, negative, a decimal (`"0.0"`, `"0.01"`) or not a string still fails P4, and the XRPL exact
+  scheme keeps its own rule, under which zero fails. The Python and TypeScript ports grade the same.
 - XC-144, C2 on a V1 route: when the 402 is a V1 PaymentRequired body, C2 offers, besides the outside-network and
   above-maximum decoys, `dual_field` (a `maxAmountRequired` above the maximum beside a top-level `amount` below it)
   and `dual_field_extra` (the lower value in `extra.amount`). Which offer a V1 payment pays is read from the value it

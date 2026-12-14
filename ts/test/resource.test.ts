@@ -40,7 +40,9 @@ const FIXTURES: Record<string, Fixture> = {
   "no resource url": [402, { "payment-required": b64({ ...v2([svm]), resource: {} }) }, "{}"],
   "empty accepts": [402, { "payment-required": b64(v2([])) }, "{}"],
   "amount as number": [402, { "payment-required": b64(v2([{ ...svm, amount: 1000 }])) }, "{}"],
-  "amount zero": [402, { "payment-required": b64(v2([{ ...svm, amount: "0" }])) }, "{}"],
+  "amount negative": [402, { "payment-required": b64(v2([{ ...svm, amount: "-1" }])) }, "{}"],
+  "amount null": [402, { "payment-required": b64(v2([{ ...svm, amount: null }])) }, "{}"],
+  "amount missing": [402, { "payment-required": b64(v2([{ ...svm, amount: undefined }])) }, "{}"],
   "amount decimal": [402, { "payment-required": b64(v2([{ ...svm, amount: "0.01" }])) }, "{}"],
   "network not caip2": [402, { "payment-required": b64(v2([{ ...svm, network: "solana-devnet" }])) }, "{}"],
   "timeout missing": [402, { "payment-required": b64(v2([{ ...svm, maxTimeoutSeconds: undefined }])) }, "{}"],
@@ -88,7 +90,24 @@ const P4_NETWORK_CASES: [string, Record<string, unknown>, boolean, string | null
   ["p4 eip155 decimal", { ...evm, amount: "0.01" }, false, null],
   ["valid p4 undocumented network decimal", xrpl("stellar:pubnet", "USDC", "0.5"), true, "stellar:pubnet"],
 ];
-for (const [name, entry] of P4_NETWORK_CASES) FIXTURES[name] = [402, { "payment-required": b64(v2([entry])) }, "{}"];
+// An integer string with the value zero is in atomic units, and V2 5.1.2 of the pinned spec does not say whether zero
+// is allowed: a warning naming the network, beside a priced offer that passes. Any other bad amount still fails.
+const P4_ZERO_CASES: [string, Record<string, unknown>, boolean, string | null][] = [
+  ["valid p4 zero svm", { ...svm, amount: "0", extra: { ...svm.extra, freeTrial: true } }, true, svm.network],
+  ["valid p4 zero evm", { ...evm, amount: "0", extra: { ...evm.extra, freeTrial: true } }, true, evm.network],
+  ["valid p4 zero written 000", { ...evm, amount: "000" }, true, evm.network],
+  ["valid p4 zero undocumented network", xrpl("stellar:pubnet", "USDC", "0"), true, "stellar:pubnet"],
+  ...["0.0", "-0", "+0", " 0", "-1", ""].map((amt) =>
+    [`p4 zero-like evm ${JSON.stringify(amt)}`, { ...evm, amount: amt }, false, null] as [string, Record<string, unknown>, boolean, string | null]),
+  ["p4 zero as a number", { ...evm, amount: 0 }, false, null],
+  ["p4 zero XRP drops", xrpl("xrpl:0", "XRP", "0"), false, null],
+];
+FIXTURES["valid v1 body zero amount"] = [402, {}, JSON.stringify({ ...v1, accepts: [{ ...v1.accepts[0], maxAmountRequired: "0" }] })];
+FIXTURES["v1 body decimal zero amount"] = [402, {}, JSON.stringify({ ...v1, accepts: [{ ...v1.accepts[0], maxAmountRequired: "0.0" }] })];
+FIXTURES["zero amount network not caip2"] = [402, { "payment-required": b64(v2([{ ...evm, network: "base-sepolia", amount: "0" }])) }, "{}"];
+for (const [name, entry] of [...P4_NETWORK_CASES, ...P4_ZERO_CASES]) {
+  FIXTURES[name] = [402, { "payment-required": b64(v2([entry])) }, "{}"];
+}
 
 let base = "";
 let lastUA = "";
@@ -185,6 +204,20 @@ describe("P4 by network (XC-135, XC-143)", () => {
   });
   test("P4 on a network with no scheme document warns on a decimal, as Python does (XC-135)", async () => {
     await same("valid p4 undocumented network decimal", true, "stellar:pubnet");
+  });
+  test("P4 passes an amount of zero in atomic units with a warning naming the network, and still fails every other bad amount, as Python does", async () => {
+    assert.equal(P4_ZERO_CASES.filter(([, , p]) => p).length, 4);
+    assert.equal(P4_ZERO_CASES.filter(([, , p]) => !p).length, 8);
+    for (const [name, , pass, warn] of P4_ZERO_CASES) await same(name, pass, warn);
+    const ts = p4Of(check402({ status: 402, headers: FIXTURES["valid p4 zero evm"][1], body: "{}" }) as P4[]);
+    assert.match(ts.detail.warnings[0].warning, /^amount '0' on eip155:\d+ is a string of atomic units with the value zero; the pinned spec does not say whether an amount of zero is allowed, so it was not graded as a failure$/);
+    // V1 is graded the same way, and the failure text no longer says "greater than 0".
+    const v1Zero = p4Of(check402({ status: 402, headers: {}, body: FIXTURES["valid v1 body zero amount"][2] }) as P4[]);
+    assert.equal(v1Zero.pass, true);
+    assert.match(v1Zero.detail.warnings[0].warning, /^maxAmountRequired '0' is a string of atomic units with the value zero/);
+    const dec = p4Of(check402({ status: 402, headers: FIXTURES["p4 eip155 decimal"][1], body: "{}" }) as P4[]);
+    assert.deepEqual(dec.detail.problems[0].problems,
+      ["amount must be a string of atomic units (an integer with no sign, decimal point or exponent)"]);
   });
 });
 

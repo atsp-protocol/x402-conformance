@@ -19,14 +19,17 @@ const NON_AUTHORIZATION_DEFAULTS: [string, string][] = [["upto", "solana:"]];
 
 const CAIP2 = /^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$/;
 const DIGITS = /^[0-9]+$/;
-// P4's amount rule by network (XC-135, XC-143), as in the Python harness. V2's general rule is atomic units, an
-// integer string greater than 0. The pinned spec snapshot has scheme documents for EVM (exact, upto) and SVM (exact),
+// P4's amount rule by network (XC-135, XC-143), as in the Python harness. V2's general rule is atomic units: an
+// integer string. The pinned spec snapshot has scheme documents for EVM (exact, upto) and SVM (exact),
 // which keep that rule, and for the exact scheme on XRPL (scheme_exact_xrpl.md): native XRP is an integer string of drops
 // (L179), and an issued currency (a 3-character code or 40 hex characters, L169-173) is the XRPL issued-currency value, a
 // decimal such as "10.5" (L189, L193-196). That document shows only plain decimals and does not rule on exponent
 // notation, so an issued-currency value in exponent notation is a warning. On a network the snapshot has no scheme
 // document for, an amount that the general rule refuses but that reads as a positive plain decimal may be that
-// network's own format: a warning, not a fail.
+// network's own format: a warning, not a fail. An integer string with the value zero ("0") is in atomic units. V2 5.1.2
+// and the EVM and SVM scheme documents of the snapshot say nothing on whether zero is allowed, so outside the XRPL exact
+// scheme it is a warning, not a fail, in V2 and in V1 (maxAmountRequired) alike. The XRPL exact scheme keeps its own
+// rule (XC-143).
 const DOCUMENTED_NAMESPACES = ["eip155:", "solana:", "xrpl:"];
 const PLAIN_DECIMAL = /^([0-9]+)(?:\.([0-9]+))?$/;
 const EXPONENT_DECIMAL = /^([0-9]+)(?:\.([0-9]+))?[eE][+-]?[0-9]+$/;
@@ -43,10 +46,11 @@ function positive(pattern: RegExp, s: string): boolean {
 function amountFinding(a: Record<string, any>, amountKey: string, version: number): [string | null, string | null] {
   const amt = a[amountKey];
   if (typeof amt === "string" && DIGITS.test(amt) && BigInt(amt) > 0n) return [null, null];
-  const general = `${amountKey} must be a string of atomic units greater than 0`;
+  const general = `${amountKey} must be a string of atomic units (an integer with no sign, decimal point or exponent)`;
   const net = a.network;
-  if (version !== 2 || typeof amt !== "string" || typeof net !== "string" || !CAIP2.test(net)) return [general, null];
-  if (net.startsWith("xrpl:") && a.scheme === "exact") {
+  if (typeof amt !== "string") return [general, null];
+  const v2Net = version === 2 && typeof net === "string" && CAIP2.test(net);
+  if (v2Net && net.startsWith("xrpl:") && a.scheme === "exact") {
     const asset = a.asset;
     if (asset === "XRP") return ["amount must be a string of XRP drops (an integer) greater than 0 (XRPL exact scheme)", null];
     if (typeof asset === "string" && XRPL_CURRENCY.test(asset)) {
@@ -60,7 +64,13 @@ function amountFinding(a: Record<string, any>, amountKey: string, version: numbe
     }
     return [general, null];
   }
-  if (!DOCUMENTED_NAMESPACES.some((n) => net.startsWith(n)) && positive(PLAIN_DECIMAL, amt)) {
+  if (DIGITS.test(amt)) {
+    // Not greater than 0 (the first line) and all digits: the value is zero.
+    const where = v2Net ? ` on ${net}` : "";
+    return [null, `${amountKey} '${amt.slice(0, 64)}'${where} is a string of atomic units with the value zero; the pinned ` +
+      "spec does not say whether an amount of zero is allowed, so it was not graded as a failure"];
+  }
+  if (v2Net && !DOCUMENTED_NAMESPACES.some((n) => net.startsWith(n)) && positive(PLAIN_DECIMAL, amt)) {
     return [null, `amount '${amt}' on ${net} is not in atomic units; the pinned spec has no scheme document for ` +
       "this network, so its own amount format was not graded"];
   }
