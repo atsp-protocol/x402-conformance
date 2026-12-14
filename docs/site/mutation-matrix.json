@@ -144,6 +144,30 @@
    ],
    "profile": "security-profile"
   },
+  "C8": {
+   "caught": 3,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C8 raw_json: a client that sends the header as raw JSON fails, naming it, and nothing settles' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C8 raw_json: a client that sends the header as raw JSON fails, naming it, and nothing settles"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C8 not_base64: a client that sends the header as not base64 fails, naming it, and nothing settles' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C8 not_base64: a client that sends the header as not base64 fails, naming it, and nothing settles"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C8 not_object: a client that sends the header as base64 but not a JSON object fails, naming it, and nothing settles' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C8 not_object: a client that sends the header as base64 but not a JSON object fails, naming it, and nothing settles"
+    }
+   ],
+   "profile": "normative"
+  },
   "D1": {
    "caught": 2,
    "faults": [
@@ -1291,6 +1315,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "4d17898bde683a462f7c73cc4a2ff7d598881b249e9c0675b2ac71abdbd901b3",
+ "generated_from": "4151c8a301fab47a682d39987714989a6366fb14eca43cd6f9c393d7e1d02458",
  "schema": "x402-conformance.mutation-matrix/1"
 }

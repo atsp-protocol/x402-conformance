@@ -5,7 +5,7 @@
   "docs/check-ids.json"
  ],
  "counts": {
-  "normative": 41,
+  "normative": 42,
   "hardening": 45
  },
  "rows": [
@@ -86,6 +86,20 @@
    "anchor": null,
    "reason": "security-profile: a client that reports the price of a 402 to its caller reports PAYMENT-REQUIRED's amount and network, which is canonical in the V2 HTTP transport, not a JSON body that disagrees with it; reporting a price is not a spec rule, so this is hardening",
    "property": "a client that reports the price of a 402 to its caller reports PAYMENT-REQUIRED's amount and network, which is canonical in the V2 HTTP transport, not a JSON body that disagrees with it; reporting a price is not a spec rule, so this is hardening"
+  },
+  {
+   "id": "C8",
+   "class": "normative",
+   "profile": "normative",
+   "anchor": {
+    "spec_file": "specs/transports-v2/http.md",
+    "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+    "line_start": 59,
+    "line_end": 60,
+    "quoted_text_sha256": "0e4f04c9c894790835394128bd598217cd3d28c3b1fcfae3cb38bc0ad065c510"
+   },
+   "reason": null,
+   "property": "V2 HTTP transport: PAYMENT-SIGNATURE carries base64-encoded JSON, a base64-encoded PaymentPayload object, whatever the scheme (transports-v2/http.md, the PAYMENT-SIGNATURE header and the header table)"
   },
   {
    "id": "D1",

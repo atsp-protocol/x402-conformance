@@ -349,6 +349,14 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                         "names others"],
            "faulty": ["ts:C6 body_amount: a client that reports the body's amount fails, naming it",
                       "ts:C6 body_network: a client that reports the body's network fails, naming it"]},
+    "C8": {"profile": "normative",
+           "basis": "V2 HTTP transport: PAYMENT-SIGNATURE carries base64-encoded JSON, a base64-encoded PaymentPayload "
+                    "object, whatever the scheme (transports-v2/http.md, the PAYMENT-SIGNATURE header and the header "
+                    "table)",
+           "controls": ["ts:C8 control: the stock @x402/fetch client sends PAYMENT-SIGNATURE as base64-encoded JSON"],
+           "faulty": ["ts:C8 raw_json: a client that sends the header as raw JSON fails, naming it, and nothing settles",
+                      "ts:C8 not_base64: a client that sends the header as not base64 fails, naming it, and nothing settles",
+                      "ts:C8 not_object: a client that sends the header as base64 but not a JSON object fails, naming it, and nothing settles"]},
     "R23": {"profile": "security-profile",
             "basis": "a client that disconnects while /settle is in flight is not charged, or a resend of the same "
                      "payment gets the settled result and is not charged again",

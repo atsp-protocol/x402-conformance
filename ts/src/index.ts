@@ -11,6 +11,7 @@ export { probeCrash, SpawnedServer, commandControl, paymentRef, R14, CRASH_POINT
 export { probeRetry, checkClientRetry, type RetryOptions, type RetryingClient } from "./retry.js";
 export { checkClientKeepsV2, type VersionClient } from "./client-version.js";
 export { checkClientReportsPrice, C6, type PriceClient } from "./client-price.js";
+export { checkClientHeaderEncoding, headerCause, C8, type HeaderClient, type HeaderCause } from "./client-header.js";
 export { checkClientOfferPolicy, notApplicable, type OfferPolicy, type OfferClient, type ClientSigningOptions }
   from "./client-offers.js";
 export { checkClientHandles402, type PayingClient, type ClientStatusOptions } from "./client-status.js";

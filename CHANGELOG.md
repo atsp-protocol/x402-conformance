@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- C8, a new client check (XC-153, normative): the `PAYMENT-SIGNATURE` header a client sends is base64-encoded JSON, as the
+  V2 HTTP transport defines it. `checkClientHeaderEncoding` reads the header of the client's paid request through a
+  recording proxy on loopback and fails, naming what it found, on raw JSON, a value that is not base64, or base64 that
+  is not a JSON object; a malformed header is never forwarded to `/settle`. C3 now names that cause when it cannot read
+  a payment's version, in place of "x402Version unknown". The catalogue has 86 checks.
 - C6, a new client check (XC-138, security profile): a client that reports a 402's price to its caller reports
   `PAYMENT-REQUIRED`'s amount and network. `checkClientReportsPrice` rewrites the route's 402 on loopback so its JSON
   body names a different amount and network, and reads what the client hands its caller: the header's price passes,

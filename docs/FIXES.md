@@ -691,6 +691,11 @@ Settle before you serve (see `ts/example/preempt-server.ts`).
 **Why it matters.** PAYMENT-REQUIRED is the offer in V2. A caller shown the body's price is shown a price that is not the one it would be asked to pay.
 **How to fix it.** Read the price you report from PAYMENT-REQUIRED (`decodePaymentRequiredHeader` in `@x402/core/http`), the same offer your payment step would sign, and fall back to the body only when the header is absent.
 
+## C8
+**What failed.** The client sent the PAYMENT-SIGNATURE header as raw JSON, as a value that is not base64, or as base64 that does not decode to a JSON object.
+**Why it matters.** The V2 HTTP transport defines the header as base64-encoded JSON, a PaymentPayload object, whatever the scheme. A seller that follows the transport cannot read any other form and refuses the payment.
+**How to fix it.** Serialise the PaymentPayload to JSON and base64-encode it with the standard alphabet before you set the header (`encodePaymentSignatureHeader` in `@x402/core/http` does both).
+
 ## C4
 **What failed.** After a settle, the client had not stored its own record, and a resume of the same job signed a second payment.
 **Why it matters.** The job was already settled. A second signature is a second payment for the same job key.
