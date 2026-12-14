@@ -1,5 +1,15 @@
 # Changelog
 ## Unreleased
+- `tools/merchant_rows.py`, the passive check of a merchant or paid-API row that accepted (XC-92, issue #177). XC-92's
+  first four criteria named this tool and `tests/test_merchant_rows.py`, and neither file existed. `--run <slug>`
+  sends nothing unless `matrix/rows/<slug>.json` exists, is of type merchant-paid-api, has the four consents ticked,
+  names the issue or pull request where the project agreed, and gives a public https testnet endpoint. A run is two
+  GETs at least 5 s apart: the origin's `robots.txt` (a rule that disallows the path stops the run with "not run:
+  robots", as does a `robots.txt` that cannot be read or is longer than 500 KiB), then the endpoint once, unpaid,
+  graded as `x402conf resource` grades it. It never pays, signs, sends a payment header, follows a redirect or asks a
+  facilitator path; each is refused before the request and checked again on the pacing log (`--check <bundle>`). A
+  mainnet-only row is not run. A passing run becomes the row's evidence through `tools/row_from_evidence.py`; a run
+  that does not pass changes nothing in the repository. XC-92 stays open: it depends on XC-54.
 - P4 no longer fails an offer whose amount is zero written as an integer string (`"0"`), in V2 (`amount`) or V1
   (`maxAmountRequired`). It is in atomic units, and V2 5.1.2 of the pinned spec does not say whether zero is allowed,
   so P4 passes with a warning line that names the entry. Before, P4 failed it with "amount must be a string of atomic

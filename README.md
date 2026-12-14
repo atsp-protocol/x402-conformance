@@ -524,6 +524,10 @@ one, comes from the environment, goes only to the host you name and is never pri
 mainnet and any third-party facilitator without written permission. A facilitator maintainer run sends one GET
 /supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no payment, only to a
 devnet or testnet endpoint whose operator gave written permission; it never follows a redirect.
+The passive check of a merchant or paid-API row that accepted (`tools/merchant_rows.py`) sends two GETs at least 5 s
+apart: the origin's `robots.txt`, then the row's testnet endpoint once, unpaid. It stops if `robots.txt` disallows the
+path or cannot be read, never follows a redirect, and is never run on a mainnet-only row
+([docs/MATRIX.md](docs/MATRIX.md#merchant-and-paid-api-rows-the-passive-check)).
 
 A client run installs the project's published client release in a container with no network at run time; the client signs only with a throwaway key made in the container, pays only the suite's loopback double, and nothing leaves the container.
 The run's results carry only each check's id, status and outcome; what the client printed and every detail stay in the
