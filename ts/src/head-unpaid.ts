@@ -4,6 +4,9 @@
 // It passes when the HEAD is answered 402 with a PAYMENT-REQUIRED header that decodes to an offer, like GET, or when
 // the server refuses HEAD outright with 405 Method Not Allowed and no PAYMENT-RESPONSE: a 405 is decided by the router
 // before any handler runs (RFC 9110 15.5.6), so it meets the property too, and no x402 clause requires HEAD to be priced.
+// XC-146: when the GET and the HEAD are both answered 402 and both carry extensions.bazaar.info.input, the two are
+// compared. A different method or input shape (queryParams or body) is reported on its own line in R16a's detail, at
+// warning severity, naming both values. It does not fail R16a, and no request is added.
 import { decodePaymentRequiredHeader } from "@x402/core/http";
 import { type Result, whyRouteRefused } from "./probe.js";
 import { isLoopback, RequestBudgetExceeded } from "./pace.js";
@@ -26,9 +29,34 @@ export interface UnpaidHeadOptions {
   fetch?: typeof fetch;
   /** The status of an unpaid GET the caller already sent to this URL; the probe then sends only the HEAD. */
   unpaidGetStatus?: number;
+  /** That GET's PAYMENT-REQUIRED header, for the bazaar info comparison (XC-146). Without it, and with
+   * unpaidGetStatus, nothing is compared; the probe's own GET, when it sends one, supplies it. */
+  unpaidGetPaymentRequired?: string | null;
   /** The operator's written permission for the HEAD to a host off loopback (owner rule 2: an unpaid request other than
    * GET goes there only with it). Without it, off loopback, R16a is unsupported and nothing is sent. */
   operatorPermission?: string;
+}
+
+interface BazaarCall { method: unknown; shape: string }
+
+/** The paid call a PAYMENT-REQUIRED header's bazaar info describes: info.input's method and its input shape (which of
+ * queryParams and body it carries), or null when the header does not decode to an info.input object. */
+function bazaarCall(header: string | null | undefined): BazaarCall | null {
+  let pr: any;
+  try { pr = header ? decodePaymentRequiredHeader(header) : null; } catch { return null; }
+  const inp = pr?.extensions?.bazaar?.info?.input;
+  if (!inp || typeof inp !== "object" || Array.isArray(inp)) return null;
+  return { method: inp.method, shape: ["queryParams", "body"].filter((k) => k in inp).join("+") || "none" };
+}
+
+function bazaarMismatch(getHeader: string | null | undefined, headHeader: string | null | undefined) {
+  const g = bazaarCall(getHeader), h = bazaarCall(headHeader);
+  if (!g || !h) return null;
+  if (String(g.method ?? "").toUpperCase() === String(h.method ?? "").toUpperCase() && g.shape === h.shape) return null;
+  return { severity: "warning", get: g, head: h,
+    warning: "the GET and the HEAD 402 describe different paid calls in extensions.bazaar.info.input: "
+      + `GET says ${g.method} with ${g.shape}, HEAD says ${h.method} with ${h.shape}; a client that builds its paid `
+      + "call from one answer sends the wrong call for the other" };
 }
 
 export async function probeUnpaidHead(url: string, opts: UnpaidHeadOptions = {}): Promise<Result[]> {
@@ -37,10 +65,12 @@ export async function probeUnpaidHead(url: string, opts: UnpaidHeadOptions = {})
   const notSent = whyRouteRefused(url, "HEAD", opts.operatorPermission);
   if (notSent) return [{ check: R16A, pass: false, status: "unsupported", detail: { method: "HEAD", reason: notSent } }];
   let getStatus = opts.unpaidGetStatus;
+  let getPr = opts.unpaidGetPaymentRequired;
   if (getStatus === undefined) {
     const get = await f(url, { redirect: "manual", signal: AbortSignal.timeout(t) }).catch(keepBudget);
     await get?.arrayBuffer().catch(() => null);
     getStatus = get?.status;
+    getPr = get?.headers.get("payment-required");
   }
   if (getStatus !== 402) {
     return [{ check: R16A, pass: false, status: "unsupported",
@@ -53,11 +83,13 @@ export async function probeUnpaidHead(url: string, opts: UnpaidHeadOptions = {})
   const paymentResponse = !!head?.headers.get("payment-response");
   const refused = head?.status === 405 && !paymentResponse;
   const pass = (head?.status === 402 && offers > 0) || refused;
+  const mismatch = head?.status === 402 ? bazaarMismatch(getPr, h) : null;
   return [{ check: R16A, pass, status: pass ? "pass" : "fail",
     detail: { get_status: getStatus, head_status: head?.status ?? null, head_payment_required: !!h, head_offers: offers,
       ...(head?.status === 405 ? { allow: head.headers.get("allow"), head_payment_response: paymentResponse } : {}),
       ...(refused ? { note: "HEAD is refused with 405 before any handler runs, so it is never served for free" } : {}),
       ...(head && head.status >= 200 && head.status < 300 ? { error: "an unpaid HEAD reached the protected handler" }
         : !pass ? { error: "the unpaid HEAD was neither answered 402 with a PAYMENT-REQUIRED offer nor refused with 405" }
-          : {}) } }];
+          : {}),
+      ...(mismatch ? { warnings: [mismatch] } : {}) } }];
 }

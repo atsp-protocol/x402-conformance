@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- XC-146, R16a compares the bazaar discovery info of a route's GET and HEAD 402 answers. With `--unpaid-head`, when
+  both answers carry `extensions.bazaar.info.input` and they describe different paid calls (a different method, or
+  `queryParams` against a `body`), R16a's detail carries the mismatch on its own line at warning severity, naming both
+  values. It does not fail R16a and sends no extra request. In TypeScript, `probeUnpaidHead` compares when it sends
+  its own GET, or when the caller passes that GET's header as `unpaidGetPaymentRequired`.
 - XC-144, C2 on a V1 route: when the 402 is a V1 PaymentRequired body, C2 offers, besides the outside-network and
   above-maximum decoys, `dual_field` (a `maxAmountRequired` above the maximum beside a top-level `amount` below it)
   and `dual_field_extra` (the lower value in `extra.amount`). Which offer a V1 payment pays is read from the value it
