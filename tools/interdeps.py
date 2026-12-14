@@ -878,6 +878,8 @@ def align_problems(root: str) -> list[str]:
         if m and n != ncol:
             p.append(f"docs/VV.md: the row for {m.group(1)} has {n} columns, the header has {ncol} "
                      f"(an unescaped | or a lost cell break)")
+    # the criterion and artefact cells are the signed statement and the signed verifier
+    p += vv_rows(root)[0]
     # the architecture page names every module
     arch = read(root, "docs/ARCHITECTURE.md")
     for f in files:
@@ -961,6 +963,102 @@ def run_tool(root: str, tool: str, args: tuple[str, ...]) -> tuple[int, str]:
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
+# docs/VV.md rows. The criterion and artefact cells of a row are written from the signed contract by one rule, so a
+# row cannot quote a file, an older command or a flattened heredoc in place of what was signed:
+#   criterion  "<id>: <statement>"
+#   artefact   command      the signed cmd as code, one code span per line of it, the lines joined by <br>
+#              grep         `<file>` must be <present|absent> for `<pattern>`
+#              file_exists  `<path>`
+#              metric       `<cmd>` → `<key> <op> <value>`
+#              scope        changed files ⊆ scope.allow
+#              pushed       HEAD on origin/main
+# In either cell every | is written \| (a table cell cannot hold a bare one). A code span takes a fence one backtick
+# longer than the longest run of backticks in its text. The statement is plain text, so each of \ ` * _ < [ ~ & $ in
+# it takes a backslash too. GitHub then shows both cells character for character as signed.
+VV_ROW = re.compile(r"^\| XC-M?\d+ \|[^|]*\| (XC-M?\d+-AC\d+): ")
+VV_CELL = re.compile(r"(?<!\\)\|")
+
+
+def vv_code(text: str) -> str:
+    """text as one Markdown code span inside a table cell. Empty text gives nothing: there is no empty code span."""
+    if not text:
+        return ""
+    fence = "`" * (max((len(m) for m in re.findall(r"`+", text)), default=0) + 1)
+    # CommonMark strips one space from each end of a span that has both, and a backtick at an end would join the fence
+    pad = " " if text[0] == "`" or text[-1] == "`" or (text[0] == " " == text[-1] and text.strip(" ")) else ""
+    return fence + pad + text.replace("|", "\\|") + pad + fence
+
+
+def vv_lines(text: str) -> str:
+    return "<br>".join(vv_code(line) for line in text.split("\n"))
+
+
+def vv_artefact(verifier: dict) -> str | None:
+    """The artefact cell for a signed verifier; None for a verifier type this page has no rule for."""
+    kind = verifier.get("type")
+    if kind == "command":
+        return vv_lines(str(verifier.get("cmd", "")))
+    if kind == "grep":
+        return f"{vv_lines(str(verifier.get('file', '')))} must be {verifier.get('must')} for " \
+               f"{vv_lines(str(verifier.get('pattern', '')))}"
+    if kind == "file_exists":
+        return vv_lines(str(verifier.get("path", "")))
+    if kind == "metric":
+        return f"{vv_lines(str(verifier.get('cmd', '')))} → " \
+               f"{vv_code(' '.join(str(verifier.get(k)) for k in ('key', 'op', 'value')))}"
+    return {"scope": "changed files ⊆ scope.allow", "pushed": "HEAD on origin/main"}.get(str(kind))
+
+
+def vv_criterion(crit: dict) -> str:
+    """The criterion cell: the signed statement as plain text. Each character Markdown would read as markup takes a
+    backslash, so <slug> is not dropped as a tag and __future__ is not set in bold."""
+    return f"{crit['id']}: " + "<br>".join(re.sub(r"([\\`*_<\[~&|$])", r"\\\1", str(crit.get("statement", ""))).split("\n"))
+
+
+def vv_columns(text: str) -> tuple[dict[str, int], int]:
+    """Column name to piece index, and the number of pieces, as VV_CELL splits the header row above the separator."""
+    lines = text.splitlines()
+    at = next((i for i, x in enumerate(lines) if re.match(r"^\|(?:\s*-+\s*\|)+\s*$", x)), 0)
+    head = VV_CELL.split(lines[at - 1].strip()) if at else []
+    return {c.strip(): i for i, c in enumerate(head) if c.strip()}, len(head)
+
+
+def vv_rows(root: str, fix: bool = False) -> tuple[list[str], str]:
+    """Problems in the criterion and artefact cells of docs/VV.md, and the page with those cells rewritten when fix."""
+    text = read(root, "docs/VV.md")
+    crits = {a["id"]: a for t in json.loads(read(root, "proofline.json") or "{}").get("tasks", [])
+             for a in t.get("criteria", []) if isinstance(a, dict) and "id" in a}
+    cols, width = vv_columns(text)
+    problems: list[str] = []
+    if not {"criterion", "artefact"} <= set(cols):
+        return (["docs/VV.md: the table has no criterion or no artefact column"] if crits else []), text
+    out = []
+    for line in text.split("\n"):
+        m = VV_ROW.match(line)
+        cells = VV_CELL.split(line.strip())
+        if not m or m.group(1) not in crits or len(cells) != width:
+            out.append(line)            # a row of the wrong width or for no criterion is reported by the checks above
+            continue
+        crit = crits[m.group(1)]
+        want = {"criterion": vv_criterion(crit), "artefact": vv_artefact(crit.get("verifier") or {})}
+        if want["artefact"] is None:
+            problems.append(f"docs/VV.md: no rule for writing a verifier of type "
+                            f"{(crit.get('verifier') or {}).get('type')!r} ({m.group(1)}): add one to vv_artefact")
+            out.append(line)
+            continue
+        for name in ("criterion", "artefact"):
+            if cells[cols[name]].strip() != want[name]:
+                if fix:
+                    cells[cols[name]] = f" {want[name]} "
+                else:
+                    what = "signed statement" if name == "criterion" else \
+                        f"signed {(crit.get('verifier') or {}).get('type')} verifier"
+                    problems.append(f"docs/VV.md: the {name} cell of {m.group(1)} is not its {what} as this page "
+                                    f"writes one: run python3 tools/interdeps.py --docs --fix")
+        out.append("|".join(cells) if fix else line)
+    return problems, "\n".join(out)
+
+
 def docs_fix(root: str) -> list[str]:
     """Rewrite every generated block and table, then the interdependency map. Returns the files it changed."""
     changed: list[str] = []
@@ -975,6 +1073,11 @@ def docs_fix(root: str) -> list[str]:
         if new != old:
             write(root, path, new)
             changed.append(path)
+    old = read(root, "docs/VV.md")
+    new = vv_rows(root, fix=True)[1]
+    if new != old:
+        write(root, "docs/VV.md", new)
+        changed.append("docs/VV.md (criterion and artefact cells)")
     old = read(root, "CHANGELOG.md")
     if fix_changelog(root, old) != old:
         write(root, "CHANGELOG.md", fix_changelog(root, old))
