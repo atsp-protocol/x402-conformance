@@ -429,3 +429,42 @@ class CostEquivalence(unittest.TestCase):
                 self.assertEqual(receipt["claimed_failed"], ["T3"], n)
                 t3 = [i for i in range(n) if "T3" in [t["id"] for t in vv.partition(SYNTH["tasks"], i, n)]][0]
                 self.assertEqual(problems, [f"shard {t3}/{n} failed"], n)  # T3 is claimed and fails
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+class TimeoutKillsGroup(unittest.TestCase):
+    """XC-174-AC01: a command past its timeout returns 124 within 10 s and leaves nothing it started running."""
+
+    def test_a_timed_out_command_returns_124_soon_and_its_background_child_is_gone(self) -> None:
+        import time
+        with tempfile.TemporaryDirectory() as d:
+            pidf = os.path.join(d, "child.pid")
+            # The background child keeps stdout open: killing only the shell would leave it running and the read hanging.
+            cmd = f"sleep 30 & echo $! > {pidf}; wait"
+            t0 = time.monotonic()
+            rc, out = vv.sh(cmd, 2)
+            elapsed = time.monotonic() - t0
+            self.assertEqual(rc, 124, out)
+            self.assertLess(elapsed, 2 + 10, f"returned after {elapsed:.1f} s")
+            with open(pidf) as f:
+                pid = int(f.read().strip())
+            for _ in range(50):
+                if not _alive(pid):
+                    break
+                time.sleep(0.1)
+            self.assertFalse(_alive(pid), f"background child {pid} still running")
+
+    def test_a_command_that_finishes_keeps_its_exit_code_and_both_streams(self) -> None:
+        rc, out = vv.sh("echo to-stdout; echo to-stderr >&2; exit 3", 30)
+        self.assertEqual(rc, 3)
+        self.assertIn("to-stdout", out)
+        self.assertIn("to-stderr", out)
