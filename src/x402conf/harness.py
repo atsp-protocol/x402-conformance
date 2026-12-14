@@ -224,8 +224,9 @@ def _amount_finding(a: dict[str, Any], amount_key: str, version: int) -> tuple[s
     net = a.get("network")
     if not isinstance(amt, str):
         return general, None
-    v2_net = version == 2 and isinstance(net, str) and bool(S.CAIP2.match(net))
-    if v2_net and net.startswith("xrpl:") and a.get("scheme") == "exact":
+    # The network when it is a V2 CAIP-2 id; None for V1 and for a V2 network P4 already fails as not CAIP-2.
+    v2_net = net if version == 2 and isinstance(net, str) and S.CAIP2.match(net) else None
+    if v2_net is not None and v2_net.startswith("xrpl:") and a.get("scheme") == "exact":
         asset = a.get("asset")
         if asset == "XRP":
             return "amount must be a string of XRP drops (an integer) greater than 0 (XRPL exact scheme)", None
@@ -240,10 +241,10 @@ def _amount_finding(a: dict[str, Any], amount_key: str, version: int) -> tuple[s
         return general, None
     if _DIGITS.match(amt):
         # Not greater than 0 (the first line) and all digits: the value is zero.
-        where = f" on {net}" if v2_net else ""
+        where = f" on {v2_net}" if v2_net is not None else ""
         return None, (f"{amount_key} '{amt[:64]}'{where} is a string of atomic units with the value zero; the pinned "
                       "spec does not say whether an amount of zero is allowed, so it was not graded as a failure")
-    if v2_net and not net.startswith(_DOCUMENTED_NAMESPACES) and _positive(_PLAIN_DECIMAL, amt):
+    if v2_net is not None and not v2_net.startswith(_DOCUMENTED_NAMESPACES) and _positive(_PLAIN_DECIMAL, amt):
         return None, (f"amount '{amt}' on {net} is not in atomic units; the pinned spec has no scheme document for "
                       "this network, so its own amount format was not graded")
     return general, None
