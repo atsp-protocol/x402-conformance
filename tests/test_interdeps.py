@@ -16,6 +16,8 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOL = os.path.join(ROOT, "tools", "interdeps.py")
+ROW = re.compile(r"^\| XC-M?\d+ \|[^|]*\| (XC-M?\d+-AC\d+): ")      # a docs/VV.md row, and its criterion
+SPLIT = re.compile(r"(?<!\\)\|")                                 # the cell breaks of a row
 NEW_CHECK = '    "R98": {"profile": "resilience", "basis": "x"},\n'
 
 
@@ -36,6 +38,34 @@ def edit(root: str, path: str, old: str, new: str) -> None:
 def append(root: str, path: str, text: str) -> None:
     with open(os.path.join(root, path), "a", encoding="utf-8") as h:
         h.write(text)
+
+
+def _tool():
+    """tools/interdeps.py as a module, for the functions that write a docs/VV.md cell."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("interdeps_tool", TOOL)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _unspan(cell: str) -> str:
+    """What a reader sees in an artefact cell made of code spans joined by <br>: the reverse of the tool's rule, written
+    apart from it (the fence is the opening run of backticks; one space inside each end goes when both ends have one,
+    as CommonMark strips it; \\| is the table's |)."""
+    lines = []
+    for part in cell.strip().split("<br>"):
+        if not part:
+            lines.append("")
+            continue
+        n = len(part) - len(part.lstrip("`"))
+        assert n and part.endswith("`" * n), part
+        body = part[n:-n].replace("\\|", "|")
+        if body.startswith(" ") and body.endswith(" ") and body.strip(" "):
+            body = body[1:-1]
+        lines.append(body)
+    return "\n".join(lines)
 
 
 class Interdeps(unittest.TestCase):
@@ -374,6 +404,23 @@ class Interdeps(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn("docs/VV.md: the row for XC-97-AC09 has 6 columns, the header has 5", out)
 
+    def test_a_vv_row_that_is_not_the_signed_command_fails_and_fix_rewrites_it(self) -> None:
+        with open(os.path.join(self.copy, "docs", "VV.md"), encoding="utf-8") as h:
+            row = next(x for x in h.read().splitlines() if "| XC-08-AC01: " in x)
+        cells = SPLIT.split(row)
+        cells[4] = " `tests/test_offline.py` "
+        edit(self.copy, "docs/VV.md", row, "|".join(cells))
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("docs/VV.md: the artefact cell of XC-08-AC01 is not its signed command verifier as this page "
+                      "writes one: run python3 tools/interdeps.py --docs --fix", out)
+        rc, out = run("--docs", "--fix", root=self.copy)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("docs-aligned: fixed docs/VV.md (criterion and artefact cells)", out)
+        with open(os.path.join(self.copy, "docs", "VV.md"), encoding="utf-8") as h, \
+                open(os.path.join(ROOT, "docs", "VV.md"), encoding="utf-8") as real:
+            self.assertEqual(h.read(), real.read())
+
     def test_a_signed_task_called_proposed_in_unreleased_fails_and_fix_rewrites_it(self) -> None:
         edit(self.copy, "CHANGELOG.md", "## Unreleased\n", "## Unreleased\n- Something new (proposed task XC-33).\n")
         rc, out = run("--docs", root=self.copy)
@@ -412,6 +459,140 @@ class Interdeps(unittest.TestCase):
 
         for i in I.action_inputs(ROOT):
             self.assertRegex(text, rf"(?m)^\| `{re.escape(i)}` \| ")
+
+
+class VvRows(unittest.TestCase):
+    """docs/VV.md: the criterion and artefact cells of a row are the signed statement and the signed verifier, written
+    by one rule. The tool's row functions read only proofline.json and docs/VV.md, so each test works on a directory
+    that holds those two files."""
+
+    def setUp(self) -> None:
+        self.tool = _tool()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = self.tmp.name
+        os.makedirs(os.path.join(self.root, "docs"))
+        for f in ("proofline.json", os.path.join("docs", "VV.md")):
+            shutil.copy2(os.path.join(ROOT, f), os.path.join(self.root, f))
+        with open(os.path.join(self.root, "proofline.json"), encoding="utf-8") as h:
+            self.crits = {a["id"]: a for t in json.load(h)["tasks"] for a in t["criteria"]}
+        with open(os.path.join(self.root, "docs", "VV.md"), encoding="utf-8") as h:
+            self.page = h.read()
+        self.rows = {m.group(1): x for x in self.page.split("\n") if (m := ROW.match(x))}
+
+    def first(self, want) -> str:
+        return next(i for i, a in self.crits.items() if want(a["verifier"]))
+
+    def breaks(self, cid: str, cell: int, text: str, says: str) -> None:
+        """With one cell of one row replaced, the check gives exactly one line, naming the criterion and the cell, and
+        the fix gives back the committed page byte for byte."""
+        cells = SPLIT.split(self.rows[cid])
+        cells[cell] = text
+        broken = "|".join(cells)
+        self.assertNotEqual(broken, self.rows[cid])
+        with open(os.path.join(self.root, "docs", "VV.md"), "w", encoding="utf-8") as h:
+            h.write(self.page.replace(self.rows[cid], broken, 1))
+        self.assertEqual(self.tool.vv_rows(self.root)[0],
+                         [f"docs/VV.md: the {says} as this page writes one: run python3 tools/interdeps.py --docs --fix"])
+        self.assertEqual(self.tool.vv_rows(self.root, fix=True), ([], self.page))
+
+    def test_the_committed_rows_are_the_signed_statements_and_verifiers(self) -> None:
+        self.assertEqual(sorted(self.rows), sorted(self.crits))
+        for cid, a in self.crits.items():
+            cells = SPLIT.split(self.rows[cid].strip())
+            self.assertEqual(cells[3].strip(), self.tool.vv_criterion(a), cid)
+            self.assertEqual(cells[4].strip(), self.tool.vv_artefact(a["verifier"]), cid)
+        self.assertEqual(self.tool.vv_rows(self.root), ([], self.page))
+        self.assertEqual(self.tool.vv_rows(self.root, fix=True), ([], self.page))
+
+    def test_a_row_that_quotes_a_file_or_another_command_in_place_of_the_signed_command_fails(self) -> None:
+        cid = self.first(lambda v: v["type"] == "command" and not re.search(r"[\n|`]", v["cmd"]))
+        cmd = self.crits[cid]["verifier"]["cmd"]
+        for other in ("`tests/test_offline.py`", f"`{cmd} -v`", f"`{cmd[:-1]}`", f"`{cmd}` and more", "", f"``{cmd}``",
+                      cmd):
+            with self.subTest(other=other):
+                self.breaks(cid, 4, f" {other} ", f"artefact cell of {cid} is not its signed command verifier")
+
+    def test_a_many_line_command_is_one_code_span_a_line_and_a_flattened_one_fails(self) -> None:
+        many = [i for i, a in self.crits.items() if "\n" in a["verifier"].get("cmd", "")]
+        self.assertGreaterEqual(len(many), 10)
+        for cid in many:
+            cmd = self.crits[cid]["verifier"]["cmd"]
+            cell = SPLIT.split(self.rows[cid].strip())[4]
+            self.assertEqual(_unspan(cell), cmd, cid)
+            says = f"artefact cell of {cid} is not its signed command verifier"
+            self.breaks(cid, 4, " `" + cmd.replace("\n", " ").replace("|", "\\|") + "` ", says)
+            self.breaks(cid, 4, cell.replace("<br>", "", 1), says)
+
+    def test_a_grep_file_metric_scope_or_pushed_cell_that_is_not_the_signed_verifier_fails(self) -> None:
+        for kind in ("grep", "file_exists", "metric", "scope", "pushed"):
+            cid = self.first(lambda v, k=kind: v["type"] == k)
+            cell = SPLIT.split(self.rows[cid])[4]
+            for text in (" ", " `x` ", cell.replace("present", "absent") if "present" in cell else cell + "x "):
+                with self.subTest(kind=kind, text=text):
+                    self.breaks(cid, 4, text, f"artefact cell of {cid} is not its signed {kind} verifier")
+
+    def test_a_reworded_statement_fails(self) -> None:
+        cid = self.first(lambda v: v["type"] == "command")
+        cell = SPLIT.split(self.rows[cid])[3]
+        for text in (cell.rstrip() + " (roughly) ", f" {cid}: ", cell.replace(": ", ": x", 1)):
+            with self.subTest(text=text):
+                self.breaks(cid, 3, text, f"criterion cell of {cid} is not its signed statement")
+
+    def test_a_statement_with_markup_characters_is_written_with_each_one_escaped(self) -> None:
+        marked = [i for i, a in self.crits.items() if re.search(r"<[a-z]+>|__", a["statement"])]
+        self.assertGreaterEqual(len(marked), 5)
+        for cid in marked:
+            cell = SPLIT.split(self.rows[cid].strip())[3].strip()
+            self.assertNotRegex(cell, r"(?<!\\)[<_]", cid)
+            self.assertEqual(re.sub(r"\\(.)", r"\1", cell), f"{cid}: {self.crits[cid]['statement']}")
+
+    def test_a_verifier_type_with_no_rule_is_named_and_the_fix_leaves_its_row_alone(self) -> None:
+        cid = self.first(lambda v: v["type"] == "pushed")
+        path = os.path.join(self.root, "proofline.json")
+        with open(path, encoding="utf-8") as h:
+            doc = json.load(h)
+        for t in doc["tasks"]:
+            for a in t["criteria"]:
+                if a["id"] == cid:
+                    a["verifier"] = {"type": "attested"}
+        with open(path, "w", encoding="utf-8") as h:
+            json.dump(doc, h)
+        problems, text = self.tool.vv_rows(self.root, fix=True)
+        self.assertEqual(problems, [f"docs/VV.md: no rule for writing a verifier of type 'attested' ({cid}): add one to "
+                                    f"vv_artefact"])
+        self.assertEqual(text, self.page)
+
+    def test_a_page_with_no_artefact_column_fails(self) -> None:
+        with open(os.path.join(self.root, "docs", "VV.md"), "w", encoding="utf-8") as h:
+            h.write(self.page.replace("| artefact |", "| how |", 1))
+        self.assertEqual(self.tool.vv_rows(self.root)[0], ["docs/VV.md: the table has no criterion or no artefact column"])
+
+    def test_cells_are_written_so_that_a_table_and_a_code_span_keep_every_character(self) -> None:
+        code, artefact = self.tool.vv_code, self.tool.vv_artefact
+        self.assertEqual(code("a | b"), "`a \\| b`")
+        self.assertEqual(code("^\\| S1 \\|"), "`^\\\\| S1 \\\\|`")
+        self.assertEqual(code("x `y` z"), "``x `y` z``")
+        self.assertEqual(code("```mermaid"), "```` ```mermaid ````")
+        self.assertEqual(code(" x "), "`  x  `")
+        self.assertEqual(code("   "), "`   `")
+        self.assertEqual(code("  x"), "`  x`")
+        self.assertEqual(code(""), "")
+        self.assertEqual(artefact({"type": "command", "cmd": "a <<'PY'\n  b | c\n\nPY"}),
+                         "`a <<'PY'`<br>`  b \\| c`<br><br>`PY`")
+        self.assertEqual(artefact({"type": "grep", "file": "f", "pattern": "p|q", "must": "absent"}),
+                         "`f` must be absent for `p\\|q`")
+        self.assertEqual(artefact({"type": "metric", "cmd": "c", "key": "k", "op": "==", "value": 0}), "`c` → `k == 0`")
+        self.assertEqual(artefact({"type": "file_exists", "path": "a/b"}), "`a/b`")
+        self.assertEqual(artefact({"type": "scope"}), "changed files ⊆ scope.allow")
+        self.assertEqual(artefact({"type": "pushed"}), "HEAD on origin/main")
+        self.assertIsNone(artefact({"type": "attested"}))
+        statement = "rows/<slug>.json, __future__, a|b, 5 * 2, $f & [x] `y` ~z \\"
+        self.assertEqual(self.tool.vv_criterion({"id": "XC-1-AC01", "statement": statement}),
+                         "XC-1-AC01: rows/\\<slug>.json, \\_\\_future\\_\\_, a\\|b, 5 \\* 2, \\$f \\& \\[x] \\`y\\` \\~z "
+                         "\\\\")
+        for cmd in ("a", "a\nb", "a\n\n  b | `c`\n", " lead and trail ", "``` ` ``", "x\n   \ny", "\\|"):
+            self.assertEqual(_unspan(artefact({"type": "command", "cmd": cmd})), cmd, cmd)
 
 
 if __name__ == "__main__":

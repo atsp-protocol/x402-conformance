@@ -7,6 +7,13 @@
   is now "must be a string of atomic units (an integer with no sign, decimal point or exponent)". Unchanged: an amount
   that is missing, null, negative, a decimal (`"0.0"`, `"0.01"`) or not a string still fails P4, and the XRPL exact
   scheme keeps its own rule, under which zero fails. The Python and TypeScript ports grade the same.
+- `tools/interdeps.py --docs` now compares the criterion and artefact cells of every `docs/VV.md` row with the signed
+  contract, and `--docs --fix` rewrites them. Before, it checked only that each criterion had one row of the right
+  width, so a row could quote a file, an older command or a heredoc flattened to one line in place of the signed
+  command (issue #180). The artefact cell of a `command` criterion is now the signed `cmd` exactly, one code span to a
+  line for a command of several lines; the other verifier types have one fixed wording each. 32 command rows, 18
+  other artefact cells and 10 statements are corrected, and characters that Markdown reads as markup are escaped in
+  statements, so `<slug>` and `__future__` show on the rendered page. How a row is written is stated above the table.
 - XC-146, R16a compares the bazaar discovery info of a route's GET and HEAD 402 answers. With `--unpaid-head`, when
   both answers carry `extensions.bazaar.info.input` and they describe different paid calls (a different method, or
   `queryParams` against a `body`), R16a's detail carries the mismatch on its own line at warning severity, naming both
