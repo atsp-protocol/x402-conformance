@@ -9,6 +9,8 @@ CI runs the criteria in shards (XC-125). `tools/vv.py verify --shard I/N` verifi
 
 The partition is by measured cost (XC-126). `vv/costs.json` holds each task's median seconds from recent CI shard receipts, and `--shard I/N` takes the tasks longest first and gives each to the shard with the smallest total so far, ties to the lowest index; a task with no cost counts as the median, and each shard runs its tasks in contract order. Without the file the split falls back to position, task k in shard k modulo N. Each shard receipt records the split and the hash of `vv/costs.json`, and the merge fails when they differ between shards or from the checkout's file. To refresh the costs from a run, download its `vv-shard-*` artifacts into a directory and run `python3 tools/vv.py costs DIR --run RUN_ID` (repeat `--run` for each run the receipts came from); `python3 tools/vv.py costs --predict` prints the largest shard's predicted minutes for the matrix in `ci.yml`. The costs only decide which shard runs a task: every criterion still runs on every run.
 
+A `command` or `metric` criterion runs in its own process group (XC-174). When it runs past its `timeout_s`, vv kills that whole process group, so no process the command started keeps running or holds its output open, and the criterion fails with exit 124 within seconds of its timeout.
+
 Contract state: **signed by the owner key** (`guard/owner.pub`). The owner signs on his own machine (`proofline contract sign`), and CI
 verifies `proofline.json.sig` against `guard/owner.pub`. Anyone can repeat that check from a clone with
 `node tools/verify-sig.mjs` or `npx -y @optitransfer/proofline@next contract verify-sig`.
