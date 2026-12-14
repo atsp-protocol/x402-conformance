@@ -17,6 +17,23 @@ from x402conf import spec as S
 from x402conf.types import Json
 
 
+# XC-174: three tests read the output of one plain `x402conf demo --dir` run (provenance, the badge, the job summary).
+# It runs once per module (about 4 s); each test gets its own copy of the directory and writes only in its copy. The
+# demo's own test (test_demo_passes_in_under_60_seconds_with_no_wallet) still makes and times its own run.
+_PLAIN_DEMO: list[str] = []
+
+
+def plain_demo_into(d: str) -> None:
+    import shutil
+    if not _PLAIN_DEMO:
+        src = tempfile.mkdtemp()
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = cli.main(["demo", "--dir", src])
+        assert rc == 0, f"the plain demo exited {rc}"
+        _PLAIN_DEMO.append(src)
+    shutil.copytree(_PLAIN_DEMO[0], d, dirs_exist_ok=True)
+
+
 def fails(results):
     return {r["check"].split()[0] for r in results if not r["pass"]}
 
@@ -619,7 +636,7 @@ class Report(unittest.TestCase):
         self.assertEqual(cli.badge([], "unsupported")["message"], "unsupported")
         d = tempfile.mkdtemp()
         with contextlib.redirect_stdout(io.StringIO()):
-            cli.main(["demo", "--dir", d])
+            plain_demo_into(d)
             cli.main(["report", "--dir", d, "--badge", os.path.join(d, "b.json")])
         self.assertEqual(json.load(open(os.path.join(d, "b.json")))["color"], "brightgreen")
 
@@ -735,7 +752,7 @@ class Provenance(unittest.TestCase):
         from x402conf import __version__
         d = tempfile.mkdtemp()
         with contextlib.redirect_stdout(io.StringIO()):
-            cli.main(["demo", "--dir", d])
+            plain_demo_into(d)
         docs = [f for f in sorted(os.listdir(d)) if f.endswith(".json")]
         self.assertTrue(docs)
         for f in docs:
@@ -748,7 +765,7 @@ class Provenance(unittest.TestCase):
         d = tempfile.mkdtemp()
         summary = os.path.join(d, "summary.md")
         with contextlib.redirect_stdout(io.StringIO()):
-            cli.main(["demo", "--dir", d])
+            plain_demo_into(d)
             cli.action_summary({"X402C_DIR": d, "X402C_WANT_402": "true", "X402C_FAIL": "false",
                                 "GITHUB_STEP_SUMMARY": summary})
         last = open(summary).read().strip().splitlines()[-1]

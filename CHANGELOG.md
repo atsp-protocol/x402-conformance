@@ -1,5 +1,12 @@
 # Changelog
 ## Unreleased
+- The three slowest test modules run faster on the same tests (task XC-174). `tests/test_interdeps.py` reuses the real
+  answer of `tools/mutation_matrix.py --check` for identical inputs (every `.py` under `src/` and `tests/`, the TypeScript
+  tests, the tool and its committed matrix), and copies the tree only for tests that change it; `tests/test_parity.py`
+  makes the plain parity run in full and then the fault and outbound-probe runs in parallel without reinstalling the
+  harnesses; `tests/test_offline.py` shares one plain demo run between the three tests that only read it. No test or
+  assertion is removed. `tools/suite_times.py` gives each test module's seconds from a GitHub job log of the
+  `unittest -v` run, so the times are measured on CI.
 - `tools/merchant_rows.py`, the passive check of a merchant or paid-API row that accepted (XC-92, issue #177). XC-92's
   first four criteria named this tool and `tests/test_merchant_rows.py`, and neither file existed. `--run <slug>`
   sends nothing unless `matrix/rows/<slug>.json` exists, is of type merchant-paid-api, has the four consents ticked,
