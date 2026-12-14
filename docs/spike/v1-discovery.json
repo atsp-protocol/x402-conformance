@@ -1,0 +1,35 @@
+{
+ "note": "Spike for XC-209 (14 Dec 2026), run in the owner's outside demo repository atsp-protocol/x402-conformance-demo, which calls this repository's reusable workflow at @v1 with an empty consent (nothing listed). Values from that run (spike-results artifact) and from gh attestation verify of its run.json with --signer-workflow.",
+ "v1_call": {
+  "v1_commit": "685000eaa79e28ca9387681daf6fef19125aa0a8",
+  "v1_tag_object": "3856bd90c09e6584a498227fa84912e56145ed49",
+  "job_workflow_sha": "685000eaa79e28ca9387681daf6fef19125aa0a8",
+  "signer_digest": "3856bd90c09e6584a498227fa84912e56145ed49",
+  "signer_uri": "https://github.com/atsp-protocol/x402-conformance/.github/workflows/conformance.yml@refs/tags/v1",
+  "caller_commit": "ad6c55a3610e5b272109d467a4fb2b09f9e17458",
+  "run_url": "https://github.com/atsp-protocol/x402-conformance-demo/actions/runs/49411300852",
+  "runner_environment": "github-hosted",
+  "finding": "signer_digest is v1's annotated tag object, not the commit; gh attestation verify --signer-digest <commit> passes only when --repo is this repository (it resolves the tag there), so an outside caller is refused by a commit-pinned check (addendum 7; XC-210 accepts the recorded tag object)."
+ },
+ "job_token": {
+  "token": "github.token",
+  "other_repo": "atsp-protocol/x402-conformance",
+  "job_token_cross_repo_list": true,
+  "job_token_cross_repo_download": true,
+  "list_status": 200,
+  "artifacts_status": 200,
+  "download_status": 200,
+  "run_id": "49410191709",
+  "artifact_id": "16816048817"
+ },
+ "topic_search": {
+  "search_found_other_repo": true,
+  "topic_added_at": "2026-12-14T22:40:58Z",
+  "first_found_at": "2026-12-14T22:41:08Z",
+  "search_lag_minutes": 0.17
+ },
+ "v1_tag": {
+  "plain_tag_no_release": true,
+  "immutable_releases": "not reported by the repository API (null)"
+ }
+}

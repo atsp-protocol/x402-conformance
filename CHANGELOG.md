@@ -1,5 +1,11 @@
 # Changelog
 ## Unreleased
+- `docs/spike/v1-discovery.json` (XC-209) records what a call of the reusable workflow at `@v1` from another repository
+  signs. The certificate's signer digest is `v1`'s annotated tag object, not the release commit, and
+  `gh attestation verify --signer-digest <commit>` passes only when `--repo` is this repository, so a commit-pinned check
+  refuses every outside caller; XC-210 accepts the recorded tag object instead. It also records that a workflow's own
+  token can list and download another public repository's run artifacts, and that the topic search found the demo
+  repository within about ten seconds.
 - The three slowest test modules run faster on the same tests (task XC-174). `tests/test_interdeps.py` reuses the real
   answer of `tools/mutation_matrix.py --check` for identical inputs (every `.py` under `src/` and `tests/`, the TypeScript
   tests, the tool and its committed matrix), and copies the tree only for tests that change it; `tests/test_parity.py`
