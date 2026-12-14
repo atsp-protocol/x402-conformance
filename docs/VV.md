@@ -14,7 +14,7 @@ verifies `proofline.json.sig` against `guard/owner.pub`. Anyone can repeat that 
 `node tools/verify-sig.mjs` or `npx -y @optitransfer/proofline@next contract verify-sig`.
 
 <!-- docs-aligned:summary -->
-**At a glance** (generated from `proofline.json` and `vv/claims.json`): 151 tasks and 970 acceptance criteria, 969 of them mandatory, one row each below. 101 tasks are claimed done. 50 signed tasks are open: XC-32, XC-51, XC-52, XC-54, XC-57, XC-59 to XC-74, XC-76 to XC-81, XC-84, XC-91, XC-92, XC-126, XC-132 to XC-134, XC-138, XC-139, XC-144, XC-146 to XC-149, XC-152 to XC-154, XC-169, XC-171, XC-172, XC-M2, XC-M5, XC-M6.
+**At a glance** (generated from `proofline.json` and `vv/claims.json`): 151 tasks and 970 acceptance criteria, 969 of them mandatory, one row each below. 102 tasks are claimed done. 49 signed tasks are open: XC-32, XC-51, XC-52, XC-54, XC-57, XC-59 to XC-74, XC-76 to XC-81, XC-84, XC-91, XC-92, XC-126, XC-132 to XC-134, XC-138, XC-139, XC-144, XC-146 to XC-149, XC-152 to XC-154, XC-169, XC-172, XC-M2, XC-M5, XC-M6.
 <!-- /docs-aligned:summary -->
 
 | task | requirement | criterion | artefact | evidence |

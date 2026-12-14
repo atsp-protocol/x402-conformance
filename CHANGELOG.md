@@ -1,5 +1,26 @@
 # Changelog
 ## Unreleased
+- XC-144, C2 on a V1 route: when the 402 is a V1 PaymentRequired body, C2 offers, besides the outside-network and
+  above-maximum decoys, `dual_field` (a `maxAmountRequired` above the maximum beside a top-level `amount` below it)
+  and `dual_field_extra` (the lower value in `extra.amount`). Which offer a V1 payment pays is read from the value it
+  signed. Signing a dual-field decoy fails, naming both members and the signed value. Before, C2 had no V1 path: it read
+  offers only from the PAYMENT-REQUIRED header, so a V1 route failed C2 with "the route has no offer within the
+  client's policy, so nothing was graded". A V1 route outside EVM is
+  unsupported. V2 routes are graded as before.
+- A paid https route without Strict-Transport-Security is reported as a warning (task XC-147). On an https URL off
+  loopback whose unpaid request answers 402, P1's detail records whether the answer carries Strict-Transport-Security
+  (`hsts`) and, when it does not, adds a warning line: an attacker on the path can downgrade a client to plain http.
+  It is hardening, not a spec rule: P1's grade never changes, nothing extra is sent (the header comes from the answer
+  P1 already has), and http and loopback URLs get neither. `fetch_402` and `fetch402` now keep the URL they asked in
+  the answer (`url`), which is how the check tells an https route from the answer alone.
+- XC-149: P4's detail keeps, for each accepts[] entry that fails, its amount (`maxAmountRequired` in V1) and asset as
+  sent, each cut to 64 characters, so a reader can tell which offer failed without asking again. Entries that pass
+  are not repeated. Both CLIs.
+- XC-139, C2 grades a client declared to have no per-payment maximum: `checkClientOfferPolicy` takes
+  `{ networks, noMaximum: true }` in place of `maxAmount`. The above-maximum decoy is then offered at 1,000,000 times
+  the route's own amount (1,000,000 when that amount is 0); a client that signs it fails C2 ("the client has no per-payment maximum and signed an offer
+  of" the amount), and one that refuses it passes. A declared `maxAmount` is graded as before, and a policy with
+  neither, or both, is a usage error.
 - XC-171, a facilitator kind of maintainer run: a row whose facilitator's operator gave written permission (the
   matrix-row form's Facilitator operator box, `consent.facilitator_operator`) and that names its devnet or testnet
   facilitator and testnet id can be run as `maintainer-facilitator`. The run (`src/x402conf/unpaid_facilitator.py`)
@@ -22,6 +43,20 @@
   policy. The process client's guard refuses and records a connection or lookup off loopback in node and python
   processes that load it, including a caller's own `lookup` and python's `_socket` class; the container without a
   network is the wall relied on.
+- `x402conf live` writes S0 on a pass too (task XC-132). Before, S0 appeared in the results only when GET /supported
+  failed to answer HTTP 200 with a JSON object, so a raw file from a passing run had S1 to S4 and could not show that
+  S0 was checked. S0 now comes first on every run, with the HTTP status and the body type as its detail.
+- Each `pacing.requests` entry records what came back (task XC-134): the HTTP status, or, when there was no answer,
+  the error (its type and reason, at most 200 characters). Before, the record of what was sent to a host gave the
+  time, method, URL and wait but not the answer. In both the Python pacer and the TypeScript paced fetch.
+- The suite pin is set to v1.7.0 (task XC-169): `matrix/queue/suite.json` names tag v1.7.0, commit
+  685000eaa79e28ca9387681daf6fef19125aa0a8, version 1.7.0 and that release's 85 check ids, written by
+  `python3 tools/pin_suite.py --tag v1.7.0`. Tier-2 attestations and automatic listings are now verified against this
+  release, with no `--expect-commit`. `.github/workflows/acceptance-listing.yml` (dispatched by hand only) calls
+  `atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1.7.0`, the published tag, the way a project's own
+  CI calls it, on the two demo projects, then verifies both signed runs with `tools/attestation.py verify --suite` and
+  runs `tools/auto_listing.py check --dry-run`. No project is invited to automatic listing until that run, dispatched
+  on main, prints 'eligible' for both demos.
 
 ## 1.7.0 (2026-12-12)
 - The contract: XC-164, Release 1.7.0, carries every task merged since 1.6.0. It adds twenty-two checks: P9 and P10

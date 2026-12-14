@@ -174,8 +174,11 @@ def run_live(base: str, *, timeout: float = 10, opener: Opener | None = None,
     if r["status"] != 200 or not isinstance(r["json"], dict):
         return {"target": base, "mode": "live-GET-only", "http": r["status"], "ms": r["ms"], "raw": r["raw"],
                 "checks": [result(S0, False, {"http": r["status"], "body_type": type(r["json"]).__name__})]}
+    # S0 is written on a pass too (XC-132), so the raw results show that it was checked and what it saw.
+    s0 = result(S0, True, {"http": r["status"], "body_type": type(r["json"]).__name__})
     return {"target": base, "mode": "live-GET-only", "http": r["status"], "ms": r["ms"],
-            "checks": check_supported(r["json"]), "kinds_total": len(r["json"].get("kinds") or []), "raw": r["raw"]}
+            "checks": [s0, *check_supported(r["json"])], "kinds_total": len(r["json"].get("kinds") or []),
+            "raw": r["raw"]}
 
 
 # ---------------- resource servers, GET by default: the 402 answer ----------------
@@ -260,8 +263,9 @@ def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None, metho
             status, headers, got = int(r.status), dict(r.headers.items()), r.read(MAX_BYTES + 1)
     except urllib.error.HTTPError as e:
         status, headers, got = int(e.code), dict(e.headers.items()) if e.headers else {}, e.read(MAX_BYTES + 1)
+    # url (XC-147): the URL asked, so check_402 can tell an https route off loopback from the answer alone
     return {"status": status, "headers": {k.lower(): v for k, v in headers.items()}, "body": got[:MAX_BYTES],
-            "ms": int((time.time() - t0) * 1000)}
+            "ms": int((time.time() - t0) * 1000), "url": url}
 
 
 def _decode_header(v: str) -> Any:
@@ -347,6 +351,35 @@ def not_a_paid_route(status: int, ev: Json) -> bool:
     return redirect_or_client_error and ev["payment_required_header"] is False and ev["x402_body"] is False
 
 
+HSTS_WARNING = ("this https route takes payments and its 402 answer has no Strict-Transport-Security, so an attacker on "
+                "the path can downgrade a client to plain http; hardening, not a spec rule")
+
+
+def _hsts(resp: Json) -> Json:
+    """XC-147: on an https URL off loopback, whether the 402 answer carries Strict-Transport-Security, and a warning
+    line when it does not. Read from the answer P1 already has, so nothing is sent; it never fails P1. Empty for an
+    http or loopback URL, or an answer recorded without its URL."""
+    url = resp.get("url")
+    if not isinstance(url, str) or urllib.parse.urlsplit(url).scheme.lower() != "https" or pacing.is_loopback(url):
+        return {}
+    if str((resp.get("headers") or {}).get("strict-transport-security") or "").strip():
+        return {"hsts": True}
+    return {"hsts": False, "warnings": [{"severity": "warning", "warning": HSTS_WARNING}]}
+
+
+AS_SENT_MAX = 64
+
+
+def _as_sent(v: Any) -> Any:
+    """XC-149: a value as the entry sent it, for P4's detail: a string cut to 64 characters, an object or array as its
+    compact JSON cut to 64, anything else (a number, true, false, null) as it is. resource.ts asSent is the same."""
+    if isinstance(v, str):
+        return v[:AS_SENT_MAX]
+    if isinstance(v, dict | list):
+        return json.dumps(v, separators=(",", ":"), ensure_ascii=False)[:AS_SENT_MAX]
+    return v
+
+
 def check_402(resp: Json) -> list[CheckResult]:
     out: list[CheckResult] = []
     status = resp["status"]
@@ -357,7 +390,7 @@ def check_402(resp: Json) -> list[CheckResult]:
             na = {**result(P1, False, {**ev, "warning": P1_NOT_A_PAID_ROUTE}, severity="warning"), "status": "not_applicable"}
             return [cast(CheckResult, na)]
         return [result(P1, False, ev)]
-    out.append(result(P1, True, {"http": status}))
+    out.append(result(P1, True, {"http": status, **_hsts(resp)}))
     pr: Any = None
     where, err = None, None
     hv = resp["headers"].get("payment-required")
@@ -401,7 +434,12 @@ def check_402(resp: Json) -> list[CheckResult]:
     entries = [{"index": i, "scheme": a.get("scheme") if isinstance(a, dict) else None,
                 "network": a.get("network") if isinstance(a, dict) else None,
                 "problems": _accept_problems(a, int(version))} for i, a in enumerate(accepts)]
-    bad = [e for e in entries if e["problems"]]
+    # XC-149: a failing entry also keeps its amount (maxAmountRequired in V1) and asset as sent, so a reader can tell
+    # which offer failed without asking again; an entry that passes is not repeated.
+    akey = "amount" if int(version) == 2 else "maxAmountRequired"
+    bad = [{**e, "amount": _as_sent(a.get(akey)) if isinstance(a, dict) else None,
+            "asset": _as_sent(a.get("asset")) if isinstance(a, dict) else None}
+           for e, a in zip(entries, accepts, strict=True) if e["problems"]]
     p4: Json = {"accepts": len(entries), "problems": bad[:10]}
     # A warning (XC-135, XC-143) is its own line in the detail, at warning severity, and does not fail P4.
     warns = [{"index": i, "network": a.get("network"), "severity": "warning", "warning": w}
