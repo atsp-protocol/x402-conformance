@@ -210,8 +210,14 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
         return bad + ["no verified attestation of the suite's workflow for this row"]
     if doc.get("signer") != "suite-workflow":
         return bad + ["signed by the project's own workflow, not the suite's (signer 'project-workflow')"]
-    if doc.get("signer_digest") != commit:
-        bad.append("signed by the suite's workflow at another commit than the pinned one")
+    # XC-210: the signer digest must be the commit or a recorded tag object of ONE unexpired accepted release (the pin
+    # or the one before it, for 30 days); the run's own suite commit is held to that release by suite_status below.
+    expect = None if commit == pin.get("commit") else commit
+    entries = A.accepted_entries(pin, A.today_utc(), expect)
+    matched = doc.get("accepted") if isinstance(doc.get("accepted"), dict) else None
+    pool = [e for e in entries if not matched or e.get("commit") == matched.get("commit")]  # type: ignore[union-attr]
+    if not any(doc.get("signer_digest") == dg for e in pool for dg, _ in A.entry_digests(e)):
+        bad.append("signed by the suite's workflow at another commit or tag object than an accepted release")
     if doc.get("runner") != "github-hosted":
         bad.append("the run was not on a GitHub-hosted runner")
     if doc.get("source_repository") != repo_of(row):
@@ -558,7 +564,10 @@ def reverify(doc: dict[str, object], row: dict[str, object], commit: str, root: 
         f = os.path.join(d, "run.json")
         with open(f, "w", encoding="utf-8", newline="") as fh:
             fh.write(str(doc.get("run_json")))
-        facts = A.signer_facts(f, repo_of(row), commit, root)
+        pin = load(os.path.join(root, PIN))
+        pin = pin if isinstance(pin, dict) else {}
+        entries = A.accepted_entries(pin, A.today_utc(), None if commit == pin.get("commit") else commit)
+        facts = A.signer_facts(f, repo_of(row), entries, root)
         return facts is not None and facts.get("signer") == "suite-workflow"
     finally:
         shutil.rmtree(d, ignore_errors=True)

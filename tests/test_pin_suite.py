@@ -144,5 +144,130 @@ class Pin(unittest.TestCase):
         self.assertIn("commit", err)
 
 
+class _Releases(unittest.TestCase):
+    """Two annotated releases, v1.7.0 then v1.8.0, and the major tag v1 on the newer one, as the owner cuts them.
+    It reuses Pin's fixture and helpers, not its tests."""
+    put = Pin.put
+    commit = Pin.commit
+    pin = Pin.pin
+
+    def setUp(self):
+        Pin.setUp(self)
+        git(self.root, "tag", "-d", "v1.7.0")
+        git(self.root, "tag", "-a", "v1.7.0", "-m", "1.7.0", self.release)
+        self.put("pyproject.toml", '[project]\nname = "x402-conformance"\nversion = "1.8.0"\n')
+        self.commit("release 1.8.0")
+        git(self.root, "tag", "-a", "v1.8.0", "-m", "1.8.0")
+        self.r18 = git(self.root, "rev-parse", "HEAD")
+        git(self.root, "tag", "-a", "v1", "-m", "v1", self.r18)
+
+    def obj(self, tag):
+        return git(self.root, "rev-parse", f"refs/tags/{tag}")
+
+
+class Accepted(_Releases):
+    """XC-210-AC01. --tag writes the new pin as current, moves the old one to previous with until = today + 30 days,
+    keeps at most two, and drops an expired entry."""
+
+    def test_the_first_pin_is_the_only_accepted_entry(self):
+        self.assertEqual(run(self.root, "--tag", "v1.7.0", "--today", "2026-12-15")[0], 0)
+        acc = self.pin()["accepted"]
+        self.assertEqual([(e["tag"], e["commit"], e["until"]) for e in acc], [("v1.7.0", self.release, None)])
+
+    def test_a_new_pin_moves_the_old_one_to_previous_for_thirty_days(self):
+        run(self.root, "--tag", "v1.7.0", "--today", "2026-12-15")
+        self.assertEqual(run(self.root, "--tag", "v1.8.0", "--today", "2026-12-20")[0], 0)
+        acc = self.pin()["accepted"]
+        self.assertEqual([(e["tag"], e["until"]) for e in acc], [("v1.8.0", None), ("v1.7.0", "2027-01-19")])
+        self.assertEqual(self.pin()["tag"], "v1.8.0")
+
+    def test_at_most_two_entries_are_kept(self):
+        self.put("pyproject.toml", '[project]\nname = "x402-conformance"\nversion = "1.9.0"\n')
+        self.commit("release 1.9.0")
+        git(self.root, "tag", "-a", "v1.9.0", "-m", "1.9.0")
+        for t in ("v1.7.0", "v1.8.0", "v1.9.0"):
+            run(self.root, "--tag", t, "--today", "2026-12-20")
+        self.assertEqual([e["tag"] for e in self.pin()["accepted"]], ["v1.9.0", "v1.8.0"])
+
+    def test_rewriting_the_same_pin_drops_an_expired_previous_entry(self):
+        run(self.root, "--tag", "v1.7.0", "--today", "2026-12-15")
+        run(self.root, "--tag", "v1.8.0", "--today", "2026-12-15")
+        self.assertEqual(len(self.pin()["accepted"]), 2)
+        run(self.root, "--tag", "v1.8.0", "--today", "2027-02-01")
+        self.assertEqual([e["tag"] for e in self.pin()["accepted"]], ["v1.8.0"])
+
+
+class AcceptedCheck(_Releases):
+    """XC-210-AC02. --check fails on three entries, on a tag that does not resolve to its commit, on a current entry
+    that is not the pin, and on an until in the past for the --today given."""
+
+    def setUp(self):
+        super().setUp()
+        run(self.root, "--tag", "v1.7.0", "--today", "2026-12-15")
+        run(self.root, "--tag", "v1.8.0", "--today", "2026-12-20")
+        self.assertEqual(run(self.root, "--check", "--today", "2026-12-20")[0], 0)
+
+    def edit(self, f):
+        p = self.pin()
+        f(p)
+        self.put("matrix/queue/suite.json", json.dumps(p))
+        return run(self.root, "--check", "--today", "2026-12-20")
+
+    def test_three_entries_fail(self):
+        rc, _, err = self.edit(lambda p: p["accepted"].append(dict(p["accepted"][1])))
+        self.assertEqual(rc, 1)
+        self.assertIn("at most two", err)
+
+    def test_a_tag_that_does_not_resolve_to_its_commit_fails(self):
+        rc, _, err = self.edit(lambda p: p["accepted"][1].update(commit=self.r18))
+        self.assertEqual(rc, 1)
+        self.assertIn("does not resolve", err)
+
+    def test_a_first_entry_that_is_not_the_pin_fails(self):
+        rc, _, err = self.edit(lambda p: p["accepted"].reverse())
+        self.assertEqual(rc, 1)
+        self.assertIn("must start with the pin", err)
+
+    def test_an_until_in_the_past_fails(self):
+        self.assertEqual(run(self.root, "--check", "--today", "2027-01-19")[0], 0)
+        rc, _, err = run(self.root, "--check", "--today", "2027-01-20")
+        self.assertEqual(rc, 1)
+        self.assertIn("window ended", err)
+
+
+class TagObjects(_Releases):
+    """XC-210-AC04. --tag records each accepted release's commit, release tag object and v1's tag object from the
+    repository, and --check fails when a recorded tag object does not peel to its entry's commit."""
+
+    def test_tag_records_the_release_and_v1_tag_objects(self):
+        run(self.root, "--tag", "v1.8.0", "--today", "2026-12-20")
+        e = self.pin()["accepted"][0]
+        self.assertEqual((e["commit"], e["tag_object"], e["v1_tag_object"]), (self.r18, self.obj("v1.8.0"), self.obj("v1")))
+        self.assertNotEqual(e["tag_object"], self.r18, "an annotated tag's object is not its commit")
+
+    def test_v1_is_recorded_only_for_the_release_it_points_at(self):
+        run(self.root, "--tag", "v1.7.0", "--today", "2026-12-15")
+        self.assertIsNone(self.pin()["accepted"][0]["v1_tag_object"])
+        run(self.root, "--tag", "v1.8.0", "--today", "2026-12-20")
+        acc = self.pin()["accepted"]
+        self.assertEqual(acc[0]["v1_tag_object"], self.obj("v1"))
+        self.assertIsNone(acc[1]["v1_tag_object"])
+
+    def test_a_tag_object_that_peels_to_another_commit_fails(self):
+        run(self.root, "--tag", "v1.7.0", "--today", "2026-12-15")
+        run(self.root, "--tag", "v1.8.0", "--today", "2026-12-20")
+        for key in ("tag_object", "v1_tag_object"):
+            p = self.pin()
+            good = p["accepted"][0][key]
+            p["accepted"][0][key] = self.obj("v1.7.0")
+            self.put("matrix/queue/suite.json", json.dumps(p))
+            rc, _, err = run(self.root, "--check", "--today", "2026-12-20")
+            self.assertEqual(rc, 1, key)
+            self.assertIn("does not peel", err)
+            p["accepted"][0][key] = good
+            self.put("matrix/queue/suite.json", json.dumps(p))
+        self.assertEqual(run(self.root, "--check", "--today", "2026-12-20")[0], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
