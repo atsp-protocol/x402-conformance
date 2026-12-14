@@ -79,7 +79,7 @@ def sh(cmd: str, timeout: int) -> tuple[int, str]:
         return 124, "timeout"
 
 
-def _kill_group(p: "subprocess.Popen[str]") -> None:
+def _kill_group(p: subprocess.Popen[str]) -> None:
     try:
         os.killpg(p.pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError):
