@@ -24,7 +24,7 @@ Release map: [RELEASES.md](RELEASES.md). What the suite covers, check by check: 
 How the project is run: [GOVERNANCE.md](GOVERNANCE.md).
 
 <!-- docs-aligned:counts -->
-The catalogue has 85 checks in 11 families: 41 normative, 29 security profile and 15 resilience ([docs/COVERAGE.md](docs/COVERAGE.md)). The contract, `proofline.json`, has 151 tasks and 970 acceptance criteria; 102 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](docs/VV.md)). 1 more are proposed in unsigned addenda (XC-127).
+The catalogue has 85 checks in 11 families: 41 normative, 29 security profile and 15 resilience ([docs/COVERAGE.md](docs/COVERAGE.md)). The contract, `proofline.json`, has 155 tasks and 998 acceptance criteria; 102 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](docs/VV.md)). 1 more are proposed in unsigned addenda (XC-127).
 <!-- /docs-aligned:counts -->
 
 ## 60-second quickstart
@@ -503,7 +503,8 @@ public, for example with GitHub Pages or a gist, and point shields.io at it:
 
 ## Who uses it
 
-No public users yet. I only list a user once they've said so publicly. If you run it, open an issue or say so in
+[INAM Protocol](https://github.com/inamprotocol/inam-protocol) runs the suite in its CI, after every API deploy and
+once a week. I only list a user once they've said so publicly. If you run it, open an issue or say so in
 [Discussions](https://github.com/atsp-protocol/x402-conformance/discussions) and I'll add you here and to
 [docs/ADOPTION.md](docs/ADOPTION.md).
 
