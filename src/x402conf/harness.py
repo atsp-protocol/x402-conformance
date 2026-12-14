@@ -193,13 +193,16 @@ HEADER_WARN, HEADER_ERROR = 8 * 1024, 16 * 1024
 # Scheme and network families whose default payment flow is not `authorization` (V2 6.1 and the scheme specs).
 NON_AUTHORIZATION_DEFAULTS: tuple[tuple[str, str], ...] = (("upto", "solana:"),)
 _DIGITS = re.compile(r"^[0-9]+\Z")  # \Z: "1000\n" is not an amount (in Python $ would match it)
-# P4's amount rule by network (XC-135, XC-143). V2's general rule is atomic units, an integer string greater than 0.
+# P4's amount rule by network (XC-135, XC-143). V2's general rule is atomic units: an integer string.
 # The pinned spec snapshot has scheme documents for EVM (exact, upto) and SVM (exact), which keep that rule, and for the
 # exact scheme on XRPL (scheme_exact_xrpl.md): native XRP is an integer string of drops (L179), and an issued currency
 # (a 3-character code or 40 hex characters, L169-173) is the XRPL issued-currency value, a decimal such as "10.5"
 # (L189, L193-196). That document shows only plain decimals and does not rule on exponent notation, so an issued-currency
 # value in exponent notation is a warning. On a network the snapshot has no scheme document for, an amount that the
 # general rule refuses but that reads as a positive plain decimal may be that network's own format: a warning, not a fail.
+# An integer string with the value zero ("0") is in atomic units. V2 5.1.2 and the EVM and SVM scheme documents of the
+# snapshot say nothing on whether zero is allowed, so outside the XRPL exact scheme it is a warning, not a fail, in V2
+# and in V1 (maxAmountRequired) alike. The XRPL exact scheme keeps its own rule (XC-143).
 _DOCUMENTED_NAMESPACES = ("eip155:", "solana:", "xrpl:")
 _PLAIN_DECIMAL = re.compile(r"^([0-9]+)(?:\.([0-9]+))?\Z")
 _EXPONENT_DECIMAL = re.compile(r"^([0-9]+)(?:\.([0-9]+))?[eE][+-]?[0-9]+\Z")
@@ -217,11 +220,13 @@ def _amount_finding(a: dict[str, Any], amount_key: str, version: int) -> tuple[s
     amt = a.get(amount_key)
     if isinstance(amt, str) and _DIGITS.match(amt) and int(amt) > 0:
         return None, None
-    general = f"{amount_key} must be a string of atomic units greater than 0"
+    general = f"{amount_key} must be a string of atomic units (an integer with no sign, decimal point or exponent)"
     net = a.get("network")
-    if version != 2 or not isinstance(amt, str) or not isinstance(net, str) or not S.CAIP2.match(net):
+    if not isinstance(amt, str):
         return general, None
-    if net.startswith("xrpl:") and a.get("scheme") == "exact":
+    # The network when it is a V2 CAIP-2 id; None for V1 and for a V2 network P4 already fails as not CAIP-2.
+    v2_net = net if version == 2 and isinstance(net, str) and S.CAIP2.match(net) else None
+    if v2_net is not None and v2_net.startswith("xrpl:") and a.get("scheme") == "exact":
         asset = a.get("asset")
         if asset == "XRP":
             return "amount must be a string of XRP drops (an integer) greater than 0 (XRPL exact scheme)", None
@@ -234,7 +239,12 @@ def _amount_finding(a: dict[str, Any], amount_key: str, version: int) -> tuple[s
             return ("amount must be a positive plain decimal value for an XRPL issued currency (digits, at most one "
                     "'.', digits after it)"), None
         return general, None
-    if not net.startswith(_DOCUMENTED_NAMESPACES) and _positive(_PLAIN_DECIMAL, amt):
+    if _DIGITS.match(amt):
+        # Not greater than 0 (the first line) and all digits: the value is zero.
+        where = f" on {v2_net}" if v2_net is not None else ""
+        return None, (f"{amount_key} '{amt[:64]}'{where} is a string of atomic units with the value zero; the pinned "
+                      "spec does not say whether an amount of zero is allowed, so it was not graded as a failure")
+    if v2_net is not None and not v2_net.startswith(_DOCUMENTED_NAMESPACES) and _positive(_PLAIN_DECIMAL, amt):
         return None, (f"amount '{amt}' on {net} is not in atomic units; the pinned spec has no scheme document for "
                       "this network, so its own amount format was not graded")
     return general, None
@@ -470,13 +480,18 @@ def check_402(resp: Json) -> list[CheckResult]:
     return out
 
 
-def offers_of(resp: Json) -> list[Any]:
-    """The live accepts[] of a 402 answer (header first, then a V1 body), or [] when there is none."""
+def payment_required_of(resp: Json) -> Any:
+    """The decoded PaymentRequired of a 402 answer (header first, then a V1 body), or None when there is none."""
     try:
         hv = resp["headers"].get("payment-required")
-        pr = _decode_header(hv.strip()) if hv else json.loads(resp["body"] or b"null")
+        return _decode_header(hv.strip()) if hv else json.loads(resp["body"] or b"null")
     except Exception:  # noqa: BLE001
-        return []
+        return None
+
+
+def offers_of(resp: Json) -> list[Any]:
+    """The live accepts[] of a 402 answer (header first, then a V1 body), or [] when there is none."""
+    pr = payment_required_of(resp)
     acc = pr.get("accepts") if isinstance(pr, dict) else None
     return acc if isinstance(acc, list) else []
 
@@ -519,7 +534,8 @@ def run_resource(url: str, *, timeout: float = 15, opener: Opener | None = None,
             unpaid_head = False
         try:
             if unpaid_head:
-                out["checks"].append(X.unpaid_head(url, r["status"], timeout=timeout, opener=opener))
+                out["checks"].append(X.unpaid_head(url, r["status"], timeout=timeout, opener=opener,
+                                                   get_pr=payment_required_of(r)))
             if malformed_header:
                 out["checks"].append(X.malformed_header(url, r["status"], timeout=timeout, opener=opener))
         except RequestBudgetExceeded as e:

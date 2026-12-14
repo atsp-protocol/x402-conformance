@@ -8,11 +8,13 @@ import tempfile
 import time
 import unittest
 import xml.etree.ElementTree as ET
+from typing import Any
 
 from x402conf import cli, external
 from x402conf import harness as H
 from x402conf import mock as M
 from x402conf import spec as S
+from x402conf.types import Json
 
 
 def fails(results):
@@ -1237,11 +1239,82 @@ class P4UndocumentedNetwork(unittest.TestCase):
         self.assertIn("atomic units", r["detail"]["problems"][0]["problems"][0])
 
     def test_only_the_decimal_is_excused(self):
-        # a decimal is the network's possible format; text, a sign or zero is not an amount on any network
-        for amt in ("abc", "-1", "0", "0.0", "1."):
+        # a decimal is the network's possible format; text, a sign or a zero decimal is not an amount on any network
+        for amt in ("abc", "-1", "0.0", "1."):
             r = _p4([_entry("stellar:pubnet", "USDC", amt)])
             self.assertFalse(r["pass"], amt)
             self.assertNotIn("warnings", r["detail"], amt)
+
+
+class P4ZeroAmount(unittest.TestCase):
+    """An integer string with the value zero is in atomic units, and V2 5.1.2 of the pinned spec does not say whether
+    zero is allowed: P4 passes it with a warning naming the network. An amount that is missing, null, negative, not an
+    integer or not a string still fails, and so does zero under the XRPL exact scheme. V1's maxAmountRequired is graded
+    the same way."""
+
+    EVM = {"scheme": "exact", "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+           "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "maxTimeoutSeconds": 60,
+           "extra": {"name": "USDC", "version": "2", "freeTrial": True}}
+    SVM = {"scheme": "exact", "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "maxTimeoutSeconds": 60,
+           "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", "payTo": "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin",
+           "extra": {"feePayer": "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin", "freeTrial": True}}
+
+    def test_zero_passes_with_a_warning_beside_priced_offers(self):
+        for entry in (self.EVM, self.SVM, _entry("stellar:pubnet", "USDC", "0")):
+            for zero in ("0", "000"):
+                accepts = [dict(entry, amount="10000"), dict(entry, amount=zero)]
+                r = _p4(accepts)
+                self.assertTrue(r["pass"], r)
+                self.assertEqual(r["detail"]["problems"], [])
+                [w] = r["detail"]["warnings"]
+                self.assertEqual((w["index"], w["network"], w["severity"]), (1, entry["network"], "warning"))
+                self.assertIn("value zero", w["warning"])
+                self.assertIn("does not say whether an amount of zero is allowed", w["warning"])
+
+    def test_every_other_bad_amount_still_fails(self):
+        missing = {k: v for k, v in self.EVM.items()}
+        self.assertFalse(_p4([missing])["pass"])
+        for amt in (None, "-0", "-1", "+0", "0.0", "0.01", "1e3", "", " 0", "0\n", 0, 0.0, False, [0], {"v": "0"}):
+            for entry in (self.EVM, self.SVM):
+                r = _p4([dict(entry, amount=amt)])
+                self.assertFalse(r["pass"], (entry["network"], amt))
+                self.assertNotIn("warnings", r["detail"], (entry["network"], amt))
+
+    def test_zero_under_the_xrpl_exact_scheme_still_fails(self):
+        for asset in ("XRP", "USD"):
+            r = _p4([_entry("xrpl:0", asset, "0")])
+            self.assertFalse(r["pass"], asset)
+            self.assertNotIn("warnings", r["detail"], asset)
+
+    def test_a_v1_zero_is_a_warning_too_and_a_v1_decimal_still_fails(self):
+        body = {"x402Version": 1, "error": "X-PAYMENT header is required", "accepts": [
+            {"scheme": "exact", "network": "base-sepolia", "maxAmountRequired": "0", "asset": "0xabc", "payTo": "0xdef",
+             "resource": "https://api.example/x", "description": "d", "maxTimeoutSeconds": 60,
+             "extra": {"name": "USDC", "version": "2"}}]}
+        def p4():
+            checks = H.check_402({"status": 402, "headers": {}, "body": json.dumps(body).encode()})
+            return [c for c in checks if c["check"].startswith("P4 ")][0]
+        r = p4()
+        self.assertTrue(r["pass"], r)
+        [w] = r["detail"]["warnings"]
+        self.assertEqual((w["index"], w["severity"]), (0, "warning"))
+        self.assertTrue(w["warning"].startswith("maxAmountRequired '0' is a string of atomic units with the value zero"))
+        for amt in ("0.0", "-1", None, 0):
+            body["accepts"][0]["maxAmountRequired"] = amt
+            r = p4()
+            self.assertFalse(r["pass"], amt)
+            self.assertNotIn("warnings", r["detail"], amt)
+
+    def test_a_network_that_is_not_caip2_still_fails_p4_beside_the_zero_warning(self):
+        r = _p4([dict(self.EVM, network="base-sepolia", amount="0")])
+        self.assertFalse(r["pass"], r)
+        self.assertEqual(r["detail"]["problems"][0]["problems"], ["network is not CAIP-2"])
+        self.assertEqual(len(r["detail"]["warnings"]), 1)
+
+    def test_the_failure_text_no_longer_says_greater_than_0(self):
+        r = _p4([dict(self.EVM, amount="0.01")])
+        self.assertEqual(r["detail"]["problems"][0]["problems"],
+                         ["amount must be a string of atomic units (an integer with no sign, decimal point or exponent)"])
 
 
 class P4XrplPasses(unittest.TestCase):
@@ -1460,6 +1533,106 @@ class LoopbackTable(unittest.TestCase):
         for c in cases:
             if "why" not in c:
                 self.assertEqual({c["ts"], c["py_pacing"], c["py_cli"]}, {c["ts"]}, c["url"])
+
+
+# XC-146: a route's GET and HEAD 402 answers, each with its own bazaar discovery info (None: no extensions).
+BAZAAR_QUERY = {"type": "http", "method": "GET", "queryParams": {"city": "Zurich"}}
+BAZAAR_BODY = {"type": "http", "method": "POST", "bodyType": "json", "body": {"city": "Zurich"}}
+
+
+def _bazaar_routes(test: unittest.TestCase, routes: dict[str, tuple[Any, Any]]) -> tuple[str, list[tuple[str, str]]]:
+    import base64
+    import http.server
+    import threading
+    hits: list[tuple[str, str]] = []
+
+    def pr(inp: Any) -> str:
+        doc: dict[str, Any] = {"x402Version": 2, "resource": {"url": "http://127.0.0.1/paid"}, "accepts": [
+            {"scheme": "exact", "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+             "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "amount": "1000", "maxTimeoutSeconds": 60,
+             "extra": {"name": "USDC", "version": "2"}}]}
+        if inp is not None:
+            doc["extensions"] = {"bazaar": {"info": {"input": inp}, "schema": {"type": "object"}}}
+        return base64.b64encode(json.dumps(doc).encode()).decode()
+
+    class Fake(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _answer(self, get: bool) -> None:
+            hits.append((self.command, self.path))
+            g, h = routes[self.path]
+            body = b"{}"
+            self.send_response(402)
+            self.send_header("content-type", "application/json")
+            self.send_header("payment-required", pr(g if get else h))
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            if get:
+                self.wfile.write(body)
+
+        def do_GET(self):
+            self._answer(True)
+
+        def do_HEAD(self):
+            self._answer(False)
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    test.addCleanup(srv.server_close)
+    test.addCleanup(srv.shutdown)
+    return f"http://127.0.0.1:{srv.server_address[1]}", hits
+
+
+def _r16a(run: Json) -> Json:
+    return next(c for c in run["checks"] if c["check"].startswith("R16a "))
+
+
+class BazaarGetHeadMismatch(unittest.TestCase):
+    """XC-146-AC01. A route whose GET 402 bazaar info.input says GET with queryParams and whose HEAD 402 says POST
+    with a body: with unpaid_head, R16a's detail carries the mismatch on its own line at warning severity, naming both
+    values, R16a still passes, and only the GET and the HEAD are sent. Without unpaid_head nothing changes."""
+
+    def test_the_mismatch_line_names_both_values(self):
+        base, hits = _bazaar_routes(self, {"/paid": (BAZAAR_QUERY, BAZAAR_BODY)})
+        r16a = _r16a(H.run_resource(base + "/paid", unpaid_head=True))
+        self.assertTrue(r16a["pass"], r16a)
+        self.assertEqual(r16a["severity"], "error")
+        [w] = r16a["detail"]["warnings"]
+        self.assertEqual((w["severity"], w["get"], w["head"]),
+                         ("warning", {"method": "GET", "shape": "queryParams"}, {"method": "POST", "shape": "body"}))
+        self.assertIn("GET says GET with queryParams, HEAD says POST with body", w["warning"])
+        self.assertEqual(hits, [("GET", "/paid"), ("HEAD", "/paid")])
+
+    def test_a_method_case_or_a_shape_difference_alone(self):
+        get_lower = dict(BAZAAR_QUERY, method="get")
+        head_body = {"type": "http", "method": "GET", "body": {"city": "Zurich"}}
+        base, _ = _bazaar_routes(self, {"/case": (get_lower, BAZAAR_QUERY), "/shape": (BAZAAR_QUERY, head_body)})
+        self.assertNotIn("warnings", _r16a(H.run_resource(base + "/case", unpaid_head=True))["detail"])
+        [w] = _r16a(H.run_resource(base + "/shape", unpaid_head=True))["detail"]["warnings"]
+        self.assertEqual((w["get"]["shape"], w["head"]["shape"]), ("queryParams", "body"))
+
+    def test_without_unpaid_head_nothing_changes(self):
+        base, hits = _bazaar_routes(self, {"/paid": (BAZAAR_QUERY, BAZAAR_BODY)})
+        run = H.run_resource(base + "/paid")
+        self.assertFalse([c for c in run["checks"] if c["check"].startswith("R16a ")])
+        self.assertNotIn("warnings", json.dumps([c["detail"] for c in run["checks"] if c["check"].startswith("P9 ")]))
+        self.assertEqual(hits, [("GET", "/paid")])
+
+
+class BazaarGetHeadAgree(unittest.TestCase):
+    """XC-146-AC03. A route whose GET and HEAD info agree, a route with no bazaar info, and a route with info on one
+    answer only get no mismatch line, and each sends only its GET and its HEAD."""
+
+    def test_no_line_and_no_extra_request(self):
+        base, hits = _bazaar_routes(self, {"/agree": (BAZAAR_BODY, BAZAAR_BODY), "/none": (None, None),
+                                           "/get-only": (BAZAAR_QUERY, None)})
+        for route in ("/agree", "/none", "/get-only"):
+            r16a = _r16a(H.run_resource(base + route, unpaid_head=True))
+            self.assertTrue(r16a["pass"], (route, r16a))
+            self.assertNotIn("warnings", r16a["detail"], route)
+        self.assertEqual(hits, [("GET", "/agree"), ("HEAD", "/agree"), ("GET", "/none"), ("HEAD", "/none"),
+                                ("GET", "/get-only"), ("HEAD", "/get-only")])
 
 
 # a valid EVM exact entry, so every P check but P1's hardening line is quiet
