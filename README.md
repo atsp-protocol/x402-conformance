@@ -503,7 +503,8 @@ public, for example with GitHub Pages or a gist, and point shields.io at it:
 
 ## Who uses it
 
-No public users yet. I only list a user once they've said so publicly. If you run it, open an issue or say so in
+[INAM Protocol](https://github.com/inamprotocol/inam-protocol) runs the suite in its CI, after every API deploy and
+once a week. I only list a user once they've said so publicly. If you run it, open an issue or say so in
 [Discussions](https://github.com/atsp-protocol/x402-conformance/discussions) and I'll add you here and to
 [docs/ADOPTION.md](docs/ADOPTION.md).
 
