@@ -259,7 +259,8 @@ jobs:
 ```
 
 `id-token: write` lets the workflow sign `run.json` in its own job, so the certificate names
-`atsp-protocol/x402-conformance/.github/workflows/conformance.yml@<commit>` as the signer, not a workflow of yours. The `consent` line is written into the
+`atsp-protocol/x402-conformance/.github/workflows/conformance.yml` as the signer workflow, with the suite commit it ran as
+the signer digest (the signer URI carries your ref), not a workflow of yours. The `consent` line is written into the
 signed run as given; without all four words the row is never listed automatically. The run builds your folder into a
 container (no mount, no secret, `--cap-drop ALL`, published on 127.0.0.1 only, testnet ids, no chain call, no key)
 and runs the suite from outside it: a server gets the tier-1 external checks (P1 to P7, P9, P10, R16a, R24), a

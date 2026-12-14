@@ -143,7 +143,8 @@ on loopback, points your server at it through `X402_FACILITATOR_URL` and pays yo
 
 **Your resource server and client, from code (new in 1.5.0, R17 to R19 in 1.6.0, the rest below in 1.7.0):** these
 checks are functions that `x402-conformance-svm` exports. The CLIs, the Action, `runConformance`, the pytest plugin
-and the MCP server don't run them. Start the facilitator double with `startDouble()`, point your server or client at
+and the MCP server don't run them, except R16a and R24, which `x402conf-svm live` and `x402conf resource
+--unpaid-head --malformed-header` also run, and X1, which `x402conf-svm mcp` runs on a live tool (above). Start the facilitator double with `startDouble()`, point your server or client at
 its `url` and pass the double to each check ([docs/USING.md](docs/USING.md#checks-you-call-from-code) has an example).
 Your server must:
 - **R12** settle one payment-identifier id once when eight requests carry it at the same time, each with a fresh
@@ -264,7 +265,7 @@ Pin `x402-conformance==1.7.1`, `x402-conformance-svm@1.7.1` or the Action at `@v
 ```
 x402conf demo [--fault no_fee_payer|no_402] [--dir DIR] # a bundled mock on loopback, then the self-test
 x402conf live https://x402.org/facilitator             # S0-S4, GET /supported only
-x402conf resource https://api.example.com/paid         # P1-P7, one unpaid GET
+x402conf resource https://api.example.com/paid         # P1-P7 (P9 when the 402 carries bazaar), one unpaid GET
 x402conf offline                                       # F1-F15, F14a and S5 self-test against the built-in doubles
 x402conf report --dir DIR --sarif out.sarif --junit junit.xml --badge badge.json
 x402conf pr-comment DIR/pr-comment.md                  # sticky PR comment (GITHUB_TOKEN, in a pull_request run)
@@ -312,7 +313,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 |---|---|---|
 | `facilitators` | empty | Space-separated facilitator base URLs, checked with `GET /supported` only (S0-S4) |
 | `facilitator-auth-host` | empty | The one host that gets `X402C_FACILITATOR_AUTHORIZATION` (set it in the step's `env` from a secret) |
-| `resources` | empty | Space-separated paid URLs, one unpaid `GET` each (P1-P7) |
+| `resources` | empty | Space-separated paid URLs, one unpaid `GET` each (P1-P7, and P9 when the 402 carries the bazaar extension) |
 | `resource-url` | empty | Your paid route; the Action puts a facilitator double in front of it and runs R0-R10 |
 | `binding-cheap-url`, `binding-expensive-url` | empty | Two paid routes at different prices (R11, R11a, R11b) |
 | `binding-method-url` | empty | A paid URL priced differently for `GET` and `POST` (R11c) |
