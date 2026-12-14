@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- C6, a new client check (XC-138, security profile): a client that reports a 402's price to its caller reports
+  `PAYMENT-REQUIRED`'s amount and network. `checkClientReportsPrice` rewrites the route's 402 on loopback so its JSON
+  body names a different amount and network, and reads what the client hands its caller: the header's price passes,
+  the body's fails, and no price at all is not applicable. `docs/ARCHITECTURE.md` also names `ts/src/client-header.ts`,
+  the C8 module that XC-153 adds. The catalogue has 86 checks.
 - `tools/merchant_rows.py`, the passive check of a merchant or paid-API row that accepted (XC-92, issue #177). XC-92's
   first four criteria named this tool and `tests/test_merchant_rows.py`, and neither file existed. `--run <slug>`
   sends nothing unless `matrix/rows/<slug>.json` exists, is of type merchant-paid-api, has the four consents ticked,
