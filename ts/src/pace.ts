@@ -2,7 +2,8 @@
 // waits at least minIntervalMs between the start of one request and the next (5 s by default), refuses to send more
 // than maxRequests in total when a cap is set (it throws RequestBudgetExceeded before anything leaves the machine),
 // and logs one line per request. Loopback targets are counted and logged but not spaced. No request follows a redirect
-// (XC-142): a 3xx is the answer, and its Location is kept in the record.
+// (XC-142): a 3xx is the answer, and its Location is kept in the record. Each record entry has the HTTP status, or the
+// error when there was no answer (XC-134).
 import { isIP } from "node:net";
 import { fetchNoFollow } from "./nofollow.js";
 
@@ -23,7 +24,9 @@ export interface PaceOptions {
 }
 
 export interface PacedRequest {
-  n: number; at: string; method: string; url: string; waited_ms: number; status?: number;
+  n: number; at: string; method: string; url: string; waited_ms: number;
+  /** XC-134: what came back: the HTTP status, or the error when there was no answer. */
+  status?: number; error?: string;
   /** XC-142: where a 3xx pointed; nothing is sent there. */
   location?: string | null;
 }
@@ -35,6 +38,14 @@ export type PacedFetch = typeof fetch & { requests: PacedRequest[] };
 export function isLoopback(url: string): boolean {
   const h = new URL(url).hostname.replace(/^\[|\]$/g, "").toLowerCase();
   return h === "localhost" || h === "::1" || (isIP(h) === 4 && h.startsWith("127."));
+}
+
+/** What the record says for a request that got no HTTP answer: the error's name and message, and its cause (undici
+ * puts the socket error there), cut to 200 characters. It names the failure, never a body. */
+export function noAnswer(e: unknown): string {
+  const err = e instanceof Error ? e : new Error(String(e));
+  const cause = err.cause instanceof Error ? ` (${err.cause.message})` : "";
+  return `${err.name}: ${err.message}${cause}`.slice(0, 200);
 }
 
 export function createPacedFetch(opts: PaceOptions = {}): PacedFetch {
@@ -75,7 +86,13 @@ export function createPacedFetch(opts: PaceOptions = {}): PacedFetch {
     const entry = await turn;
     // XC-142: never follow a redirect. fetch would send the follow-up inside this call, uncounted, unspaced and unlogged,
     // possibly to another origin; with 'manual' the 3xx is the answer, its Location is kept, and nothing is sent to it.
-    const r = await base(input, { ...init, redirect: "manual" });
+    let r: Response;
+    try {
+      r = await base(input, { ...init, redirect: "manual" });
+    } catch (e) {
+      entry.error = noAnswer(e);
+      throw e;
+    }
     entry.status = r.status;
     if (r.status >= 300 && r.status < 400) entry.location = r.headers.get("location");
     return r;

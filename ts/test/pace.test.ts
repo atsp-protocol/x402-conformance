@@ -26,6 +26,32 @@ test("pace: live requests are spaced by the minimum interval and each one is log
   assert.deepEqual(p.requests.map((r) => r.status), [402, 402, 402]);
 });
 
+test("paced fetch records status for every answer, and the error when there was no answer (XC-134)", async () => {
+  const { createServer } = await import("node:http");
+  const codes = [402, 400, 500, 200];
+  let i = 0;
+  const srv = createServer((q, r) => { r.writeHead(codes[i++ % codes.length]); r.end("{}"); });
+  await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", () => ok()));
+  const live = `http://127.0.0.1:${(srv.address() as any).port}`;
+  const gone = createServer();
+  await new Promise<void>((ok) => gone.listen(0, "127.0.0.1", () => ok()));
+  const dead = `http://127.0.0.1:${(gone.address() as any).port}`;
+  await new Promise<void>((ok) => gone.close(() => ok()));   // nothing listens there now: the connection is refused
+  try {
+    const p = createPacedFetch({ minIntervalMs: 0, log: () => {} });
+    for (let k = 0; k < codes.length; k++) await p(`${live}/paid`);
+    await assert.rejects(p(`${dead}/paid`));
+    assert.equal(p.requests.length, codes.length + 1);
+    assert.deepEqual(p.requests.slice(0, codes.length).map((r) => r.status), codes);
+    assert.ok(p.requests.slice(0, codes.length).every((r) => r.error === undefined));
+    const last = p.requests[codes.length];
+    assert.equal(last.status, undefined);
+    assert.match(last.error ?? "", /ECONNREFUSED|refused|fetch failed/i);
+    assert.ok((last.error ?? "").length <= 200);
+    for (const r of p.requests) assert.ok(typeof r.status === "number" || typeof r.error === "string", JSON.stringify(r));
+  } finally { srv.close(); }
+});
+
 test("pace: concurrent calls are still spaced one after another", async () => {
   const k = fake();
   const p = createPacedFetch({ minIntervalMs: 5000, fetch: k.f, now: k.now, sleep: k.sleep, log: () => {} });

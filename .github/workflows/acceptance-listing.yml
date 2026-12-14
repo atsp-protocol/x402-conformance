@@ -1,0 +1,61 @@
+# XC-169: the automatic listing's acceptance run against the published suite release. Each demo calls the reusable
+# workflow by its published tag, the way a project's own CI calls it, not by its local path. The signed run.json is
+# verified with tools/attestation.py against the pin in matrix/queue/suite.json and tools/auto_listing.py check
+# --dry-run prints whether it would be eligible. Nothing is opened, labelled or merged, and a demo is never listed.
+# Dispatched by hand on main after the pin lands; no project is invited to automatic listing before it is green.
+name: acceptance-listing
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  demo-project:
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1.7.0
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    with:
+      row: demo-project
+      consent: listing,data_license,testnet_only,badge
+      path: tests/fixtures/demo-project
+      type: server
+      runtime: python
+      start: python3 server.py
+      port: "4020"
+  demo-facilitator:
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1.7.0
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    with:
+      row: demo-facilitator
+      consent: listing,data_license,testnet_only,badge
+      path: tests/fixtures/demo-facilitator
+      type: facilitator
+      runtime: python
+      start: python3 facilitator.py
+      port: "4021"
+  verify:
+    needs: [demo-project, demo-facilitator]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      attestations: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      X402_PROJECT_RUN: ${{ needs.demo-project.outputs.run_json }}
+      X402_FACILITATOR_RUN: ${{ needs.demo-facilitator.outputs.run_json }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 tools/attestation.py verify --suite --file-env X402_PROJECT_RUN --row-file tests/fixtures/demo-project/row.json --out verified-project.json
+      - run: python3 tools/attestation.py verify --suite --file-env X402_FACILITATOR_RUN --row-file tests/fixtures/demo-facilitator/row.json --out verified-facilitator.json
+      - run: python3 tools/auto_listing.py check --row-file tests/fixtures/demo-project/row.json --doc verified-project.json --dry-run
+      - run: python3 tools/auto_listing.py check --row-file tests/fixtures/demo-facilitator/row.json --doc verified-facilitator.json --dry-run
