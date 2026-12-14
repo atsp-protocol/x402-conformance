@@ -1817,6 +1817,24 @@ class R24BudgetKeepsCases(unittest.TestCase):
         self.assertIs(r24["pass"], False)
         self.assertIn("500", r24["detail"]["error"])
 
+    def test_fail_on_error_keeps_its_exit_code_when_r24_is_cut_short_with_nothing_failed(self):
+        # The CLI's own demo route: every P check passes there, so the exit code shows R24's effect alone.
+        srv, base = cli._demo_server(None)
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            rc = cli.main(["resource", base + "/paid", "--malformed-header", "--max-requests", "4", "--fail-on-error"])
+        r24 = _r24_of(json.loads(out.getvalue()))
+        self.assertIs(r24["detail"]["incomplete"], True)
+        self.assertEqual((r24["pass"], r24["severity"]), (False, "warning"))
+        self.assertEqual(rc, 0, "an incomplete R24 with no failed case must not change the 1.7.0 exit code")
+
+    def test_a_failed_case_sent_is_still_an_error(self):
+        url = _r24_route(self, fail_on="base64_not_json")
+        r24 = _r24_of(self.run_cli(url, "--malformed-header", "--max-requests", "4"))
+        self.assertEqual(r24["severity"], "error")
+
     def test_a_budget_that_covers_every_value_grades_r24_as_before(self):
         url = _r24_route(self)
         r24 = _r24_of(self.run_cli(url, "--malformed-header", "--max-requests", str(1 + len(external.MALFORMED_HEADERS))))

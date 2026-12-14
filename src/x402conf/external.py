@@ -224,4 +224,6 @@ def malformed_header(url: str, get_status: int, *, timeout: float = 15, opener: 
         detail["budget"] = budget
         detail.setdefault("error", f"incomplete: --max-requests was reached after {len(cases)} of "
                                    f"{len(MALFORMED_HEADERS)} malformed values; {not_sent} were not sent")
-    return result(R24, not failed and not not_sent, detail)
+    # An incomplete R24 with no failed case is a warning, not an error: it is never a pass, but a run that hits
+    # --max-requests inside R24 keeps the exit code it had in 1.7.0 (--fail-on-error counts errors only).
+    return result(R24, not failed and not not_sent, detail, severity="warning" if not_sent and not failed else "error")
