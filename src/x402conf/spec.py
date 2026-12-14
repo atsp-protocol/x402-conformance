@@ -345,7 +345,8 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
            "basis": "a client that reports the price of a 402 to its caller reports PAYMENT-REQUIRED's amount and "
                     "network, which is canonical in the V2 HTTP transport, not a JSON body that disagrees with it; "
                     "reporting a price is not a spec rule, so this is hardening",
-           "controls": ["ts:C6 control: a client that reports PAYMENT-REQUIRED's amount and network passes when the body names others"],
+           "controls": ["ts:C6 control: a client that reports PAYMENT-REQUIRED's amount and network passes when the body "
+                        "names others"],
            "faulty": ["ts:C6 body_amount: a client that reports the body's amount fails, naming it",
                       "ts:C6 body_network: a client that reports the body's network fails, naming it"]},
     "R23": {"profile": "security-profile",
