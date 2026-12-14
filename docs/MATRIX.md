@@ -37,8 +37,8 @@ the exception path, "by arrangement, with written permission", is a maintainer r
 - the project's written consent: the form's "Optitransfer may run the suite against the endpoint or package named
   here, by arrangement" box, ticked (`consent.maintainer_run` in its row);
 - the row naming what to run (`maintainer`: a live endpoint and the testnet id, a package's registry, name, start
-  command and port, or a facilitator's https URL and testnet id). The run always takes these from the row, never from
-  the dispatch.
+  command and port, a facilitator's https URL and testnet id, or a client's registry, name, run command and
+  network). The run always takes these from the row, never from the dispatch.
 - for the facilitator kind, also the written permission of the facilitator's operator: the form's Facilitator operator
   box, ticked (`consent.facilitator_operator` in its row). Without it, or without a testnet id on the suite's list, the
   run is refused before any request. The run sends one GET /supported and at most seven unpaid /verify and /settle
@@ -53,6 +53,12 @@ network in the row must be on the suite's testnet list (`TESTNETS` in the tool);
 kind starts the package with exactly `docker run --rm --cap-drop ALL --security-opt no-new-privileges --read-only
 --tmpfs /tmp -p 127.0.0.1:P:P`, and the suite runs outside the container (`tools/maintainer_run.py`).
 
+The client kind is for a row of type sdk or client-wallet: the client run (below) grades the project's published
+client release, listed in the Maintainer-verified (package) tier. Its badge keeps the package tier's left half and
+names the checks that passed, here all four:
+
+- a client run's badge: Maintainer-verified (package) · x402-conformance <tag> · Optitransfer | C1, C2, C3, C5 · 2026-12-12
+
 A run that does not pass publishes nothing: the job prints one line and exits 0 either way, and it uploads and signs
 the evidence only when every check it ran passed. The sign job then opens a pull request with the row
 (`tools/row_from_evidence.py --pr`), which the owner reviews and merges by hand.
@@ -61,6 +67,35 @@ In a public repository a skipped sign job still shows that a run did not pass. S
 only after a private run of the same version passed, and deletes any public run that did not pass (`gh run delete`).
 The outreach team proposes a maintainer run only after the project's report was sent, the project consented in
 writing or through the form, and the latest private run passed every check it ran.
+
+### Client run contract
+
+What a client run grades is the project's own run command: the `run` words of `maintainer.client` in its row, which
+its published release ships, so the client is graded as the project wires it. The run installs exactly
+`<name>@<version>` (npm) or `<name>==<version>` (PyPI) in an image as an unprivileged user, adds the suite and the run
+plan after it, owned by root, and runs the image once with `docker run --rm --network none --cap-drop ALL
+--security-opt no-new-privileges --read-only --tmpfs /tmp`. Inside, the suite starts its stock seller and facilitator
+double on 127.0.0.1 on the row's network and calls the command once per request, with no shell.
+
+The command gets the request URL as its last argument and, only in its environment, `X402_CLIENT_KEY` (a throwaway
+key made in the container for the run, never funded and never written), `X402_CLIENT_NETWORK` (the row's network,
+`eip155:84532` or `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`) and `X402_CLIENT_MAX_ATOMIC` (only when the row gives
+`max_amount_atomic`). It makes the request with the client, pays with that key if it pays, and prints one JSON line on
+stdout and nothing else:
+
+    {"response": {"status": 200, "headers": {"content-type": "application/json"}, "body": "..."}}
+    {"value": ...}
+
+The first is the HTTP response the client hands its caller, the second any other value it hands back. A non-zero
+exit, anything else on stdout (not exactly one such line, or more than 1 MiB) or a call past its timeout is the client
+surfacing an error to its caller.
+
+C1 and C3 always run and must pass. C2 runs only when the row gives `max_amount_atomic`, which must be at least the
+run's route price (10000 atomic units); otherwise C2 is not run and not listed. C5 passes, or, for a client the row
+declares `returns_response` (a fetch wrapper that hands the response back by design), is not applicable with the one
+reason "the client returns the response to its caller" and is not named on the badge; its warning goes to the private
+output. C4 and R20b are not run by a client run: they need the client's wallet against a live chain. A check that
+fails, any error, or a not-applicable C1, C2 or C3 lists nothing.
 
 Each row shows its tier, checks passed out of applicable checks, and the denominator: how many catalogue checks were
 exercised, how many don't apply (each with its reason on the Pages matrix), and how many need the self-hosted run.

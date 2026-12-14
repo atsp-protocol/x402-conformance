@@ -327,6 +327,10 @@ const UNPAID_NON_GET = ["probeBinding (R11c, by method)", "checkA2aMirrorsHttp",
 /** Public functions that send nothing to the host under test, each with the reason. */
 const SENDS_TO_NO_PROBED_HOST: Record<string, string> = {
   PortInUseError: "an error class", RequestBudgetExceeded: "an error class",
+  ClientRunRejection: "an error class",
+  processClient: "runs the caller's client command as a process under the guard; the client's request goes to a seller the client run starts on loopback, and the guard refuses any other host",
+  writeGuards: "writes the guard files", guardEnv: "builds the environment that loads the guard",
+  readGuardLog: "reads the guard's log file", readAnswer: "parses the client command's stdout",
   SpawnedServer: "starts and stops the caller's own server command; the requests are probeCrash's, run below",
   commandControl: "runs the caller's kill and restart commands; it sends no request",
   startDouble: "starts the facilitator double on loopback", startSchemeDouble: "starts the scheme double on loopback",
@@ -371,6 +375,7 @@ const SENDERS: Record<string, [number, string]> = {
   "client-content.ts:checkClientRejectsPaymentRequiredContent": [1, CLIENT], "client-offers.ts:checkClientOfferPolicy": [3, CLIENT],
   "client-status.ts:checkClientHandles402": [3, CLIENT], "client-version.ts:checkClientKeepsV2": [2, CLIENT],
   "retry.ts:checkClientRetry": [3, CLIENT],
+  "client-run.ts:runClientChecks": [3, CLIENT + " (the client's process runs under the guard, which refuses any host off loopback)"],
   "concurrency.ts:offer": [1, ROUTE], "concurrency.ts:send": [1, ROUTE],
   "crash.ts:request": [2, "R14 sends GET only (node:http or https chosen as a value)"],
   "delivery.ts:payOnce": [2, GET_ONLY], "flow.ts:probeFlows": [2, GET_ONLY], "preempt.ts:get": [1, GET_ONLY],

@@ -183,6 +183,38 @@ def problems(bundle: str, row: str, consent: str) -> list[str]:
     return out
 
 
+def client_problems(bundle: str, root: str) -> list[str]:
+    """A client run (tools/maintainer_run.py, kind client, XC-172): tools/auto_listing.py's client_listable on its
+    results, with returns_response and max_amount_atomic read from the project's row (matrix/rows/<slug>.json), never
+    from the bundle. Empty for any other run."""
+    try:
+        doc = json.load(open(os.path.join(bundle, "run.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        return []  # problems() says what is wrong with the file itself
+    if not isinstance(doc, dict) or doc.get("kind") != "client":
+        return []
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from auto_listing import client_listable
+
+    slug = str(doc.get("slug") or "")
+    rp = os.path.join(root, "matrix", "rows", f"{slug}.json")
+    try:
+        row = json.load(open(rp, encoding="utf-8")) if ROW_NAME.match(slug) else None
+    except (OSError, ValueError):
+        row = None
+    c = ((row or {}).get("maintainer") or {}).get("client") if isinstance(row, dict) else None
+    if not isinstance(c, dict):
+        return [f"a client run needs the project's row matrix/rows/{slug}.json with maintainer.client"]
+    res: dict[str, dict[str, object]] = {}
+    for r in doc.get("results") or []:
+        cid = str(r.get("check", "")).split(" ")[0] if isinstance(r, dict) else ""
+        if not cid or cid in res or (r.get("status") == "pass") != (r.get("pass") is True):
+            return ["a client run's results each need one check id, and pass true exactly when the status is pass"]
+        res[cid] = {"status": r.get("status"), "reason": r.get("reason")}
+    return client_listable(res, returns_response=c.get("returns_response") is True,
+                           has_max=c.get("max_amount_atomic") is not None)
+
+
 MAINTAINER_TIERS = ("maintainer-live", "maintainer-package", "maintainer-facilitator")
 
 
@@ -232,7 +264,7 @@ def main(argv: list[str]) -> int:
     if gate:
         print(f"row_from_evidence: {gate}")
         return REFUSED_NOT_PASSING
-    bad = problems(bundle, row, consent)
+    bad = problems(bundle, row, consent) + client_problems(bundle, root)
     dest = os.path.join(root, ROWS, row)
     if not bad and os.path.exists(dest) and "--update" not in argv:
         bad.append(f"{ROWS}/{row} exists: pass --update to refresh it")

@@ -36,3 +36,5 @@ export { probePreempt, permit2Payload, PERMIT2_PROXY, R21, type PreemptOptions }
 export { checkMcpPaymentRequired, unpaidToolCall, probeMcpTransport, paymentRequiredProblems, parseRpc, McpSession, X1,
   X2, X2_CASES, type McpTarget, type McpOptions, type RpcAnswer } from "./mcp-transport.js";
 export { checkMcpSeller, checkMcpOffer, offerOf } from "./mcp-seller.js";
+export { processClient, writeGuards, guardEnv, readGuardLog, readAnswer, ClientRunRejection, MAX_STDOUT,
+  DEFAULT_CALL_TIMEOUT_MS, type Guard, type GuardEntry, type ProcessClientOptions } from "./process-client.js";

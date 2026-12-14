@@ -277,13 +277,18 @@ def tag_of(version: object) -> str:
     return f"v{v}" if v else "untagged"
 
 
+CLIENT_ORDER = ("C1", "C2", "C3", "C5")  # the client run's checks, in badge order (tools/maintainer_run.py)
+
+
 def badge_text(tier: str, suite_tag: str, passed: object, applicable: object, day: object,
-               stale: bool, rerun: bool) -> tuple[str, str]:
+               stale: bool, rerun: bool, checks: list[str] | None = None) -> tuple[str, str]:
     """The two halves of a row's badge. Left: the tier, the suite tag and Optitransfer. Right: checks passed out of
-    applicable checks and the date, or grey 'stale' / 'rerun on current suite'."""
+    applicable checks and the date, or grey 'stale' / 'rerun on current suite'. A client run (XC-172) names the
+    checks graded pass instead of a count, in the order C1, C2, C3, C5."""
     covers = f" \u00b7 {T.FACILITATOR_COVERS}" if tier == T.TIER_MFACILITATOR else ""  # what the kind graded (XC-171)
     left = f"{T.TIER_LABEL[tier]}{covers} \u00b7 x402-conformance {suite_tag} \u00b7 Optitransfer"
-    right = ("rerun on current suite" if rerun else "stale" if stale else f"{passed}/{applicable} checks \u00b7 {day}")
+    graded = ", ".join(checks) if checks else f"{passed}/{applicable} checks"
+    right = ("rerun on current suite" if rerun else "stale" if stale else f"{graded} \u00b7 {day}")
     return left, right
 
 
@@ -370,8 +375,15 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
         version = ((doc.get("versions") or {}).get("x402-conformance") if isinstance(doc, dict) else None)
         st = "current" if pin(root).get("version") and norm(version) == norm(pin(root).get("version")) \
             else "rerun on current suite"
+        extra: dict[str, object] = {}
         counts = T.denominator(res, T.TIER_MFACILITATOR if tier == T.TIER_MFACILITATOR else T.TIER1)
-        return tier, {"counts": counts, "last_run": str(run.get("run_at") or "")[:10],
+        if isinstance(doc, dict) and doc.get("kind") == "client":  # XC-172: graded inside the container, C checks only
+            res = {str(e.get("check", "")).split(" ")[0]: e for e in doc.get("results") or [] if isinstance(e, dict)}
+            counts = T.denominator(res, T.TIER2)
+            counts["needs_self_hosted"] = 0
+            extra = {"client_checks": [c for c in CLIENT_ORDER if (res.get(c) or {}).get("status") == "pass"
+                                       and (res.get(c) or {}).get("pass") is True]}
+        return tier, {**extra, "counts": counts, "last_run": str(run.get("run_at") or "")[:10],
                          "suite_tag": tag_of(version), "suite_status": st,
                          "na": {k: v.get("reason") for k, v in res.items() if v.get("status") == "not_applicable"},
                          "evidence": f"{REPO}/blob/main/{run['run']}"}
@@ -406,6 +418,7 @@ def view(rows: list[dict[str, object]], root: str) -> list[dict[str, object]]:
             "evidence": got.get("evidence"),
             "badge": f"{PAGES}/badge/{r['slug']}.svg" if tier else None,
             "source_issue": r["source_issue"],
+            **({"client_checks": got["client_checks"]} if "client_checks" in got else {}),
         })
     return out
 
@@ -607,7 +620,7 @@ def badges(rows: list[dict[str, object]], root: str) -> dict[str, str]:
         if v["tier"]:
             rerun = v.get("suite_status") != "current"
             left, right = badge_text(str(v["tier"]), str(v["suite_tag"]), v["checks_passed"], v["checks_applicable"],
-                                     v["last_run"], bool(v["stale"]), rerun)
+                                     v["last_run"], bool(v["stale"]), rerun, v.get("client_checks"))  # type: ignore[arg-type]
             out[f"{BADGES}/{v['slug']}.svg"] = badge_svg(str(v["slug"]), left, right, bool(v["stale"]) or rerun)
     return out
 
