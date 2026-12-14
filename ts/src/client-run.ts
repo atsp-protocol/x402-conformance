@@ -115,7 +115,10 @@ export async function runClientChecks(plan: ClientPlan, opts: ClientRunOptions =
   const problems = planProblems(plan);
   if (problems.length) throw new Error(`the run plan cannot run: ${problems.join("; ")}`);
   // The stock seller needs @x402/express, which the suite's image has; it is loaded only when a run starts.
-  const { startRetryServer } = await import("../example/retry-server.js");
+  // Named through a variable, so a build that ships ts/src alone (the suite's own image, the npm package) compiles.
+  const sellerModule = "../example/retry-server.js";
+  const { startRetryServer } = await import(sellerModule) as { startRetryServer:
+    (facilitatorUrl: string, fault: "", network: string) => Promise<{ url: string; close: () => Promise<void> }> };
   const guard = opts.guard ?? writeGuards();
   const key = throwawayKey(plan.network);
   const client = processClient(plan.run, { key, network: plan.network, maxAtomic: plan.max_amount_atomic, guard,
