@@ -172,6 +172,21 @@ class Gate(unittest.TestCase):
         self.refused(rc, calls, "not the newest release", out + err)
         self.assertEqual(calls.ran, 0)
 
+    def test_a_project_with_no_package_and_no_release_is_refused(self):
+        # gate (2) has no path without a public release: no feed is refused before any read, and a repository with
+        # no release and no version tag names no newest release. A hosted API lists only once it tags its versions.
+        cl = checklist(self.priv / "c-nofeed.json", feed={})
+        rc, out, err, calls = call(self.root, self.priv, ["--checklist", str(cl)])
+        self.refused(rc, calls, "release feed was refused", out + err)
+        self.assertEqual((calls.fetched, calls.ran), ([], 0))
+        for kind in ("github-releases", "github-tags"):
+            empty = Calls()
+            empty.fetch = lambda url, _seen=empty.fetched: _seen.append(url) or []
+            cl = checklist(self.priv / f"c-{kind}.json", feed={"type": kind, "name": "o/demo"})
+            rc, out, err, calls = call(self.root, self.priv, ["--checklist", str(cl)], calls=empty)
+            self.refused(rc, calls, "is not the newest release (None)", out + err)
+            self.assertEqual((len(calls.fetched), calls.ran), (1, 0), kind)
+
     def test_a_finding_fixed_above_the_version(self):
         cl = checklist(self.priv / "c2.json", findings=[{"id": SECRET[5], "text": SECRET[0], "fixed_in": "1.2.1"}])
         rc, out, err, calls = call(self.root, self.priv, ["--checklist", str(cl)])
