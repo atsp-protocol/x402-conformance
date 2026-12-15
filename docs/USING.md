@@ -103,8 +103,8 @@ runner), whether or not you pass a paced fetch: a paid request answered 3xx neve
 reason in the detail: point the probe at the URL the route redirects to. `x402conf-svm live` sends one unpaid `GET` (P1-P7), one unpaid `HEAD`
 (R16a) and, for R24, its own unpaid `GET`, one `GET` per malformed `PAYMENT-SIGNATURE` (twelve values) and an unpaid control
 after them: 16 requests on a V2 route, 28 when it advertises V1 and V2. It never pays or signs; run it only against
-servers you are allowed to test. `x402conf resource --malformed-header --unpaid-head` is the same in Python, on the
-GET that P1-P7 already sent. A `HEAD` is not a `GET`: off loopback both CLIs send it only with
+servers you are allowed to test. `x402conf resource --malformed-header --unpaid-head` is the same in Python, in 14 requests: it reuses
+the GET that P1-P7 already sent and sends no control after the malformed values. A `HEAD` is not a `GET`: off loopback both CLIs send it only with
 `--operator-permission <ref>`, a reference to the operator's written permission (the devnet runner's convention), which
 the results record; without it R16a is skipped and the rest still runs.
 
@@ -115,8 +115,8 @@ in it. MCP is JSON-RPC over `POST`, so this is not a read-only `GET`: nothing is
 runs only with `--operator-permission REF`, a reference to the operator's written permission, which the output records;
 without it the command is a usage error (exit 2) and sends nothing.
 
-The Node `resource` command is a port of the Python one with the same check IDs; CI runs both on 37 answers and
-fails if they ever disagree. `--share` writes the case next to `--out`, with `.json` replaced by `.case.json` (or `./x402-conformance-case.json`
+The Node `resource` command is a port of the Python one with the same check IDs; CI runs both on every answer in
+`ts/test/resource.test.ts` and fails if they ever disagree. `--share` writes the case next to `--out`, with `.json` replaced by `.case.json` (or `./x402-conformance-case.json`
 without `--out`), and prints the issue link when a check failed.
 
 ## GitHub Actions
@@ -154,7 +154,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Install the suite (pinned)
-        run: python -m pip install x402-conformance==1.7.0
+        run: python -m pip install x402-conformance==1.7.1
       # exits 1 unless the reference double passes every check and every faulty double is caught
       - name: Offline checks against the bundled doubles
         run: x402conf offline > x402-conformance-offline.json

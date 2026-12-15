@@ -6,6 +6,11 @@
   values were not sent, and is never a pass. With no failed case among those sent it is a warning, so
   `--fail-on-error` keeps the exit code it had in 1.7.0. The run still carries its "skipped" note. In the queue's tier grading, an
   R24 cut short is not_run, with the request budget as its reason, when every case sent passed, and fail when one did not.
+- C7, a new client check (XC-152, security profile): after a paid request, a redirect to another origin does not
+  receive `PAYMENT-SIGNATURE`. `checkClientRedirect` answers the client's paid request on loopback with 302 to a second
+  loopback origin: no `PAYMENT-SIGNATURE` there passes, one there fails and names the origin, and a redirect to the
+  same origin is not graded. A baseline test records that fetch removes `Authorization` on such a redirect and keeps
+  `PAYMENT-SIGNATURE`. The catalogue has 88 checks.
 - C8, a new client check (XC-153, normative): the `PAYMENT-SIGNATURE` header a client sends is base64-encoded JSON, as the
   V2 HTTP transport defines it. `checkClientHeaderEncoding` reads the header of the client's paid request through a
   recording proxy on loopback and fails, naming what it found, on raw JSON, a value that is not base64, or base64 that
@@ -51,6 +56,16 @@
   whole group and returns 124 within seconds. Before, `subprocess.run` killed only the shell and then waited on the
   output pipes, which a child the command had started (a test runner's node or python worker) kept open: the shard
   printed nothing and hung until the job limit cancelled it.
+
+## 1.7.1 (2026-12-15)
+- The contract: XC-208, Release 1.7.1, carries everything merged since 1.7.0. A patch release: it adds no check id
+  (the check-id registry changes only each 1.7.0 check's first release, from "unreleased" to v1.7.0). It fixes the
+  three reported issues: #177 (`tools/merchant_rows.py` and its tests, named by XC-92, did not exist), #180
+  (`tools/interdeps.py --docs` did not compare a `docs/VV.md` row's cells with the signed contract) and #198 (P4
+  failed an amount of zero written as `"0"`, which the pinned spec does not forbid). The entries below for XC-92,
+  XC-132, XC-134, XC-139, XC-144, XC-146, XC-147, XC-149, XC-169, XC-171 and XC-172 landed on main and ship in
+  1.7.1. XC-171 is claimed already; each of the others is claimed on its own once it passes every mandatory
+  criterion on main (XC-92 also waits on XC-54).
 - `tools/merchant_rows.py`, the passive check of a merchant or paid-API row that accepted (XC-92, issue #177). XC-92's
   first four criteria named this tool and `tests/test_merchant_rows.py`, and neither file existed. `--run <slug>`
   sends nothing unless `matrix/rows/<slug>.json` exists, is of type merchant-paid-api, has the four consents ticked,
@@ -96,11 +111,6 @@
 - XC-149: P4's detail keeps, for each accepts[] entry that fails, its amount (`maxAmountRequired` in V1) and asset as
   sent, each cut to 64 characters, so a reader can tell which offer failed without asking again. Entries that pass
   are not repeated. Both CLIs.
-- C7, a new client check (XC-152, security profile): after a paid request, a redirect to another origin does not
-  receive `PAYMENT-SIGNATURE`. `checkClientRedirect` answers the client's paid request on loopback with 302 to a second
-  loopback origin: no `PAYMENT-SIGNATURE` there passes, one there fails and names the origin, and a redirect to the
-  same origin is not graded. A baseline test records that fetch removes `Authorization` on such a redirect and keeps
-  `PAYMENT-SIGNATURE`. The catalogue has 88 checks.
 - XC-139, C2 grades a client declared to have no per-payment maximum: `checkClientOfferPolicy` takes
   `{ networks, noMaximum: true }` in place of `maxAmount`. The above-maximum decoy is then offered at 1,000,000 times
   the route's own amount (1,000,000 when that amount is 0); a client that signs it fails C2 ("the client has no per-payment maximum and signed an offer

@@ -52,8 +52,10 @@ python3 tools/matrix_withdraw.py --due --results DIR
 
 1. `release_watch.py watch` writes one JSON entry per project into the queue and a markdown digest of everything
    still open.
-2. `python3 tools/matrix_withdraw.py --due --results DIR` (task XC-165) runs in the same session. It withdraws a
-   listed matrix row whose latest run did not pass, within the 14 days [MATRIX.md](MATRIX.md) promises.
+2. `python3 tools/matrix_withdraw.py --due --results DIR` (task XC-165) runs in the same session. It lists each
+   listed row whose latest run did not pass and exits 1 when one is 14 days old or more; it writes nothing. I then
+   withdraw that row with `--slug S --report REF` once the project has its private report, within the 14 days
+   [MATRIX.md](MATRIX.md) promises.
 3. For each entry I agree to rerun:
    `python3 tools/release_watch.py approve --entry ~/private/rerun-queue/example-server.json --by OWNER_LOGIN`.
    approve refuses an entry whose free period has ended, by today's date, even if no watch has marked it expired yet.

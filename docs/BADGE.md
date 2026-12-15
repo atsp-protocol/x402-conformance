@@ -15,6 +15,7 @@ checks passed out of applicable checks and the date:
 | a maintainer run against the row's testnet endpoint, by arrangement | Maintainer-verified (live) · x402-conformance <tag> · Optitransfer | 9/9 checks · 2026-12-11 |
 | a maintainer run of the published package in a container, by arrangement | Maintainer-verified (package) · x402-conformance <tag> · Optitransfer | 9/9 checks · 2026-12-11 |
 | a maintainer client run of the published client release in a container, by arrangement; the right half names the checks that passed | Maintainer-verified (package) · x402-conformance <tag> · Optitransfer | C1, C2, C3, C5 · 2026-12-12 |
+| a maintainer run of the row's devnet or testnet facilitator, by arrangement, with the operator's written permission | Maintainer-verified (facilitator) · x402-conformance <tag> · Optitransfer | S0-S4, F15, F16 · 2026-12-14 |
 
 (The counts above are illustrative.) A tier-1 badge covers only the external checks; the row shows how many checks
 need the self-hosted run. The badge links to the project's row on the
@@ -58,5 +59,5 @@ embedded. If the README no longer links your row or badge, your row is flagged "
 
 ## Privacy
 
-Embeds are counted only from the HTTP referrer in the Pages site's access data. The badge is a plain SVG: no tracking
+Embeds are not counted. The badge is a plain SVG: no tracking
 pixel, no script, no cookie, nothing loaded from another host, and no third-party analytics on the Pages site.
