@@ -815,9 +815,9 @@ def fake_gh(digest: str, ref: str, signer: str = A.SIGNER_WORKFLOW, repo: str = 
         if dg != digest or signer != A.SIGNER_WORKFLOW or r != repo:
             return None
         sha = hashlib.sha256(open(path, "rb").read()).hexdigest()
-        cert = {"issuer": A.ISSUER, "buildSignerURI": f"https://github.com/{signer}@{ref}", "buildSignerDigest": digest,
-                "runnerEnvironment": "github-hosted", "sourceRepositoryURI": f"https://github.com/{repo}",
-                "runInvocationURI": f"https://github.com/{repo}/actions/runs/1"}
+        cert = {"issuer": A.ISSUER, "buildSignerURI": f"{HOST}{signer}@{ref}", "buildSignerDigest": digest,
+                "runnerEnvironment": "github-hosted", "sourceRepositoryURI": f"{HOST}{repo}",
+                "runInvocationURI": f"{HOST}{repo}/actions/runs/1"}
         return [{"verificationResult": {"signature": {"certificate": cert},
                                         "statement": {"subject": [{"digest": {"sha256": sha}}]}}}]
     return gh
