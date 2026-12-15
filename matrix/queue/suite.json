@@ -91,5 +91,14 @@
   "B3",
   "X1",
   "X2"
+ ],
+ "accepted": [
+  {
+   "tag": "v1.7.0",
+   "commit": "685000eaa79e28ca9387681daf6fef19125aa0a8",
+   "tag_object": "dc3740f8337b36d03355b526d102511278a2d17a",
+   "v1_tag_object": "3856bd90c09e6584a498227fa84912e56145ed49",
+   "until": null
+  }
  ]
 }

@@ -21,8 +21,75 @@ SPLIT = re.compile(r"(?<!\\)\|")                                 # the cell brea
 NEW_CHECK = '    "R98": {"profile": "resilience", "basis": "x"},\n'
 
 
+# XC-174: `interdeps --docs` spends most of its time in one generator check, `tools/mutation_matrix.py --check`, which
+# loads the checks and runs every faulty double and named test (about 3.5 s). No test in this module is about that
+# tool, and its answer depends only on the files below. So run() starts interdeps through this wrapper, which reuses
+# the real answer for the same inputs: the key is a hash of every .py under src/ and tests/, ts/test/*.ts,
+# tools/mutation_matrix.py and the committed docs/site/mutation-matrix.json, so a test that edits any of them gets a
+# real run. Every other call, and every --write, runs as in production.
+_CACHE = tempfile.mkdtemp(prefix="interdeps-mm-")
+_WRAPPER = r"""
+import hashlib, importlib.util, json, os, sys
+tool, cache = sys.argv[1], os.environ["X402_INTERDEPS_TEST_CACHE"]
+spec = importlib.util.spec_from_file_location("interdeps_under_test", tool)
+m = importlib.util.module_from_spec(spec)
+sys.modules["interdeps_under_test"] = m
+spec.loader.exec_module(m)
+real = m.run_tool
+MM = "tools/mutation_matrix.py"
+
+
+def inputs_hash(root):
+    h = hashlib.sha256()
+    for base, ext in (("src", ".py"), ("tests", ".py"), (os.path.join("ts", "test"), ".ts")):
+        for dp, dn, fn in os.walk(os.path.join(root, base)):
+            dn.sort()
+            for f in sorted(fn):
+                if f.endswith(ext):
+                    q = os.path.join(dp, f)
+                    h.update(os.path.relpath(q, root).encode() + b"\0")
+                    with open(q, "rb") as fh:
+                        h.update(fh.read())
+    for f in (MM, "docs/site/mutation-matrix.json"):
+        q = os.path.join(root, f)
+        h.update(f.encode() + b"\0")
+        if os.path.exists(q):
+            with open(q, "rb") as fh:
+                h.update(fh.read())
+        else:
+            h.update(b"<missing>")
+    return h.hexdigest()
+
+
+def run_tool(root, tool_, args):
+    if tool_ != MM or "--write" in args:
+        return real(root, tool_, args)
+    key = hashlib.sha256("\0".join([tool_, *args, inputs_hash(root)]).encode()).hexdigest()
+    path = os.path.join(cache, key + ".json")
+    if os.path.exists(path):
+        with open(path) as fh:
+            rc, out = json.load(fh)
+        return rc, out
+    rc, out = real(root, tool_, args)
+    with open(path, "w") as fh:
+        json.dump([rc, out], fh)
+    return rc, out
+
+
+m.run_tool = run_tool
+sys.argv = [tool, *sys.argv[2:]]
+sys.exit(m.main(sys.argv))
+"""
+
+
+def tearDownModule() -> None:
+    shutil.rmtree(_CACHE, ignore_errors=True)
+
+
 def run(*args: str, root: str = ROOT) -> tuple[int, str]:
-    p = subprocess.run([sys.executable, TOOL, "--root", root, *args], capture_output=True, text=True, timeout=120)
+    env = {**os.environ, "X402_INTERDEPS_TEST_CACHE": _CACHE}
+    p = subprocess.run([sys.executable, "-c", _WRAPPER, TOOL, "--root", root, *args], capture_output=True, text=True,
+                       timeout=120, env=env)
     return p.returncode, p.stdout + p.stderr
 
 
@@ -91,9 +158,16 @@ class Interdeps(unittest.TestCase):
         cls.tmp.cleanup()
 
     def setUp(self) -> None:
-        self.copy = tempfile.mkdtemp(dir=self.tmp.name)
-        os.rmdir(self.copy)
-        shutil.copytree(self.src, self.copy)
+        self._copy = ""
+
+    @property
+    def copy(self) -> str:
+        """This test's own copy of the tree, made on first use (XC-174: nine tests here only read the real tree)."""
+        if not self._copy:
+            self._copy = tempfile.mkdtemp(dir=self.tmp.name)
+            os.rmdir(self._copy)
+            shutil.copytree(self.src, self._copy)
+        return self._copy
 
     # ---------------- the real tree ----------------
     def test_committed_map_is_current(self) -> None:
