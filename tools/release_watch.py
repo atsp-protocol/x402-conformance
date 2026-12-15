@@ -2,8 +2,8 @@
 """Release watch (task XC-167): queue new releases of reported projects for the owner's go.
 
 It reads a private watchlist (--watchlist; none is committed), asks the public registries for each project's
-newest release, and writes queue entries and a digest. It runs nothing against any project, sends no mail and
-no bus line, and writes only under --queue and to the --digest file. Every request goes through fetch, which
+newest release, and writes queue entries and a digest. It runs nothing against any project, sends no mail, and
+writes only under --queue and to the --digest file. Every request goes through fetch, which
 refuses any host but registry.npmjs.org, pypi.org and api.github.com, and anything but https, before it asks.
 
   release_watch.py watch --watchlist FILE --queue DIR --digest FILE [--facts FILE] [--today YYYY-MM-DD]

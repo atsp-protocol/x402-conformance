@@ -21,7 +21,7 @@ checks passed out of applicable checks and the date:
 need the self-hosted run. The badge links to the project's row on the
 [Pages matrix](https://atsp-protocol.github.io/x402-conformance/matrix/), which links to the run or the attestation.
 A listed badge always shows the suite version the row was tested with and the date of that run, whatever has been
-released since; it is never grey (the owner's rule: only conforming projects are listed, never shamed). The release
+released since; it is never grey (only conforming projects are listed, never shamed). The release
 facts stay in the row file, for the maintainer. `python3 tools/matrix_rows.py --write` builds the badge from
 `matrix/rows/<slug>.json` and the evidence, and CI fails if a badge is missing, out of date or has no listed row.
 

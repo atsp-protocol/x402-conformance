@@ -67,10 +67,9 @@ A run that does not pass publishes nothing: the job prints one line and exits 0 
 the evidence only when every check it ran passed. The sign job then opens a pull request with the row
 (`tools/row_from_evidence.py --pr`), which the owner reviews and merges by hand.
 
-In a public repository a skipped sign job still shows that a run did not pass. So the owner starts maintainer-run.yml
-only after a private run of the same version passed, and deletes any public run that did not pass (`gh run delete`).
-The outreach team proposes a maintainer run only after the project's report was sent, the project consented in
-writing or through the form, and the latest private run passed every check it ran.
+In a public repository a skipped sign job still shows that a run did not pass. So maintainer-run.yml is started only
+after a run of the same version passed outside this repository, and a public run that did not pass is deleted. A
+maintainer run is proposed only after the project consented in writing or through the form.
 
 ### Client run contract
 
