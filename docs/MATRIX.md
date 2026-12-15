@@ -265,8 +265,10 @@ jobs:
 `atsp-protocol/x402-conformance/.github/workflows/conformance.yml@refs/tags/<tag>` as the signer, not a workflow of
 yours. The release tags are annotated, so the certificate's signer digest is the tag object, not the release commit;
 `matrix/queue/suite.json` records each accepted release's commit, tag object and `v1`'s tag object, and a run signed
-at any of them is accepted. After a new release is pinned, runs at the previous one stay accepted for 30 days. The
-`consent` line is written into the
+at any of them is accepted. After a new release is pinned, runs at the previous one stay accepted for 30 days: that
+holds for a run that called the previous release by its own tag. A run made through `@v1` before the release was
+signed with the tag object `v1` had then, which is no longer recorded once `v1` has moved, so it is listed from the
+project's next run. The `consent` line is written into the
 signed run as given; without all four words the row is never listed automatically. The run builds your folder into a
 container (no mount, no secret, `--cap-drop ALL`, published on 127.0.0.1 only, testnet ids, no chain call, no key)
 and runs the suite from outside it: a server gets the tier-1 external checks (P1 to P7, P9, P10, R16a, R24), a
