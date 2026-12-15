@@ -238,7 +238,7 @@ your own code or your own testnet endpoint.
 ### Listed automatically
 
 A row skips the hand review only when the project's own CI ran the suite's reusable workflow and every check that
-workflow grades passed. Call it from a job in your repository, at the pinned release:
+workflow grades passed. Call it from a job in your repository, at `@v1` or at the pinned release tag:
 
 ```yaml
 jobs:
@@ -247,7 +247,7 @@ jobs:
       contents: read
       id-token: write
       attestations: write
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@<release tag>
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1   # or @<release tag>
     with:
       row: <your row slug>
       consent: listing,data_license,testnet_only,badge
@@ -259,7 +259,11 @@ jobs:
 ```
 
 `id-token: write` lets the workflow sign `run.json` in its own job, so the certificate names
-`atsp-protocol/x402-conformance/.github/workflows/conformance.yml@<commit>` as the signer, not a workflow of yours. The `consent` line is written into the
+`atsp-protocol/x402-conformance/.github/workflows/conformance.yml@refs/tags/<tag>` as the signer, not a workflow of
+yours. The release tags are annotated, so the certificate's signer digest is the tag object, not the release commit;
+`matrix/queue/suite.json` records each accepted release's commit, tag object and `v1`'s tag object, and a run signed
+at any of them is accepted. After a new release is pinned, runs at the previous one stay accepted for 30 days. The
+`consent` line is written into the
 signed run as given; without all four words the row is never listed automatically. The run builds your folder into a
 container (no mount, no secret, `--cap-drop ALL`, published on 127.0.0.1 only, testnet ids, no chain call, no key)
 and runs the suite from outside it: a server gets the tier-1 external checks (P1 to P7, P9, P10, R16a, R24), a
@@ -267,7 +271,7 @@ facilitator S0 to S4 (`GET /supported`). Every other applicable check is shown a
 the row is listed at tier 1, never tier 2.
 
 Then link that run on the row form. The `matrix-row` workflow opens the row's pull request as before;
-`tools/auto_listing.py label` verifies the signed run (signer `suite-workflow` at the pinned commit, a GitHub-hosted
+`tools/auto_listing.py label` verifies the signed run (signer `suite-workflow` at an accepted release, a GitHub-hosted
 runner, your repository, the row and all four consents in the signed `run.json`) and labels the pull request
 `matrix-row: auto`. Listed automatically means the hourly `matrix-auto-merge` workflow merges it only when:
 
