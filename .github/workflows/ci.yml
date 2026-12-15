@@ -58,6 +58,12 @@ jobs:
         run: python3 tools/compat_matrix.py --check
       - name: Listed projects (matrix/rows) match the schema and docs/MATRIX.md
         run: python3 tools/matrix_rows.py --check && python3 tools/attestation.py check
+      - name: Every label an issue form or a workflow needs exists in this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label list --repo "$GITHUB_REPOSITORY" --limit 200 --json name > "$RUNNER_TEMP/labels.json"
+          python3 tools/matrix_rows.py --labels "$RUNNER_TEMP/labels.json"
       - run: PYTHONPATH=src python -m x402conf offline > /dev/null
       - run: cd evidence/2026-10-20 && sha256sum -c SHA256SUMS
   ci-template:

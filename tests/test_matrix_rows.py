@@ -12,7 +12,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from matrix_rows import alignment, badge_svg, badge_text, own_text, problems  # noqa: E402
+from matrix_rows import alignment, badge_svg, badge_text, labels_missing, labels_needed, own_text, problems  # noqa: E402
 
 TOOL = os.path.join(ROOT, "tools", "matrix_rows.py")
 ISSUE = "https://github.com/atsp-protocol/x402-conformance/issues/7"
@@ -474,6 +474,76 @@ OLD_RESULT = ("external-verified", {"counts": {"passed": 9, "applicable": 9, "ex
                                                "needs_self_hosted": 70, "failed": 0},
                                     "last_run": "2026-10-20", "suite_tag": "v1.6.0", "suite_status": "earlier",
                                     "na": {}, "evidence": "https://example.invalid/run"})
+
+
+class Labels(unittest.TestCase):
+    """A label a form or a workflow needs must exist in the repository: GitHub drops a form's label it does not have,
+    and the row workflow, which runs only on issues labelled matrix-row, then never starts."""
+
+    FORMS = {"bug": "bug.yml", "results": "add-facilitator.yml", "matrix-row": "matrix-row.yml",
+             "false-positive": "false-positive.yml", "check-proposal": "check-proposal.yml",
+             "corpus-case": "corpus-case.yml"}
+
+    def run_tool(self, have: object, root: str = ROOT, raw: str | None = None) -> subprocess.CompletedProcess:
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "labels.json")
+            with open(f, "w", encoding="utf-8") as fh:
+                fh.write(raw if raw is not None else json.dumps([{"name": n} for n in have]))  # type: ignore[union-attr]
+            return subprocess.run([sys.executable, TOOL, "--labels", f, "--root", root], capture_output=True, text=True)
+
+    def test_every_form_label_and_every_label_a_workflow_reads_or_passes_is_needed(self) -> None:
+        need = labels_needed(ROOT)
+        for label, form in self.FORMS.items():
+            self.assertIn(f".github/ISSUE_TEMPLATE/{form}", need.get(label, []), label)
+        # the row workflow reads the label in its condition and passes it to gh pr create; two more workflows pass it
+        for wf in ("matrix-row.yml", "run-queue.yml", "matrix-freshness.yml"):
+            self.assertIn(f".github/workflows/{wf}", need["matrix-row"], wf)
+        # labels a workflow creates itself before adding them are not asked of the repository
+        self.assertNotIn("matrix-row: valid", need)
+        self.assertNotIn("matrix-row: needs changes", need)
+        self.assertEqual(set(need), set(self.FORMS), "a new needed label: add it to FORMS and create it in the repository")
+
+    def test_all_present_passes_and_case_does_not_matter(self) -> None:
+        r = self.run_tool(list(self.FORMS) + ["question"])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("6 label(s) needed by the forms and workflows, 0 missing", r.stdout)
+        self.assertEqual(self.run_tool([n.upper() for n in self.FORMS]).returncode, 0)
+        self.assertEqual(labels_missing({"matrix-row": ["x"]}, ["Matrix-Row"]), [])
+
+    def test_a_missing_or_renamed_label_fails_and_names_the_label_and_who_needs_it(self) -> None:
+        for gone, other in (("matrix-row", "matrix row"), ("results", "result")):
+            with self.subTest(gone=gone):
+                r = self.run_tool([n for n in self.FORMS if n != gone] + [other])
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(f"the repository has no label '{gone}'", r.stdout)
+                self.assertIn(f".github/ISSUE_TEMPLATE/{self.FORMS[gone]}", r.stdout)
+                self.assertIn("1 missing", r.stdout)
+        r = self.run_tool([n for n in self.FORMS if n != "matrix-row"])
+        self.assertIn(".github/workflows/matrix-row.yml", r.stdout)
+        self.assertEqual(self.run_tool([]).returncode, 1)
+
+    def test_an_unreadable_list_and_a_tree_with_nothing_to_check_are_refused(self) -> None:
+        for raw in ("not json", '{"name": "bug"}', '[{"label": "bug"}]', "[1]"):
+            with self.subTest(raw=raw):
+                r = self.run_tool(None, raw=raw)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn("cannot read the label list", r.stdout)
+        r = subprocess.run([sys.executable, TOOL, "--labels", os.path.join(ROOT, "no-such-file.json")],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        with tempfile.TemporaryDirectory() as empty:  # a check that finds nothing to check must not pass
+            r = self.run_tool(list(self.FORMS), root=empty)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("nothing was checked", r.stdout)
+
+    def test_ci_reads_the_repository_labels_and_runs_the_check(self) -> None:
+        ci = open(os.path.join(ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8").read()
+        step = [b for b in ci.split("\n      - ") if "tools/matrix_rows.py --labels" in b]
+        self.assertEqual(len(step), 1, "one CI step runs the label check")
+        self.assertIn("gh label list", step[0])
+        self.assertIn('--repo "$GITHUB_REPOSITORY"', step[0])
+        self.assertIn("GH_TOKEN: ${{ github.token }}", step[0])
+        self.assertNotIn("|| true", step[0])
 
 
 def old_suite_view():

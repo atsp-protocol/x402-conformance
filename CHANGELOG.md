@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- CI checks that every label an issue form or a workflow needs exists in the repository (task XC-96). GitHub leaves
+  out a form's label that the repository does not have, without saying so, and the row workflow runs only on issues
+  labelled `matrix-row`: a project filed the "Add or update my row" form and nothing happened. `tools/matrix_rows.py
+  --labels FILE` reads the output of `gh label list --json name` and exits 1, naming each missing label and the
+  files that need it. A fork that enables the forms needs the same labels.
 - R24 keeps the requests it sent when `--max-requests` runs out part-way through `x402conf resource --malformed-header`
   (XC-133). Before, the run recorded only "skipped" and dropped the malformed-header requests it had already sent, with
   their statuses. Now the R24 result lists every case sent, each with its status, says it is incomplete and how many
