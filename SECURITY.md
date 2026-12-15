@@ -10,15 +10,16 @@ vulnerability, and please do not report one by email.
 I acknowledge reports within 7 days. Supported version: the latest `main` and the latest tag.
 
 ## Findings about third-party facilitators
-When this suite finds a failing safety check in someone else's facilitator, I report it to that operator
-privately first. For a security finding, I publish only after a fix or 90 days after the report, whichever comes
-first. The conformance matrix never publishes a failing check. A matrix row shows only a run that passed every check it
-ran ([docs/MATRIX.md](docs/MATRIX.md)). Without that operator's
-permission, the live and resource modes send a third party only GET requests: `GET /supported` (S0 to S4) and one
-unpaid GET of a paid URL (P1 to P7), and that is tested. The resource-server probe sends paid requests, and with
-`--by-method` a `POST`, to the URL you give it, and nothing checks who runs that server, so point it only at a server you
-run, with its facilitator URL set to the double. The devnet runner refuses a facilitator that is not on loopback unless
-`--operator-permission` names the operator's written permission.
+When this suite finds a failing safety check in someone else's facilitator, I report it to that operator privately
+first. For a security finding, I publish only after a fix or 90 days after the report, whichever comes first. The
+conformance matrix never publishes a failing check. A matrix row shows only a run that passed every check it ran
+([docs/MATRIX.md](docs/MATRIX.md)). Without that operator's permission, the live and resource modes send a third party
+only GET requests, and that is tested: `GET /supported` (S0 to S4); one unpaid GET of each paid URL (P1 to P7); with
+`--well-known`, one GET of each origin's `/.well-known/x402` (P10); and with `--malformed-header`, twelve more unpaid
+GETs of the paid URL (R24). The resource-server probe sends paid requests, and with `--by-method` a `POST`, to the URL
+you give it, and nothing checks who runs that server, so point it only at a server you run, with its facilitator URL
+set to the double. The devnet runner refuses a facilitator that is not on loopback unless `--operator-permission`
+names the operator's written permission.
 
 ## What the suite will not do
 It holds no keys of yours and never pays on mainnet. Live mode is GET-only; resource mode and the server probes send GET by default, and send an unpaid POST to a host off loopback only with `--operator-permission`, the operator's written permission (the library's `operatorPermission` or `operator_permission`), and never a payment or a signature with it. Both are tested, in the CLIs and the library. The devnet runner signs devnet payments in a throwaway test token with throwaway keypairs from a directory outside the repository (`X402C_KEYS`), and the paid probes sign their test payments with throwaway keys made in memory for the run, which hold nothing, and only on test networks.

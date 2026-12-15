@@ -1,8 +1,8 @@
-# XC-166: a maintainer run of the suite, by arrangement with the project (consent.maintainer_run in its row).
-# Only the owner's account starts it. The dispatch names a slug and a version; what is run (the package, its start
-# command and port) comes from matrix/rows/<slug>.json only. The run job holds no token and no permission; the bundle
-# is uploaded, signed and turned into a row pull request only when every check that ran passed. Nothing merges
-# automatically.
+# XC-166: a maintainer run of the suite, by arrangement with the project (consent.maintainer_run in its row). Only the
+# owner's account starts it. The dispatch names a slug and a version; the row decides the kind (live, package,
+# facilitator or client) and what is run, from matrix/rows/<slug>.json only (tools/maintainer_run.py). The run job
+# holds no token and no permission; the bundle is uploaded, signed and turned into a row pull request only when every
+# check that ran passed. Nothing merges automatically.
 name: maintainer run
 run-name: maintainer run ${{ inputs.slug }} ${{ inputs.version }}
 on:

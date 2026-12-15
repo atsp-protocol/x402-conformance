@@ -5,8 +5,9 @@
     python3 tools/pin_suite.py --check [--require-pinned] [--today YYYY-MM-DD] [--root DIR]
 
 --tag resolves the tag to its commit and writes the tag, that commit, the version in the commit's pyproject.toml
-(which must be the tag without its 'v') and the check ids of spec.CATALOG at that commit. It refuses a tag git does
-not know and a commit without .github/workflows/conformance.yml, the reusable workflow listings are signed by.
+(which must be the tag without its 'v'), the check ids of spec.CATALOG at that commit and the file's description.
+It refuses a tag git does not know and a commit without .github/workflows/conformance.yml, the reusable workflow
+listings are signed by.
 
 --check reads git and passes on a null pin (tag, commit and version all null), printing 'not pinned'. On a set pin
 it fails unless the tag resolves to the commit, .github/workflows/conformance.yml exists at that commit, the version
@@ -48,6 +49,11 @@ VERSION = re.compile(r'(?m)^version\s*=\s*"([^"]+)"\s*$')
 DAY = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 GRACE_DAYS = 30
+# Written into the pin file with every pin, so it never says less than what is pinned (audit C12, 14 Dec 2026).
+DESCRIPTION = ("The suite release that tier-1 runs use and that tier-2 attestations must come from (XC-98): its tag, commit "
+               "and version and the check ids of its catalogue, written from git by tools/pin_suite.py --tag. accepted "
+               "lists that release and, for 30 days after a new pin, the one before it. "
+               "tools/pin_suite.py --check fails when any of them differs from git.")
 
 
 class Refused(Exception):
@@ -248,6 +254,7 @@ def write(root: str, tag: str, today: str | None = None) -> str:
     elif old and old_tag == tag and len(old) > 1 and isinstance(old[1].get("until"), str) and str(old[1]["until"]) >= day:
         accepted.append(entry_from_git(root, str(old[1]["tag"]), str(old[1]["until"])))
     pin["accepted"] = accepted
+    pin["description"] = DESCRIPTION
     with open(os.path.join(root, PIN), "w", encoding="utf-8") as f:
         json.dump(pin, f, indent=1)
         f.write("\n")

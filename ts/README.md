@@ -94,7 +94,7 @@ settled once and the retry must get the earlier result or a `PAYMENT-RESPONSE` n
 with no record it pays twice. `checkClientRetry(client, url, double)` grades a client's own retry the same way: it must
 resend the payment or keep the payment id.
 
-**From code only (1.5.0): R12, R13, R15, R16, R16a, R21, R22, R23, R24 and C1 to C3.** These checks are exports of the
+**From code only: R12, R13, R15, R16, R16a, R22, R23, R24 and C1 to C3 (1.5.0), and R21 (1.7.0).** These checks are exports of the
 package, not commands: the CLI, the Action, `runConformance`, the pytest plugin and the MCP server don't run them. Each
 takes the facilitator double from `startDouble()`, except `probeUnpaidHead`, and your server or client must use the
 double's `url` as its facilitator. Each returns the same `Result[]` as `probe`, so `makeReport` and `explain` work on
