@@ -1,5 +1,5 @@
 {
- "about": "PROPOSED, UNSIGNED. One Proofline task, XC-164: release 1.7.0 from main at 0605567332cd, closing 47 tasks merged since 1.6.0 and adding 22 checks. Owner's go in chat, 2026-12-11: 'uprev and release and update the marketplace and packages'. Nothing here is binding and CI does not read this file; the task becomes part of the contract only when the owner key signs it into proofline.json.",
+ "about": "PROPOSED, UNSIGNED. One Proofline task, XC-164: release 1.7.0 from main at 0605567332cd, closing 47 tasks merged since 1.6.0 and adding 22 checks. Nothing here is binding and CI does not read this file; the task becomes part of the contract only when the owner key signs it into proofline.json.",
  "schema": "proofline/1",
  "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
