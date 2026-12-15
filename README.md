@@ -22,8 +22,8 @@ replace them.
 — Ryan Gillespie, Optitransfer
 
 Project page with the checks and the latest results: https://atsp-protocol.github.io/x402-conformance/
-Release map: [RELEASES.md](RELEASES.md). What the suite covers, check by check: [docs/COVERAGE.md](docs/COVERAGE.md).
-How the project is run: [GOVERNANCE.md](GOVERNANCE.md).
+Release map: [RELEASES.md](https://github.com/atsp-protocol/x402-conformance/blob/main/RELEASES.md). What the suite covers, check by check: [docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md).
+How the project is run: [GOVERNANCE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/GOVERNANCE.md).
 
 <!-- docs-aligned:counts -->
 The catalogue has 88 checks in 11 families: 42 normative, 31 security profile and 15 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 174 tasks and 1144 acceptance criteria; 106 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)). 1 more are proposed in unsigned addenda (XC-127).
@@ -63,7 +63,7 @@ jobs:
           start: node server.js                      # must use X402_FACILITATOR_URL as its facilitator
 ```
 
-**From your test suite, agent or CI system:** [docs/USING.md](docs/USING.md) covers vitest, jest, node:test, Hono,
+**From your test suite, agent or CI system:** [docs/USING.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md) covers vitest, jest, node:test, Hono,
 Express, pytest (FastAPI, Flask), MCP clients (Claude, Cursor), the Vercel AI SDK, LangChain, Docker and GitLab CI, with the same checks and
 report everywhere. Failures you choose to share build the public
 [corpus](corpus) of real x402 failures.
@@ -144,7 +144,7 @@ on loopback, points your server at it through `X402_FACILITATOR_URL` and pays yo
 **Your resource server and client, from code (new in 1.5.0, R17 to R19 in 1.6.0, the rest below in 1.7.0):** these
 checks are functions that `x402-conformance-svm` exports. The CLIs, the Action, `runConformance`, the pytest plugin
 and the MCP server don't run them. Start the facilitator double with `startDouble()`, point your server or client at
-its `url` and pass the double to each check ([docs/USING.md](docs/USING.md#checks-you-call-from-code) has an example).
+its `url` and pass the double to each check ([docs/USING.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md#checks-you-call-from-code) has an example).
 Your server must:
 - **R12** settle one payment-identifier id once when eight requests carry it at the same time, each with a fresh
   payment, and serve no response that doesn't name that settlement (`probeParallel`)
@@ -237,7 +237,7 @@ same family or a family wildcard (F16, graded in the suite's own tests; no CLI m
 1.7.0, F13 and F14 in 1.6.0, F12 and S5 in 1.5.0. `offline` runs all of them but F16 against built-in doubles: it's a self-test of
 the suite and doesn't test your code. `devnet` runs F1-F6 over real `/verify` and `/settle` on Solana devnet.
 
-[docs/SPEC.md](docs/SPEC.md) quotes the spec text behind every check, and [docs/FIXES.md](docs/FIXES.md) explains, for
+[docs/SPEC.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md) quotes the spec text behind every check, and [docs/FIXES.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md) explains, for
 every check, what failed, why it matters and how to fix it.
 
 ## Install
@@ -248,7 +248,7 @@ every check, what failed, why it matters and how to fix it.
 | Python CLI, one-off | `pipx run --spec x402-conformance x402conf --help` or `uvx --from x402-conformance x402conf --help` | [pipx](https://pipx.pypa.io) or [uv](https://docs.astral.sh/uv/) |
 | Python CLI, installed | `pip install x402-conformance` | Python 3.10+, no dependencies |
 | TypeScript probe | `npx -y x402-conformance-svm --help` | Node 20+ |
-| pytest plugin | `pip install x402-conformance pytest` (the `x402` fixture, see [docs/USING.md](docs/USING.md#pytest-fastapi-flask-and-any-python-server)) | Python 3.10+; `x402.probe` also needs Node 20+ |
+| pytest plugin | `pip install x402-conformance pytest` (the `x402` fixture, see [docs/USING.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md#pytest-fastapi-flask-and-any-python-server)) | Python 3.10+; `x402.probe` also needs Node 20+ |
 | MCP server | `npx -y x402-conformance-mcp` | Node 20+ |
 
 Packages: [x402-conformance on PyPI](https://pypi.org/project/x402-conformance/) (command `x402conf`) and
@@ -330,7 +330,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 | `fail-on-error` | `true` | Fail the job when a check fails, a requested run left no results, or the probe found nothing to grade |
 | `pr-comment` | `false` | `true` posts one sticky pull request comment with the result and a fix link per failed check (needs `permissions: { pull-requests: write }`) |
 | `github-token` | the job token | Token used for `pr-comment`; the default job token is enough |
-| `evidence` | `false` | `true` writes the run as one matrix row's evidence bundle (`run.json`, a README and `SHA256SUMS`) in `<results-dir>/evidence-bundle/<row>` and uploads it as an artifact; testnet and devnet only, a mainnet network is refused before any request ([docs/RUN-IT-YOURSELF.md](docs/RUN-IT-YOURSELF.md)) |
+| `evidence` | `false` | `true` writes the run as one matrix row's evidence bundle (`run.json`, a README and `SHA256SUMS`) in `<results-dir>/evidence-bundle/<row>` and uploads it as an artifact; testnet and devnet only, a mainnet network is refused before any request ([docs/RUN-IT-YOURSELF.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/RUN-IT-YOURSELF.md)) |
 | `row` | empty | The matrix row name for `evidence` and `attest`, for example `myserver-1.2.0` |
 | `evidence-upload` | `true` | `false` keeps the evidence bundle in the `evidence-dir` output without uploading it |
 | `attest` | `false` | `true` writes and signs (GitHub artifact attestations) an attestation of a full run for the matrix's tier 2, Full suite (self-hosted); run it on a tag, with `row` set and `permissions: { id-token: write, attestations: write, contents: read }` |
@@ -427,18 +427,18 @@ F4 fails because the reference facilitator deduplicates by transaction but not b
 transactions with the same memo both settled. The payer paid twice, so the seller lost nothing, but a resource server
 that ties one purchase to one memo has to enforce that itself. Every fault-injected build was caught by the check
 it targets. Transaction links, the full `run.json` and its hash are in [evidence/devnet](evidence/devnet). Results for
-other facilitators go in the [matrix](docs/MATRIX.md), which is opt-in: a project is listed only after it accepts, and I
+other facilitators go in the [matrix](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/MATRIX.md), which is opt-in: a project is listed only after it accepts, and I
 run the suite against a third party only with the operator's permission. A project that can use neither tier can
-consent on the form to a maintainer run, by arrangement ([docs/MATRIX.md](docs/MATRIX.md#maintainer-runs-by-arrangement)). Verify-only F checks against open-source
+consent on the form to a maintainer run, by arrangement ([docs/MATRIX.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/MATRIX.md#maintainer-runs-by-arrangement)). Verify-only F checks against open-source
 facilitators built at a pinned commit and run on loopback as my own instance are signed as XC-51 and not built yet.
 New releases of projects I have reported are queued for my go, never rerun or mailed by themselves
-([docs/RERUNS.md](docs/RERUNS.md)).
+([docs/RERUNS.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/RERUNS.md)).
 
 ## Conformance matrix
 
 <!-- matrix:start -->
 
-Projects listed with their consent. A listing means the checks its run exercised passed; checks are mappings to spec text, and a listing is not a certification of x402 conformance. A row shows the latest version whose run passed every check it ran. Generated by `python3 tools/matrix_rows.py --write`; the full table is on the [Pages matrix](https://atsp-protocol.github.io/x402-conformance/matrix/) and in [docs/MATRIX.md](docs/MATRIX.md).
+Projects listed with their consent. A listing means the checks its run exercised passed; checks are mappings to spec text, and a listing is not a certification of x402 conformance. A row shows the latest version whose run passed every check it ran. Generated by `python3 tools/matrix_rows.py --write`; the full table is on the [Pages matrix](https://atsp-protocol.github.io/x402-conformance/matrix/) and in [docs/MATRIX.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/MATRIX.md).
 
 | project | type | tier | version tested | checks passed/run | suite tag | date | badge |
 |---|---|---|---|---|---|---|---|
@@ -465,14 +465,14 @@ paid probes that sign real test payments with a per-run throwaway key, paced liv
 and the opt-in two-tier matrix.
 Next: the release gate for dropping the experimental label (XC-32). Every check is labelled normative, security profile or resilience, and every check ships with a
 passing control and a faulty build it catches. The plan and the release gate for dropping the experimental label are in
-[docs/ROADMAP.md](docs/ROADMAP.md); every release and what it added is in [docs/RELEASES.md](docs/RELEASES.md).
+[docs/ROADMAP.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ROADMAP.md); every release and what it added is in [docs/RELEASES.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/RELEASES.md).
 
 ## How this repo is verified
 
 Scope and acceptance criteria live in [`proofline.json`](proofline.json), a [Proofline](https://github.com/Optitransfer/proofline)
 contract. It's signed with my owner key: the signature is in `proofline.json.sig` and the public key is pinned in
 [`guard/owner.pub`](guard/owner.pub). On every push to `main` and on every pull request, CI checks that signature and then runs `tools/vv.py`, which checks
-every acceptance criterion and uploads a receipt ([docs/VV.md](docs/VV.md)). Any change to the contract has to be
+every acceptance criterion and uploads a receipt ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)). Any change to the contract has to be
 re-signed before CI passes again. You can check the signature yourself from a clone:
 
 ```
@@ -508,10 +508,14 @@ public, for example with GitHub Pages or a gist, and point shields.io at it:
 [INAM Protocol](https://github.com/inamprotocol/inam-protocol) runs the suite in its CI, after every API deploy and
 once a week. I only list a user once they've said so publicly. If you run it, open an issue or say so in
 [Discussions](https://github.com/atsp-protocol/x402-conformance/discussions) and I'll add you here and to
-[docs/ADOPTION.md](docs/ADOPTION.md).
+[docs/ADOPTION.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ADOPTION.md).
 
-**Free run for your project.** Open an issue with your repo or facilitator URL and I'll run the suite against it,
-post the results, and send a tests-only pull request with the Action and badge. It's free, with no conditions.
+**Free run for your project.** Open an issue with your repo or facilitator URL and I'll run the suite against it
+and send you the full results privately first; if you want, I also send a tests-only pull request with the Action
+and badge. The free run program has conditions, set out in
+[docs/MATRIX.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/MATRIX.md#free-run-program): six
+months of free reruns from your consent, and in return your project is listed with its results, shows the badge with
+attribution and installs the notify hook. Nothing is listed without your consent.
 
 ## Safety
 
@@ -529,7 +533,7 @@ devnet or testnet endpoint whose operator gave written permission; it never foll
 The passive check of a merchant or paid-API row that accepted (`tools/merchant_rows.py`) sends two GETs at least 5 s
 apart: the origin's `robots.txt`, then the row's testnet endpoint once, unpaid. It stops if `robots.txt` disallows the
 path or cannot be read, never follows a redirect, and is never run on a mainnet-only row
-([docs/MATRIX.md](docs/MATRIX.md#merchant-and-paid-api-rows-the-passive-check)).
+([docs/MATRIX.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/MATRIX.md#merchant-and-paid-api-rows-the-passive-check)).
 
 A client run installs the project's published client release in a container with no network at run time; the client signs only with a throwaway key made in the container, pays only the suite's loopback double, and nothing leaves the container.
 The run's results carry only each check's id, status and outcome; what the client printed and every detail stay in the
@@ -540,7 +544,7 @@ run's private output (docs/MATRIX.md, Client run contract).
 Please report vulnerabilities through GitHub private vulnerability reporting
 ([Security → Report a vulnerability](https://github.com/atsp-protocol/x402-conformance/security/advisories/new)), not in
 a public issue. When the suite finds a failing safety check in someone else's facilitator, I tell the operator
-privately first. The full policy is in [SECURITY.md](SECURITY.md).
+privately first. The full policy is in [SECURITY.md](https://github.com/atsp-protocol/x402-conformance/blob/main/SECURITY.md).
 
 ## Contributing
 
@@ -548,8 +552,8 @@ Questions and ideas are welcome in [Discussions](https://github.com/atsp-protoco
 Issues and pull requests are welcome, and new checks especially: propose one with the check-proposal issue template,
 quoting the x402 spec text it rests on. If a check flags something you believe is correct, open a
 [false positive report](https://github.com/atsp-protocol/x402-conformance/issues/new?template=false-positive.yml). Every check needs a test that fails against a faulty double and passes against
-the reference. [CONTRIBUTING.md](CONTRIBUTING.md) lists the local checks to run before you push, and everyone taking
-part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+the reference. [CONTRIBUTING.md](https://github.com/atsp-protocol/x402-conformance/blob/main/CONTRIBUTING.md) lists the local checks to run before you push, and everyone taking
+part follows the [Code of Conduct](https://github.com/atsp-protocol/x402-conformance/blob/main/CODE_OF_CONDUCT.md). Changes are listed in [CHANGELOG.md](https://github.com/atsp-protocol/x402-conformance/blob/main/CHANGELOG.md).
 
 ## Licence
 

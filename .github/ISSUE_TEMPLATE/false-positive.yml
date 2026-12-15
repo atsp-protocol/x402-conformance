@@ -18,7 +18,7 @@ body:
     validations: { required: true }
   - type: input
     id: version
-    attributes: { label: Version (x402conf --version / x402conf-svm --version / Action ref), placeholder: "1.3.0" }
+    attributes: { label: Version (x402conf --version / x402conf-svm --version / Action ref), placeholder: "the version your run printed" }
     validations: { required: true }
   - type: textarea
     id: output
