@@ -26,10 +26,12 @@ GITHUB_REPOSITORY (the runner's default variable: in a called workflow, the call
 from __future__ import annotations
 
 import argparse
+import http.client
 import ipaddress
 import json
 import os
 import socket
+import ssl
 import sys
 import urllib.error
 import urllib.parse
@@ -42,7 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from x402conf import external, harness  # noqa: E402
 from x402conf.discovery import _strip, check_well_known, well_known_url  # noqa: E402
-from x402conf.pacing import Pacer, RequestBudgetExceeded, urlopen_no_redirect  # noqa: E402
+from x402conf.pacing import Pacer, RequestBudgetExceeded, _NoRedirect  # noqa: E402
 
 MAX_REQUESTS = 8
 MIN_INTERVAL = 5.0
@@ -97,6 +99,29 @@ def refusal(url: str, resolve: Resolver = system_resolve) -> str | None:
     if bad:
         return f"refused: {host} resolves to {', '.join(bad)}, which is not a public address"
     return None
+
+
+def pinned_opener(resolve: Resolver) -> Callable[..., Any]:
+    """An opener that never follows a redirect and connects only to an address it has itself checked (claude-b on
+    #232: DNS rebinding). Each connection resolves the name once, refuses it when any answer is not public, and
+    connects to that address by IP; TLS still verifies the certificate for the name (SNI and hostname check)."""
+
+    class Pinned(http.client.HTTPSConnection):
+        def connect(self) -> None:
+            host = str(self.host).rstrip(".").lower()
+            addrs = list(resolve(host))
+            bad = [a for a in addrs if inward(a)]
+            if not addrs or bad:
+                raise Forbidden(f"{host} resolves to {', '.join(bad) or 'nothing'}, which is not a public address")
+            sock = socket.create_connection((addrs[0], self.port or 443), self.timeout)
+            self.sock = self._context.wrap_socket(sock, server_hostname=host)  # type: ignore[attr-defined]
+
+    class Handler(urllib.request.HTTPSHandler):
+        def https_open(self, req: Any) -> Any:
+            return self.do_open(Pinned, req, context=ssl.create_default_context())
+
+    # no proxy: a proxy from the environment would carry the request to an address this check never saw
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect, Handler).open
 
 
 def guarded(opener: Callable[..., Any], url: str) -> Callable[..., Any]:
@@ -180,7 +205,7 @@ def run(url: str, *, consent: set[str], repository: str, opener: Callable[..., A
     if why:
         doc["refused"] = why
         return _close(doc, pacer)
-    send = guarded(pacer.wrap(opener or urlopen_no_redirect), url)
+    send = guarded(pacer.wrap(opener or pinned_opener(resolve)), url)
     try:
         # 2. ownership: one GET of the origin's manifest
         wk = _send(well_known_url(url), "GET", send)
@@ -230,8 +255,10 @@ def run(url: str, *, consent: set[str], repository: str, opener: Callable[..., A
         for c in check_well_known({"url": well_known_url(url), "status": wk["status"], "doc": manifest}, url,
                                   _offers(resp)):
             doc["results"][c["check"].split()[0]] = {"pass": bool(c["pass"]), "detail": c.get("detail")}
-    except RequestBudgetExceeded as e:
+    except (RequestBudgetExceeded, Forbidden) as e:
         doc["stopped"] = str(e)
+    except (urllib.error.URLError, OSError) as e:
+        doc["stopped"] = f"no answer: {type(getattr(e, 'reason', e)).__name__}"
     doc["results"]["R24"] = {"status": "not_run", "reason": R24_NOT_RUN}
     graded = [r for r in doc["results"].values() if r.get("status") != "not_run"]
     doc["eligible"] = bool(doc["ownership"]["proven"] and "stopped" not in doc and graded

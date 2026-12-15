@@ -167,6 +167,40 @@ class Refusals(unittest.TestCase):
         self.assertIsNotNone(url_run.refusal("https://localtest.me.invalid/paid"))
 
 
+class Rebinding(unittest.TestCase):
+    """XC-212-AC01 at connect time (claude-b, #232): the address checked is the address connected to. A name that
+    answers a public address to the refusal and an inward one to the request never reaches the inward one."""
+
+    def setUp(self) -> None:
+        import socket
+        self.connects: list[tuple[str, int]] = []
+        real = socket.create_connection
+
+        def spy(addr: tuple[str, int], *a: Any, **kw: Any) -> Any:
+            self.connects.append((str(addr[0]), int(addr[1])))
+            raise OSError("no network in tests")
+
+        socket.create_connection = spy  # type: ignore[assignment]
+        self.addCleanup(setattr, socket, "create_connection", real)
+
+    def test_flipping_resolver_never_connects_inward(self) -> None:
+        answers = iter([["93.184.215.14"], ["127.0.0.1"], ["169.254.169.254"], ["127.0.0.1"]])
+        c = Clock()
+        r = url_run.run(URL, consent=set(), repository=REPO, resolve=lambda h: next(answers),
+                        pacer=Pacer(5, 8, log=io.StringIO(), clock=c.now, sleep=c.sleep, wall=lambda: 0.0))
+        self.assertEqual(self.connects, [])
+        self.assertFalse(r["eligible"])
+        self.assertIn("not a public address", r["stopped"])
+
+    def test_connects_to_the_checked_address_by_ip(self) -> None:
+        c = Clock()
+        r = url_run.run(URL, consent=set(), repository=REPO, resolve=lambda h: ["93.184.215.14"],
+                        pacer=Pacer(5, 8, log=io.StringIO(), clock=c.now, sleep=c.sleep, wall=lambda: 0.0))
+        self.assertEqual(self.connects, [("93.184.215.14", 443)])   # the IP, never the name resolved again
+        self.assertFalse(r["eligible"])
+        self.assertIn("no answer", r["stopped"])
+
+
 class Ownership(unittest.TestCase):
     """XC-212-AC02: the first request is the origin's /.well-known/x402; no matching 'repository' -> exactly one."""
 
