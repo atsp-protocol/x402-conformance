@@ -551,8 +551,20 @@ class Interdeps(unittest.TestCase):
         append(self.copy, "docs/USING.md", f"\nSee [the matrix]({self.SELF}/blob/main/docs/MATRIX.md) and "
                                            f"[the tools]({self.SELF}/tree/main/tools).\n")
         rc, out = run("--docs", root=self.copy)
-        self.assertNotIn("docs/MATRIX.md does not exist", out)
-        self.assertNotIn("tools does not exist", out)
+        self.assertEqual(rc, 0, out)
+
+    def test_a_self_link_with_a_query_is_still_checked(self) -> None:
+        append(self.copy, "docs/USING.md", f"\nSee [gone]({self.SELF}/blob/main/docs/NO-SUCH-FILE.md?plain=1).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("docs/NO-SUCH-FILE.md does not exist", out)
+
+    def test_a_self_link_that_climbs_out_of_the_repository_fails(self) -> None:
+        # ../.. would normalise to a path outside the tree; it is refused, never looked up on the host's disk
+        append(self.copy, "docs/USING.md", f"\nSee [out]({self.SELF}/blob/main/../../etc/hosts).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("leaves the repository", out)
 
     def test_another_repository_link_is_not_checked(self) -> None:
         append(self.copy, "docs/USING.md", "\nSee [x](https://github.com/coinbase/x402/blob/main/NO-SUCH.md).\n")
