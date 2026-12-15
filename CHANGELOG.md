@@ -1,5 +1,11 @@
 # Changelog
 ## Unreleased
+- R24 keeps the requests it sent when `--max-requests` runs out part-way through `x402conf resource --malformed-header`
+  (XC-133). Before, the run recorded only "skipped" and dropped the malformed-header requests it had already sent, with
+  their statuses. Now the R24 result lists every case sent, each with its status, says it is incomplete and how many
+  values were not sent, and is never a pass. With no failed case among those sent it is a warning, so
+  `--fail-on-error` keeps the exit code it had in 1.7.0. The run still carries its "skipped" note. In the queue's tier grading, an
+  R24 cut short is not_run, with the request budget as its reason, when every case sent passed, and fail when one did not.
 - C8, a new client check (XC-153, normative): the `PAYMENT-SIGNATURE` header a client sends is base64-encoded JSON, as the
   V2 HTTP transport defines it. `checkClientHeaderEncoding` reads the header of the client's paid request through a
   recording proxy on loopback and fails, naming what it found, on raw JSON, a value that is not base64, or base64 that
