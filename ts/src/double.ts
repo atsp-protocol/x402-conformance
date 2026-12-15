@@ -22,9 +22,11 @@ export type Mode =
   | "settle_truncated" // settle answers 200 with half of a success body
   | "settle_pending" // settle answers success=false, errorReason=settlement_pending, with a transaction
   | "settle_failed"  // settle answers success=false, errorReason=invalid_transaction_state
-  | "settle_preempted"; // R21: a third party submitted the signed transfer first. /settle answers success=false,
+  | "settle_preempted" // R21: a third party submitted the signed transfer first. /settle answers success=false,
                         // errorReason=permit2_invalid_nonce, and the payment counts as spent (in `preempted`, not in
                         // `successes`): the funds moved, but not in a settlement this server made
+  | "settle_fault";  // R25: as reference, but before /settle answers success it awaits `faultHook`, which arms the
+                     // server's own fault hook so its next step after the settlement fails
 
 export const MODES: Mode[] = ["reference", "settle_timeout", "settle_502", "settle_503", "settle_non_json",
   "settle_truncated", "settle_pending", "settle_failed"];
@@ -36,6 +38,9 @@ export interface Double {
   /** Crash injection (R14): when set, a reference-mode /settle commits the settlement, then awaits this before it
    *  drops the connection unanswered: the settlement happened and the server never heard about it. One-shot. */
   onSettled?: (tx: string) => Promise<void>;
+  /** Fault injection (R25): in settle_fault mode, a /settle that will succeed awaits this before it answers, so the
+   *  server's next step after a successful settlement fails. One-shot. */
+  faultHook?: () => Promise<void>;
   /** Delay before /settle answers in the modes that answer, so a client can time out while settlement is in flight
    * (R20). 0, the default, answers at once. */
   settleDelayMs: number;
@@ -149,6 +154,11 @@ export async function startDouble(port = 0): Promise<Double> {
         if (settled.has(tx)) {
           return json(200, { success: false, transaction: "", network,
             errorReason: body?.paymentPayload?.payload?.permit2Authorization ? "permit2_invalid_nonce" : "duplicate_settlement" });
+        }
+        if (d.mode === "settle_fault" && d.faultHook) {
+          const arm = d.faultHook;
+          d.faultHook = undefined;
+          await arm();
         }
         settled.add(tx);
         d.successes.push(tx);

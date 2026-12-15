@@ -122,6 +122,7 @@ const NOT_PAID_HERE: Record<string, string> = {
   probeFlows: "pays only on a route that declares an upfront or escrow flow: run in its own case below",
   probeMcpTransport: "pays through an MCP session: run in its own case below",
   probeCrash: "restarts the server through the caller's control: its payloadFor is the same signedExactPayload call as probe's",
+  probeSettleFault: "needs the server's fault hook (R25): its payments run in settle-fault.test.ts, signed by the same signedExactPayload call as probe's",
 };
 
 test("signer: a signature-checking seller takes a probe payment to the facilitator and refuses the old random signature", async () => {
@@ -453,6 +454,7 @@ async function offLoopbackRuns(permission?: string) {
       L.probeBinding({ siwx: { cheap: await via(cheap.url), expensive: await via(dear.url) } } as any, d, BASE_SEPOLIA, op),
     probeFlows: async () => L.probeFlows(await via(flows.url), d, { network: BASE_SEPOLIA, ...op }),
     probeCrash: async () => L.probeCrash(await via(cheap.url), d, noop, { network: BASE_SEPOLIA, deadlineMs: 4000, upMs: 4000, ...op }),
+    probeSettleFault: async () => L.probeSettleFault(await via(cheap.url), d, { network: BASE_SEPOLIA, hook: "http://127.0.0.1:9/fault", deadlineMs: 4000, ...op }),
     probeSiwx: async () => L.probeSiwx(await via(`${siwx.base}/report`), d, { ...op }),
     probePreempt: async () => L.probePreempt(await via(`${preempt.base}/paid`), d, { timeoutMs: 4000, ...op }),
     probeUpto: async () => L.probeUpto(await via(`${upto.base}/metered?units=1`), sd, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),

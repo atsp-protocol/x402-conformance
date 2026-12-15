@@ -1002,6 +1002,18 @@
    ],
    "profile": "resilience"
   },
+  "R25": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R25 drops_settled: a server that answers 500 with no PAYMENT-RESPONSE and no transaction after a successful settlement fails' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R25 drops_settled: a server that answers 500 with no PAYMENT-RESPONSE and no transaction after a successful settlement fails"
+    }
+   ],
+   "profile": "resilience"
+  },
   "R3": {
    "caught": 2,
    "faults": [
@@ -1327,6 +1339,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "40b7abf7f74040e90b5bc04d81393e10b404d1cf8082ee34e2deef386b2c12fc",
+ "generated_from": "05a0d9a442e1b3eaa726dc8216cf4c92f0af2895137256f1b88bb23d9e4f15fc",
  "schema": "x402-conformance.mutation-matrix/1"
 }

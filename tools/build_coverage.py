@@ -58,6 +58,7 @@ for _i in ("R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"):
 for _i in ("R11", "R11a", "R11b", "R11c", "R11d", "R11e", "R11f"):
     RUNS[_i] = "`x402conf-svm probe` with the binding flags, Action `binding-*`"
 RUNS["R14"] = "`x402conf-svm probe --crash`, Action `crash`"
+RUNS["R25"] = "library only: `probeSettleFault` from `x402-conformance-svm`, with your server's fault hook, loopback"
 for _i in ("W1", "W2", "W3"):
     RUNS[_i] = "library only: `probeSiwx` from `x402-conformance-svm`"
 for _i in ("R20", "R20a", "R20b"):
