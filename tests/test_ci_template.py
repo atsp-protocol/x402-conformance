@@ -86,8 +86,39 @@ def problems(doc: dict, version: str) -> list[str]:
     return out
 
 
-def run_job(path: str, root: str = ROOT) -> int:
-    """Run the template's job as written: every `run` step in order, from `root`, with bash -e."""
+def pypi_has(version: str) -> bool:
+    """True when PyPI serves x402-conformance at version."""
+    import urllib.error
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"https://pypi.org/pypi/x402-conformance/{version}/json", timeout=20) as r:  # noqa: S310
+            return r.status == 200
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return False
+        raise
+
+
+def prepublish_install(run: str, version: str, on_pypi=pypi_has, root: str = ROOT) -> tuple[str, str]:  # noqa: ANN001
+    """A release in flight: the tree pins the version it ships with, which is not on PyPI until the owner publishes it.
+    Only for a pip install line that pins exactly this tree's version, and only while PyPI does not serve it, the line
+    installs the package built from the checkout instead; every other line, and every other version, runs as written.
+    Returns the step text and a notice (empty when nothing changed)."""
+    out, notes = [], []
+    for line in run.splitlines():
+        m = PIN.search(line) if "pip install" in line else None
+        if m and m.group("spec") == f"=={version}" and not on_pypi(version):
+            out.append(f'python -m pip install "{root}"')
+            notes.append(f"x402-conformance=={version} is not on PyPI yet (a release in flight): this job installs the "
+                         f"package built from the checkout for that line; once {version} is published it installs it from PyPI")
+        else:
+            out.append(line)
+    return "\n".join(out), "; ".join(notes)
+
+
+def run_job(path: str, root: str = ROOT, on_pypi=pypi_has) -> int:  # noqa: ANN001
+    """Run the template's job as written: every `run` step in order, from `root`, with bash -e. The one exception is a
+    release in flight (prepublish_install): the pinned install of this tree's own, not yet published, version."""
     _, job = job_of(load(path))
     if not job:
         print(f"{path}: not exactly one job", file=sys.stderr)
@@ -99,8 +130,11 @@ def run_job(path: str, root: str = ROOT) -> int:
                 print(f"{path}: step {i + 1} uses {step['uses']}, which this runner cannot run", file=sys.stderr)
                 return 2
             continue  # the calling CI job sets up checkout and Python itself
+        run, note = prepublish_install(step["run"], released(), on_pypi, root)
+        if note:
+            print(f"::notice::{note}", flush=True)
         print(f"::group::{step.get('name') or step['run'].splitlines()[0]}", flush=True)
-        rc = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=root,
+        rc = subprocess.run(["bash", "-e", "-c", run], cwd=root,
                             env={**env, **{k: str(v) for k, v in (step.get("env") or {}).items()}}).returncode
         print("::endgroup::", flush=True)
         if rc:
@@ -197,6 +231,23 @@ class Runner(unittest.TestCase):
         p = self.template([{"run": "echo one >> order.txt"}, {"run": "exit 3"}, {"run": "echo three >> order.txt"}])
         self.assertEqual(run_job(p, d), 3)
         self.assertEqual(read(os.path.join(d, "order.txt")).split(), ["one"])
+
+    def test_a_release_in_flight_installs_the_checkout(self) -> None:
+        # Before a release is on PyPI its tree already pins it (the template must name the version it ships with), so
+        # this job installs the wheel built from the checkout for that one line, and says so; nothing else changes.
+        v = released()
+        line = f"python -m pip install x402-conformance=={v}"
+        new, note = prepublish_install(line, v, on_pypi=lambda _v: False, root="/src")
+        self.assertEqual(new, 'python -m pip install "/src"')
+        self.assertIn(f"x402-conformance=={v} is not on PyPI yet", note)
+        # Published: the line runs as written.
+        self.assertEqual(prepublish_install(line, v, on_pypi=lambda _v: True, root="/src"), (line, ""))
+        # Another version that is not on PyPI is not this release: it runs as written and fails there.
+        old = "python -m pip install x402-conformance==0.0.1"
+        self.assertEqual(prepublish_install(old, v, on_pypi=lambda _v: False, root="/src"), (old, ""))
+        # A line without the pin is untouched.
+        self.assertEqual(prepublish_install("x402conf offline", v, on_pypi=lambda _v: False, root="/src"),
+                         ("x402conf offline", ""))
 
     def test_it_refuses_an_action_it_cannot_run(self) -> None:
         self.assertEqual(run_job(self.template([{"uses": "some-org/pay-action@v1"}, {"run": "true"}]), tempfile.mkdtemp()), 2)
