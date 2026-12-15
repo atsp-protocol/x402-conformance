@@ -42,5 +42,44 @@
   "evidence": "evidence/impl-matrix/<slug>/run.json",
   "example": true
  },
- "rows": []
+ "rows": [
+  {
+   "slug": "a2a-live-node",
+   "project": "a2a-live-node",
+   "type": "merchant-paid-api",
+   "repo": "https://github.com/khoap1220-hue/a2a-live-node",
+   "site": "https://a2a-live-node.khoap1220.workers.dev",
+   "languages": [
+    "Python",
+    "JavaScript"
+   ],
+   "chains": [
+    "Base"
+   ],
+   "networks": [
+    "eip155:84532"
+   ],
+   "environment": "testnet",
+   "tier": null,
+   "tier_label": "not run yet",
+   "version": "1.8.0",
+   "contact": "@khoap1220-hue",
+   "suite_tag": null,
+   "suite_status": null,
+   "checks_passed": null,
+   "checks_applicable": null,
+   "exercised": null,
+   "not_applicable": null,
+   "needs_self_hosted": null,
+   "na_reasons": {},
+   "last_run": null,
+   "tested_with": "not run yet",
+   "readme_badge": "not checked yet",
+   "free_run": false,
+   "program_end": null,
+   "evidence": null,
+   "badge": null,
+   "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/249"
+  }
+ ]
 }
