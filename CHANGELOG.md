@@ -6,6 +6,9 @@
   values were not sent, and is never a pass. With no failed case among those sent it is a warning, so
   `--fail-on-error` keeps the exit code it had in 1.7.0. The run still carries its "skipped" note. In the queue's tier grading, an
   R24 cut short is not_run, with the request budget as its reason, when every case sent passed, and fail when one did not.
+- The CI job that runs the offline template (XC-83) passes while a release is in flight: when the template pins this
+  tree's own version and PyPI does not serve it yet, that one install line installs the package built from the
+  checkout, with a notice; once the version is published it installs it from PyPI. Any other pin runs as written.
 - R25, a new server check (XC-148, resilience): a server that fails after a successful settlement serves the content
   or names the transaction. `probeSettleFault` runs where the operator wires a fault hook on loopback: the facilitator
   double, in its new `settle_fault` mode, arms the hook before `/settle` answers success. A 2xx, or PAYMENT-RESPONSE or
