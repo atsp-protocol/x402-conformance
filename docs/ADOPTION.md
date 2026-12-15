@@ -39,3 +39,6 @@ to the project.
 | nanoempire-sdk | nanoempire-sdk 1.1.4 | 12 December 2026 |
 | sitesy.ca | api.sitesy.ca, 12 routes | 15 December 2026 |
 | inamprotocol | api.inamprotocol.org (/v1/x402/check, /.well-known/x402, /openapi.json) and npm inamprotocol 0.25.0 | 10 December 2026 |
+| ombu | quebracho/x402 0.7.1 (commit aa6239b5), and the staging listings aitext and sellercheck | 10 and 15 December 2026 |
+| nsgoods-mcp | sanctions.nsgoods.org/screen-multi and nsgoods-mcp 1.1.1 and 1.1.2 | 10 and 11 December 2026 |
+| stocktrends.com | 15 REST routes on api.stocktrends.com and 12 tools on its remote MCP server | 15 December 2026 |
