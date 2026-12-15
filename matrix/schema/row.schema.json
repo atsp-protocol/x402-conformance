@@ -16,9 +16,7 @@
   "networks",
   "environments",
   "version",
-  "contact",
-  "consent",
-  "source_issue"
+  "consent"
  ],
  "properties": {
   "schema": {
@@ -159,6 +157,11 @@
     "facilitator_operator": {
      "description": "Optional: 'I operate the facilitator named here and give Optitransfer written permission to send it one GET /supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no payment, on a devnet or testnet' (XC-171). Without it no facilitator maintainer run is made for this row",
      "type": "boolean"
+    },
+    "basis": {
+     "description": "Written only by the owner's manual add (tools/owner_add.py, XC-217): the project agreed in writing on that day. A row with it names no contact and no source issue and is listed at maintainer-package or maintainer-live; a row without it needs both",
+     "type": "string",
+     "pattern": "^written agreement, [0-9]{4}-[0-9]{2}-[0-9]{2}$"
     }
    }
   },

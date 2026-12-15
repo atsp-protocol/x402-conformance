@@ -192,6 +192,18 @@ def problems(row: object, root: str) -> list[str]:
     if SECRET.search(text):
         bad.append("something that looks like a secret (a 64-hex value, a key or a mnemonic): remove it")
     if isinstance(row, dict):
+        consent = row.get("consent") if isinstance(row.get("consent"), dict) else {}
+        if "basis" in consent:  # type: ignore[operator]
+            # XC-217: the owner's manual add commits no handle and no issue, and lists at a maintainer tier
+            for k in ("contact", "source_issue"):
+                if k in row:
+                    bad.append(f"{k}: a row with consent.basis (the owner's manual add) carries no {k}")
+            if row.get("tier") not in (T.TIER_MPACKAGE, T.TIER_MLIVE):
+                bad.append(f"tier: a row with consent.basis is listed at {T.TIER_MPACKAGE} or {T.TIER_MLIVE}")
+        else:
+            for k in ("contact", "source_issue"):
+                if k not in row:
+                    bad.append(f"{k}: required (only the owner's manual add, with consent.basis, has none)")
         if row.get("environments") and "mainnet-only" in row["environments"] and len(row["environments"]) > 1:
             bad.append("environments: mainnet-only cannot be combined with testnet or devnet")
         if row.get("tier") == T.TIER2 and not row.get("attestation"):

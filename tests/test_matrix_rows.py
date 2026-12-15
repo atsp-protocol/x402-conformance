@@ -12,7 +12,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from matrix_rows import alignment, badge_svg, badge_text, own_text  # noqa: E402
+from matrix_rows import alignment, badge_svg, badge_text, own_text, problems  # noqa: E402
 
 TOOL = os.path.join(ROOT, "tools", "matrix_rows.py")
 ISSUE = "https://github.com/atsp-protocol/x402-conformance/issues/7"
@@ -228,6 +228,58 @@ class MatrixRows(unittest.TestCase):
         r = subprocess.run([sys.executable, TOOL, "--check", "--root", self.root], capture_output=True, text=True)
         self.assertEqual(r.returncode, 1)
         self.assertIn("stale", r.stdout)
+
+
+def owner_row(**over: object) -> dict:
+    """A row the owner's manual add writes (XC-217): consent.basis, no contact and no source_issue."""
+    row = {"schema": "x402-conformance.matrix-row/1", "slug": "example-pay", "project": "Example Pay", "type": "sdk",
+           "repo": "https://github.com/example/example-pay", "languages": ["TypeScript"], "chains": ["EVM"],
+           "networks": ["eip155:8453"], "environments": ["mainnet-only"], "version": "1.4.0",
+           "consent": {"listing": True, "data_license": True, "testnet_only": True, "badge": True,
+                       "basis": "written agreement, 2026-12-14"},
+           "evidence": None, "tier": "maintainer-live", "attestation": None}
+    row.update(over)
+    return row
+
+
+class OwnerAddRows(unittest.TestCase):
+    """XC-217's row shape, in the schema XC-212 edits: consent.basis 'written agreement,
+    YYYY-MM-DD'; with it, no contact and no source_issue, and a maintainer-package or maintainer-live tier."""
+
+    def problems(self, row: dict) -> list[str]:
+        return problems(row, ROOT)
+
+    def test_owner_row_is_valid(self) -> None:
+        self.assertEqual(self.problems(owner_row()), [])
+        self.assertEqual(self.problems(owner_row(tier="maintainer-package")), [])
+
+    def test_basis_pattern(self) -> None:
+        for bad in ("written agreement", "written agreement, 14 Dec 2026", "email, 2026-12-14",
+                    "written agreement, 2026-12-14 by a@b"):
+            row = owner_row()
+            row["consent"]["basis"] = bad
+            self.assertTrue(self.problems(row), bad)
+
+    def test_owner_row_carries_no_contact_or_issue(self) -> None:
+        for k, v in (("contact", "@someone"), ("source_issue", "https://github.com/example/example-pay/issues/7")):
+            self.assertIn(f"{k}: a row with consent.basis (the owner's manual add) carries no {k}",
+                          self.problems(owner_row(**{k: v})))
+
+    def test_owner_row_tier(self) -> None:
+        for tier in ("external-verified", "full-suite-self-hosted", "maintainer-facilitator", None):
+            self.assertIn("tier: a row with consent.basis is listed at maintainer-package or maintainer-live",
+                          self.problems(owner_row(tier=tier)), tier)
+
+    def test_a_form_row_still_needs_contact_and_issue(self) -> None:
+        row = owner_row(contact="@example", source_issue="https://github.com/example/example-pay/issues/7",
+                        tier=None, networks=["eip155:84532"], environments=["testnet"])
+        row["consent"].pop("basis")
+        self.assertEqual(self.problems(row), [])
+        for k in ("contact", "source_issue"):
+            r = json.loads(json.dumps(row))
+            r.pop(k)
+            self.assertIn(f"{k}: required (only the owner's manual add, with consent.basis, has none)",
+                          self.problems(r), k)
 
 
 class Freshness(unittest.TestCase):
