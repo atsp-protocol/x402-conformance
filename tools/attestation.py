@@ -247,38 +247,91 @@ def gh_verify(path: str, repo: str, commit: str) -> object:
         return None
 
 
-def signer_facts(path: str, repo: str, commit: str, root: str) -> dict[str, object]:
+def today_utc() -> str:
+    from datetime import datetime, timezone  # noqa: PLC0415
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+def accepted_entries(pin: dict[str, object], day: str, expect: str | None = None) -> list[dict[str, object]]:
+    """The suite releases a run may be signed at (XC-210): the unexpired entries of suite.json's 'accepted' list, the
+    pin first. With --expect-commit (the end-to-end workflow, before a pin), that one commit and any ref. A pin written
+    before XC-210 has no list: its tag and commit stand alone, with no tag object."""
+    if expect is not None:
+        return [{"tag": None, "commit": expect, "tag_object": None, "v1_tag_object": None, "any_ref": True}]
+    acc = pin.get("accepted")
+    first = acc[0] if isinstance(acc, list) and acc and isinstance(acc[0], dict) else None
+    if first is None or first.get("tag") != pin.get("tag") or first.get("commit") != pin.get("commit"):
+        # No list, or one that is not about this pin (tools/pin_suite.py --check refuses that in the repository):
+        # the pin's own commit stands alone, as before XC-210.
+        c = pin.get("commit")
+        return ([{"tag": pin.get("tag"), "commit": c, "tag_object": None, "v1_tag_object": None}]
+                if isinstance(c, str) and SHA.match(c) else [])
+    out = []
+    for e in acc:
+        if not isinstance(e, dict) or not isinstance(e.get("commit"), str) or not SHA.match(str(e["commit"])):
+            continue
+        until = e.get("until")
+        if until is None or (isinstance(until, str) and until >= day):
+            out.append(e)
+    return out
+
+
+def entry_digests(e: dict[str, object]) -> list[tuple[str, set[str] | None]]:
+    """The signer digests one accepted release may carry, each with the refs a caller may have used to get it: the
+    commit (a lightweight tag, the major tag or the full sha), the release tag object (that tag only) and the major
+    tag's object (the major tag only). A branch ref is never in the set. None means any ref (--expect-commit only)."""
+    commit = str(e["commit"])
+    tag = e.get("tag") if isinstance(e.get("tag"), str) else None
+    if e.get("any_ref"):
+        return [(commit, None)]
+    major = str(tag).split(".")[0] if tag else None
+    refs_commit = {commit} | ({f"refs/tags/{tag}", f"refs/tags/{major}"} if tag else set())
+    out: list[tuple[str, set[str] | None]] = [(commit, refs_commit)]
+    if isinstance(e.get("tag_object"), str) and SHA.match(str(e["tag_object"])) and tag:
+        out.append((str(e["tag_object"]), {f"refs/tags/{tag}"}))
+    if isinstance(e.get("v1_tag_object"), str) and SHA.match(str(e["v1_tag_object"])) and major:
+        out.append((str(e["v1_tag_object"]), {f"refs/tags/{major}"}))
+    return out
+
+
+def signer_facts(path: str, repo: str, entries: list[dict[str, object]], root: str) -> dict[str, object]:
     """Who signed this file, read back from the certificate gh verified: 'suite-workflow' only when gh passed with the
-    suite's signer workflow at commit, the subject is this file, the runner is GitHub-hosted and the source repository
-    is repo; 'project-workflow' otherwise."""
+    suite's signer workflow at one of the accepted digests (XC-210: the commit, or the release's or the major tag's
+    annotated tag object, since a caller at an annotated tag is signed with the tag object), the certificate's ref is
+    one that digest allows, the subject is this file, the runner is GitHub-hosted and the source repository is repo;
+    'project-workflow' otherwise. The matched release is returned as 'accepted'."""
     del root
     other: dict[str, object] = {"signer": "project-workflow"}
-    if not SHA.match(commit) or not re.match(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", repo):
+    if not re.match(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", repo):
         return other
     try:
         digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
     except OSError:
         return other
-    entries = gh_verify(path, repo, commit)
-    for e in entries if isinstance(entries, list) else []:
-        r = e.get("verificationResult") if isinstance(e, dict) else None
-        if not isinstance(r, dict):
-            continue
-        cert = (r.get("signature") or {}).get("certificate") or {}
-        subj = (r.get("statement") or {}).get("subject") or []
-        if not isinstance(cert, dict) or not any(isinstance(s, dict) and (s.get("digest") or {}).get("sha256") == digest
-                                                 for s in subj):
-            continue
-        run = str(cert.get("runInvocationURI") or "")
-        if (cert.get("issuer") == ISSUER
-                and str(cert.get("buildSignerURI") or "").startswith(f"https://github.com/{SIGNER_WORKFLOW}@")
-                and cert.get("buildSignerDigest") == commit
-                and cert.get("runnerEnvironment") == "github-hosted"
-                and cert.get("sourceRepositoryURI") == f"https://github.com/{repo}"):
-            ok_run = re.fullmatch(rf"https://github\.com/{re.escape(repo)}/actions/runs/[0-9]+(/attempts/[0-9]+)?", run)
-            return {"signer": "suite-workflow", "signer_digest": commit, "runner": "github-hosted",
-                    "source_repository": repo, "run": run if ok_run else None}
-        return other
+    prefix = f"https://github.com/{SIGNER_WORKFLOW}@"
+    for e in entries:
+        for dg, refs in entry_digests(e):
+            found = gh_verify(path, repo, dg)
+            for x in found if isinstance(found, list) else []:
+                r = x.get("verificationResult") if isinstance(x, dict) else None
+                if not isinstance(r, dict):
+                    continue
+                cert = (r.get("signature") or {}).get("certificate") or {}
+                subj = (r.get("statement") or {}).get("subject") or []
+                if not isinstance(cert, dict) or not any(
+                        isinstance(sv, dict) and (sv.get("digest") or {}).get("sha256") == digest for sv in subj):
+                    continue
+                uri = str(cert.get("buildSignerURI") or "")
+                ref = uri[len(prefix):] if uri.startswith(prefix) else None
+                run = str(cert.get("runInvocationURI") or "")
+                if (cert.get("issuer") == ISSUER and ref is not None and (refs is None or ref in refs)
+                        and cert.get("buildSignerDigest") == dg
+                        and cert.get("runnerEnvironment") == "github-hosted"
+                        and cert.get("sourceRepositoryURI") == f"https://github.com/{repo}"):
+                    ok_run = re.fullmatch(rf"https://github\.com/{re.escape(repo)}/actions/runs/[0-9]+(/attempts/[0-9]+)?", run)
+                    return {"signer": "suite-workflow", "signer_digest": dg, "runner": "github-hosted",
+                            "source_repository": repo, "run": run if ok_run else None,
+                            "accepted": {"tag": e.get("tag"), "commit": e["commit"]}}
     return other
 
 
@@ -344,14 +397,22 @@ def verify_suite(run_path: str, slug: str, root: str, expect: str | None,
         return None, [gate]  # XC-165: one neutral line, no check id or count
     if EMAIL.search(text) or SECRET.search(text.replace(commit, "")):
         return None, ["the run.json has an email address or something that looks like a secret"]
-    facts = signer_facts(run_path, repo_of(row), commit, root)
+    day = now[:10] or today_utc()
+    entries = accepted_entries(pin, day, expect)
+    facts = signer_facts(run_path, repo_of(row), entries, root)
+    matched = facts.get("accepted") if isinstance(facts.get("accepted"), dict) else None
+    if matched:  # XC-210: the run is judged against the release it was signed at, the pin or the one before it
+        commit = str(matched["commit"])  # type: ignore[index]
+    tag = matched.get("tag") if matched else pin.get("tag")  # type: ignore[union-attr]
     s = run.get("suite") if isinstance(run.get("suite"), dict) else {}
-    version = expected_version(root, pin, commit, expect)
+    version = (expected_version(root, pin, commit, expect) if expect is not None or tag == pin.get("tag")
+               else str(tag)[1:] if isinstance(tag, str) and tag.startswith("v") else None)
     current = (s.get("repository") == pin.get("repository") and s.get("commit") == commit  # type: ignore[union-attr]
                and version is not None and str(s.get("version")) == version)  # type: ignore[union-attr]
     doc: dict[str, object] = {
         "schema": SUITE_RUN, "slug": slug, "verified_at": now[:10] or None, **facts,
         "suite_status": "current" if current else "rerun on current suite",
+        "tested_with": tag if isinstance(tag, str) else None,
         "pinned": {"commit": commit, "version": version, "expected": expect is not None},
         "run_sha256": hashlib.sha256(data).hexdigest(), "run_json": text,
     }

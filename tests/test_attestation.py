@@ -211,5 +211,93 @@ class Attestation(unittest.TestCase):
         self.assertTrue(set(pin["checks"]) <= set(spec.CATALOG))
 
 
+# ---------------------------------------------------------------- XC-210: accepted releases and tag objects
+import importlib.util as _iu  # noqa: E402
+
+_spec = _iu.spec_from_file_location("_tal_fixture", os.path.join(ROOT, "tests", "test_auto_listing.py"))
+assert _spec is not None and _spec.loader is not None
+TAL = _iu.module_from_spec(_spec)
+_spec.loader.exec_module(TAL)  # the shared fixture (row, run, pin and a gh that behaves as for an outside caller)
+
+
+class AcceptedDigests(TAL._Signed):
+    """XC-210-AC03. A run signed at the current pin, and one at the previous pin inside its window, are accepted; one at
+    the previous pin after its window, and one at a commit in no entry, are refused."""
+
+    def test_a_run_signed_at_the_current_pin_is_accepted(self) -> None:
+        doc = self.signed(TAL.T18, "refs/tags/v1.8.0", TAL.R18, "1.8.0", "2026-12-20")
+        self.assertEqual((doc["signer"], doc["suite_status"], doc["accepted"]["tag"]), ("suite-workflow", "current", "v1.8.0"))
+
+    def test_a_run_signed_at_the_previous_pin_inside_its_window_is_accepted(self) -> None:
+        doc = self.signed(TAL.T17, "refs/tags/v1.7.0", TAL.R17, "1.7.0", "2026-12-20", until17="2027-01-19")
+        self.assertEqual((doc["signer"], doc["suite_status"], doc["tested_with"]), ("suite-workflow", "current", "v1.7.0"))
+
+    def test_a_run_signed_at_the_previous_pin_after_its_window_is_refused(self) -> None:
+        doc = self.signed(TAL.T17, "refs/tags/v1.7.0", TAL.R17, "1.7.0", "2027-01-20", until17="2027-01-19")
+        self.assertEqual(doc["signer"], "project-workflow")
+
+    def test_a_run_signed_at_a_commit_in_no_entry_is_refused(self) -> None:
+        doc = self.signed("8" * 40, "refs/tags/v1.6.0", "8" * 40, "1.6.0", "2026-12-20")
+        self.assertEqual(doc["signer"], "project-workflow")
+        self.assertNotEqual(doc["suite_status"], "current")
+
+
+class SignerDigests(TAL._Signed):
+    """XC-210-AC05. A signer digest equal to the release commit, the release tag object or v1's tag object of ONE
+    accepted entry, with run.json's suite commit that entry's commit, is accepted; a branch ref, a lightweight tag on
+    another commit, a fork's workflow, an unlisted tag object and a suite-commit mismatch are refused. The caller is
+    an outside repository (example/example-pay), the case a same-repository run cannot show."""
+
+    def ok(self, doc: dict, tag: str) -> None:
+        self.assertEqual(doc["signer"], "suite-workflow")
+        self.assertEqual(doc["suite_status"], "current")
+        self.assertEqual(doc["tested_with"], tag)
+        self.assertEqual(TAL.AL.eligibility(TAL.row_doc(), doc, self.pin, TAL.R18, self.root), [])
+
+    def refused(self, doc: dict) -> None:
+        self.assertNotEqual(TAL.AL.eligibility(TAL.row_doc(), doc, self.pin, TAL.R18, self.root), [])
+
+    def test_the_release_commit_through_a_lightweight_tag_is_accepted(self) -> None:
+        self.ok(self.signed(TAL.R18, "refs/tags/v1.8.0", TAL.R18, "1.8.0", "2026-12-20"), "v1.8.0")
+
+    def test_the_release_tag_object_is_accepted(self) -> None:
+        self.ok(self.signed(TAL.T18, "refs/tags/v1.8.0", TAL.R18, "1.8.0", "2026-12-20"), "v1.8.0")
+
+    def test_v1s_tag_object_is_accepted(self) -> None:
+        self.ok(self.signed(TAL.V1, "refs/tags/v1", TAL.R18, "1.8.0", "2026-12-20"), "v1.8.0")
+
+    def test_a_branch_ref_at_the_release_commit_is_refused(self) -> None:
+        doc = self.signed(TAL.R18, "refs/heads/main", TAL.R18, "1.8.0", "2026-12-20")
+        self.assertEqual(doc["signer"], "project-workflow")
+        self.refused(doc)
+
+    def test_a_lightweight_tag_on_another_commit_is_refused(self) -> None:
+        doc = self.signed("9" * 40, "refs/tags/v1.8.0", TAL.R18, "1.8.0", "2026-12-20")
+        self.assertEqual(doc["signer"], "project-workflow")
+        self.refused(doc)
+
+    def test_a_forks_workflow_is_refused(self) -> None:
+        fork = "someone/x402-conformance/.github/workflows/conformance.yml"
+        doc = self.signed(TAL.T18, "refs/tags/v1.8.0", TAL.R18, "1.8.0", "2026-12-20", signer=fork)
+        self.assertEqual(doc["signer"], "project-workflow")
+        self.refused(doc)
+
+    def test_an_unlisted_tag_object_is_refused(self) -> None:
+        doc = self.signed("f" * 40, "refs/tags/v1.8.0", TAL.R18, "1.8.0", "2026-12-20")
+        self.assertEqual(doc["signer"], "project-workflow")
+        self.refused(doc)
+
+    def test_a_tag_object_with_the_wrong_ref_is_refused(self) -> None:
+        doc = self.signed(TAL.T18, "refs/tags/v1", TAL.R18, "1.8.0", "2026-12-20")
+        self.assertEqual(doc["signer"], "project-workflow")
+        self.refused(doc)
+
+    def test_a_suite_commit_that_is_not_the_signed_releases_is_refused(self) -> None:
+        doc = self.signed(TAL.T18, "refs/tags/v1.8.0", TAL.R17, "1.7.0", "2026-12-20")
+        self.assertEqual(doc["signer"], "suite-workflow")
+        self.assertNotEqual(doc["suite_status"], "current")
+        self.refused(doc)
+
+
 if __name__ == "__main__":
     unittest.main()

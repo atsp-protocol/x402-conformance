@@ -12,6 +12,7 @@ import copy
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -185,6 +186,22 @@ class FailsClosed(unittest.TestCase):
     def test_merge_from_the_command_line_exits_1_on_a_missing_shard(self) -> None:
         paths = write_set([shard_receipt(vv.CONTRACT, 0, 2)])
         self.assertEqual(run_main("merge", os.path.dirname(paths[0]), "--receipts", tempfile.mkdtemp())[0], 1)
+
+
+class StartLines(unittest.TestCase):
+    """XC-174: verify names each criterion on stderr as it starts, before its verdict, and stdout is unchanged."""
+
+    def test_each_criterion_has_a_start_line_on_stderr(self) -> None:
+        err, out = io.StringIO(), io.StringIO()
+        with mock.patch.object(vv, "CONTRACT", SYNTH), mock.patch.object(vv, "load_claims", lambda: ["T3"]), \
+                mock.patch.object(vv, "signature", lambda: (0, {"status": "signed: test"})), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            vv.main(["vv", "verify", "--json"])
+        ids = [c["id"] for t in SYNTH["tasks"] for c in t["criteria"]]
+        started = re.findall(r"^vv: start (\S+) at \d\d:\d\d:\d\dZ$", err.getvalue(), re.M)
+        self.assertEqual(started, ids)
+        self.assertNotIn("vv: start", out.getvalue())
+        json.loads(out.getvalue())
 
 
 class Equivalence(unittest.TestCase):
