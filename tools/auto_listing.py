@@ -4,8 +4,9 @@
     python3 tools/auto_listing.py check (--slug SLUG | --row-file ROW.json --doc VERIFIED.json)
                                         [--expect-commit SHA] [--dry-run] [--root DIR]
         print whether the row is eligible for the automatic path and every reason it is not. It opens, labels and
-        merges nothing. --expect-commit stands in for the pinned commit until a release is pinned (the end-to-end
-        workflow only); the label and merge paths refuse it.
+        merges nothing. --expect-commit stands in for the pinned commit (the end-to-end workflow only): a run that
+        names a commit other than the pinned one is held to the check catalogue at that commit; the label and merge
+        paths refuse it.
     python3 tools/auto_listing.py label --slug SLUG [--root DIR]
         run by .github/workflows/matrix-row.yml after it opens the row's pull request: fetch the project's signed run
         (the run linked in the issue), verify it (tools/attestation.py), commit the verified attestation to the row's
@@ -209,8 +210,14 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
         return bad + ["no verified attestation of the suite's workflow for this row"]
     if doc.get("signer") != "suite-workflow":
         return bad + ["signed by the project's own workflow, not the suite's (signer 'project-workflow')"]
-    if doc.get("signer_digest") != commit:
-        bad.append("signed by the suite's workflow at another commit than the pinned one")
+    # XC-210: the signer digest must be the commit or a recorded tag object of ONE unexpired accepted release (the pin
+    # or the one before it, for 30 days); the run's own suite commit is held to that release by suite_status below.
+    expect = None if commit == pin.get("commit") else commit
+    entries = A.accepted_entries(pin, A.today_utc(), expect)
+    matched = doc.get("accepted") if isinstance(doc.get("accepted"), dict) else None
+    pool = [e for e in entries if not matched or e.get("commit") == matched.get("commit")]  # type: ignore[union-attr]
+    if not any(doc.get("signer_digest") == dg for e in pool for dg, _ in A.entry_digests(e)):
+        bad.append("signed by the suite's workflow at another commit or tag object than an accepted release")
     if doc.get("runner") != "github-hosted":
         bad.append("the run was not on a GitHub-hosted runner")
     if doc.get("source_repository") != repo_of(row):
@@ -297,9 +304,11 @@ def opts(argv: list[str], keys: tuple[str, ...]) -> dict[str, str]:
 
 
 def check_ids(pin: dict[str, object], expect: str | None, root: str) -> list[str] | None:
-    """The check ids a run is held to. A pinned release brings its own list. Until one is pinned (the pin's tag is
-    unset) a run checked against --expect-commit is held to the catalogue at that commit; None if it can't be read."""
-    if pin.get("tag") or expect is None:
+    """The check ids a run is held to. A run at the pinned commit, and every run that names no commit, is held to the
+    pinned release's own list. A run checked against --expect-commit at any other commit is held to the catalogue at
+    that commit: before a release is pinned, and on a pull request that adds a check after one is, where the pinned
+    list would count the new check's result as one the suite does not have. None if that catalogue can't be read."""
+    if expect is None or expect == str(pin.get("commit") or ""):
         return [str(c) for c in (pin.get("checks") or [])]
     import pin_suite  # noqa: PLC0415 - tools/ is on the path wherever auto_listing runs
     return pin_suite.checks_at(root, expect)
@@ -555,7 +564,10 @@ def reverify(doc: dict[str, object], row: dict[str, object], commit: str, root: 
         f = os.path.join(d, "run.json")
         with open(f, "w", encoding="utf-8", newline="") as fh:
             fh.write(str(doc.get("run_json")))
-        facts = A.signer_facts(f, repo_of(row), commit, root)
+        pin = load(os.path.join(root, PIN))
+        pin = pin if isinstance(pin, dict) else {}
+        entries = A.accepted_entries(pin, A.today_utc(), None if commit == pin.get("commit") else commit)
+        facts = A.signer_facts(f, repo_of(row), entries, root)
         return facts is not None and facts.get("signer") == "suite-workflow"
     finally:
         shutil.rmtree(d, ignore_errors=True)
@@ -666,7 +678,18 @@ def cmd_merge(argv: list[str], root: str) -> int:
     return 0
 
 
+# Every flag the tool takes. opts() matches whole arguments, so --flag=value would be ignored without a word; main()
+# refuses that spelling for any of these before a path runs.
+FLAGS = ("--slug", "--row-file", "--doc", "--expect-commit", "--facts", "--record", "--now", "--root", "--dry-run")
+
+
 def main(argv: list[str]) -> int:
+    for a in argv:
+        if "=" in a and a.split("=", 1)[0] in FLAGS:
+            print(f"auto_listing: {a.split('=', 1)[0]} takes its value as the next argument; write it as two arguments,"
+                  f" not {a!r}")
+            print(__doc__)
+            return 2
     root = os.path.abspath(opts(argv, ("--root",)).get("--root", ROOT))
     cmd = argv[:1]
     if cmd == ["check"]:

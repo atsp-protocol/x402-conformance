@@ -1,0 +1,20 @@
+2026-12-12T10:00:00.0000000Z ##[group]Run PYTHONPATH=src python -m unittest discover -s tests -v
+2026-12-12T10:00:00.0100000Z [36;1mPYTHONPATH=src python -m unittest discover -s tests -v[0m
+2026-12-12T10:00:03.0000000Z test_a (test_alpha.A.test_a) ... ok
+2026-12-12T10:00:05.0000000Z test_b (test_alpha.A.test_b) ... ok
+2026-12-12T10:00:05.5000000Z test_doc (test_beta.B.test_doc)
+2026-12-12T10:00:09.0000000Z The docstring line ends with the status ... ok
+2026-12-12T10:00:09.1000000Z test_warn (test_beta.B.test_warn) ... /tmp/x.py:1: ResourceWarning: unclosed file
+2026-12-12T10:00:09.2000000Z   open("x")
+2026-12-12T10:00:12.0000000Z ok
+2026-12-12T10:00:12.5000000Z some output a test printed
+2026-12-12T10:00:14.0000000Z test_c (test_gamma.C.test_c) ... skipped 'needs docker'
+2026-12-12T10:00:15.0000000Z test_d (test_gamma.C.test_d) ... FAIL
+2026-12-12T10:00:15.0100000Z 
+2026-12-12T10:00:15.0200000Z ----------------------------------------------------------------------
+2026-12-12T10:00:15.0300000Z Ran 6 tests in 13.000s
+2026-12-12T10:00:15.0400000Z 
+2026-12-12T10:00:15.0500000Z FAILED (failures=1, skipped=1)
+2026-12-12T10:00:20.0000000Z ##[group]Run a later step that runs tests again
+2026-12-12T10:00:30.0000000Z test_e (test_alpha.A.test_e) ... ok
+2026-12-12T10:00:30.0100000Z Ran 1 test in 9.000s
