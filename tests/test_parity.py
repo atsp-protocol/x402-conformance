@@ -124,19 +124,70 @@ def vectors() -> dict:
         return json.load(f)
 
 
-@functools.cache
-def real_run(fault: str = "", probe: bool = False) -> str:
-    """One x402conf parity run against the three pinned libraries; the path of its run file."""
+# XC-174: each x402conf parity run first installs and builds the three harnesses (npm ci and tsc in
+# ts/parity-harness, go build of examples/go/parity), then drives them. The first run in this module does all of it,
+# as a user's run does. The later runs (the faults and the outbound probe) start the same CLI through _REUSE, which
+# skips only those three install and build commands when the files the first run built are there; the harness
+# commands, the drive, the faults and the report are the real ones. No test here is about the install.
+_PREPARED = False
+_REUSE = r"""
+import os, sys
+from x402conf.parity import runner
+real = runner._run
+BUILT = {("npm", "ci"): "ts/parity-harness/node_modules", ("npx", "tsc"): "ts/parity-harness/dist/src/harness.js"}
+
+
+def _run(cmd, cwd, env=None):
+    key = tuple(cmd[:2])
+    if key in BUILT and os.path.exists(os.path.join(os.environ["X402_PARITY_ROOT"], BUILT[key])):
+        return
+    if key == ("go", "build") and "-o" in cmd and os.path.exists(cmd[cmd.index("-o") + 1]):
+        return
+    real(cmd, cwd, env)
+
+
+runner._run = _run
+from x402conf import cli
+sys.exit(cli.main(["parity", *sys.argv[1:]]))
+"""
+
+
+_RUNS: dict[tuple[str, bool], str] = {}
+
+
+def _one_run(fault: str, probe: bool, reuse: bool) -> str:
     out = os.path.join(tempfile.mkdtemp(), "run.json")
     with open(os.path.join(ROOT, "docs", "parity", "pin"), encoding="utf-8") as f:
         pin = f.read().strip()
-    cmd = [sys.executable, "-m", "x402conf", "parity", "--sdk", ",".join(SDKS), "--upstream-pin", pin, "--offline",
-           "--out", out] + (["--fault", fault] if fault else []) + (["--probe-outbound"] if probe else [])
-    env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"))
-    p = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, timeout=900)
+    args = ["--sdk", ",".join(SDKS), "--upstream-pin", pin, "--offline",
+            "--out", out] + (["--fault", fault] if fault else []) + (["--probe-outbound"] if probe else [])
+    head = [sys.executable, "-c", _REUSE] if reuse else [sys.executable, "-m", "x402conf", "parity"]
+    env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"), X402_PARITY_ROOT=ROOT)
+    p = subprocess.run(head + args, cwd=ROOT, env=env, capture_output=True, text=True, timeout=900)
     if p.returncode:
         raise AssertionError(f"x402conf parity exited {p.returncode}: {p.stderr[-1500:]}")
     return out
+
+
+def real_run(fault: str = "", probe: bool = False) -> str:
+    """One x402conf parity run against the three pinned libraries; the path of its run file. The first call makes the
+    plain run in full (install, build, drive), as a user's run does; the runs the tests use with a fault or the
+    outbound probe then go in parallel through _REUSE (no install or build; each run has its own loopback double on
+    an ephemeral port and its own harness processes), and every run is made once per module."""
+    global _PREPARED
+    if not _PREPARED:
+        _RUNS[("", False)] = _one_run("", False, reuse=False)
+        _PREPARED = True
+        from concurrent.futures import ThreadPoolExecutor
+        wanted = [(f, False) for f in FAULT_PATHS] + [("", True)]
+        with ThreadPoolExecutor(max_workers=len(wanted)) as pool:
+            futs = {k: pool.submit(_one_run, k[0], k[1], True) for k in wanted}
+        for k, fu in futs.items():
+            _RUNS[k] = fu.result()
+    key = (fault, probe)
+    if key not in _RUNS:
+        _RUNS[key] = _one_run(fault, probe, reuse=True)
+    return _RUNS[key]
 
 
 def load_run(path: str) -> dict:

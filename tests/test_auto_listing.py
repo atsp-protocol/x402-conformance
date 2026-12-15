@@ -760,9 +760,11 @@ class SelfRunHelpers(unittest.TestCase):
 
 
 class CheckIds(unittest.TestCase):
-    """Until a release is pinned, a run checked against --expect-commit is held to that commit's catalogue."""
+    """A run checked against --expect-commit at a commit other than the pinned one is held to that commit's catalogue:
+    before a release is pinned, and on a pull request that adds a check after one is. A run at the pinned commit, and
+    every run without --expect-commit, is held to the pinned release's own list."""
 
-    def test_unpinned_takes_the_catalogue_at_the_commit(self) -> None:
+    def test_a_run_is_held_to_the_catalogue_of_the_commit_it_names(self) -> None:
         root = tempfile.mkdtemp(prefix="x402-ids-")
         self.addCleanup(shutil.rmtree, root, True)
         shutil.copytree(os.path.join(ROOT, "src", "x402conf"), os.path.join(root, "src", "x402conf"))
@@ -774,10 +776,119 @@ class CheckIds(unittest.TestCase):
                                 check=True).stdout.strip()
         stale = {"tag": None, "checks": IDS[:-6]}
         self.assertEqual(AL.check_ids(stale, commit, root), IDS)
-        self.assertEqual(AL.check_ids({**stale, "tag": "v1.7.0"}, commit, root), IDS[:-6])
         self.assertEqual(AL.check_ids(stale, None, root), IDS[:-6])
         self.assertIsNone(AL.check_ids(stale, "b" * 40, root))
+        # A release is pinned at another commit (the pull request case): the run names its own commit, so it is held
+        # to its own catalogue, which has the checks the pinned release lacks.
+        pinned = {"tag": "v1.7.0", "commit": "a" * 40, "checks": IDS[:-6]}
+        self.assertEqual(AL.check_ids(pinned, commit, root), IDS)
+        self.assertIsNone(AL.check_ids(pinned, "b" * 40, root))
+        # A run at the pinned commit, or one that names no commit, is held to the pinned release's list.
+        self.assertEqual(AL.check_ids({**pinned, "commit": commit}, commit, root), IDS[:-6])
+        self.assertEqual(AL.check_ids(pinned, None, root), IDS[:-6])
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------- XC-210: accepted releases and tag objects
+R18, R17 = "2" * 40, "1" * 40                    # the v1.8.0 and v1.7.0 release commits
+T18, T17, V1 = "c" * 40, "d" * 40, "e" * 40      # their annotated tag objects, and v1's (on v1.8.0)
+
+
+def pin_two(root: str, until17: str) -> dict:
+    """suite.json with v1.8.0 pinned and v1.7.0 accepted until until17."""
+    p = os.path.join(root, AL.PIN)
+    pin = json.load(open(p))
+    pin.update({"tag": "v1.8.0", "commit": R18, "version": "1.8.0", "accepted": [
+        {"tag": "v1.8.0", "commit": R18, "tag_object": T18, "v1_tag_object": V1, "until": None},
+        {"tag": "v1.7.0", "commit": R17, "tag_object": T17, "v1_tag_object": None, "until": until17}]})
+    json.dump(pin, open(p, "w"))
+    return pin
+
+
+def fake_gh(digest: str, ref: str, signer: str = A.SIGNER_WORKFLOW, repo: str = REPO):
+    """gh attestation verify as the spike saw it for an outside caller: it passes only when --signer-digest is the
+    certificate's digest and the signer workflow is the suite's."""
+    def gh(path: str, r: str, dg: str) -> object:
+        if dg != digest or signer != A.SIGNER_WORKFLOW or r != repo:
+            return None
+        sha = hashlib.sha256(open(path, "rb").read()).hexdigest()
+        cert = {"issuer": A.ISSUER, "buildSignerURI": f"https://github.com/{signer}@{ref}", "buildSignerDigest": digest,
+                "runnerEnvironment": "github-hosted", "sourceRepositoryURI": f"https://github.com/{repo}",
+                "runInvocationURI": f"https://github.com/{repo}/actions/runs/1"}
+        return [{"verificationResult": {"signature": {"certificate": cert},
+                                        "statement": {"subject": [{"digest": {"sha256": sha}}]}}}]
+    return gh
+
+
+class _Signed(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root, _ = make_root()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.real_gh = A.gh_verify
+        self.addCleanup(setattr, A, "gh_verify", self.real_gh)
+        self.f = os.path.join(self.root, "run.json")
+
+    def signed(self, digest: str, ref: str, suite_commit: str, version: str, now: str, until17: str = "2099-01-01",
+               **kw: str) -> dict:
+        pin = pin_two(self.root, until17)
+        run = run_doc(suite_commit, suite={"repository": AL.REPOSITORY, "commit": suite_commit, "version": version})
+        with open(self.f, "w") as fh:
+            json.dump(run, fh, sort_keys=True)
+        A.gh_verify = fake_gh(digest, ref, **kw)
+        doc, why = A.verify_suite(self.f, SLUG, self.root, None, row=row_doc(), now=now)
+        self.assertEqual(why, [])
+        self.pin = pin
+        return doc  # type: ignore[return-value]
+
+
+class Grace(_Signed):
+    """XC-210-AC06. A passing run signed at the previous pin inside its window is listed, 'tested with' that pin's tag;
+    after the window it is not; the merge path never takes --expect-commit."""
+
+    def test_the_previous_pin_inside_its_window_is_eligible_and_tested_with_its_tag(self) -> None:
+        doc = self.signed(T17, "refs/tags/v1.7.0", R17, "1.7.0", "2026-12-20")
+        self.assertEqual((doc["signer"], doc["suite_status"], doc["tested_with"]), ("suite-workflow", "current", "v1.7.0"))
+        self.assertEqual(AL.eligibility(row_doc(), doc, self.pin, R18, self.root), [])
+
+    def test_the_previous_pin_after_its_window_is_not_eligible(self) -> None:
+        doc = self.signed(T17, "refs/tags/v1.7.0", R17, "1.7.0", "2026-12-20", until17="2000-01-01")
+        self.assertEqual(doc["signer"], "project-workflow")
+        self.assertNotEqual(AL.eligibility(row_doc(), doc, self.pin, R18, self.root), [])
+
+    def test_the_merge_path_never_takes_expect_commit(self) -> None:
+        p = subprocess.run([sys.executable, os.path.join(TOOLS, "auto_listing.py"), "merge", "--expect-commit", R18,
+                            "--root", self.root], capture_output=True, text=True)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("never takes --expect-commit", p.stdout + p.stderr)
+
+
+class FlagSpelling(unittest.TestCase):
+    """A known flag written with '=' (--expect-commit=SHA) is refused with the usage text on every path. opts() matches
+    whole arguments only, so before this such a flag was ignored without a word, and a run thought to be pinned to a
+    commit was held to the default list instead."""
+
+    def run_main(self, *argv: str) -> tuple[int, str]:
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            try:
+                rc = AL.main(list(argv))
+            except SystemExit as e:
+                rc = e.code if isinstance(e.code, int) else 2
+        return rc, out.getvalue()
+
+    def test_a_known_flag_with_equals_is_refused_on_every_path(self) -> None:
+        sha = "a" * 40
+        for argv in (("check", "--slug", "x", f"--expect-commit={sha}"), ("check", "--slug=x"),
+                     ("label", "--slug", "x", f"--expect-commit={sha}"), ("merge", "--now=2026-12-15T00:00:00Z"),
+                     ("check", "--slug", "x", "--root=/tmp")):
+            rc, out = self.run_main(*argv)
+            self.assertEqual(rc, 2, argv)
+            self.assertIn("write it as two arguments", out, argv)
+
+    def test_a_value_that_contains_equals_is_still_a_value(self) -> None:
+        self.assertEqual(AL.opts(["check", "--slug", "a=b"], ("--slug",)), {"--slug": "a=b"})

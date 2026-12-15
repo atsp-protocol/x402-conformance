@@ -283,7 +283,8 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "the owner-signed contract, its signature and key"),
     ("proposals", "contract", ("docs/proposals/**",), "proposed, unsigned contract addenda"),
     ("claims", "data", ("vv/claims.json",), "the tasks claimed done"),
-    ("vv", "code", ("tools/vv.py", "tools/verify-sig.mjs", "tools/name_guard.mjs", "tools/no_follow_guard.py", "vv/costs.json"),
+    ("vv", "code", ("tools/vv.py", "tools/verify-sig.mjs", "tools/name_guard.mjs", "tools/no_follow_guard.py", "vv/costs.json",
+              "tools/suite_times.py"),
      "the V&V runner, its shard costs and the signature check"),
     ("doc-examples", "code", ("tools/doc_examples.py",),
      "the runnable docs examples: the fences marked in the docs, run against the bundled mock in CI"),
@@ -516,10 +517,10 @@ def build(root: str) -> str:
             o.append(f'  {d.replace("-", "_")} --> {t["id"].replace("-", "_")}')
     o.append("  classDef done fill:#e6f4ea,stroke:#2e7d32")
     o.append("  classDef proposed stroke-dasharray: 4 3")
+    # One class statement per task, not one line for all: two pull requests that each claim a task then change two
+    # different lines of the map, and git merges them without a conflict.
     for st in ("done", "proposed"):
-        group = [t["id"].replace("-", "_") for t in ts if t["_status"] == st]
-        if group:
-            o.append(f"  class {','.join(group)} {st}")
+        o += [f'  class {t["id"].replace("-", "_")} {st}' for t in ts if t["_status"] == st]
     o += ["```", "", "Green boxes are done, plain boxes signed and open, round dashed boxes proposed.", ""]
     missing = sorted({d for t in ts for d in t.get("depends_on", []) if d not in ids})
     if missing:
@@ -754,6 +755,11 @@ def id_list(ids: list[str]) -> str:
     return ", ".join(out)
 
 
+# This repository on GitHub. README links to its own files are absolute, so they work where the README is shown off
+# GitHub (PyPI, npm); broken_links maps them back to paths and holds them to the same rule as relative links.
+SELF = "https://github.com/atsp-protocol/x402-conformance"
+
+
 def render_blocks(root: str) -> dict[tuple[str, str], str]:
     cat = catalog(root)
     prof = {p: sum(1 for e in cat.values() if e.get("profile") == p) for p in ("normative", "security-profile", "resilience")}
@@ -763,9 +769,10 @@ def render_blocks(root: str) -> dict[tuple[str, str], str]:
     major = rel.split(".")[0] if rel else "1"
     counts = (f"The catalogue has {len(cat)} checks in {len(fams)} families: {prof['normative']} normative, "
               f"{prof['security-profile']} security profile and {prof['resilience']} resilience "
-              f"([docs/COVERAGE.md](docs/COVERAGE.md)). The contract, `proofline.json`, has {st['tasks']} tasks and "
+              f"([docs/COVERAGE.md]({SELF}/blob/main/docs/COVERAGE.md)). "
+              f"The contract, `proofline.json`, has {st['tasks']} tasks and "
               f"{st['criteria']} acceptance criteria; {len(st['done'])} tasks are claimed done, and CI holds each of them "
-              f"to every criterion ([docs/VV.md](docs/VV.md)).")
+              f"to every criterion ([docs/VV.md]({SELF}/blob/main/docs/VV.md)).")
     if st["proposed"]:
         counts += f" {len(st['proposed'])} more are proposed in unsigned addenda ({id_list(st['proposed'])})."
     vv = (f"**At a glance** (generated from `proofline.json` and `vv/claims.json`): {st['tasks']} tasks and "
@@ -944,10 +951,19 @@ def broken_links(root: str, files: list[str]) -> list[str]:
         text = re.sub(r"```.*?```", "", read(root, f), flags=re.S)
         for m in re.finditer(r"\]\(([^)\s]+)\)", text):
             u = m.group(1)
-            if re.match(r"^[a-z]+:", u):
+            own = re.match(rf"^{re.escape(SELF)}/(?:blob|tree)/[^/?#]+/([^?#]*)(?:\?[^#]*)?(#.*)?$", u)
+            if own:
+                # an absolute link to this repository's own file or folder: checked like a relative one, from the root
+                path, anc = own.group(1).rstrip("/"), (own.group(2) or "#")[1:]
+                tgt = os.path.normpath(path) if path else "."
+                if tgt == ".." or tgt.startswith("../") or os.path.isabs(tgt):
+                    out.append(f"{f}: link to {u}: the path leaves the repository")
+                    continue
+            elif re.match(r"^[a-z]+:", u):
                 continue
-            path, _, anc = u.partition("#")
-            tgt = os.path.normpath(os.path.join(os.path.dirname(f), path)) if path else f
+            else:
+                path, _, anc = u.partition("#")
+                tgt = os.path.normpath(os.path.join(os.path.dirname(f), path)) if path else f
             if not os.path.exists(os.path.join(root, tgt)):
                 out.append(f"{f}: link to {u}: {tgt} does not exist")
             elif anc and tgt.endswith(".md") and anc.lower() not in anchors(read(root, tgt)):
