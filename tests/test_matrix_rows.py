@@ -522,7 +522,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-# XC-213 (owner, 14 Dec 2026: "only conforming projects are listed, never shamed"): a listed row shows the suite it was
+# XC-213: only conforming projects are listed, never shamed. A listed row shows the suite it was
 # tested with and the date, and no public output says behind, stale, failed, failing or "rerun on current suite"; the
 # release facts stay in the row file, and the owner reads them privately with --aging.
 SHAMING = r"(?i)\b(behind|stale|failed|failing)\b|rerun on current suite"
