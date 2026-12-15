@@ -489,6 +489,23 @@ class Live(unittest.TestCase):
         changed = {**row, "version": "1.2.1"}  # a row edited after the run is not the row the evidence binds
         self.assertIsNone(matrix_rows.view([changed], str(self.root))[0]["tier"])
 
+    def test_the_run_timeout_follows_the_senders_limits(self):
+        # 8 requests at a 120 s interval take about 16 min; a fixed 900 s timeout would kill a run the sender allowed
+        seen = {}
+
+        def proc(cmd, **kw):
+            seen["timeout"] = kw.get("timeout")
+            return subprocess.CompletedProcess(cmd, 0)
+
+        lim = self.priv / "limits.json"
+        lim.write_text(json.dumps({"max_requests": 8, "min_interval": 120}))
+        o = {"--slug": "demo", "--repo": "https://github.com/o/demo", "--url": "https://api.example.com/v1/paid",
+             "--suite": str(self.suite), "--limits": str(lim)}
+        with self.assertRaises(O.Stop):  # the fake process writes no run.json
+            O.live_run(o, self.priv, {"unpaid_post": False}, proc=proc)
+        self.assertGreaterEqual(seen["timeout"], 8 * 120 + 60)
+        self.assertEqual(O.run_timeout(1, 5.0), 900)  # never below the old floor
+
     def test_a_testnet_offer_is_a_testnet_row(self):
         rc, out, _ = self.live(doc={**LIVE_PASS, "networks": ["eip155:84532"]})
         self.assertEqual(rc, 0, out)

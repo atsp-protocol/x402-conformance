@@ -245,6 +245,12 @@ def run_consent(cl: dict[str, Any]) -> list[str]:
     return ["listing", "unpaid_live"] + (["unpaid_post"] if cl["unpaid_post"] else [])
 
 
+def run_timeout(cap: int, gap: float) -> int:
+    """Long enough for every request the sender's limits allow (each up to 15 s, the suite's own request timeout, plus
+    the interval), never below the 900 s the run had before."""
+    return max(900, int(cap * (gap + 15) + 60))
+
+
 def live_run(o: dict[str, str], private: Path, cl: dict[str, Any],
              proc: Callable[..., Any] = subprocess.run) -> dict[str, Any]:
     suite = Path(o.get("--suite") or ROOT)
@@ -259,7 +265,7 @@ def live_run(o: dict[str, str], private: Path, cl: dict[str, Any],
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "ACTIONS_", "X402_", "PYTHON"))}
     env["PYTHONPATH"] = str(suite / "src")
     proc([sys.executable, "-B", "-c", LIVE_DRIVER, str(suite), json.dumps(args)], cwd=str(private), env=env,
-         capture_output=True, timeout=900, check=False)
+         capture_output=True, timeout=run_timeout(cap, gap), check=False)
     try:
         doc = json.loads(out.read_text(encoding="utf-8"))
     except (OSError, ValueError):
