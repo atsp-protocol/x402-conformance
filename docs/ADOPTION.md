@@ -49,3 +49,4 @@ to the project.
 | settlewatch.com | 1 route on settlewatch.com | 15 December 2026 |
 | spendpreflight-js | spendpreflight-js | 9 December 2026 |
 | CRYPTYX | @cryptyx/agentkit-tools 0.1.1 with @cryptyx/x402-client 0.1.1 (10 December); @cryptyx/x402-client 0.4.0 (15 December) | 10 and 15 December 2026 |
+| Stock Value Lens ([stockvaluelens.com](https://stockvaluelens.com/)) | GET https://stockvaluelens.com/api/v1/companies/AAPL/financials | 14 December 2026 |
