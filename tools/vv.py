@@ -48,6 +48,7 @@ import json
 import operator
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -66,11 +67,27 @@ def canon(v: Any) -> str:
 
 
 def sh(cmd: str, timeout: int) -> tuple[int, str]:
+    """Run a criterion's command in its own process group (XC-174). Past its timeout the whole group is killed, so no
+    process the command started keeps running or keeps the output pipes open, and the call returns 124."""
+    p = subprocess.Popen(cmd, shell=True, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                         start_new_session=True)
     try:
-        p = subprocess.run(cmd, shell=True, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
-        return p.returncode, p.stdout + p.stderr
+        out, err = p.communicate(timeout=timeout)
+        return p.returncode, out + err
     except subprocess.TimeoutExpired:
+        _kill_group(p)
         return 124, "timeout"
+
+
+def _kill_group(p: subprocess.Popen[str]) -> None:
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    try:
+        p.communicate(timeout=5)
+    except subprocess.TimeoutExpired:
+        p.kill()
 
 
 def tracked() -> list[str]:
