@@ -358,6 +358,14 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                       "ts:C8 not_base64: a client that sends the header as not base64 fails, naming it, and nothing settles",
                       "ts:C8 not_object: a client that sends the header as base64 but not a JSON object fails, naming it, "
                       "and nothing settles"]},
+    "C7": {"profile": "security-profile",
+           "basis": "a client that follows a redirect on its paid request can send the signed payment to an origin "
+                    "the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening",
+           "controls": ["ts:C7 control: a client that sends its paid request with redirect 'manual' passes, and the "
+                        "second server receives nothing",
+                        "ts:C7 control: a client that follows the redirect without PAYMENT-SIGNATURE passes"],
+           "faulty": ["ts:C7 follows_with_header: a client that follows the redirect with PAYMENT-SIGNATURE fails, "
+                      "naming the second origin"]},
     "R23": {"profile": "security-profile",
             "basis": "a client that disconnects while /settle is in flight is not charged, or a resend of the same "
                      "payment gets the settled result and is not charged again",

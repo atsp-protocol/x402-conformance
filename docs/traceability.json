@@ -6,7 +6,7 @@
  ],
  "counts": {
   "normative": 42,
-  "hardening": 45
+  "hardening": 46
  },
  "rows": [
   {
@@ -86,6 +86,14 @@
    "anchor": null,
    "reason": "security-profile: a client that reports the price of a 402 to its caller reports PAYMENT-REQUIRED's amount and network, which is canonical in the V2 HTTP transport, not a JSON body that disagrees with it; reporting a price is not a spec rule, so this is hardening",
    "property": "a client that reports the price of a 402 to its caller reports PAYMENT-REQUIRED's amount and network, which is canonical in the V2 HTTP transport, not a JSON body that disagrees with it; reporting a price is not a spec rule, so this is hardening"
+  },
+  {
+   "id": "C7",
+   "class": "hardening",
+   "profile": "security-profile",
+   "anchor": null,
+   "reason": "security-profile: a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening",
+   "property": "a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening"
   },
   {
    "id": "C8",

@@ -123,6 +123,7 @@ them.
 | C3 | `checkClientKeepsV2(client, url, double)` | pay with `PAYMENT-SIGNATURE` at `x402Version` 2 when the 402 also carries a V1 body |
 | C5 | `checkClientRejectsPaymentRequiredContent(client, url, { returnsResponse })` | never deliver a payment-required answer as content: a 2xx carrying PAYMENT-REQUIRED or a payment-required body (V2 or V1) is an error. A fetch wrapper declared `returnsResponse: true` is graded not_applicable with a warning that the layer above must check the shape |
 | C6 | `checkClientReportsPrice(client, url, double)` | when you report a 402's price to your caller, report `PAYMENT-REQUIRED`'s amount and network, not a JSON body that disagrees |
+| C7 | `checkClientRedirect(client, url, double, { sameOrigin? })` | send your paid request with redirect 'manual', or drop `PAYMENT-SIGNATURE` before you follow a redirect, so another origin never receives the signed payment |
 | C8 | `checkClientHeaderEncoding(client, url, double)` | send `PAYMENT-SIGNATURE` as base64-encoded JSON, never raw JSON or another encoding |
 | W1-W3 | `probeSiwx(url, double)` | on a paid route that declares sign-in-with-x: check `domain` and `uri` against the configured origin, never `Host` (W1); take each nonce once (W2); refuse a stale, future or expired message (W3). Needs `@x402/extensions` and `viem` |
 

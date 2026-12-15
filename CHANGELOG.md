@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- C7, a new client check (XC-152, security profile): after a paid request, a redirect to another origin does not
+  receive `PAYMENT-SIGNATURE`. `checkClientRedirect` answers the client's paid request on loopback with 302 to a second
+  loopback origin: no `PAYMENT-SIGNATURE` there passes, one there fails and names the origin, and a redirect to the
+  same origin is not graded. A baseline test records that fetch removes `Authorization` on such a redirect and keeps
+  `PAYMENT-SIGNATURE`. The catalogue has 88 checks.
 - C8, a new client check (XC-153, normative): the `PAYMENT-SIGNATURE` header a client sends is base64-encoded JSON, as the
   V2 HTTP transport defines it. `checkClientHeaderEncoding` reads the header of the client's paid request through a
   recording proxy on loopback and fails, naming what it found, on raw JSON, a value that is not base64, or base64 that
