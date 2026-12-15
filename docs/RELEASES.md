@@ -18,7 +18,7 @@ signed tag `mcp-v1.6.1` (the `v1.6.0` commit plus the publish scripts), with its
 
 | release | published | tag commit | PyPI `x402-conformance` | npm `x402-conformance-svm` | npm `x402-conformance-mcp` | GHCR image |
 |---|---|---|---|---|---|---|
-| [1.7.1](#171) | 2026-12-14 | the `v1.7.1` tag | 1.7.1 | 1.7.1 | 1.7.1 | `1.7.1`, `1`, `latest` |
+| [1.7.1](#171) | 2026-12-15 | the `v1.7.1` tag | 1.7.1 | 1.7.1 | 1.7.1 | `1.7.1`, `1`, `latest` |
 | [1.7.0](#170) | 2026-12-12 | the `v1.7.0` tag | 1.7.0 | 1.7.0 | 1.7.0 | `1.7.0` |
 | [1.6.0](#160) | 2026-10-24 | the `v1.6.0` tag | 1.6.0 | 1.6.0 | 1.6.1 (1.6.0 deprecated) | `1.6.0` |
 | [1.5.0](#150) | 2026-10-23 | the `v1.5.0` tag | 1.5.0 | 1.5.0 | 1.5.0 | `1.5.0` |
@@ -39,7 +39,7 @@ runs the latest 1.x release.
 
 ## 1.7.1
 
-Published 2026-12-14. A patch release: no check id is added. It fixes the three reported issues and ships what landed
+Published 2026-12-15. A patch release: no check id is added. It fixes the three reported issues and ships what landed
 on main since 1.7.0; it closes the release task XC-208.
 
 - Fixes: P4 no longer fails an amount of zero written as the integer string `"0"`, in V2 or V1; it passes with a
@@ -55,7 +55,7 @@ on main since 1.7.0; it closes the release task XC-208.
   records what came back (XC-134).
 - Matrix: a facilitator kind of maintainer run, unpaid, with the operator's written permission (XC-171), and a client
   kind for client SDKs and wallets (XC-172); the suite pin is set to v1.7.0 and the acceptance-listing workflow calls
-  that tag (XC-169). Every change is in [CHANGELOG.md](../CHANGELOG.md#171-2026-12-14).
+  that tag (XC-169). Every change is in [CHANGELOG.md](../CHANGELOG.md#171-2026-12-15).
 
 ## 1.7.0
 

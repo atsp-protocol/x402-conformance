@@ -1,7 +1,7 @@
 # Changelog
 ## Unreleased
 
-## 1.7.1 (2026-12-14)
+## 1.7.1 (2026-12-15)
 - The contract: XC-208, Release 1.7.1, carries everything merged since 1.7.0. A patch release: it adds no check id
   (the check-id registry changes only each 1.7.0 check's first release, from "unreleased" to v1.7.0). It fixes the
   three reported issues: #177 (`tools/merchant_rows.py` and its tests, named by XC-92, did not exist), #180

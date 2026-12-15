@@ -463,7 +463,7 @@ settlement preemption (R21) and the same-id re-signed retry (R20c), the `upto` a
 U3, B1 to B3), A2A and discovery (D1, G1), SIWX normative checks (W1 to W3), P9 and P10, the cross-network replay of a
 real signature (F14a), malformed `/verify` bodies and testnet registration (F15, F16), two client checks (C4, C5),
 paid probes that sign real test payments with a per-run throwaway key, paced live targets with no redirect followed,
-and the opt-in two-tier matrix. 1.7.1 (2026-12-14) is a patch release: no new check, the fixes for issues #177, #180
+and the opt-in two-tier matrix. 1.7.1 (2026-12-15) is a patch release: no new check, the fixes for issues #177, #180
 and #198, and maintainer runs of facilitators and client SDKs.
 Next: the release gate for dropping the experimental label (XC-32). Every check is labelled normative, security profile or resilience, and every check ships with a
 passing control and a faulty build it catches. The plan and the release gate for dropping the experimental label are in
