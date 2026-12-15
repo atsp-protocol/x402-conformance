@@ -35,6 +35,12 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: examples/go/parity/go.mod, cache-dependency-path: examples/go/parity/go.sum }
       - run: pip install pyyaml==6.0.2
+      - name: "MEASUREMENT ONLY, not for merge: proposed XC-02-AC14 command, seconds and test count"
+        if: matrix.python == '3.12'
+        run: |
+          start=$(date +%s)
+          PYTHONPATH=src python3 -c "import fnmatch, os, sys, unittest; sys.path.insert(0, 'tests'); n = [f[:-3] for f in sorted(os.listdir('tests')) if fnmatch.fnmatch(f, 'test*.py') and not fnmatch.fnmatch(f, 'test_[a-l]*.py') and not fnmatch.fnmatch(f, 'test_maintainer_*.py')]; r = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromNames(n)); sys.exit(0 if r.wasSuccessful() else 1)" 2>&1 | tail -n 4
+          echo "AC14 seconds: $(( $(date +%s) - start ))"
       - run: PYTHONPATH=src python -m unittest discover -s tests -v
       - name: README's conformance matrix block equals the generator and lists only passing runs (XC-165)
         run: PYTHONPATH=src python -m unittest -v tests.test_readme_matrix tests.test_passing_only
