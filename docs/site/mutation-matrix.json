@@ -144,6 +144,18 @@
    ],
    "profile": "security-profile"
   },
+  "C7": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C7 follows_with_header: a client that follows the redirect with PAYMENT-SIGNATURE fails, naming the second origin' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C7 follows_with_header: a client that follows the redirect with PAYMENT-SIGNATURE fails, naming the second origin"
+    }
+   ],
+   "profile": "security-profile"
+  },
   "C8": {
    "caught": 3,
    "faults": [
@@ -1315,6 +1327,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "bcc456bac04f3ef692d2435b3bbdc0b812a269e28c645159088b00cd40ad034a",
+ "generated_from": "40b7abf7f74040e90b5bc04d81393e10b404d1cf8082ee34e2deef386b2c12fc",
  "schema": "x402-conformance.mutation-matrix/1"
 }
