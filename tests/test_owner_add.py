@@ -361,9 +361,8 @@ LIVE_PASS = {"eligible": True, "networks": ["eip155:8453"], "requests": [{"metho
                          "R16a": {"status": "not_run", "reason": "no unpaid_head consent"}}}
 
 
-class Live(unittest.TestCase):
-    """--mode live (B2): the pinned suite's own url_run, XC-212's refusals, the sender's limits (AC07) and the POST
-    only with unpaid_post in the checklist and the row (AC11)."""
+class _LiveBase(unittest.TestCase):
+    """--mode live: the pinned suite's own url_run behind a stub, and what owner_add hands it. No tests of its own."""
 
     def setUp(self):
         self.root, self.priv = tree(), pathlib.Path(tempfile.mkdtemp())
@@ -396,6 +395,12 @@ class Live(unittest.TestCase):
     def handed(self):
         return json.loads(self.log.read_text()) if self.log.exists() else None
 
+
+
+class LiveLimits(_LiveBase):
+    """XC-217-AC07: in live mode the sender's limits can only lower the cap and raise the interval, and every XC-212
+    refusal applies."""
+
     def test_without_url_it_refuses_to_start(self):
         rc, out, calls = self.live(extra=["--url", "http://api.example.com/x"])
         self.assertEqual(rc, 2, out)
@@ -421,6 +426,59 @@ class Live(unittest.TestCase):
         self.assertEqual((h["max_requests"], h["min_interval"]), (8, 5.0))
         self.assertEqual(h["repository"], "o/demo")
         self.assertEqual(os.path.realpath(h["suite"]), os.path.realpath(self.suite / "tools"))
+
+    def test_the_run_timeout_follows_the_senders_limits(self):
+        # 8 requests at a 120 s interval take about 16 min; a fixed 900 s timeout would kill a run the sender allowed
+        seen = {}
+
+        def proc(cmd, **kw):
+            seen["timeout"] = kw.get("timeout")
+            return subprocess.CompletedProcess(cmd, 0)
+
+        lim = self.priv / "limits.json"
+        lim.write_text(json.dumps({"max_requests": 8, "min_interval": 120}))
+        o = {"--slug": "demo", "--repo": "https://github.com/o/demo", "--url": "https://api.example.com/v1/paid",
+             "--suite": str(self.suite), "--limits": str(lim)}
+        with self.assertRaises(O.Stop):  # the fake process writes no run.json
+            O.live_run(o, self.priv, {"unpaid_post": False}, proc=proc)
+        self.assertGreaterEqual(seen["timeout"], 8 * 120 + 60)
+        self.assertEqual(O.run_timeout(1, 5.0), 900)  # never below the old floor
+
+    def test_a_pinned_suite_without_url_run_waits_and_sends_nothing(self):
+        (self.suite / "tools" / "url_run.py").unlink()
+        rc, out, _ = self.live()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("waits for the pin", out)
+        self.assertIsNone(self.handed())
+        self.assertEqual(snapshot(self.root), self.before)
+
+    def test_a_non_github_repo_cannot_prove_ownership_and_refuses(self):
+        cl = checklist(self.priv / "checklist.json")
+        rc, out, calls = self.live(extra=["--repo", "https://gitlab.com/o/demo"], cl=cl)
+        self.assertEqual(rc, 2, out)
+        self.assertEqual((calls.fetched, self.handed()), ([], None))
+
+    def test_every_xc212_refusal_applies_through_the_real_url_run(self):
+        # no stub here: the suite is a copy of this tree's src and its real tools/url_run.py, run in its own process
+        # as owner_add always runs it. A URL url_run refuses sends nothing, so the run cannot pass and nothing is
+        # written. (Each of these is refused before any request and before any DNS lookup.)
+        real = pathlib.Path(tempfile.mkdtemp())
+        shutil.copytree(ROOT / "src", real / "src")
+        (real / "tools").mkdir()
+        shutil.copy(ROOT / "tools" / "url_run.py", real / "tools" / "url_run.py")
+        self.assertNotIn("opener", O.LIVE_DRIVER)   # owner_add hands url_run no opener and no resolver of its own
+        self.assertNotIn("resolve", O.LIVE_DRIVER)
+        for url in ("https://127.0.0.1/v1/paid", "https://localhost/v1/paid", "https://db.internal/v1/paid"):
+            rc, out, _ = self.live(extra=["--url", url, "--suite", str(real)])
+            self.assertEqual(rc, 1, (url, out))
+            self.assertIn("did not pass", out)
+            self.assertEqual(snapshot(self.root), self.before, url)
+            self.assertIsNone(self.handed())        # the stub was never the one that ran
+
+
+class LivePost(_LiveBase):
+    """XC-217-AC11: in live mode a POST is sent only when the checklist records unpaid_post true and the row's consent
+    includes unpaid_post; otherwise no POST is sent."""
 
     def test_post_consent_only_with_unpaid_post_in_the_checklist(self):
         rc, out, _ = self.live()
@@ -452,6 +510,11 @@ class Live(unittest.TestCase):
             self.assertLessEqual(len(site.seen), 3)
             self.assertTrue(all("payment" not in k and "signature" not in k for q in site.seen for k in q["headers"]))
             self.assertIsInstance(doc, dict)
+
+
+class Live(_LiveBase):
+    """--mode live: what a passing run writes, how the matrix shows it, and that a run that is not eligible writes
+    nothing."""
 
     def test_a_pass_writes_a_mainnet_only_live_row_that_passes_the_schema(self):
         rc, out, _ = self.live()
@@ -489,23 +552,6 @@ class Live(unittest.TestCase):
         changed = {**row, "version": "1.2.1"}  # a row edited after the run is not the row the evidence binds
         self.assertIsNone(matrix_rows.view([changed], str(self.root))[0]["tier"])
 
-    def test_the_run_timeout_follows_the_senders_limits(self):
-        # 8 requests at a 120 s interval take about 16 min; a fixed 900 s timeout would kill a run the sender allowed
-        seen = {}
-
-        def proc(cmd, **kw):
-            seen["timeout"] = kw.get("timeout")
-            return subprocess.CompletedProcess(cmd, 0)
-
-        lim = self.priv / "limits.json"
-        lim.write_text(json.dumps({"max_requests": 8, "min_interval": 120}))
-        o = {"--slug": "demo", "--repo": "https://github.com/o/demo", "--url": "https://api.example.com/v1/paid",
-             "--suite": str(self.suite), "--limits": str(lim)}
-        with self.assertRaises(O.Stop):  # the fake process writes no run.json
-            O.live_run(o, self.priv, {"unpaid_post": False}, proc=proc)
-        self.assertGreaterEqual(seen["timeout"], 8 * 120 + 60)
-        self.assertEqual(O.run_timeout(1, 5.0), 900)  # never below the old floor
-
     def test_a_testnet_offer_is_a_testnet_row(self):
         rc, out, _ = self.live(doc={**LIVE_PASS, "networks": ["eip155:84532"]})
         self.assertEqual(rc, 0, out)
@@ -517,20 +563,6 @@ class Live(unittest.TestCase):
             rc, out, _ = self.live(doc=doc)
             self.assertEqual(rc, 1, out)
             self.assertEqual(snapshot(self.root), self.before)
-
-    def test_a_pinned_suite_without_url_run_waits_and_sends_nothing(self):
-        (self.suite / "tools" / "url_run.py").unlink()
-        rc, out, _ = self.live()
-        self.assertEqual(rc, 3, out)
-        self.assertIn("waits for the pin", out)
-        self.assertIsNone(self.handed())
-        self.assertEqual(snapshot(self.root), self.before)
-
-    def test_a_non_github_repo_cannot_prove_ownership_and_refuses(self):
-        cl = checklist(self.priv / "checklist.json")
-        rc, out, calls = self.live(extra=["--repo", "https://gitlab.com/o/demo"], cl=cl)
-        self.assertEqual(rc, 2, out)
-        self.assertEqual((calls.fetched, self.handed()), ([], None))
 
 
 class Package(unittest.TestCase):
