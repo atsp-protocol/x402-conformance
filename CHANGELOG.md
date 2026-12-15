@@ -49,6 +49,11 @@
   checked, by IP, with the certificate verified for the name, so a name that answers differently later is refused. At most 8 requests, 5 s apart. P1-P7, P9 and
   P10 are graded and `run.json` records mode `url`, the networks and every request. The workflow input and the
   listing rules follow in the next part.
+- `tools/auto_listing.py` grades a url-mode run (XC-212): against P1-P7, P9 and P10, plus R16a when the run's
+  consent includes `unpaid_head`; R24 is not run in that mode. A url-mode row needs the new consent `unpaid_live` in
+  the row and in the signed run, and a run that sent a POST needs `unpaid_post` in both. Url mode is the only mode
+  that accepts a mainnet network id: a container (package) run whose row or run names one is refused. The row schema
+  gains the optional consents `unpaid_live` and `unpaid_post`.
 - `tools/auto_listing.py` refuses a flag written with "=" (such as `--expect-commit=SHA`), with the usage text. It
   matches whole arguments, so that spelling was ignored without a word and the run fell back to the pinned list (XC-168).
 - The three slowest test modules run faster on the same tests (task XC-174). `tests/test_interdeps.py` reuses the real

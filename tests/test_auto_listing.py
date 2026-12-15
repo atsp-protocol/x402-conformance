@@ -213,6 +213,131 @@ class Eligibility(unittest.TestCase):
         self.assertTrue(any("no suite release is pinned" in b for b in bad), bad)
 
 
+MAINNET = "eip155:8453"   # Base mainnet
+WK_URL = "https://api.example.com/.well-known/x402"
+PAID_URL = "https://api.example.com/v1/paid"
+
+
+def url_row(**consent: bool) -> dict:
+    row = row_doc()
+    row.update({"networks": [MAINNET], "environments": ["mainnet-only"], "testnet_endpoint": None})
+    row["consent"] = {**row["consent"], "unpaid_live": True, **consent}
+    return row
+
+
+def url_run_doc(commit: str, consent: dict | None = None, post: bool = False, **over: object) -> dict:
+    """A run.json url mode writes for a server whose unpaid checks all pass (XC-212)."""
+    graded = AL.graded_url(consent or {})
+    na = AL.derived_na("server", {}, IDS)
+    results = {cid: ({"status": "not_applicable", "reason": na[cid]} if cid in na else {"status": "pass"}
+                     if cid in graded else {"status": "not_run", "reason": AL.R_SELF_HOSTED}) for cid in IDS}
+    requests = [{"at": "2026-12-15T12:00:00Z", "method": "GET", "url": WK_URL, "status": 200},
+                {"at": "2026-12-15T12:00:05Z", "method": "GET", "url": PAID_URL, "status": 402}]
+    if post:
+        requests.append({"at": "2026-12-15T12:00:10Z", "method": "POST", "url": PAID_URL, "status": 402})
+    fields: dict = {"mode": "url", "url": PAID_URL, "networks": [MAINNET], "requests": requests,
+                    "consent": {**CONSENT, "unpaid_live": True, **(consent or {})}}
+    fields.update({k: v for k, v in over.items() if k != "results"})
+    return run_doc(commit, results={**results, **over.get("results", {})}, **fields)  # type: ignore[arg-type]
+
+
+class UrlMode(unittest.TestCase):
+    """XC-212-AC05: a url-mode run is graded against GRADED_URL, needs consent.unpaid_live, and is the only mode that
+    accepts a mainnet id; container mode refuses one."""
+
+    def setUp(self) -> None:
+        self.root, self.commit = make_root()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.pin = json.load(open(os.path.join(self.root, AL.PIN)))
+
+    def why(self, run: dict, row: dict | None = None) -> list[str]:
+        return AL.eligibility(row if row is not None else url_row(), verified(self.commit, run), self.pin,
+                              self.commit, self.root)
+
+    def test_a_passing_url_run_on_mainnet_is_eligible(self) -> None:
+        self.assertEqual(self.why(url_run_doc(self.commit)), [])
+
+    def test_graded_url_is_the_unpaid_402_checks(self) -> None:
+        self.assertEqual(AL.graded_url({}), frozenset({"P1", "P2", "P3", "P4", "P5", "P6", "P7", "P9", "P10"}))
+        self.assertEqual(AL.graded_url({"unpaid_head": True}) - AL.graded_url({}), frozenset({"R16a"}))
+        self.assertNotIn("R24", AL.graded_url({"unpaid_head": True, "unpaid_post": True}))
+
+    def test_a_graded_check_left_not_run_is_missing(self) -> None:
+        run = url_run_doc(self.commit, results={"P3": {"status": "not_run", "reason": AL.R_SELF_HOSTED}})
+        self.assertTrue(any("P3" in b for b in self.why(run)), self.why(run))
+
+    def test_r16a_is_graded_when_the_head_was_consented(self) -> None:
+        run = url_run_doc(self.commit, {"unpaid_head": True},
+                          results={"R16a": {"status": "not_run", "reason": AL.R_SELF_HOSTED}})
+        self.assertTrue(any("R16a" in b for b in self.why(run, url_row(unpaid_head=True))))
+
+    def test_r24_not_run_is_accepted_in_url_mode(self) -> None:
+        run = url_run_doc(self.commit)
+        self.assertEqual(run["results"]["R24"]["status"], "not_run")
+        self.assertEqual(self.why(run), [])
+
+    def test_needs_unpaid_live_in_the_run(self) -> None:
+        run = url_run_doc(self.commit)
+        run["consent"].pop("unpaid_live")
+        self.assertTrue(any("unpaid_live" in b for b in self.why(run)), self.why(run))
+
+    def test_needs_unpaid_live_in_the_row(self) -> None:
+        row = url_row()
+        row["consent"].pop("unpaid_live")
+        self.assertTrue(any("unpaid_live" in b for b in self.why(url_run_doc(self.commit), row)))
+
+    def test_container_mode_refuses_a_mainnet_id_in_the_row(self) -> None:
+        row = row_doc()
+        row["networks"] = ["eip155:84532", MAINNET]
+        bad = AL.eligibility(row, verified(self.commit, run_doc(self.commit)), self.pin, self.commit, self.root)
+        self.assertTrue(any("mainnet" in b and MAINNET in b for b in bad), bad)
+
+    def test_container_mode_refuses_a_mainnet_id_in_the_run(self) -> None:
+        run = run_doc(self.commit, networks=[MAINNET])
+        bad = AL.eligibility(row_doc(), verified(self.commit, run), self.pin, self.commit, self.root)
+        self.assertTrue(any("mainnet" in b for b in bad), bad)
+
+    def test_container_mode_on_testnet_is_unchanged(self) -> None:
+        self.assertEqual(AL.eligibility(row_doc(), verified(self.commit, run_doc(self.commit)), self.pin,
+                                        self.commit, self.root), [])
+
+    def test_an_unknown_mode_is_refused(self) -> None:
+        self.assertTrue(any("mode" in b for b in self.why(url_run_doc(self.commit, mode="paid"))))
+
+
+class UrlModePost(unittest.TestCase):
+    """XC-212-AC11: a url-mode run whose recorded requests include a POST is refused unless the attested consent and
+    the row both include unpaid_post."""
+
+    def setUp(self) -> None:
+        self.root, self.commit = make_root()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.pin = json.load(open(os.path.join(self.root, AL.PIN)))
+
+    def why(self, run: dict, row: dict) -> list[str]:
+        return AL.eligibility(row, verified(self.commit, run), self.pin, self.commit, self.root)
+
+    def test_post_with_both_consents_is_eligible(self) -> None:
+        run = url_run_doc(self.commit, {"unpaid_post": True}, post=True)
+        self.assertEqual(self.why(run, url_row(unpaid_post=True)), [])
+
+    def test_post_without_the_attested_consent(self) -> None:
+        run = url_run_doc(self.commit, post=True)
+        self.assertTrue(any("unpaid_post" in b for b in self.why(run, url_row(unpaid_post=True))))
+
+    def test_post_without_the_row_consent(self) -> None:
+        run = url_run_doc(self.commit, {"unpaid_post": True}, post=True)
+        self.assertTrue(any("unpaid_post" in b for b in self.why(run, url_row())))
+
+    def test_no_post_needs_no_post_consent(self) -> None:
+        self.assertEqual(self.why(url_run_doc(self.commit), url_row()), [])
+
+    def test_a_post_hidden_in_lower_case_is_still_a_post(self) -> None:
+        run = url_run_doc(self.commit, post=True)
+        run["requests"][-1]["method"] = "post"
+        self.assertTrue(any("unpaid_post" in b for b in self.why(run, url_row())))
+
+
 class Merge(unittest.TestCase):
     NOW = "2026-12-12T12:00:00Z"
 

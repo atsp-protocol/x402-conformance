@@ -144,6 +144,14 @@
      "description": "Optional: the operator allows one unpaid HEAD request per tier-1 run (R16a). It is the operator's permission the queue passes as --operator-permission (the row's consent issue); without it R16a is left to the self-hosted run",
      "type": "boolean"
     },
+    "unpaid_live": {
+     "description": "Optional: 'my CI may send unpaid GET requests to my own URL' (XC-212, mode: url). Required for a url-mode row; the only kind of row that may name a mainnet network id",
+     "type": "boolean"
+    },
+    "unpaid_post": {
+     "description": "Optional: 'my CI may send one unpaid POST, with the body my /.well-known/x402 declares, to my own URL' (XC-212). Without it no POST is sent",
+     "type": "boolean"
+    },
     "maintainer_run": {
      "description": "Optional: 'Optitransfer may run the suite against the endpoint or package named here, by arrangement' (XC-166). Without it no maintainer run is made for this row",
      "type": "boolean"
