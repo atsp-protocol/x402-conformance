@@ -7,6 +7,8 @@
   harnesses; `tests/test_offline.py` shares one plain demo run between the three tests that only read it. No test or
   assertion is removed. `tools/suite_times.py` gives each test module's seconds from a GitHub job log of the
   `unittest -v` run, so the times are measured on CI.
+- vv names each criterion on stderr as it starts (`vv: start <id> at <time>`, flushed), so a vv shard that reaches its
+  job limit shows which criterion it was on (task XC-174).
 - vv runs each command and metric criterion in its own process group (task XC-174). On a timeout it kills that
   whole group and returns 124 within seconds. Before, `subprocess.run` killed only the shell and then waited on the
   output pipes, which a child the command had started (a test runner's node or python worker) kept open: the shard
