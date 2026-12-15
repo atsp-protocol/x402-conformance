@@ -621,7 +621,112 @@ graph LR
   XC_05 --> XC_M6
   classDef done fill:#e6f4ea,stroke:#2e7d32
   classDef proposed stroke-dasharray: 4 3
-  class XC_00,XC_01,XC_02,XC_03,XC_04,XC_05,XC_06,XC_07,XC_08,XC_09,XC_10,XC_11,XC_12,XC_13,XC_14,XC_15,XC_16,XC_17,XC_18,XC_19,XC_20,XC_21,XC_22,XC_23,XC_24,XC_25,XC_26,XC_27,XC_28,XC_29,XC_30,XC_31,XC_33,XC_34,XC_35,XC_36,XC_37,XC_38,XC_39,XC_40,XC_41,XC_42,XC_43,XC_44,XC_45,XC_46,XC_47,XC_48,XC_49,XC_50,XC_53,XC_55,XC_56,XC_58,XC_75,XC_82,XC_83,XC_85,XC_86,XC_87,XC_88,XC_89,XC_90,XC_93,XC_94,XC_95,XC_110,XC_123,XC_124,XC_125,XC_128,XC_129,XC_130,XC_131,XC_132,XC_134,XC_135,XC_136,XC_137,XC_139,XC_140,XC_141,XC_142,XC_143,XC_144,XC_145,XC_146,XC_147,XC_149,XC_150,XC_151,XC_155,XC_156,XC_157,XC_158,XC_159,XC_164,XC_165,XC_166,XC_167,XC_169,XC_173,XC_206,XC_M1,XC_M3,XC_M4 done
+  class XC_00 done
+  class XC_01 done
+  class XC_02 done
+  class XC_03 done
+  class XC_04 done
+  class XC_05 done
+  class XC_06 done
+  class XC_07 done
+  class XC_08 done
+  class XC_09 done
+  class XC_10 done
+  class XC_11 done
+  class XC_12 done
+  class XC_13 done
+  class XC_14 done
+  class XC_15 done
+  class XC_16 done
+  class XC_17 done
+  class XC_18 done
+  class XC_19 done
+  class XC_20 done
+  class XC_21 done
+  class XC_22 done
+  class XC_23 done
+  class XC_24 done
+  class XC_25 done
+  class XC_26 done
+  class XC_27 done
+  class XC_28 done
+  class XC_29 done
+  class XC_30 done
+  class XC_31 done
+  class XC_33 done
+  class XC_34 done
+  class XC_35 done
+  class XC_36 done
+  class XC_37 done
+  class XC_38 done
+  class XC_39 done
+  class XC_40 done
+  class XC_41 done
+  class XC_42 done
+  class XC_43 done
+  class XC_44 done
+  class XC_45 done
+  class XC_46 done
+  class XC_47 done
+  class XC_48 done
+  class XC_49 done
+  class XC_50 done
+  class XC_53 done
+  class XC_55 done
+  class XC_56 done
+  class XC_58 done
+  class XC_75 done
+  class XC_82 done
+  class XC_83 done
+  class XC_85 done
+  class XC_86 done
+  class XC_87 done
+  class XC_88 done
+  class XC_89 done
+  class XC_90 done
+  class XC_93 done
+  class XC_94 done
+  class XC_95 done
+  class XC_110 done
+  class XC_123 done
+  class XC_124 done
+  class XC_125 done
+  class XC_128 done
+  class XC_129 done
+  class XC_130 done
+  class XC_131 done
+  class XC_132 done
+  class XC_134 done
+  class XC_135 done
+  class XC_136 done
+  class XC_137 done
+  class XC_139 done
+  class XC_140 done
+  class XC_141 done
+  class XC_142 done
+  class XC_143 done
+  class XC_144 done
+  class XC_145 done
+  class XC_146 done
+  class XC_147 done
+  class XC_149 done
+  class XC_150 done
+  class XC_151 done
+  class XC_155 done
+  class XC_156 done
+  class XC_157 done
+  class XC_158 done
+  class XC_159 done
+  class XC_164 done
+  class XC_165 done
+  class XC_166 done
+  class XC_167 done
+  class XC_169 done
+  class XC_173 done
+  class XC_206 done
+  class XC_M1 done
+  class XC_M3 done
+  class XC_M4 done
   class XC_127 proposed
 ```
 
@@ -884,7 +989,7 @@ Built checks are the entries in `src/x402conf/spec.py` CATALOG (and `ts/src/cata
 | R22 | built | normative | after a successful settle the client receives the handler's own 2xx status code and headers, such as Location; a 201 stays a 201 and a 202 stays a 202, never a rewritten 200; a paid 3xx is not settled (R15) | - | XC-40 | src/x402conf/spec.py, ts/src/catalog.ts, ts/src/index.ts, ts/src/status.ts | tests/test_offline.py, ts/test/handler-status.test.ts, ts/test/signer.test.ts | README.md, docs/ARCHITECTURE.md, docs/COVERAGE.md, docs/FIXES.md, docs/RELEASES.md, docs/ROADMAP.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/USING.md, docs/VV.md, ts/README.md |
 | R23 | built | security-profile | a client that disconnects while /settle is in flight is not charged, or a resend of the same payment gets the settled result and is not charged again | - | XC-41 | src/x402conf/spec.py, src/x402conf/tiers.py, ts/example/retry-server.ts, ts/src/abort.ts, ts/src/catalog.ts | tests/test_offline.py, ts/test/abort.test.ts, ts/test/nofollow.test.ts, ts/test/post-route.test.ts, ts/test/signer.test.ts | README.md, docs/ARCHITECTURE.md, docs/COVERAGE.md, docs/FIXES.md, docs/RELEASES.md, docs/ROADMAP.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/USING.md, docs/VV.md, ts/README.md |
 | R24 | built | resilience | V2 HTTP transport, Error Handling: Invalid Payment (a malformed payment payload) is 400, Payment Required and Payment Failed are 402, and Server Error (500) is for the server's own failures | - | XC-42, XC-90, XC-110, XC-130, XC-133, XC-224 | src/x402conf/cli.py, src/x402conf/external.py, src/x402conf/harness.py, src/x402conf/spec.py, src/x402conf/tiers.py, ts/example/header-server.ts, ts/src/catalog.ts, ts/src/cli.ts, ts/src/header.ts | tests/test_attestation.py, tests/test_auto_listing.py, tests/test_external.py, tests/test_offline.py, tests/test_parity.py, ts/test/cli.test.ts, ts/test/malformed-header.test.ts, ts/test/nofollow.test.ts, ts/test/pace.test.ts, ts/test/post-route.test.ts, ts/test/signer.test.ts | README.md, docs/ARCHITECTURE.md, docs/COVERAGE.md, docs/FIXES.md, docs/MATRIX.md, docs/RELEASES.md, docs/ROADMAP.md, docs/RUN-IT-YOURSELF.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/USING.md, docs/VV.md, ts/README.md |
-| R25 | planned | - | - | - | XC-148 | - | - | docs/VV.md |
+| R25 | planned | - | - | - | XC-148 | - | - | docs/ARCHITECTURE.md, docs/VV.md |
 | B1 | built | normative | batch-settlement: the settlement result MUST include a non-empty commitment identifier on success, the charge is at most the per-request amount, and the same authorization MUST NOT execute the handler twice | - | XC-35 | src/x402conf/spec.py, ts/example/batch-server.ts, ts/src/catalog.ts, ts/src/index.ts, ts/src/schemes.ts | tests/test_attestation.py, tests/test_offline.py, ts/test/schemes.test.ts | README.md, docs/ARCHITECTURE.md, docs/COVERAGE.md, docs/FIXES.md, docs/RELEASES.md, docs/ROADMAP.md, docs/SPEC.md, docs/THREAT-MODEL.md, docs/TRACEABILITY.md, docs/USING.md, docs/VV.md, ts/README.md |
 | B2 | built | security-profile | batch-settlement redemption: the server claims each channel's latest cumulative voucher, which supersedes the older ones, and a claim cannot advance accounting twice | - | XC-35 | src/x402conf/spec.py, ts/example/batch-server.ts, ts/src/catalog.ts, ts/src/index.ts, ts/src/schemes.ts | tests/test_attestation.py, tests/test_offline.py, ts/test/schemes.test.ts | README.md, docs/ARCHITECTURE.md, docs/COVERAGE.md, docs/FIXES.md, docs/RELEASES.md, docs/ROADMAP.md, docs/SPEC.md, docs/THREAT-MODEL.md, docs/TRACEABILITY.md, docs/USING.md, docs/VV.md, ts/README.md |
 | B3 | built | resilience | batch-settlement redemption in batches: a channel is not silently dropped from a batch, and a voucher whose claim failed stays claimable, so a partly failed run is reported and retried per item | - | XC-35 | src/x402conf/spec.py, ts/example/batch-server.ts, ts/src/catalog.ts, ts/src/index.ts, ts/src/schemes.ts | tests/test_attestation.py, tests/test_offline.py, ts/test/schemes.test.ts | README.md, docs/ARCHITECTURE.md, docs/COVERAGE.md, docs/FIXES.md, docs/RELEASES.md, docs/ROADMAP.md, docs/SPEC.md, docs/THREAT-MODEL.md, docs/TRACEABILITY.md, docs/USING.md, docs/VV.md, ts/README.md |
@@ -903,9 +1008,9 @@ Built checks are the entries in `src/x402conf/spec.py` CATALOG (and `ts/src/cata
 | C3 | built | security-profile | V2 HTTP transport: PAYMENT-REQUIRED is canonical; V2 5.2.2 accepted is Required, and a V1 payload (V1 5.2.2) has none | - | XC-45, XC-87, XC-91, XC-172 | src/x402conf/spec.py, ts/example/client-version-clients.ts, ts/src/catalog.ts, ts/src/client-offers.ts, ts/src/client-run.ts, ts/src/client-version.ts, ts/src/probe.ts | tests/test_discovery_pacing.py, tests/test_maintainer_client.py, tests/test_offline.py, ts/test/client-run.test.ts, ts/test/client-version.test.ts, ts/test/nofollow.test.ts | README.md, docs/ARCHITECTURE.md, docs/BADGE.md, docs/COVERAGE.md, docs/FIXES.md, docs/MATRIX.md, docs/RELEASES.md, docs/ROADMAP.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/USING.md, docs/VV.md, ts/README.md |
 | C4 | built | security-profile | a client that resumes after a crash between settle and its own record reuses the settled result and does not sign a second payment for the same job key | - | XC-58 | src/x402conf/spec.py, ts/src/catalog.ts | ts/test/c4-resume.test.ts | README.md, docs/COVERAGE.md, docs/FIXES.md, docs/MATRIX.md, docs/RELEASES.md, docs/ROADMAP.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/VV.md |
 | C5 | built | security-profile | a 2xx whose body is an x402 payment-required object, or that carries PAYMENT-REQUIRED, is surfaced to the caller as an error, not returned as the resource; HTTP calls a 200 a success, so this is hardening against a misconfigured paywall or proxy, not a spec MUST | - | XC-131, XC-172 | src/x402conf/spec.py, ts/example/client-run-clients.ts, ts/src/catalog.ts, ts/src/client-content.ts, ts/src/client-run.ts | tests/test_maintainer_client.py, ts/test/client-content.test.ts, ts/test/client-run.test.ts, ts/test/nofollow.test.ts | README.md, docs/ARCHITECTURE.md, docs/BADGE.md, docs/COVERAGE.md, docs/FIXES.md, docs/MATRIX.md, docs/RELEASES.md, docs/ROADMAP.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/USING.md, docs/VV.md, ts/README.md |
-| C6 | planned | - | - | - | XC-138 | - | - | docs/VV.md |
-| C7 | planned | - | - | - | XC-152 | - | - | docs/VV.md |
-| C8 | planned | - | - | - | XC-153 | - | - | docs/VV.md |
+| C6 | built | security-profile | a client that reports the price of a 402 to its caller reports PAYMENT-REQUIRED's amount and network, which is canonical in the V2 HTTP transport, not a JSON body that disagrees with it; reporting a price is not a spec rule, so this is hardening | - | XC-138 | src/x402conf/spec.py, ts/src/catalog.ts, ts/src/client-price.ts, ts/src/index.ts | ts/test/client-price.test.ts, ts/test/nofollow.test.ts | docs/ARCHITECTURE.md, docs/COVERAGE.md, docs/FIXES.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/VV.md, ts/README.md |
+| C7 | planned | - | - | - | XC-152 | - | - | docs/ARCHITECTURE.md, docs/VV.md |
+| C8 | built | normative | V2 HTTP transport: PAYMENT-SIGNATURE carries base64-encoded JSON, a base64-encoded PaymentPayload object, whatever the scheme (transports-v2/http.md, the PAYMENT-SIGNATURE header and the header table) | - | XC-153 | src/x402conf/spec.py, ts/src/catalog.ts, ts/src/client-header.ts, ts/src/client-version.ts, ts/src/index.ts | ts/test/client-header.test.ts, ts/test/client-version.test.ts, ts/test/nofollow.test.ts | docs/ARCHITECTURE.md, docs/COVERAGE.md, docs/FIXES.md, docs/SPEC.md, docs/TRACEABILITY.md, docs/VV.md, ts/README.md |
 
 Upstream references are issue and PR numbers in x402-foundation/x402.
 

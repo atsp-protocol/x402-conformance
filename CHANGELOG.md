@@ -6,6 +6,16 @@
   values were not sent, and is never a pass. With no failed case among those sent it is a warning, so
   `--fail-on-error` keeps the exit code it had in 1.7.0. The run still carries its "skipped" note. In the queue's tier grading, an
   R24 cut short is not_run, with the request budget as its reason, when every case sent passed, and fail when one did not.
+- C8, a new client check (XC-153, normative): the `PAYMENT-SIGNATURE` header a client sends is base64-encoded JSON, as the
+  V2 HTTP transport defines it. `checkClientHeaderEncoding` reads the header of the client's paid request through a
+  recording proxy on loopback and fails, naming what it found, on raw JSON, a value that is not base64, or base64 that
+  is not a JSON object; a malformed header is never forwarded to `/settle`. C3 now names that cause when it cannot read
+  a payment's version, in place of "x402Version unknown". The catalogue has 86 checks.
+- C6, a new client check (XC-138, security profile): a client that reports a 402's price to its caller reports
+  `PAYMENT-REQUIRED`'s amount and network. `checkClientReportsPrice` rewrites the route's 402 on loopback so its JSON
+  body names a different amount and network, and reads what the client hands its caller: the header's price passes,
+  the body's fails, and no price at all is not applicable. `docs/ARCHITECTURE.md` also names `ts/src/client-header.ts`,
+  the C8 module that XC-153 adds. The catalogue has 86 checks.
 - A project that calls the reusable workflow at `@v1` or at a release tag can now be listed automatically (XC-210).
   The release tags are annotated, and a caller at an annotated tag is signed with the tag object's digest, not the
   commit, so the 1.7.0 check (`--signer-digest <pinned commit>`) refused every project in another repository; a call

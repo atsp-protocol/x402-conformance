@@ -64,3 +64,30 @@ for (const [name, net] of NETS) {
     assert.match((r.detail as any).error, /X-PAYMENT at x402Version 1/);
   });
 }
+
+test("C3 undecodable header: a client that sends PAYMENT-SIGNATURE as raw JSON is named by C8's cause, not as an unknown version", async () => {
+  // The stock client with its PAYMENT-SIGNATURE rewritten to the JSON it encodes (it reads the global fetch when called).
+  const stock = payingClient(BASE_SEPOLIA, "");
+  const rawJson = async (url: string): Promise<Response> => {
+    const real = globalThis.fetch;
+    globalThis.fetch = ((input: any, init?: any) => {
+      const h = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+      const v = h.get("payment-signature");
+      if (v === null) return real(input, init);
+      h.set("payment-signature", Buffer.from(v, "base64").toString("utf8"));
+      return real(input instanceof Request ? input.url : input, { ...init, headers: h });
+    }) as typeof fetch;
+    try { return await stock(url); } finally { globalThis.fetch = real; }
+  };
+  const double = await startDouble(0);
+  const s = await startRetryServer(double.url, "", BASE_SEPOLIA);
+  try {
+    const r = await checkClientKeepsV2(rawJson, s.url, double);
+    assert.equal(r.pass, false, JSON.stringify(r));
+    const d = r.detail as any;
+    assert.equal(d.header_cause, "raw JSON", JSON.stringify(d));
+    assert.match(d.error, /raw JSON/);
+    assert.match(d.error, /C8/);
+    assert.doesNotMatch(d.error, /x402Version unknown/);
+  } finally { await s.close(); await double.close(); }
+});

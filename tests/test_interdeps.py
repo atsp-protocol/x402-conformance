@@ -198,6 +198,52 @@ class Interdeps(unittest.TestCase):
         for c in S.CATALOG:
             self.assertRegex(text, rf"(?m)^\| {re.escape(c)} \| built \|")
 
+    def test_two_claims_on_separate_branches_regenerate_maps_that_merge_cleanly(self) -> None:
+        """The Mermaid class statements are one task per line, so two pull requests that each claim a different task
+        and regenerate the map merge without a conflict (each changes its own class line and its own table row)."""
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        from unittest import mock
+
+        import interdeps as I
+
+        real = I.read
+        base = json.loads(real(ROOT, "vv/claims.json"))
+        open_ids = [t["id"] for t in I.tasks(ROOT) if t["_status"] == "signed"]
+        done = set(base["done"])
+        # two open tasks with a done task between them in contract order, so their class lines are not neighbours
+        order = [t["id"] for t in I.tasks(ROOT)]
+        a = b = None
+        for x in open_ids:
+            for y in open_ids:
+                i, j = order.index(x), order.index(y)
+                if i < j and any(order[k] in done for k in range(i + 1, j)):
+                    a, b = x, y
+                    break
+            if a:
+                break
+        self.assertTrue(a and b, "need two open tasks with a done task between them")
+
+        def build_with(extra: list[str]) -> str:
+            def rd(r: str, p: str) -> str:
+                if p == "vv/claims.json":
+                    return json.dumps(dict(base, done=base["done"] + extra))
+                return real(r, p)
+            with mock.patch.object(I, "read", rd):
+                return I.build(ROOT)
+
+        d = tempfile.mkdtemp(prefix="interdeps-merge-")
+        self.addCleanup(shutil.rmtree, d, True)
+        paths = {}
+        for name, extra in (("base", []), ("a", [a]), ("b", [b]), ("both", [a, b])):
+            paths[name] = os.path.join(d, name + ".md")
+            with open(paths[name], "w", encoding="utf-8") as h:
+                h.write(build_with(extra))
+        r = subprocess.run(["git", "merge-file", "-p", paths["a"], paths["base"], paths["b"]],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, f"claiming {a} and {b} on two branches conflicts in the map")
+        with open(paths["both"], encoding="utf-8") as h:
+            self.assertEqual(r.stdout, h.read())
+
     def test_the_build_is_deterministic(self) -> None:
         run(root=self.copy)
         with open(os.path.join(self.copy, "docs", "INTERDEPENDENCY.md"), encoding="utf-8") as h:
@@ -523,6 +569,59 @@ class Interdeps(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn("names F1-F11", out)
         self.assertIn("docs/MATRIX.md has no #no-such-section", out)
+
+    # XC-224 part 1: README links to this repository's own files are absolute (they also render on PyPI and npm), and
+    # an absolute link to this repository's blob or tree is held to the same rule as a relative one: its path must
+    # exist in the tree and its anchor in the file.
+    SELF = "https://github.com/atsp-protocol/x402-conformance"
+
+    def test_an_absolute_self_link_to_a_missing_file_fails(self) -> None:
+        append(self.copy, "docs/USING.md", f"\nSee [gone]({self.SELF}/blob/main/docs/NO-SUCH-FILE.md).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("docs/NO-SUCH-FILE.md does not exist", out)
+
+    def test_an_absolute_self_link_to_a_missing_anchor_fails(self) -> None:
+        append(self.copy, "docs/USING.md", f"\nSee [the matrix]({self.SELF}/blob/main/docs/MATRIX.md#no-such-section).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("docs/MATRIX.md has no #no-such-section", out)
+
+    def test_an_absolute_self_tree_link_to_a_missing_folder_fails(self) -> None:
+        append(self.copy, "docs/USING.md", f"\nSee [gone]({self.SELF}/tree/main/no-such-folder).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("no-such-folder does not exist", out)
+
+    def test_control_absolute_self_links_that_resolve_pass(self) -> None:
+        append(self.copy, "docs/USING.md", f"\nSee [the matrix]({self.SELF}/blob/main/docs/MATRIX.md) and "
+                                           f"[the tools]({self.SELF}/tree/main/tools).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 0, out)
+
+    def test_a_self_link_with_a_query_is_still_checked(self) -> None:
+        append(self.copy, "docs/USING.md", f"\nSee [gone]({self.SELF}/blob/main/docs/NO-SUCH-FILE.md?plain=1).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("docs/NO-SUCH-FILE.md does not exist", out)
+
+    def test_a_self_link_that_climbs_out_of_the_repository_fails(self) -> None:
+        # ../.. would normalise to a path outside the tree; it is refused, never looked up on the host's disk
+        append(self.copy, "docs/USING.md", f"\nSee [out]({self.SELF}/blob/main/../../etc/hosts).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("leaves the repository", out)
+
+    def test_another_repository_link_is_not_checked(self) -> None:
+        append(self.copy, "docs/USING.md", "\nSee [x](https://github.com/coinbase/x402/blob/main/NO-SUCH.md).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertNotIn("NO-SUCH.md", out)
+
+    def test_the_readme_counts_line_links_absolutely(self) -> None:
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as h:
+            text = h.read()
+        self.assertIn(f"]({self.SELF}/blob/main/docs/COVERAGE.md)", text)
+        self.assertIn(f"]({self.SELF}/blob/main/docs/VV.md)", text)
 
     def test_the_map_lists_the_action_parameters(self) -> None:
         with open(os.path.join(ROOT, "docs", "INTERDEPENDENCY.md"), encoding="utf-8") as h:

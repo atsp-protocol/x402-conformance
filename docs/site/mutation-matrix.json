@@ -126,6 +126,48 @@
    ],
    "profile": "security-profile"
   },
+  "C6": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled \"C6 body_amount: a client that reports the body's amount fails, naming it\" exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C6 body_amount: a client that reports the body's amount fails, naming it"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled \"C6 body_network: a client that reports the body's network fails, naming it\" exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C6 body_network: a client that reports the body's network fails, naming it"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "C8": {
+   "caught": 3,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C8 raw_json: a client that sends the header as raw JSON fails, naming it, and nothing settles' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C8 raw_json: a client that sends the header as raw JSON fails, naming it, and nothing settles"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C8 not_base64: a client that sends the header as not base64 fails, naming it, and nothing settles' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C8 not_base64: a client that sends the header as not base64 fails, naming it, and nothing settles"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C8 not_object: a client that sends the header as base64 but not a JSON object fails, naming it, and nothing settles' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C8 not_object: a client that sends the header as base64 but not a JSON object fails, naming it, and nothing settles"
+    }
+   ],
+   "profile": "normative"
+  },
   "D1": {
    "caught": 2,
    "faults": [
@@ -1273,6 +1315,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "7f8028a9aeac365f6110406fe1867545e9803d75cf8b2f1a2d51cbaa107a5953",
+ "generated_from": "bcc456bac04f3ef692d2435b3bbdc0b812a269e28c645159088b00cd40ad034a",
  "schema": "x402-conformance.mutation-matrix/1"
 }
