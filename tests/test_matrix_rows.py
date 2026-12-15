@@ -159,6 +159,60 @@ class MatrixRows(unittest.TestCase):
         form = open(os.path.join(ROOT, ".github", "ISSUE_TEMPLATE", "matrix-row.yml"), encoding="utf-8").read()
         self.assertIn("also allow one unpaid HEAD request per tier-1 run", form)
 
+    def test_an_update_from_the_form_keeps_the_arranged_maintainer_run_while_consent_and_endpoint_stand(self) -> None:
+        tick = "- [X] Optitransfer may run the suite against the endpoint or package named here, by arrangement"
+        end = "https://pay.example.org/x402/testnet/audit"
+        form = {"Maintainer run": tick, "Testnet endpoint URL (if any)": end}
+        path = os.path.join(self.root, "matrix", "rows", "example-pay.json")
+        arranged = {"kind": "live", "endpoint": end, "testnet_id": "eip155:84532"}
+
+        def arrange() -> None:  # a maintainer writes what the run runs: the form has no field for it
+            row = json.load(open(path))
+            row["maintainer"] = arranged
+            with open(path, "w") as f:
+                json.dump(row, f, indent=1)
+
+        self.assertEqual(self.submit(body(**form))[0], 0)
+        self.assertNotIn("maintainer", json.load(open(path)))
+        arrange()
+        # the same form again (an edit, a relabel, a re-run of the workflow), and an edit of another field: kept
+        for over in ({}, {"Version or commit": "1.5.0"}):
+            rc, out = self.submit(body(**{**form, **over}))
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(json.load(open(path)).get("maintainer"), arranged, over)
+            self.assertNotIn("maintainer run arrangement", out)
+        # the project names another endpoint: the old arrangement must not survive, and the output says so
+        rc, out = self.submit(body(**{**form, "Testnet endpoint URL (if any)": "https://new.example.org/x402/audit"}))
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("maintainer", json.load(open(path)))
+        self.assertIn("the maintainer run arrangement was removed: the form now names another testnet endpoint", out)
+        # the consent is withdrawn: the arrangement goes with it
+        self.assertEqual(self.submit(body(**form))[0], 0)
+        arrange()
+        rc, out = self.submit(body(**{"Testnet endpoint URL (if any)": end}))
+        self.assertEqual(rc, 0, out)
+        row = json.load(open(path))
+        self.assertIs(row["consent"]["maintainer_run"], False)
+        self.assertNotIn("maintainer", row)
+        self.assertIn("the maintainer run arrangement was removed: the form no longer carries the maintainer-run consent",
+                      out)
+
+    def test_an_update_keeps_a_package_arrangement_which_names_no_endpoint(self) -> None:
+        tick = "- [X] Optitransfer may run the suite against the endpoint or package named here, by arrangement"
+        path = os.path.join(self.root, "matrix", "rows", "example-pay.json")
+        self.assertEqual(self.submit(body(**{"Maintainer run": tick}))[0], 0)
+        row = json.load(open(path))
+        row["maintainer"] = {"kind": "package", "package": {"registry": "npm", "name": "example-pay", "start": ["node", "s.js"],
+                                                            "port": 4021}}
+        with open(path, "w") as f:
+            json.dump(row, f, indent=1)
+        # the form also names a testnet endpoint: that concerns a live run only, a package arrangement stays
+        rc, out = self.submit(body(**{"Maintainer run": tick, "Version or commit": "1.5.0",
+                                      "Testnet endpoint URL (if any)": "https://pay.example.org/x402/testnet/audit"}))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual((json.load(open(path)).get("maintainer") or {}).get("kind"), "package")
+        self.assertNotIn("maintainer run arrangement", out)
+
     def test_maintainer_run_is_a_separate_optional_consent(self) -> None:
         tick = "- [X] Optitransfer may run the suite against the endpoint or package named here, by arrangement"
         rc, out = self.submit(body(**{"Maintainer run": tick}))

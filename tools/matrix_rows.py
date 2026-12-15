@@ -871,6 +871,22 @@ def main(argv: list[str]) -> int:  # noqa: C901
             for k in ("release", "evidence", "tier", "attestation", "program_start", "program_end", "program_notice"):
                 if prev.get(k) and (k not in ("program_start", "program_end", "program_notice") or row["consent"].get("hook")):  # type: ignore[union-attr]
                     row[k] = prev[k]
+            # What a maintainer run runs is agreed with the project and written by a maintainer (XC-166): the form has
+            # no field for it, so an update from the form keeps it. It goes when the form no longer carries the
+            # maintainer-run consent, and a live arrangement goes when the form names another testnet endpoint: a
+            # run must never reach an endpoint the project has replaced.
+            arranged = prev.get("maintainer")
+            if isinstance(arranged, dict):
+                gone = ""
+                if row["consent"].get("maintainer_run") is not True:  # type: ignore[union-attr]
+                    gone = "the form no longer carries the maintainer-run consent"
+                elif arranged.get("kind") == "live" and arranged.get("endpoint") != row.get("testnet_endpoint"):
+                    gone = "the form now names another testnet endpoint"
+                if gone:
+                    print(f"note: the maintainer run arrangement was removed: {gone}. A maintainer arranges it again "
+                          "with the project.")
+                else:
+                    row["maintainer"] = arranged
         os.makedirs(os.path.join(root, ROWS), exist_ok=True)
         with open(os.path.join(root, ROWS, f"{row['slug']}.json"), "w", encoding="utf-8") as f:
             json.dump(row, f, indent=1, ensure_ascii=False)

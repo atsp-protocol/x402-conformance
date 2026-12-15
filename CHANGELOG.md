@@ -1,5 +1,11 @@
 # Changelog
 ## Unreleased
+- An update of a row from its form keeps the maintainer run that was arranged for it (task XC-166). The row form has
+  no field for what a maintainer run runs, so a maintainer writes that into the row; until now any later run of the
+  form check (an edit of the issue, a relabel, a re-run of the workflow) rewrote the row without it, and the next
+  maintainer run was refused. The arrangement is now kept while the form still carries the maintainer-run consent. It
+  is removed, with a note in the check's output, when that consent is withdrawn, and a live arrangement is removed
+  when the form names another testnet endpoint, so a run never reaches an endpoint the project has replaced.
 - CI checks that every label an issue form or a workflow needs exists in the repository (task XC-96). GitHub leaves
   out a form's label that the repository does not have, without saying so, and the row workflow runs only on issues
   labelled `matrix-row`: a project filed the "Add or update my row" form and nothing happened. `tools/matrix_rows.py
