@@ -669,7 +669,18 @@ def cmd_merge(argv: list[str], root: str) -> int:
     return 0
 
 
+# Every flag the tool takes. opts() matches whole arguments, so --flag=value would be ignored without a word; main()
+# refuses that spelling for any of these before a path runs.
+FLAGS = ("--slug", "--row-file", "--doc", "--expect-commit", "--facts", "--record", "--now", "--root", "--dry-run")
+
+
 def main(argv: list[str]) -> int:
+    for a in argv:
+        if "=" in a and a.split("=", 1)[0] in FLAGS:
+            print(f"auto_listing: {a.split('=', 1)[0]} takes its value as the next argument; write it as two arguments,"
+                  f" not {a!r}")
+            print(__doc__)
+            return 2
     root = os.path.abspath(opts(argv, ("--root",)).get("--root", ROOT))
     cmd = argv[:1]
     if cmd == ["check"]:
