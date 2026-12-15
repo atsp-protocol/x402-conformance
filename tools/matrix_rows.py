@@ -298,14 +298,26 @@ def tag_of(version: object) -> str:
 CLIENT_ORDER = ("C1", "C2", "C3", "C5")  # the client run's checks, in badge order (tools/maintainer_run.py)
 
 
+# XC-217: a live row the owner added (consent.basis) ran unpaid on the project's own deployed URL; it says so. A
+# maintainer-live row from a run against the project's testnet endpoint keeps XC-166's label.
+OWNER_LIVE_LABEL = "Maintainer-verified (live unpaid)"
+
+
+def tier_label_of(row: dict[str, object], tier: object) -> str:
+    consent = row.get("consent") if isinstance(row.get("consent"), dict) else {}
+    if tier == T.TIER_MLIVE and "basis" in consent:  # type: ignore[operator]
+        return OWNER_LIVE_LABEL
+    return T.TIER_LABEL.get(str(tier), "not run yet")
+
+
 def badge_text(tier: str, suite_tag: str, passed: object, applicable: object, day: object,
-               stale: bool, rerun: bool, checks: list[str] | None = None) -> tuple[str, str]:
+               stale: bool, rerun: bool, checks: list[str] | None = None, label: str | None = None) -> tuple[str, str]:
     """The two halves of a row's badge. Left: the tier, the suite tag (the suite version the row was tested with) and
     Optitransfer. Right: checks passed out of applicable checks and the date. A listed badge is always this one: the
     stale and rerun arguments no longer change it (XC-213, never shamed); the only grey badge is 'not listed'
     (XC-165). A client run (XC-172) names the checks graded pass instead of a count, in the order C1, C2, C3, C5."""
     covers = f" \u00b7 {T.FACILITATOR_COVERS}" if tier == T.TIER_MFACILITATOR else ""  # what the kind graded (XC-171)
-    left = f"{T.TIER_LABEL[tier]}{covers} \u00b7 x402-conformance {suite_tag} \u00b7 Optitransfer"
+    left = f"{label or T.TIER_LABEL[tier]}{covers} \u00b7 x402-conformance {suite_tag} \u00b7 Optitransfer"
     graded = ", ".join(checks) if checks else f"{passed}/{applicable} checks"
     right = f"{graded} \u00b7 {day}"
     return left, right
@@ -358,9 +370,47 @@ URL_LABEL = "Live unpaid (project CI)"
 MAINNET_NOTE = "Unpaid checks (live, mainnet): paid steps not exercised"
 
 
+OWNER_EVIDENCE = "evidence/owner-add"
+
+
+def owner_results(r: dict[str, object], root: str) -> tuple[str, dict[str, object]] | None:
+    """XC-217: an owner-added row (consent.basis) takes its counts, date and suite from evidence/owner-add/<slug>/,
+    and only from evidence bound to this exact row (row_sha256 of the committed row) that records a pass. The
+    envelope over that evidence is checked in CI by tools/verify-owner-add.mjs."""
+    consent = r.get("consent") if isinstance(r.get("consent"), dict) else {}
+    tier = r.get("tier")
+    if "basis" not in consent or tier not in (T.TIER_MLIVE, T.TIER_MPACKAGE):  # type: ignore[operator]
+        return None
+    rel = f"{OWNER_EVIDENCE}/{r.get('slug')}/evidence.json"
+    try:
+        ev = json.load(open(os.path.join(root, rel), encoding="utf-8"))
+        if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from owner_add import sha256_canonical  # noqa: PLC0415
+
+        bound = isinstance(ev, dict) and ev.get("row_sha256") == sha256_canonical(r) and ev.get("slug") == r.get("slug")
+    except Exception:  # noqa: BLE001  (missing, unreadable or unhashable: no results)
+        return None
+    checks = ev.get("checks") if bound else None
+    if not bound or ev.get("passed") is not True or not isinstance(checks, list) or not checks:
+        return None
+    res = {str(c.get("id")): {"status": "pass" if c.get("pass") is True else "fail"} for c in checks
+           if isinstance(c, dict)}
+    version = (ev.get("suite") or {}).get("version") if isinstance(ev.get("suite"), dict) else None
+    st = "current" if pin(root).get("version") and norm(version) == norm(pin(root).get("version")) \
+        else "earlier"
+    return str(tier), {"counts": T.denominator(res, T.TIER2), "last_run": str(ev.get("ran_on") or "")[:10],
+                       "suite_tag": tag_of(version), "suite_status": st, "na": {},
+                       "evidence": f"{REPO}/blob/main/{rel}"}
+
+
 def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -> tuple[str | None, dict[str, object]]:
     """The row's tier and what its committed results say. Tier 2 comes only from a verified attestation in
-    matrix/attestations/, tier 1 only from the run queue's external run in evidence/impl-matrix/."""
+    matrix/attestations/, tier 1 only from the run queue's external run in evidence/impl-matrix/, and an owner-added
+    row's maintainer tier only from its own evidence (XC-217)."""
+    owner = owner_results(r, root)
+    if owner is not None:
+        return owner
     att = os.path.join(root, str(r.get("attestation") or "-"))
     if r.get("tier") == T.TIER1 and os.path.isfile(att):
         doc = json.load(open(att, encoding="utf-8"))
@@ -433,7 +483,7 @@ def view(rows: list[dict[str, object]], root: str) -> list[dict[str, object]]:
             "slug": r["slug"], "project": r["project"], "type": r["type"], "repo": r.get("repo"), "site": r.get("site"),
             "languages": r.get("languages") or [], "chains": r.get("chains") or [], "networks": r.get("networks") or [],
             "environment": environment(r, run), "tier": tier,
-            "tier_label": got.get("how") or T.TIER_LABEL.get(str(tier), "not run yet"),
+            "tier_label": got.get("how") or tier_label_of(r, tier),
             "version": r["version"], "contact": r.get("contact"),
             "suite_tag": got.get("suite_tag"), "suite_status": got.get("suite_status"),
             "checks_passed": c.get("passed"), "checks_applicable": c.get("applicable"),  # type: ignore[union-attr]
@@ -649,7 +699,8 @@ def badges(rows: list[dict[str, object]], root: str) -> dict[str, str]:
     for v in view(rows, root):
         if v["tier"]:
             left, right = badge_text(str(v["tier"]), str(v["suite_tag"]), v["checks_passed"], v["checks_applicable"],
-                                     v["last_run"], False, False, v.get("client_checks"))  # type: ignore[arg-type]
+                                     v["last_run"], False, False, v.get("client_checks"),  # type: ignore[arg-type]
+                                     label=OWNER_LIVE_LABEL if v["tier_label"] == OWNER_LIVE_LABEL else None)
             out[f"{BADGES}/{v['slug']}.svg"] = badge_svg(str(v["slug"]), left, right, False)
     return out
 
