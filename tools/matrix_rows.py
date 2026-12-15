@@ -349,6 +349,9 @@ EXAMPLE = {
 EXAMPLE_LABEL = "Example (illustrative, not a real result)"
 SUITE_RUN = "x402-conformance.suite-run/1"  # tools/attestation.py verify --suite
 SELF_HOSTED = "needs the self-hosted run"  # tools/auto_listing.py R_SELF_HOSTED
+# XC-212: a row listed from a url-mode run (the project's own CI, unpaid requests to its own URL)
+URL_LABEL = "Live unpaid (project CI)"
+MAINNET_NOTE = "Unpaid checks (live, mainnet): paid steps not exercised"
 
 
 def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -> tuple[str | None, dict[str, object]]:
@@ -365,7 +368,13 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
             if any(not isinstance(v, dict) or v.get("status") not in ("pass", "not_applicable", "not_run")
                    for v in res.values()):  # passing only (XC-165): a warning, or a check outside the catalogue
                 counts["failed"] = max(int(counts["failed"]), 1)
-            return T.TIER1, {"counts": counts, "last_run": str(doc.get("verified_at") or "")[:10],
+            url: dict[str, object] = {}
+            if a.get("mode") == "url":
+                from maintainer_run import TESTNETS  # noqa: PLC0415
+                url["how"] = URL_LABEL
+                if any(str(n) not in TESTNETS for n in a.get("networks") or []):
+                    url["note"] = MAINNET_NOTE
+            return T.TIER1, {**url, "counts": counts, "last_run": str(doc.get("verified_at") or "")[:10],
                              "suite_tag": tag_of(a["suite"].get("version")), "suite_status": doc.get("suite_status"),
                              "na": {k: v.get("reason") for k, v in res.items() if v.get("status") == "not_applicable"},
                              "evidence": f"{REPO}/blob/main/{r['attestation']}"}
@@ -420,7 +429,8 @@ def view(rows: list[dict[str, object]], root: str) -> list[dict[str, object]]:
         out.append({
             "slug": r["slug"], "project": r["project"], "type": r["type"], "repo": r.get("repo"), "site": r.get("site"),
             "languages": r.get("languages") or [], "chains": r.get("chains") or [], "networks": r.get("networks") or [],
-            "environment": environment(r, run), "tier": tier, "tier_label": T.TIER_LABEL.get(str(tier), "not run yet"),
+            "environment": environment(r, run), "tier": tier,
+            "tier_label": got.get("how") or T.TIER_LABEL.get(str(tier), "not run yet"),
             "version": r["version"], "contact": r.get("contact"),
             "suite_tag": got.get("suite_tag"), "suite_status": got.get("suite_status"),
             "checks_passed": c.get("passed"), "checks_applicable": c.get("applicable"),  # type: ignore[union-attr]
@@ -434,6 +444,7 @@ def view(rows: list[dict[str, object]], root: str) -> list[dict[str, object]]:
             "badge": f"{PAGES}/badge/{r['slug']}.svg" if tier else None,
             "source_issue": r.get("source_issue"),
             **({"client_checks": got["client_checks"]} if "client_checks" in got else {}),
+            **({"note": got["note"]} if got.get("note") else {}),
         })
     return out
 
@@ -468,7 +479,8 @@ def md_row(v: dict[str, object]) -> str:
         link = v.get("repo") or v.get("site")
         name = f"[{v['project']}]({link})" if link else str(v["project"])
         last = f"[{v['last_run']}]({v['evidence']})"
-    return (f"| <a id=\"project-{v['slug']}\"></a>{name} | {v['type']} | {v['tier_label']} | {v['environment']} | "
+    how = f"{v['tier_label']} ({v['note']})" if v.get("note") else str(v["tier_label"])
+    return (f"| <a id=\"project-{v['slug']}\"></a>{name} | {v['type']} | {how} | {v['environment']} | "
             f"{v['version']} | {v['release_alignment']} | {v['checks_passed']}/{v['checks_applicable']} | "
             f"{denom(v)} | {suite_cell(v)} | {last} | "
             f"{v['readme_badge']} | `{md}` | [add or update]({FORM}) |")
@@ -533,6 +545,7 @@ def esc(x: object) -> str:
 
 
 def html_row(v: dict[str, object]) -> str:
+    how = f"{v['tier_label']} ({v['note']})" if v.get("note") else str(v["tier_label"])
     md, h = snippets(str(v["slug"]))
     if v.get("example"):
         name = f'<strong>{EXAMPLE_LABEL}:</strong> {esc(v["project"])}'
@@ -548,7 +561,7 @@ def html_row(v: dict[str, object]) -> str:
     badge = (f'<img src="{PAGES}/badge/{esc(v["slug"])}.svg" alt="{ALT}">'
              f'<br><code>{esc(md)}</code><br><code>{esc(h)}</code>') if ran else "-"
     cls = ' class="example"' if v.get("example") else ""
-    return (f'<tr id="{esc(v["slug"])}"{cls}><td>{name}</td><td>{esc(v["type"])}</td><td>{esc(v["tier_label"])}</td>'
+    return (f'<tr id="{esc(v["slug"])}"{cls}><td>{name}</td><td>{esc(v["type"])}</td><td>{esc(how)}</td>'
             f'<td>{esc(v["environment"])}</td>'
             f'<td>{esc(", ".join(v["languages"]))}</td><td>{esc(", ".join(v["networks"]))}</td>'  # type: ignore[arg-type]
             f'<td>{esc(v["version"])}</td><td>{esc(v["release_alignment"])}</td><td>{res}</td>'

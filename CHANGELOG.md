@@ -54,6 +54,13 @@
   the row and in the signed run, and a run that sent a POST needs `unpaid_post` in both. Url mode is the only mode
   that accepts a mainnet network id: a container (package) run whose row or run names one is refused. The row schema
   gains the optional consents `unpaid_live` and `unpaid_post`.
+- The reusable workflow takes `mode: url` and `url:` (XC-212): a project that runs only in production, mainnet
+  included, checks its own deployed paid URL from its own CI, unpaid, with no container and none of its code run.
+  `tools/maintainer_run.py` hands the step to `tools/url_run.py` and writes the signed `run.json` the listing grades
+  (mode, URL, networks, every request, results); a refused URL or an ownership not proven writes nothing. Such a row
+  shows "Live unpaid (project CI)", and on a mainnet network "Unpaid checks (live, mainnet): paid steps not
+  exercised". `docs/MATRIX.md` and `docs/RUN-IT-YOURSELF.md` describe it. Container mode is unchanged and refuses a
+  `url`.
 - `tools/auto_listing.py` refuses a flag written with "=" (such as `--expect-commit=SHA`), with the usage text. It
   matches whole arguments, so that spelling was ignored without a word and the run fell back to the pinned list (XC-168).
 - The three slowest test modules run faster on the same tests (task XC-174). `tests/test_interdeps.py` reuses the real

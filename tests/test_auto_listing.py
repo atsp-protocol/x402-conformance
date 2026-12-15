@@ -4,6 +4,7 @@ signed run.json carries the row and all four consents. A labelled pull request m
 unchanged head, opened by the workflow from this repository, with no hold, and the eligibility recomputed at the head.
 No token, OIDC request token or gh output is ever printed or written."""
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -714,6 +715,91 @@ class Package(unittest.TestCase):
                           "--root", self.root], {"X402_CONSENT": "listing"}, grade=fake_grade)
         self.assertEqual(rc, 2)
         self.assertFalse(os.path.exists(os.path.join(self.root, "x")))
+
+
+def no_container(plan: dict, private: Path) -> tuple[dict, dict]:
+    raise AssertionError("url mode built or started a container")
+
+
+class UrlRun(unittest.TestCase):
+    """XC-212: the reusable workflow's step in url mode hands over to tools/url_run.py: no container, no project code;
+    run.json carries mode url, the URL, the networks, every request and the results the listing grades."""
+
+    def setUp(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the verifier runs with PYTHONPATH=src only
+        import test_url_run as U  # noqa: PLC0415
+        self.U = U
+        self.root = tempfile.mkdtemp(prefix="x402-url-")
+        self.addCleanup(shutil.rmtree, self.root, True)
+        os.makedirs(os.path.join(self.root, "project"))
+        self.n = 0
+
+    def runner(self, consent: str = ""):
+        U = self.U
+
+        def go(url: str, *, consent: set, repository: str) -> dict:
+            c = U.Clock()
+            return U.url_run.run(url, consent=consent, repository=repository, opener=self.site,
+                                 resolve=lambda h: U.PUBLIC,
+                                 pacer=U.Pacer(5, 8, log=io.StringIO(), clock=c.now, sleep=c.sleep, wall=lambda: 0.0))
+        return go
+
+    def self_run(self, consent: str, mode: str = "url", url: str | None = None, env: dict | None = None,
+                 site: object = None) -> tuple[int, str]:
+        self.site = site or self.U.paywall()
+        self.n += 1
+        out = f"x402run{self.n}"
+        e = {"RUNNER_TEMP": self.root, "X402_CONSENT": consent, "GITHUB_REPOSITORY": self.U.REPO,
+             "X402_URL": url if url is not None else self.U.URL, **(env or {})}
+        rc = MR.self_run(["package", "--row", SLUG, "--base", "project", "--path", ".", "--type", "server",
+                          "--runtime", "python", "--start", "", "--port", "4020", "--route", "/paid",
+                          "--mode", mode, "--url", url if url is not None else self.U.URL, "--out", out,
+                          "--root", self.root], e, grade=no_container, url_runner=self.runner())
+        return rc, out
+
+    def test_url_mode_writes_the_run_the_listing_grades(self) -> None:
+        rc, out = self.self_run("listing,data_license,testnet_only,badge,unpaid_live")
+        self.assertEqual(rc, 0)
+        run = json.load(open(os.path.join(self.root, out, "run.json")))
+        self.assertEqual((run["mode"], run["url"], run["networks"]), ("url", self.U.URL, ["eip155:8453"]))
+        self.assertEqual([q["method"] for q in run["requests"]], ["GET", "GET"])
+        self.assertEqual(run["consent"], {**CONSENT, "unpaid_live": True})
+        self.assertEqual(run["results"]["P1"]["status"], "pass")
+        self.assertEqual(run["results"]["R24"], {"status": "not_run", "reason": AL.R_SELF_HOSTED})
+        self.assertEqual(run["results"]["R16a"], {"status": "not_run", "reason": AL.R_SELF_HOSTED})
+        root, commit = make_root()
+        self.addCleanup(shutil.rmtree, root, True)
+        pin = json.load(open(os.path.join(root, AL.PIN)))
+        run["suite"]["commit"] = commit
+        self.assertEqual(AL.eligibility(url_row(), verified(commit, run), pin, commit, root), [])
+
+    def test_url_mode_with_head_consent_grades_r16a(self) -> None:
+        rc, out = self.self_run("listing,data_license,testnet_only,badge,unpaid_live,unpaid_head")
+        self.assertEqual(rc, 0)
+        run = json.load(open(os.path.join(self.root, out, "run.json")))
+        self.assertEqual(run["results"]["R16a"]["status"], "pass")
+        self.assertEqual(run["consent"]["unpaid_head"], True)
+
+    def test_ownership_not_proven_writes_nothing(self) -> None:
+        rc, out = self.self_run("listing,data_license,testnet_only,badge,unpaid_live",
+                                site=self.U.paywall(wk=self.U.manifest("github.com/acme/other")))
+        self.assertEqual(rc, 1)
+        self.assertFalse(os.path.exists(os.path.join(self.root, out)))
+
+    def test_container_mode_refuses_a_url(self) -> None:
+        rc, out = self.self_run("listing", mode="container")
+        self.assertEqual(rc, 2)
+
+    def test_an_unknown_mode_is_refused(self) -> None:
+        self.assertEqual(self.self_run("listing", mode="paid")[0], 2)
+
+    def test_url_mode_needs_a_url(self) -> None:
+        self.assertEqual(self.self_run("listing", url="")[0], 2)
+
+    def test_unpaid_words_are_dropped_in_container_mode(self) -> None:
+        self.assertEqual(MR.consent_from("listing,unpaid_live,unpaid_post"), {"listing": True})
+        self.assertEqual(MR.consent_from("listing,unpaid_live,unpaid_post", url_mode=True),
+                         {"listing": True, "unpaid_live": True, "unpaid_post": True})
 
 
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")

@@ -293,6 +293,40 @@ class OwnerAddRows(unittest.TestCase):
                           self.problems(r), k)
 
 
+class UrlModeRows(unittest.TestCase):
+    """XC-212: a row listed from a url-mode run shows how it was verified, 'Live unpaid (project CI)', and on a mainnet
+    network the note that paid steps were not exercised."""
+
+    def setUp(self) -> None:
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        os.makedirs(os.path.join(self.root, "matrix", "attestations"))
+
+    def row(self, networks: list[str]) -> dict:
+        import matrix_rows as M
+        res = {"P1": {"status": "pass"}, "R24": {"status": "not_run", "reason": M.SELF_HOSTED}}
+        run = {"mode": "url", "networks": networks, "results": res, "suite": {"version": "1.7.1"}}
+        att = {"schema": M.SUITE_RUN, "run_json": json.dumps(run), "verified_at": "2026-12-15T12:00:00Z",
+               "suite_status": "current"}
+        json.dump(att, open(os.path.join(self.root, "matrix", "attestations", "example-pay.json"), "w"))
+        return {**owner_row(), "tier": "external-verified", "attestation": "matrix/attestations/example-pay.json",
+                "networks": networks}
+
+    def test_mainnet_url_row_label_and_note(self) -> None:
+        import matrix_rows as M
+        v = M.view([self.row(["eip155:8453"])], self.root)[0]
+        self.assertEqual(v["tier_label"], "Live unpaid (project CI)")
+        self.assertEqual(v["note"], "Unpaid checks (live, mainnet): paid steps not exercised")
+        self.assertIn("Unpaid checks (live, mainnet): paid steps not exercised", M.md_row(v))
+        self.assertIn("Unpaid checks (live, mainnet): paid steps not exercised", M.html_row(v))
+
+    def test_testnet_url_row_has_no_mainnet_note(self) -> None:
+        import matrix_rows as M
+        v = M.view([self.row(["eip155:84532"])], self.root)[0]
+        self.assertEqual(v["tier_label"], "Live unpaid (project CI)")
+        self.assertNotIn("note", v)
+
+
 class Freshness(unittest.TestCase):
     def test_alignment(self) -> None:
         rel = {"checked_at": "2026-10-25", "latest": "v1.5.0", "default_branch_commit": None, "behind_since": None}

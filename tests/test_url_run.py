@@ -346,6 +346,16 @@ class Cap(unittest.TestCase):
         self.assertEqual(r["results"]["R24"]["status"], "not_run")
         self.assertTrue(r["results"]["R24"]["reason"])
 
+    def test_run_keeps_the_raw_checks_and_the_offer_for_the_listing(self) -> None:
+        r = run(paywall(), {"unpaid_head"})
+        ids = [c["check"].split()[0] for c in r["checks"]]
+        self.assertTrue({"P1", "P2", "P3", "P4", "P5", "P7", "P10", "R16a"} <= set(ids), ids)
+        self.assertTrue(all({"check", "pass", "severity"} <= set(c) for c in r["checks"]))
+        self.assertEqual(r["offer"], {"extensions": [], "schemes": ["exact"], "permit2": False, "well_known": True,
+                                      "transport": "http"})
+        stopped = run(paywall(get_status=200))
+        self.assertEqual([(c["check"].split()[0], c["pass"]) for c in stopped["checks"]], [("P1", False)])
+
     def test_run_records_mode_url_networks_and_every_request(self) -> None:
         r = run(paywall(), {"unpaid_head"})
         self.assertEqual(r["mode"], "url")
