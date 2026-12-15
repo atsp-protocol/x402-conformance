@@ -524,6 +524,59 @@ class Interdeps(unittest.TestCase):
         self.assertIn("names F1-F11", out)
         self.assertIn("docs/MATRIX.md has no #no-such-section", out)
 
+    # XC-224 part 1: README links to this repository's own files are absolute (they also render on PyPI and npm), and
+    # an absolute link to this repository's blob or tree is held to the same rule as a relative one: its path must
+    # exist in the tree and its anchor in the file.
+    SELF = "https://github.com/atsp-protocol/x402-conformance"
+
+    def test_an_absolute_self_link_to_a_missing_file_fails(self) -> None:
+        append(self.copy, "docs/USING.md", f"\nSee [gone]({self.SELF}/blob/main/docs/NO-SUCH-FILE.md).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("docs/NO-SUCH-FILE.md does not exist", out)
+
+    def test_an_absolute_self_link_to_a_missing_anchor_fails(self) -> None:
+        append(self.copy, "docs/USING.md", f"\nSee [the matrix]({self.SELF}/blob/main/docs/MATRIX.md#no-such-section).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("docs/MATRIX.md has no #no-such-section", out)
+
+    def test_an_absolute_self_tree_link_to_a_missing_folder_fails(self) -> None:
+        append(self.copy, "docs/USING.md", f"\nSee [gone]({self.SELF}/tree/main/no-such-folder).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("no-such-folder does not exist", out)
+
+    def test_control_absolute_self_links_that_resolve_pass(self) -> None:
+        append(self.copy, "docs/USING.md", f"\nSee [the matrix]({self.SELF}/blob/main/docs/MATRIX.md) and "
+                                           f"[the tools]({self.SELF}/tree/main/tools).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 0, out)
+
+    def test_a_self_link_with_a_query_is_still_checked(self) -> None:
+        append(self.copy, "docs/USING.md", f"\nSee [gone]({self.SELF}/blob/main/docs/NO-SUCH-FILE.md?plain=1).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("docs/NO-SUCH-FILE.md does not exist", out)
+
+    def test_a_self_link_that_climbs_out_of_the_repository_fails(self) -> None:
+        # ../.. would normalise to a path outside the tree; it is refused, never looked up on the host's disk
+        append(self.copy, "docs/USING.md", f"\nSee [out]({self.SELF}/blob/main/../../etc/hosts).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("leaves the repository", out)
+
+    def test_another_repository_link_is_not_checked(self) -> None:
+        append(self.copy, "docs/USING.md", "\nSee [x](https://github.com/coinbase/x402/blob/main/NO-SUCH.md).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertNotIn("NO-SUCH.md", out)
+
+    def test_the_readme_counts_line_links_absolutely(self) -> None:
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as h:
+            text = h.read()
+        self.assertIn(f"]({self.SELF}/blob/main/docs/COVERAGE.md)", text)
+        self.assertIn(f"]({self.SELF}/blob/main/docs/VV.md)", text)
+
     def test_the_map_lists_the_action_parameters(self) -> None:
         with open(os.path.join(ROOT, "docs", "INTERDEPENDENCY.md"), encoding="utf-8") as h:
             text = h.read()
