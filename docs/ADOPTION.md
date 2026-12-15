@@ -34,3 +34,8 @@ to the project.
 | spec72 | spec72.dev, production (no release named) | 13 and 15 Dec 2026 |
 | Sui Facilitator (UIG Studios) | sui-facilitator.onrender.com (/supported, /verify, /settle) and github.com/DrVelvetFog/sui-x402-facilitator | 10 December 2026 |
 | x402-bch-axios | x402-bch-axios | 10 December 2026 |
+| inovtrust.com | 2 routes on inovtrust.com | 15 December 2026 |
+| AlgoVoi Agent Trust Bench | agent-trust-bench.algovoi.co.uk (/.well-known/x402.json, /discovery/resources, /cheap, /honest) | 10 December 2026 |
+| nanoempire-sdk | nanoempire-sdk 1.1.4 | 12 December 2026 |
+| sitesy.ca | api.sitesy.ca, 12 routes | 15 December 2026 |
+| inamprotocol | api.inamprotocol.org (/v1/x402/check, /.well-known/x402, /openapi.json) and npm inamprotocol 0.25.0 | 10 December 2026 |
