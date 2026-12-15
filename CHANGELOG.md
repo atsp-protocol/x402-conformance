@@ -1,5 +1,20 @@
 # Changelog
 ## Unreleased
+- A project that calls the reusable workflow at `@v1` or at a release tag can now be listed automatically (XC-210).
+  The release tags are annotated, and a caller at an annotated tag is signed with the tag object's digest, not the
+  commit, so the 1.7.0 check (`--signer-digest <pinned commit>`) refused every project in another repository; a call
+  from this repository hid it, because `gh` resolves the tag there. `matrix/queue/suite.json` now lists the accepted
+  releases, each with its commit, its tag object and `v1`'s tag object, read from git by `tools/pin_suite.py`. A run
+  is accepted when it is signed by the suite's workflow at the commit or a recorded tag object of one accepted release,
+  with the matching ref, and its own suite commit is that release's commit. A branch ref, a lightweight tag on another
+  commit, a fork's workflow and an unlisted tag object are refused. After a new pin the previous release stays
+  accepted for 30 days, and a row tested on it shows that release's tag.
+- `docs/spike/v1-discovery.json` (XC-209) records what a call of the reusable workflow at `@v1` from another repository
+  signs. The certificate's signer digest is `v1`'s annotated tag object, not the release commit, and
+  `gh attestation verify --signer-digest <commit>` passes only when `--repo` is this repository, so a commit-pinned check
+  refuses every outside caller; XC-210 accepts the recorded tag object instead. It also records that a workflow's own
+  token can list and download another public repository's run artifacts, and that the topic search found the demo
+  repository within about ten seconds.
 - `tools/auto_listing.py` refuses a flag written with "=" (such as `--expect-commit=SHA`), with the usage text. It
   matches whole arguments, so that spelling was ignored without a word and the run fell back to the pinned list (XC-168).
 - The three slowest test modules run faster on the same tests (task XC-174). `tests/test_interdeps.py` reuses the real
