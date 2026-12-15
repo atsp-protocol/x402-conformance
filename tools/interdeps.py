@@ -950,11 +950,14 @@ def broken_links(root: str, files: list[str]) -> list[str]:
         text = re.sub(r"```.*?```", "", read(root, f), flags=re.S)
         for m in re.finditer(r"\]\(([^)\s]+)\)", text):
             u = m.group(1)
-            own = re.match(rf"^{re.escape(SELF)}/(?:blob|tree)/[^/]+/([^?#]*)(#.*)?$", u)
+            own = re.match(rf"^{re.escape(SELF)}/(?:blob|tree)/[^/?#]+/([^?#]*)(?:\?[^#]*)?(#.*)?$", u)
             if own:
                 # an absolute link to this repository's own file or folder: checked like a relative one, from the root
                 path, anc = own.group(1).rstrip("/"), (own.group(2) or "#")[1:]
                 tgt = os.path.normpath(path) if path else "."
+                if tgt == ".." or tgt.startswith("../") or os.path.isabs(tgt):
+                    out.append(f"{f}: link to {u}: the path leaves the repository")
+                    continue
             elif re.match(r"^[a-z]+:", u):
                 continue
             else:
