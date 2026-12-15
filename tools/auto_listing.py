@@ -4,8 +4,9 @@
     python3 tools/auto_listing.py check (--slug SLUG | --row-file ROW.json --doc VERIFIED.json)
                                         [--expect-commit SHA] [--dry-run] [--root DIR]
         print whether the row is eligible for the automatic path and every reason it is not. It opens, labels and
-        merges nothing. --expect-commit stands in for the pinned commit until a release is pinned (the end-to-end
-        workflow only); the label and merge paths refuse it.
+        merges nothing. --expect-commit stands in for the pinned commit (the end-to-end workflow only): a run that
+        names a commit other than the pinned one is held to the check catalogue at that commit; the label and merge
+        paths refuse it.
     python3 tools/auto_listing.py label --slug SLUG [--root DIR]
         run by .github/workflows/matrix-row.yml after it opens the row's pull request: fetch the project's signed run
         (the run linked in the issue), verify it (tools/attestation.py), commit the verified attestation to the row's
@@ -297,9 +298,11 @@ def opts(argv: list[str], keys: tuple[str, ...]) -> dict[str, str]:
 
 
 def check_ids(pin: dict[str, object], expect: str | None, root: str) -> list[str] | None:
-    """The check ids a run is held to. A pinned release brings its own list. Until one is pinned (the pin's tag is
-    unset) a run checked against --expect-commit is held to the catalogue at that commit; None if it can't be read."""
-    if pin.get("tag") or expect is None:
+    """The check ids a run is held to. A run at the pinned commit, and every run that names no commit, is held to the
+    pinned release's own list. A run checked against --expect-commit at any other commit is held to the catalogue at
+    that commit: before a release is pinned, and on a pull request that adds a check after one is, where the pinned
+    list would count the new check's result as one the suite does not have. None if that catalogue can't be read."""
+    if expect is None or expect == str(pin.get("commit") or ""):
         return [str(c) for c in (pin.get("checks") or [])]
     import pin_suite  # noqa: PLC0415 - tools/ is on the path wherever auto_listing runs
     return pin_suite.checks_at(root, expect)

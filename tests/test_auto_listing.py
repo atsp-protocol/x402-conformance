@@ -760,9 +760,11 @@ class SelfRunHelpers(unittest.TestCase):
 
 
 class CheckIds(unittest.TestCase):
-    """Until a release is pinned, a run checked against --expect-commit is held to that commit's catalogue."""
+    """A run checked against --expect-commit at a commit other than the pinned one is held to that commit's catalogue:
+    before a release is pinned, and on a pull request that adds a check after one is. A run at the pinned commit, and
+    every run without --expect-commit, is held to the pinned release's own list."""
 
-    def test_unpinned_takes_the_catalogue_at_the_commit(self) -> None:
+    def test_a_run_is_held_to_the_catalogue_of_the_commit_it_names(self) -> None:
         root = tempfile.mkdtemp(prefix="x402-ids-")
         self.addCleanup(shutil.rmtree, root, True)
         shutil.copytree(os.path.join(ROOT, "src", "x402conf"), os.path.join(root, "src", "x402conf"))
@@ -774,9 +776,16 @@ class CheckIds(unittest.TestCase):
                                 check=True).stdout.strip()
         stale = {"tag": None, "checks": IDS[:-6]}
         self.assertEqual(AL.check_ids(stale, commit, root), IDS)
-        self.assertEqual(AL.check_ids({**stale, "tag": "v1.7.0"}, commit, root), IDS[:-6])
         self.assertEqual(AL.check_ids(stale, None, root), IDS[:-6])
         self.assertIsNone(AL.check_ids(stale, "b" * 40, root))
+        # A release is pinned at another commit (the pull request case): the run names its own commit, so it is held
+        # to its own catalogue, which has the checks the pinned release lacks.
+        pinned = {"tag": "v1.7.0", "commit": "a" * 40, "checks": IDS[:-6]}
+        self.assertEqual(AL.check_ids(pinned, commit, root), IDS)
+        self.assertIsNone(AL.check_ids(pinned, "b" * 40, root))
+        # A run at the pinned commit, or one that names no commit, is held to the pinned release's list.
+        self.assertEqual(AL.check_ids({**pinned, "commit": commit}, commit, root), IDS[:-6])
+        self.assertEqual(AL.check_ids(pinned, None, root), IDS[:-6])
 
 
 if __name__ == "__main__":
