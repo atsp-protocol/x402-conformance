@@ -29,7 +29,7 @@
   "checks_applicable": 9,
   "exercised": 9,
   "not_applicable": 2,
-  "needs_self_hosted": 74,
+  "needs_self_hosted": 78,
   "na_reasons": {
    "P9": "the 402 carries no bazaar extension",
    "P10": "the origin serves no /.well-known/x402"

@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   demo-project:
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1.7.0
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1.7.1
     permissions:
       contents: read
       id-token: write
@@ -24,7 +24,7 @@ jobs:
       start: python3 server.py
       port: "4020"
   demo-facilitator:
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1.7.0
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1.7.1
     permissions:
       contents: read
       id-token: write
