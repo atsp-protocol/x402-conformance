@@ -375,10 +375,12 @@ def write_bundle(out: Path, doc: dict[str, Any], row: dict[str, Any], tier: str,
                                     encoding="utf-8")
 
 
-def run_suite(cmd: list[str], private: Path) -> dict[str, Any] | None:
+def run_suite(cmd: list[str], private: Path, suite_root: Path = ROOT) -> dict[str, Any] | None:
+    """Run the suite command with suite_root's src on PYTHONPATH: this repository by default, or a pinned checkout of
+    it that the caller names. Never the row's own code."""
     res = private / "suite.json"
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "ACTIONS_", "X402_"))}
-    env["PYTHONPATH"] = str(ROOT / "src")  # the suite is this repository's, never the row's
+    env["PYTHONPATH"] = str(suite_root / "src")
     with open(res, "wb") as f, open(private / "suite.err", "wb") as e:
         subprocess.run(cmd, stdout=f, stderr=e, cwd=str(private), env=env, timeout=900, check=False)
     try:
@@ -388,7 +390,8 @@ def run_suite(cmd: list[str], private: Path) -> dict[str, Any] | None:
     return doc if isinstance(doc, dict) else None
 
 
-def run_package(plan: dict[str, Any], version: str, root: Path, private: Path) -> dict[str, Any] | None:
+def run_package(plan: dict[str, Any], version: str, root: Path, private: Path,
+                suite_root: Path = ROOT) -> dict[str, Any] | None:
     tag = f"x402-mrun-{secrets.token_hex(6)}"
     log = open(private / "docker.log", "wb")
     ctx = root / plan["dir"] if plan["dir"] is not None else private / "ctx"
@@ -406,7 +409,7 @@ def run_package(plan: dict[str, Any], version: str, root: Path, private: Path) -
         if not wait_port(port, 60):
             return None
         time.sleep(0.5)
-        doc = run_suite(suite_cmd(f"http://127.0.0.1:{port}{plan['path']}", live=False), private)
+        doc = run_suite(suite_cmd(f"http://127.0.0.1:{port}{plan['path']}", live=False), private, suite_root)
         if doc is not None:
             doc.update({"tier": TIER_PACKAGE, "package": {"registry": plan["registry"], "name": plan["name"],
                                                           "version": version}})
@@ -624,10 +627,15 @@ KINDS = ("server", "facilitator")
 RUN_SCHEMA = "x402-conformance.suite-run.run/1"
 
 
-def consent_from(value: str | None) -> dict[str, bool]:
-    """Exactly the consents the caller named in X402_CONSENT; unknown words add nothing, nothing is defaulted."""
+URL_CONSENT_KEYS = ("unpaid_live", "unpaid_head", "unpaid_post")  # XC-212: url mode only
+
+
+def consent_from(value: str | None, url_mode: bool = False) -> dict[str, bool]:
+    """Exactly the consents the caller named in X402_CONSENT; unknown words add nothing, nothing is defaulted. The
+    unpaid_* consents of url mode count only in url mode."""
     words = {w.strip() for w in (value or "").split(",")}
-    return {k: True for k in CONSENT_KEYS if k in words}
+    keys = CONSENT_KEYS + (URL_CONSENT_KEYS if url_mode else ())
+    return {k: True for k in keys if k in words}
 
 
 def self_dockerfile(runtime: str, d: Path) -> str:
@@ -716,7 +724,8 @@ def offer_from(kind: str, port: int, route: str,
             "well_known": wk == 200, "transport": "http"}
 
 
-def results_map(kind: str, files: dict[str, Any], offer: dict[str, Any]) -> dict[str, dict[str, Any]]:
+def results_map(kind: str, files: dict[str, Any], offer: dict[str, Any],
+                graded: frozenset[str] | None = None) -> dict[str, dict[str, Any]]:
     """One result per catalogue check: what the suite graded, the derived not-applicable reasons for what it did not,
     and not_run for everything else (an applicable check that is missing)."""
     sys.path.insert(0, str(ROOT / "src"))
@@ -739,7 +748,7 @@ def results_map(kind: str, files: dict[str, Any], offer: dict[str, Any]) -> dict
         st = e.get("status")
         if st == "not_run" and cid in na:
             out[cid] = {"status": "not_applicable", "reason": na[cid]}
-        elif st == "not_run" and cid not in AL.GRADED[kind]:
+        elif st == "not_run" and cid not in (AL.GRADED[kind] if graded is None else graded):
             out[cid] = {"status": "not_run", "reason": AL.R_SELF_HOSTED}
         elif st == "not_run":
             out[cid] = {"status": "not_run", "reason": "the package run did not reach this check"}
@@ -802,22 +811,47 @@ def container_grade(plan: dict[str, Any], private: Path) -> tuple[dict[str, Any]
         log.close()
 
 
+def url_mode_run(url: str, *, consent: set[str], repository: str) -> dict[str, Any]:
+    """XC-212: hand over to tools/url_run.py; no container is built and no project code runs."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import url_run  # noqa: PLC0415
+    return url_run.run(url, consent=consent, repository=repository)
+
+
 def self_run(argv: list[str], env: dict[str, str],
-             grade: Callable[[dict[str, Any], Path], tuple[dict[str, Any], dict[str, Any]] | None] | None = None) -> int:
+             grade: Callable[[dict[str, Any], Path], tuple[dict[str, Any], dict[str, Any]] | None] | None = None,
+             url_runner: Callable[..., dict[str, Any]] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="maintainer_run.py package --row", allow_abbrev=False)
     ap.add_argument("kind", choices=("package",))
     for a in ("--row", "--base", "--path", "--type", "--runtime", "--start", "--port", "--out"):
         ap.add_argument(a, required=True)
     ap.add_argument("--route", default="/paid")
     ap.add_argument("--root", default=".")
+    ap.add_argument("--mode", default="container")
+    ap.add_argument("--url", default="")
     args, extra = ap.parse_known_args(argv)
     try:
         if extra:
             raise Refused("unknown arguments")
-        check_dispatch(env)
+        if args.mode not in ("container", "url"):
+            raise Refused("--mode is container or url")
+        url_mode = args.mode == "url"
+        # in url mode the project names its own URL (X402_URL) and url_run proves it owns it
+        check_dispatch({k: v for k, v in env.items() if not (url_mode and k == "X402_URL")})
+        if url_mode and not args.url:
+            raise Refused("--mode url needs --url")
+        if not url_mode and args.url:
+            raise Refused("--url is for --mode url only")
         root = Path(args.root).resolve()
         if not SLUG.fullmatch(args.row):
             raise Refused("--row must be a row slug")
+        if url_mode:
+            out = root / check_out(args.out, root)
+            if out.exists():
+                raise Refused(f"--out {args.out} exists")
+            return url_self_run(args.row, args.url, out, env, url_runner or url_mode_run)
         if not SEGMENT.fullmatch(args.base) or args.base in ("suite", "tools") or not (root / args.base).is_dir():
             raise Refused("--base must be the project checkout, one plain path segment")
         base = (root / args.base).resolve()
@@ -856,6 +890,29 @@ def self_run(argv: list[str], env: dict[str, str],
     files, offer = got
     doc = {"schema": RUN_SCHEMA, "row": args.row, "consent": consent, "type": args.type, "offer": offer,
            "results": results_map(args.type, files, offer), "suite": suite_ident()}
+    out.mkdir(parents=True)
+    (out / "run.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(FINISHED)
+    return 0
+
+
+def url_self_run(row: str, url: str, out: Path, env: dict[str, str], runner: Callable[..., dict[str, Any]]) -> int:
+    """XC-212: the url-mode run.json, in the shape the listing grades. A refused URL or an ownership not proven
+    writes nothing."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import auto_listing as AL  # noqa: PLC0415
+    consent = consent_from(env.get("X402_CONSENT"), url_mode=True)
+    got = runner(url, consent=set(consent), repository=env.get("GITHUB_REPOSITORY", ""))
+    if got.get("refused") or not (got.get("ownership") or {}).get("proven"):
+        print(f"maintainer_run: url mode: {got.get('refused') or 'ownership not proven'}; nothing written",
+              file=sys.stderr)
+        return 1
+    files = {"resource-402.json": {"results": [{"target": url, "checks": got.get("checks") or []}]}}
+    doc = {"schema": RUN_SCHEMA, "row": row, "consent": consent, "type": "server", "mode": "url", "url": url,
+           "networks": got.get("networks") or [], "requests": got.get("requests") or [],
+           "offer": got.get("offer") or {},
+           "results": results_map("server", files, got.get("offer") or {}, AL.graded_url(consent)),
+           "suite": suite_ident()}
     out.mkdir(parents=True)
     (out / "run.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(FINISHED)

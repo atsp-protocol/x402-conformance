@@ -270,6 +270,32 @@ and runs the suite from outside it: a server gets the tier-1 external checks (P1
 facilitator S0 to S4 (`GET /supported`). Every other applicable check is shown as "needs the self-hosted run", and
 the row is listed at tier 1, never tier 2.
 
+#### Url mode: your own deployed URL, unpaid
+
+A service that runs only in production, mainnet included, can be listed from its own CI without a container and
+without a payment. Call the same workflow with `mode: url`:
+
+```yaml
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1   # or @<release tag>
+    with:
+      row: <your row slug>
+      mode: url
+      url: https://<your host>/<your paid route>
+      consent: listing,data_license,testnet_only,badge,unpaid_live
+```
+
+Your origin's `/.well-known/x402` must carry `"repository": "github.com/<owner>/<repo>"`, the repository whose CI
+calls the workflow; the run's first request reads it, and without that match nothing more is sent and nothing is
+listed. Then `tools/url_run.py` sends one unpaid GET of the URL, a HEAD only with `unpaid_head` in `consent`, and one
+POST only with `unpaid_post`, carrying the JSON object your manifest gives as that URL's `post_body` (at most 4096
+bytes). No request carries a payment, a signature or a credential, none goes to another host (a facilitator named in
+your offer is never contacted), no redirect is followed, and there are at most 8 requests, 5 seconds apart. The URL
+must be https on a public name; an IP literal, a local name or a name resolving to a private address is refused, and
+each connection goes to the address that was checked. A 2xx to an unpaid request stops the run. It grades P1 to P7,
+P9 and P10, and R16a when you consented to the HEAD; R24 and every other check are "needs the self-hosted run". A row
+from url mode shows "Live unpaid (project CI)", and on a mainnet network the note "Unpaid checks (live, mainnet):
+paid steps not exercised". Url mode is the only way a row can name a mainnet network.
+
 Then link that run on the row form. The `matrix-row` workflow opens the row's pull request as before;
 `tools/auto_listing.py label` verifies the signed run (signer `suite-workflow` at an accepted release, a GitHub-hosted
 runner, your repository, the row and all four consents in the signed `run.json`) and labels the pull request
