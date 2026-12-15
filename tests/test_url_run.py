@@ -328,10 +328,33 @@ class Cap(unittest.TestCase):
             url_run.run(URL, consent=set(), repository=REPO, opener=paywall(), resolve=lambda h: PUBLIC,
                         pacer=Pacer(1, 8, log=io.StringIO()))
 
+    def test_a_caller_may_only_lower_the_cap_and_raise_the_interval(self) -> None:
+        # a sender's own limits can only tighten the run (XC-217-AC07 builds on this)
+        for cap, gap in ((9, 5), (8, 4.9), (None, 5)):
+            with self.assertRaises(ValueError, msg=(cap, gap)):
+                url_run.run(URL, consent=set(), repository=REPO, opener=paywall(), resolve=lambda h: PUBLIC,
+                            pacer=Pacer(gap, cap, log=io.StringIO()))
+        for cap, gap in ((3, 5), (8, 10), (1, 60)):
+            c = Clock()
+            r = url_run.run(URL, consent=set(), repository=REPO, opener=paywall(), resolve=lambda h: PUBLIC,
+                            pacer=Pacer(gap, cap, log=io.StringIO(), clock=c.now, sleep=c.sleep, wall=lambda: 0.0))
+            self.assertLessEqual(len(r["requests"]), cap)
+            self.assertEqual((r["pacing"]["max_requests"], r["pacing"]["min_interval_s"]), (cap, float(gap)))
+
     def test_r24_recorded_not_run(self) -> None:
         r = run(paywall(), {"unpaid_head", "unpaid_post"})
         self.assertEqual(r["results"]["R24"]["status"], "not_run")
         self.assertTrue(r["results"]["R24"]["reason"])
+
+    def test_run_keeps_the_raw_checks_and_the_offer_for_the_listing(self) -> None:
+        r = run(paywall(), {"unpaid_head"})
+        ids = [c["check"].split()[0] for c in r["checks"]]
+        self.assertTrue({"P1", "P2", "P3", "P4", "P5", "P7", "P10", "R16a"} <= set(ids), ids)
+        self.assertTrue(all({"check", "pass", "severity"} <= set(c) for c in r["checks"]))
+        self.assertEqual(r["offer"], {"extensions": [], "schemes": ["exact"], "permit2": False, "well_known": True,
+                                      "transport": "http"})
+        stopped = run(paywall(get_status=200))
+        self.assertEqual([(c["check"].split()[0], c["pass"]) for c in stopped["checks"]], [("P1", False)])
 
     def test_run_records_mode_url_networks_and_every_request(self) -> None:
         r = run(paywall(), {"unpaid_head"})

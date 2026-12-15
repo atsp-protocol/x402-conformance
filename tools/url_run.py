@@ -186,6 +186,26 @@ def _networks(resp: dict[str, Any]) -> list[str]:
     return sorted({str(a["network"]) for a in acc or [] if isinstance(a, dict) and a.get("network")})
 
 
+def _offer(resp: dict[str, Any]) -> dict[str, Any]:
+    """What the route offers, in the shape maintainer_run.offer_from gives the listing (extensions, schemes, Permit2);
+    url mode reaches the route only after its manifest proved ownership, so well_known is true."""
+    pr = external._decoded(resp["headers"].get("payment-required"))
+    if pr is None:
+        try:
+            pr = json.loads(resp["body"] or b"null")
+        except ValueError:
+            pr = None
+    pr = pr if isinstance(pr, dict) else {}
+    ext = pr.get("extensions")
+    names = sorted(ext) if isinstance(ext, dict) else sorted(str(e) for e in ext if isinstance(e, str)) \
+        if isinstance(ext, list) else []
+    acc = [a for a in pr.get("accepts") or [] if isinstance(a, dict)]
+    return {"extensions": names, "schemes": sorted({str(a.get("scheme")) for a in acc if a.get("scheme")}),
+            "permit2": any(str((a.get("extra") or {}).get("assetTransferMethod")) == "permit2"
+                           for a in acc if isinstance(a.get("extra"), dict)),
+            "well_known": True, "transport": "http"}
+
+
 def _offers(resp: dict[str, Any]) -> list[Any]:
     pr = external._decoded(resp["headers"].get("payment-required"))
     acc = pr.get("accepts") if isinstance(pr, dict) else None
@@ -195,9 +215,11 @@ def _offers(resp: dict[str, Any]) -> list[Any]:
 def run(url: str, *, consent: set[str], repository: str, opener: Callable[..., Any] | None = None,
         resolve: Resolver = system_resolve, pacer: Pacer | None = None) -> dict[str, Any]:
     pacer = pacer or Pacer(MIN_INTERVAL, MAX_REQUESTS)
-    if pacer.max_requests != MAX_REQUESTS or pacer.min_interval < MIN_INTERVAL:
-        raise ValueError(f"url mode runs at --max-requests {MAX_REQUESTS} --min-interval {MIN_INTERVAL:g}")
+    if pacer.max_requests is None or pacer.max_requests > MAX_REQUESTS or pacer.min_interval < MIN_INTERVAL:
+        # a caller's own limits may only lower the cap and raise the interval
+        raise ValueError(f"url mode runs at most {MAX_REQUESTS} requests, at least {MIN_INTERVAL:g} s apart")
     doc: dict[str, Any] = {"mode": "url", "url": url, "networks": [], "consent": sorted(consent), "results": {},
+                           "checks": [], "offer": {},
                            "requests": pacer.requests, "eligible": False,
                            "ownership": {"proven": False, "result": "not checked"},
                            "post": {"status": "not_run", "reason": "no unpaid_post consent"}}
@@ -224,12 +246,14 @@ def run(url: str, *, consent: set[str], repository: str, opener: Callable[..., A
             doc["stopped"] = f"the unpaid GET was answered {get['status']}: the route served without payment"
             doc["results"]["P1"] = {"pass": False, "detail": {"from": "GET", "http": get["status"],
                                                                "error": doc["stopped"]}}
+            doc["checks"].append(harness.result(harness.P1, False, doc["results"]["P1"]["detail"]))
             return _close(doc, pacer)
         graded_from, resp = "GET", get
         if "unpaid_head" in consent:
             r16 = external.unpaid_head(url, get["status"], opener=send,
                                        get_pr=external._decoded(get["headers"].get("payment-required")))
             doc["results"]["R16a"] = {"pass": bool(r16["pass"]), "detail": r16.get("detail")}
+            doc["checks"].append(r16)
         else:
             doc["results"]["R16a"] = {"status": "not_run", "reason": "no unpaid_head consent"}
         if "unpaid_post" in consent:
@@ -243,17 +267,22 @@ def run(url: str, *, consent: set[str], repository: str, opener: Callable[..., A
                     doc["stopped"] = f"the unpaid POST was answered {post['status']}: the route served without payment"
                     doc["results"]["P1"] = {"pass": False, "detail": {"from": "POST", "http": post["status"],
                                                                        "error": doc["stopped"]}}
+                    doc["checks"].append(harness.result(harness.P1, False, doc["results"]["P1"]["detail"]))
                     return _close(doc, pacer)
                 if get["status"] != 402 and post["status"] == 402:
                     graded_from, resp = "POST", post
-        # 4. grading
+        # 4. grading: P1-P7 and P9 on the 402, P10 on the manifest; the raw checks are kept for the listing
         doc["networks"] = _networks(resp)
-        for c in harness.check_402(resp):
+        doc["offer"] = _offer(resp)
+        on_402 = harness.check_402(resp)
+        on_manifest = check_well_known({"url": well_known_url(url), "status": wk["status"], "doc": manifest}, url,
+                                       _offers(resp))
+        doc["checks"].extend([*on_402, *on_manifest])
+        for c in on_402:
             doc["results"][c["check"].split()[0]] = {"pass": bool(c["pass"]),
-                                       "detail": {"from": graded_from, **(c.get("detail") or {})},
-                                       **({"status": c["status"]} if "status" in c else {})}
-        for c in check_well_known({"url": well_known_url(url), "status": wk["status"], "doc": manifest}, url,
-                                  _offers(resp)):
+                                                     "detail": {"from": graded_from, **(c.get("detail") or {})},
+                                                     **({"status": c["status"]} if "status" in c else {})}
+        for c in on_manifest:
             doc["results"][c["check"].split()[0]] = {"pass": bool(c["pass"]), "detail": c.get("detail")}
     except (RequestBudgetExceeded, Forbidden) as e:
         doc["stopped"] = str(e)

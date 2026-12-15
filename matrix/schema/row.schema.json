@@ -16,9 +16,7 @@
   "networks",
   "environments",
   "version",
-  "contact",
-  "consent",
-  "source_issue"
+  "consent"
  ],
  "properties": {
   "schema": {
@@ -144,6 +142,14 @@
      "description": "Optional: the operator allows one unpaid HEAD request per tier-1 run (R16a). It is the operator's permission the queue passes as --operator-permission (the row's consent issue); without it R16a is left to the self-hosted run",
      "type": "boolean"
     },
+    "unpaid_live": {
+     "description": "Optional: 'my CI may send unpaid GET requests to my own URL' (XC-212, mode: url). Required for a url-mode row; the only kind of row that may name a mainnet network id",
+     "type": "boolean"
+    },
+    "unpaid_post": {
+     "description": "Optional: 'my CI may send one unpaid POST, with the body my /.well-known/x402 declares, to my own URL' (XC-212). Without it no POST is sent",
+     "type": "boolean"
+    },
     "maintainer_run": {
      "description": "Optional: 'Optitransfer may run the suite against the endpoint or package named here, by arrangement' (XC-166). Without it no maintainer run is made for this row",
      "type": "boolean"
@@ -151,6 +157,11 @@
     "facilitator_operator": {
      "description": "Optional: 'I operate the facilitator named here and give Optitransfer written permission to send it one GET /supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no payment, on a devnet or testnet' (XC-171). Without it no facilitator maintainer run is made for this row",
      "type": "boolean"
+    },
+    "basis": {
+     "description": "Written only by the owner's manual add (tools/owner_add.py, XC-217): the project agreed in writing on that day. A row with it names no contact and no source issue and is listed at maintainer-package or maintainer-live; a row without it needs both",
+     "type": "string",
+     "pattern": "^written agreement, [0-9]{4}-[0-9]{2}-[0-9]{2}$"
     }
    }
   },

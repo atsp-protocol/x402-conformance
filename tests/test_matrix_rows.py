@@ -12,7 +12,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from matrix_rows import alignment, badge_svg, badge_text, own_text  # noqa: E402
+from matrix_rows import alignment, badge_svg, badge_text, own_text, problems  # noqa: E402
 
 TOOL = os.path.join(ROOT, "tools", "matrix_rows.py")
 ISSUE = "https://github.com/atsp-protocol/x402-conformance/issues/7"
@@ -228,6 +228,103 @@ class MatrixRows(unittest.TestCase):
         r = subprocess.run([sys.executable, TOOL, "--check", "--root", self.root], capture_output=True, text=True)
         self.assertEqual(r.returncode, 1)
         self.assertIn("stale", r.stdout)
+
+
+def owner_row(**over: object) -> dict:
+    """A row the owner's manual add writes (XC-217): consent.basis, no contact and no source_issue."""
+    row = {"schema": "x402-conformance.matrix-row/1", "slug": "example-pay", "project": "Example Pay", "type": "sdk",
+           "repo": "https://github.com/example/example-pay", "languages": ["TypeScript"], "chains": ["EVM"],
+           "networks": ["eip155:8453"], "environments": ["mainnet-only"], "version": "1.4.0",
+           "consent": {"listing": True, "data_license": True, "testnet_only": True, "badge": True,
+                       "basis": "written agreement, 2026-12-14"},
+           "evidence": None, "tier": "maintainer-live", "attestation": None}
+    row.update(over)
+    return row
+
+
+class OwnerAddRows(unittest.TestCase):
+    """XC-217's row shape, in the schema XC-212 edits: consent.basis 'written agreement,
+    YYYY-MM-DD'; with it, no contact and no source_issue, and a maintainer-package or maintainer-live tier."""
+
+    def problems(self, row: dict) -> list[str]:
+        return problems(row, ROOT)
+
+    def test_owner_row_is_valid(self) -> None:
+        self.assertEqual(self.problems(owner_row()), [])
+        self.assertEqual(self.problems(owner_row(tier="maintainer-package")), [])
+
+    def test_basis_pattern(self) -> None:
+        for bad in ("written agreement", "written agreement, 14 Dec 2026", "email, 2026-12-14",
+                    "written agreement, 2026-12-14 by a@b"):
+            row = owner_row()
+            row["consent"]["basis"] = bad
+            self.assertTrue(self.problems(row), bad)
+
+    def test_owner_row_carries_no_contact_or_issue(self) -> None:
+        for k, v in (("contact", "@someone"), ("source_issue", "https://github.com/example/example-pay/issues/7")):
+            self.assertIn(f"{k}: a row with consent.basis (the owner's manual add) carries no {k}",
+                          self.problems(owner_row(**{k: v})))
+
+    def test_owner_row_tier(self) -> None:
+        for tier in ("external-verified", "full-suite-self-hosted", "maintainer-facilitator", None):
+            self.assertIn("tier: a row with consent.basis is listed at maintainer-package or maintainer-live",
+                          self.problems(owner_row(tier=tier)), tier)
+
+    def test_owner_row_renders_everywhere_without_contact_or_issue(self) -> None:
+        import matrix_rows as M
+        row = owner_row(tier="maintainer-package")
+        self.assertEqual(self.problems(row), [])
+        out = [json.dumps(M.view([row], ROOT), default=str), M.table([row], ROOT), *M.page([row], ROOT),
+               M.readme_block([row], ROOT), json.dumps(M.badges([row], ROOT))]
+        for text in out:
+            self.assertNotIn("example-pay/issues", text)   # the row's own issue; the generic form link stays
+            self.assertNotIn("None", text.replace("null", ""))
+        self.assertIn("example-pay", "".join(out))
+
+    def test_a_form_row_still_needs_contact_and_issue(self) -> None:
+        row = owner_row(contact="@example", source_issue="https://github.com/example/example-pay/issues/7",
+                        tier=None, networks=["eip155:84532"], environments=["testnet"])
+        row["consent"].pop("basis")
+        self.assertEqual(self.problems(row), [])
+        for k in ("contact", "source_issue"):
+            r = json.loads(json.dumps(row))
+            r.pop(k)
+            self.assertIn(f"{k}: required (only the owner's manual add, with consent.basis, has none)",
+                          self.problems(r), k)
+
+
+class UrlModeRows(unittest.TestCase):
+    """XC-212: a row listed from a url-mode run shows how it was verified, 'Live unpaid (project CI)', and on a mainnet
+    network the note that paid steps were not exercised."""
+
+    def setUp(self) -> None:
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        os.makedirs(os.path.join(self.root, "matrix", "attestations"))
+
+    def row(self, networks: list[str]) -> dict:
+        import matrix_rows as M
+        res = {"P1": {"status": "pass"}, "R24": {"status": "not_run", "reason": M.SELF_HOSTED}}
+        run = {"mode": "url", "networks": networks, "results": res, "suite": {"version": "1.7.1"}}
+        att = {"schema": M.SUITE_RUN, "run_json": json.dumps(run), "verified_at": "2026-12-15T12:00:00Z",
+               "suite_status": "current"}
+        json.dump(att, open(os.path.join(self.root, "matrix", "attestations", "example-pay.json"), "w"))
+        return {**owner_row(), "tier": "external-verified", "attestation": "matrix/attestations/example-pay.json",
+                "networks": networks}
+
+    def test_mainnet_url_row_label_and_note(self) -> None:
+        import matrix_rows as M
+        v = M.view([self.row(["eip155:8453"])], self.root)[0]
+        self.assertEqual(v["tier_label"], "Live unpaid (project CI)")
+        self.assertEqual(v["note"], "Unpaid checks (live, mainnet): paid steps not exercised")
+        self.assertIn("Unpaid checks (live, mainnet): paid steps not exercised", M.md_row(v))
+        self.assertIn("Unpaid checks (live, mainnet): paid steps not exercised", M.html_row(v))
+
+    def test_testnet_url_row_has_no_mainnet_note(self) -> None:
+        import matrix_rows as M
+        v = M.view([self.row(["eip155:84532"])], self.root)[0]
+        self.assertEqual(v["tier_label"], "Live unpaid (project CI)")
+        self.assertNotIn("note", v)
 
 
 class Freshness(unittest.TestCase):

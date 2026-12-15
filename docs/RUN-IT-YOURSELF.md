@@ -121,7 +121,8 @@ tier (or both):
          port: "4020"
    ```
 
-   The rules are in [MATRIX.md](MATRIX.md#listed-automatically).
+   The rules are in [MATRIX.md](MATRIX.md#listed-automatically). A production-only (mainnet) service uses `mode: url`,
+   its `url:` and `unpaid_live` in `consent`, unpaid ([url mode](MATRIX.md#url-mode-your-own-deployed-url-unpaid)).
 
 Can't add a CI step? A full run against a hosted testnet staging stack is possible by arrangement, with written
 permission. It is the exception, not part of the queue.

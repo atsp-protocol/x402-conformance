@@ -101,6 +101,20 @@ R_PERMIT2 = "the offer has no EVM exact Permit2 transfer"
 GRADED = {"server": frozenset({"P1", "P2", "P3", "P4", "P5", "P6", "P7", "P9", "P10", "R16a", "R24"}),
           "facilitator": frozenset({"S0", "S1", "S2", "S3", "S4"})}
 R_SELF_HOSTED = "needs the self-hosted run"
+# XC-212, mode: url. A project's own CI checks its own deployed URL with unpaid requests only (tools/url_run.py): the
+# 402 checks, P10 on its manifest and R16a only when its HEAD was consented. R24 is never sent in url mode (its requests
+# carry a malformed PAYMENT-SIGNATURE), so it is not_run with R_SELF_HOSTED. Url mode is the only mode that accepts a
+# mainnet network id; container (package) runs and every other path keep the testnet ids of maintainer_run.TESTNETS.
+GRADED_URL = frozenset({"P1", "P2", "P3", "P4", "P5", "P6", "P7", "P9", "P10"})
+MODES = ("container", "url")
+URL_CONSENT = "unpaid_live"
+POST_CONSENT = "unpaid_post"
+
+
+def graded_url(consent: object) -> frozenset[str]:
+    """What a url-mode run grades, from the consent the run itself carries."""
+    head = isinstance(consent, dict) and consent.get("unpaid_head") is True
+    return GRADED_URL | ({"R16a"} if head else frozenset())
 
 
 def family(cid: str) -> str:
@@ -232,6 +246,25 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
         return [gate]  # passing only (XC-165): this one neutral line alone, no check id or count, nothing else
     if run.get("row") != slug:
         bad.append("the attested run.json names another row than this one")
+    mode = run.get("mode", "container")
+    if mode not in MODES:
+        bad.append("the attested run.json names a mode the suite does not have (container or url)")
+    rowc = consent if isinstance(consent, dict) else {}
+    runc = run.get("consent") if isinstance(run.get("consent"), dict) else {}
+    if mode == "url":
+        if rowc.get(URL_CONSENT) is not True:  # type: ignore[union-attr]
+            bad.append(f"a url-mode row needs consent.{URL_CONSENT}")
+        if runc.get(URL_CONSENT) is not True:  # type: ignore[union-attr]
+            bad.append(f"the attested url-mode run carries no {URL_CONSENT} consent")
+        posts = [q for q in run.get("requests") or [] if isinstance(q, dict) and str(q.get("method", "")).upper() == "POST"]
+        if posts and not (rowc.get(POST_CONSENT) is True and runc.get(POST_CONSENT) is True):  # type: ignore[union-attr]
+            bad.append(f"the url-mode run sent a POST, which needs {POST_CONSENT} in both the attested consent and the row")
+    else:
+        from maintainer_run import TESTNETS  # noqa: PLC0415
+        nets = [str(n) for n in (row.get("networks") or []) + (run.get("networks") or [])]  # type: ignore[operator]
+        main = sorted({n for n in nets if n not in TESTNETS})
+        if main:
+            bad.append(f"a mainnet network id ({', '.join(main[:5])}) is accepted only in url mode")
     rc = run.get("consent")
     if not isinstance(rc, dict) or not rc:
         bad.append("the attested run.json carries no consent: ticks in the issue alone never list a row automatically")
@@ -245,6 +278,7 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
     elif run.get("type") != kind:
         bad.append(f"the attested run graded another row type than this row's ({kind})")
     ids = [str(c) for c in (pin.get("checks") or [])]
+    graded = graded_url(run.get("consent")) if run.get("mode") == "url" else GRADED.get(str(kind), frozenset())
     res = run.get("results") if isinstance(run.get("results"), dict) else {}
     na = derived_na(str(kind), run.get("offer"), ids)
     ran = 0
@@ -260,7 +294,7 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
         elif st == "not_applicable":
             if cid not in na or e.get("reason") != na[cid]:  # type: ignore[union-attr]
                 undeclared.append(cid)
-        elif (st == "not_run" and cid not in na and cid not in GRADED.get(str(kind), ())
+        elif (st == "not_run" and cid not in na and cid not in graded
               and e.get("reason") == R_SELF_HOSTED):  # type: ignore[union-attr]
             continue  # outside what the package run grades: shown as needing the self-hosted run
         else:
