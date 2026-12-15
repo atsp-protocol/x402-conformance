@@ -45,7 +45,8 @@
   on only when that file's `repository` names the calling repository. Then one GET of the URL (a 2xx stops the run:
   the route served without payment), a HEAD only with the `unpaid_head` consent, and one POST with the body the
   manifest declares only with `unpaid_post`. No request carries a payment, signature or authorization header or goes
-  to another host, and no redirect is followed; R24 is recorded not_run. At most 8 requests, 5 s apart. P1-P7, P9 and
+  to another host, and no redirect is followed; R24 is recorded not_run. Each connection goes to the address that was
+  checked, by IP, with the certificate verified for the name, so a name that answers differently later is refused. At most 8 requests, 5 s apart. P1-P7, P9 and
   P10 are graded and `run.json` records mode `url`, the networks and every request. The workflow input and the
   listing rules follow in the next part.
 - `tools/auto_listing.py` refuses a flag written with "=" (such as `--expect-commit=SHA`), with the usage text. It
