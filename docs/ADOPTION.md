@@ -42,3 +42,4 @@ to the project.
 | ombu | quebracho/x402 0.7.1 (commit aa6239b5), and the staging listings aitext and sellercheck | 10 and 15 December 2026 |
 | nsgoods-mcp | sanctions.nsgoods.org/screen-multi and nsgoods-mcp 1.1.1 and 1.1.2 | 10 and 11 December 2026 |
 | stocktrends.com | 15 REST routes on api.stocktrends.com and 12 tools on its remote MCP server | 15 December 2026 |
+| weverlabs.com | GET https://weverlabs.com/api/mcp-diligence-rail and the wever_mcp-diligence-rail tool on https://weverlabs.com/mcp | 15 December 2026 |
