@@ -5,8 +5,14 @@ released, is listed from a passing run on the owner's own machine, signed with t
 pass leaves nothing outside the machine.
 
     python3 tools/owner_add.py --slug SLUG --repo URL --category TYPE --version V --mode package|live
-                               --consent-date YYYY-MM-DD --checklist FILE [--limits FILE] [--suite DIR]
-                               [--private DIR] [--root DIR]
+                               --consent-date YYYY-MM-DD --checklist FILE [--maintainer FILE] [--url URL]
+                               [--limits FILE] [--suite DIR] [--private DIR] [--root DIR]
+
+--mode package needs --maintainer FILE, the row schema's maintainer object (kind package: registry, name, start,
+port; public data, never the checklist); its registry and name must be the checklist's release feed, so the version
+gate (3) and the run read the same package. --mode live needs --url, the public paid URL; --limits FILE is the
+sender's written limits, {"max_requests": N, "min_interval": S}, which may only lower the cap (8) and raise the
+interval (5 s): anything else is refused before any request.
 
 Runs only on the owner's machine: it refuses to start when CI or GITHUB_ACTIONS is set. The checklist is a private
 JSON file outside the repository (refused when its path is inside the repository or git tracks it):
@@ -22,8 +28,12 @@ Order, and nothing is written before the last step:
      commit of matrix/queue/suite.json (XC-210).
   3. --version is the project's newest release, read from the public registry or GitHub releases through
      release_watch's fetch (XC-167); never from the project's own host.
-  4. the run (--mode package: the XC-166 container; --mode live: XC-212's url_run, which this tool refuses until it
-     exists). Every graded check must pass.
+  4. the run, graded by the suite at --suite (checked against the pin in step 2): --mode package runs the package in
+     the XC-166 container (tools/maintainer_run.py run_package, suite_root --suite); --mode live runs --suite's own
+     tools/url_run.py (XC-212: its refusals, the ownership proof, cap, pacing, no payment or signature header) in a
+     separate process, with the consent listing and unpaid_live, and unpaid_post only when the checklist says
+     unpaid_post true. A pinned suite without tools/url_run.py waits for the pin to move; nothing is sent. Every
+     graded check must pass; checks a run did not run are not graded.
   5. pass: write matrix/rows/<slug>.json, evidence/owner-add/<slug>/evidence.json and payload.json (the DSSE payload:
      sha256 of the canonical evidence, payloadType application/vnd.x402conf.owner-add). The owner signs it with the
      contract's key and tool on his machine (the envelope is evidence.dsse.json) and opens the pull request himself;
@@ -88,7 +98,7 @@ def sha256_canonical(v: Any) -> str:
 
 def opts(argv: list[str]) -> dict[str, str]:
     names = ("--slug", "--repo", "--category", "--version", "--mode", "--consent-date", "--checklist", "--limits",
-             "--suite", "--private", "--root")
+             "--suite", "--private", "--root", "--maintainer", "--url")
     o: dict[str, str] = {}
     i = 0
     while i < len(argv):
@@ -164,25 +174,179 @@ def newest_release(feed: dict[str, Any], fetch: Callable[[str], Any]) -> str | N
     return RW.latest(feed["type"], fetch(url))
 
 
-def default_run(mode: str, o: dict[str, str], private: Path) -> dict[str, Any]:
-    raise Stop(1, "owner_add: the package runner is wired in the next step (XC-166 container); nothing was run")
+MAX_REQUESTS, MIN_INTERVAL = 8, 5.0  # XC-212's url mode; the sender's limits may only tighten them
+GH_REPO = re.compile(r"^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$")
+URL = re.compile(r"^https://[A-Za-z0-9.-]+(/[^\s<>|`\\]*)?$")
+# Runs the pinned suite's own url_run in a process of its own, so nothing graded comes from this checkout.
+LIVE_DRIVER = """import json, sys
+sys.path.insert(0, sys.argv[1] + "/tools")
+import url_run
+from x402conf.pacing import Pacer
+a = json.loads(sys.argv[2])
+doc = url_run.run(a["url"], consent=set(a["consent"]), repository=a["repository"],
+                  pacer=Pacer(a["min_interval"], a["max_requests"]))
+with open(a["out"], "w", encoding="utf-8") as f:
+    json.dump(doc, f, default=str)
+"""
+
+
+def github_repository(repo: str) -> str:
+    """owner/name of a GitHub repo URL: url_run's ownership proof compares the origin's manifest with it."""
+    got = GH_REPO.fullmatch(repo)
+    if not got:
+        raise Stop(2, "owner_add: --mode live needs a https://github.com/<owner>/<name> --repo (url_run's ownership "
+                      "proof)")
+    return got.group(1)
+
+
+def read_limits(path: str | None) -> tuple[int, float]:
+    """Only max_requests and min_interval are read. A value that would raise the cap or shorten the interval is
+    refused, never clamped."""
+    if not path:
+        return MAX_REQUESTS, MIN_INTERVAL
+    try:
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise Stop(2, "owner_add: --limits is not readable JSON") from None
+    cap = doc.get("max_requests", MAX_REQUESTS) if isinstance(doc, dict) else None
+    gap = doc.get("min_interval", MIN_INTERVAL) if isinstance(doc, dict) else None
+    if not (isinstance(cap, int) and not isinstance(cap, bool) and 1 <= cap <= MAX_REQUESTS
+            and isinstance(gap, int | float) and not isinstance(gap, bool) and gap >= MIN_INTERVAL):
+        raise Stop(2, f"owner_add: the sender's limits may only lower the cap ({MAX_REQUESTS}) and raise the interval "
+                      f"({MIN_INTERVAL:g} s); nothing was sent")
+    return cap, float(gap)
+
+
+def read_maintainer(path: str | None, mode: str) -> dict[str, Any] | None:
+    if not path:
+        if mode == "package":
+            raise Stop(2, "owner_add: --mode package needs --maintainer FILE (the row's maintainer object)")
+        return None
+    try:
+        m = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise Stop(2, "owner_add: --maintainer is not readable JSON") from None
+    if not isinstance(m, dict) or m.get("kind") != mode:
+        raise Stop(2, f"owner_add: --maintainer must be the row's maintainer object of kind {mode}")
+    return m
+
+
+def suite_version(suite: Path) -> str | None:
+    try:
+        got = re.search(r'^__version__ = "([^"]+)"', (suite / "src/x402conf/__init__.py").read_text(encoding="utf-8"),
+                        re.M)
+    except OSError:
+        return None
+    return got.group(1) if got else None
+
+
+def run_consent(cl: dict[str, Any]) -> list[str]:
+    """One consent for the run and the row: never unpaid_head (the checklist records no such agreement)."""
+    return ["listing", "unpaid_live"] + (["unpaid_post"] if cl["unpaid_post"] else [])
+
+
+def run_timeout(cap: int, gap: float) -> int:
+    """Long enough for every request the sender's limits allow (each up to 15 s, the suite's own request timeout, plus
+    the interval), never below the 900 s the run had before."""
+    return max(900, int(cap * (gap + 15) + 60))
+
+
+def live_run(o: dict[str, str], private: Path, cl: dict[str, Any],
+             proc: Callable[..., Any] = subprocess.run) -> dict[str, Any]:
+    suite = Path(o.get("--suite") or ROOT)
+    if not (suite / "tools" / "url_run.py").is_file():
+        raise Stop(3, "owner_add: --mode live waits for the pin to move to a suite release with tools/url_run.py "
+                      "(XC-212); nothing was sent")
+    cap, gap = read_limits(o.get("--limits"))
+    out = private / f"{o['--slug']}-url-run.json"
+    out.unlink(missing_ok=True)
+    args = {"url": o["--url"], "consent": run_consent(cl), "repository": github_repository(o["--repo"]),
+            "max_requests": cap, "min_interval": gap, "out": str(out)}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "ACTIONS_", "X402_", "PYTHON"))}
+    env["PYTHONPATH"] = str(suite / "src")
+    proc([sys.executable, "-B", "-c", LIVE_DRIVER, str(suite), json.dumps(args)], cwd=str(private), env=env,
+         capture_output=True, timeout=run_timeout(cap, gap), check=False)
+    try:
+        doc = json.loads(out.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise Stop(1, "owner_add: the live run did not complete; nothing written") from None
+    results = doc.get("results") if isinstance(doc.get("results"), dict) else {}
+    graded = {k: v for k, v in results.items() if isinstance(v, dict) and v.get("status") != "not_run"}
+    nets = [n for n in doc.get("networks") or [] if isinstance(n, str)]
+    return {"passed": doc.get("eligible") is True, "checks": [{"id": k, "pass": v.get("pass") is True}
+                                                             for k, v in sorted(graded.items())],
+            "suite": {"version": suite_version(suite)}, "requests": len(doc.get("requests") or []),
+            "networks": nets, "url": o["--url"]}
+
+
+def package_run(o: dict[str, str], private: Path, cl: dict[str, Any]) -> dict[str, Any]:
+    import maintainer_run as MR
+    from row_from_evidence import outcomes
+
+    suite, root = Path(o.get("--suite") or ROOT), Path(o.get("--root") or ROOT)
+    m = read_maintainer(o.get("--maintainer"), "package") or {}
+    pkg = m.get("package") if isinstance(m.get("package"), dict) else {}
+    if (cl["feed"]["type"], cl["feed"]["name"]) != (pkg.get("registry"), pkg.get("name")):
+        raise Stop(1, "owner_add: the maintainer package is not the checklist's release feed; nothing was run")
+    try:
+        # gate (3) read this package's newest release from its registry: no second registry read
+        plan = MR.package_plan({"version": o["--version"], "maintainer": m}, o["--version"], root, None,
+                               fetch=lambda _url: 200)
+    except MR.Refused as e:
+        raise Stop(1, f"owner_add: {e}; nothing was run") from None
+    doc = MR.run_package(plan, o["--version"], root, private, suite_root=suite)
+    if doc is None:
+        raise Stop(1, "owner_add: the package run did not complete; nothing written")
+    checks = []
+    for r in doc.get("results") if isinstance(doc.get("results"), list) else []:
+        for c in (r.get("checks") if isinstance(r, dict) and isinstance(r.get("checks"), list) else [r]):
+            got = outcomes({"results": [{"checks": [c]} if c is not r else c]})
+            if got != ["na"]:
+                cid = str(c.get("check") or c.get("id") or "") if isinstance(c, dict) else ""
+                checks.append({"id": cid.split()[0] if cid else "?", "pass": got == ["pass"]})
+    return {"passed": MR.all_passed(doc), "checks": checks, "suite": {"version": suite_version(suite)},
+            "requests": 0}
+
+
+def default_run(mode: str, o: dict[str, str], private: Path, cl: dict[str, Any]) -> dict[str, Any]:
+    return live_run(o, private, cl) if mode == "live" else package_run(o, private, cl)
+
+
+def today() -> str:
+    return dt.datetime.now(dt.timezone.utc).date().isoformat()
+
+
+def testnets() -> frozenset[str]:
+    import maintainer_run as MR
+
+    return MR.TESTNETS
 
 
 def build(o: dict[str, str], result: dict[str, Any], cl: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     mode = o["--mode"]
+    nets = sorted(set(result.get("networks") or [])) if mode == "live" else []
+    env = ["devnet"]
+    if mode == "live":
+        env = ["mainnet-only"] if any(n not in testnets() for n in nets) else ["testnet"]
     row: dict[str, Any] = {
         "schema": "x402-conformance.matrix-row/1", "slug": o["--slug"], "project": o["--slug"], "type": o["--category"],
-        "repo": o["--repo"], "languages": [], "chains": [], "networks": [], "environments": ["devnet"],
+        "repo": o["--repo"], "languages": [], "chains": [], "networks": nets, "environments": env,
         "version": o["--version"], "tier": TIERS[mode],
         "consent": {"listing": True, "data_license": True, "testnet_only": True, "badge": True,
                     "basis": f"written agreement, {o['--consent-date']}"}}
+    if mode == "live":
+        row["consent"].update({c: True for c in run_consent(cl) if c != "listing"})
+    m = read_maintainer(o.get("--maintainer"), mode)
+    if m is not None:
+        row["maintainer"] = m
     checks = [{"id": str(c.get("id")), "pass": c.get("pass") is True} for c in result.get("checks", [])
               if isinstance(c, dict)]
     suite = result.get("suite") if isinstance(result.get("suite"), dict) else {}
     evidence = {"schema": "x402-conformance.owner-add-evidence/1", "slug": o["--slug"], "mode": mode,
-                "version": o["--version"], "tier": TIERS[mode], "consent_date": o["--consent-date"],
-                "suite": {"commit": suite.get("commit"), "version": suite.get("version")},
+                "version": o["--version"], "tier": TIERS[mode], "consent_date": o["--consent-date"], "ran_on": today(),
+                "suite": {"commit": pinned_commit(Path(o.get("--root") or ROOT)), "version": suite.get("version")},
                 "checks": checks, "passed": True, "requests": int(result.get("requests") or 0),
+                **({"url": result["url"]} if mode == "live" and isinstance(result.get("url"), str) else {}),
                 "findings_fixed": {"count": len(cl["findings"]),
                                    "fixed_in": sorted({f["fixed_in"] for f in cl["findings"]})},
                 "row_sha256": sha256_canonical(row)}
@@ -199,8 +363,12 @@ def gate_and_run(o: dict[str, str], env: dict[str, str], fetch: Callable[[str], 
             raise Stop(2, f"owner_add: {k} is required")
     if o["--mode"] not in TIERS:
         raise Stop(2, "owner_add: --mode is package or live")
+    if o["--mode"] == "live" and not URL.fullmatch(o.get("--url") or ""):
+        raise Stop(2, "owner_add: --mode live needs --url, a plain https URL")
     if o["--mode"] == "live":
-        raise Stop(2, "owner_add: --mode live waits for XC-212's url_run (its refusals, cap, pacing); nothing was sent")
+        github_repository(o["--repo"])
+        read_limits(o.get("--limits"))
+    read_maintainer(o.get("--maintainer"), o["--mode"])
     if not SLUG.fullmatch(o["--slug"]) or o["--category"] not in CATEGORIES or not REPO.fullmatch(o["--repo"]) \
             or not VERSION.fullmatch(o["--version"]):
         raise Stop(2, "owner_add: --slug, --category, --repo or --version is not in the row schema's form")
@@ -236,13 +404,15 @@ def gate_and_run(o: dict[str, str], env: dict[str, str], fetch: Callable[[str], 
         raise Stop(1, f"owner_add: the release feed was refused ({RW.kind_of(e)})") from None
     except Exception as e:  # noqa: BLE001
         raise Stop(1, f"owner_add: the release feed could not be read ({RW.kind_of(e)})") from None
-    if newest != o["--version"]:
+    # versions, not strings, as the fixed_in gate: tag v1.2.0 is release 1.2.0
+    if newest is None or version_tuple(newest) is None or version_tuple(newest) != version_tuple(o["--version"]):
         raise Stop(1, f"owner_add: --version {o['--version']} is not the newest release ({newest})")
     private = Path(o.get("--private") or (Path.home() / "x402-owner-add"))
     if inside(private, root):
         raise Stop(2, "owner_add: --private is inside the repository")
     try:
-        result = run(o["--mode"], o, private)
+        private.mkdir(parents=True, exist_ok=True)
+        result = run(o["--mode"], o, private, cl)
     except Stop:
         raise
     except Exception as e:  # noqa: BLE001
@@ -252,6 +422,12 @@ def gate_and_run(o: dict[str, str], env: dict[str, str], fetch: Callable[[str], 
             and all(isinstance(c, dict) and c.get("pass") is True for c in checks)):
         raise Stop(1, "owner_add: the run did not pass; nothing written (the result stays in the private folder)")
     row, evidence = build(o, result, cl)
+    import matrix_rows
+
+    bad = matrix_rows.problems(row, str(root))
+    if bad:
+        raise Stop(1, f"owner_add: the row would not pass the schema ({len(bad)} problem(s), first: {bad[0][:120]}); "
+                      "nothing written")
     payload = {"payloadType": PAYLOAD_TYPE, "payload_sha256": sha256_canonical(evidence)}
     rows = root / "matrix/rows"
     ev_dir = root / "evidence/owner-add" / o["--slug"]
