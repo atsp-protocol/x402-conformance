@@ -29,5 +29,6 @@ the project.
 
 | project | release tested | date of the run |
 |---|---|---|
-
-None yet.
+| a2a-live-node | 1.8.0 (its Base Sepolia mirror) | 15 Dec 2026 |
+| TBS Digital | x402.tbs-digital.com, production (no release named) | 14 Dec 2026 |
+| spec72 | spec72.dev, production (no release named) | 13 and 15 Dec 2026 |
