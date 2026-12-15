@@ -26,7 +26,7 @@ Release map: [RELEASES.md](https://github.com/atsp-protocol/x402-conformance/blo
 How the project is run: [GOVERNANCE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/GOVERNANCE.md).
 
 <!-- docs-aligned:counts -->
-The catalogue has 89 checks in 11 families: 42 normative, 31 security profile and 16 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 174 tasks and 1145 acceptance criteria; 109 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)). 1 more are proposed in unsigned addenda (XC-127).
+The catalogue has 89 checks in 11 families: 42 normative, 31 security profile and 16 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 174 tasks and 1145 acceptance criteria; 116 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)). 1 more are proposed in unsigned addenda (XC-127).
 <!-- /docs-aligned:counts -->
 
 ## 60-second quickstart
@@ -505,10 +505,12 @@ public, for example with GitHub Pages or a gist, and point shields.io at it:
 
 ## Who uses it
 
-[INAM Protocol](https://github.com/inamprotocol/inam-protocol) runs the suite in its CI, after every API deploy and
-once a week. I only list a user once they've said so publicly. If you run it, open an issue or say so in
-[Discussions](https://github.com/atsp-protocol/x402-conformance/discussions) and I'll add you here and to
-[docs/ADOPTION.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ADOPTION.md).
+Who runs the suite is recorded in
+[docs/ADOPTION.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ADOPTION.md), and projects with an
+accepted passing run are listed in the
+[conformance matrix](https://atsp-protocol.github.io/x402-conformance/matrix/). I only list a project once it has
+said so publicly or agreed in writing. If you run it, open an issue or say so in
+[Discussions](https://github.com/atsp-protocol/x402-conformance/discussions) and I'll add you to docs/ADOPTION.md.
 
 **Free run for your project.** Open an issue with your repo or facilitator URL and I'll run the suite against it
 and send you the full results privately first; if you want, I also send a tests-only pull request with the Action
