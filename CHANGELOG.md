@@ -33,6 +33,12 @@
   with the matching ref, and its own suite commit is that release's commit. A branch ref, a lightweight tag on another
   commit, a fork's workflow and an unlisted tag object are refused. After a new pin the previous release stays
   accepted for 30 days, and a row tested on it shows that release's tag.
+- Never shamed (XC-213): every public matrix output shows a listed row's suite version as 'tested with vX.Y.Z' and
+  the date of that run, and nothing about releases it was not tested on. The release-alignment column is gone
+  from docs/MATRIX.md, the Pages matrix and rows.json; a listed badge always shows the version and the date and
+  is never grey (the only grey badge stays 'not listed'). The release facts stay in each row file, and
+  `tools/matrix_rows.py --aging` lists, on the terminal only and writing nothing, the rows not tested on the
+  current suite for 30 days or more. docs/MATRIX.md's heading is now '## Tiers'.
 - `docs/spike/v1-discovery.json` (XC-209) records what a call of the reusable workflow at `@v1` from another repository
   signs. The certificate's signer digest is `v1`'s annotated tag object, not the release commit, and
   `gh attestation verify --signer-digest <commit>` passes only when `--repo` is this repository, so a commit-pinned check

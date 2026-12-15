@@ -83,7 +83,7 @@ class MatrixRows(unittest.TestCase):
         self.assertNotIn("project-example-pay", md)  # MATRIX.md lists accepted rows with evidence only
         pages = self.pages()
         v = next(x for x in pages["rows"] if x["slug"] == "example-pay")
-        self.assertEqual((v["environment"], v["tier"], v["checks_applicable"], v["release_alignment"]),
+        self.assertEqual((v["environment"], v["tier"], v["checks_applicable"], v["tested_with"]),
                          ("testnet", None, None, "not run yet"))
         html = open(os.path.join(self.root, "docs", "site", "matrix", "index.html")).read()
         self.assertIn('<tr id="example-pay">', html)
@@ -247,25 +247,22 @@ class Freshness(unittest.TestCase):
         self.assertEqual(alignment("1.5.0", "2026-10-24", same_day, "2026-10-24"), ("current", False))
         self.assertEqual(alignment("1.5.0", "2026-10-25", rel, "2026-10-24"), ("current", False))
 
-    def test_badge_shows_version_and_greys_when_stale(self) -> None:
-        """The badge shows the tier, the suite tag (the suite version), checks passed out of applicable and the date;
-        it greys out when the row is stale or needs a rerun on the current suite."""
+    def test_badge_shows_version_and_is_never_grey_for_age(self) -> None:
+        """The badge shows the tier, the suite tag (the suite version), checks passed out of applicable and the date.
+        A listed badge never turns grey (XC-213); only a withdrawn row's 'not listed' badge is grey (XC-165)."""
         l1, r1 = badge_text("external-verified", "v1.7.0", 6, 7, "2026-10-20", False, False)
         self.assertEqual((l1, r1), ("External-verified \u00b7 x402-conformance v1.7.0 \u00b7 Optitransfer",
                                     "6/7 checks \u00b7 2026-10-20"))
         l2, r2 = badge_text("full-suite-self-hosted", "v1.7.0", 65, 66, "2026-10-22", False, False)
         self.assertEqual(l2, "Full suite (self-hosted) \u00b7 x402-conformance v1.7.0 \u00b7 Optitransfer")
-        self.assertEqual(badge_text("external-verified", "v1.7.0", 6, 7, "2026-10-20", True, False)[1], "stale")
-        self.assertEqual(badge_text("full-suite-self-hosted", "v1.6.0", 6, 7, "x", False, True)[1], "rerun on current suite")
-        fresh, stale = badge_svg("p", l1, r1, False), badge_svg("p", l1, "stale", True)
-        self.assertIn(">6/7 checks \u00b7 2026-10-20<", fresh)
-        self.assertIn("#2e7d32", fresh)
-        self.assertIn(">stale<", stale)
-        self.assertIn("#9e9e9e", stale)
-        for svg in (fresh, stale):
-            self.assertIn("x402-conformance v1.7.0 \u00b7 Optitransfer", svg)
-            self.assertIn("https://atsp-protocol.github.io/x402-conformance/matrix/#p", svg)
-            self.assertNotRegex(svg.lower(), r"certified|compliant|approved|endorsed|<script|<image|<img|x402 logo")
+        self.assertEqual(badge_text("external-verified", "v1.7.0", 6, 7, "2026-10-20", True, False)[1],
+                         "6/7 checks \u00b7 2026-10-20")
+        self.assertEqual(badge_text("full-suite-self-hosted", "v1.6.0", 6, 7, "2026-10-22", False, True)[1],
+                         "6/7 checks \u00b7 2026-10-22")
+        listed, withdrawn = badge_svg("p", l1, r1, False), badge_svg("p", l1, "not listed", True)
+        self.assertIn(">6/7 checks \u00b7 2026-10-20<", listed)
+        self.assertIn("#2e7d32", listed)
+        self.assertIn("#9e9e9e", withdrawn)
 
     def test_example_row_is_labelled_and_not_counted(self) -> None:
         md = open(os.path.join(ROOT, "docs", "MATRIX.md"), encoding="utf-8").read()
@@ -298,8 +295,8 @@ class Freshness(unittest.TestCase):
         self.assertFalse(os.path.exists(reqs))  # the version tested is the latest release: no rerun asked
         pages = json.load(open(os.path.join(root, "docs", "site", "matrix", "rows.json")))
         v = next(x for x in pages["rows"] if x["slug"] == "example-pay")
-        self.assertEqual((v["release_alignment"], v["readme_badge"], v["tier_label"]),
-                         ("current", "shown", "Full suite (self-hosted)"))
+        self.assertEqual((v["tested_with"][:12], v["readme_badge"], v["tier_label"]),
+                         ("tested with ", "shown", "Full suite (self-hosted)"))
         # A later release asks the run queue for a tier-1 rerun and puts the row behind from that day.
         json.dump({"example-pay": {"latest": "v1.6.0", "latest_commit": "c" * 40, "default_branch_commit": "c" * 40}},
                   open(facts, "w"))
@@ -347,3 +344,103 @@ class Freshness(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# XC-213 (owner, 14 Dec 2026: "only conforming projects are listed, never shamed"): a listed row shows the suite it was
+# tested with and the date, and no public output says behind, stale, failed, failing or "rerun on current suite"; the
+# release facts stay in the row file, and the owner reads them privately with --aging.
+SHAMING = r"(?i)\b(behind|stale|failed|failing)\b|rerun on current suite"
+OLD_ROW = {"schema": "x402-conformance.matrix-row/1", "slug": "old-pay", "project": "Old Pay", "type": "sdk",
+           "repo": "https://github.com/example/old-pay", "languages": ["Go"], "chains": ["EVM"],
+           "networks": ["eip155:84532"], "environments": ["testnet"], "version": "1.4.0", "contact": "@example",
+           "consent": {"listing": True, "data_license": True, "testnet_only": True, "badge": True},
+           "source_issue": ISSUE, "tier": "external-verified", "evidence": "evidence/impl-matrix/old-pay",
+           "release": {"checked_at": "2026-12-14", "latest": "v1.9.0", "latest_commit": COMMIT_A,
+                       "default_branch_commit": None, "behind_since": "2026-10-01", "readme_badge": True}}
+OLD_RESULT = ("external-verified", {"counts": {"passed": 9, "applicable": 9, "exercised": 9, "not_applicable": 2,
+                                               "needs_self_hosted": 70, "failed": 0},
+                                    "last_run": "2026-10-20", "suite_tag": "v1.6.0", "suite_status": "earlier",
+                                    "na": {}, "evidence": "https://example.invalid/run"})
+
+
+def old_suite_view():
+    from unittest import mock
+
+    import matrix_rows as M
+    return mock.patch.object(M, "results_of", lambda r, run, root: OLD_RESULT), M
+
+
+class NeutralLabels(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
+
+    def test_badge_is_the_listed_badge_with_version_and_date(self) -> None:
+        for stale, rerun in ((True, False), (False, True), (True, True)):
+            left, right = badge_text("external-verified", "v1.6.0", 9, 9, "2026-10-20", stale, rerun)
+            self.assertEqual(right, "9/9 checks · 2026-10-20")
+            self.assertIn("x402-conformance v1.6.0", left)
+            self.assertNotRegex(left + right, SHAMING)
+
+    def test_a_row_tested_on_an_older_suite_shows_tested_with_and_its_date(self) -> None:
+        p, M = old_suite_view()
+        with p:
+            v = M.view([OLD_ROW], self.root)[0]
+        self.assertEqual(v["tested_with"], "tested with v1.6.0")
+        self.assertEqual(v["last_run"], "2026-10-20")
+        self.assertNotIn("release_alignment", v)
+        self.assertNotIn("stale", v)
+        self.assertNotRegex(json.dumps(v), SHAMING)
+        self.assertEqual(OLD_ROW["release"]["behind_since"], "2026-10-01")  # the fact stays in the row file
+
+    def test_every_generated_public_output_holds_no_shaming_word(self) -> None:
+        p, M = old_suite_view()
+        with p:
+            md = M.table([OLD_ROW], self.root)
+            html, data = M.page([OLD_ROW], self.root)
+            readme = M.readme_block([OLD_ROW], self.root)
+            svgs = M.badges([OLD_ROW], self.root)
+        for name, text in [("MATRIX.md block", md), ("index.html", html), ("rows.json", data),
+                           ("README block", readme)] + list(svgs.items()):
+            self.assertNotRegex(text, SHAMING, name)
+        self.assertIn("tested with v1.6.0", md)
+        self.assertIn("tested with v1.6.0", html)
+
+    def test_the_listed_badge_is_never_grey(self) -> None:
+        p, M = old_suite_view()
+        with p:
+            svg = M.badges([OLD_ROW], self.root)[f"{M.BADGES}/old-pay.svg"]
+        self.assertIn("#2e7d32", svg)
+        self.assertNotIn("#9e9e9e", svg)
+
+
+class Aging(unittest.TestCase):
+    def test_aging_lists_a_row_untested_on_the_current_suite_for_30_days_and_writes_nothing(self) -> None:
+        import io
+        from contextlib import redirect_stdout
+
+        import matrix_rows as M
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        shutil.copytree(os.path.join(ROOT, "matrix", "schema"), os.path.join(root, "matrix", "schema"))
+        os.makedirs(os.path.join(root, "matrix", "rows"))
+        json.dump(OLD_ROW, open(os.path.join(root, "matrix", "rows", "old-pay.json"), "w"))
+        before = {f: open(os.path.join(d, f), "rb").read() for d, _, fs in os.walk(root) for f in fs}
+        p, _ = old_suite_view()
+        out = io.StringIO()
+        with p, redirect_stdout(out):
+            rc = M.main(["--aging", "--root", root, "--today", "2026-12-15"])
+        self.assertEqual(rc, 0)
+        self.assertIn("old-pay", out.getvalue())
+        self.assertIn("v1.6.0", out.getvalue())
+        after = {f: open(os.path.join(d, f), "rb").read() for d, _, fs in os.walk(root) for f in fs}
+        self.assertEqual(before, after)
+        out = io.StringIO()
+        with p, redirect_stdout(out):
+            M.main(["--aging", "--root", root, "--today", "2026-11-01"])  # 12 days after the run: not yet listed
+        self.assertNotIn("old-pay", out.getvalue())
+
+    def test_aging_output_is_in_no_workflow(self) -> None:
+        wf = os.path.join(ROOT, ".github", "workflows")
+        for f in os.listdir(wf):
+            self.assertNotIn("--aging", open(os.path.join(wf, f)).read(), f)
