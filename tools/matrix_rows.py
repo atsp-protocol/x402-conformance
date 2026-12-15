@@ -11,6 +11,9 @@
     python3 tools/matrix_rows.py --aging [--today YYYY-MM-DD] [--root DIR]   the owner's private list: rows not tested on
                                                          the current suite for 30 days or more (terminal only, writes
                                                          nothing, never run by a workflow; XC-213)
+    python3 tools/matrix_rows.py --labels FILE [--root DIR]   FILE is the repository's labels as `gh label list --json
+                                                         name` writes them. Exit 1, naming each one, when a label that
+                                                         an issue form or a workflow needs is not in it
     python3 tools/matrix_rows.py --check [--root DIR]    exit 1 when a row file breaks the schema or the rules, the
                                                          table is stale or hand-edited, or docs/MATRIX.md's own text
                                                          (headers and prose, not project names) has score, rank or
@@ -789,10 +792,102 @@ def write_md(root: str) -> list[str]:
     return bad + consistency(rows, root)
 
 
+LABEL_KEY = re.compile(r"^labels:[ \t]*(.*)$", re.M)
+LABEL_ITEM = re.compile(r"^[ \t]*-[ \t]+(.+?)[ \t]*$")
+LABEL_READ = re.compile(r"github\.event\.issue\.labels\.\*\.name,\s*'([^']+)'|github\.event\.label\.name\s*==\s*'([^']+)'")
+LABEL_ARG = re.compile(r"""(?<![\w-])--label[ =](?:"([^"$\n]+)"|'([^'$\n]+)'|([A-Za-z0-9][\w:.-]*))""")
+
+
+def form_labels(text: str) -> list[str] | None:
+    """The labels an issue form names in its top-level `labels:` key, written as an inline list, a block list or one
+    comma-separated string. [] when the form has no such key; None when it has one this could not read, so the
+    caller fails and never passes over a form it did not understand."""
+    m = LABEL_KEY.search(text)
+    if not m:
+        return []
+    rest = m.group(1).split(" #")[0].strip()
+    if rest.startswith("["):
+        if not rest.endswith("]"):
+            return None
+        if not rest[1:-1].strip():
+            return []  # an empty list: the form asks for no label
+        items = rest[1:-1].split(",")
+    elif rest:
+        items = rest.strip("\"'").split(",")
+    else:
+        items = []
+        for line in text[m.end():].split("\n")[1:]:
+            item = LABEL_ITEM.match(line)
+            if item:
+                items.append(item.group(1))
+            elif line.strip():
+                break
+    out = [x.strip().strip("\"'").strip() for x in items]
+    return out if out and all(out) else None
+
+
+def labels_needed(root: str) -> tuple[dict[str, list[str]], list[str]]:
+    """The labels the repository must already have, each with the files that need it, and the forms whose labels
+    could not be read.
+
+    An issue form names its labels, and GitHub leaves out one the repository does not have, without saying so. A
+    workflow whose condition reads that label then never starts: a project files the form and nothing happens. `gh pr
+    create --label` and `gh issue create --label` refuse a label that does not exist. So three places count: a form's
+    `labels:` key, a label a workflow condition reads, and a label passed with `--label`. A label a workflow only
+    adds with `--add-label` is left out: the workflow creates it first."""
+    need: dict[str, list[str]] = {}
+    unread: list[str] = []
+    for sub in (".github/ISSUE_TEMPLATE", ".github/workflows"):
+        folder = os.path.join(root, sub)
+        for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+            if not name.endswith((".yml", ".yaml")):
+                continue
+            text = open(os.path.join(folder, name), encoding="utf-8").read()
+            if sub.endswith("ISSUE_TEMPLATE"):
+                got = form_labels(text)
+                if got is None:
+                    unread.append(f"{sub}/{name}")
+                found = got or []
+            else:
+                found = [next(g for g in m.groups() if g) for r in (LABEL_READ, LABEL_ARG) for m in r.finditer(text)]
+            for label in found:
+                if f"{sub}/{name}" not in need.setdefault(label, []):
+                    need[label].append(f"{sub}/{name}")
+    return need, unread
+
+
+def labels_missing(need: dict[str, list[str]], have: list[str]) -> list[str]:
+    """The needed labels the repository does not have. GitHub compares label names without regard to case."""
+    got = {h.casefold() for h in have}
+    return sorted(n for n in need if n.casefold() not in got)
+
+
 def main(argv: list[str]) -> int:  # noqa: C901
-    opt = {k: argv[argv.index(k) + 1] for k in ("--root", "--from-issue", "--issue-url", "--github-output", "--today")
+    opt = {k: argv[argv.index(k) + 1] for k in ("--root", "--from-issue", "--issue-url", "--github-output", "--today",
+                                                "--labels")
            if k in argv and argv.index(k) + 1 < len(argv)}
     root = os.path.abspath(opt.get("--root", ROOT))
+    if "--labels" in argv:
+        try:
+            have = [str(x["name"]) for x in json.load(open(opt["--labels"], encoding="utf-8"))]
+        except (KeyError, OSError, TypeError, ValueError) as e:
+            print(f"matrix-rows: cannot read the label list ({type(e).__name__}): pass the file that "
+                  "`gh label list --limit 200 --json name` writes")
+            return 2
+        need, unread = labels_needed(root)
+        for form in unread:
+            print(f"matrix-rows: could not read the labels of {form}: write them as a list or a comma-separated string")
+        if unread:
+            return 1
+        if not need:
+            print("matrix-rows: found no label that a form or a workflow needs under .github: nothing was checked")
+            return 1
+        missing = labels_missing(need, have)
+        for label in missing:
+            print(f"matrix-rows: the repository has no label '{label}', needed by {', '.join(need[label])}: "
+                  f"create it (gh label create '{label}')")
+        print(f"matrix-rows: {len(need)} label(s) needed by the forms and workflows, {len(missing)} missing")
+        return 1 if missing else 0
     if "--from-issue" in opt:
         body = open(opt["--from-issue"], encoding="utf-8").read()
         row, run_link, bad = from_issue(body, opt.get("--issue-url", ""), opt.get("--today", ""))
@@ -813,6 +908,22 @@ def main(argv: list[str]) -> int:  # noqa: C901
             for k in ("release", "evidence", "tier", "attestation", "program_start", "program_end", "program_notice"):
                 if prev.get(k) and (k not in ("program_start", "program_end", "program_notice") or row["consent"].get("hook")):  # type: ignore[union-attr]
                     row[k] = prev[k]
+            # What a maintainer run runs is agreed with the project and written by a maintainer (XC-166): the form has
+            # no field for it, so an update from the form keeps it. It goes when the form no longer carries the
+            # maintainer-run consent, and a live arrangement goes when the form names another testnet endpoint: a
+            # run must never reach an endpoint the project has replaced.
+            arranged = prev.get("maintainer")
+            if isinstance(arranged, dict):
+                gone = ""
+                if row["consent"].get("maintainer_run") is not True:  # type: ignore[union-attr]
+                    gone = "the form no longer carries the maintainer-run consent"
+                elif arranged.get("kind") == "live" and arranged.get("endpoint") != row.get("testnet_endpoint"):
+                    gone = "the form now names another testnet endpoint"
+                if gone:
+                    print(f"note: the maintainer run arrangement was removed: {gone}. A maintainer arranges it again "
+                          "with the project.")
+                else:
+                    row["maintainer"] = arranged
         os.makedirs(os.path.join(root, ROWS), exist_ok=True)
         with open(os.path.join(root, ROWS, f"{row['slug']}.json"), "w", encoding="utf-8") as f:
             json.dump(row, f, indent=1, ensure_ascii=False)
