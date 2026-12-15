@@ -334,7 +334,8 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
                        "tools/matrix_freshness.py", ".github/workflows/matrix-freshness.yml",
                        "tools/run_queue.py", ".github/workflows/run-queue.yml", "tools/attestation.py",
                        "tools/matrix_withdraw.py", "tools/release_watch.py", "tools/merchant_rows.py",
-                       "tools/auto_listing.py", "tools/pin_suite.py", ".github/workflows/conformance.yml",
+                       "tools/auto_listing.py", "tools/pin_suite.py", "tools/owner_add.py", "tools/verify-owner-add.mjs",
+                       ".github/workflows/conformance.yml",
                        ".github/workflows/matrix-auto-merge.yml", ".github/workflows/e2e-listing.yml",
                        ".github/workflows/acceptance-listing.yml"),
      "the compatibility matrix: docs/compat-matrix.json and the table in docs/MATRIX.md, generated from the "
