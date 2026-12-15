@@ -859,6 +859,25 @@ class Demos(unittest.TestCase):
 class SelfRunHelpers(unittest.TestCase):
     """The self-run waits for the server's own HTTP answer, and reads S0 from the live run only when it held."""
 
+    def test_run_suite_grades_with_the_suite_root_it_is_given(self) -> None:
+        # a pinned checkout passed as suite_root is the suite that grades; the default stays this checkout
+        seen: list[str] = []
+        real = MR.subprocess.run
+
+        def spy(cmd: list[str], **kw: object) -> object:
+            seen.append(str(kw["env"]["PYTHONPATH"]))  # type: ignore[index]
+            return real(["true"], check=False)
+
+        MR.subprocess.run = spy  # type: ignore[assignment]
+        self.addCleanup(setattr, MR.subprocess, "run", real)
+        private = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, private, True)
+        pinned = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, pinned, True)
+        MR.run_suite(["x"], private, suite_root=pinned)
+        MR.run_suite(["x"], private)
+        self.assertEqual(seen, [str(pinned / "src"), str(MR.ROOT / "src")])
+
     def test_wait_http_needs_an_http_answer_not_an_open_port(self) -> None:
         answers = iter([0, 0, 402])
         self.assertTrue(MR.wait_http("http://127.0.0.1:1/paid", 5, get=lambda u: (next(answers), {}, b"")))

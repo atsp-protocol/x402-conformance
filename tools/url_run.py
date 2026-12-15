@@ -195,8 +195,9 @@ def _offers(resp: dict[str, Any]) -> list[Any]:
 def run(url: str, *, consent: set[str], repository: str, opener: Callable[..., Any] | None = None,
         resolve: Resolver = system_resolve, pacer: Pacer | None = None) -> dict[str, Any]:
     pacer = pacer or Pacer(MIN_INTERVAL, MAX_REQUESTS)
-    if pacer.max_requests != MAX_REQUESTS or pacer.min_interval < MIN_INTERVAL:
-        raise ValueError(f"url mode runs at --max-requests {MAX_REQUESTS} --min-interval {MIN_INTERVAL:g}")
+    if pacer.max_requests is None or pacer.max_requests > MAX_REQUESTS or pacer.min_interval < MIN_INTERVAL:
+        # a caller's own limits may only lower the cap and raise the interval
+        raise ValueError(f"url mode runs at most {MAX_REQUESTS} requests, at least {MIN_INTERVAL:g} s apart")
     doc: dict[str, Any] = {"mode": "url", "url": url, "networks": [], "consent": sorted(consent), "results": {},
                            "requests": pacer.requests, "eligible": False,
                            "ownership": {"proven": False, "result": "not checked"},

@@ -375,10 +375,12 @@ def write_bundle(out: Path, doc: dict[str, Any], row: dict[str, Any], tier: str,
                                     encoding="utf-8")
 
 
-def run_suite(cmd: list[str], private: Path) -> dict[str, Any] | None:
+def run_suite(cmd: list[str], private: Path, suite_root: Path = ROOT) -> dict[str, Any] | None:
+    """Run the suite command with suite_root's src on PYTHONPATH: this repository by default, or a pinned checkout of
+    it that the caller names. Never the row's own code."""
     res = private / "suite.json"
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "ACTIONS_", "X402_"))}
-    env["PYTHONPATH"] = str(ROOT / "src")  # the suite is this repository's, never the row's
+    env["PYTHONPATH"] = str(suite_root / "src")
     with open(res, "wb") as f, open(private / "suite.err", "wb") as e:
         subprocess.run(cmd, stdout=f, stderr=e, cwd=str(private), env=env, timeout=900, check=False)
     try:
@@ -388,7 +390,8 @@ def run_suite(cmd: list[str], private: Path) -> dict[str, Any] | None:
     return doc if isinstance(doc, dict) else None
 
 
-def run_package(plan: dict[str, Any], version: str, root: Path, private: Path) -> dict[str, Any] | None:
+def run_package(plan: dict[str, Any], version: str, root: Path, private: Path,
+                suite_root: Path = ROOT) -> dict[str, Any] | None:
     tag = f"x402-mrun-{secrets.token_hex(6)}"
     log = open(private / "docker.log", "wb")
     ctx = root / plan["dir"] if plan["dir"] is not None else private / "ctx"
@@ -406,7 +409,7 @@ def run_package(plan: dict[str, Any], version: str, root: Path, private: Path) -
         if not wait_port(port, 60):
             return None
         time.sleep(0.5)
-        doc = run_suite(suite_cmd(f"http://127.0.0.1:{port}{plan['path']}", live=False), private)
+        doc = run_suite(suite_cmd(f"http://127.0.0.1:{port}{plan['path']}", live=False), private, suite_root)
         if doc is not None:
             doc.update({"tier": TIER_PACKAGE, "package": {"registry": plan["registry"], "name": plan["name"],
                                                           "version": version}})

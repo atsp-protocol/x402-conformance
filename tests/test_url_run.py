@@ -328,6 +328,19 @@ class Cap(unittest.TestCase):
             url_run.run(URL, consent=set(), repository=REPO, opener=paywall(), resolve=lambda h: PUBLIC,
                         pacer=Pacer(1, 8, log=io.StringIO()))
 
+    def test_a_caller_may_only_lower_the_cap_and_raise_the_interval(self) -> None:
+        # a sender's own limits can only tighten the run (XC-217-AC07 builds on this)
+        for cap, gap in ((9, 5), (8, 4.9), (None, 5)):
+            with self.assertRaises(ValueError, msg=(cap, gap)):
+                url_run.run(URL, consent=set(), repository=REPO, opener=paywall(), resolve=lambda h: PUBLIC,
+                            pacer=Pacer(gap, cap, log=io.StringIO()))
+        for cap, gap in ((3, 5), (8, 10), (1, 60)):
+            c = Clock()
+            r = url_run.run(URL, consent=set(), repository=REPO, opener=paywall(), resolve=lambda h: PUBLIC,
+                            pacer=Pacer(gap, cap, log=io.StringIO(), clock=c.now, sleep=c.sleep, wall=lambda: 0.0))
+            self.assertLessEqual(len(r["requests"]), cap)
+            self.assertEqual((r["pacing"]["max_requests"], r["pacing"]["min_interval_s"]), (cap, float(gap)))
+
     def test_r24_recorded_not_run(self) -> None:
         r = run(paywall(), {"unpaid_head", "unpaid_post"})
         self.assertEqual(r["results"]["R24"]["status"], "not_run")
