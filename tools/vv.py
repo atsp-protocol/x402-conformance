@@ -333,6 +333,9 @@ def verify_run(want: list[str], shard: tuple[int, int] | None, rdir: str | None,
         rows = []
         start = time.monotonic()
         for c in t["criteria"]:
+            # XC-174: one flushed line on stderr as each criterion starts, so a shard that runs into its job limit
+            # names the criterion it was on (the summary on stdout prints only at the end).
+            print(f"vv: start {c['id']} at {time.strftime('%H:%M:%SZ', time.gmtime())}", file=sys.stderr, flush=True)
             ok, detail = check(c["verifier"], t)
             rows.append({"id": c["id"], "mandatory": c.get("mandatory", True), "pass": ok, "detail": detail,
                          "statement": c["statement"], "pending": detail.startswith(PENDING)})

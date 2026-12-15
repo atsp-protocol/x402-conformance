@@ -10,6 +10,15 @@
   body names a different amount and network, and reads what the client hands its caller: the header's price passes,
   the body's fails, and no price at all is not applicable. `docs/ARCHITECTURE.md` also names `ts/src/client-header.ts`,
   the C8 module that XC-153 adds. The catalogue has 86 checks.
+- The three slowest test modules run faster on the same tests (task XC-174). `tests/test_interdeps.py` reuses the real
+  answer of `tools/mutation_matrix.py --check` for identical inputs (every `.py` under `src/` and `tests/`, the TypeScript
+  tests, the tool and its committed matrix), and copies the tree only for tests that change it; `tests/test_parity.py`
+  makes the plain parity run in full and then the fault and outbound-probe runs in parallel without reinstalling the
+  harnesses; `tests/test_offline.py` shares one plain demo run between the three tests that only read it. No test or
+  assertion is removed. `tools/suite_times.py` gives each test module's seconds from a GitHub job log of the
+  `unittest -v` run, so the times are measured on CI.
+- vv names each criterion on stderr as it starts (`vv: start <id> at <time>`, flushed), so a vv shard that reaches its
+  job limit shows which criterion it was on (task XC-174).
 - vv runs each command and metric criterion in its own process group (task XC-174). On a timeout it kills that
   whole group and returns 124 within seconds. Before, `subprocess.run` killed only the shell and then waited on the
   output pipes, which a child the command had started (a test runner's node or python worker) kept open: the shard
