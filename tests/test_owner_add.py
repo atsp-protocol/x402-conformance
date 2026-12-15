@@ -11,6 +11,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -28,6 +29,13 @@ CLEAN_ENV = {"PATH": "/usr/bin:/bin", "HOME": "/tmp"}
 # Unique tokens planted in every private field: none may appear in any written file or in the output.
 SECRET = ["finding-text-7Q2", "hold-reason-K9x", "person@example.invalid", "<msg-4f1e@mail.example.invalid>",
           "Dear team, quoted mail line Z3", "finding-id-private-q7x2"]
+
+
+# The version of the suite under test, read from its own tree as tools/owner_add.py reads it. The live-mode tests copy
+# that tree as "the pinned suite", so what a run records is this value, whatever release the tree is at.
+_VERSION = re.search(r'^__version__ = "([^"]+)"', (ROOT / "src/x402conf/__init__.py").read_text(encoding="utf-8"), re.M)
+assert _VERSION is not None, "src/x402conf/__init__.py states no __version__"
+SUITE_VERSION = _VERSION.group(1)
 
 
 def tree() -> pathlib.Path:
@@ -530,7 +538,7 @@ class Live(_LiveBase):
         ev = json.loads((self.root / "evidence/owner-add/demo/evidence.json").read_text())
         self.assertEqual(ev["requests"], 2)
         self.assertEqual(sorted(c["id"] for c in ev["checks"]), ["P1", "P10"])  # not_run is not graded
-        self.assertEqual(ev["suite"], {"commit": PIN, "version": "1.7.0"})
+        self.assertEqual(ev["suite"], {"commit": PIN, "version": SUITE_VERSION})
         written = "".join(p.read_text() for p in (self.root / "evidence").rglob("*.json")) + \
             (self.root / "matrix/rows/demo.json").read_text() + out
         for s in SECRET:
@@ -546,7 +554,7 @@ class Live(_LiveBase):
         row = json.loads((self.root / "matrix/rows/demo.json").read_text())
         v = matrix_rows.view([row], str(self.root))[0]
         self.assertEqual((v["tier"], v["tier_label"], v["last_run"], v["suite_tag"]),
-                         ("maintainer-live", matrix_rows.OWNER_LIVE_LABEL, "2026-12-15", "v1.7.0"))
+                         ("maintainer-live", matrix_rows.OWNER_LIVE_LABEL, "2026-12-15", "v" + SUITE_VERSION))
         self.assertEqual((v["checks_passed"], v["checks_applicable"]), (2, 2))
         self.assertIn("evidence/owner-add/demo/evidence.json", str(v["evidence"]))
         changed = {**row, "version": "1.2.1"}  # a row edited after the run is not the row the evidence binds

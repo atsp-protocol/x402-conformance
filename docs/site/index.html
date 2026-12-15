@@ -132,10 +132,12 @@ x402conf report --dir DIR --sarif out.sarif --junit junit.xml --badge badge.json
 <tr><td>R22</td><td>the paid response loses the handler's 2xx status or headers: a 201 or a 202 is rewritten to 200</td></tr>
 <tr><td>R23</td><td>a client that disconnects while <code>/settle</code> is in flight is charged, and a resend of the same payment doesn't get the settled result or is charged again</td></tr>
 <tr><td>R24</td><td>a malformed <code>PAYMENT-SIGNATURE</code> (not base64, not JSON or not an object) gets a 5xx, a dropped connection or the content instead of 402 or 400</td></tr>
+<tr><td>R25</td><td>your server fails after the payment has settled and answers with an error that carries neither the content nor the transaction, so the buyer can't reconcile a payment that was taken and not served</td></tr>
 <tr><td>U1-U3</td><td>an <code>upto</code> route settles more than the maximum the client signed (U1), reports another amount than it settled (U2), or offers the <code>upfront</code> flow (U3)</td></tr>
 <tr><td>B1-B3</td><td>a <code>batch-settlement</code> route serves a voucher it has already been paid with or no commitment identifier (B1), claims a channel more than once in a run (B2), or records a failed claim as claimed (B3)</td></tr>
 <tr><td>X1, X2</td><td>a paid MCP tool's unpaid call doesn't answer <code>isError</code> with the offer in <code>structuredContent</code> and <code>content[0].text</code> (X1), or a paid call gets the tool's result when <code>/settle</code> times out, answers broken, is pending, fails or is a duplicate (X2)</td></tr>
 <tr><td>C1-C5</td><td>your client hands a 402 to its caller as a success (C1), signs an offer outside its networks or above its maximum (C2), pays the V1 offer when the 402 also carries V2 (C3), signs a second payment for a job key after a crash between the settle and its own record (C4, graded on the reference pattern in the suite's own tests; no exported check yet), or returns a 2xx whose body is an x402 payment-required object, or that carries <code>PAYMENT-REQUIRED</code>, as the resource (C5)</td></tr>
+<tr><td>C6-C8</td><td>your client reports to its caller a price from the 402's JSON body when it disagrees with <code>PAYMENT-REQUIRED</code> (C6), follows a redirect on its paid request and sends the signed payment to an origin the buyer never chose (C7), or sends a <code>PAYMENT-SIGNATURE</code> that isn't base64-encoded JSON (C8)</td></tr>
 </table>
 
 <h2 id="results">Results</h2>

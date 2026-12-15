@@ -1,13 +1,13 @@
 # Roadmap
 
-**Where it stands.** 1.7.0 is the current release (2026-12-12), and it is still marked experimental. S0 to S4 check a
+**Where it stands.** 1.7.1 is the current release (2026-12-15), and it is still marked experimental. S0 to S4 check a
 facilitator's `GET /supported`; S5, F1 to F15 and F14a run against fault-injected facilitator doubles (F16 is graded in the suite's own tests) (and F1 to F6 over
 real `/verify` and `/settle` on Solana devnet); P1 to P7 check any paid URL's 402 answer with one unpaid GET; R0 to
 R10, R14 and R20 (with R20c) put a misbehaving facilitator in front of your own paid route on Solana devnet or Base
 Sepolia from the CLI and the Action, R11 and R11a to R11f check payment-to-request binding on that route, and R12,
 R13, R15 to R19, R16a, R21, R22 to R24, W1 to W3, D1, G1, U1 to U3, B1 to B3, X1 and X2 run from code; P9 and P10
 check discovery metadata and the host manifest; C1 to C3 and C5 grade a client; and the Lean models cover the credit
-rule, nonces, timeouts, `settlement_pending` and concurrent settles. There are no public users yet.
+rule, nonces, timeouts, `settlement_pending` and concurrent settles. One project runs the suite in its own CI ([ADOPTION.md](ADOPTION.md)).
 [RELEASES.md](RELEASES.md) lists every release and what it added.
 
 **What 1.6.0 and 1.7.0 shipped, and what is next.** 1.5.0 (2026-10-23) added thirteen checks (S5, F12, R12, R13, R15,
@@ -21,8 +21,8 @@ twenty-two checks: the MCP transport (X1, X2, XC-33), settlement preemption (R21
 `batch-settlement` schemes (U1 to U3, B1 to B3, XC-35), discovery and A2A (D1, G1, XC-36), the sign-in-with-x rules
 (W1 to W3, XC-37), the same-id re-signed retry (R20c, XC-38), P9 and P10 (XC-85), F14a (XC-123), F15, F16 and C4
 (XC-58) and C5 (XC-131), with paid probes that sign real test payments with a throwaway key, paced live targets and
-the opt-in two-tier matrix ([RELEASES.md](RELEASES.md#170) has the whole list). Next is the release gate below
-(XC-32).
+the opt-in two-tier matrix ([RELEASES.md](RELEASES.md#170) has the whole list). 1.7.1 (XC-208) adds C6, C7, C8 and R25,
+url mode and the listing loop to it. Next is the release gate below (XC-32).
 
 **Where it's going.** Having many checks is not the same as covering the security boundary that matters. The question
 a seller actually needs answered is: *does this payment authorise this request, is what was bought actually
@@ -219,7 +219,7 @@ Go quickstarts (A4) are green.
 
 | task | acceptance |
 |---|---|
-| XC-51 `x402conf devnet --facilitator http://127.0.0.1:<port>` on Base Sepolia (`eip155:84532`): the F checks that need only `/verify`, over real `/verify` against any loopback facilitator, with throwaway keys and no `/settle` | each launchable self-hosted facilitator in [MATRIX.md](MATRIX.md) has an evidence folder with `run.json` and `SHA256SUMS`; a failing row says "under disclosure" until SECURITY.md's window clears; nothing off loopback is called |
+| XC-51 `x402conf devnet --facilitator http://127.0.0.1:<port>` on Base Sepolia (`eip155:84532`): the F checks that need only `/verify`, over real `/verify` against any loopback facilitator, with throwaway keys and no `/settle` | each launchable self-hosted facilitator in [MATRIX.md](MATRIX.md) has an evidence folder with `run.json` and `SHA256SUMS`; a failing row is never published (XC-165); nothing off loopback is called |
 
 ## After XC-51 to XC-53: a parity oracle first, then coverage (XC-54 to XC-78, signed)
 
@@ -269,10 +269,12 @@ and Base Sepolia today.
 chain family, network, scheme, transfer method, x402 version, transport, profile and the USENIX crosswalk) and two more
 views: parity, with the SDKs side by side, and coverage, with rows per family and language. It shows evidence only.
 There is no score, rank, grade or "certified" anywhere, and an acceptance criterion fails if one appears. A failing
-cell for a third-party implementation says "under disclosure", with no per-check detail, until 2027-01-21; after that
-date a row shows per-check detail only once SECURITY.md's window for its report has cleared.
+check is never published: a project is listed only with a run that passed every check it ran (XC-165), and failing
+results go to the project privately.
 
-**What stays out.** Hosted facilitators are never called; a hosted service is covered only where its code is open
+**What stays out.** Hosted facilitators are not called, except in a facilitator maintainer run by arrangement, with the
+operator's written permission: one `GET /supported` and at most seven unpaid `/verify` and `/settle` fault bodies
+([MATRIX.md](MATRIX.md)); a hosted service is covered only where its code is open
 and I can build and run it on loopback, and the rest are listed in the ledger as out of reach. No mainnet: chains whose
 SDK default is mainnet-only get a testnet twin only where one exists with a compatible token. Settles happen only where
 a task says so and I have allowed it (XC-67), in test tokens. The total estimate is 93 to 129 working days.

@@ -12,7 +12,16 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from matrix_rows import alignment, badge_svg, badge_text, own_text, problems  # noqa: E402
+from matrix_rows import (  # noqa: E402
+    alignment,
+    badge_svg,
+    badge_text,
+    form_labels,
+    labels_missing,
+    labels_needed,
+    own_text,
+    problems,
+)
 
 TOOL = os.path.join(ROOT, "tools", "matrix_rows.py")
 ISSUE = "https://github.com/atsp-protocol/x402-conformance/issues/7"
@@ -158,6 +167,60 @@ class MatrixRows(unittest.TestCase):
         self.assertEqual((row["consent"]["hook"], row["consent"]["unpaid_head"]), (True, True))
         form = open(os.path.join(ROOT, ".github", "ISSUE_TEMPLATE", "matrix-row.yml"), encoding="utf-8").read()
         self.assertIn("also allow one unpaid HEAD request per tier-1 run", form)
+
+    def test_an_update_from_the_form_keeps_the_arranged_maintainer_run_while_consent_and_endpoint_stand(self) -> None:
+        tick = "- [X] Optitransfer may run the suite against the endpoint or package named here, by arrangement"
+        end = "https://pay.example.org/x402/testnet/audit"
+        form = {"Maintainer run": tick, "Testnet endpoint URL (if any)": end}
+        path = os.path.join(self.root, "matrix", "rows", "example-pay.json")
+        arranged = {"kind": "live", "endpoint": end, "testnet_id": "eip155:84532"}
+
+        def arrange() -> None:  # a maintainer writes what the run runs: the form has no field for it
+            row = json.load(open(path))
+            row["maintainer"] = arranged
+            with open(path, "w") as f:
+                json.dump(row, f, indent=1)
+
+        self.assertEqual(self.submit(body(**form))[0], 0)
+        self.assertNotIn("maintainer", json.load(open(path)))
+        arrange()
+        # the same form again (an edit, a relabel, a re-run of the workflow), and an edit of another field: kept
+        for over in ({}, {"Version or commit": "1.5.0"}):
+            rc, out = self.submit(body(**{**form, **over}))
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(json.load(open(path)).get("maintainer"), arranged, over)
+            self.assertNotIn("maintainer run arrangement", out)
+        # the project names another endpoint: the old arrangement must not survive, and the output says so
+        rc, out = self.submit(body(**{**form, "Testnet endpoint URL (if any)": "https://new.example.org/x402/audit"}))
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("maintainer", json.load(open(path)))
+        self.assertIn("the maintainer run arrangement was removed: the form now names another testnet endpoint", out)
+        # the consent is withdrawn: the arrangement goes with it
+        self.assertEqual(self.submit(body(**form))[0], 0)
+        arrange()
+        rc, out = self.submit(body(**{"Testnet endpoint URL (if any)": end}))
+        self.assertEqual(rc, 0, out)
+        row = json.load(open(path))
+        self.assertIs(row["consent"]["maintainer_run"], False)
+        self.assertNotIn("maintainer", row)
+        self.assertIn("the maintainer run arrangement was removed: the form no longer carries the maintainer-run consent",
+                      out)
+
+    def test_an_update_keeps_a_package_arrangement_which_names_no_endpoint(self) -> None:
+        tick = "- [X] Optitransfer may run the suite against the endpoint or package named here, by arrangement"
+        path = os.path.join(self.root, "matrix", "rows", "example-pay.json")
+        self.assertEqual(self.submit(body(**{"Maintainer run": tick}))[0], 0)
+        row = json.load(open(path))
+        row["maintainer"] = {"kind": "package", "package": {"registry": "npm", "name": "example-pay", "start": ["node", "s.js"],
+                                                            "port": 4021}}
+        with open(path, "w") as f:
+            json.dump(row, f, indent=1)
+        # the form also names a testnet endpoint: that concerns a live run only, a package arrangement stays
+        rc, out = self.submit(body(**{"Maintainer run": tick, "Version or commit": "1.5.0",
+                                      "Testnet endpoint URL (if any)": "https://pay.example.org/x402/testnet/audit"}))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual((json.load(open(path)).get("maintainer") or {}).get("kind"), "package")
+        self.assertNotIn("maintainer run arrangement", out)
 
     def test_maintainer_run_is_a_separate_optional_consent(self) -> None:
         tick = "- [X] Optitransfer may run the suite against the endpoint or package named here, by arrangement"
@@ -474,6 +537,128 @@ OLD_RESULT = ("external-verified", {"counts": {"passed": 9, "applicable": 9, "ex
                                                "needs_self_hosted": 70, "failed": 0},
                                     "last_run": "2026-10-20", "suite_tag": "v1.6.0", "suite_status": "earlier",
                                     "na": {}, "evidence": "https://example.invalid/run"})
+
+
+class Labels(unittest.TestCase):
+    """A label a form or a workflow needs must exist in the repository: GitHub drops a form's label it does not have,
+    and the row workflow, which runs only on issues labelled matrix-row, then never starts."""
+
+    FORMS = {"bug": "bug.yml", "results": "add-facilitator.yml", "matrix-row": "matrix-row.yml",
+             "false-positive": "false-positive.yml", "check-proposal": "check-proposal.yml",
+             "corpus-case": "corpus-case.yml"}
+
+    def run_tool(self, have: object, root: str = ROOT, raw: str | None = None) -> subprocess.CompletedProcess:
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "labels.json")
+            with open(f, "w", encoding="utf-8") as fh:
+                fh.write(raw if raw is not None else json.dumps([{"name": n} for n in have]))  # type: ignore[union-attr]
+            return subprocess.run([sys.executable, TOOL, "--labels", f, "--root", root], capture_output=True, text=True)
+
+    def test_every_form_label_and_every_label_a_workflow_reads_or_passes_is_needed(self) -> None:
+        need, unread = labels_needed(ROOT)
+        self.assertEqual(unread, [])
+        for label, form in self.FORMS.items():
+            self.assertIn(f".github/ISSUE_TEMPLATE/{form}", need.get(label, []), label)
+        # the row workflow reads the label in its condition and passes it to gh pr create; two more workflows pass it
+        for wf in ("matrix-row.yml", "run-queue.yml", "matrix-freshness.yml"):
+            self.assertIn(f".github/workflows/{wf}", need["matrix-row"], wf)
+        # labels a workflow creates itself before adding them are not asked of the repository
+        self.assertNotIn("matrix-row: valid", need)
+        self.assertNotIn("matrix-row: needs changes", need)
+        self.assertEqual(set(need), set(self.FORMS), "a new needed label: add it to FORMS and create it in the repository")
+
+    def test_all_present_passes_and_case_does_not_matter(self) -> None:
+        r = self.run_tool(list(self.FORMS) + ["question"])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("6 label(s) needed by the forms and workflows, 0 missing", r.stdout)
+        self.assertEqual(self.run_tool([n.upper() for n in self.FORMS]).returncode, 0)
+        self.assertEqual(labels_missing({"matrix-row": ["x"]}, ["Matrix-Row"]), [])
+
+    def test_a_missing_or_renamed_label_fails_and_names_the_label_and_who_needs_it(self) -> None:
+        for gone, other in (("matrix-row", "matrix row"), ("results", "result")):
+            with self.subTest(gone=gone):
+                r = self.run_tool([n for n in self.FORMS if n != gone] + [other])
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(f"the repository has no label '{gone}'", r.stdout)
+                self.assertIn(f".github/ISSUE_TEMPLATE/{self.FORMS[gone]}", r.stdout)
+                self.assertIn("1 missing", r.stdout)
+        r = self.run_tool([n for n in self.FORMS if n != "matrix-row"])
+        self.assertIn(".github/workflows/matrix-row.yml", r.stdout)
+        self.assertEqual(self.run_tool([]).returncode, 1)
+
+    def test_an_unreadable_list_and_a_tree_with_nothing_to_check_are_refused(self) -> None:
+        for raw in ("not json", '{"name": "bug"}', '[{"label": "bug"}]', "[1]"):
+            with self.subTest(raw=raw):
+                r = self.run_tool(None, raw=raw)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn("cannot read the label list", r.stdout)
+        r = subprocess.run([sys.executable, TOOL, "--labels", os.path.join(ROOT, "no-such-file.json")],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        with tempfile.TemporaryDirectory() as empty:  # a check that finds nothing to check must not pass
+            r = self.run_tool(list(self.FORMS), root=empty)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("nothing was checked", r.stdout)
+
+    def tree(self, forms: dict[str, str], workflows: dict[str, str]) -> str:
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        for sub, files in ((".github/ISSUE_TEMPLATE", forms), (".github/workflows", workflows)):
+            os.makedirs(os.path.join(d, sub))
+            for name, text in files.items():
+                with open(os.path.join(d, sub, name), "w", encoding="utf-8") as f:
+                    f.write(text)
+        return d
+
+    def test_a_label_only_a_workflow_condition_reads_is_needed_in_both_shapes(self) -> None:
+        # no form names these two: only the conditions do, so they are found by the condition rule or not at all
+        wf = ("on:\n  issues:\n    types: [labeled]\njobs:\n  a:\n"
+              "    if: contains(github.event.issue.labels.*.name, 'queue-me') && github.event.issue.state == 'open'\n"
+              "  b:\n    if: github.event.label.name == 'publish-now'\n")
+        root = self.tree({"bug.yml": "name: Bug\nlabels: [bug]\nbody: []\n"}, {"queue.yml": wf})
+        need, unread = labels_needed(root)
+        self.assertEqual(unread, [])
+        self.assertEqual(need, {"bug": [".github/ISSUE_TEMPLATE/bug.yml"], "queue-me": [".github/workflows/queue.yml"],
+                                "publish-now": [".github/workflows/queue.yml"]})
+        r = self.run_tool(["bug", "queue-me"], root=root)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("the repository has no label 'publish-now', needed by .github/workflows/queue.yml", r.stdout)
+        r = self.run_tool(["bug", "publish-now"], root=root)
+        self.assertIn("the repository has no label 'queue-me', needed by .github/workflows/queue.yml", r.stdout)
+        self.assertEqual(self.run_tool(["bug", "queue-me", "publish-now"], root=root).returncode, 0)
+
+    def test_a_form_names_its_labels_as_an_inline_list_a_block_list_or_one_string(self) -> None:
+        for text, want in (("labels: [bug]\n", ["bug"]), ('labels: ["a b", c]\n', ["a b", "c"]),
+                           ("labels: a, b\n", ["a", "b"]), ('labels: "a, b"\n', ["a", "b"]),
+                           ('labels:\n  - a\n  - "b c"\nbody:\n', ["a", "b c"]), ("labels:\n- a\nbody: x\n", ["a"]),
+                           ("labels: [bug]  # triage\n", ["bug"]), ("labels: []\n", []), ("name: x\nbody: y\n", [])):
+            with self.subTest(text=text):
+                self.assertEqual(form_labels("name: A form\n" + text), want)
+        root = self.tree({"block.yml": "name: Block\nlabels:\n  - triage\n  - needs-info\nbody: []\n"}, {})
+        r = self.run_tool(["triage"], root=root)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("the repository has no label 'needs-info', needed by .github/ISSUE_TEMPLATE/block.yml", r.stdout)
+        self.assertEqual(self.run_tool(["triage", "needs-info"], root=root).returncode, 0)
+
+    def test_a_form_whose_labels_cannot_be_read_fails_and_is_named(self) -> None:
+        for text in ("labels: [a\n", "labels:\nbody: x\n", "labels: [a, ]\n", "labels: ,\n"):
+            with self.subTest(text=text):
+                self.assertIsNone(form_labels(text))
+                root = self.tree({"odd.yml": "name: Odd\n" + text, "bug.yml": "labels: [bug]\n"}, {})
+                r = self.run_tool(["bug", "a"], root=root)  # every readable label is present: only the form fails it
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("could not read the labels of .github/ISSUE_TEMPLATE/odd.yml", r.stdout)
+
+    def test_ci_reads_the_repository_labels_and_runs_the_check(self) -> None:
+        ci = open(os.path.join(ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8").read()
+        step = [b for b in ci.split("\n      - ") if "tools/matrix_rows.py --labels" in b]
+        self.assertEqual(len(step), 1, "one CI step runs the label check")
+        self.assertIn("gh label list", step[0])
+        self.assertIn('--repo "$GITHUB_REPOSITORY"', step[0])
+        self.assertIn("GH_TOKEN: ${{ github.token }}", step[0])
+        self.assertNotIn("|| true", step[0])
+        # a contributor's fork has none of these labels and serves no form: the step is for the repository itself
+        self.assertIn("if: ${{ !github.event.repository.fork }}", step[0])
 
 
 def old_suite_view():
