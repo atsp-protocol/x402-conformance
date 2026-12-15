@@ -223,7 +223,7 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
     if doc.get("source_repository") != repo_of(row):
         bad.append("the attestation is from another repository than the row's")
     if doc.get("suite_status") != "current":
-        bad.append("rerun on current suite")
+        bad.append("tested with an earlier suite release than the accepted ones")
     run = run_of(doc)
     if run is None:
         return bad + ["the attested run.json is missing or not JSON"]

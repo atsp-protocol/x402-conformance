@@ -150,9 +150,9 @@ class Eligibility(unittest.TestCase):
         self.refused("another repository",
                      doc=verified(self.commit, run_doc(self.commit), source_repository="example/other"))
 
-    def test_rerun_on_current_suite(self) -> None:
-        self.refused("rerun on current suite",
-                     doc=verified(self.commit, run_doc(self.commit), suite_status="rerun on current suite"))
+    def test_an_earlier_suite_release_is_not_listed_automatically(self) -> None:
+        self.refused("earlier suite release",
+                     doc=verified(self.commit, run_doc(self.commit), suite_status="earlier"))
 
     def test_one_failing_check(self) -> None:
         # Passing only (XC-165): a fail, a warning or any other status is the one neutral line, alone.
