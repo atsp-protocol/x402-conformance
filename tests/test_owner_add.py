@@ -25,7 +25,7 @@ PIN = "a" * 40
 CLEAN_ENV = {"PATH": "/usr/bin:/bin", "HOME": "/tmp"}
 # Unique tokens planted in every private field: none may appear in any written file or in the output.
 SECRET = ["finding-text-7Q2", "hold-reason-K9x", "person@example.invalid", "<msg-4f1e@mail.example.invalid>",
-          "Dear Ryan, quoted mail line Z3"]
+          "Dear team, quoted mail line Z3", "finding-id-private-q7x2"]
 
 
 def tree() -> pathlib.Path:
@@ -46,7 +46,7 @@ def checklist(path: pathlib.Path, **kw) -> pathlib.Path:
     doc = {"hold": False, "hold_reason": SECRET[1], "unpaid_post": False,
            "feed": {"type": "npm", "name": "demo-pkg"},
            "contact_mail": SECRET[2], "message_id": SECRET[3], "quote": SECRET[4],
-           "findings": [{"id": "F1", "text": SECRET[0], "fixed_in": "1.2.0"}]}
+           "findings": [{"id": SECRET[5], "text": SECRET[0], "fixed_in": "1.2.0"}]}
     doc.update(kw)
     path.write_text(json.dumps(doc))
     return path
@@ -155,9 +155,10 @@ class Gate(unittest.TestCase):
         self.assertEqual(calls.ran, 0)
 
     def test_a_finding_fixed_above_the_version(self):
-        cl = checklist(self.priv / "c2.json", findings=[{"id": "F1", "text": SECRET[0], "fixed_in": "1.2.1"}])
+        cl = checklist(self.priv / "c2.json", findings=[{"id": SECRET[5], "text": SECRET[0], "fixed_in": "1.2.1"}])
         rc, out, err, calls = call(self.root, self.priv, ["--checklist", str(cl)])
         self.refused(rc, calls, "fixed_in above", out + err)
+        self.assertNotIn(SECRET[5], out + err)
         self.assertEqual((calls.fetched, calls.ran), ([], 0))
 
     def test_no_consent_date(self):

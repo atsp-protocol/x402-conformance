@@ -11,8 +11,10 @@ pass leaves nothing outside the machine.
 Runs only on the owner's machine: it refuses to start when CI or GITHUB_ACTIONS is set. The checklist is a private
 JSON file outside the repository (refused when its path is inside the repository or git tracks it):
     {"hold": false, "unpaid_post": false, "feed": {"type": "npm|pypi|github-releases|github-tags", "name": "..."},
-     "findings": [{"id": "F1", "fixed_in": "1.2.0", ...}, ...]}
-Only those named fields are read; nothing else in it is copied, printed or written.
+     "findings": [{"fixed_in": "1.2.0", ...}, ...]}
+Only those named fields are read; nothing else in it is copied, printed or written. A finding is named by its position
+in the list, never by an id (an id can be private or an advisory's); the evidence records only how many findings there
+were and the versions that fixed them.
 
 Order, and nothing is written before the last step:
   1. hold true: print 'waits', exit 3 (no reason, no request, no file).
@@ -138,8 +140,7 @@ def read_checklist(path: Path) -> dict[str, Any]:
     feed = doc.get("feed") if isinstance(doc.get("feed"), dict) else {}
     return {"hold": doc.get("hold") is True, "unpaid_post": doc.get("unpaid_post") is True,
             "feed": {"type": feed.get("type"), "name": feed.get("name")},
-            "findings": [{"id": str(f.get("id", "")), "fixed_in": f.get("fixed_in")} for f in findings
-                         if isinstance(f, dict)]}
+            "findings": [{"fixed_in": f.get("fixed_in")} for f in findings if isinstance(f, dict)]}
 
 
 def pinned_commit(root: Path) -> str:
@@ -182,7 +183,8 @@ def build(o: dict[str, str], result: dict[str, Any], cl: dict[str, Any]) -> tupl
                 "version": o["--version"], "tier": TIERS[mode], "consent_date": o["--consent-date"],
                 "suite": {"commit": suite.get("commit"), "version": suite.get("version")},
                 "checks": checks, "passed": True, "requests": int(result.get("requests") or 0),
-                "findings_fixed": [{"id": f["id"], "fixed_in": f["fixed_in"]} for f in cl["findings"]],
+                "findings_fixed": {"count": len(cl["findings"]),
+                                   "fixed_in": sorted({f["fixed_in"] for f in cl["findings"]})},
                 "row_sha256": sha256_canonical(row)}
     return row, evidence
 
@@ -219,11 +221,12 @@ def gate_and_run(o: dict[str, str], env: dict[str, str], fetch: Callable[[str], 
         dt.date.fromisoformat(day)
     except ValueError:
         raise Stop(1, "owner_add: --consent-date is not a real day") from None
-    for f in cl["findings"]:
+    # findings are named by their position in the checklist only: a finding id can be a private or advisory id
+    for n, f in enumerate(cl["findings"], 1):
         if not isinstance(f["fixed_in"], str) or version_tuple(f["fixed_in"]) is None:
-            raise Stop(1, f"owner_add: finding {f['id']} has no released fixed_in version")
+            raise Stop(1, f"owner_add: finding {n} of the checklist has no released fixed_in version")
         if not at_or_below(f["fixed_in"], o["--version"]):
-            raise Stop(1, f"owner_add: finding {f['id']} has fixed_in above --version {o['--version']}")
+            raise Stop(1, f"owner_add: finding {n} of the checklist has fixed_in above --version {o['--version']}")
     pin = pinned_commit(root)
     if suite_commit(Path(o.get("--suite") or root)) != pin:
         raise Stop(1, f"owner_add: the grading suite is not at the pinned commit {pin[:12]} (matrix/queue/suite.json)")
