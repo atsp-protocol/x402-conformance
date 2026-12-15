@@ -769,7 +769,8 @@ def render_blocks(root: str) -> dict[tuple[str, str], str]:
     major = rel.split(".")[0] if rel else "1"
     counts = (f"The catalogue has {len(cat)} checks in {len(fams)} families: {prof['normative']} normative, "
               f"{prof['security-profile']} security profile and {prof['resilience']} resilience "
-              f"([docs/COVERAGE.md]({SELF}/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has {st['tasks']} tasks and "
+              f"([docs/COVERAGE.md]({SELF}/blob/main/docs/COVERAGE.md)). "
+              f"The contract, `proofline.json`, has {st['tasks']} tasks and "
               f"{st['criteria']} acceptance criteria; {len(st['done'])} tasks are claimed done, and CI holds each of them "
               f"to every criterion ([docs/VV.md]({SELF}/blob/main/docs/VV.md)).")
     if st["proposed"]:
