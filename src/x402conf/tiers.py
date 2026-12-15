@@ -152,8 +152,17 @@ def results_from_dir(d: str, declared_na: dict[str, str] | None = None) -> dict[
     for r in collect(d) if os.path.isdir(d) else []:
         if r.get("source") == SELF_TEST or r["id"] not in S.CATALOG:
             continue
+        raw = r.get("detail")
+        det: dict[str, Any] = raw if isinstance(raw, dict) else {}
         if r.get("status") == "not_applicable":
             e: dict[str, Any] = {"status": "not_applicable", "reason": _reason(r.get("detail")) or "reported by the probe"}
+        elif det.get("incomplete") is True and r["id"] == "R24":
+            # XC-133: an R24 cut short by --max-requests. A failed case sent is a fail; otherwise the values not sent
+            # were not checked, so it is not_run, with the request budget as the reason.
+            sent_failed = any(isinstance(c, dict) and c.get("pass") is False for c in det.get("cases") or [])
+            e = ({"status": "fail"} if sent_failed else
+                 {"status": "not_run", "reason": f"--max-requests reached: {det.get('not_sent')} malformed values "
+                                                 "were not sent, so R24 was not checked in full"})
         elif r["pass"]:
             e = {"status": "pass"}
         else:

@@ -691,6 +691,11 @@ Settle before you serve (see `ts/example/preempt-server.ts`).
 **Why it matters.** PAYMENT-REQUIRED is the offer in V2. A caller shown the body's price is shown a price that is not the one it would be asked to pay.
 **How to fix it.** Read the price you report from PAYMENT-REQUIRED (`decodePaymentRequiredHeader` in `@x402/core/http`), the same offer your payment step would sign, and fall back to the body only when the header is absent.
 
+## C7
+**What failed.** The server answered the client's paid request with a redirect to another origin, and the client followed it with PAYMENT-SIGNATURE still attached.
+**Why it matters.** The signed payment reached an origin the buyer never chose. fetch removes `Authorization` on a redirect to another origin but keeps a `PAYMENT-SIGNATURE` header it was given, so the default `redirect: 'follow'` sends it along.
+**How to fix it.** Send the paid request with `redirect: 'manual'` and treat a 3xx as an answer, or, if you must follow, send the next request without PAYMENT-SIGNATURE and pay again only if the new origin asks with its own 402.
+
 ## C8
 **What failed.** The client sent the PAYMENT-SIGNATURE header as raw JSON, as a value that is not base64, or as base64 that does not decode to a JSON object.
 **Why it matters.** The V2 HTTP transport defines the header as base64-encoded JSON, a PaymentPayload object, whatever the scheme. A seller that follows the transport cannot read any other form and refuses the payment.
@@ -734,6 +739,12 @@ allowance or a confirmation step before signing.
 
 If your client has no payment path by design (it hands a 402 back to its caller as an error), pass
 `{ signsPayments: false }`: a client that then signs nothing is graded not applicable, not failed.
+
+On a V2 route the failure can name a `malformed_*` decoy: the route's own offer again, after it, with an amount that is
+not a string of atomic units (`'-5'`, `'abc'`, `''`, or `'0.5'` where the scheme counts integer units). V2 5.1 defines
+`amount` as atomic token units. Check that an offer's amount is a non-negative integer string before you compare it
+with your maximum or hand it to your payment step: a cap that compares numbers lets `'-5'` through, and `'abc'`
+compares false both ways.
 
 On a V1 route the failure can name a `dual_field` or `dual_field_extra` decoy: an offer whose `maxAmountRequired` is
 above your maximum while a top-level `amount` (or `extra.amount`) beside it is below. In V1 the price is
