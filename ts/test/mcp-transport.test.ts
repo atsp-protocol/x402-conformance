@@ -5,7 +5,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startDouble } from "../src/double.js";
-import { checkMcpPaymentRequired, parseRpc, probeMcpTransport, X2_CASES } from "../src/mcp-transport.js";
+import { checkMcpPaymentRequired, McpSession, parseRpc, probeMcpTransport, X2_CASES } from "../src/mcp-transport.js";
+import { fetchNoFollow } from "../src/nofollow.js";
+import { userAgent } from "../src/report.js";
 import { BASE_SEPOLIA, DEVNET, PAID_TOOL, startMcpServer, TOOL_OUTPUT, type McpFault } from "../example/mcp-server.js";
 
 const NETS = [["Solana devnet", DEVNET], ["Base Sepolia", BASE_SEPOLIA]] as const;
@@ -76,4 +78,65 @@ test("X2 parseRpc reads the answer from an event stream", () => {
     + `data: {"jsonrpc":"2.0","id":7,"result":{"content":[{"type":"text","text":"${TOOL_OUTPUT}"}]}}\n\n`;
   assert.equal(parseRpc(raw, "text/event-stream", 7).result.content[0].text, TOOL_OUTPUT);
   assert.equal(parseRpc(raw, "text/event-stream", 8), null);
+});
+
+// An operator must be able to tell the suite's calls from other traffic, as for the HTTP checks: every request of the
+// MCP checks carries the suite's User-Agent with the entry point that ran it.
+function recording() {
+  const seen: (string | null)[] = [];
+  const f: typeof fetch = (input, init) => {
+    seen.push(new Headers(init?.headers).get("user-agent"));
+    return fetchNoFollow(input as any, init as any);
+  };
+  return { seen, f };
+}
+
+test("X1: every request of the unpaid tool call carries the suite's User-Agent, 'library' by default", async () => {
+  const double = await startDouble(0);
+  const s = await startMcpServer(double.url, "", BASE_SEPOLIA);
+  try {
+    const { seen, f } = recording();
+    const [r] = await checkMcpPaymentRequired({ url: s.url, tool: PAID_TOOL }, { fetch: f });
+    assert.equal(r.pass, true, JSON.stringify(r, null, 1));
+    assert.equal(seen.length, 3, "initialize, notifications/initialized and tools/call");
+    assert.deepEqual(seen, [userAgent("library"), userAgent("library"), userAgent("library")]);
+  } finally { await s.close(); await double.close(); }
+});
+
+test("X1: the User-Agent names the entry point given as via, also when the session is not initialized", async () => {
+  const double = await startDouble(0);
+  const s = await startMcpServer(double.url, "", BASE_SEPOLIA);
+  try {
+    const { seen, f } = recording();
+    await checkMcpPaymentRequired({ url: s.url, tool: PAID_TOOL }, { fetch: f, via: "cli-ts", initialize: false });
+    assert.deepEqual(seen, [userAgent("cli-ts")]);
+    assert.match(seen[0]!, /^x402-conformance\/\d+\.\d+\.\d+ \(\+https:\/\/\S+; via=cli-ts\)$/);
+  } finally { await s.close(); await double.close(); }
+});
+
+test("X2: every request of the paid tool probe carries the suite's User-Agent with its via", async () => {
+  const double = await startDouble(0);
+  const s = await startMcpServer(double.url, "", BASE_SEPOLIA);
+  try {
+    const { seen, f } = recording();
+    const [r] = await probeMcpTransport({ url: s.url, tool: PAID_TOOL }, double, { network: BASE_SEPOLIA, timeoutMs: 8000, fetch: f, via: "action" });
+    assert.equal(r.pass, true, JSON.stringify(r, null, 1));
+    assert.ok(seen.length >= X2_CASES.length, `${seen.length} requests`);
+    assert.deepEqual([...new Set(seen)], [userAgent("action")]);
+  } finally { await s.close(); await double.close(); }
+});
+
+test("a session made directly sends the User-Agent too", async () => {
+  const double = await startDouble(0);
+  const s = await startMcpServer(double.url, "", BASE_SEPOLIA);
+  try {
+    const { seen, f } = recording();
+    const session = new McpSession(s.url, 8000, f);
+    await session.initialize();
+    await session.callTool(PAID_TOOL);
+    assert.deepEqual([...new Set(seen)], [userAgent("library")]);
+    const named = recording();
+    await new McpSession(s.url, 8000, named.f, undefined, "mcp").callTool(PAID_TOOL);
+    assert.deepEqual(named.seen, [userAgent("mcp")]);
+  } finally { await s.close(); await double.close(); }
 });

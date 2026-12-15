@@ -1,5 +1,9 @@
 # Changelog
 ## Unreleased
+- The MCP checks name the suite in their User-Agent (XC-33). X1, X2 and `x402conf-svm mcp` sent their requests with
+  the runtime's default User-Agent, so an operator could not tell them from other traffic, as the HTTP checks allow.
+  Every request of an MCP session now carries `x402-conformance/<version> (+<repository>; via=<entry point>)`.
+  `McpOptions` takes `via`, and `McpSession` an optional fifth argument; the default is `library`.
 
 ## 1.7.2 (2026-12-16)
 - The contract: XC-240, Release 1.7.2, carries everything merged since 1.7.1. It adds no check id: the catalogue
