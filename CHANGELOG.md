@@ -15,6 +15,8 @@
   refuses every outside caller; XC-210 accepts the recorded tag object instead. It also records that a workflow's own
   token can list and download another public repository's run artifacts, and that the topic search found the demo
   repository within about ten seconds.
+- `tools/auto_listing.py` refuses a flag written with "=" (such as `--expect-commit=SHA`), with the usage text. It
+  matches whole arguments, so that spelling was ignored without a word and the run fell back to the pinned list (XC-168).
 - The three slowest test modules run faster on the same tests (task XC-174). `tests/test_interdeps.py` reuses the real
   answer of `tools/mutation_matrix.py --check` for identical inputs (every `.py` under `src/` and `tests/`, the TypeScript
   tests, the tool and its committed matrix), and copies the tree only for tests that change it; `tests/test_parity.py`

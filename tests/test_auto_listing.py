@@ -863,3 +863,32 @@ class Grace(_Signed):
                             "--root", self.root], capture_output=True, text=True)
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("never takes --expect-commit", p.stdout + p.stderr)
+
+
+class FlagSpelling(unittest.TestCase):
+    """A known flag written with '=' (--expect-commit=SHA) is refused with the usage text on every path. opts() matches
+    whole arguments only, so before this such a flag was ignored without a word, and a run thought to be pinned to a
+    commit was held to the default list instead."""
+
+    def run_main(self, *argv: str) -> tuple[int, str]:
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            try:
+                rc = AL.main(list(argv))
+            except SystemExit as e:
+                rc = e.code if isinstance(e.code, int) else 2
+        return rc, out.getvalue()
+
+    def test_a_known_flag_with_equals_is_refused_on_every_path(self) -> None:
+        sha = "a" * 40
+        for argv in (("check", "--slug", "x", f"--expect-commit={sha}"), ("check", "--slug=x"),
+                     ("label", "--slug", "x", f"--expect-commit={sha}"), ("merge", "--now=2026-12-15T00:00:00Z"),
+                     ("check", "--slug", "x", "--root=/tmp")):
+            rc, out = self.run_main(*argv)
+            self.assertEqual(rc, 2, argv)
+            self.assertIn("write it as two arguments", out, argv)
+
+    def test_a_value_that_contains_equals_is_still_a_value(self) -> None:
+        self.assertEqual(AL.opts(["check", "--slug", "a=b"], ("--slug",)), {"--slug": "a=b"})
