@@ -187,6 +187,20 @@ class Gate(unittest.TestCase):
             self.refused(rc, calls, "is not the newest release (None)", out + err)
             self.assertEqual((len(calls.fetched), calls.ran), (1, 0), kind)
 
+    def test_a_tag_with_a_v_names_the_same_release_as_the_version(self):
+        # gate (2) compares versions, as the fixed_in gate does, not strings: tag v1.2.0 is release 1.2.0
+        tags = Calls()
+        tags.fetch = lambda url, _seen=tags.fetched: _seen.append(url) or [{"name": "v1.2.0"}, {"name": "v1.1.9"}]
+        cl = checklist(self.priv / "c-tags.json", feed={"type": "github-tags", "name": "o/demo"})
+        rc, out, err, calls = call(self.root, self.priv, ["--checklist", str(cl)], calls=tags)
+        self.assertEqual(rc, 0, out + err)
+        newer = Calls()
+        newer.fetch = lambda url, _seen=newer.fetched: _seen.append(url) or [{"name": "v1.2.1"}]
+        cl = checklist(self.priv / "c-tags2.json", feed={"type": "github-tags", "name": "o/demo"})
+        rc, out, err, calls = call(self.root, self.priv, ["--checklist", str(cl)], calls=newer)
+        self.assertEqual(rc, 1, out + err)
+        self.assertIn("not the newest release (v1.2.1)", out + err)
+
     def test_a_finding_fixed_above_the_version(self):
         cl = checklist(self.priv / "c2.json", findings=[{"id": SECRET[5], "text": SECRET[0], "fixed_in": "1.2.1"}])
         rc, out, err, calls = call(self.root, self.priv, ["--checklist", str(cl)])

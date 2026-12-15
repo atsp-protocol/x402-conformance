@@ -394,7 +394,8 @@ def gate_and_run(o: dict[str, str], env: dict[str, str], fetch: Callable[[str], 
         raise Stop(1, f"owner_add: the release feed was refused ({RW.kind_of(e)})") from None
     except Exception as e:  # noqa: BLE001
         raise Stop(1, f"owner_add: the release feed could not be read ({RW.kind_of(e)})") from None
-    if newest != o["--version"]:
+    # versions, not strings, as the fixed_in gate: tag v1.2.0 is release 1.2.0
+    if newest is None or version_tuple(newest) is None or version_tuple(newest) != version_tuple(o["--version"]):
         raise Stop(1, f"owner_add: --version {o['--version']} is not the newest release ({newest})")
     private = Path(o.get("--private") or (Path.home() / "x402-owner-add"))
     if inside(private, root):
