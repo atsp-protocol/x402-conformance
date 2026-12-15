@@ -800,6 +800,11 @@ def main(argv: list[str] | None = None) -> int:
                                 unpaid_head=a.unpaid_head, malformed_header=a.malformed_header,
                                 operator_permission=a.operator_permission, method=method, body=body)
                  for t in a.targets]
+        for r in rruns:  # XC-133: an R24 cut short keeps its cases; the run still says what the budget left unsent
+            for c in r.get("checks", []):
+                d = c.get("detail") if isinstance(c.get("detail"), dict) else {}
+                if c["check"].split()[0] == "R24" and d.get("incomplete") and d.get("budget"):
+                    r["skipped"] = f"{r['skipped']}; {d['budget']}" if r.get("skipped") else d["budget"]
         mode = ("resource-unpaid" if a.unpaid_head or a.malformed_header or method != "GET"
                 else "resource-GET-only")
         reports = [make_report("resource-402", r["target"], r["checks"]) for r in rruns]

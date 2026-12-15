@@ -1761,3 +1761,133 @@ class P4KeepsAmount(unittest.TestCase):
         a, b = r["detail"]["problems"]
         self.assertEqual((a["index"], a["amount"], a["asset"]), (0, None, None))
         self.assertEqual((b["index"], b["amount"], b["asset"]), (1, '{"value":"0.5"}', None))
+
+
+def _r24_route(test: unittest.TestCase, fail_on: str | None = None) -> str:
+    """A loopback paid route: an unpaid GET gets 402, a malformed PAYMENT-SIGNATURE gets a structured 400, except the
+    value named fail_on, which gets a 500. Returns the route's URL."""
+    import base64
+    import http.server
+    import threading
+    pr = base64.b64encode(json.dumps({"x402Version": 2, "resource": {"url": "http://127.0.0.1/paid"},
+                                      "accepts": []}).encode()).decode()
+    bad = external.MALFORMED_HEADERS.get(fail_on) if fail_on else None
+
+    class Route(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a: Any) -> None:
+            pass
+
+        def do_GET(self) -> None:
+            sig = self.headers.get("PAYMENT-SIGNATURE")
+            status = 402 if sig is None else 500 if bad is not None and sig == bad else 400
+            raw = b'{"error": "malformed payment"}' if status != 500 else b"boom"
+            self.send_response(status)
+            self.send_header("content-type", "application/json")
+            if status == 402:
+                self.send_header("payment-required", pr)
+            self.send_header("content-length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Route)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    test.addCleanup(srv.server_close)
+    test.addCleanup(srv.shutdown)
+    return f"http://127.0.0.1:{srv.server_address[1]}/paid"
+
+
+def _r24_of(doc: Json) -> dict[str, Any]:
+    checks = [c for r in doc["results"] for c in r.get("checks", []) if c["check"].split()[0] == "R24"]
+    assert len(checks) == 1, checks
+    return checks[0]
+
+
+class R24BudgetKeepsCases(unittest.TestCase):
+    """XC-133-AC01. A resource --malformed-header run cut short by --max-requests keeps the R24 cases it sent, each with
+    its status, and records an incomplete R24 that is not graded as a pass."""
+
+    def run_cli(self, *args: str) -> Json:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            cli.main(["resource", *args])
+        return json.loads(out.getvalue())
+
+    def test_a_budget_below_the_value_count_keeps_the_cases_sent(self):
+        url = _r24_route(self)
+        doc = self.run_cli(url, "--malformed-header", "--max-requests", "4")  # one unpaid GET, then three R24 values
+        r24 = _r24_of(doc)
+        cases = r24["detail"]["cases"]
+        self.assertEqual(len(cases), 3, cases)
+        self.assertEqual([c["status"] for c in cases], [400, 400, 400])
+        self.assertEqual([c["header"] for c in cases], list(external.MALFORMED_HEADERS)[:3])
+        self.assertIs(r24["detail"]["incomplete"], True)
+        self.assertEqual(r24["detail"]["not_sent"], len(external.MALFORMED_HEADERS) - 3)
+        self.assertIs(r24["pass"], False, "an R24 cut short is never graded as a pass")
+        self.assertEqual(doc["pacing"]["sent"], 4)
+
+    def test_a_failed_case_sent_before_the_budget_ran_out_is_kept_with_its_status(self):
+        url = _r24_route(self, fail_on="base64_not_json")
+        r24 = _r24_of(self.run_cli(url, "--malformed-header", "--max-requests", "4"))
+        self.assertEqual([c["status"] for c in r24["detail"]["cases"]], [400, 500, 400])
+        self.assertIs(r24["detail"]["incomplete"], True)
+        self.assertIs(r24["pass"], False)
+        self.assertIn("500", r24["detail"]["error"])
+
+    def test_fail_on_error_keeps_its_exit_code_when_r24_is_cut_short_with_nothing_failed(self):
+        # The CLI's own demo route: every P check passes there, so the exit code shows R24's effect alone.
+        srv, base = cli._demo_server(None)
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            rc = cli.main(["resource", base + "/paid", "--malformed-header", "--max-requests", "4", "--fail-on-error"])
+        r24 = _r24_of(json.loads(out.getvalue()))
+        self.assertIs(r24["detail"]["incomplete"], True)
+        self.assertEqual((r24["pass"], r24["severity"]), (False, "warning"))
+        self.assertEqual(rc, 0, "an incomplete R24 with no failed case must not change the 1.7.0 exit code")
+
+    def test_a_failed_case_sent_is_still_an_error(self):
+        url = _r24_route(self, fail_on="base64_not_json")
+        r24 = _r24_of(self.run_cli(url, "--malformed-header", "--max-requests", "4"))
+        self.assertEqual(r24["severity"], "error")
+
+    def test_a_budget_that_covers_every_value_grades_r24_as_before(self):
+        url = _r24_route(self)
+        r24 = _r24_of(self.run_cli(url, "--malformed-header", "--max-requests", str(1 + len(external.MALFORMED_HEADERS))))
+        self.assertEqual(len(r24["detail"]["cases"]), len(external.MALFORMED_HEADERS))
+        self.assertNotIn("incomplete", r24["detail"])
+        self.assertIs(r24["pass"], True)
+
+
+class R24IncompleteTier(unittest.TestCase):
+    """XC-133-AC02. tiers.results_from_dir grades an R24 cut short by --max-requests as not_run, with the request budget
+    as its reason, when every case sent passed; as fail when a case sent failed; a complete R24 as before."""
+
+    def grade(self, r24: dict[str, Any]) -> dict[str, Any]:
+        from x402conf import tiers
+        d = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__("shutil").rmtree(d, True))
+        with open(os.path.join(d, "resource-402.json"), "w") as f:
+            json.dump({"results": [{"target": "http://127.0.0.1/paid", "checks": [r24]}]}, f)
+        return tiers.results_from_dir(d)["R24"]
+
+    def r24(self, cases: list[dict[str, Any]], not_sent: int | None) -> dict[str, Any]:
+        detail: dict[str, Any] = {"cases": cases, "facilitator_calls": None}
+        if not_sent is not None:
+            detail.update(incomplete=True, not_sent=not_sent)
+        ok = not_sent is None and all(c["pass"] for c in cases)
+        return H.result(external.R24, ok, detail)
+
+    def test_cut_short_with_every_case_sent_passing_is_not_run_with_the_budget_as_reason(self):
+        g = self.grade(self.r24([{"header": "not_base64", "status": 400, "pass": True}], 11))
+        self.assertEqual(g["status"], "not_run")
+        self.assertIn("--max-requests", g["reason"])
+        self.assertIn("11", g["reason"])
+
+    def test_cut_short_with_a_failed_case_sent_is_fail(self):
+        g = self.grade(self.r24([{"header": "not_base64", "status": 500, "pass": False}], 11))
+        self.assertEqual(g["status"], "fail")
+
+    def test_a_complete_r24_is_graded_as_before(self):
+        self.assertEqual(self.grade(self.r24([{"header": "not_base64", "status": 400, "pass": True}], None))["status"], "pass")
+        self.assertEqual(self.grade(self.r24([{"header": "not_base64", "status": 500, "pass": False}], None))["status"], "fail")

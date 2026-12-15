@@ -1,10 +1,21 @@
 # Changelog
 ## Unreleased
+- R24 keeps the requests it sent when `--max-requests` runs out part-way through `x402conf resource --malformed-header`
+  (XC-133). Before, the run recorded only "skipped" and dropped the malformed-header requests it had already sent, with
+  their statuses. Now the R24 result lists every case sent, each with its status, says it is incomplete and how many
+  values were not sent, and is never a pass. With no failed case among those sent it is a warning, so
+  `--fail-on-error` keeps the exit code it had in 1.7.0. The run still carries its "skipped" note. In the queue's tier grading, an
+  R24 cut short is not_run, with the request budget as its reason, when every case sent passed, and fail when one did not.
 - C8, a new client check (XC-153, normative): the `PAYMENT-SIGNATURE` header a client sends is base64-encoded JSON, as the
   V2 HTTP transport defines it. `checkClientHeaderEncoding` reads the header of the client's paid request through a
   recording proxy on loopback and fails, naming what it found, on raw JSON, a value that is not base64, or base64 that
   is not a JSON object; a malformed header is never forwarded to `/settle`. C3 now names that cause when it cannot read
   a payment's version, in place of "x402Version unknown". The catalogue has 86 checks.
+- C2 also offers malformed amounts (XC-154). After a V2 route's own offer it offers that offer again with amount `'-5'`,
+  `'abc'`, `''` and, where the scheme counts integer atomic units, `'0.5'` (an XRPL issued currency, whose value is a
+  decimal, gets no fractional decoy). A client that signs one fails C2 and the detail names the value; a client that
+  refuses them and pays the route's own offer passes. They are listed in the result's `malformed_offers`, so `offers`
+  and every existing C2 case read as before.
 - C6, a new client check (XC-138, security profile): a client that reports a 402's price to its caller reports
   `PAYMENT-REQUIRED`'s amount and network. `checkClientReportsPrice` rewrites the route's 402 on loopback so its JSON
   body names a different amount and network, and reads what the client hands its caller: the header's price passes,
