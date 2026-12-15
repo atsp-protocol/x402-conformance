@@ -1,7 +1,8 @@
 # Adoption
 
-Projects that run x402 Conformance in CI, and facilitators with published results. I add an entry only once the
-project has said so publicly, with a link to its CI run or results.
+Projects that run x402 Conformance in CI, facilitators with published results, and projects I ran the suite for by
+arrangement. I add an entry to the first two tables only once the project has said so publicly, with a link to its CI
+run or results, and to the third only with the project's written yes.
 
 ## Repositories running the suite in CI
 
@@ -19,3 +20,14 @@ If you run it, open an issue and I'll add you.
 |---|---|---|
 
 None yet. The live `GET /supported` checks in the README are my own read-only runs, not operator-published results.
+
+## Runs by arrangement
+
+Projects I ran the suite for, by arrangement, that agreed in writing to be named here. An entry gives the project, the
+release or commit tested and the date of the run, and nothing else: no results. The report of a run stays private to
+the project.
+
+| project | release tested | date of the run |
+|---|---|---|
+
+None yet.
