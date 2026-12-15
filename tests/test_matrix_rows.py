@@ -12,7 +12,16 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from matrix_rows import alignment, badge_svg, badge_text, labels_missing, labels_needed, own_text, problems  # noqa: E402
+from matrix_rows import (  # noqa: E402
+    alignment,
+    badge_svg,
+    badge_text,
+    form_labels,
+    labels_missing,
+    labels_needed,
+    own_text,
+    problems,
+)
 
 TOOL = os.path.join(ROOT, "tools", "matrix_rows.py")
 ISSUE = "https://github.com/atsp-protocol/x402-conformance/issues/7"
@@ -546,7 +555,8 @@ class Labels(unittest.TestCase):
             return subprocess.run([sys.executable, TOOL, "--labels", f, "--root", root], capture_output=True, text=True)
 
     def test_every_form_label_and_every_label_a_workflow_reads_or_passes_is_needed(self) -> None:
-        need = labels_needed(ROOT)
+        need, unread = labels_needed(ROOT)
+        self.assertEqual(unread, [])
         for label, form in self.FORMS.items():
             self.assertIn(f".github/ISSUE_TEMPLATE/{form}", need.get(label, []), label)
         # the row workflow reads the label in its condition and passes it to gh pr create; two more workflows pass it
@@ -590,6 +600,55 @@ class Labels(unittest.TestCase):
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
             self.assertIn("nothing was checked", r.stdout)
 
+    def tree(self, forms: dict[str, str], workflows: dict[str, str]) -> str:
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        for sub, files in ((".github/ISSUE_TEMPLATE", forms), (".github/workflows", workflows)):
+            os.makedirs(os.path.join(d, sub))
+            for name, text in files.items():
+                with open(os.path.join(d, sub, name), "w", encoding="utf-8") as f:
+                    f.write(text)
+        return d
+
+    def test_a_label_only_a_workflow_condition_reads_is_needed_in_both_shapes(self) -> None:
+        # no form names these two: only the conditions do, so they are found by the condition rule or not at all
+        wf = ("on:\n  issues:\n    types: [labeled]\njobs:\n  a:\n"
+              "    if: contains(github.event.issue.labels.*.name, 'queue-me') && github.event.issue.state == 'open'\n"
+              "  b:\n    if: github.event.label.name == 'publish-now'\n")
+        root = self.tree({"bug.yml": "name: Bug\nlabels: [bug]\nbody: []\n"}, {"queue.yml": wf})
+        need, unread = labels_needed(root)
+        self.assertEqual(unread, [])
+        self.assertEqual(need, {"bug": [".github/ISSUE_TEMPLATE/bug.yml"], "queue-me": [".github/workflows/queue.yml"],
+                                "publish-now": [".github/workflows/queue.yml"]})
+        r = self.run_tool(["bug", "queue-me"], root=root)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("the repository has no label 'publish-now', needed by .github/workflows/queue.yml", r.stdout)
+        r = self.run_tool(["bug", "publish-now"], root=root)
+        self.assertIn("the repository has no label 'queue-me', needed by .github/workflows/queue.yml", r.stdout)
+        self.assertEqual(self.run_tool(["bug", "queue-me", "publish-now"], root=root).returncode, 0)
+
+    def test_a_form_names_its_labels_as_an_inline_list_a_block_list_or_one_string(self) -> None:
+        for text, want in (("labels: [bug]\n", ["bug"]), ('labels: ["a b", c]\n', ["a b", "c"]),
+                           ("labels: a, b\n", ["a", "b"]), ('labels: "a, b"\n', ["a", "b"]),
+                           ('labels:\n  - a\n  - "b c"\nbody:\n', ["a", "b c"]), ("labels:\n- a\nbody: x\n", ["a"]),
+                           ("labels: [bug]  # triage\n", ["bug"]), ("labels: []\n", []), ("name: x\nbody: y\n", [])):
+            with self.subTest(text=text):
+                self.assertEqual(form_labels("name: A form\n" + text), want)
+        root = self.tree({"block.yml": "name: Block\nlabels:\n  - triage\n  - needs-info\nbody: []\n"}, {})
+        r = self.run_tool(["triage"], root=root)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("the repository has no label 'needs-info', needed by .github/ISSUE_TEMPLATE/block.yml", r.stdout)
+        self.assertEqual(self.run_tool(["triage", "needs-info"], root=root).returncode, 0)
+
+    def test_a_form_whose_labels_cannot_be_read_fails_and_is_named(self) -> None:
+        for text in ("labels: [a\n", "labels:\nbody: x\n", "labels: [a, ]\n", "labels: ,\n"):
+            with self.subTest(text=text):
+                self.assertIsNone(form_labels(text))
+                root = self.tree({"odd.yml": "name: Odd\n" + text, "bug.yml": "labels: [bug]\n"}, {})
+                r = self.run_tool(["bug", "a"], root=root)  # every readable label is present: only the form fails it
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("could not read the labels of .github/ISSUE_TEMPLATE/odd.yml", r.stdout)
+
     def test_ci_reads_the_repository_labels_and_runs_the_check(self) -> None:
         ci = open(os.path.join(ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8").read()
         step = [b for b in ci.split("\n      - ") if "tools/matrix_rows.py --labels" in b]
@@ -598,6 +657,8 @@ class Labels(unittest.TestCase):
         self.assertIn('--repo "$GITHUB_REPOSITORY"', step[0])
         self.assertIn("GH_TOKEN: ${{ github.token }}", step[0])
         self.assertNotIn("|| true", step[0])
+        # a contributor's fork has none of these labels and serves no form: the step is for the repository itself
+        self.assertIn("if: ${{ !github.event.repository.fork }}", step[0])
 
 
 def old_suite_view():
