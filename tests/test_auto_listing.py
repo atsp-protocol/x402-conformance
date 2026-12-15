@@ -214,8 +214,8 @@ class Eligibility(unittest.TestCase):
 
 
 MAINNET = "eip155:8453"   # Base mainnet
-WK_URL = "https://api.example.com/.well-known/x402"
-PAID_URL = "https://api.example.com/v1/paid"
+WK_URL = "https://example.com/.well-known/x402"
+PAID_URL = "https://example.com/v1/paid"
 
 
 def url_row(**consent: bool) -> dict:
