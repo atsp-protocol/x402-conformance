@@ -13,7 +13,7 @@ import type { AddressInfo } from "node:net";
 import { decodePaymentRequiredHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
-import { fetchNoFollow } from "./nofollow.js";
+import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 
 export const C6 = "C6 client: a client that reports the price of a 402 reports PAYMENT-REQUIRED's amount and network, not the body's";
 
@@ -58,11 +58,13 @@ export async function checkClientReportsPrice(client: PriceClient, url: string, 
   const target = new URL(url);
   let header: { amount: string; network: string } | null = null;
   let body: { amount: string; network: string } | null = null;
+  let routeRedirect: { status: number; location: string | null } | null = null;
   const proxy = http.createServer(async (rq, rs) => {
     const headers: Record<string, string> = {};
     for (const [k, v] of Object.entries(rq.headers)) if (typeof v === "string" && k !== "host") headers[k] = v;
     try {
       const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
+      if (isRedirect(up.status)) routeRedirect ??= { status: up.status, location: up.headers.get("location") };
       const out: Record<string, string> = {};
       up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
       let buf = Buffer.from(await up.arrayBuffer());
@@ -95,6 +97,11 @@ export async function checkClientReportsPrice(client: PriceClient, url: string, 
 
   const h = header as { amount: string; network: string } | null;
   const b = body as { amount: string; network: string } | null;
+  const moved = routeRedirect as { status: number; location: string | null } | null;
+  if ((!h || !b) && moved) {
+    // The route itself answered with a redirect (XC-156): the check does not follow it, so nothing was graded.
+    return { check: C6, pass: false, status: "unsupported", detail: redirectDetail(moved.status, moved.location) };
+  }
   if (!h || !b) {
     return res(false, { error: "the route did not answer 402 with an offer in PAYMENT-REQUIRED, so nothing was graded" });
   }

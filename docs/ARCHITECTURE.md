@@ -62,6 +62,8 @@ flowchart LR
 | `ts/src/client-content.ts` | C5: a client never delivers a payment-required answer as content: the route's own offer is served back to the client in a 2xx, once per shape (a V2 body, a V1 body, the PAYMENT-REQUIRED header), and the client must surface an error; a fetch wrapper declared `returnsResponse` is graded not_applicable with a warning |
 | `ts/src/client-header.ts` | C8: the PAYMENT-SIGNATURE a client sends is base64-encoded JSON, read through a recording proxy in front of a paid route |
 | `ts/src/client-price.ts` | C6: a client that reports a 402's price reports PAYMENT-REQUIRED's amount and network, read through a recording proxy that makes the body disagree |
+| `ts/src/client-redirect.ts` | C7: after a paid request, a redirect to another origin does not receive PAYMENT-SIGNATURE, read through a recording proxy that answers the paid request with 302 to a second loopback origin |
+| `ts/src/settle-fault.ts` | R25: a server that fails after the facilitator reported a successful settlement names the payment (PAYMENT-RESPONSE or the transaction) or serves the content |
 | `src/x402conf/cli.py` | The `x402conf` command: `live`, `resource` (with `--well-known` for P10, `--malformed-header` for R24 and `--unpaid-head` for R16a), `offline`, `report` (SARIF, JUnit and `--badge`), `demo`, `pr-comment`, `devnet` and `parity` |
 | `src/x402conf/discovery.py` | P9 and P10: the bazaar discovery `info` in a 402 against the schema it ships with, and the host's `/.well-known/x402` manifest against the live 402 |
 | `src/x402conf/external.py` | R16a and R24 from outside the project's stack, the Python ports of `ts/src/head-unpaid.ts` and `ts/src/header.ts`, for `x402conf resource` and the tier-1 queue |
