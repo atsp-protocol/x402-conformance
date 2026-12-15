@@ -48,7 +48,13 @@
   nothing into the repository. A pass writes the row (consent.basis `written agreement, YYYY-MM-DD`), the evidence
   and the DSSE payload; only named checklist fields are read, and no address, message id or mail text is written.
   `tools/verify-owner-add.mjs` checks the owner's envelope against guard/owner.pub, binds the row to the evidence,
-  and its `--self-test` uses a throwaway key made in memory. `--mode live` refuses until XC-212's url_run exists.
+  and its `--self-test` uses a throwaway key made in memory. `--mode package` runs the package named by
+  `--maintainer` (it must be the checklist's release feed) in the XC-166 container, graded by the suite at `--suite`.
+  `--mode live` runs `--suite`'s own `tools/url_run.py` (XC-212) in a process of its own against `--url`: every url-mode
+  refusal and the ownership proof apply, `--limits` may only lower the cap and raise the interval, and the one unpaid
+  POST is consented only when the checklist says `unpaid_post`; a pinned suite without url_run waits and sends
+  nothing. A live row records the offer's networks and is `mainnet-only` when any is not a listed testnet. Checks a run
+  did not run are not graded, and the row must pass the schema before anything is written.
 - `docs/spike/v1-discovery.json` (XC-209) records what a call of the reusable workflow at `@v1` from another repository
   signs. The certificate's signer digest is `v1`'s annotated tag object, not the release commit, and
   `gh attestation verify --signer-digest <commit>` passes only when `--repo` is this repository, so a commit-pinned check

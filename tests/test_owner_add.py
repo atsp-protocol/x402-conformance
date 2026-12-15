@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -16,6 +17,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -80,10 +82,26 @@ class Calls:
         return self.commit
 
 
+MAINTAINER = {"kind": "package", "package": {"registry": "npm", "name": "demo-pkg", "start": ["node", "server.js"],
+                                             "port": 4021}}
+
+
+def maintainer(private: pathlib.Path, doc=None) -> pathlib.Path:
+    p = private / "maintainer.json"
+    p.write_text(json.dumps(MAINTAINER if doc is None else doc))
+    return p
+
+
 def call(root, private, args, env=None, calls=None):
     calls = calls or Calls()
-    argv = ["--root", str(root), "--private", str(private), "--slug", "demo", "--repo", "https://github.com/o/demo",
-            "--category", "sdk", "--version", "1.2.0", "--mode", "package", "--consent-date", "2026-12-14"] + args
+    base = {"--root": str(root), "--private": str(private), "--slug": "demo", "--repo": "https://github.com/o/demo",
+            "--category": "sdk", "--version": "1.2.0", "--mode": "package", "--consent-date": "2026-12-14"}
+    if "--maintainer" not in args and ("--mode" not in args or args[args.index("--mode") + 1] == "package"):
+        base["--maintainer"] = str(maintainer(private))
+    for k in list(base):
+        if k in args:
+            del base[k]
+    argv = [x for kv in base.items() for x in kv] + args
     out, err = io.StringIO(), io.StringIO()
     with redirect_stdout(out), redirect_stderr(err):
         rc = O.main(argv, env=dict(CLEAN_ENV if env is None else env), fetch=calls.fetch, run=calls.run,
@@ -163,7 +181,8 @@ class Gate(unittest.TestCase):
 
     def test_no_consent_date(self):
         argv = ["--root", str(self.root), "--private", str(self.priv), "--slug", "demo", "--repo", "https://github.com/o/demo",
-                "--category", "sdk", "--version", "1.2.0", "--mode", "package", "--checklist", str(self.cl)]
+                "--category", "sdk", "--version", "1.2.0", "--mode", "package", "--checklist", str(self.cl),
+                "--maintainer", str(maintainer(self.priv))]
         calls = Calls()
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
@@ -287,16 +306,239 @@ class FailLeavesNothing(unittest.TestCase):
         self.check(Calls(run=boom))
 
 
-class LiveWaits(unittest.TestCase):
-    """Until XC-212's url_run exists, --mode live refuses before any request (AC07/AC11 are built in B2)."""
+def _url_run_fakes():
+    """The url_run test fakes (tests/test_url_run.py): a site that records every request handed to it."""
+    import importlib.util
 
-    def test_live_mode_refuses_before_any_request(self):
-        root, priv = tree(), pathlib.Path(tempfile.mkdtemp())
-        cl = checklist(priv / "checklist.json")
-        argv = ["--checklist", str(cl), "--mode", "live"]
-        rc, out, err, calls = call(root, priv, argv)
-        self.assertEqual(rc, 2)
-        self.assertEqual((calls.fetched, calls.ran), ([], 0))
+    spec = importlib.util.spec_from_file_location("_url_run_fakes", ROOT / "tests" / "test_url_run.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    return mod
+
+
+# A planted suite: the real src (for x402conf.pacing), and a url_run that records what it was handed and answers as
+# set in STUB_DOC. It proves owner_add runs the suite at --suite, with the consent and limits it should.
+STUB = """import json, os
+def run(url, *, consent, repository, pacer):
+    with open(os.environ["STUB_LOG"], "w") as f:
+        json.dump({"url": url, "consent": sorted(consent), "repository": repository,
+                   "max_requests": pacer.max_requests, "min_interval": pacer.min_interval,
+                   "suite": os.path.dirname(os.path.abspath(__file__))}, f)
+    return json.loads(os.environ["STUB_DOC"])
+"""
+LIVE_PASS = {"eligible": True, "networks": ["eip155:8453"], "requests": [{"method": "GET"}, {"method": "GET"}],
+             "results": {"P1": {"pass": True, "detail": {"from": "GET", "body": SECRET[4]}},
+                         "P10": {"pass": True}, "R24": {"status": "not_run", "reason": "x"},
+                         "R16a": {"status": "not_run", "reason": "no unpaid_head consent"}}}
+
+
+class Live(unittest.TestCase):
+    """--mode live (B2): the pinned suite's own url_run, XC-212's refusals, the sender's limits (AC07) and the POST
+    only with unpaid_post in the checklist and the row (AC11)."""
+
+    def setUp(self):
+        self.root, self.priv = tree(), pathlib.Path(tempfile.mkdtemp())
+        self.suite = pathlib.Path(tempfile.mkdtemp())
+        shutil.copytree(ROOT / "src", self.suite / "src")
+        (self.suite / "tools").mkdir()
+        (self.suite / "tools" / "url_run.py").write_text(STUB)
+        self.log = self.priv / "stub-log.json"
+        self.before = snapshot(self.root)
+
+    def live(self, extra=(), doc=None, cl=None, run=None):
+        cl = cl or checklist(self.priv / "checklist.json")
+        argv = ["--root", str(self.root), "--private", str(self.priv), "--slug", "demo", "--repo",
+                "https://github.com/o/demo", "--category", "merchant-paid-api", "--version", "1.2.0", "--mode", "live",
+                "--consent-date", "2026-12-14", "--checklist", str(cl), "--url", "https://api.example.com/v1/paid",
+                "--suite", str(self.suite), *extra]
+        calls = Calls()
+        out = io.StringIO()
+        old = {k: os.environ.get(k) for k in ("STUB_LOG", "STUB_DOC")}
+        os.environ.update({"STUB_LOG": str(self.log), "STUB_DOC": json.dumps(LIVE_PASS if doc is None else doc)})
+        try:
+            with redirect_stdout(out), redirect_stderr(out):
+                rc = O.main(argv, env=dict(CLEAN_ENV), fetch=calls.fetch, run=run or O.default_run,
+                            suite_commit=calls.suite_commit)
+        finally:
+            for k, v in old.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        return rc, out.getvalue(), calls
+
+    def handed(self):
+        return json.loads(self.log.read_text()) if self.log.exists() else None
+
+    def test_without_url_it_refuses_to_start(self):
+        rc, out, calls = self.live(extra=["--url", "http://api.example.com/x"])
+        self.assertEqual(rc, 2, out)
+        self.assertEqual((calls.fetched, self.handed()), ([], None))
+
+    def test_limits_may_only_lower_the_cap_and_raise_the_interval(self):
+        for bad in ({"max_requests": 9}, {"min_interval": 4}, {"max_requests": True}, {"min_interval": "9"}):
+            lim = self.priv / "limits.json"
+            lim.write_text(json.dumps(bad))
+            rc, out, calls = self.live(extra=["--limits", str(lim)])
+            self.assertEqual(rc, 2, (bad, out))
+            self.assertIn("only lower the cap", out)
+            self.assertEqual((calls.fetched, self.handed()), ([], None), bad)
+        lim.write_text(json.dumps({"max_requests": 3, "min_interval": 20}))
+        rc, out, _ = self.live(extra=["--limits", str(lim)])
+        self.assertEqual(rc, 0, out)
+        self.assertEqual((self.handed()["max_requests"], self.handed()["min_interval"]), (3, 20.0))
+
+    def test_no_limits_runs_at_xc212s_cap_and_interval(self):
+        rc, out, _ = self.live()
+        self.assertEqual(rc, 0, out)
+        h = self.handed()
+        self.assertEqual((h["max_requests"], h["min_interval"]), (8, 5.0))
+        self.assertEqual(h["repository"], "o/demo")
+        self.assertEqual(os.path.realpath(h["suite"]), os.path.realpath(self.suite / "tools"))
+
+    def test_post_consent_only_with_unpaid_post_in_the_checklist(self):
+        rc, out, _ = self.live()
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.handed()["consent"], ["listing", "unpaid_live"])
+        row = json.loads((self.root / "matrix/rows/demo.json").read_text())
+        self.assertNotIn("unpaid_post", row["consent"])
+        self.assertNotIn("unpaid_head", self.handed()["consent"])
+        cl = checklist(self.priv / "c-post.json", unpaid_post=True)
+        rc, out, _ = self.live(cl=cl)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.handed()["consent"], ["listing", "unpaid_live", "unpaid_post"])
+        row = json.loads((self.root / "matrix/rows/demo.json").read_text())
+        self.assertIs(row["consent"]["unpaid_post"], True)
+
+    def test_the_real_url_run_sends_no_post_without_the_checklists_unpaid_post(self):
+        # composition with the real url_run (fake site, no network): the consent owner_add builds decides the POST
+        U = _url_run_fakes()
+        body = {"q": "x"}
+        for flag, posts in ((False, 0), (True, 1)):
+            site = U.paywall(wk=U.manifest(post_body=body))
+            c = U.Clock()
+            consent = set(O.run_consent({"unpaid_post": flag}))
+            doc = U.url_run.run(U.URL, consent=consent, repository="acme/paid-api", opener=site,
+                                resolve=lambda _h: U.PUBLIC,
+                                pacer=U.Pacer(20, 3, log=io.StringIO(), clock=c.now, sleep=c.sleep, wall=lambda: 0.0))
+            self.assertEqual(sum(1 for q in site.seen if q["method"] == "POST"), posts, flag)
+            self.assertEqual(sum(1 for q in site.seen if q["method"] == "HEAD"), 0)
+            self.assertLessEqual(len(site.seen), 3)
+            self.assertTrue(all("payment" not in k and "signature" not in k for q in site.seen for k in q["headers"]))
+            self.assertIsInstance(doc, dict)
+
+    def test_a_pass_writes_a_mainnet_only_live_row_that_passes_the_schema(self):
+        rc, out, _ = self.live()
+        self.assertEqual(rc, 0, out)
+        sys.path.insert(0, str(ROOT / "tools"))
+        import matrix_rows
+
+        row = json.loads((self.root / "matrix/rows/demo.json").read_text())
+        self.assertEqual(matrix_rows.problems(row, str(self.root)), [])
+        self.assertEqual((row["tier"], row["environments"], row["networks"]),
+                         ("maintainer-live", ["mainnet-only"], ["eip155:8453"]))
+        self.assertIs(row["consent"]["unpaid_live"], True)
+        ev = json.loads((self.root / "evidence/owner-add/demo/evidence.json").read_text())
+        self.assertEqual(ev["requests"], 2)
+        self.assertEqual(sorted(c["id"] for c in ev["checks"]), ["P1", "P10"])  # not_run is not graded
+        self.assertEqual(ev["suite"], {"commit": PIN, "version": "1.7.0"})
+        written = "".join(p.read_text() for p in (self.root / "evidence").rglob("*.json")) + \
+            (self.root / "matrix/rows/demo.json").read_text() + out
+        for s in SECRET:
+            self.assertNotIn(s, written)
+
+    def test_a_testnet_offer_is_a_testnet_row(self):
+        rc, out, _ = self.live(doc={**LIVE_PASS, "networks": ["eip155:84532"]})
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(json.loads((self.root / "matrix/rows/demo.json").read_text())["environments"], ["testnet"])
+
+    def test_not_eligible_writes_nothing(self):
+        for doc in ({**LIVE_PASS, "eligible": False}, {**LIVE_PASS, "results": {"P1": {"pass": False}}},
+                    {"eligible": True, "results": {"R24": {"status": "not_run"}}, "networks": [], "requests": []}):
+            rc, out, _ = self.live(doc=doc)
+            self.assertEqual(rc, 1, out)
+            self.assertEqual(snapshot(self.root), self.before)
+
+    def test_a_pinned_suite_without_url_run_waits_and_sends_nothing(self):
+        (self.suite / "tools" / "url_run.py").unlink()
+        rc, out, _ = self.live()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("waits for the pin", out)
+        self.assertIsNone(self.handed())
+        self.assertEqual(snapshot(self.root), self.before)
+
+    def test_a_non_github_repo_cannot_prove_ownership_and_refuses(self):
+        cl = checklist(self.priv / "checklist.json")
+        rc, out, calls = self.live(extra=["--repo", "https://gitlab.com/o/demo"], cl=cl)
+        self.assertEqual(rc, 2, out)
+        self.assertEqual((calls.fetched, self.handed()), ([], None))
+
+
+class Package(unittest.TestCase):
+    """--mode package (B2): maintainer_run's container with suite_root --suite; the package is the release feed's."""
+
+    def setUp(self):
+        self.root, self.priv = tree(), pathlib.Path(tempfile.mkdtemp())
+        self.before = snapshot(self.root)
+        import maintainer_run as MR
+
+        self.MR = MR
+
+    def package(self, doc, maint=None, cl=None):
+        seen = {}
+
+        def fake(plan, version, root, private, suite_root):
+            seen.update(plan=plan, version=version, suite_root=str(suite_root))
+            return doc
+
+        cl = cl or checklist(self.priv / "checklist.json")
+        args = ["--checklist", str(cl), "--suite", "/pinned/suite"]
+        if maint is not None:
+            args += ["--maintainer", str(maintainer(self.priv, maint))]
+        calls = Calls(commit=PIN, run=O.default_run)
+        with mock.patch.object(self.MR, "run_package", fake), \
+                mock.patch.object(self.MR, "http_status", side_effect=AssertionError("second registry read")):
+            rc, out, err, _ = call(self.root, self.priv, args, calls=calls)
+        return rc, out + err, seen
+
+    def test_a_pass_runs_the_feeds_package_with_the_pinned_suite(self):
+        doc = {"results": [{"check": "P1 x", "pass": True}, {"check": "P8 y", "status": "not_applicable"},
+                           {"checks": [{"check": "R2 z", "pass": True}]}]}
+        rc, out, seen = self.package(doc)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(seen["suite_root"], "/pinned/suite")
+        self.assertEqual((seen["plan"]["name"], seen["version"]), ("demo-pkg", "1.2.0"))
+        ev = json.loads((self.root / "evidence/owner-add/demo/evidence.json").read_text())
+        self.assertEqual([c["id"] for c in ev["checks"]], ["P1", "R2"])
+        sys.path.insert(0, str(ROOT / "tools"))
+        import matrix_rows
+
+        row = json.loads((self.root / "matrix/rows/demo.json").read_text())
+        self.assertEqual(matrix_rows.problems(row, str(self.root)), [])
+        self.assertEqual((row["tier"], row["maintainer"]["kind"]), ("maintainer-package", "package"))
+
+    def test_a_failing_or_missing_check_writes_nothing(self):
+        for doc in ({"results": [{"check": "P1 x", "pass": True}, {"check": "P4 y", "pass": False}]},
+                    {"results": [{"check": "P1 x", "status": "warn"}]}, {"results": []}, None):
+            rc, out, _ = self.package(doc)
+            self.assertEqual(rc, 1, (doc, out))
+            self.assertEqual(snapshot(self.root), self.before)
+
+    def test_a_package_that_is_not_the_release_feeds_is_refused_before_the_run(self):
+        other = {**MAINTAINER, "package": {**MAINTAINER["package"], "name": "other-pkg"}}
+        rc, out, seen = self.package({"results": [{"check": "P1 x", "pass": True}]}, maint=other)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("release feed", out)
+        self.assertEqual(seen, {})
+
+    def test_a_maintainer_object_the_schema_refuses_writes_nothing(self):
+        bad = {**MAINTAINER, "note": SECRET[4]}
+        rc, out, _ = self.package({"results": [{"check": "P1 x", "pass": True}]}, maint=bad)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("schema", out)
+        self.assertNotIn(SECRET[4], out)
+        self.assertEqual(snapshot(self.root), self.before)
+
+    def test_package_mode_needs_a_maintainer_object_of_kind_package(self):
+        rc, out, _ = self.package({"results": []}, maint={"kind": "live"})
+        self.assertEqual(rc, 2, out)
 
 
 if __name__ == "__main__":
