@@ -59,6 +59,7 @@ jobs:
       - name: Listed projects (matrix/rows) match the schema and docs/MATRIX.md
         run: python3 tools/matrix_rows.py --check && python3 tools/attestation.py check
       - name: Every label an issue form or a workflow needs exists in this repository
+        if: ${{ !github.event.repository.fork }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

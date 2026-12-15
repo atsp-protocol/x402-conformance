@@ -792,35 +792,68 @@ def write_md(root: str) -> list[str]:
     return bad + consistency(rows, root)
 
 
-LABEL_FORM = re.compile(r"^labels:[ \t]*\[([^\]\n]*)\][ \t]*$", re.M)
+LABEL_KEY = re.compile(r"^labels:[ \t]*(.*)$", re.M)
+LABEL_ITEM = re.compile(r"^[ \t]*-[ \t]+(.+?)[ \t]*$")
 LABEL_READ = re.compile(r"github\.event\.issue\.labels\.\*\.name,\s*'([^']+)'|github\.event\.label\.name\s*==\s*'([^']+)'")
 LABEL_ARG = re.compile(r"""(?<![\w-])--label[ =](?:"([^"$\n]+)"|'([^'$\n]+)'|([A-Za-z0-9][\w:.-]*))""")
 
 
-def labels_needed(root: str) -> dict[str, list[str]]:
-    """The labels the repository must already have, each with the files that need it.
+def form_labels(text: str) -> list[str] | None:
+    """The labels an issue form names in its top-level `labels:` key, written as an inline list, a block list or one
+    comma-separated string. [] when the form has no such key; None when it has one this could not read, so the
+    caller fails and never passes over a form it did not understand."""
+    m = LABEL_KEY.search(text)
+    if not m:
+        return []
+    rest = m.group(1).split(" #")[0].strip()
+    if rest.startswith("["):
+        if not rest.endswith("]"):
+            return None
+        if not rest[1:-1].strip():
+            return []  # an empty list: the form asks for no label
+        items = rest[1:-1].split(",")
+    elif rest:
+        items = rest.strip("\"'").split(",")
+    else:
+        items = []
+        for line in text[m.end():].split("\n")[1:]:
+            item = LABEL_ITEM.match(line)
+            if item:
+                items.append(item.group(1))
+            elif line.strip():
+                break
+    out = [x.strip().strip("\"'").strip() for x in items]
+    return out if out and all(out) else None
+
+
+def labels_needed(root: str) -> tuple[dict[str, list[str]], list[str]]:
+    """The labels the repository must already have, each with the files that need it, and the forms whose labels
+    could not be read.
 
     An issue form names its labels, and GitHub leaves out one the repository does not have, without saying so. A
     workflow whose condition reads that label then never starts: a project files the form and nothing happens. `gh pr
     create --label` and `gh issue create --label` refuse a label that does not exist. So three places count: a form's
-    `labels:` list, a label a workflow condition reads, and a label passed with `--label`. A label a workflow only
+    `labels:` key, a label a workflow condition reads, and a label passed with `--label`. A label a workflow only
     adds with `--add-label` is left out: the workflow creates it first."""
     need: dict[str, list[str]] = {}
-    for sub, rx in ((".github/ISSUE_TEMPLATE", (LABEL_FORM,)), (".github/workflows", (LABEL_READ, LABEL_ARG))):
+    unread: list[str] = []
+    for sub in (".github/ISSUE_TEMPLATE", ".github/workflows"):
         folder = os.path.join(root, sub)
         for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
             if not name.endswith((".yml", ".yaml")):
                 continue
             text = open(os.path.join(folder, name), encoding="utf-8").read()
-            found: list[str] = []
-            for r in rx:
-                for m in r.finditer(text):
-                    hit = next(g for g in m.groups() if g)
-                    found += [x.strip().strip("\"'") for x in hit.split(",")] if r is LABEL_FORM else [hit]
+            if sub.endswith("ISSUE_TEMPLATE"):
+                got = form_labels(text)
+                if got is None:
+                    unread.append(f"{sub}/{name}")
+                found = got or []
+            else:
+                found = [next(g for g in m.groups() if g) for r in (LABEL_READ, LABEL_ARG) for m in r.finditer(text)]
             for label in found:
-                if label and f"{sub}/{name}" not in need.setdefault(label, []):
+                if f"{sub}/{name}" not in need.setdefault(label, []):
                     need[label].append(f"{sub}/{name}")
-    return need
+    return need, unread
 
 
 def labels_missing(need: dict[str, list[str]], have: list[str]) -> list[str]:
@@ -841,7 +874,11 @@ def main(argv: list[str]) -> int:  # noqa: C901
             print(f"matrix-rows: cannot read the label list ({type(e).__name__}): pass the file that "
                   "`gh label list --limit 200 --json name` writes")
             return 2
-        need = labels_needed(root)
+        need, unread = labels_needed(root)
+        for form in unread:
+            print(f"matrix-rows: could not read the labels of {form}: write them as a list or a comma-separated string")
+        if unread:
+            return 1
         if not need:
             print("matrix-rows: found no label that a form or a workflow needs under .github: nothing was checked")
             return 1
