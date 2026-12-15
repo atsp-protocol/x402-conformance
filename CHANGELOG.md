@@ -49,6 +49,16 @@
   refuses every outside caller; XC-210 accepts the recorded tag object instead. It also records that a workflow's own
   token can list and download another public repository's run artifacts, and that the topic search found the demo
   repository within about ten seconds.
+- `tools/url_run.py`, url mode (XC-212, first part): a project's own CI checks its own deployed paid URL with unpaid
+  requests only. It refuses, before sending anything, a URL that is not https, an IP literal, a local name or a name
+  that resolves to a non-public address. Its first request is one GET of the origin's `/.well-known/x402`, and it goes
+  on only when that file's `repository` names the calling repository. Then one GET of the URL (a 2xx stops the run:
+  the route served without payment), a HEAD only with the `unpaid_head` consent, and one POST with the body the
+  manifest declares only with `unpaid_post`. No request carries a payment, signature or authorization header or goes
+  to another host, and no redirect is followed; R24 is recorded not_run. Each connection goes to the address that was
+  checked, by IP, with the certificate verified for the name, so a name that answers differently later is refused. At most 8 requests, 5 s apart. P1-P7, P9 and
+  P10 are graded and `run.json` records mode `url`, the networks and every request. The workflow input and the
+  listing rules follow in the next part.
 - `tools/auto_listing.py` refuses a flag written with "=" (such as `--expect-commit=SHA`), with the usage text. It
   matches whole arguments, so that spelling was ignored without a word and the run fell back to the pinned list (XC-168).
 - The three slowest test modules run faster on the same tests (task XC-174). `tests/test_interdeps.py` reuses the real
