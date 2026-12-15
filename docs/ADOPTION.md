@@ -23,9 +23,9 @@ None yet. The live `GET /supported` checks in the README are my own read-only ru
 
 ## Runs by arrangement
 
-Projects I ran the suite for, by arrangement, that agreed in writing to be named here. An entry gives the project, the
-release or commit tested and the date of the run, and nothing else: no results. The report of a run stays private to
-the project.
+Projects I ran the suite for, by arrangement, that agreed in writing to be listed publicly. An entry gives the project,
+the release or commit tested and the date of the run, and nothing else: no results. The report of a run stays private
+to the project.
 
 | project | release tested | date of the run |
 |---|---|---|
