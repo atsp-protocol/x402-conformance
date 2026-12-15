@@ -30,15 +30,15 @@
   "unpaid_head": false,
   "maintainer_run": true
  },
- "maintainer": {
-  "kind": "live",
-  "endpoint": "https://a2a-live-node.khoap1220.workers.dev/x402/testnet/audit",
-  "testnet_id": "eip155:84532"
- },
  "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/249",
  "evidence": null,
  "tier": null,
  "attestation": null,
  "program_start": null,
- "program_end": null
+ "program_end": null,
+ "maintainer": {
+  "kind": "live",
+  "endpoint": "https://a2a-live-node.khoap1220.workers.dev/x402/testnet/audit",
+  "testnet_id": "eip155:84532"
+ }
 }
