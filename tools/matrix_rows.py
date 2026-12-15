@@ -421,7 +421,7 @@ def view(rows: list[dict[str, object]], root: str) -> list[dict[str, object]]:
             "slug": r["slug"], "project": r["project"], "type": r["type"], "repo": r.get("repo"), "site": r.get("site"),
             "languages": r.get("languages") or [], "chains": r.get("chains") or [], "networks": r.get("networks") or [],
             "environment": environment(r, run), "tier": tier, "tier_label": T.TIER_LABEL.get(str(tier), "not run yet"),
-            "version": r["version"], "contact": r["contact"],
+            "version": r["version"], "contact": r.get("contact"),
             "suite_tag": got.get("suite_tag"), "suite_status": got.get("suite_status"),
             "checks_passed": c.get("passed"), "checks_applicable": c.get("applicable"),  # type: ignore[union-attr]
             "exercised": c.get("exercised"),  # type: ignore[union-attr]
@@ -432,7 +432,7 @@ def view(rows: list[dict[str, object]], root: str) -> list[dict[str, object]]:
             "program_end": r.get("program_end"),
             "evidence": got.get("evidence"),
             "badge": f"{PAGES}/badge/{r['slug']}.svg" if tier else None,
-            "source_issue": r["source_issue"],
+            "source_issue": r.get("source_issue"),
             **({"client_checks": got["client_checks"]} if "client_checks" in got else {}),
         })
     return out

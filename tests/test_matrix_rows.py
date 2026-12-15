@@ -270,6 +270,17 @@ class OwnerAddRows(unittest.TestCase):
             self.assertIn("tier: a row with consent.basis is listed at maintainer-package or maintainer-live",
                           self.problems(owner_row(tier=tier)), tier)
 
+    def test_owner_row_renders_everywhere_without_contact_or_issue(self) -> None:
+        import matrix_rows as M
+        row = owner_row(tier="maintainer-package")
+        self.assertEqual(self.problems(row), [])
+        out = [json.dumps(M.view([row], ROOT), default=str), M.table([row], ROOT), *M.page([row], ROOT),
+               M.readme_block([row], ROOT), json.dumps(M.badges([row], ROOT))]
+        for text in out:
+            self.assertNotIn("example-pay/issues", text)   # the row's own issue; the generic form link stays
+            self.assertNotIn("None", text.replace("null", ""))
+        self.assertIn("example-pay", "".join(out))
+
     def test_a_form_row_still_needs_contact_and_issue(self) -> None:
         row = owner_row(contact="@example", source_issue="https://github.com/example/example-pay/issues/7",
                         tier=None, networks=["eip155:84532"], environments=["testnet"])
