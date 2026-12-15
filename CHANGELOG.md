@@ -33,6 +33,16 @@
   with the matching ref, and its own suite commit is that release's commit. A branch ref, a lightweight tag on another
   commit, a fork's workflow and an unlisted tag object are refused. After a new pin the previous release stays
   accepted for 30 days, and a row tested on it shows that release's tag.
+- The owner's manual add (XC-217): `tools/owner_add.py` lists a project we reported to, which agreed in writing and
+  whose findings are fixed and released, from a passing run on the owner's own machine. It refuses to start under CI,
+  refuses a checklist inside the repository or tracked by git, and gates before it writes anything: a checklist
+  marked hold only prints `waits` (exit 3, no reason); `--consent-date` is required; every finding needs a released
+  `fixed_in` at or below `--version`; the grading suite must be at the pinned commit; `--version` must be the
+  newest release, read through release_watch's fetch, never from the project's host. A run that does not pass writes
+  nothing into the repository. A pass writes the row (consent.basis `written agreement, YYYY-MM-DD`), the evidence
+  and the DSSE payload; only named checklist fields are read, and no address, message id or mail text is written.
+  `tools/verify-owner-add.mjs` checks the owner's envelope against guard/owner.pub, binds the row to the evidence,
+  and its `--self-test` uses a throwaway key made in memory. `--mode live` refuses until XC-212's url_run exists.
 - `docs/spike/v1-discovery.json` (XC-209) records what a call of the reusable workflow at `@v1` from another repository
   signs. The certificate's signer digest is `v1`'s annotated tag object, not the release commit, and
   `gh attestation verify --signer-digest <commit>` passes only when `--repo` is this repository, so a commit-pinned check
