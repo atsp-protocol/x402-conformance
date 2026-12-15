@@ -196,6 +196,10 @@
   CI calls it, on the two demo projects, then verifies both signed runs with `tools/attestation.py verify --suite` and
   runs `tools/auto_listing.py check --dry-run`. No project is invited to automatic listing until that run, dispatched
   on main, prints 'eligible' for both demos.
+- README, the site home, docs/USING.md and docs/ROADMAP.md no longer say the suite never touches mainnet (XC-208):
+  since url mode (XC-212) a project's own CI may send unpaid requests to its own mainnet service. They now say it never
+  spends real money: a live service, mainnet included, gets unpaid requests only, and the probes sign test payments with
+  a throwaway key that holds nothing.
 
 ## 1.7.0 (2026-12-12)
 - The contract: XC-164, Release 1.7.0, carries every task merged since 1.6.0. It adds twenty-two checks: P9 and P10

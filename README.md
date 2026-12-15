@@ -14,9 +14,9 @@
 **[Conformance matrix](https://atsp-protocol.github.io/x402-conformance/matrix/)** · **[Get your project listed](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/MATRIX.md#rerun-or-get-listed)** · **[Who uses it](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ADOPTION.md)**
 
 An open set of conformance and safety checks for [x402](https://github.com/x402-foundation/x402) facilitators and
-resource servers. It checks the properties a seller's money depends on. It never pays or touches mainnet; its probes
-sign test payments with a throwaway key that holds nothing. It complements x402 and its facilitators and doesn't
-replace them.
+resource servers. It checks the properties a seller's money depends on. It never spends real money: a live service,
+mainnet included, gets unpaid requests only, and its probes sign test payments with a throwaway key that holds
+nothing. It complements x402 and its facilitators and doesn't replace them.
 
 **Experimental.** Passing a check is evidence about one property. It doesn't certify conformance to x402.
 — Ryan Gillespie, Optitransfer
