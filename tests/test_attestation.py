@@ -2,7 +2,7 @@
 run and never runs it. A row becomes tier 2, Full suite (self-hosted), only with an attestation from the row's own
 repository, on a release tag, signed by GitHub Actions OIDC for that repository at the attested commit, tag and run,
 over this exact file, with every check of the pinned suite present (a check that does not apply has a reason). An
-attestation from another suite ref is recorded and the row is marked 'rerun on current suite'."""
+attestation from another suite ref is recorded and the row shows the suite version it was tested with (XC-213)."""
 import hashlib
 import json
 import os
@@ -117,16 +117,19 @@ class Attestation(unittest.TestCase):
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout)
 
-    def test_an_older_suite_is_listed_as_rerun_on_current_suite(self) -> None:
+    def test_an_older_suite_is_listed_with_the_version_it_was_tested_with(self) -> None:
+        # XC-213 (never shamed): the row shows the suite it was tested with and the date; the badge stays the listed one.
         f, g = make_attestation(self.root, suite={"ref": "v1.6.0", "version": "1.6.0"})
         rc, out = verify(self.root, f, g, "--apply")
         self.assertEqual(rc, 0, out)
-        self.assertIn("rerun on current suite", out)
+        self.assertIn("earlier", out)
         md = open(os.path.join(self.root, "docs", "MATRIX.md")).read()
-        self.assertIn("| v1.6.0 (rerun on current suite) |", md)
+        self.assertIn("| v1.6.0 |", md)
+        self.assertIn("tested with v1.6.0", md)
         svg = open(os.path.join(self.root, "docs", "site", "badge", "example-pay.svg")).read()
-        self.assertIn(">rerun on current suite<", svg)
-        self.assertIn("#9e9e9e", svg)
+        self.assertIn("x402-conformance v1.6.0", svg)
+        self.assertIn("#2e7d32", svg)
+        self.assertNotIn("#9e9e9e", svg)
 
     def test_refused_attestations_write_nothing(self) -> None:
         cases = {

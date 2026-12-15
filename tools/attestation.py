@@ -37,7 +37,8 @@ it this tool refuses, and writes nothing, unless:
     no passing check at all it refuses with NO_RUN. The results go to the project privately.
 
 The suite must be the pinned release: its version, and its tag, commit or major tag (v1) as the ref. When it is
-not, the attestation is still recorded and the row is marked 'rerun on current suite'. With --apply the verified
+not, the attestation is still recorded and the row shows the suite version it was tested with (suite_status
+'earlier'; XC-213, never shamed). With --apply the verified
 attestation is written to matrix/attestations/<slug>.json, the row becomes tier 2 (Full suite (self-hosted)) and the
 matrix is regenerated; a pull request then goes up for review. check validates the committed attestations against their rows.
 """
@@ -88,7 +89,7 @@ def suite_status(att: dict[str, object], pin: dict[str, object]) -> str:
     ok = (tag and s.get("repository") == pin.get("repository")  # type: ignore[union-attr]
           and s.get("ref") in refs  # type: ignore[union-attr]
           and str(s.get("version")) == str(pin.get("version")))  # type: ignore[union-attr]
-    return "current" if ok else "rerun on current suite"
+    return "current" if ok else "earlier"
 
 
 def passing(att: object) -> str:
@@ -411,7 +412,7 @@ def verify_suite(run_path: str, slug: str, root: str, expect: str | None,
                and version is not None and str(s.get("version")) == version)  # type: ignore[union-attr]
     doc: dict[str, object] = {
         "schema": SUITE_RUN, "slug": slug, "verified_at": now[:10] or None, **facts,
-        "suite_status": "current" if current else "rerun on current suite",
+        "suite_status": "current" if current else "earlier",
         "tested_with": tag if isinstance(tag, str) else None,
         "pinned": {"commit": commit, "version": version, "expected": expect is not None},
         "run_sha256": hashlib.sha256(data).hexdigest(), "run_json": text,

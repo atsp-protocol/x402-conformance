@@ -5,7 +5,7 @@ README. Every listed project with results has a badge:
 
     https://atsp-protocol.github.io/x402-conformance/badge/<slug>.svg
 
-It names the row's tier (see [MATRIX.md, Two tiers](MATRIX.md#two-tiers)), the suite tag and Optitransfer, then
+It names the row's tier (see [MATRIX.md, Tiers](MATRIX.md#tiers)), the suite tag and Optitransfer, then
 checks passed out of applicable checks and the date:
 
 | tier | left | right |
@@ -19,10 +19,10 @@ checks passed out of applicable checks and the date:
 (The counts above are illustrative.) A tier-1 badge covers only the external checks; the row shows how many checks
 need the self-hosted run. The badge links to the project's row on the
 [Pages matrix](https://atsp-protocol.github.io/x402-conformance/matrix/), which links to the run or the attestation.
-When the row is stale (no run within 30 days of the weekly release check, or behind the latest release for 30 days or
-more) the badge turns grey and reads "stale"; when a tier-2 attestation comes from an older suite release than the one
-pinned, it turns grey and reads "rerun on current suite". `python3 tools/matrix_rows.py --write` builds it from `matrix/rows/<slug>.json`
-and the evidence, and CI fails if a badge is missing, stale or has no listed row.
+A listed badge always shows the suite version the row was tested with and the date of that run, whatever has been
+released since; it is never grey (the owner's rule: only conforming projects are listed, never shamed). The release
+facts stay in the row file, for the maintainer. `python3 tools/matrix_rows.py --write` builds the badge from
+`matrix/rows/<slug>.json` and the evidence, and CI fails if a badge is missing, out of date or has no listed row.
 
 The badge never shows a failing check: a row shows only the latest version whose run passed every check it ran. When a
 later run does not pass, the row is withdrawn once the project has its private result, and the badge at the same URL
