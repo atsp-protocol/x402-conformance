@@ -315,6 +315,10 @@ export const CATALOG: Record<string, { profile: string; basis: string }> = {
   "profile": "security-profile",
   "basis": "a client that disconnects while /settle is in flight is not charged, or a resend of the same payment gets the settled result and is not charged again"
  },
+ "R25": {
+  "profile": "resilience",
+  "basis": "in the default authorization flow funds move only after the resource completes, so a server that has settled owns delivery (V2 6.1); a payment that was taken and not served must be surfaced so the buyer can reconcile, as V2 9 does for settlement_pending with its transaction"
+ },
  "R24": {
   "profile": "resilience",
   "basis": "V2 HTTP transport, Error Handling: Invalid Payment (a malformed payment payload) is 400, Payment Required and Payment Failed are 402, and Server Error (500) is for the server's own failures"

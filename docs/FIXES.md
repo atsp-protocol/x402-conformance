@@ -785,6 +785,11 @@ the request, or the process, down with it.
 wrap the decode and the field access in a guard and pass a malformed header on unchanged, or answer it with 400 and a
 JSON body carrying `error`.
 
+## R25
+**What failed.** After the facilitator reported a successful settlement, a step of your server failed and it answered an error with no PAYMENT-RESPONSE and no transaction.
+**Why it matters.** The buyer has paid and is not served, and holds nothing to claim with: no transaction to show you or to look up on chain.
+**How to fix it.** Once `/settle` has succeeded, keep its result through any later failure. Serve if you can; if you cannot, answer with PAYMENT-RESPONSE set from the settlement (or the transaction in the body), so the buyer can reconcile and you can deliver or refund against it.
+
 ## X1
 **What failed.** Called without a payment, your paid MCP tool did not answer the way the MCP transport requires: it
 returned a JSON-RPC error instead of a tool result, `isError` was not `true`, `structuredContent` was missing or not a

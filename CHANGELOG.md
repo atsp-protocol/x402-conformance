@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- R25, a new server check (XC-148, resilience): a server that fails after a successful settlement serves the content
+  or names the transaction. `probeSettleFault` runs where the operator wires a fault hook on loopback: the facilitator
+  double, in its new `settle_fault` mode, arms the hook before `/settle` answers success. A 2xx, or PAYMENT-RESPONSE or
+  a body naming the transaction, passes; an error naming nothing fails; no hook is unsupported. The catalogue has 89
+  checks.
 - C7, a new client check (XC-152, security profile): after a paid request, a redirect to another origin does not
   receive `PAYMENT-SIGNATURE`. `checkClientRedirect` answers the client's paid request on loopback with 302 to a second
   loopback origin: no `PAYMENT-SIGNATURE` there passes, one there fails and names the origin, and a redirect to the
