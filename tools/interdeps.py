@@ -517,10 +517,10 @@ def build(root: str) -> str:
             o.append(f'  {d.replace("-", "_")} --> {t["id"].replace("-", "_")}')
     o.append("  classDef done fill:#e6f4ea,stroke:#2e7d32")
     o.append("  classDef proposed stroke-dasharray: 4 3")
+    # One class statement per task, not one line for all: two pull requests that each claim a task then change two
+    # different lines of the map, and git merges them without a conflict.
     for st in ("done", "proposed"):
-        group = [t["id"].replace("-", "_") for t in ts if t["_status"] == st]
-        if group:
-            o.append(f"  class {','.join(group)} {st}")
+        o += [f'  class {t["id"].replace("-", "_")} {st}' for t in ts if t["_status"] == st]
     o += ["```", "", "Green boxes are done, plain boxes signed and open, round dashed boxes proposed.", ""]
     missing = sorted({d for t in ts for d in t.get("depends_on", []) if d not in ids})
     if missing:

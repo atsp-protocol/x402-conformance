@@ -198,6 +198,52 @@ class Interdeps(unittest.TestCase):
         for c in S.CATALOG:
             self.assertRegex(text, rf"(?m)^\| {re.escape(c)} \| built \|")
 
+    def test_two_claims_on_separate_branches_regenerate_maps_that_merge_cleanly(self) -> None:
+        """The Mermaid class statements are one task per line, so two pull requests that each claim a different task
+        and regenerate the map merge without a conflict (each changes its own class line and its own table row)."""
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        from unittest import mock
+
+        import interdeps as I
+
+        real = I.read
+        base = json.loads(real(ROOT, "vv/claims.json"))
+        open_ids = [t["id"] for t in I.tasks(ROOT) if t["_status"] == "signed"]
+        done = set(base["done"])
+        # two open tasks with a done task between them in contract order, so their class lines are not neighbours
+        order = [t["id"] for t in I.tasks(ROOT)]
+        a = b = None
+        for x in open_ids:
+            for y in open_ids:
+                i, j = order.index(x), order.index(y)
+                if i < j and any(order[k] in done for k in range(i + 1, j)):
+                    a, b = x, y
+                    break
+            if a:
+                break
+        self.assertTrue(a and b, "need two open tasks with a done task between them")
+
+        def build_with(extra: list[str]) -> str:
+            def rd(r: str, p: str) -> str:
+                if p == "vv/claims.json":
+                    return json.dumps(dict(base, done=base["done"] + extra))
+                return real(r, p)
+            with mock.patch.object(I, "read", rd):
+                return I.build(ROOT)
+
+        d = tempfile.mkdtemp(prefix="interdeps-merge-")
+        self.addCleanup(shutil.rmtree, d, True)
+        paths = {}
+        for name, extra in (("base", []), ("a", [a]), ("b", [b]), ("both", [a, b])):
+            paths[name] = os.path.join(d, name + ".md")
+            with open(paths[name], "w", encoding="utf-8") as h:
+                h.write(build_with(extra))
+        r = subprocess.run(["git", "merge-file", "-p", paths["a"], paths["base"], paths["b"]],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, f"claiming {a} and {b} on two branches conflicts in the map")
+        with open(paths["both"], encoding="utf-8") as h:
+            self.assertEqual(r.stdout, h.read())
+
     def test_the_build_is_deterministic(self) -> None:
         run(root=self.copy)
         with open(os.path.join(self.copy, "docs", "INTERDEPENDENCY.md"), encoding="utf-8") as h:
