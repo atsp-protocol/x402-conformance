@@ -113,7 +113,7 @@ const NOT_PAID_HERE: Record<string, string> = {
   checkClientKeepsV2: "a client check: the client under test pays, not the probe",
   checkClientRejectsPaymentRequiredContent: "a client check: the client under test pays, not the probe",
   checkClientRetry: "a client check: the client under test pays, not the probe",
-  checkClientReportsPrice: "a client check: the client under test pays, not the probe",
+  checkClientReportsPrice: "a client check: the client under test only reports a 402's price; nothing is paid",
   checkClientHeaderEncoding: "a client check: the client under test pays, not the probe",
   probeSiwx: "pays from its own sign-in-with-x wallet: run in its own case below",
   probePreempt: "Permit2 (out of XC-157's scope)", probeUpto: "the upto scheme (out of XC-157's scope)",
@@ -154,8 +154,9 @@ test("signer: recovers to the throwaway address, every payment of every exported
   const flows = await startSeller(d.url, "take", offer("10000", { name: "USDC", version: "2", paymentFlow: "upfront" }));
   const runs = paidRuns(cheap.url, dear.url);
   const missing = names.filter((n) => !(n in runs) && !(n in NOT_PAID_HERE));
-  assert.deepEqual(missing, [], "an exported probe with no run and no reason");
   try {
+    // Inside the try, so a red enumeration still closes the double and the sellers and the file exits.
+    assert.deepEqual(missing, [], "an exported probe with no run and no reason");
     const sent: Record<string, number> = {};
     for (const [n, run] of Object.entries(runs)) {
       const before = cheap.payments.length + dear.payments.length;
