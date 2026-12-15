@@ -43,3 +43,9 @@ to the project.
 | nsgoods-mcp | sanctions.nsgoods.org/screen-multi and nsgoods-mcp 1.1.1 and 1.1.2 | 10 and 11 December 2026 |
 | stocktrends.com | 15 REST routes on api.stocktrends.com and 12 tools on its remote MCP server | 15 December 2026 |
 | weverlabs.com | GET https://weverlabs.com/api/mcp-diligence-rail and the wever_mcp-diligence-rail tool on https://weverlabs.com/mcp | 15 December 2026 |
+| criptonlabs.com (XRPL & Solana data APIs) | 4 Solana routes and 2 Solana MCP tools on api.criptonlabs.com | 15 December 2026 |
+| genesis-release-guardian | genesis-release-guardian 1.0.1 | 10 December 2026 |
+| universal-trust-adapter | universal-trust-adapter, its x402 seller kit (x402-kit: the FastAPI server and the Express server) | 12 December 2026 |
+| settlewatch.com | 1 route on settlewatch.com | 15 December 2026 |
+| spendpreflight-js | spendpreflight-js | 9 December 2026 |
+| CRYPTYX | @cryptyx/agentkit-tools 0.1.1 with @cryptyx/x402-client 0.1.1 (10 December); @cryptyx/x402-client 0.4.0 (15 December) | 10 and 15 December 2026 |
