@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Ryan Gillespie. Apache-2.0.
+"""The owner's manual add (XC-217): a project we reported to, which agreed in writing and whose findings are fixed and
+released, is listed from a passing run on the owner's own machine, signed with the owner's key. A run that does not
+pass leaves nothing outside the machine.
+
+    python3 tools/owner_add.py --slug SLUG --repo URL --category TYPE --version V --mode package|live
+                               --consent-date YYYY-MM-DD --checklist FILE [--limits FILE] [--suite DIR]
+                               [--private DIR] [--root DIR]
+
+Runs only on the owner's machine: it refuses to start when CI or GITHUB_ACTIONS is set. The checklist is a private
+JSON file outside the repository (refused when its path is inside the repository or git tracks it):
+    {"hold": false, "unpaid_post": false, "feed": {"type": "npm|pypi|github-releases|github-tags", "name": "..."},
+     "findings": [{"fixed_in": "1.2.0", ...}, ...]}
+Only those named fields are read; nothing else in it is copied, printed or written. A finding is named by its position
+in the list, never by an id (an id can be private or an advisory's); the evidence records only how many findings there
+were and the versions that fixed them.
+
+Order, and nothing is written before the last step:
+  1. hold true: print 'waits', exit 3 (no reason, no request, no file).
+  2. local gates: --consent-date, a fixed_in for every finding at or below --version, the grading suite at the pinned
+     commit of matrix/queue/suite.json (XC-210).
+  3. --version is the project's newest release, read from the public registry or GitHub releases through
+     release_watch's fetch (XC-167); never from the project's own host.
+  4. the run (--mode package: the XC-166 container; --mode live: XC-212's url_run, which this tool refuses until it
+     exists). Every graded check must pass.
+  5. pass: write matrix/rows/<slug>.json, evidence/owner-add/<slug>/evidence.json and payload.json (the DSSE payload:
+     sha256 of the canonical evidence, payloadType application/vnd.x402conf.owner-add). The owner signs it with the
+     contract's key and tool on his machine (the envelope is evidence.dsse.json) and opens the pull request himself;
+     tools/verify-owner-add.mjs checks it in CI against guard/owner.pub.
+A refused gate or a run that does not pass writes nothing into the repository and makes no request to GitHub beyond
+the read in step 3; the result stays in --private (default: ~/x402-owner-add, outside the repository).
+Exit: 0 written, 1 refused or not passed, 2 refused to start, 3 waits.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import release_watch as RW  # noqa: E402
+
+PAYLOAD_TYPE = "application/vnd.x402conf.owner-add"
+CATEGORIES = ("facilitator-self-hosted", "facilitator-hosted", "sdk", "merchant-paid-api", "client-wallet", "mcp-tool")
+SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+VERSION = re.compile(r"^[A-Za-z0-9._+-]{1,40}$")
+REPO = re.compile(r"^https://[A-Za-z0-9.-]+/[^\s<>|`]*$")
+TIERS = {"package": "maintainer-package", "live": "maintainer-live"}
+
+
+class Stop(Exception):
+    """A refusal: (exit code, one line). The line never quotes the checklist."""
+
+    def __init__(self, code: int, line: str):
+        super().__init__(line)
+        self.code, self.line = code, line
+
+
+def canonical(v: Any) -> str:
+    """The same canonical JSON as tools/verify-sig.mjs and verify-owner-add.mjs: sorted keys, no spaces, UTF-8 text.
+    Floats are refused: the two languages print them differently."""
+    if isinstance(v, bool) or v is None or isinstance(v, str):
+        return json.dumps(v, ensure_ascii=False)
+    if isinstance(v, int):
+        return str(v)
+    if isinstance(v, float):
+        raise Stop(1, "owner_add: a float in the evidence cannot be hashed the same in Python and Node")
+    if isinstance(v, list):
+        return "[" + ",".join(canonical(x) for x in v) + "]"
+    if isinstance(v, dict):
+        return "{" + ",".join(json.dumps(k, ensure_ascii=False) + ":" + canonical(v[k]) for k in sorted(v)) + "}"
+    raise Stop(1, f"owner_add: cannot hash a {type(v).__name__}")
+
+
+def sha256_canonical(v: Any) -> str:
+    return hashlib.sha256(canonical(v).encode("utf-8")).hexdigest()
+
+
+def opts(argv: list[str]) -> dict[str, str]:
+    names = ("--slug", "--repo", "--category", "--version", "--mode", "--consent-date", "--checklist", "--limits",
+             "--suite", "--private", "--root")
+    o: dict[str, str] = {}
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a not in names or i + 1 >= len(argv):
+            raise Stop(2, f"owner_add: unknown or incomplete option {a!r}")
+        o[a] = argv[i + 1]
+        i += 2
+    return o
+
+
+def inside(path: Path, root: Path) -> bool:
+    try:
+        path.resolve().relative_to(root.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def tracked(path: Path) -> bool:
+    """True when the file sits in any git work tree that tracks it."""
+    r = subprocess.run(["git", "-C", str(path.parent), "ls-files", "--error-unmatch", path.name],
+                       capture_output=True, text=True, check=False)
+    return r.returncode == 0
+
+
+def version_tuple(v: str) -> tuple[int, ...] | None:
+    return RW.parse_version(v)
+
+
+def at_or_below(a: str, b: str) -> bool:
+    ta, tb = version_tuple(a), version_tuple(b)
+    if ta is None or tb is None:
+        return False
+    return not RW.newer(ta, tb)
+
+
+def read_checklist(path: Path) -> dict[str, Any]:
+    """Only the named fields, copied by name. Nothing else in the file is kept."""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise Stop(1, "owner_add: the checklist is not readable JSON") from None
+    if not isinstance(doc, dict):
+        raise Stop(1, "owner_add: the checklist must be a JSON object")
+    findings = doc.get("findings")
+    if not isinstance(findings, list):
+        raise Stop(1, "owner_add: the checklist has no findings list")
+    feed = doc.get("feed") if isinstance(doc.get("feed"), dict) else {}
+    return {"hold": doc.get("hold") is True, "unpaid_post": doc.get("unpaid_post") is True,
+            "feed": {"type": feed.get("type"), "name": feed.get("name")},
+            "findings": [{"fixed_in": f.get("fixed_in")} for f in findings if isinstance(f, dict)]}
+
+
+def pinned_commit(root: Path) -> str:
+    try:
+        pin = json.loads((root / "matrix/queue/suite.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise Stop(1, "owner_add: matrix/queue/suite.json is not readable") from None
+    c = pin.get("commit") if isinstance(pin, dict) else None
+    if not isinstance(c, str) or not re.fullmatch(r"[0-9a-f]{40}", c):
+        raise Stop(1, "owner_add: the suite is not pinned (matrix/queue/suite.json has no commit)")
+    return c
+
+
+def git_commit(suite: Path) -> str:
+    r = subprocess.run(["git", "-C", str(suite), "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def newest_release(feed: dict[str, Any], fetch: Callable[[str], Any]) -> str | None:
+    url = RW.feed_url(feed)
+    return RW.latest(feed["type"], fetch(url))
+
+
+def default_run(mode: str, o: dict[str, str], private: Path) -> dict[str, Any]:
+    raise Stop(1, "owner_add: the package runner is wired in the next step (XC-166 container); nothing was run")
+
+
+def build(o: dict[str, str], result: dict[str, Any], cl: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    mode = o["--mode"]
+    row: dict[str, Any] = {
+        "schema": "x402-conformance.matrix-row/1", "slug": o["--slug"], "project": o["--slug"], "type": o["--category"],
+        "repo": o["--repo"], "languages": [], "chains": [], "networks": [], "environments": ["devnet"],
+        "version": o["--version"], "tier": TIERS[mode],
+        "consent": {"listing": True, "data_license": True, "testnet_only": True, "badge": True,
+                    "basis": f"written agreement, {o['--consent-date']}"}}
+    checks = [{"id": str(c.get("id")), "pass": c.get("pass") is True} for c in result.get("checks", [])
+              if isinstance(c, dict)]
+    suite = result.get("suite") if isinstance(result.get("suite"), dict) else {}
+    evidence = {"schema": "x402-conformance.owner-add-evidence/1", "slug": o["--slug"], "mode": mode,
+                "version": o["--version"], "tier": TIERS[mode], "consent_date": o["--consent-date"],
+                "suite": {"commit": suite.get("commit"), "version": suite.get("version")},
+                "checks": checks, "passed": True, "requests": int(result.get("requests") or 0),
+                "findings_fixed": {"count": len(cl["findings"]),
+                                   "fixed_in": sorted({f["fixed_in"] for f in cl["findings"]})},
+                "row_sha256": sha256_canonical(row)}
+    return row, evidence
+
+
+def gate_and_run(o: dict[str, str], env: dict[str, str], fetch: Callable[[str], Any],
+                 run: Callable[..., dict[str, Any]], suite_commit: Callable[[Path], str]) -> int:
+    if env.get("CI") or env.get("GITHUB_ACTIONS"):
+        raise Stop(2, "owner_add: runs only on the owner's own machine (CI or GITHUB_ACTIONS is set)")
+    root = Path(o.get("--root") or ROOT)
+    for k in ("--slug", "--repo", "--category", "--version", "--mode", "--checklist"):
+        if not o.get(k):
+            raise Stop(2, f"owner_add: {k} is required")
+    if o["--mode"] not in TIERS:
+        raise Stop(2, "owner_add: --mode is package or live")
+    if o["--mode"] == "live":
+        raise Stop(2, "owner_add: --mode live waits for XC-212's url_run (its refusals, cap, pacing); nothing was sent")
+    if not SLUG.fullmatch(o["--slug"]) or o["--category"] not in CATEGORIES or not REPO.fullmatch(o["--repo"]) \
+            or not VERSION.fullmatch(o["--version"]):
+        raise Stop(2, "owner_add: --slug, --category, --repo or --version is not in the row schema's form")
+    cpath = Path(o["--checklist"])
+    if inside(cpath, root):
+        raise Stop(2, "owner_add: the checklist is inside the repository; keep it in the owner's private folder")
+    if not cpath.is_file():
+        raise Stop(2, "owner_add: the checklist does not exist")
+    if tracked(cpath):
+        raise Stop(2, "owner_add: the checklist is tracked by git; keep it in an untracked private folder")
+    cl = read_checklist(cpath)
+    if cl["hold"]:
+        raise Stop(3, "waits")
+    day = o.get("--consent-date")
+    if not day or not DAY.fullmatch(day):
+        raise Stop(1, "owner_add: --consent-date YYYY-MM-DD is required (the day of the project's written agreement)")
+    try:
+        dt.date.fromisoformat(day)
+    except ValueError:
+        raise Stop(1, "owner_add: --consent-date is not a real day") from None
+    # findings are named by their position in the checklist only: a finding id can be a private or advisory id
+    for n, f in enumerate(cl["findings"], 1):
+        if not isinstance(f["fixed_in"], str) or version_tuple(f["fixed_in"]) is None:
+            raise Stop(1, f"owner_add: finding {n} of the checklist has no released fixed_in version")
+        if not at_or_below(f["fixed_in"], o["--version"]):
+            raise Stop(1, f"owner_add: finding {n} of the checklist has fixed_in above --version {o['--version']}")
+    pin = pinned_commit(root)
+    if suite_commit(Path(o.get("--suite") or root)) != pin:
+        raise Stop(1, f"owner_add: the grading suite is not at the pinned commit {pin[:12]} (matrix/queue/suite.json)")
+    try:
+        newest = newest_release(cl["feed"], fetch)
+    except RW.Refused as e:
+        raise Stop(1, f"owner_add: the release feed was refused ({RW.kind_of(e)})") from None
+    except Exception as e:  # noqa: BLE001
+        raise Stop(1, f"owner_add: the release feed could not be read ({RW.kind_of(e)})") from None
+    if newest != o["--version"]:
+        raise Stop(1, f"owner_add: --version {o['--version']} is not the newest release ({newest})")
+    private = Path(o.get("--private") or (Path.home() / "x402-owner-add"))
+    if inside(private, root):
+        raise Stop(2, "owner_add: --private is inside the repository")
+    try:
+        result = run(o["--mode"], o, private)
+    except Stop:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise Stop(1, f"owner_add: the run did not complete ({type(e).__name__}); nothing written") from None
+    checks = result.get("checks") if isinstance(result, dict) else None
+    if not (isinstance(result, dict) and result.get("passed") is True and isinstance(checks, list) and checks
+            and all(isinstance(c, dict) and c.get("pass") is True for c in checks)):
+        raise Stop(1, "owner_add: the run did not pass; nothing written (the result stays in the private folder)")
+    row, evidence = build(o, result, cl)
+    payload = {"payloadType": PAYLOAD_TYPE, "payload_sha256": sha256_canonical(evidence)}
+    rows = root / "matrix/rows"
+    ev_dir = root / "evidence/owner-add" / o["--slug"]
+    ev_dir.mkdir(parents=True, exist_ok=True)
+    rows.mkdir(parents=True, exist_ok=True)
+    (rows / f"{o['--slug']}.json").write_text(json.dumps(row, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    (ev_dir / "evidence.json").write_text(json.dumps(evidence, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    (ev_dir / "payload.json").write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8")
+    print(f"owner_add: written matrix/rows/{o['--slug']}.json and evidence/owner-add/{o['--slug']}/; sign "
+          f"payload.json with the contract key (evidence.dsse.json), check it with node tools/verify-owner-add.mjs "
+          f"{o['--slug']}, then open the pull request from this machine")
+    return 0
+
+
+def main(argv: list[str] | None = None, env: dict[str, str] | None = None, fetch: Callable[[str], Any] | None = None,
+         run: Callable[..., dict[str, Any]] | None = None, suite_commit: Callable[[Path], str] | None = None) -> int:
+    try:
+        return gate_and_run(opts(list(sys.argv[1:] if argv is None else argv)), dict(os.environ if env is None else env),
+                            fetch or RW.fetch, run or default_run, suite_commit or git_commit)
+    except Stop as s:
+        print(s.line)
+        return s.code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
