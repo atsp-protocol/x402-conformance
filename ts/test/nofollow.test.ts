@@ -24,7 +24,9 @@ import { checkClientHandles402 } from "../src/client-status.js";
 import { checkClientOfferPolicy } from "../src/client-offers.js";
 import { checkClientKeepsV2 } from "../src/client-version.js";
 import { checkClientRejectsPaymentRequiredContent } from "../src/client-content.js";
+import { checkClientReportsPrice } from "../src/client-price.js";
 import { checkClientRedirect } from "../src/client-redirect.js";
+import { checkClientHeaderEncoding } from "../src/client-header.js";
 import { checkPaymentRequired, fetch402 } from "../src/resource.js";
 import { probeMalformedHeader } from "../src/header.js";
 import { McpSession } from "../src/mcp-transport.js";
@@ -244,7 +246,9 @@ describe("nofollow", { concurrency: 4 }, () => {
         checkClientOfferPolicy: (u, d) => L.checkClientOfferPolicy(c, u, d, { networks: [DEVNET], maxAmount: "100000" }),
         checkClientKeepsV2: (u, d) => L.checkClientKeepsV2(c, u, d),
         checkClientRejectsPaymentRequiredContent: (u) => L.checkClientRejectsPaymentRequiredContent(async (x: string) => c(x), u),
+        checkClientReportsPrice: (u, d) => L.checkClientReportsPrice(c, u, d),
         checkClientRedirect: (u, d) => L.checkClientRedirect(c, u, d),
+        checkClientHeaderEncoding: (u, d) => L.checkClientHeaderEncoding(c, u, d),
         checkClientRetry: (u, d) => L.checkClientRetry(c, u, d, { settleDelayMs: 300 }),
       };
       const EXEMPT: Record<string, string> = {
@@ -284,7 +288,9 @@ describe("nofollow", { concurrency: 4 }, () => {
     ["C2", "after-first", 2, (u, d) => checkClientOfferPolicy(noFollowClient, u, d, { networks: [DEVNET], maxAmount: "100000" })],
     ["C3", "all", 1, (u, d) => checkClientKeepsV2(noFollowClient, u, d)],
     ["C5", "all", 1, (u) => checkClientRejectsPaymentRequiredContent(async (x) => noFollowClient(x), u)],
+    ["C6", "all", 1, (u, d) => checkClientReportsPrice(noFollowClient, u, d)],
     ["C7", "all", 1, (u, d) => checkClientRedirect(noFollowClient, u, d)],
+    ["C8", "all", 1, (u, d) => checkClientHeaderEncoding(noFollowClient, u, d)],
   ];
   for (const [name, mode, min, run] of clients) {
     test(`nofollow: client ${name}: the check's upstream requests send nothing to a 302's Location`, async () => {
