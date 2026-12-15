@@ -7,7 +7,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | class | checks |
 |---|---|
 | normative | 42 |
-| hardening | 46 |
+| hardening | 47 |
 
 ## Checks
 
@@ -87,6 +87,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | R22 | normative | `specs/transports-v2/http.md` lines 172-174 at `0e6e8c55d86b`: after a successful settle the client receives the handler's own 2xx status code and headers, such as Location; a 201 stays a 201 and a 202 stays a 202, never a rewritten 200; a paid 3xx is not settled (R15) |
 | R23 | hardening | security-profile: a client that disconnects while /settle is in flight is not charged, or a resend of the same payment gets the settled result and is not charged again |
 | R24 | hardening | resilience: V2 HTTP transport, Error Handling: Invalid Payment (a malformed payment payload) is 400, Payment Required and Payment Failed are 402, and Server Error (500) is for the server's own failures |
+| R25 | hardening | resilience: in the default authorization flow funds move only after the resource completes, so a server that has settled owns delivery (V2 6.1); a payment that was taken and not served must be surfaced so the buyer can reconcile, as V2 9 does for settlement_pending with its transaction |
 | S0 | normative | `specs/x402-specification-v2.md` lines 439-441 at `0e6e8c55d86b`: V2 7.3: GET /supported answers with a SupportedResponse |
 | S1 | normative | `specs/x402-specification-v2.md` lines 477-483 at `0e6e8c55d86b`: V2 7.3.1 SupportedResponse: kinds, extensions, signers; V1 7.3: kinds |
 | S2 | normative | `specs/x402-specification-v2.md` lines 627-629 at `0e6e8c55d86b`: V2 11.1: networks are CAIP-2 |

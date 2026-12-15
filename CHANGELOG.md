@@ -93,6 +93,11 @@
   It is hardening, not a spec rule: P1's grade never changes, nothing extra is sent (the header comes from the answer
   P1 already has), and http and loopback URLs get neither. `fetch_402` and `fetch402` now keep the URL they asked in
   the answer (`url`), which is how the check tells an https route from the answer alone.
+- R25, a new server check (XC-148, resilience): a server that fails after a successful settlement serves the content
+  or names the transaction. `probeSettleFault` runs where the operator wires a fault hook on loopback: the facilitator
+  double, in its new `settle_fault` mode, arms the hook before `/settle` answers success. A 2xx, or PAYMENT-RESPONSE or
+  a body naming the transaction, passes; an error naming nothing fails; no hook is unsupported. The catalogue has 89
+  checks.
 - XC-149: P4's detail keeps, for each accepts[] entry that fails, its amount (`maxAmountRequired` in V1) and asset as
   sent, each cut to 64 characters, so a reader can tell which offer failed without asking again. Entries that pass
   are not repeated. Both CLIs.

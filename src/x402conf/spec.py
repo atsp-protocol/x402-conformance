@@ -372,6 +372,15 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
             "controls": ["ts:R23 control: the stock @x402/express server with an idempotency record"],
             "faulty": ["ts:R23 record_on_delivery: a server that records the result only once the response",
                        "ts:R23 settle_both: a server with no idempotency record"]},
+    "R25": {"profile": "resilience",
+            "basis": "in the default authorization flow funds move only after the resource completes, so a server "
+                     "that has settled owns delivery (V2 6.1); a payment that was taken and not served must be "
+                     "surfaced so the buyer can reconcile, as V2 9 does for settlement_pending with its transaction",
+            "controls": ["ts:R25 control: a server that names the transaction in PAYMENT-RESPONSE when its next step "
+                         "fails passes",
+                         "ts:R25 control: a server that serves after a successful settlement passes"],
+            "faulty": ["ts:R25 drops_settled: a server that answers 500 with no PAYMENT-RESPONSE and no transaction "
+                       "after a successful settlement fails"]},
     "R24": {"profile": "resilience",
             "basis": "V2 HTTP transport, Error Handling: Invalid Payment (a malformed payment payload) is 400, "
                      "Payment Required and Payment Failed are 402, and Server Error (500) is for the server's own failures",
