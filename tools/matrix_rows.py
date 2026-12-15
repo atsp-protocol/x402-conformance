@@ -329,7 +329,7 @@ EXAMPLE = {
     "networks": ["eip155:84532"], "environment": "testnet", "tier": T.TIER1, "tier_label": T.TIER_LABEL[T.TIER1],
     "version": "1.4.0", "contact": "@example-org", "suite_tag": "v1.7.0", "suite_status": "current",
     "checks_passed": 9, "checks_applicable": 9, "exercised": 9, "not_applicable": 2,
-    "needs_self_hosted": 68, "na_reasons": {"P9": T.EXTERNAL_NA["P9"], "P10": T.EXTERNAL_NA["P10"]},
+    "needs_self_hosted": len(T.pinned_checks()) - 9 - 2, "na_reasons": {"P9": T.EXTERNAL_NA["P9"], "P10": T.EXTERNAL_NA["P10"]},
     "last_run": "2026-10-20", "release_alignment": "behind (v1.4.0 tested, v1.5.0 latest)", "stale": False,
     "readme_badge": "shown", "free_run": True, "program_end": "2027-04-20",
     "evidence": "evidence/impl-matrix/<slug>/run.json", "example": True,
