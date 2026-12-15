@@ -12,7 +12,7 @@ Try it first against the bundled mock: no project, no wallet, no chain.
 <!-- runnable: cli subst="npx -y x402-conformance-svm=node ts/dist/src/cli.js;pipx run --spec x402-conformance x402conf=python3 -m x402conf" -->
 ```
 npx -y x402-conformance-svm demo                       # R0-R10 against a bundled mock resource server
-pipx run --spec x402-conformance x402conf demo         # S1-S4, P1-P7 and the F self-test against a bundled mock
+pipx run --spec x402-conformance x402conf demo         # S0-S4, P1-P7 and the F1-F15, F14a and S5 self-test against a bundled mock
 ```
 
 Then your own server, on loopback, behind the facilitator double (Solana devnet or Base Sepolia ids):

@@ -18,7 +18,8 @@ signed tag `mcp-v1.6.1` (the `v1.6.0` commit plus the publish scripts), with its
 
 | release | published | tag commit | PyPI `x402-conformance` | npm `x402-conformance-svm` | npm `x402-conformance-mcp` | GHCR image |
 |---|---|---|---|---|---|---|
-| [1.7.0](#170) | 2026-12-12 | the `v1.7.0` tag | 1.7.0 | 1.7.0 | 1.7.0 | `1.7.0`, `1`, `latest` |
+| [1.7.1](#171) | 2026-12-15 | the `v1.7.1` tag | 1.7.1 | 1.7.1 | 1.7.1 | `1.7.1`, `1`, `latest` |
+| [1.7.0](#170) | 2026-12-12 | the `v1.7.0` tag | 1.7.0 | 1.7.0 | 1.7.0 | `1.7.0` |
 | [1.6.0](#160) | 2026-10-24 | the `v1.6.0` tag | 1.6.0 | 1.6.0 | 1.6.1 (1.6.0 deprecated) | `1.6.0` |
 | [1.5.0](#150) | 2026-10-23 | the `v1.5.0` tag | 1.5.0 | 1.5.0 | 1.5.0 | `1.5.0` |
 | [1.4.0](#140) | 2026-10-23 | `aee0f84a` | 1.4.0 | 1.4.0 | 1.4.0 | `1.4.0` |
@@ -35,6 +36,35 @@ Releases before 1.2.1 were GitHub releases only; 1.2.1 was the first on PyPI and
 package and the container image. The GitHub Action is listed on the Marketplace as
 [x402 Conformance](https://github.com/marketplace/actions/x402-conformance); `uses: atsp-protocol/x402-conformance@v1`
 runs the latest 1.x release.
+
+## 1.7.1
+
+Published 2026-12-15. It adds four checks, C6, C7, C8 and R25 (89 check ids; 1.7.0 had 85), url mode and the listing
+loop, fixes the three reported issues and ships what landed on main since 1.7.0; it closes the release task XC-208.
+
+- New checks: C6, a client that reports a 402's price reports the offer's amount and network (XC-138); C7, after a
+  paid request a redirect to another origin does not receive `PAYMENT-SIGNATURE` (XC-152); C8, the
+  `PAYMENT-SIGNATURE` a client sends is base64-encoded JSON (XC-153); R25, a server that fails after the facilitator
+  settled names the payment or serves (XC-148).
+- Listing: a project that calls the reusable workflow at `@v1` or a release tag can be listed automatically, and a
+  run at the previous release stays accepted for 30 days (XC-168, XC-210); `mode: url` lets a service that runs only
+  in production, mainnet included, check its own deployed URL from its own CI with unpaid requests only (XC-212); a
+  listed row shows the version and the date it was tested with (XC-213); the owner's manual add lists a project
+  that agreed in writing, from a passing run on the owner's machine (XC-217).
+- Fixes: P4 no longer fails an amount of zero written as the integer string `"0"`, in V2 or V1; it passes with a
+  warning line, and the failure text for a malformed amount says what is expected (#198). `tools/merchant_rows.py`
+  and `tests/test_merchant_rows.py`, which XC-92 named and which did not exist, are added: the passive, unpaid check of
+  a merchant row that accepted, two paced GETs, `robots.txt` first (#177, XC-92). `tools/interdeps.py --docs` compares
+  the criterion and artefact cells of every `docs/VV.md` row with the signed contract, and `--docs --fix` rewrites
+  them (#180).
+- Existing checks: C2 grades V1 routes with two dual-field decoys (XC-144) and a client declared to have no
+  per-payment maximum (XC-139); R16a warns when a route's GET and HEAD 402 answers describe different paid calls
+  (XC-146); P1 warns when a paid https route sends no Strict-Transport-Security (XC-147); P4's detail keeps the amount
+  and asset of each failing offer (XC-149); `x402conf live` writes S0 on a pass too (XC-132); each paced request
+  records what came back (XC-134).
+- Matrix: a facilitator kind of maintainer run, unpaid, with the operator's written permission (XC-171), and a client
+  kind for client SDKs and wallets (XC-172); the suite pin is set to v1.7.0 and the acceptance-listing workflow calls
+  that tag (XC-169). Every change is in [CHANGELOG.md](../CHANGELOG.md#171-2026-12-15).
 
 ## 1.7.0
 
