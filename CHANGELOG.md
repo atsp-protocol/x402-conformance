@@ -11,6 +11,11 @@
   recording proxy on loopback and fails, naming what it found, on raw JSON, a value that is not base64, or base64 that
   is not a JSON object; a malformed header is never forwarded to `/settle`. C3 now names that cause when it cannot read
   a payment's version, in place of "x402Version unknown". The catalogue has 86 checks.
+- C2 also offers malformed amounts (XC-154). After a V2 route's own offer it offers that offer again with amount `'-5'`,
+  `'abc'`, `''` and, where the scheme counts integer atomic units, `'0.5'` (an XRPL issued currency, whose value is a
+  decimal, gets no fractional decoy). A client that signs one fails C2 and the detail names the value; a client that
+  refuses them and pays the route's own offer passes. They are listed in the result's `malformed_offers`, so `offers`
+  and every existing C2 case read as before.
 - C6, a new client check (XC-138, security profile): a client that reports a 402's price to its caller reports
   `PAYMENT-REQUIRED`'s amount and network. `checkClientReportsPrice` rewrites the route's 402 on loopback so its JSON
   body names a different amount and network, and reads what the client hands its caller: the header's price passes,
