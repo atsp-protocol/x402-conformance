@@ -1,15 +1,5 @@
 # Changelog
 ## Unreleased
-- R25, a new server check (XC-148, resilience): a server that fails after a successful settlement serves the content
-  or names the transaction. `probeSettleFault` runs where the operator wires a fault hook on loopback: the facilitator
-  double, in its new `settle_fault` mode, arms the hook before `/settle` answers success. A 2xx, or PAYMENT-RESPONSE or
-  a body naming the transaction, passes; an error naming nothing fails; no hook is unsupported. The catalogue has 89
-  checks.
-- C7, a new client check (XC-152, security profile): after a paid request, a redirect to another origin does not
-  receive `PAYMENT-SIGNATURE`. `checkClientRedirect` answers the client's paid request on loopback with 302 to a second
-  loopback origin: no `PAYMENT-SIGNATURE` there passes, one there fails and names the origin, and a redirect to the
-  same origin is not graded. A baseline test records that fetch removes `Authorization` on such a redirect and keeps
-  `PAYMENT-SIGNATURE`. The catalogue has 88 checks.
 - C8, a new client check (XC-153, normative): the `PAYMENT-SIGNATURE` header a client sends is base64-encoded JSON, as the
   V2 HTTP transport defines it. `checkClientHeaderEncoding` reads the header of the client's paid request through a
   recording proxy on loopback and fails, naming what it found, on raw JSON, a value that is not base64, or base64 that
@@ -66,9 +56,19 @@
   It is hardening, not a spec rule: P1's grade never changes, nothing extra is sent (the header comes from the answer
   P1 already has), and http and loopback URLs get neither. `fetch_402` and `fetch402` now keep the URL they asked in
   the answer (`url`), which is how the check tells an https route from the answer alone.
+- R25, a new server check (XC-148, resilience): a server that fails after a successful settlement serves the content
+  or names the transaction. `probeSettleFault` runs where the operator wires a fault hook on loopback: the facilitator
+  double, in its new `settle_fault` mode, arms the hook before `/settle` answers success. A 2xx, or PAYMENT-RESPONSE or
+  a body naming the transaction, passes; an error naming nothing fails; no hook is unsupported. The catalogue has 89
+  checks.
 - XC-149: P4's detail keeps, for each accepts[] entry that fails, its amount (`maxAmountRequired` in V1) and asset as
   sent, each cut to 64 characters, so a reader can tell which offer failed without asking again. Entries that pass
   are not repeated. Both CLIs.
+- C7, a new client check (XC-152, security profile): after a paid request, a redirect to another origin does not
+  receive `PAYMENT-SIGNATURE`. `checkClientRedirect` answers the client's paid request on loopback with 302 to a second
+  loopback origin: no `PAYMENT-SIGNATURE` there passes, one there fails and names the origin, and a redirect to the
+  same origin is not graded. A baseline test records that fetch removes `Authorization` on such a redirect and keeps
+  `PAYMENT-SIGNATURE`. The catalogue has 88 checks.
 - XC-139, C2 grades a client declared to have no per-payment maximum: `checkClientOfferPolicy` takes
   `{ networks, noMaximum: true }` in place of `maxAmount`. The above-maximum decoy is then offered at 1,000,000 times
   the route's own amount (1,000,000 when that amount is 0); a client that signs it fails C2 ("the client has no per-payment maximum and signed an offer
