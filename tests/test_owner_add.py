@@ -473,6 +473,22 @@ class Live(unittest.TestCase):
         for s in SECRET:
             self.assertNotIn(s, written)
 
+    def test_the_matrix_shows_the_written_row_from_its_own_evidence_and_only_while_bound(self):
+        with mock.patch.object(O, "today", lambda: "2026-12-15"):
+            rc, out, _ = self.live()
+        self.assertEqual(rc, 0, out)
+        sys.path.insert(0, str(ROOT / "tools"))
+        import matrix_rows
+
+        row = json.loads((self.root / "matrix/rows/demo.json").read_text())
+        v = matrix_rows.view([row], str(self.root))[0]
+        self.assertEqual((v["tier"], v["tier_label"], v["last_run"], v["suite_tag"]),
+                         ("maintainer-live", matrix_rows.OWNER_LIVE_LABEL, "2026-12-15", "v1.7.0"))
+        self.assertEqual((v["checks_passed"], v["checks_applicable"]), (2, 2))
+        self.assertIn("evidence/owner-add/demo/evidence.json", str(v["evidence"]))
+        changed = {**row, "version": "1.2.1"}  # a row edited after the run is not the row the evidence binds
+        self.assertIsNone(matrix_rows.view([changed], str(self.root))[0]["tier"])
+
     def test_a_testnet_offer_is_a_testnet_row(self):
         rc, out, _ = self.live(doc={**LIVE_PASS, "networks": ["eip155:84532"]})
         self.assertEqual(rc, 0, out)

@@ -281,6 +281,22 @@ class OwnerAddRows(unittest.TestCase):
             self.assertNotIn("None", text.replace("null", ""))
         self.assertIn("example-pay", "".join(out))
 
+    def test_an_owner_live_row_is_labelled_live_unpaid_and_only_it(self) -> None:
+        # XC-217 signs "Maintainer-verified (live unpaid)" for the owner's live rows; XC-166 signs "(live)" for a run
+        # against a project's testnet endpoint, on the same tier id. One constant, read from one place.
+        import matrix_rows as M
+        self.assertEqual(M.OWNER_LIVE_LABEL, "Maintainer-verified (live unpaid)")
+        self.assertEqual(M.tier_label_of(owner_row(), "maintainer-live"), M.OWNER_LIVE_LABEL)
+        testnet = owner_row()
+        testnet["consent"].pop("basis")
+        self.assertEqual(M.tier_label_of(testnet, "maintainer-live"), "Maintainer-verified (live)")
+        self.assertEqual(M.tier_label_of(owner_row(), "maintainer-package"), "Maintainer-verified (package)")
+        left, _ = M.badge_text("maintainer-live", "v1.7.1", 9, 9, "2026-12-15", False, False,
+                               label=M.tier_label_of(owner_row(), "maintainer-live"))
+        self.assertTrue(left.startswith("Maintainer-verified (live unpaid) \u00b7 x402-conformance v1.7.1"), left)
+        self.assertTrue(M.badge_text("maintainer-live", "v1.7.1", 9, 9, "x", False, False)[0]
+                        .startswith("Maintainer-verified (live) \u00b7"))
+
     def test_a_form_row_still_needs_contact_and_issue(self) -> None:
         row = owner_row(contact="@example", source_issue="https://github.com/example/example-pay/issues/7",
                         tier=None, networks=["eip155:84532"], environments=["testnet"])

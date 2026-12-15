@@ -306,6 +306,10 @@ def default_run(mode: str, o: dict[str, str], private: Path, cl: dict[str, Any])
     return live_run(o, private, cl) if mode == "live" else package_run(o, private, cl)
 
 
+def today() -> str:
+    return dt.datetime.now(dt.timezone.utc).date().isoformat()
+
+
 def testnets() -> frozenset[str]:
     import maintainer_run as MR
 
@@ -333,7 +337,7 @@ def build(o: dict[str, str], result: dict[str, Any], cl: dict[str, Any]) -> tupl
               if isinstance(c, dict)]
     suite = result.get("suite") if isinstance(result.get("suite"), dict) else {}
     evidence = {"schema": "x402-conformance.owner-add-evidence/1", "slug": o["--slug"], "mode": mode,
-                "version": o["--version"], "tier": TIERS[mode], "consent_date": o["--consent-date"],
+                "version": o["--version"], "tier": TIERS[mode], "consent_date": o["--consent-date"], "ran_on": today(),
                 "suite": {"commit": pinned_commit(Path(o.get("--root") or ROOT)), "version": suite.get("version")},
                 "checks": checks, "passed": True, "requests": int(result.get("requests") or 0),
                 **({"url": result["url"]} if mode == "live" and isinstance(result.get("url"), str) else {}),
