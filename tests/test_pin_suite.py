@@ -271,3 +271,31 @@ class TagObjects(_Releases):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Description(unittest.TestCase):
+    """XC-225 (audit C12): suite.json's description is written with the pin, so it never says that nothing is pinned
+    while a release is. Uses Pin's repository fixture, not its tests."""
+    setUp, put, commit, pin = Pin.setUp, Pin.put, Pin.commit, Pin.pin
+
+    def test_tag_writes_the_description(self):
+        self.put("matrix/queue/suite.json", json.dumps({**NULL_PIN, "description": "Until then the queue runs nothing."}))
+        rc, _, err = run(self.root, "--tag", "v1.7.0")
+        self.assertEqual(rc, 0, err)
+        sys.path.insert(0, os.path.dirname(TOOL))
+        try:
+            import pin_suite
+        finally:
+            sys.path.pop(0)
+        self.assertEqual(self.pin()["description"], pin_suite.DESCRIPTION)
+        self.assertNotIn("runs nothing", self.pin()["description"])
+
+    def test_the_committed_pin_carries_the_description(self):
+        with open(os.path.join(ROOT, "matrix", "queue", "suite.json"), encoding="utf-8") as f:
+            pin = json.load(f)
+        sys.path.insert(0, os.path.dirname(TOOL))
+        try:
+            import pin_suite
+        finally:
+            sys.path.pop(0)
+        self.assertEqual(pin.get("description"), pin_suite.DESCRIPTION)

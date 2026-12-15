@@ -1,7 +1,8 @@
 # XC-168: the automatic listing end to end on the two demos. Each demo is run through the suite's reusable workflow
 # (called here by its local path), its signed run.json is verified with tools/attestation.py and
 # tools/auto_listing.py check --dry-run prints whether it would be eligible. Nothing is opened, labelled or merged, and
-# a demo is never listed. Until a release is pinned, verify and check take the run's own commit (--expect-commit).
+# a demo is never listed. verify and check take the run's own commit (--expect-commit): this workflow calls the reusable
+# workflow by its local path at the pull request's head, which is never the pinned release commit.
 name: e2e-listing
 on:
   pull_request:
