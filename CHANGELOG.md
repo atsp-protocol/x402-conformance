@@ -5,6 +5,10 @@
   decimal, gets no fractional decoy). A client that signs one fails C2 and the detail names the value; a client that
   refuses them and pays the route's own offer passes. They are listed in the result's `malformed_offers`, so `offers`
   and every existing C2 case read as before.
+- vv runs each command and metric criterion in its own process group (task XC-174). On a timeout it kills that
+  whole group and returns 124 within seconds. Before, `subprocess.run` killed only the shell and then waited on the
+  output pipes, which a child the command had started (a test runner's node or python worker) kept open: the shard
+  printed nothing and hung until the job limit cancelled it.
 - `tools/merchant_rows.py`, the passive check of a merchant or paid-API row that accepted (XC-92, issue #177). XC-92's
   first four criteria named this tool and `tests/test_merchant_rows.py`, and neither file existed. `--run <slug>`
   sends nothing unless `matrix/rows/<slug>.json` exists, is of type merchant-paid-api, has the four consents ticked,
