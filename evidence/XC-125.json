@@ -1,58 +1,70 @@
 {
  "task": "XC-125",
- "about": "Per-shard job times of this pull request's CI run, from the GitHub Actions jobs API. Every vv-shard job and the merge job named vv passed. Before XC-125 the single vv job took 23.6 to 28.1 minutes on main and was cancelled at its 30-minute limit on pull requests.",
- "run_id": 40466395688,
- "run_url": "https://github.com/atsp-protocol/x402-conformance/actions/runs/40466395688",
- "head_sha": "f0d077ad9611ab62c156d2a92cf080669edf1c04",
+ "about": "Per-shard job times of the CI run of the pull request that set the vv-shard matrix to 8 shards (PR 216, head 2c4af53), from the GitHub Actions jobs API. Every vv-shard job and the merge job named vv passed. The previous figures (run 40466395688, 27 Oct, 6 shards) were before the contract grew to 174 tasks; on 6 shards with refreshed costs the shards took 15.1 to 18.6 minutes (run 49427476164).",
+ "run_id": 49437859493,
+ "run_url": "https://github.com/atsp-protocol/x402-conformance/actions/runs/49437859493",
+ "head_sha": "2c4af53b8334d73f652a86aa3bbe9dd038de59ef",
  "event": "pull_request",
  "shards": [
   {
    "job": "vv-shard (0)",
    "conclusion": "success",
-   "started_at": "2026-10-27T07:22:54Z",
-   "completed_at": "2026-10-27T07:27:29Z",
-   "minutes": 4.6
+   "started_at": "2026-12-15T01:43:15Z",
+   "completed_at": "2026-12-15T01:54:17Z",
+   "minutes": 11.0
   },
   {
    "job": "vv-shard (1)",
    "conclusion": "success",
-   "started_at": "2026-10-27T07:22:53Z",
-   "completed_at": "2026-10-27T07:25:46Z",
-   "minutes": 2.9
+   "started_at": "2026-12-15T01:44:37Z",
+   "completed_at": "2026-12-15T01:56:57Z",
+   "minutes": 12.3
   },
   {
    "job": "vv-shard (2)",
    "conclusion": "success",
-   "started_at": "2026-10-27T07:22:54Z",
-   "completed_at": "2026-10-27T07:33:54Z",
-   "minutes": 11.0
+   "started_at": "2026-12-15T01:40:23Z",
+   "completed_at": "2026-12-15T01:53:19Z",
+   "minutes": 12.9
   },
   {
    "job": "vv-shard (3)",
    "conclusion": "success",
-   "started_at": "2026-10-27T07:22:53Z",
-   "completed_at": "2026-10-27T07:28:12Z",
-   "minutes": 5.3
+   "started_at": "2026-12-15T01:39:38Z",
+   "completed_at": "2026-12-15T01:49:54Z",
+   "minutes": 10.3
   },
   {
    "job": "vv-shard (4)",
    "conclusion": "success",
-   "started_at": "2026-10-27T07:22:53Z",
-   "completed_at": "2026-10-27T07:28:55Z",
-   "minutes": 6.0
+   "started_at": "2026-12-15T01:39:38Z",
+   "completed_at": "2026-12-15T01:51:47Z",
+   "minutes": 12.2
   },
   {
    "job": "vv-shard (5)",
    "conclusion": "success",
-   "started_at": "2026-10-27T07:22:53Z",
-   "completed_at": "2026-10-27T07:29:25Z",
-   "minutes": 6.5
+   "started_at": "2026-12-15T01:39:38Z",
+   "completed_at": "2026-12-15T01:50:23Z",
+   "minutes": 10.8
+  },
+  {
+   "job": "vv-shard (6)",
+   "conclusion": "success",
+   "started_at": "2026-12-15T01:39:58Z",
+   "completed_at": "2026-12-15T01:53:51Z",
+   "minutes": 13.9
+  },
+  {
+   "job": "vv-shard (7)",
+   "conclusion": "success",
+   "started_at": "2026-12-15T01:39:38Z",
+   "completed_at": "2026-12-15T01:50:59Z",
+   "minutes": 11.3
   }
  ],
- "merge": {
+ "merge_job": {
   "job": "vv",
-  "conclusion": "success",
-  "minutes": 0.1
- },
- "max_shard_minutes": 11.0
+  "conclusion": "success"
+ }
 }
