@@ -8,6 +8,9 @@
         first (the same refusals) and becomes evidence/impl-matrix/<slug>/. Exit 1, writing nothing, on any problem.
     python3 tools/matrix_rows.py --write [--root DIR]    regenerate the listed-projects table in docs/MATRIX.md and
                                                          the README.md "Conformance matrix" block
+    python3 tools/matrix_rows.py --aging [--today YYYY-MM-DD] [--root DIR]   the owner's private list: rows not tested on
+                                                         the current suite for 30 days or more (terminal only, writes
+                                                         nothing, never run by a workflow; XC-213)
     python3 tools/matrix_rows.py --check [--root DIR]    exit 1 when a row file breaks the schema or the rules, the
                                                          table is stale or hand-edited, or docs/MATRIX.md's own text
                                                          (headers and prose, not project names) has score, rank or
@@ -285,13 +288,14 @@ CLIENT_ORDER = ("C1", "C2", "C3", "C5")  # the client run's checks, in badge ord
 
 def badge_text(tier: str, suite_tag: str, passed: object, applicable: object, day: object,
                stale: bool, rerun: bool, checks: list[str] | None = None) -> tuple[str, str]:
-    """The two halves of a row's badge. Left: the tier, the suite tag and Optitransfer. Right: checks passed out of
-    applicable checks and the date, or grey 'stale' / 'rerun on current suite'. A client run (XC-172) names the
-    checks graded pass instead of a count, in the order C1, C2, C3, C5."""
+    """The two halves of a row's badge. Left: the tier, the suite tag (the suite version the row was tested with) and
+    Optitransfer. Right: checks passed out of applicable checks and the date. A listed badge is always this one: the
+    stale and rerun arguments no longer change it (XC-213, never shamed); the only grey badge is 'not listed'
+    (XC-165). A client run (XC-172) names the checks graded pass instead of a count, in the order C1, C2, C3, C5."""
     covers = f" \u00b7 {T.FACILITATOR_COVERS}" if tier == T.TIER_MFACILITATOR else ""  # what the kind graded (XC-171)
     left = f"{T.TIER_LABEL[tier]}{covers} \u00b7 x402-conformance {suite_tag} \u00b7 Optitransfer"
     graded = ", ".join(checks) if checks else f"{passed}/{applicable} checks"
-    right = ("rerun on current suite" if rerun else "stale" if stale else f"{graded} \u00b7 {day}")
+    right = f"{graded} \u00b7 {day}"
     return left, right
 
 
@@ -330,7 +334,7 @@ EXAMPLE = {
     "version": "1.4.0", "contact": "@example-org", "suite_tag": "v1.7.0", "suite_status": "current",
     "checks_passed": 9, "checks_applicable": 9, "exercised": 9, "not_applicable": 2,
     "needs_self_hosted": len(T.pinned_checks()) - 9 - 2, "na_reasons": {"P9": T.EXTERNAL_NA["P9"], "P10": T.EXTERNAL_NA["P10"]},
-    "last_run": "2026-10-20", "release_alignment": "behind (v1.4.0 tested, v1.5.0 latest)", "stale": False,
+    "last_run": "2026-10-20", "tested_with": "tested with v1.7.0",
     "readme_badge": "shown", "free_run": True, "program_end": "2027-04-20",
     "evidence": "evidence/impl-matrix/<slug>/run.json", "example": True,
 }
@@ -377,7 +381,7 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
             res = T.tier1_results(T.results_from_run(p)) if os.path.isfile(p) else {}
         version = ((doc.get("versions") or {}).get("x402-conformance") if isinstance(doc, dict) else None)
         st = "current" if pin(root).get("version") and norm(version) == norm(pin(root).get("version")) \
-            else "rerun on current suite"
+            else "earlier"
         extra: dict[str, object] = {}
         counts = T.denominator(res, T.TIER_MFACILITATOR if tier == T.TIER_MFACILITATOR else T.TIER1)
         if isinstance(doc, dict) and doc.get("kind") == "client":  # XC-172: graded inside the container, C checks only
@@ -404,7 +408,6 @@ def view(rows: list[dict[str, object]], root: str) -> list[dict[str, object]]:
         if c.get("failed"):  # type: ignore[union-attr]
             continue  # never shown (XC-165): consistency() asks for the row to be withdrawn
         last = str(got.get("last_run") or "") or None
-        align, stale = alignment(str(r["version"]), last, r.get("release"), r.get("program_end"))
         out.append({
             "slug": r["slug"], "project": r["project"], "type": r["type"], "repo": r.get("repo"), "site": r.get("site"),
             "languages": r.get("languages") or [], "chains": r.get("chains") or [], "networks": r.get("networks") or [],
@@ -415,7 +418,8 @@ def view(rows: list[dict[str, object]], root: str) -> list[dict[str, object]]:
             "exercised": c.get("exercised"),  # type: ignore[union-attr]
             "not_applicable": c.get("not_applicable"), "needs_self_hosted": c.get("needs_self_hosted"),  # type: ignore[union-attr]
             "na_reasons": got.get("na") or {}, "last_run": last,
-            "release_alignment": align, "stale": stale, "readme_badge": readme_flag(r.get("release")),
+            "tested_with": f"tested with {got.get('suite_tag')}" if tier else "not run yet",
+            "readme_badge": readme_flag(r.get("release")),
             "free_run": bool((r.get("consent") or {}).get("hook")),  # type: ignore[union-attr]
             "program_end": r.get("program_end"),
             "evidence": got.get("evidence"),
@@ -445,7 +449,7 @@ def denom(v: dict[str, object]) -> str:
 
 
 def suite_cell(v: dict[str, object]) -> str:
-    return f"{v['suite_tag']}" + ("" if v.get("suite_status") == "current" else " (rerun on current suite)")
+    return f"{v['suite_tag']}"
 
 
 def md_row(v: dict[str, object]) -> str:
@@ -457,7 +461,7 @@ def md_row(v: dict[str, object]) -> str:
         name = f"[{v['project']}]({link})" if link else str(v["project"])
         last = f"[{v['last_run']}]({v['evidence']})"
     return (f"| <a id=\"project-{v['slug']}\"></a>{name} | {v['type']} | {v['tier_label']} | {v['environment']} | "
-            f"{v['version']} | {v['release_alignment']} | {v['checks_passed']}/{v['checks_applicable']} | "
+            f"{v['version']} | {v['tested_with']} | {v['checks_passed']}/{v['checks_applicable']} | "
             f"{denom(v)} | {suite_cell(v)} | {last} | "
             f"{v['readme_badge']} | `{md}` | [add or update]({FORM}) |")
 
@@ -475,7 +479,7 @@ def table(rows: list[dict[str, object]], root: str) -> str:
     lines = [START, "",
              "Opt-in only: a project appears here after it accepts, through the "
              f"[Add or update my row]({FORM}) form or a pull request. Generated by `python3 tools/matrix_rows.py "
-             "--write` from `matrix/rows/*.json`; CI fails when it is stale. The full searchable table of accepted "
+             "--write` from `matrix/rows/*.json`; CI fails when it is out of date. The full searchable table of accepted "
              f"projects is on the [Pages matrix]({PAGES}/matrix/).", "",
              "Two tiers. **External-verified**: the run queue runs the checks that work from outside a project's "
              "stack against its public testnet endpoint, with no spend, on each new release. **Full suite "
@@ -486,8 +490,8 @@ def table(rows: list[dict[str, object]], root: str) -> str:
              "Listed projects display the badge in their README with the line \"Conformance tested by "
              "Optitransfer/x402-conformance\", both linking to their row. The badge reads \"External-verified \u00b7 "
              "x402-conformance <tag> \u00b7 Optitransfer\" or \"Full suite (self-hosted) \u00b7 x402-conformance <tag> "
-             "\u00b7 Optitransfer\", with checks passed out of applicable and the date, and turns grey when the row "
-             "is stale or needs a rerun on the current suite. It is not a certification and not an endorsement, and "
+             "\u00b7 Optitransfer\", with checks passed out of applicable and the date of the run. It is not a "
+             "certification and not an endorsement, and "
              "carries no x402 logo. The weekly check reads each project's public README and flags a row whose README "
              f"no longer links it. The example row's badge reads \"{el}\" | \"{er}\". "
              "Copy-paste README snippet, per row (each row below has its own):", "",
@@ -499,13 +503,11 @@ def table(rows: list[dict[str, object]], root: str) -> str:
              f"| type | {counts(vs, 'type')} |", f"| chain | {counts(vs, 'chains')} |",
              f"| language | {counts(vs, 'languages')} |", f"| environment | {counts(vs, 'environment')} |", "",
              "**Accepted projects with evidence**", "",
-             f"Release alignment: current (the version tested is the latest release), behind (vX tested, vY latest), "
-             f"or stale (no run within {STALE_DAYS} days of the last release check, or behind for {STALE_DAYS} days "
-             "or more). tools/matrix_freshness.py checks each project's latest release and default-branch commit "
-             "every week.", "",
-             "A row shows the latest version whose run passed every check it ran; a run with a failing check is never "
-             "listed, and its results go to the project privately.", "",
-             "| project | type | tier | environment | version tested | release alignment | passed/applicable "
+             "Each row shows the suite version it was tested with and the date of that run. "
+             "tools/matrix_freshness.py checks each project's latest release every week and queues a rerun for it.", "",
+             "A row shows the latest version whose run passed every check it ran; only such a run is listed, and the "
+             "results of any other run go to the project privately.", "",
+             "| project | type | tier | environment | version tested | tested with | passed/applicable "
              "| denominator | suite | last run | badge in README | README snippet | add or update |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
              md_row(EXAMPLE)]
@@ -539,7 +541,7 @@ def html_row(v: dict[str, object]) -> str:
     return (f'<tr id="{esc(v["slug"])}"{cls}><td>{name}</td><td>{esc(v["type"])}</td><td>{esc(v["tier_label"])}</td>'
             f'<td>{esc(v["environment"])}</td>'
             f'<td>{esc(", ".join(v["languages"]))}</td><td>{esc(", ".join(v["networks"]))}</td>'  # type: ignore[arg-type]
-            f'<td>{esc(v["version"])}</td><td>{esc(v["release_alignment"])}</td><td>{res}</td>'
+            f'<td>{esc(v["version"])}</td><td>{esc(v["tested_with"])}</td><td>{res}</td>'
             f'<td title="{esc(na)}">{esc(suite_cell(v)) if ran else "-"}</td><td>{last}</td>'
             f'<td>{badge}</td><td>{esc(v["readme_badge"])}</td><td>{esc(v["contact"])}</td>'
             f'<td><a href="{FORM}">add or update</a></td></tr>')
@@ -572,17 +574,17 @@ that run from outside a project's stack against its public testnet endpoint, run
 on each new release, with no spend. <strong>Full suite (self-hosted)</strong>: the whole suite, run in the project's
 own CI with the Action on each release; the queue verifies its signed attestation and never runs it. Each row shows
 checks passed out of applicable checks, the denominator (exercised / not applicable / needs the self-hosted run, out
-of {len(T.catalogue())}), the suite tag, the date and how the version tested lines up with the project's latest
-release. A row shows the latest version whose run passed every check it ran; a run with a failing check is never
-listed. There is no score and no ranking. Listed projects display the badge in their own README with the line
+of {len(T.catalogue())}), the suite version it was tested with and the date. A row shows the latest version whose
+run passed every check it ran; only such a run is listed. There is no score and no ranking. Listed projects
+display the badge in their own README with the line
 "Conformance tested by Optitransfer/x402-conformance"; both link to their row. The badge shows the tier, the suite
-tag, the count and the date, and turns grey when the row is stale. It is not a certification and not an endorsement.
+tag, the count and the date. It is not a certification and not an endorsement.
 <a href="{FORM}">Add or update your row</a>. Data: <a href="rows.json">rows.json</a>, CC BY 4.0,
 "Optitransfer/x402-conformance", <a href="{REPO}">{REPO}</a>.</p>
 <label>Search <input id="q" type="search" placeholder="project, type, tier, chain, language"></label>
 <table id="rows">
 <thead><tr><th>project</th><th>type</th><th>tier</th><th>environment</th><th>languages</th><th>networks</th>
-<th>version tested</th><th>release alignment</th><th>passed/applicable</th><th>denominator</th>
+<th>version tested</th><th>tested with</th><th>passed/applicable</th><th>denominator</th>
 <th>suite</th><th>last run</th><th>badge and README snippet</th><th>badge in README</th><th>contact</th>
 <th>add or update</th></tr></thead>
 <tbody>
@@ -621,10 +623,9 @@ def badges(rows: list[dict[str, object]], root: str) -> dict[str, str]:
         out[f"{BADGES}/{w}.svg"] = badge_svg(w, WITHDRAWN_LEFT, NOT_LISTED, True)
     for v in view(rows, root):
         if v["tier"]:
-            rerun = v.get("suite_status") != "current"
             left, right = badge_text(str(v["tier"]), str(v["suite_tag"]), v["checks_passed"], v["checks_applicable"],
-                                     v["last_run"], bool(v["stale"]), rerun, v.get("client_checks"))  # type: ignore[arg-type]
-            out[f"{BADGES}/{v['slug']}.svg"] = badge_svg(str(v["slug"]), left, right, bool(v["stale"]) or rerun)
+                                     v["last_run"], False, False, v.get("client_checks"))  # type: ignore[arg-type]
+            out[f"{BADGES}/{v['slug']}.svg"] = badge_svg(str(v["slug"]), left, right, False)
     return out
 
 
@@ -748,6 +749,16 @@ def main(argv: list[str]) -> int:  # noqa: C901
         print(f"Your row is valid: {ROWS}/{row['slug']}.json. A maintainer reviews the pull request before it is listed."
               + (" The attestation of your full-suite run is verified next." if m else ""))
         return 1 if bad else 0
+    if "--aging" in argv:  # XC-213: private, prints to the terminal only, writes nothing, never run by a workflow
+        today = opt.get("--today") or datetime.date.today().isoformat()
+        rows, _ = load_rows(root)
+        hits = [v for v in view(rows, root) if v["tier"] and v.get("suite_status") != "current" and v.get("last_run")
+                and days(str(v["last_run"]), today) >= STALE_DAYS]
+        for v in hits:
+            print(f"{v['slug']}: tested with {v['suite_tag']} on {v['last_run']}, "
+                  f"{days(str(v['last_run']), today)} days ago, not on the current suite")
+        print(f"aging: {len(hits)} row(s) untested on the current suite for {STALE_DAYS} days or more (nothing written)")
+        return 0
     if "--write" in argv:
         bad = write_md(root)
         for b in bad:
