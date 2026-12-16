@@ -1,4 +1,14 @@
 name: pages
+# Two jobs, for two faults the single job had. (1) deploy-pages looks the site bundle up in the run's artifact list
+# once, with no retry. Asked in the same job, about half a second after the upload had finished, the list was
+# sometimes still empty and the deployment failed with "No artifacts named github-pages were found". (2) A re-run of
+# that failed job uploaded a second bundle of the same name into the same run, and every re-run then failed on
+# "Multiple artifacts named github-pages". Now build uploads the bundle under a name that carries the run attempt,
+# and deploy is a job of its own that takes that name from build: it starts seconds after the upload, a re-run of
+# every job uploads under a new name, and a re-run of the failed deploy job alone finds the bundle its build made.
+# Before it deploys it waits until the repository's own listing of the run shows the bundle; that listing is not the
+# one deploy-pages reads, so the wait is a second safeguard and its tries are kept in the log. Only main deploys: on
+# any other ref the deploy job is skipped and build alone runs.
 on:
   push:
     branches: [main]
@@ -6,23 +16,60 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      bundle: ${{ steps.name.outputs.bundle }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: name
+        run: echo "bundle=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: ${{ steps.name.outputs.bundle }}
+          path: docs/site
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: docs/site
+      - name: Wait until the run's artifact listing shows the site bundle, once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_id }}
+          BUNDLE: ${{ needs.build.outputs.bundle }}
+        run: |
+          case "$BUNDLE" in github-pages-[1-9]*) ;; *) echo "::error::build gave no bundle name"; exit 1 ;; esac
+          for i in $(seq 1 30); do
+            # Only a plain number is a count: on an HTTP error gh prints the error body, and that is asked again.
+            r=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts?name=$BUNDLE" --jq '.total_count' 2>/dev/null || true)
+            case "$r" in ""|*[!0-9]*) n="" ;; *) n=$r ;; esac
+            echo "try $i: ${n:-no count (${r:0:60})} of $BUNDLE in the listing"
+            if [ "$n" = 1 ]; then exit 0; fi
+            if [ -n "$n" ] && [ "$n" -ge 2 ]; then
+              echo "::error::This run holds $n bundles named $BUNDLE. Start a new run of this workflow."
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "::warning::The listing did not show $BUNDLE within a minute; the deploy step decides."
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.build.outputs.bundle }}
