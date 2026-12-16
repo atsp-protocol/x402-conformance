@@ -269,6 +269,79 @@ class TagObjects(_Releases):
         self.assertEqual(run(self.root, "--check", "--today", "2026-12-20")[0], 0)
 
 
+class MovedV1(_Releases):
+    """XC-243-AC01 and AC02. v1 points at 1.8.0; the owner pushes kept-v1-at-1.8.0 on the v1 tag object, then moves v1
+    to 1.9.0 and pins it. The 1.8.0 entry keeps the old v1 object, so a run signed through @v1 before the move is
+    among the accepted signer digests inside the 30-day window and not after it. Without the keeping tag the entry has
+    no v1 object, and --check names the keeping tag."""
+
+    def setUp(self):
+        super().setUp()
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import attestation
+        self.att = attestation
+        self.assertEqual(run(self.root, "--tag", "v1.8.0", "--today", "2026-12-20")[0], 0)
+        self.old_v1 = self.obj("v1")
+        self.put("pyproject.toml", '[project]\nname = "x402-conformance"\nversion = "1.9.0"\n')
+        self.commit("release 1.9.0")
+        git(self.root, "tag", "-a", "v1.9.0", "-m", "1.9.0")
+        self.r19 = git(self.root, "rev-parse", "HEAD")
+
+    def move_v1(self, keep):
+        if keep:
+            git(self.root, "tag", "kept-v1-at-1.8.0", self.old_v1)   # a tag name on the signed object itself
+        git(self.root, "tag", "-d", "v1")
+        git(self.root, "tag", "-a", "v1", "-m", "v1", self.r19)
+        self.assertNotEqual(self.obj("v1"), self.old_v1)
+
+    def accepted_digests(self, day):
+        return {d for e in self.att.accepted_entries(self.pin(), day) for d, _ in self.att.entry_digests(e)}
+
+    def test_the_kept_object_is_recorded_for_the_release_before(self):
+        self.move_v1(keep=True)
+        self.assertEqual(run(self.root, "--tag", "v1.9.0", "--today", "2027-01-05")[0], 0)
+        acc = self.pin()["accepted"]
+        self.assertEqual([(e["tag"], e["v1_tag_object"]) for e in acc], [("v1.9.0", self.obj("v1")), ("v1.8.0", self.old_v1)])
+        rc, out, _ = run(self.root, "--check", "--today", "2027-01-05")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("note:", out)
+
+    def test_a_run_signed_through_the_old_v1_is_accepted_inside_the_window_and_not_after(self):
+        self.move_v1(keep=True)
+        run(self.root, "--tag", "v1.9.0", "--today", "2027-01-05")
+        until = self.pin()["accepted"][1]["until"]
+        self.assertEqual(until, "2027-02-04")
+        self.assertIn(self.old_v1, self.accepted_digests("2027-02-04"))
+        self.assertNotIn(self.old_v1, self.accepted_digests("2027-02-05"))
+        self.assertEqual(run(self.root, "--check", "--today", "2027-02-05")[0], 1)
+
+    def test_without_the_keeping_tag_check_names_it(self):
+        self.move_v1(keep=False)
+        run(self.root, "--tag", "v1.9.0", "--today", "2027-01-05")
+        self.assertIsNone(self.pin()["accepted"][1]["v1_tag_object"])
+        self.assertNotIn(self.old_v1, self.accepted_digests("2027-01-05"))
+        rc, out, _ = run(self.root, "--check", "--today", "2027-01-05")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("kept-v1-at-1.8.0", out)
+
+    def test_a_keeping_tag_on_an_object_of_another_release_is_not_taken(self):
+        git(self.root, "tag", "kept-v1-at-1.8.0", self.obj("v1.7.0"))   # the 1.7.0 release object, not v1's for 1.8.0
+        git(self.root, "tag", "-d", "v1")
+        git(self.root, "tag", "-a", "v1", "-m", "v1", self.r19)
+        run(self.root, "--tag", "v1.9.0", "--today", "2027-01-05")
+        self.assertIsNone(self.pin()["accepted"][1]["v1_tag_object"])
+
+    def test_a_recorded_kept_object_that_peels_elsewhere_still_fails_the_check(self):
+        self.move_v1(keep=True)
+        run(self.root, "--tag", "v1.9.0", "--today", "2027-01-05")
+        p = self.pin()
+        p["accepted"][1]["v1_tag_object"] = self.obj("v1")   # the new v1 object, which peels to 1.9.0
+        self.put("matrix/queue/suite.json", json.dumps(p))
+        rc, _, err = run(self.root, "--check", "--today", "2027-01-05")
+        self.assertEqual(rc, 1)
+        self.assertIn("does not peel", err)
+
+
 if __name__ == "__main__":
     unittest.main()
 

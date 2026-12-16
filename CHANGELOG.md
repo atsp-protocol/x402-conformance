@@ -1,5 +1,11 @@
 # Changelog
 ## Unreleased
+- A run made through `@v1` before `v1` moved stays accepted for the 30 days after a new release is pinned, as a run
+  at the previous release's own tag already did (XC-243). Before `v1` moves, the release puts the tag name
+  `kept-v1-at-<version>` on the tag object `v1` points at; `tools/pin_suite.py --tag` records that object for the
+  previous release when it peels to that release's commit, and `--check` prints a note naming the keeping tag when an
+  accepted release has no `v1` object. Until now that object was lost when `v1` moved, and such a run was listed only
+  from the project's next run.
 - Fixed: a server under test could end a run with a traceback and no verdicts, or hold it for as long as it liked.
   One 402 was enough: a `maxTimeoutSeconds` of 401 digits, an amount of 5000 digits or a body of 100000 open brackets
   ended `x402conf resource` with exit code 1 and no result. The endpoint's own bazaar schema could keep P9 running
