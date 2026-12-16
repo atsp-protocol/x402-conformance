@@ -73,8 +73,8 @@ class NoConsentNoListing(unittest.TestCase):
         self.assertEqual(rc, 2, so.getvalue() + se.getvalue())
         self.assertIn("consent.maintainer_run", se.getvalue() + so.getvalue())
         self.assertFalse((root / "mrun").exists())
-        self.assertEqual([p for p in root.rglob("*") if p.is_file()],
-                         [root / "matrix" / "rows" / "demo-pkg.json", pkg / "package.json"])
+        self.assertEqual({p for p in root.rglob("*") if p.is_file()},
+                         {root / "matrix" / "rows" / "demo-pkg.json", pkg / "package.json"})
         self.assertEqual([c for c in calls if "github.com/atsp-protocol" in c], [])
         self.assertEqual(out.read_text(), "")
         self.assertEqual(list(temp.iterdir()), [])
