@@ -1,5 +1,15 @@
 # Changelog
 ## Unreleased
+- The contract adds the gap-closure checks XC-244 to XC-253: new facilitator, resource-server and client checks
+  for transport faults, request-body price binding, concurrent replay, validity windows, unpaid handler execution,
+  settlement-response shape, Solana transfer and fee-payer rules, ERC-7710 payload validation and duplicate payment
+  headers. `x402conf-svm probe --full` and the Action's `full` input expose the route-and-double library checks.
+  Coverage, traceability, check-id and mutation-matrix docs are regenerated.
+- The public matrix shows one badge and link per row; the attested verified date is recorded for suite-workflow runs.
+  URL mode prefers IPv4 when both address families resolve and records connection failures as no answer, so a runner
+  without an IPv6 route does not report a false ownership failure.
+- CI keeps the evidence matrix sharded by measured task cost from refreshed shard receipts, maps the facilitator
+  crosswalk checks used by the new catalogue, and leaves enough time for the expanded Python test matrix.
 - The MCP checks name the suite in their User-Agent (XC-33). X1, X2 and `x402conf-svm mcp` sent their requests with
   the runtime's default User-Agent, so an operator could not tell them from other traffic, as the HTTP checks allow.
   Every request of an MCP session now carries `x402-conformance/<version> (+<repository>; via=<entry point>)`.
