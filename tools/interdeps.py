@@ -82,8 +82,8 @@ def tracked(root: str) -> list[str]:
         return sorted(set(files))  # a file mid-merge is listed once per stage
     out = []  # not a git tree (the tests' copies): every file, dotfiles included, outside .git and node_modules
     for d, dirs, names in os.walk(root):
-        dirs[:] = [x for x in dirs if x not in (".git", "node_modules")]
-        out += [os.path.relpath(os.path.join(d, n), root) for n in names]
+        dirs[:] = [x for x in dirs if x not in (".git", "node_modules", "__pycache__")]
+        out += [os.path.relpath(os.path.join(d, n), root) for n in names if not n.endswith((".pyc", ".pyo"))]
     return sorted(out)
 
 

@@ -39,7 +39,7 @@ class ReadmeBlock(unittest.TestCase):
         p = os.path.join(root, "README.md")
         with open(p, encoding="utf-8") as f:
             text = f.read()
-        for edited in (text.replace("| no project listed yet |", "| Example Pay | sdk | 9/9 |"),
+        for edited in (text.replace(M.REND, "| Example Pay | sdk | 9/9 | | | | | |\n" + M.REND, 1),
                        text.replace(M.RSTART, "").replace(M.REND, "")):
             self.assertNotEqual(edited, text)
             with open(p, "w", encoding="utf-8") as f:

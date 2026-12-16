@@ -58,7 +58,7 @@ class ShippedRanges(unittest.TestCase):
     def test_the_offline_range_ends_at_the_last_check_offline_runs(self) -> None:
         sys.path.insert(0, os.path.join(ROOT, "tools"))
         import interdeps
-        self.assertEqual(interdeps.offline_fmax(ROOT), 15)  # F16 is in spec.CATALOG; check_safety does not run it
+        self.assertEqual(interdeps.offline_fmax(ROOT), 23)  # F16 is in spec.CATALOG; check_safety does not run it
 
     def test_a_stale_range_in_each_shipped_text_is_refused(self) -> None:
         for path, rng, line in PLANTS:
@@ -83,7 +83,7 @@ class ShippedRanges(unittest.TestCase):
             before = h.read()
         try:
             with open(f, "a", encoding="utf-8") as h:
-                h.write("\n# offline F1-F15, F14a and S5; devnet F1 to F6\n")
+                h.write("\n# offline F1-F23, F14a and S5\n")
             rc, out = run(self.src)
         finally:
             with open(f, "w", encoding="utf-8") as h:
