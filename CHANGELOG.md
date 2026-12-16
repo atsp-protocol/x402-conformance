@@ -1,5 +1,8 @@
 # Changelog
 ## Unreleased
+- `matrix_rows.py --write` now generates the listed-row block in `docs/ADOPTION.md` and `--check` fails
+  when it is hand-edited; the row schema requires the public contact for form rows, and release-alignment
+  facts stay in the row while public output shows the tested version and date.
 - The contract adds the gap-closure checks XC-244 to XC-253: new facilitator, resource-server and client checks
   for transport faults, request-body price binding, concurrent replay, validity windows, unpaid handler execution,
   settlement-response shape, Solana transfer and fee-payer rules, ERC-7710 payload validation and duplicate payment
