@@ -57,3 +57,4 @@ to the project.
 | alaserver.com.br | 1 route on api.alaserver.com.br | 15 December 2026 |
 | Hermes Micro-Agent | 8 routes on hermesmicroservice.theworkpc.com | 15 December 2026 |
 | cryptonly-net/x402 | cryptonly-net/x402 | 29 November 2026 |
+| headlessoracle.com | https://headlessoracle.com/v5/status/x402 | 15 December 2026 |
