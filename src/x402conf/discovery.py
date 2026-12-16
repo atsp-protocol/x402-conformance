@@ -90,7 +90,8 @@ class Validator:
     - Every keyword that is not a pattern is checked over the whole instance first, in a walk of its own, so a long
       list of pattern-checked values cannot use up the steps before a plain fault beside it is reached.
     - A value is then walked again with the patterns. One match that does not end stops only that match; the matches
-      that do not end share PATTERN_BUDGET_S, and the steps are counted (WORK_LIMIT, MATCH_COST per match).
+      that do not end share PATTERN_BUDGET_S, and the steps are counted (WORK_LIMIT, MATCH_COST per match). When this
+      walk runs to its end its list is the answer; only when it is cut short are the first walk's problems added.
     - What could not be decided is kept apart from what is wrong: under anyOf, oneOf and not, a branch that could not
       be decided neither satisfies nor violates the keyword, and no problem is made of it.
     A pattern that Python's re does not compile, and a place where no child process can be started, are limits of
@@ -126,9 +127,11 @@ class Validator:
                 self.could_not_grade = sorted(self._limits)
             return first
         second, unknown = self._walk(inst, patterns=True)
+        if not unknown:
+            return second  # it ran to its end, so it is the whole list: one fault, one line, in the words used before
+        # Cut short: what the first walk established still stands, beside what this one got to.
+        self.could_not_grade = sorted(self._limits)
         seen = set(second)
-        if unknown:
-            self.could_not_grade = sorted(self._limits)
         return second + [p for p in first if p not in seen]
 
     def _walk(self, inst: Any, patterns: bool) -> tuple[list[str], bool]:

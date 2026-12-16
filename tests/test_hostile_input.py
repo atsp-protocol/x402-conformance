@@ -207,6 +207,29 @@ class Undecided(unittest.TestCase):
         self.assertEqual(self.run_(schema, {"a": "3", "b": "x"}), (1, True))
         self.assertEqual(self.run_(schema, {"a": 3}), (0, False))            # the pattern was never asked
 
+    def test_one_fault_is_one_line_when_the_walk_with_the_patterns_ran_to_its_end(self) -> None:
+        """The first walk leaves every pattern open, so it words a oneOf by what is already sure ('at least 2'). When
+        the walk with the patterns ran to its end, its list is the answer alone, in the words used before this change:
+        returned together, one fault read as two lines."""
+        from x402conf import untrusted
+        one_of = {"oneOf": [{"type": "string"}, {"minLength": 1}, {"pattern": "^a"}]}
+        any_of = {"anyOf": [{"type": "integer"}, {"pattern": "^z"}]}
+        both = {"properties": {"a": {"oneOf": [{"type": "string"}, {"pattern": "^a"}]}, "b": {"type": "integer"}}}
+        for matcher in (None, untrusted.DEFAULT):
+            with self.subTest(child=matcher is not None):
+                self.assertEqual(D.Validator(one_of, matcher=matcher).validate("abc"),
+                                 ["at /: matches 3 of oneOf, not exactly 1"])
+                self.assertEqual(D.Validator(any_of, matcher=matcher).validate("abc"),
+                                 ["at /: matches none of anyOf (at /: \"abc\" is not of type integer; "
+                                  "at /: 'abc' does not match '^z')"])
+                self.assertEqual(D.Validator(both, matcher=matcher).validate({"a": "abc", "b": "x"}),
+                                 ["at /a: matches 2 of oneOf, not exactly 1", 'at /b: "x" is not of type integer'])
+        # cut short: what the first walk established stands beside what the second got to
+        v = D.Validator({"properties": {"a": {"type": "integer"}, "b": {"type": "string", "pattern": "SLOW"}}},
+                        matcher=Slow())   # type: ignore[arg-type]
+        self.assertEqual((v.validate({"a": "3", "b": "x"}), bool(v.could_not_grade)),
+                         (['at /a: "3" is not of type integer'], True))
+
     def test_the_lost_matches_share_a_budget_and_the_next_schema_has_its_own(self) -> None:
         schema = {"properties": {k: {"type": "string", "pattern": "SLOW"} for k in "abcdefgh"}}
         m = Slow()
