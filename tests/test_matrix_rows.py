@@ -410,6 +410,15 @@ class UrlModeRows(unittest.TestCase):
         self.assertIn("Unpaid checks (live, mainnet): paid steps not exercised", M.md_row(v))
         self.assertIn("Unpaid checks (live, mainnet): paid steps not exercised", M.html_row(v))
 
+    def test_pages_row_shows_the_badge_once_not_the_raw_snippets(self) -> None:
+        import matrix_rows as M
+        row = next(x for x in M.view(M.load_rows(ROOT)[0], ROOT) if x["slug"] == "sipiteno")
+        html_row = M.html_row(row)
+        self.assertIn('badge/sipiteno.svg', html_row)
+        self.assertIn("Conformance tested by Optitransfer/x402-conformance", html_row)
+        self.assertNotIn("<code>[![", html_row)
+        self.assertNotIn("&lt;a href", html_row)
+
     def test_testnet_url_row_has_no_mainnet_note(self) -> None:
         import matrix_rows as M
         v = M.view([self.row(["eip155:84532"])], self.root)[0]

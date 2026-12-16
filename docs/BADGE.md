@@ -30,8 +30,9 @@ later run does not pass, the row is withdrawn once the project has its private r
 turns grey and reads "not listed", so a README that still embeds it says so. A later passing run lists it again.
 
 Listed projects display the badge in their README with attribution to Optitransfer/x402-conformance. Copy-paste
-README snippet, with your slug (each row in MATRIX.md and on the Pages matrix shows its own). It stays the same when
-your row moves from tier 1 to tier 2; the image shows the tier:
+README snippet, with your slug (each row in MATRIX.md shows its own; the Pages matrix shows the rendered badge and
+attribution without repeating the source). It stays the same when your row moves from tier 1 to tier 2; the image
+shows the tier:
 
 ```
 [![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/<slug>.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#<slug>) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#<slug>)

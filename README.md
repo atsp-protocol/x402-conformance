@@ -455,7 +455,7 @@ Projects listed with their consent. A listing means the checks its run exercised
 | project | type | tier | version tested | checks passed/run | suite tag | date | badge |
 |---|---|---|---|---|---|---|---|
 | [a2a-live-node](https://github.com/khoap1220-hue/a2a-live-node) | merchant-paid-api | Maintainer-verified (live) | 1.8.0 | 10/10 | v1.7.2 | 2026-12-16 | [![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/a2a-live-node.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#a2a-live-node) |
-| [sipiteno](https://github.com/Sipi-bot/sipiteno-x402) | merchant-paid-api | Live unpaid (project CI) | 1.0.0 | 10/10 | v1.7.2 | None | [![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/sipiteno.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#sipiteno) |
+| [sipiteno](https://github.com/Sipi-bot/sipiteno-x402) | merchant-paid-api | Live unpaid (project CI) | 1.0.0 | 10/10 | v1.7.2 | 2026-12-16 | [![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/sipiteno.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#sipiteno) |
 
 <!-- matrix:end -->
 

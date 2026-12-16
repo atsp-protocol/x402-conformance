@@ -609,7 +609,6 @@ def esc(x: object) -> str:
 
 def html_row(v: dict[str, object]) -> str:
     how = f"{v['tier_label']} ({v['note']})" if v.get("note") else str(v["tier_label"])
-    md, h = snippets(str(v["slug"]))
     if v.get("example"):
         name = f'<strong>{EXAMPLE_LABEL}:</strong> {esc(v["project"])}'
         last = f'{esc(v["last_run"])}: <code>{esc(v["evidence"])}</code>'
@@ -621,8 +620,9 @@ def html_row(v: dict[str, object]) -> str:
     res = (f'{v["checks_passed"]}/{v["checks_applicable"]}</td><td>{esc(denom(v))}'
            if ran else "not run yet</td><td>-")
     na = "; ".join(f"{k}: {r}" for k, r in (v.get("na_reasons") or {}).items())  # type: ignore[union-attr]
-    badge = (f'<img src="{PAGES}/badge/{esc(v["slug"])}.svg" alt="{ALT}">'
-             f'<br><code>{esc(md)}</code><br><code>{esc(h)}</code>') if ran else "-"
+    badge = (f'<a href="{PAGES}/matrix/#{esc(v["slug"])}"><img src="{PAGES}/badge/{esc(v["slug"])}.svg" '
+             f'alt="{ALT}"></a> <a href="{PAGES}/matrix/#{esc(v["slug"])}">Conformance tested by '
+             f'Optitransfer/x402-conformance</a>') if ran else "-"
     cls = ' class="example"' if v.get("example") else ""
     return (f'<tr id="{esc(v["slug"])}"{cls}><td>{name}</td><td>{esc(v["type"])}</td><td>{esc(how)}</td>'
             f'<td>{esc(v["environment"])}</td>'
@@ -671,7 +671,7 @@ tag, the count and the date. It is not a certification and not an endorsement.
 <table id="rows">
 <thead><tr><th>project</th><th>type</th><th>tier</th><th>environment</th><th>languages</th><th>networks</th>
 <th>version tested</th><th>tested with</th><th>passed/applicable</th><th>denominator</th>
-<th>suite</th><th>last run</th><th>badge and README snippet</th><th>badge in README</th><th>contact</th>
+<th>suite</th><th>last run</th><th>badge</th><th>badge in README</th><th>contact</th>
 <th>add or update</th></tr></thead>
 <tbody>
 {chr(10).join(body)}

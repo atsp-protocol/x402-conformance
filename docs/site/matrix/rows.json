@@ -160,7 +160,7 @@
     "X1": "the server is not an MCP tool server",
     "X2": "the server is not an MCP tool server"
    },
-   "last_run": null,
+   "last_run": "2026-12-16",
    "tested_with": "tested with v1.7.2",
    "readme_badge": "not checked yet",
    "free_run": false,

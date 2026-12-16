@@ -573,6 +573,7 @@ class NoLeak(unittest.TestCase):
         rc1, o1 = self.tool("attestation.py", *args, "--out", os.path.join(self.out, "ok.json"))
         self.assertEqual(rc1, 0, o1)
         self.assertIn("suite-workflow", o1)
+        self.assertRegex(str(json.load(open(os.path.join(self.out, "ok.json")))["verified_at"]), r"^\d{4}-\d{2}-\d{2}$")
         Path(self.bin, "fail").write_text("")
         rc2, o2 = self.tool("attestation.py", *args, "--out", os.path.join(self.out, "bad.json"))
         self.assertIn("project-workflow", o2)

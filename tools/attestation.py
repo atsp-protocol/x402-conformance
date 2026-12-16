@@ -411,7 +411,7 @@ def verify_suite(run_path: str, slug: str, root: str, expect: str | None,
     current = (s.get("repository") == pin.get("repository") and s.get("commit") == commit  # type: ignore[union-attr]
                and version is not None and str(s.get("version")) == version)  # type: ignore[union-attr]
     doc: dict[str, object] = {
-        "schema": SUITE_RUN, "slug": slug, "verified_at": now[:10] or None, **facts,
+        "schema": SUITE_RUN, "slug": slug, "verified_at": day, **facts,
         "suite_status": "current" if current else "earlier",
         "tested_with": tag if isinstance(tag, str) else None,
         "pinned": {"commit": commit, "version": version, "expected": expect is not None},
