@@ -200,6 +200,24 @@ class Rebinding(unittest.TestCase):
         self.assertFalse(r["eligible"])
         self.assertIn("no answer", r["stopped"])
 
+    def test_ipv4_is_tried_before_ipv6_when_both_answers_exist(self) -> None:
+        c = Clock()
+        r = url_run.run(URL, consent=set(), repository=REPO,
+                        resolve=lambda h: ["2a09:8280:1::227:e2ac:0", "66.241.125.73"],
+                        pacer=Pacer(5, 8, log=io.StringIO(), clock=c.now, sleep=c.sleep, wall=lambda: 0.0))
+        self.assertEqual(self.connects, [("66.241.125.73", 443), ("2a09:8280:1::227:e2ac:0", 443)])
+        self.assertFalse(r["eligible"])
+        self.assertIn("no answer", r["stopped"])
+        self.assertNotEqual(r["ownership"].get("result"), "ownership not proven")
+
+    def test_connect_failure_is_recorded_in_the_run(self) -> None:
+        c = Clock()
+        r = url_run.run(URL, consent=set(), repository=REPO,
+                        resolve=lambda h: ["2a09:8280:1::227:e2ac:0", "66.241.125.73"],
+                        pacer=Pacer(5, 8, log=io.StringIO(), clock=c.now, sleep=c.sleep, wall=lambda: 0.0))
+        self.assertTrue(str(r["ownership"].get("result", "")).startswith("no answer: "))
+        self.assertTrue(str(r["stopped"]).startswith("no answer: "))
+
 
 class Ownership(unittest.TestCase):
     """XC-212-AC02: the first request is the origin's /.well-known/x402; no matching 'repository' -> exactly one."""

@@ -918,8 +918,8 @@ def url_self_run(row: str, url: str, out: Path, env: dict[str, str], runner: Cal
     consent = consent_from(env.get("X402_CONSENT"), url_mode=True)
     got = runner(url, consent=set(consent), repository=env.get("GITHUB_REPOSITORY", ""))
     if got.get("refused") or not (got.get("ownership") or {}).get("proven"):
-        print(f"maintainer_run: url mode: {got.get('refused') or 'ownership not proven'}; nothing written",
-              file=sys.stderr)
+        why = got.get("refused") or got.get("stopped") or "ownership not proven"
+        print(f"maintainer_run: url mode: {why}; nothing written", file=sys.stderr)
         return 1
     files = {"resource-402.json": {"results": [{"target": url, "checks": got.get("checks") or []}]}}
     doc = {"schema": RUN_SCHEMA, "row": row, "consent": consent, "type": "server", "mode": "url", "url": url,

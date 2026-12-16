@@ -63,7 +63,9 @@ class Forbidden(RuntimeError):
 
 
 def system_resolve(host: str) -> list[str]:
-    return sorted({str(a[4][0]) for a in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)})
+    # IPv4 first: a GitHub-hosted runner has no IPv6 route, so an IPv6 first answer would fail even when IPv4 works.
+    return sorted({str(a[4][0]) for a in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)},
+                  key=lambda a: ":" in a)
 
 
 def inward(addr: str) -> bool:
@@ -114,7 +116,16 @@ def pinned_opener(resolve: Resolver) -> Callable[..., Any]:
             bad = [a for a in addrs if inward(a)]
             if not addrs or bad:
                 raise Forbidden(f"{host} resolves to {', '.join(bad) or 'nothing'}, which is not a public address")
-            sock = socket.create_connection((addrs[0], self.port or 443), self.timeout)
+            last: OSError | None = None
+            sock: socket.socket | None = None
+            for addr in sorted(addrs, key=lambda a: ":" in a):   # IPv4 before IPv6
+                try:
+                    sock = socket.create_connection((addr, self.port or 443), self.timeout)
+                    break
+                except OSError as e:
+                    last = e
+            if sock is None:
+                raise last or OSError("no address connected")
             self.sock = self._context.wrap_socket(sock, server_hostname=host)  # type: ignore[attr-defined]
 
     class Handler(urllib.request.HTTPSHandler):
@@ -298,6 +309,8 @@ def run(url: str, *, consent: set[str], repository: str, opener: Callable[..., A
         doc["stopped"] = str(e)
     except (urllib.error.URLError, OSError) as e:
         doc["stopped"] = f"no answer: {type(getattr(e, 'reason', e)).__name__}"
+        if not doc["ownership"]["proven"] and doc["ownership"].get("result") == "not checked":
+            doc["ownership"]["result"] = doc["stopped"]
     doc["results"]["R24"] = {"status": "not_run", "reason": R24_NOT_RUN}
     graded = [r for r in doc["results"].values() if r.get("status") != "not_run"]
     doc["eligible"] = bool(doc["ownership"]["proven"] and "stopped" not in doc and graded
