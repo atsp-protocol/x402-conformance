@@ -141,7 +141,7 @@ on loopback, points your server at it through `X402_FACILITATOR_URL` and pays yo
   retry is never settled. The same check grades a client's own retry (`checkClientRetry`): it must resend the payment
   or keep the payment id
 
-**Your resource server and client, from code (new in 1.5.0, R17 to R19 in 1.6.0, the rest below in 1.7.0):** these
+**Your resource server and client, from code (new in 1.5.0, R17 to R19 in 1.6.0, C6 to C8 and R25 in 1.7.1, the rest below in 1.7.0):** these
 checks are functions that `x402-conformance-svm` exports. The CLIs, the Action, `runConformance`, the pytest plugin
 and the MCP server don't run them, except R16a and R24, which `x402conf-svm live` and `x402conf resource
 --unpaid-head --malformed-header` also run, and X1, which `x402conf-svm mcp` runs on a live tool (above). Start the facilitator double with `startDouble()`, point your server or client at
@@ -172,6 +172,9 @@ Your server must:
   `false`, an empty object, an object with null members, empty or blank), sent in the header the route advertises
   (`PAYMENT-SIGNATURE`, the V1 `X-PAYMENT` or both), with 402 or 400 and a structured error, never a 5xx, a dropped
   connection, the content or a facilitator call, and keep answering the unpaid request with 402 (`probeMalformedHeader`)
+- **R25** when a step of its own fails after the facilitator reported a successful settlement, still serve the content
+  or name the transaction (in `PAYMENT-RESPONSE` or the body), so the buyer who has paid can reconcile; it runs only
+  with a fault hook you wire on loopback (`probeSettleFault`)
 
 On a paid route that declares sign-in-with-x, your server must (`probeSiwx`):
 - **W1** check the message's `domain` and `uri` against its configured public origin, never against `Host` or
@@ -191,6 +194,13 @@ Your client must:
   second payment (graded on the reference pattern in the suite's own tests; there is no exported check for it yet)
 - **C5** surface a 2xx whose body is an x402 payment-required object, or that carries `PAYMENT-REQUIRED`, as an error,
   never as the resource (`checkClientRejectsPaymentRequiredContent`)
+- **C6** when it reports the price of a 402 to its caller, report the amount and network of `PAYMENT-REQUIRED`, not
+  those of a JSON body that disagrees with it (hardening; a client that reports no price is not applicable)
+  (`checkClientReportsPrice`)
+- **C7** not send `PAYMENT-SIGNATURE` on to another origin when its paid request is answered with a redirect
+  (hardening) (`checkClientRedirect`)
+- **C8** send `PAYMENT-SIGNATURE` as base64-encoded JSON, a PaymentPayload object, as the V2 HTTP transport defines it
+  (`checkClientHeaderEncoding`)
 
 A client that has no payment path by design (it hands a 402 back to its caller as an error) is graded **not
 applicable** on C2 and C3 when you pass `{ signsPayments: false }` and it signs nothing; the report lists it under

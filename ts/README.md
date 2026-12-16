@@ -131,7 +131,7 @@ them.
 C2 and C3 take `{ signsPayments: false }` for a client that has no payment path by design: if it signs nothing the
 check is `not_applicable` (N/A in reports, never a failure); if it signs anyway it is graded as usual.
 
-**The `upto` and `batch-settlement` schemes (unreleased): U1 to U3 and B1 to B3.** These take the scheme double from
+**The `upto` and `batch-settlement` schemes: U1 to U3 and B1 to B3.** These take the scheme double from
 `startSchemeDouble()` instead of `startDouble()`; it serves both schemes on Solana devnet and Base Sepolia and settles
 whatever amount it is asked for, so the probe sees what your server asked. `probeBatch` also needs `redeem`, a function
 that runs your server's redemption once and returns one `{ channelId, ok }` item per channel it tried.
