@@ -13,19 +13,27 @@
   - JSON nested more than 200 levels deep is an answer that does not decode, like JSON nested past the parser. An
     answer of that depth was walked before; it is refused now, so nothing after the parser has to walk it.
   - A regular expression from a server's schema (`pattern`, `patternProperties`) is matched in a child process with a
-    time limit of two seconds, never in the caller's own. When the match does not end, the child is stopped; P9's
-    detail names the keyword under `keywords_not_graded`, as it already did for a pattern that Python's `re` does not
-    compile, and says why under `patterns_not_graded_because` (the time limit, a pattern that does not compile, or no
-    child process to run it in). Nothing is concluded from such a pattern. After two matches lost to the limit, a
-    schema's other patterns are not run.
-  - The validator counts its steps. A schema and example that need more than 250,000 are not graded at all, and
-    `keywords_not_graded` says so; a pattern match costs 40 steps, so about 6,000 matches fit.
-  - A `required` name that is a list or an object names no property; it ended the run before.
+    time limit of two seconds, never in the caller's own. A match that does not end is stopped, and the other
+    patterns are still matched; the matches that do not end share ten seconds per schema.
+  - The validator counts its steps, 250,000 per schema (a pattern match costs 40). The largest of the 56 real schemas
+    in the stored run evidence needs 197.
+  - A limit never buys a pass. Every keyword that is not a pattern is checked over the whole example first, so a
+    fault beside a long list is found whatever the list's length, and what was established is reported as before.
+    When a schema runs into one of these limits and nothing was established, P9 fails with one problem that names the
+    limit and says the suite could not check to the end, which is not a statement that the schema is wrong; the
+    detail lists the limits under `could_not_grade`. Under `anyOf`, `oneOf` and `not`, a branch that could not be
+    decided neither satisfies nor violates the keyword.
+  - A pattern that Python's `re` does not compile is named under `keywords_not_graded` and nothing is concluded from
+    it, as before; so is every pattern where no child process can be started. The detail now says which it was, under
+    `patterns_not_graded_because`. P9 can pass with such a note, so a run stays eligible for a row as it was.
+  - `multipleOf` on an integer past a double is worked out exactly. A `required` name that is a list or an object is
+    a missing property; it ended the run before.
 
-  A schema whose patterns end and that stays under those limits is graded as before. The new tests put more than
-  17,000 hostile answers through the command line's own code for `resource` and `live`, through url mode and the
-  unpaid facilitator run with the JSON their callers write, and through the schema validator, in a child process with
-  a hard time limit and at the interpreter's default recursion limit (`tests/test_hostile_input.py`). Not covered by
+  The schema of an endpoint is checked this way; the suite's own row schema is matched in the caller's process, as it
+  always was. Every one of the 56 stored real schemas gets the verdict it had. The new tests put more than 17,000
+  hostile answers through the command line's own code for `resource` and `live`, through url mode and the unpaid
+  facilitator run with the JSON their callers write, and through the schema validator, in a child process with a
+  hard time limit and at the interpreter's default recursion limit (`tests/test_hostile_input.py`). Not covered by
   them: the offline facilitator checks, which take a facilitator object, and the TypeScript package.
 
 ## 1.7.1 (2026-12-15)

@@ -5,6 +5,7 @@ limit, never imported by the test run itself: a hang or a crash of the interpret
                                             through the command line's own main() where there is one
     python tests/hostile_fuzz.py patterns   the schema validator on patterns that backtrack without end
     python tests/hostile_fuzz.py holds      schemas that need no slow pattern to take hours: fan-out, many fast matches
+    python tests/hostile_fuzz.py hides      a fault beside a long list, and a fault after patterns that do not end
     python tests/hostile_fuzz.py invalid    a pattern that Python's re does not compile
 
 Each prints one JSON object. No request leaves the process: every transport is a table in memory. The interpreter's
@@ -346,6 +347,14 @@ def fuzz() -> None:
             case("unpaid facilitator run", f"/supported answered {status} with {name}",
                  lambda raw=raw, status=status: unpaid(raw, good["verify"], good["settle"], status))
     # 5. the schema a server declares: every keyword of the validator with every hostile value, on five instances
+    def validator(schema: Any) -> Any:
+        """As P9 builds it for an endpoint's schema: with the child-process matcher, where there is one."""
+        try:
+            from x402conf import untrusted
+        except ImportError:
+            return D.Validator(schema)
+        return D.Validator(schema, matcher=untrusted.DEFAULT)
+
     keywords = ("type", "enum", "const", "properties", "required", "additionalProperties", "patternProperties", "items",
                 "prefixItems", "minItems", "maxItems", "uniqueItems", "minLength", "maxLength", "minimum", "maximum",
                 "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "allOf", "anyOf", "oneOf", "not", "$ref",
@@ -361,99 +370,135 @@ def fuzz() -> None:
                     continue
                 for iname, inst in instances.items():
                     case("schema validator", f"{kw_name} = {name}, on {iname}",
-                         lambda schema=schema, inst=inst: D.Validator(schema).validate(inst))
+                         lambda schema=schema, inst=inst: validator(schema).validate(inst))
     for name, m in (("a tiny multipleOf", 5e-324), ("multipleOf 3", 3), ("multipleOf 0.1", 0.1),
                     ("multipleOf NaN", float("nan"))):
         for iname, inst in instances.items():
             case("schema validator", f"{name}, on {iname}",
-                 lambda m=m, inst=inst: D.Validator({"multipleOf": m}).validate(inst))
+                 lambda m=m, inst=inst: validator({"multipleOf": m}).validate(inst))
     for ref in ("#", "#/a", "#/" + "9" * 5000, "#/%zz", "http://x", "#/properties/q", 5, None, "#/$defs/a"):
         s = {"$defs": {"a": {"$ref": "#/$defs/a"}}, "properties": {"q": {"$ref": ref}}, "$ref": ref}
-        case("schema validator", f"$ref {str(ref)[:20]!r}", lambda s=s: D.Validator(s).validate({"q": 1}))
+        case("schema validator", f"$ref {str(ref)[:20]!r}", lambda s=s: validator(s).validate({"q": 1}))
+
+
+def p9(schema: Any, value: Any) -> dict[str, Any]:
+    """P9 on a 402 whose bazaar extension declares `schema` for info.input.queryParams and gives `value` as its example:
+    the entry point a run takes, the same call before and after this change."""
+    from x402conf import discovery as D
+
+    pr = {"x402Version": 2, "extensions": {"bazaar": {
+        "info": {"input": {"type": "http", "method": "GET", "queryParams": value}},
+        "schema": {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object",
+                   "properties": {"input": {"type": "object", "properties": {"queryParams": schema}}}}}}}
+    return graded(D.check_bazaar, pr)
+
+
+def graded(check: Any, pr: dict[str, Any]) -> dict[str, Any]:
+    t = time.monotonic()
+    r = check(pr)[0]
+    d = r["detail"]
+    return {"pass": r["pass"], "seconds": round(time.monotonic() - t, 2), "problems": d.get("problems", []),
+            "could_not_grade": d.get("could_not_grade", []), "not_graded": d.get("keywords_not_graded", []),
+            "because": d.get("patterns_not_graded_because", [])}
+
+
+def short_limit() -> Any:
+    """Half a second for a match that does not end keeps these runs short. Where there is no limit at all (before
+    this change), nothing is set and the caller's hard limit ends the run. Returns the call that puts the limit back."""
+    try:
+        from x402conf import untrusted
+    except ImportError:
+        return None
+    real, untrusted.DEFAULT.limit_s = untrusted.DEFAULT.limit_s, 0.5
+    return lambda: setattr(untrusted.DEFAULT, "limit_s", real)
 
 
 def holds() -> None:
-    """Schemas that take hours with no slow pattern in them, each with the time it took and what the validator said."""
+    """Schemas that take hours with no slow pattern in them, each with the time it took and what P9 said; and a wide,
+    honest value, which keeps its verdict."""
     from x402conf import discovery as D
 
     def chain(word: str, leaf: dict[str, Any]) -> dict[str, Any]:
         defs: dict[str, Any] = {f"d{i}": {word: [{"$ref": f"#/$defs/d{i + 1}"}, {"$ref": f"#/$defs/d{i + 1}"}]}
                                 for i in range(30)}
         defs["d30"] = leaf
-        return {"$defs": defs, "$ref": "#/$defs/d0"}
-    cases: dict[str, tuple[Any, Any]] = {
-        "thirty definitions, each an allOf of two references to the next": (chain("allOf", {"type": "integer"}), 1),
-        "the same with anyOf": (chain("anyOf", {"type": "string"}), 1),
-        "the same with oneOf, under not": ({"$defs": chain("oneOf", {"type": "string"})["$defs"],
-                                            "not": {"$ref": "#/$defs/d0"}}, 1),
-        "3000 patternProperties against 3000 keys": (
-            {"type": "object", "patternProperties": {f"^k{i}z$": {"type": "integer"} for i in range(3000)}},
-            {f"q{i}": 1 for i in range(3000)}),
-        "one pattern on 200000 list items": ({"type": "array", "items": {"type": "string", "pattern": "^a+$"}},
-                                             ["a"] * 200_000),
-        "an enum of 3000 against 3000 items": ({"type": "array", "items": {"enum": list(range(3000, 6000))}},
-                                              list(range(3000))),
-        "50000 consts against one large value": ({"allOf": [{"const": 1}] * 50_000}, [["x" * 50] * 4000]),
-    }
-    out = []
-    for name, (schema, inst) in cases.items():
-        v = D.Validator(schema)
-        t = time.monotonic()
-        problems = v.validate(inst)
-        out.append({"case": name, "seconds": round(time.monotonic() - t, 2), "problems": len(problems),
-                    "not_graded": sorted(v.not_graded)})
-    # and what stays graded: a wide, honest value under the limit keeps its verdicts
-    v = D.Validator({"type": "array", "items": {"type": "integer", "minimum": 0}})
-    wide = {"problems": len(v.validate([1] * 100_000 + [-1])), "not_graded": sorted(v.not_graded)}
-    print(json.dumps({"cases": out, "wide": wide}))
+        return defs
+
+    def rooted(schema: dict[str, Any], value: Any) -> dict[str, Any]:
+        """As p9, for a schema that needs its $defs at the root of the document: the value is info.v."""
+        return graded(D.check_bazaar, {"x402Version": 2, "extensions": {"bazaar": {
+            "info": {"input": {"type": "http", "method": "GET"}, "v": value}, "schema": {"type": "object", **schema}}}})
+    out: dict[str, Any] = {}
+    out["thirty definitions, each an allOf of two references to the next"] = rooted(
+        {"$defs": chain("allOf", {"type": "integer"}), "properties": {"v": {"$ref": "#/$defs/d0"}}}, 1)
+    out["the same with anyOf"] = rooted(
+        {"$defs": chain("anyOf", {"type": "string"}), "properties": {"v": {"$ref": "#/$defs/d0"}}}, "x")
+    out["the same with oneOf, under not"] = rooted(
+        {"$defs": chain("oneOf", {"type": "string"}), "properties": {"v": {"not": {"$ref": "#/$defs/d0"}}}}, 1)
+    out["3000 patternProperties against 3000 keys"] = p9(
+        {"type": "object", "patternProperties": {f"^k{i}z$": {"type": "integer"} for i in range(3000)}},
+        {f"q{i}": 1 for i in range(3000)})
+    out["an enum of 3000 against 3000 items, each in it"] = p9(
+        {"type": "object", "properties": {"l": {"type": "array", "items": {"enum": list(range(3000))}}}},
+        {"l": list(range(3000))})
+    out["50000 consts against one large value"] = p9({"allOf": [{"const": 1}] * 50_000}, {"l": [["x" * 50] * 4000]})
+    out["100001 items, one of them wrong"] = p9(
+        {"type": "object", "properties": {"l": {"type": "array", "items": {"type": "integer", "minimum": 0}}}},
+        {"l": [1] * 100_000 + [-1]})
+    print(json.dumps(out))
+
+
+def hides() -> None:
+    """The two ways a limit could have hidden a fault. A plain fault beside n honest pattern-checked strings: the fault
+    is found whatever n is. A pattern the value does not match, after k patterns that do not end: found while the
+    matches that do not end fit their budget, and never a pass after it."""
+    out: dict[str, Any] = {}
+    tags = {"type": "object", "required": ["limit"], "properties": {
+        "limit": {"type": "integer"}, "tags": {"type": "array", "items": {"type": "string", "pattern": "^[a-z]+$"}}}}
+    for n in (10, 5000, 7000, 20000):
+        out[f"wrong type beside {n}"] = p9(tags, {"limit": "3", "tags": ["abc"] * n})
+    out["nothing wrong, 20000"] = p9(tags, {"limit": 3, "tags": ["abc"] * 20_000})
+    out["nothing wrong, 5000"] = p9(tags, {"limit": 3, "tags": ["abc"] * 5000})
+    restore = short_limit()
+    for k in (0, 1, 2, 3, 30):
+        props: dict[str, Any] = {f"s{i:02d}": {"type": "string", "pattern": "(a+)+$"} for i in range(k)}
+        props["z"] = {"type": "string", "pattern": "^[a-z]{3}$"}
+        value = {f"s{i:02d}": "a" * 40 + "!" for i in range(k)}
+        value["z"] = "NOT-LOWER-CASE"
+        out[f"pattern fault after {k}"] = p9({"type": "object", "properties": props}, value)
+    if restore:
+        restore()
+    print(json.dumps(out))
 
 
 def invalid() -> None:
     """A pattern that Python's re does not compile: as pattern, and as a patternProperties key next to
     additionalProperties false, where the property it might have named must not be called an additional one."""
-    from x402conf import discovery as D
-
-    v = D.Validator({"type": "string", "pattern": "("})
-    one = {"problems": v.validate("x"), "not_graded": sorted(v.not_graded)}
-    v = D.Validator({"type": "object", "patternProperties": {"(": {"type": "integer"}}, "additionalProperties": False})
-    key = {"problems": v.validate({"k": "x"}), "not_graded": sorted(v.not_graded)}
-    print(json.dumps({"invalid": one, "invalid_key": key}))
+    print(json.dumps({"invalid": p9({"type": "object", "properties": {"q": {"type": "string", "pattern": "("}}}, {"q": "x"}),
+                      "invalid_key": p9({"type": "object", "patternProperties": {"(": {"type": "integer"}},
+                                         "additionalProperties": False}, {"k": "x"})}))
 
 
 def patterns() -> None:
     """Patterns whose match on the value beside them takes minutes to days in a backtracking engine, as a server's own
     schema: pattern (on a value) and patternProperties (on a key). Then three honest ones, whose verdicts must stand."""
-    from x402conf import discovery as D
-
-    limit = None
-    try:  # a short limit keeps this run short; where there is no limit at all, the caller's hard limit ends the run
-        from x402conf import untrusted
-        limit, untrusted.DEFAULT.limit_s = untrusted.DEFAULT.limit_s, 0.5
-    except ImportError:
-        untrusted = None  # type: ignore[assignment]
+    restore = short_limit()
     out: list[dict[str, Any]] = []
     bad = [("(a+)+$", "a" * 40 + "!"), ("((a+))+$", "a" * 40 + "!"), ("(a?){40}a{40}", "a" * 40),
            ("a?" * 40 + "a" * 40, "a" * 40), (".*" * 12 + "!", "a" * 200), ("(a*)*b", "a" * 40),
            ("(a|aa)+$", "a" * 60 + "!")]
     for pat, val in bad:
         for how in ("pattern", "patternProperties"):
-            schema = {"type": "string", "pattern": pat} if how == "pattern" else \
-                {"type": "object", "patternProperties": {pat: {"type": "integer"}}, "additionalProperties": False}
-            inst: Any = val if how == "pattern" else {val: "not an integer"}
-            v = D.Validator(schema)
-            t = time.monotonic()
-            problems = v.validate(inst)
-            out.append({"pattern": pat[:30], "how": how, "seconds": round(time.monotonic() - t, 2), "problems": problems,
-                        "not_graded": sorted(v.not_graded)})
-    if untrusted is not None and limit is not None:
-        untrusted.DEFAULT.limit_s = limit  # the honest patterns get the real limit
-    honest = []
-    for pat, val, want in (("^[a-z0-9-]+$", "abc-123", []), ("^[a-z0-9-]+$", "ABC", ["no match"]),
-                           ("^(foo|bar)+$", "foobar", [])):
-        v = D.Validator({"type": "string", "pattern": pat})
-        got = v.validate(val)
-        honest.append({"pattern": pat, "value": val, "problems": len(got), "want_problems": len(want),
-                       "not_graded": sorted(v.not_graded)})
+            if how == "pattern":
+                got = p9({"type": "object", "properties": {"q": {"type": "string", "pattern": pat}}}, {"q": val})
+            else:
+                got = p9({"type": "object", "patternProperties": {pat: {"type": "integer"}},
+                          "additionalProperties": False}, {val: "not an integer"})
+            out.append({"pattern": pat[:30], "how": how, **got})
+    if restore:
+        restore()  # the honest patterns get the real limit
+    honest = [p9({"type": "object", "properties": {"q": {"type": "string", "pattern": pat}}}, {"q": val})
+              for pat, val in (("^[a-z0-9-]+$", "abc-123"), ("^[a-z0-9-]+$", "ABC"), ("^(foo|bar)+$", "foobar"))]
     print(json.dumps({"hostile": out, "honest": honest}))
 
 
@@ -462,6 +507,8 @@ if __name__ == "__main__":
         patterns()
     elif sys.argv[1:] == ["holds"]:
         holds()
+    elif sys.argv[1:] == ["hides"]:
+        hides()
     elif sys.argv[1:] == ["invalid"]:
         invalid()
     elif sys.argv[1:] == ["fuzz"]:
@@ -469,4 +516,4 @@ if __name__ == "__main__":
         print(json.dumps({"cases": CASES, "raised": [{"entry": k[0], "exception": k[1], "site": k[2], "times": len(v),
                                                       "example": v[0][:120]} for k, v in RAISED.items()]}))
     else:
-        sys.exit("usage: hostile_fuzz.py fuzz|patterns|holds|invalid")
+        sys.exit("usage: hostile_fuzz.py fuzz|patterns|holds|hides|invalid")

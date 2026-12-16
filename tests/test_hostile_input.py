@@ -5,12 +5,17 @@ Before this file, one 402 could end a run with a traceback and no verdicts (maxT
 digits, an amount of 5000 digits, a body of 100000 open brackets), and a server's own schema could hold a run for days:
 with one regular expression, or with no slow pattern at all (thirty definitions that each refer twice to the next).
 
+The limits that end such a run must not become a way to pass. The endpoint never chooses its verdict: a problem that
+was established stands, and a schema that ran into a limit with nothing established is not passed.
+
 The sweeps run in a child process with a hard time limit (tests/hostile_fuzz.py), so that a hang or a crash of the
 interpreter fails one test here and nothing else. Everything is in memory or on loopback; no request leaves the machine.
 """
 from __future__ import annotations
 
 import base64
+import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -60,6 +65,15 @@ def by_id(results: list[Any]) -> dict[str, Any]:
     return {r["check"].split()[0]: r for r in results}
 
 
+def helper() -> Any:
+    """tests/hostile_fuzz.py as a module, for its in-memory site; importing it puts src/ and tools/ on the path."""
+    spec = importlib.util.spec_from_file_location("hostile_fuzz", HELPER)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 class EveryEntryPoint(unittest.TestCase):
     def test_no_answer_a_server_controls_raises_in_any_entry_point(self) -> None:
         """Every place in a sound 402, manifest, /supported, /verify and /settle answer takes every hostile value; then
@@ -75,51 +89,163 @@ class EveryEntryPoint(unittest.TestCase):
 
 
 class Patterns(unittest.TestCase):
-    def test_a_pattern_that_backtracks_without_end_is_cut_off_and_named_not_graded(self) -> None:
+    def test_a_pattern_that_backtracks_without_end_is_cut_off_and_p9_is_not_passed(self) -> None:
+        """The match is stopped at its limit, and P9 says it could not check to the end. Never a pass: an endpoint that
+        could buy one with a slow pattern would choose its own verdict."""
         out = child("patterns", 180)
         self.assertEqual(len(out["hostile"]), 14)
         for r in out["hostile"]:
             with self.subTest(pattern=r["pattern"], how=r["how"]):
                 self.assertLess(r["seconds"], 10)                 # the run's limit is 0.5 s; 10 allows a slow machine
-                self.assertEqual(r["not_graded"], [r["how"]])    # the keyword is named
-                self.assertEqual(r["problems"], [])               # and nothing is concluded from it
+                self.assertFalse(r["pass"])
+                self.assertEqual(r["could_not_grade"], [f"{r['how']}: the match did not end within 0.5 s"])
+                self.assertEqual(len(r["problems"]), 1)
+                self.assertTrue(r["problems"][0].startswith("the suite could not check info against this schema"))
+                self.assertIn("not a statement that the schema is wrong", r["problems"][0])
         # the honest patterns of the same run keep their verdicts: a match, a mismatch, an alternation under a plus
-        self.assertEqual([(r["problems"], r["not_graded"]) for r in out["honest"]], [(0, []), (1, []), (0, [])])
+        self.assertEqual([(r["pass"], len(r["problems"]), r["could_not_grade"], r["not_graded"]) for r in out["honest"]],
+                         [(True, 0, [], []), (False, 1, [], []), (True, 0, [], [])])
 
     def test_a_pattern_python_does_not_compile_is_not_graded_and_is_no_problem(self) -> None:
-        """A schema's patterns are ECMA-262. One that Python's re refuses says nothing against the endpoint, as before
-        this change; as a patternProperties key it ended the run with re.error, and now it is named not graded and the
-        property it might have named is not called an additional one."""
+        """A schema's patterns are ECMA-262. One that Python's re refuses says nothing against the endpoint: the
+        keyword is named not graded and P9 can pass, as before this change. As a patternProperties key it ended the
+        run with re.error; now it is named not graded too, and the property it might have named is not called an
+        additional one."""
         out = child("invalid", 60)
-        self.assertEqual(out["invalid"], {"problems": [], "not_graded": ["pattern"]})
-        self.assertEqual(out["invalid_key"], {"problems": [], "not_graded": ["patternProperties"]})
+        for key, keyword in (("invalid", "pattern"), ("invalid_key", "patternProperties")):
+            got = out[key]
+            self.assertEqual((got["pass"], got["problems"], got["could_not_grade"]), (True, [], []), key)
+            self.assertEqual((got["not_graded"], got["because"]), ([keyword], ["Python's re does not compile the pattern"]))
 
 
-class WorkLimit(unittest.TestCase):
-    def test_a_schema_that_needs_no_slow_pattern_to_take_hours_is_stopped_and_named_not_graded(self) -> None:
-        """Thirty definitions that each refer twice to the next (allOf, anyOf, oneOf under not), 3000 patterns against
-        3000 keys, one pattern on 200000 items, an enum of 3000 against 3000 items: each is a few hundred kilobytes at
-        most and millions to a thousand million steps. The validator counts its steps, stops at D.WORK_LIMIT and
-        concludes nothing. 50000 comparisons with one large value are graded: the value is written out once."""
-        out = child("holds", 300)
-        got = {c["case"]: c for c in out["cases"]}
-        self.assertEqual(len(got), 7)
+class Limits(unittest.TestCase):
+    def test_a_schema_that_needs_no_slow_pattern_to_take_hours_is_stopped_and_not_passed(self) -> None:
+        """Thirty definitions that each refer twice to the next, 3000 patterns against 3000 keys: a few hundred
+        kilobytes at most and millions to a thousand million steps. The validator counts its steps and stops at
+        D.WORK_LIMIT; with nothing established, P9 says it could not check to the end and is not passed. What can be
+        decided is decided: one branch of an anyOf that holds, an enum of 3000 held against 3000 values, 50000
+        comparisons with one large value, 100001 items of which one is wrong."""
+        got = child("holds", 300)
+        steps = f"the schema and its example need more than {D.WORK_LIMIT} steps to check"
+        want = {
+            "thirty definitions, each an allOf of two references to the next": (False, 1, [steps]),
+            "the same with anyOf": (True, 0, []),
+            "the same with oneOf, under not": (False, 1, [steps]),
+            "3000 patternProperties against 3000 keys": (False, 1, [steps]),
+            "an enum of 3000 against 3000 items, each in it": (True, 0, []),
+            "50000 consts against one large value": (False, 20, []),   # the detail carries the first 20 of 50000
+            "100001 items, one of them wrong": (False, 1, []),
+        }
+        self.assertEqual(sorted(got), sorted(want))
         for name, c in got.items():
             with self.subTest(case=name):
                 self.assertLess(c["seconds"], 60)
-                if name.startswith("50000 consts"):
-                    self.assertEqual((c["problems"], c["not_graded"]), (50_000, []))
-                else:
-                    self.assertEqual((c["problems"], c["not_graded"]), (0, [D.OVER_WORK]))
-        self.assertEqual(out["wide"], {"problems": 1, "not_graded": []})   # 100001 honest items keep their verdict
+                self.assertEqual((c["pass"], len(c["problems"]), c["could_not_grade"]), want[name])
 
-    def test_nothing_is_concluded_from_a_schema_that_was_not_walked_to_its_end(self) -> None:
-        # the first branch fails at once; the second cannot be walked: no problem may be reported for the anyOf
-        defs: dict[str, Any] = {f"d{i}": {"allOf": [{"$ref": f"#/$defs/d{i + 1}"}] * 2} for i in range(30)}
-        defs["d30"] = {"type": "integer"}
-        v = D.Validator({"$defs": defs, "anyOf": [{"type": "string"}, {"$ref": "#/$defs/d0"}]})
-        self.assertEqual(v.validate(1), [])
-        self.assertEqual(v.not_graded, {D.OVER_WORK})
+    def test_no_limit_hides_a_fault(self) -> None:
+        """The reported cases. A value of the wrong type beside n honest pattern-checked strings fails for every n,
+        because every keyword that is not a pattern is checked over the whole value first. A pattern the value does
+        not match fails after one, two and three patterns that do not end, because one lost match stops only itself.
+        After thirty of them the time set aside is spent: the fault is not reached, and P9 is still not passed."""
+        got = child("hides", 300)
+        for n in (10, 5000, 7000, 20000):
+            c = got[f"wrong type beside {n}"]
+            self.assertEqual((c["pass"], c["problems"]),
+                             (False, ['at /input/queryParams/limit: "3" is not of type integer']), n)
+        for n in (5000, 20000):
+            c = got[f"nothing wrong, {n}"]
+            self.assertEqual((c["pass"], c["problems"], c["could_not_grade"]), (True, [], []), n)
+        for k in (0, 1, 2, 3):
+            c = got[f"pattern fault after {k}"]
+            self.assertFalse(c["pass"], k)
+            self.assertEqual(len(c["problems"]), 1, k)
+            self.assertIn("'NOT-LOWER-CASE' does not match", c["problems"][0])
+        c = got["pattern fault after 30"]
+        self.assertFalse(c["pass"])
+        self.assertTrue(c["problems"][0].startswith("the suite could not check info against this schema"))
+        self.assertTrue(any("set aside for matches that do not end" in x for x in c["could_not_grade"]), c["could_not_grade"])
+
+
+class Slow:
+    """A matcher for the tests of what cannot be decided: the pattern SLOW never gets an answer, as a match past the
+    limit; every other pattern is matched here. No child process, no waiting."""
+    limit_s = 2.0
+    kills = 0
+    no_child = False
+
+    def search_why(self, pattern: str, text: str) -> tuple[bool | None, str]:
+        import re
+
+        from x402conf import untrusted
+        if pattern == "SLOW":
+            self.kills += 1
+            return None, untrusted.TOO_SLOW
+        return re.search(pattern, text) is not None, ""
+
+
+class Undecided(unittest.TestCase):
+    """What could not be decided is neither a problem nor a pass. validate() returns the problems that are established;
+    could_not_grade is empty exactly when the walk reached its end."""
+
+    def run_(self, schema: Any, value: Any) -> tuple[int, bool]:
+        v = D.Validator(schema, matcher=Slow())   # type: ignore[arg-type]
+        return len(v.validate(value)), bool(v.could_not_grade)
+
+    def test_any_of(self) -> None:
+        self.assertEqual(self.run_({"anyOf": [{"pattern": "SLOW"}, {"type": "string"}]}, "x"), (0, False))   # one holds
+        self.assertEqual(self.run_({"anyOf": [{"pattern": "SLOW"}, {"type": "integer"}]}, "x"), (0, True))   # open
+        self.assertEqual(self.run_({"anyOf": [{"pattern": "^a$"}, {"type": "integer"}]}, "x"), (1, False))   # none can
+
+    def test_one_of(self) -> None:
+        self.assertEqual(self.run_({"oneOf": [{"type": "string"}, {"pattern": "SLOW"}]}, "x"), (0, True))
+        # two branches hold already: more than one whatever the third says, so a problem and nothing left open
+        self.assertEqual(self.run_({"oneOf": [{"type": "string"}, {"minLength": 1}, {"pattern": "SLOW"}]}, "x"), (1, False))
+        self.assertEqual(self.run_({"oneOf": [{"type": "string"}, {"type": "integer"}]}, "x"), (0, False))
+        self.assertEqual(self.run_({"oneOf": [{"type": "integer"}, {"type": "null"}, {"pattern": "SLOW"}]}, "x"), (0, True))
+
+    def test_not(self) -> None:
+        self.assertEqual(self.run_({"not": {"pattern": "SLOW"}}, "x"), (0, True))
+        self.assertEqual(self.run_({"not": {"type": "string"}}, "x"), (1, False))
+        self.assertEqual(self.run_({"not": {"type": "string", "pattern": "SLOW"}}, 5), (0, False))   # the type decides
+
+    def test_a_property_a_lost_pattern_may_have_named_is_not_called_additional(self) -> None:
+        schema = {"patternProperties": {"SLOW": {"type": "integer"}}, "additionalProperties": False}
+        self.assertEqual(self.run_(schema, {"k": "x"}), (0, True))
+        self.assertEqual(self.run_({"patternProperties": {"^z": {}}, "additionalProperties": False}, {"k": 1}), (1, False))
+
+    def test_what_is_established_stands_beside_what_is_not_decided(self) -> None:
+        schema = {"properties": {"a": {"type": "integer"}, "b": {"type": "string", "pattern": "SLOW"}}}
+        self.assertEqual(self.run_(schema, {"a": "3", "b": "x"}), (1, True))
+        self.assertEqual(self.run_(schema, {"a": 3}), (0, False))            # the pattern was never asked
+
+    def test_the_lost_matches_share_a_budget_and_the_next_schema_has_its_own(self) -> None:
+        schema = {"properties": {k: {"type": "string", "pattern": "SLOW"} for k in "abcdefgh"}}
+        m = Slow()
+        v = D.Validator(schema, matcher=m)   # type: ignore[arg-type]
+        self.assertEqual(v.validate({k: "x" for k in "abcdefgh"}), [])
+        self.assertEqual(m.kills, int(D.PATTERN_BUDGET_S / m.limit_s))       # five asked, three not asked any more
+        self.assertTrue(any("set aside for matches that do not end" in x for x in v.could_not_grade))
+        w = D.Validator({"type": "string", "pattern": "^[a-z]+$"}, matcher=m)   # type: ignore[arg-type]
+        self.assertEqual((len(w.validate("ABC")), w.could_not_grade), (1, []))
+
+    def test_one_validator_many_values(self) -> None:
+        """Written-out values are kept by id(), and a freed value's id goes to the next one: each validate() starts
+        empty. With the cache kept across calls, 199 of these 200 values were called equal to the const."""
+        v = D.Validator({"const": [0]})
+        self.assertEqual([i for i in range(200) if (v.validate([i]) == []) != (i == 0)], [])
+        v = D.Validator({"enum": [["a"], ["b"]]})
+        self.assertEqual([i for i in range(120) if (v.validate([chr(97 + i % 26)]) == []) != (i % 26 < 2)], [])
+        v = D.Validator({"uniqueItems": True})
+        self.assertEqual([i for i in range(100) if (v.validate([i, i + 1] if i % 2 else [i, i]) == []) != bool(i % 2)], [])
+
+    def test_a_schema_of_ours_runs_its_patterns_here_as_it_always_did(self) -> None:
+        """With no matcher (tools/matrix_rows.py on the row schema) a pattern is matched in this process: no child, and
+        nothing left ungraded where no child can be started."""
+        exe = sys.executable
+        self.addCleanup(setattr, sys, "executable", exe)
+        sys.executable = os.path.join(ROOT, "no-such-interpreter")
+        v = D.Validator({"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$"})
+        self.assertEqual((len(v.validate("Bad Slug")), v.validate("good-slug"), v.not_graded), (1, [], set()))
 
 
 class Matcher(unittest.TestCase):
@@ -132,24 +258,24 @@ class Matcher(unittest.TestCase):
     def test_answers(self) -> None:
         self.assertIs(self.m.search("^[a-z0-9-]+$", "abc-123"), True)
         self.assertIs(self.m.search("^[a-z]+$", "ABC"), False)
-        self.assertIsNone(self.m.search("(", "x"))                       # not a pattern Python compiles
+        self.assertEqual(self.m.search_why("(", "x"), (None, self.U.NOT_COMPILED))
         self.assertIs(self.m.search("\ud800", "a\ud800b"), True)         # a lone surrogate crosses the pipe
         self.assertIs(self.m.search("y$", "x" * 1_000_000), False)        # a megabyte of text
         self.assertEqual(self.m.kills, 0)
 
     def test_a_match_past_the_limit_is_killed_and_the_next_pattern_gets_a_new_child(self) -> None:
         t = time.monotonic()
-        self.assertIsNone(self.m.search("(a+)+$", "a" * 40 + "!"))
+        self.assertEqual(self.m.search_why("(a+)+$", "a" * 40 + "!"), (None, "the match did not end within 0.5 s"))
         self.assertLess(time.monotonic() - t, 10)
         self.assertEqual(self.m.kills, 1)
         self.assertIs(self.m.search("^a+b$", "aaab"), True)
 
-    def test_no_child_to_be_had_is_not_graded_at_once(self) -> None:
+    def test_no_child_to_be_had_is_said_at_once(self) -> None:
         real = sys.executable
         self.addCleanup(setattr, sys, "executable", real)
         sys.executable = os.path.join(ROOT, "no-such-interpreter")
         m = self.U.Matcher(limit_s=0.5)
-        self.assertIsNone(m.search("^a$", "a"))
+        self.assertEqual(m.search_why("^a$", "a"), (None, self.U.NO_CHILD))
         t = time.monotonic()
         self.assertIsNone(m.search("^a$", "a"))
         self.assertLess(time.monotonic() - t, 0.5)
@@ -177,16 +303,14 @@ class Matcher(unittest.TestCase):
         q.stdin.flush()
         self.assertNotEqual(q.wait(timeout=30), 0)
 
-    def test_one_schema_stops_asking_after_two_lost_matches_and_the_next_schema_asks_again(self) -> None:
-        bad = {"type": "object", "properties": {k: {"type": "string", "pattern": "(a+)+$"} for k in "abcd"}}
-        v = D.Validator(bad, matcher=self.m)
-        t = time.monotonic()
-        self.assertEqual(v.validate({k: "a" * 40 + "!" for k in "abcd"}), [])
-        self.assertLess(time.monotonic() - t, 10)
-        self.assertEqual((self.m.kills, sorted(v.not_graded)), (self.U.MAX_KILLS, ["pattern"]))  # four asked, two run
-        w = D.Validator({"type": "string", "pattern": "^[a-z]+$"}, matcher=self.m)
-        self.assertEqual(len(w.validate("ABC")), 1)
-        self.assertEqual(w.not_graded, set())
+
+def bazaar(pattern: str, value: str) -> dict[str, Any]:
+    """A PaymentRequired whose bazaar schema holds queryParams.q to `pattern`, with `value` as the example."""
+    return {"x402Version": 2, "error": "Payment required", "resource": {"url": URL}, "accepts": [ACCEPT],
+            "extensions": {"bazaar": {
+                "info": {"input": {"type": "http", "method": "GET", "queryParams": {"q": value}}},
+                "schema": {"type": "object", "properties": {"input": {"type": "object", "properties": {
+                    "queryParams": {"type": "object", "properties": {"q": {"type": "string", "pattern": pattern}}}}}}}}}}
 
 
 class Verdicts(unittest.TestCase):
@@ -222,28 +346,10 @@ class Verdicts(unittest.TestCase):
         with self.assertRaises(ValueError):
             H.loads(deep)
 
-    def test_schema_numbers(self) -> None:
-        self.assertEqual(D.Validator({"type": "integer"}).validate(10 ** 400), [])
-        self.assertEqual(len(D.Validator({"type": "integer"}).validate(1.5)), 1)
-        self.assertEqual(len(D.Validator({"type": "integer"}).validate(float("inf"))), 1)
-        self.assertEqual(D.Validator({"type": "integer"}).validate(3.0), [])
-        v = D.Validator({"multipleOf": 0.5})
-        self.assertEqual(v.validate(10 ** 400), [])
-        self.assertEqual(v.not_graded, {"multipleOf"})              # the division cannot be made: said, not guessed
-        self.assertEqual(len(D.Validator({"multipleOf": 3}).validate(10)), 1)   # an honest one keeps its verdict
-        self.assertEqual(D.Validator({"multipleOf": 3}).validate(9), [])
-
-    def test_a_required_name_that_cannot_be_looked_up_names_no_property(self) -> None:
-        # a list or an object as a name ended the run with TypeError; it names no property now
-        self.assertEqual(D.Validator({"required": [["a"], {"b": 1}]}).validate({"q": 1}), [])
-        # every other name keeps the verdict it had: a string, and also a number or null, is a missing property
-        self.assertEqual(len(D.Validator({"required": ["a", ["b"], 5, None]}).validate({"q": 1})), 3)
-        self.assertEqual(D.Validator({"required": ["q"]}).validate({"q": 1}), [])
-
     def test_an_answer_nested_past_the_parsers_cap_does_not_decode(self) -> None:
         from x402conf import untrusted
         cap = untrusted.MAX_DEPTH
-        self.assertEqual(len(untrusted.loads(b"[" * cap + b"]" * cap)), 0 if cap == 1 else 1)
+        untrusted.loads(b"[" * cap + b"]" * cap)
         untrusted.loads(b'{"a":' * cap + b"1" + b"}" * cap)
         for raw in (b"[" * (cap + 1) + b"]" * (cap + 1), b'{"a":' * (cap + 1) + b"1" + b"}" * (cap + 1),
                     b'{"x402Version": 2, "accepts": [], "error": ' + b"[" * 900 + b"]" * 900 + b"}"):
@@ -253,38 +359,78 @@ class Verdicts(unittest.TestCase):
         r = by_id(H.check_402(answer(body=b"[" * 900 + b"]" * 900)))
         self.assertFalse(r["P2"]["pass"], r["P2"])
 
-    def test_why_a_pattern_was_not_graded_is_said_in_p9s_detail(self) -> None:
-        """A pattern that got no answer is not an ordinary pass. P9's detail names the cause beside the keyword: the
-        time limit, a pattern Python does not compile, or no child process to run it in (a sandbox, an odd runner),
-        where a mismatch would otherwise go unseen without a word."""
+    def test_schema_numbers(self) -> None:
+        self.assertEqual(D.Validator({"type": "integer"}).validate(10 ** 400), [])
+        self.assertEqual(len(D.Validator({"type": "integer"}).validate(1.5)), 1)
+        self.assertEqual(len(D.Validator({"type": "integer"}).validate(float("inf"))), 1)
+        self.assertEqual(D.Validator({"type": "integer"}).validate(3.0), [])
+        # multipleOf on an integer past a double is worked out exactly; the division raised
+        for value, m, problems in ((10 ** 400, 0.5, 0), (3 * 10 ** 400, 3, 0), (10 ** 400 + 1, 3, 1), (10 ** 400 + 1, 2, 1),
+                                   (10 ** 400, float("inf"), 0), (10, 3, 1), (9, 3, 0), (0.3, 0.1, 1), (4.5, 1.5, 0)):
+            v = D.Validator({"multipleOf": m})
+            self.assertEqual((len(v.validate(value)), v.not_graded), (problems, set()), (str(value)[:12], m))
+
+    def test_a_required_name_that_is_no_string_is_a_missing_property(self) -> None:
+        # a list or an object as a name ended the run with TypeError; no property can have it, so it is missing,
+        # as a number or null is and always was
+        self.assertEqual(len(D.Validator({"required": [["a"], {"b": 1}]}).validate({"q": 1})), 2)
+        self.assertEqual(len(D.Validator({"required": ["a", ["b"], 5, None]}).validate({"q": 1})), 4)
+        self.assertEqual(D.Validator({"required": ["q"]}).validate({"q": 1}), [])
+
+    def test_why_a_pattern_got_no_answer_decides_what_p9_says(self) -> None:
+        """A limit the endpoint's schema runs into: P9 is not passed, and says it could not check. A limit of ours
+        (Python does not compile the pattern; no child process can be started here): the keyword is named not graded
+        with the reason, and P9 can pass, as it did before this change for a pattern that does not compile."""
         from x402conf import untrusted
+        # ours: the pattern does not compile
+        got = D.check_bazaar(bazaar("(", "x"))[0]
+        self.assertTrue(got["pass"])
+        self.assertEqual((got["detail"]["keywords_not_graded"], got["detail"]["patterns_not_graded_because"]),
+                         (["pattern"], [untrusted.NOT_COMPILED]))
+        self.assertNotIn("could_not_grade", got["detail"])
+        # the endpoint's: the match does not end
+        got = D.check_bazaar(bazaar("(a+)+$", "a" * 40 + "!"))[0]
+        self.assertFalse(got["pass"])
+        self.assertEqual(got["detail"]["could_not_grade"], [f"pattern: {untrusted.TOO_SLOW}"])
+        self.assertTrue(got["detail"]["problems"][0].startswith("the suite could not check info against this schema"))
+        # an honest mismatch is a plain failure, an honest match a plain pass
+        got = D.check_bazaar(bazaar("^[a-z]+$", "ABC"))[0]
+        self.assertEqual((got["pass"], len(got["detail"]["problems"]), "could_not_grade" in got["detail"]), (False, 1, False))
+        self.assertTrue(D.check_bazaar(bazaar("^[a-z]+$", "abc"))[0]["pass"])
+        # ours: no child process here. The mismatch above goes unseen, and the detail says why in words
         real, exe = untrusted.DEFAULT, sys.executable
         self.addCleanup(setattr, untrusted, "DEFAULT", real)
         self.addCleanup(setattr, sys, "executable", exe)
         untrusted.DEFAULT = untrusted.Matcher()   # type: ignore[misc]
         sys.executable = os.path.join(ROOT, "no-such-interpreter")
-        pr = {"extensions": {"bazaar": {"info": {"input": {"type": "http", "method": "GET", "queryParams": {"q": "ABC"}}},
-                                        "schema": {"type": "object", "properties": {"input": {"type": "object", "properties": {
-                                            "queryParams": {"type": "object", "properties": {
-                                                "q": {"type": "string", "pattern": "^[a-z]+$"}}}}}}}}}}
-        detail = D.check_bazaar(pr)[0]["detail"]
-        self.assertEqual(detail["keywords_not_graded"], ["pattern"])
-        self.assertEqual(detail["patterns_not_graded_because"], [untrusted.NO_CHILD])
-        sys.executable = exe
-        untrusted.DEFAULT = real   # type: ignore[misc]
-        got = D.check_bazaar(pr)[0]
-        self.assertFalse(got["pass"])                          # with a child the mismatch is seen
-        self.assertNotIn("patterns_not_graded_because", got["detail"])
+        got = D.check_bazaar(bazaar("^[a-z]+$", "ABC"))[0]
+        self.assertTrue(got["pass"])
+        self.assertEqual((got["detail"]["keywords_not_graded"], got["detail"]["patterns_not_graded_because"]),
+                         (["pattern"], [untrusted.NO_CHILD]))
 
-        def because(pattern: str, value: str) -> list[str]:
-            q = pr["extensions"]["bazaar"]["schema"]["properties"]["input"]["properties"]["queryParams"]["properties"]["q"]
-            q["pattern"] = pattern
-            pr["extensions"]["bazaar"]["info"]["input"]["queryParams"]["q"] = value
-            d = D.check_bazaar(pr)[0]["detail"]
-            self.assertEqual(d["keywords_not_graded"], ["pattern"])
-            return list(d["patterns_not_graded_because"])
-        self.assertEqual(because("(", "x"), [untrusted.NOT_COMPILED])
-        self.assertEqual(because("(a+)+$", "a" * 40 + "!"), [untrusted.TOO_SLOW])
+    def test_what_each_outcome_does_to_a_run_that_could_be_listed(self) -> None:
+        """Url mode, with the site as a table. A pattern that does not end: P9 fails and the run is not eligible. A
+        pattern Python does not compile: P9 passes with the keyword named not graded, and the run is eligible, as it
+        was before this change. An endpoint can therefore still leave one of its own patterns unchecked by writing it
+        in a form Python does not compile; that is for a later change to settle, and this test holds the fact."""
+        fz = helper()
+        import url_run
+        from x402conf.pacing import Pacer
+
+        def eligible(pattern: str, value: str) -> tuple[bool, bool]:
+            body = json.dumps(bazaar(pattern, value)).encode()
+            got = fz.answer_402(body)
+            wk = (200, {"content-type": "application/json"}, json.dumps(fz.MANIFEST).encode())
+            site = fz.Site({("GET", fz.URL): got, ("GET", fz.WK): wk})
+            c = fz.Clock()
+            pacer = Pacer(5, 8, log=io.StringIO(), clock=c.now, sleep=c.sleep, wall=lambda: 0.0)
+            doc = url_run.run(fz.URL, consent=set(), repository=fz.REPO, opener=site,
+                              resolve=lambda host: ["93.184.215.14"], pacer=pacer)
+            return bool(doc["results"]["P9"]["pass"]), bool(doc["eligible"])
+        self.assertEqual(eligible("^[a-z]+$", "abc"), (True, True))
+        self.assertEqual(eligible("^[a-z]+$", "ABC"), (False, False))
+        self.assertEqual(eligible("(a+)+$", "a" * 40 + "!"), (False, False))
+        self.assertEqual(eligible("(", "ABC"), (True, True))
 
     def test_a_url_that_does_not_parse_is_no_site_and_equals_no_url(self) -> None:
         self.assertFalse(D._same_site("http://[::1", "example.com"))

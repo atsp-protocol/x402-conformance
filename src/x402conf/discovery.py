@@ -19,6 +19,7 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+from fractions import Fraction
 from typing import Any
 
 from . import untrusted
@@ -29,11 +30,13 @@ P10 = "P10 the /.well-known/x402 manifest lists the paid URL on its own origin a
 # One schema's budget of work. A schema is the endpoint's, so its size and shape are too: thirty definitions that each
 # refer twice to the next are a few kilobytes and a thousand million steps, and twenty thousand patterns against twenty
 # thousand keys need no slow pattern at all. A step is one visit of a value with a subschema or one comparison with an
-# enum member; a pattern match, which crosses to a child process, costs MATCH_COST steps. Past the limit the schema is
-# not graded at all. A count, not a clock: the same schema gets the same verdict on a slow machine.
+# enum member; a pattern match, which crosses to a child process, costs MATCH_COST steps. A count, not a clock: the
+# same schema gets the same answer on a slow machine. The matches that do not end share PATTERN_BUDGET_S: each is
+# charged the matcher's limit, so five of them fit at two seconds each, and the patterns after them are not run.
+# A schema that runs into one of these limits is never passed (Validator.could_not_grade).
 WORK_LIMIT = 250_000
 MATCH_COST = 40
-OVER_WORK = "the whole schema (over the work limit)"
+PATTERN_BUDGET_S = 10.0
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
 ANNOTATIONS = frozenset({"$schema", "$id", "$comment", "$defs", "definitions", "title", "description", "default",
                          "examples", "example", "deprecated", "readOnly", "writeOnly", "format", "contentMediaType",
@@ -77,41 +80,101 @@ def _pointer(root: Any, ref: str) -> Any:
 class Validator:
     """validate(instance) returns a list of problems ("at /input/queryParams/limit: '3' is not of type integer").
 
-    The schema and the instance both come from the endpoint. A regular expression in the schema is therefore run by a
-    Matcher (untrusted.DEFAULT unless one is given): in a child process with a time limit, never in this one. When it
-    gives no answer (the match ran past the limit, or Python's re does not compile the pattern), the keyword is
-    recorded in not_graded and nothing is concluded from it; why_not says which of the two it was, or that no child
-    process could be started here. After untrusted.MAX_KILLS matches lost to the limit, this schema's other patterns
-    are not run at all: a schema full of such patterns costs a few seconds, not its count times the limit. The next
-    schema starts with a budget of its own. The schema's steps are counted too (WORK_LIMIT above): past the limit
-    validate() stops and reports the whole schema not graded."""
+    A schema of ours (the matrix row schema) is trusted: with no matcher its patterns run in this process, as they
+    always did. The schema of an endpoint is not, and neither is the instance beside it: give a Matcher
+    (untrusted.DEFAULT) and every regular expression is run in a child process with a time limit.
+
+    The endpoint never chooses its verdict. A problem that was established is returned, whatever limit the schema runs
+    into afterwards; and a schema that ran into a limit with no problem established is not passed: validate() lists the
+    limits in could_not_grade, and the caller must not call the instance valid. To that end:
+    - Every keyword that is not a pattern is checked over the whole instance first, in a walk of its own, so a long
+      list of pattern-checked values cannot use up the steps before a plain fault beside it is reached.
+    - A value is then walked again with the patterns. One match that does not end stops only that match; the matches
+      that do not end share PATTERN_BUDGET_S, and the steps are counted (WORK_LIMIT, MATCH_COST per match).
+    - What could not be decided is kept apart from what is wrong: under anyOf, oneOf and not, a branch that could not
+      be decided neither satisfies nor violates the keyword, and no problem is made of it.
+    A pattern that Python's re does not compile, and a place where no child process can be started, are limits of
+    ours, not of the schema: the keyword goes into not_graded and nothing is concluded from it, as before; why_not
+    says which it was.
+    """
 
     def __init__(self, schema: Any, matcher: untrusted.Matcher | None = None) -> None:
         self.root = schema
         self.not_graded: set[str] = set()
-        self.why_not: set[str] = set()   # why a pattern of this schema got no answer, in the Matcher's words
-        self._matcher = matcher or untrusted.DEFAULT
-        self._lost = 0
+        self.why_not: set[str] = set()       # why a pattern was not graded, when the reason is ours
+        self.could_not_grade: list[str] = []  # the limits the schema ran into, when the grading did not reach its end
+        self._matcher = matcher
+        self._patterns = True
+        self._saw_pattern = False
         self._work = 0
-        self._canon: dict[int, str] = {}     # by id(): the schema and the instance live as long as this object
+        self._spent = False
+        self._lost_s = 0.0
+        self._limits: set[str] = set()
+        self._canon: dict[int, str] = {}
         self._excerpt: dict[tuple[int, int], str] = {}
+        self._enums: dict[int, tuple[set[Any], set[tuple[bool, str]]]] = {}
+        self._matched: dict[tuple[str, str], bool] = {}
 
-    def _spend(self, steps: int) -> None:
-        self._work += steps
-        if self._work > WORK_LIMIT:
-            raise _OverWork
+    def validate(self, inst: Any) -> list[str]:
+        # Written-out values are kept by id(), which is only theirs while this call holds the instance: start empty.
+        self._canon, self._excerpt, self._enums, self._matched = {}, {}, {}, {}
+        self.could_not_grade = []
+        self._saw_pattern = False
+        first, unknown = self._walk(inst, patterns=False)
+        if not self._saw_pattern:
+            if unknown:
+                self.could_not_grade = sorted(self._limits)
+            return first
+        second, unknown = self._walk(inst, patterns=True)
+        seen = set(second)
+        if unknown:
+            self.could_not_grade = sorted(self._limits)
+        return second + [p for p in first if p not in seen]
 
-    def _search(self, pattern: str, text: str) -> bool | None:
-        if self._lost >= untrusted.MAX_KILLS:
-            self.why_not.add(f"the schema had already lost {untrusted.MAX_KILLS} matches to the time limit")
-            return None
-        self._spend(MATCH_COST)
-        before = self._matcher.kills
+    def _walk(self, inst: Any, patterns: bool) -> tuple[list[str], bool]:
+        self._patterns, self._work, self._spent, self._lost_s, self._limits = patterns, 0, False, 0.0, set()
+        return self._v(inst, self.root, "", 0)
+
+    def _over(self, steps: int) -> bool:
+        """Counts steps; True once this walk has used WORK_LIMIT, and from then on."""
+        if not self._spent:
+            self._work += steps
+            if self._work > WORK_LIMIT:
+                self._spent = True
+                self._limits.add(f"the schema and its example need more than {WORK_LIMIT} steps to check")
+        return self._spent
+
+    def _match(self, pattern: str, text: str, keyword: str) -> tuple[bool | None, bool]:
+        """(the answer, undecided). (None, False): not graded for a reason of ours, nothing concluded. (None, True):
+        not decided: the first walk runs no pattern, or the schema ran into a limit."""
+        self._saw_pattern = True
+        if not self._patterns:
+            return None, True
+        if self._matcher is None:  # a schema of ours
+            try:
+                return re.search(pattern, text) is not None, False
+            except re.error:
+                self.not_graded.add(keyword)
+                return None, False
+        known = self._matched.get((pattern, text))
+        if known is not None:  # the same pattern on the same text: asked once
+            return known, self._over(1)
+        if self._over(MATCH_COST):
+            return None, True
+        if self._lost_s >= PATTERN_BUDGET_S:
+            self._limits.add(f"its patterns had used the {PATTERN_BUDGET_S:g} s set aside for matches that do not end")
+            return None, True
         hit, why = self._matcher.search_why(pattern, text)
-        self._lost += self._matcher.kills - before
-        if hit is None:
+        if hit is not None:
+            self._matched[(pattern, text)] = hit
+            return hit, False
+        if why in (untrusted.NOT_COMPILED, untrusted.NO_CHILD):
+            self.not_graded.add(keyword)
             self.why_not.add(why)
-        return hit
+            return None, False
+        self._lost_s += self._matcher.limit_s
+        self._limits.add(f"{keyword}: {why}")
+        return None, True
 
     def _c(self, v: Any) -> str:
         """_canon(v), worked out once for a list or an object: a schema can hold one value against thousands."""
@@ -129,6 +192,20 @@ class Validator:
             return False
         return self._c(a) == self._c(b)
 
+    def _in_enum(self, inst: Any, enum: list[Any]) -> bool | None:
+        """inst is the same as a member of enum, as _same decides it; None when the steps ran out. The members are
+        written out once: an enum of thousands held against thousands of values is a lookup each, not a walk each."""
+        got = self._enums.get(id(enum))
+        if got is None:
+            if self._over(len(enum)):
+                return None
+            numbers = {e for e in enum if _type_ok(e, "number") and e == e}  # a NaN is the same as nothing
+            got = self._enums[id(enum)] = (numbers, {(isinstance(e, bool), self._c(e)) for e in enum
+                                                     if not _type_ok(e, "number")})
+        if _type_ok(inst, "number"):
+            return inst in got[0] if inst == inst else False
+        return (isinstance(inst, bool), self._c(inst)) in got[1]
+
     def _show(self, v: Any, n: int = 60) -> str:
         """The first n characters of v as JSON, for a message; worked out once for a list or an object."""
         if not isinstance(v, dict | list):
@@ -138,83 +215,95 @@ class Validator:
             got = self._excerpt[(id(v), n)] = json.dumps(v)[:n]
         return got
 
-    def validate(self, inst: Any) -> list[str]:
-        try:
-            return self._v(inst, self.root, "", 0)
-        except _OverWork:
-            # Nothing is concluded from a schema that was not walked to its end: a problem found on the way may have
-            # been one branch of an anyOf, and what was not reached is not known to hold.
-            self.not_graded.add(OVER_WORK)
-            return []
-
-    def _v(self, inst: Any, s: Any, at: str, depth: int) -> list[str]:  # noqa: C901
+    def _v(self, inst: Any, s: Any, at: str, depth: int) -> tuple[list[str], bool]:  # noqa: C901
+        """(problems established, undecided). Undecided: something under this value could not be decided, so that no
+        problem here does not mean the value is valid."""
         where = at or "/"
-        self._spend(1)
+        if self._over(1):
+            return [], True
         if depth > 64:
-            return [f"at {where}: schema nests more than 64 levels (a $ref cycle?)"]
+            return [f"at {where}: schema nests more than 64 levels (a $ref cycle?)"], False
         if s is True or s == {}:
-            return []
+            return [], False
         if s is False:
-            return [f"at {where}: the schema allows nothing here"]
+            return [f"at {where}: the schema allows nothing here"], False
         if not isinstance(s, dict):
-            return [f"at {where}: the schema is not an object or a boolean"]
+            return [f"at {where}: the schema is not an object or a boolean"], False
         p: list[str] = []
+        und = False
         for k in s:
             if k not in _ASSERTIONS and k not in ANNOTATIONS:
                 self.not_graded.add(k)
         if "$ref" in s:
             ref = s["$ref"]
             if not (isinstance(ref, str) and ref.startswith("#")):
-                return [f"at {where}: $ref {ref!r} is not a same-document reference"]
+                return [f"at {where}: $ref {ref!r} is not a same-document reference"], False
             try:
-                p += self._v(inst, _pointer(self.root, ref), at, depth + 1)
+                r, u = self._v(inst, _pointer(self.root, ref), at, depth + 1)
             except (KeyError, IndexError, ValueError, TypeError):
-                return [f"at {where}: $ref {ref!r} does not resolve"]
+                return [f"at {where}: $ref {ref!r} does not resolve"], False
+            p += r
+            und = und or u
         if "type" in s:
             ts = s["type"] if isinstance(s["type"], list) else [s["type"]]
             if not any(_type_ok(inst, str(t)) for t in ts):
                 p.append(f"at {where}: {self._show(inst)} is not of type {' or '.join(map(str, ts))}")
-                return p  # the other keywords would only repeat the type mismatch
+                return p, und  # the other keywords would only repeat the type mismatch
         if "enum" in s and isinstance(s["enum"], list):
-            self._spend(len(s["enum"]))
-            if not any(self._same(inst, e) for e in s["enum"]):
+            among = self._in_enum(inst, s["enum"])
+            if among is None:
+                return p, True
+            if not among:
                 p.append(f"at {where}: {self._show(inst)} is not one of {self._show(s['enum'], 80)}")
         if "const" in s and not self._same(inst, s["const"]):
             p.append(f"at {where}: {self._show(inst)} is not {self._show(s['const'])}")
         if isinstance(inst, dict):
             props: dict[str, Any] = s["properties"] if isinstance(s.get("properties"), dict) else {}
             pats: dict[str, Any] = s["patternProperties"] if isinstance(s.get("patternProperties"), dict) else {}
-            for r in s.get("required", []) if isinstance(s.get("required"), list) else []:
+            for name in s.get("required", []) if isinstance(s.get("required"), list) else []:
                 try:
-                    missing = r not in inst
-                except TypeError:  # a name that cannot be looked up (a list, an object) names no property
-                    continue
+                    missing = name not in inst
+                except TypeError:  # a list or an object can be no property's name
+                    missing = True
                 if missing:
-                    p.append(f"at {where}: required property {r!r} is missing")
+                    p.append(f"at {where}: required property {name!r} is missing")
             for k, v in inst.items():
                 sub = f"{at}/{k}"
-                matched = False
+                matched = maybe = False
                 if k in props:
                     matched = True
-                    p += self._v(v, props[k], sub, depth + 1)
-                for pat, ps in pats.items():
-                    hit = self._search(pat, k)
-                    if hit is None:
-                        # Not known whether this property is one the pattern names: it is not held against the
-                        # pattern's schema, and not called an additional property either.
-                        self.not_graded.add("patternProperties")
+                    r, u = self._v(v, props[k], sub, depth + 1)
+                    p += r
+                    und = und or u
+                if pats and not self._patterns:  # the first walk runs no pattern: one answer for them all
+                    self._saw_pattern = True
+                    maybe = und = True
+                for pat, ps in pats.items() if self._patterns else ():
+                    if self._spent:  # out of steps: the patterns not yet asked stay unasked
+                        maybe = und = True
+                        break
+                    hit, u = self._match(pat, k, "patternProperties")
+                    und = und or u
+                    if hit:
                         matched = True
-                    elif hit:
-                        matched = True
-                        p += self._v(v, ps, sub, depth + 1)
-                if not matched and "additionalProperties" in s:
+                        r, u = self._v(v, ps, sub, depth + 1)
+                        p += r
+                        und = und or u
+                    elif hit is None:
+                        maybe = True  # not known whether the pattern names this property
+                # A property that a pattern without an answer may have named is not called an additional one.
+                if not matched and not maybe and "additionalProperties" in s:
                     ap = s["additionalProperties"]
                     if ap is False:
                         p.append(f"at {where}: property {k!r} is not allowed (additionalProperties: false)")
                     else:
-                        p += self._v(v, ap, sub, depth + 1)
+                        r, u = self._v(v, ap, sub, depth + 1)
+                        p += r
+                        und = und or u
                 if "propertyNames" in s:
-                    p += self._v(k, s["propertyNames"], sub, depth + 1)
+                    r, u = self._v(k, s["propertyNames"], sub, depth + 1)
+                    p += r
+                    und = und or u
             if isinstance(s.get("minProperties"), int) and len(inst) < s["minProperties"]:
                 p.append(f"at {where}: fewer than {s['minProperties']} properties")
             if isinstance(s.get("maxProperties"), int) and len(inst) > s["maxProperties"]:
@@ -223,25 +312,31 @@ class Validator:
             pre: list[Any] = s["prefixItems"] if isinstance(s.get("prefixItems"), list) else []
             for i, v in enumerate(inst):
                 if i < len(pre):
-                    p += self._v(v, pre[i], f"{at}/{i}", depth + 1)
+                    r, u = self._v(v, pre[i], f"{at}/{i}", depth + 1)
                 elif "items" in s:
-                    p += self._v(v, s["items"], f"{at}/{i}", depth + 1)
+                    r, u = self._v(v, s["items"], f"{at}/{i}", depth + 1)
+                else:
+                    continue
+                p += r
+                und = und or u
             if isinstance(s.get("minItems"), int) and len(inst) < s["minItems"]:
                 p.append(f"at {where}: fewer than {s['minItems']} items")
             if isinstance(s.get("maxItems"), int) and len(inst) > s["maxItems"]:
                 p.append(f"at {where}: more than {s['maxItems']} items")
-            if s.get("uniqueItems") is True and len({self._c(x) for x in inst}) < len(inst):
-                p.append(f"at {where}: items are not unique")
+            if s.get("uniqueItems") is True:
+                if self._over(len(inst)):
+                    return p, True
+                if len({self._c(x) for x in inst}) < len(inst):
+                    p.append(f"at {where}: items are not unique")
         if isinstance(inst, str):
             if isinstance(s.get("minLength"), int) and len(inst) < s["minLength"]:
                 p.append(f"at {where}: shorter than {s['minLength']} characters")
             if isinstance(s.get("maxLength"), int) and len(inst) > s["maxLength"]:
                 p.append(f"at {where}: longer than {s['maxLength']} characters")
             if isinstance(s.get("pattern"), str):
-                hit = self._search(s["pattern"], inst)
-                if hit is None:
-                    self.not_graded.add("pattern")
-                elif not hit:
+                hit, u = self._match(s["pattern"], inst, "pattern")
+                und = und or u
+                if hit is False:
                     p.append(f"at {where}: {inst[:60]!r} does not match {s['pattern']!r}")
         if _type_ok(inst, "number"):
             for k in ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"):
@@ -253,34 +348,51 @@ class Validator:
                 if bad:
                     p.append(f"at {where}: {inst} violates {k} {b}")
             m: Any = s.get("multipleOf")
-            if _type_ok(m, "number") and m > 0:
-                try:
-                    multiple = float(inst / m).is_integer()
-                except OverflowError:  # a number past a double on either side: the division cannot be made here
-                    self.not_graded.add("multipleOf")
-                else:
-                    if not multiple:
-                        p.append(f"at {where}: {inst} is not a multiple of {m}")
+            if _type_ok(m, "number") and m > 0 and not _multiple(inst, m):
+                p.append(f"at {where}: {inst} is not a multiple of {m}")
         for k in ("allOf", "anyOf", "oneOf"):
             subs = s.get(k)
             if not isinstance(subs, list):
                 continue
             res = [self._v(inst, x, at, depth + 1) for x in subs]
-            ok = sum(1 for r in res if not r)
+            holds = sum(1 for r, u in res if not r and not u)      # branches the value is known to satisfy
+            open_ = sum(1 for r, u in res if not r and u)          # branches with no problem, but not decided
             if k == "allOf":
-                for r in res:
+                for r, u in res:
                     p += r
-            elif k == "anyOf" and ok == 0:
-                p.append(f"at {where}: matches none of anyOf ({'; '.join(r[0] for r in res if r)[:160]})")
-            elif k == "oneOf" and ok != 1:
-                p.append(f"at {where}: matches {ok} of oneOf, not exactly 1")
-        if "not" in s and not self._v(inst, s["not"], at, depth + 1):
-            p.append(f"at {where}: matches a schema under not")
-        return p
+                    und = und or u
+            elif k == "anyOf":
+                if holds == 0 and open_ == 0:
+                    p.append(f"at {where}: matches none of anyOf ({'; '.join(r[0] for r, _ in res if r)[:160]})")
+                elif holds == 0:
+                    und = True
+            elif open_ == 0:
+                if holds != 1:
+                    p.append(f"at {where}: matches {holds} of oneOf, not exactly 1")
+            elif holds > 1:
+                p.append(f"at {where}: matches at least {holds} of oneOf, not exactly 1")
+            else:
+                und = True
+        if "not" in s:
+            r, u = self._v(inst, s["not"], at, depth + 1)
+            if not r and not u:
+                p.append(f"at {where}: matches a schema under not")
+            elif not r:
+                und = True
+        return p, und
 
 
-class _OverWork(Exception):
-    """A schema spent its WORK_LIMIT: Validator.validate stops and reports it not graded."""
+def _multiple(x: Any, m: Any) -> bool:
+    """x is a multiple of m (m > 0). As it always was for every pair a double can hold; exact for an integer past a
+    double, where the division raised."""
+    try:
+        return float(x / m).is_integer()
+    except OverflowError:
+        pass
+    try:
+        return Fraction(x) % Fraction(m) == 0
+    except (OverflowError, ValueError):  # m is an infinity: every finite number divided by it is 0
+        return True
 
 
 def _canon(v: Any) -> str:
@@ -324,17 +436,29 @@ def check_bazaar(pr: Any) -> list[CheckResult]:
     if declared is not None and str(declared).rstrip("#") != DRAFT_2020_12:
         probs.append(f"schema declares $schema {declared!r}; the bazaar extension requires Draft 2020-12")
     probs += _external_refs(schema)
-    v = Validator(schema)
-    probs += v.validate(info)
+    v = Validator(schema, matcher=untrusted.DEFAULT)
+    found = v.validate(info)
+    probs += found
     inp = info.get("input")
     if isinstance(inp, dict) and inp.get("type") not in ("http", "mcp"):
         probs.append(f"info.input.type is {inp.get('type')!r}, not \"http\" or \"mcp\"")
+    # The schema ran into a limit and the walk did not reach its end. Whatever was established stands; with nothing
+    # established the info is still not known to be valid, so P9 is not passed. The endpoint never chooses its verdict.
+    limited = bool(v.could_not_grade) and not found
+    if limited:
+        probs.append("the suite could not check info against this schema to the end (" + "; ".join(v.could_not_grade)
+                     + "), so P9 is not passed; this is not a statement that the schema is wrong")
     detail: Json = {"problems": probs[:20], "input_type": inp.get("type") if isinstance(inp, dict) else None}
+    if v.could_not_grade:
+        detail["could_not_grade"] = v.could_not_grade
     if v.not_graded:
         detail["keywords_not_graded"] = sorted(v.not_graded)
-    if v.why_not:  # a pattern that got no answer is not an ordinary pass: the result says why it got none
+    if v.why_not:  # a pattern that got no answer for a reason of ours: the result says which
         detail["patterns_not_graded_because"] = sorted(v.why_not)
-    if probs:
+    if limited and len(probs) == 1:
+        detail["fix"] = ("a schema and example that can be checked within the suite's limits: fewer steps, and "
+                         "patterns whose match ends")
+    elif probs:
         detail["fix"] = ("make the example in info match the schema, or the schema match what the endpoint accepts; "
                          "a facilitator validates info against schema before cataloging")
     return [result(P9, not probs, detail)]

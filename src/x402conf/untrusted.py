@@ -23,7 +23,6 @@ from typing import Any, Final
 MAX_DEPTH: Final = 200   # nesting of a parsed answer; an honest one stays under twenty
 LIMIT_S: Final = 2.0     # one match; an honest pattern takes microseconds
 START_S: Final = 20.0    # the child's start; a slow start is not a slow match, so it has its own, longer limit
-MAX_KILLS: Final = 2     # one schema's budget: after this many matches lost, its other patterns are not run
 # Why a pattern got no answer, in the words a result carries.
 TOO_SLOW: Final = f"the match did not end within {LIMIT_S:g} s"
 NOT_COMPILED: Final = "Python's re does not compile the pattern"
@@ -79,7 +78,7 @@ class Matcher:
     behind: the match ran past the limit (the child is killed), Python's re cannot compile the pattern (a schema's
     patterns are ECMA-262, a dialect of its own), or no child can be started here. None means "not graded", never
     "no match". One child serves every pattern until it is killed; the next pattern starts a new one. `kills` counts
-    the children lost, so a caller can stop asking after a few (a schema does, after MAX_KILLS).
+    the children lost.
     """
 
     def __init__(self, limit_s: float = LIMIT_S, start_s: float = START_S) -> None:
