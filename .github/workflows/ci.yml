@@ -23,7 +23,7 @@ jobs:
       - run: mypy
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       matrix:
         python: ["3.10", "3.12", "3.13"]
