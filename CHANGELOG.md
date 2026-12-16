@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- The README and site home no longer publish a hosted-facilitator result table; they point to the opt-in conformance matrix and the run-it-yourself guide, and the add-facilitator form says results go privately and listing needs the matrix opt-in.
 - A failing run of the reusable workflow now writes a job summary in the caller's repository naming each failed
   check with its fix link, and a passing run says so without naming any failure; nothing is sent to this repository.
 - `matrix_rows.py --write` now generates the listed-row block in `docs/ADOPTION.md` and `--check` fails

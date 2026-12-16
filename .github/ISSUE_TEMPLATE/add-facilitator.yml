@@ -1,13 +1,15 @@
-name: Add my facilitator to the results
-description: Ask for your facilitator to be checked and listed in the results
-title: "Results: add <facilitator name>"
+name: Ask for a facilitator check
+description: Request a private check of your facilitator; a public listing needs the matrix opt-in
+title: "Facilitator check: <facilitator name>"
 labels: [results]
 body:
   - type: markdown
     attributes:
       value: >-
-        I check public facilitators with one `GET /supported` (S0-S4) and list the results with the raw body and its hash.
-        The F checks over real `/verify` and `/settle` run on Solana devnet only with your written permission.
+        I check public facilitators with one `GET /supported` (S0-S4) and send you the results privately, with the raw
+        body and its hash. A public listing needs the matrix opt-in: the "Add or update my row" form or the CI route
+        (docs/RUN-IT-YOURSELF.md). The F checks over real `/verify` and `/settle` run on Solana devnet only with your
+        written permission.
   - type: markdown
     attributes:
       value: >-

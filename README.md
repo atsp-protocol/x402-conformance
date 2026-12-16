@@ -397,34 +397,7 @@ only warns.
 
 ## Results
 
-The full results, with raw bodies and hashes, are on the [project page](https://atsp-protocol.github.io/x402-conformance/#results).
-
-### Live, 2026-10-20, `GET /supported` only, one request per facilitator
-
-| facilitator | HTTP | S0 | S1 | S2 | S3 | S4 | note |
-|---|---|---|---|---|---|---|---|
-| x402.org/facilitator | 200 | pass | pass | pass | pass | pass | |
-| facilitator.payai.network | 200 | pass | pass | pass | pass | pass | |
-| x402.dexter.cash | 200 | pass | pass | pass | pass | pass | |
-| facilitator.ultravioletadao.xyz | 200 | pass | pass | pass | pass | warning | devnet fee payer not listed under `signers` (inferred rule) |
-| facilitator-A (name withheld) | 200 | pass | pass | pass | pass | pass | |
-| facilitator.xpay.sh | 200 | pass | pass | pass | pass | pass | |
-| x402.polygon.technology | 200 | pass | pass | pass | pass | pass | |
-| facilitator.goplausible.xyz | 200 | pass | pass | **fail** | pass | pass | Algorand IDs use the full 44-character genesis hash; the x402 Algorand spec uses `algorand:wGHE2Pwdvd7S12BL5FaOP20EGYesN73k` |
-| facilitator.pieverse.io | 200 | pass | pass | pass | pass | pass | |
-| facilitator.x402.rs | 200 | pass | pass | pass | pass | pass | |
-| facilitator.daydreams.systems | 200 | pass | pass | pass | pass | pass | |
-| facilitator.mogami.tech | 200 | pass | pass | pass | pass | pass | V1-only, graded against V1 |
-| api.cdp.coinbase.com/platform/v2/x402 | 401 | **fail** | – | – | – | – | needs credentials; not run with any |
-| facilitator.cascade.fyi | – | **fail** | – | – | – | – | TLS handshake failed |
-| facilitator.corbits.dev | – | **fail** | – | – | – | – | TLS handshake failed |
-
-Raw bodies, `run.json` and `SHA256SUMS` for this run are in [evidence/2026-10-20-v1.3.0](evidence/2026-10-20-v1.3.0). A
-failed check is evidence about one property on one day, not a verdict on a facilitator; operators can
-[report a false positive](https://github.com/atsp-protocol/x402-conformance/issues/new?template=false-positive.yml).
-
-The first run, with 1.2.0, is in [evidence/2026-10-20](evidence/2026-10-20).
-Want your facilitator listed? [Open a request](https://github.com/atsp-protocol/x402-conformance/issues/new?template=add-facilitator.yml).
+Projects listed in the [conformance matrix](https://atsp-protocol.github.io/x402-conformance/matrix/) passed every check they ran, with their consent. Run the suite on your own stack with the [run-it-yourself guide](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/RUN-IT-YOURSELF.md).
 
 ### Devnet, 2026-10-20, F1-F6 over real `/verify` and `/settle`
 

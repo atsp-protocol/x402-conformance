@@ -141,33 +141,7 @@ x402conf report --dir DIR --sarif out.sarif --junit junit.xml --badge badge.json
 </table>
 
 <h2 id="results">Results</h2>
-<h3>Live, 2026-10-20 (<code>GET /supported</code> only, 1.3.0)</h3>
-<table>
-<tr><th>facilitator</th><th>HTTP</th><th>S0</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>note</th></tr>
-<tr><td>x402.org/facilitator</td><td>200</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td></td></tr>
-<tr><td>facilitator.payai.network</td><td>200</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td></td></tr>
-<tr><td>x402.dexter.cash</td><td>200</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td></td></tr>
-<tr><td>facilitator.ultravioletadao.xyz</td><td>200</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="warn">warning</td><td>devnet fee payer not listed under <code>signers</code> (inferred rule)</td></tr>
-<tr><td>facilitator-A (name withheld)</td><td>200</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td></td></tr>
-<tr><td>facilitator.xpay.sh</td><td>200</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td></td></tr>
-<tr><td>x402.polygon.technology</td><td>200</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td></td></tr>
-<tr><td>facilitator.goplausible.xyz</td><td>200</td><td class="pass">pass</td><td class="pass">pass</td><td class="fail">fail</td><td class="pass">pass</td><td class="pass">pass</td><td>Algorand IDs use the full 44-character genesis hash; the x402 Algorand spec uses <code>algorand:wGHE2Pwdvd7S12BL5FaOP20EGYesN73k</code></td></tr>
-<tr><td>facilitator.pieverse.io</td><td>200</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td></td></tr>
-<tr><td>facilitator.x402.rs</td><td>200</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td></td></tr>
-<tr><td>facilitator.daydreams.systems</td><td>200</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td></td></tr>
-<tr><td>facilitator.mogami.tech</td><td>200</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td class="pass">pass</td><td>V1-only, graded against V1</td></tr>
-<tr><td>api.cdp.coinbase.com/platform/v2/x402</td><td>401</td><td class="fail">fail</td><td>–</td><td>–</td><td>–</td><td>–</td><td>needs credentials; not run with any</td></tr>
-<tr><td>facilitator.cascade.fyi</td><td>–</td><td class="fail">fail</td><td>–</td><td>–</td><td>–</td><td>–</td><td>TLS handshake failed</td></tr>
-<tr><td>facilitator.corbits.dev</td><td>–</td><td class="fail">fail</td><td>–</td><td>–</td><td>–</td><td>–</td><td>TLS handshake failed</td></tr>
-</table>
-<p>Raw bodies and hashes: <a href="https://github.com/atsp-protocol/x402-conformance/tree/main/evidence/2026-10-20-v1.3.0">evidence/2026-10-20-v1.3.0</a>.
-A failed check is evidence about one property on one day, not a verdict on a facilitator. Operators can
-<a href="https://github.com/atsp-protocol/x402-conformance/issues/new?template=false-positive.yml">report a false positive</a>
-or <a href="https://github.com/atsp-protocol/x402-conformance/issues/new?template=add-facilitator.yml">ask to be listed</a>.</p>
-<p>Projects that run the suite in their own CI and pass are listed, with their consent, in the
-<a href="matrix/">conformance matrix</a>.
-<a href="https://github.com/atsp-protocol/x402-conformance/blob/main/docs/MATRIX.md#rerun-or-get-listed">How to get your project listed</a>.
-<a href="https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ADOPTION.md">Who runs the suite in CI</a>.</p>
+<p>Projects listed in the <a href="matrix/">conformance matrix</a> passed every check they ran, with their consent. Run the suite on your own stack with the <a href="https://github.com/atsp-protocol/x402-conformance/blob/main/docs/RUN-IT-YOURSELF.md">run-it-yourself guide</a>.</p>
 
 <h3>Devnet, 2026-10-20 (F1-F6 over real <code>/verify</code> and <code>/settle</code>)</h3>
 <p>Against my self-hosted reference facilitator (<code>@x402/core</code> 2.28.0 with the <code>@x402/svm</code> 2.28.0
