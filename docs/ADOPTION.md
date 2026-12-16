@@ -54,3 +54,5 @@ to the project.
 | calligraphyeda.com | 1 route on calligraphyeda.com | 15 December 2026 |
 | mayim AgentGigs (mAG) — x402 demo endpoint | POST https://kari.mayim-mayim.com/api/bazaar/omikuji | 14 December 2026 (UTC) |
 | relayshield.net | POST https://api.relayshield.net/v1/payg/counterparty-screen | 13 December 2026 |
+| alaserver.com.br | 1 route on api.alaserver.com.br | 15 December 2026 |
+| Hermes Micro-Agent | 8 routes on hermesmicroservice.theworkpc.com | 15 December 2026 |
