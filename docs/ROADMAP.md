@@ -1,6 +1,6 @@
 # Roadmap
 
-**Where it stands.** 1.7.1 is the current release (2026-12-15), and it is still marked experimental. S0 to S4 check a
+**Where it stands.** 1.7.2 is the current release (2026-12-16), and it is still marked experimental. S0 to S4 check a
 facilitator's `GET /supported`; S5, F1 to F15 and F14a run against fault-injected facilitator doubles (F16 is graded in the suite's own tests) (and F1 to F6 over
 real `/verify` and `/settle` on Solana devnet); P1 to P7 check any paid URL's 402 answer with one unpaid GET; R0 to
 R10, R14 and R20 (with R20c) put a misbehaving facilitator in front of your own paid route on Solana devnet or Base
@@ -22,7 +22,8 @@ twenty-two checks: the MCP transport (X1, X2, XC-33), settlement preemption (R21
 (W1 to W3, XC-37), the same-id re-signed retry (R20c, XC-38), P9 and P10 (XC-85), F14a (XC-123), F15, F16 and C4
 (XC-58) and C5 (XC-131), with paid probes that sign real test payments with a throwaway key, paced live targets and
 the opt-in two-tier matrix ([RELEASES.md](RELEASES.md#170) has the whole list). 1.7.1 (XC-208) adds C6, C7, C8 and R25,
-url mode and the listing loop to it. Next is the release gate below (XC-32).
+url mode and the listing loop to it, and 1.7.2 (XC-240) makes sure no answer of a server under test can end or
+hold a run. Next is the release gate below (XC-32).
 
 **Where it's going.** Having many checks is not the same as covering the security boundary that matters. The question
 a seller actually needs answered is: *does this payment authorise this request, is what was bought actually
