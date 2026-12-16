@@ -80,6 +80,43 @@
    "evidence": null,
    "badge": null,
    "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/249"
+  },
+  {
+   "slug": "sipiteno",
+   "project": "sipiteno",
+   "type": "merchant-paid-api",
+   "repo": "https://github.com/Sipi-bot/sipiteno-x402",
+   "site": "https://sipiteno.com/x402-mcp-server",
+   "languages": [
+    "JavaScript"
+   ],
+   "chains": [
+    "Base"
+   ],
+   "networks": [
+    "eip155:8453"
+   ],
+   "environment": "live-not-run",
+   "tier": null,
+   "tier_label": "not run yet",
+   "version": "1.0.0",
+   "contact": "@Sipi-bot",
+   "suite_tag": null,
+   "suite_status": null,
+   "checks_passed": null,
+   "checks_applicable": null,
+   "exercised": null,
+   "not_applicable": null,
+   "needs_self_hosted": null,
+   "na_reasons": {},
+   "last_run": null,
+   "tested_with": "not run yet",
+   "readme_badge": "not checked yet",
+   "free_run": false,
+   "program_end": null,
+   "evidence": null,
+   "badge": null,
+   "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/292"
   }
  ]
 }

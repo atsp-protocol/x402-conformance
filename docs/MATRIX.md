@@ -178,12 +178,12 @@ Listed projects display the badge in their README with the line "Conformance tes
 
 | by | accepted projects |
 |---|---|
-| total | 1 accepted, 0 with results |
+| total | 2 accepted, 0 with results |
 | tier | none yet |
-| type | merchant-paid-api 1 |
-| chain | Base 1 |
-| language | JavaScript 1, Python 1 |
-| environment | testnet 1 |
+| type | merchant-paid-api 2 |
+| chain | Base 2 |
+| language | JavaScript 2, Python 1 |
+| environment | live-not-run 1, testnet 1 |
 
 **Accepted projects with evidence**
 
