@@ -2,6 +2,38 @@
  "schema": "x402-conformance.compat-matrix/1",
  "rows": [
   {
+   "row": "a2a-live-node",
+   "environment": "testnet",
+   "stack": "a2a-live",
+   "version": "node",
+   "network": null,
+   "checks_run": 10,
+   "checks_passed": 10,
+   "failed_count": 0,
+   "tool": "x402-conformance 1.7.2",
+   "run_at": "2026-12-16T13:48:22Z",
+   "run": "evidence/impl-matrix/a2a-live-node/run.json",
+   "sums": "evidence/impl-matrix/a2a-live-node/SHA256SUMS",
+   "sha256": {
+    "README.md": "23cee6c1ec79f29fc14c3364f9b24e59866b203a1e6c7d55eb05de0fd2314812",
+    "run.json": "83dc1f1cb61485e16bc7b0006921d924c835ba52d8438459142eb3aaef11a084"
+   },
+   "summary": null,
+   "consent": "https://github.com/atsp-protocol/x402-conformance/issues/249",
+   "checks": {
+    "P1": "pass",
+    "P2": "pass",
+    "P6": "pass",
+    "P3": "pass",
+    "P4": "pass",
+    "P5": "pass",
+    "P7": "pass",
+    "P9": "pass",
+    "P10": "pass",
+    "R24": "pass"
+   }
+  },
+  {
    "row": "express-2.27.0",
    "environment": "devnet",
    "stack": "express",
