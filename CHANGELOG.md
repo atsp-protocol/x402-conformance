@@ -2,20 +2,31 @@
 ## Unreleased
 - Fixed: a server under test could end a run with a traceback and no verdicts, or hold it for as long as it liked.
   One 402 was enough: a `maxTimeoutSeconds` of 401 digits, an amount of 5000 digits or a body of 100000 open brackets
-  ended `x402conf resource` with exit code 1 and no result, and a regular expression such as `(a+)+$` in the
-  endpoint's own bazaar schema, next to a value it does not match, kept P9 running for days. `x402conf live`, the
-  unpaid facilitator run and url mode had places of the same kind (a `/supported` kind whose `network` is a list or
-  whose `extra` is a number, a manifest URL that does not parse, an `invalidReason` that is a list). What a server
-  sends is now graded and never raises. An amount is read as digits and never converted. `maxTimeoutSeconds` is judged
-  as the TypeScript check judges it: an integer too large for a double is not a positive integer, so P4 fails. JSON
-  nested past the parser is an answer that does not decode. A regular expression from a server's schema (`pattern`,
-  `patternProperties`) is matched in a child process with a time limit of two seconds, never in the caller's own:
-  when the match does not end, the child is stopped and P9's detail names the keyword under `keywords_not_graded`, as
-  it already did for a pattern that Python's `re` does not compile; nothing is concluded from it. After two matches
-  lost that way, a schema's other patterns are not run. A schema whose patterns end is graded as before. The new
-  tests put more than 15,000 hostile answers through `run_resource`, `run_live`, the unpaid facilitator run, url mode
-  and the schema validator, in a child process with a hard time limit (`tests/test_hostile_input.py`). Not covered
-  by them: the offline facilitator checks, which take a facilitator object, and the TypeScript package.
+  ended `x402conf resource` with exit code 1 and no result. The endpoint's own bazaar schema could keep P9 running
+  for days, with a regular expression such as `(a+)+$` next to a value it does not match, or with no slow pattern at
+  all: thirty definitions that each refer twice to the next are a few kilobytes and a thousand million steps.
+  `x402conf live`, the unpaid facilitator run and url mode had places of the same kind (a `/supported` kind whose
+  `network` is a list or whose `extra` is a number, a manifest URL that does not parse, an `invalidReason` that is a
+  list). What a server sends is now graded and does not raise:
+  - An amount is read as digits and never converted. `maxTimeoutSeconds` is judged as the TypeScript check judges
+    it: an integer too large for a double is not a positive integer, so P4 fails.
+  - JSON nested more than 200 levels deep is an answer that does not decode, like JSON nested past the parser. An
+    answer of that depth was walked before; it is refused now, so nothing after the parser has to walk it.
+  - A regular expression from a server's schema (`pattern`, `patternProperties`) is matched in a child process with a
+    time limit of two seconds, never in the caller's own. When the match does not end, the child is stopped; P9's
+    detail names the keyword under `keywords_not_graded`, as it already did for a pattern that Python's `re` does not
+    compile, and says why under `patterns_not_graded_because` (the time limit, a pattern that does not compile, or no
+    child process to run it in). Nothing is concluded from such a pattern. After two matches lost to the limit, a
+    schema's other patterns are not run.
+  - The validator counts its steps. A schema and example that need more than 250,000 are not graded at all, and
+    `keywords_not_graded` says so; a pattern match costs 40 steps, so about 6,000 matches fit.
+  - A `required` name that is a list or an object names no property; it ended the run before.
+
+  A schema whose patterns end and that stays under those limits is graded as before. The new tests put more than
+  17,000 hostile answers through the command line's own code for `resource` and `live`, through url mode and the
+  unpaid facilitator run with the JSON their callers write, and through the schema validator, in a child process with
+  a hard time limit and at the interpreter's default recursion limit (`tests/test_hostile_input.py`). Not covered by
+  them: the offline facilitator checks, which take a facilitator object, and the TypeScript package.
 
 ## 1.7.1 (2026-12-15)
 - The contract: XC-208, Release 1.7.1, carries everything merged since 1.7.0. It adds four check ids, C6, C7, C8 and

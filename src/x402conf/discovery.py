@@ -26,6 +26,14 @@ from .types import CheckResult, Json
 
 P9 = "P9 the bazaar discovery info (info.input and its examples) validates against the schema the endpoint declares"
 P10 = "P10 the /.well-known/x402 manifest lists the paid URL on its own origin and its terms match the live offer"
+# One schema's budget of work. A schema is the endpoint's, so its size and shape are too: thirty definitions that each
+# refer twice to the next are a few kilobytes and a thousand million steps, and twenty thousand patterns against twenty
+# thousand keys need no slow pattern at all. A step is one visit of a value with a subschema or one comparison with an
+# enum member; a pattern match, which crosses to a child process, costs MATCH_COST steps. Past the limit the schema is
+# not graded at all. A count, not a clock: the same schema gets the same verdict on a slow machine.
+WORK_LIMIT = 250_000
+MATCH_COST = 40
+OVER_WORK = "the whole schema (over the work limit)"
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
 ANNOTATIONS = frozenset({"$schema", "$id", "$comment", "$defs", "definitions", "title", "description", "default",
                          "examples", "example", "deprecated", "readOnly", "writeOnly", "format", "contentMediaType",
@@ -72,29 +80,76 @@ class Validator:
     The schema and the instance both come from the endpoint. A regular expression in the schema is therefore run by a
     Matcher (untrusted.DEFAULT unless one is given): in a child process with a time limit, never in this one. When it
     gives no answer (the match ran past the limit, or Python's re does not compile the pattern), the keyword is
-    recorded in not_graded and nothing is concluded from it. After untrusted.MAX_KILLS matches lost to the limit, this
-    schema's other patterns are not run at all: a schema full of such patterns costs a few seconds, not its count
-    times the limit. The next schema starts with a budget of its own."""
+    recorded in not_graded and nothing is concluded from it; why_not says which of the two it was, or that no child
+    process could be started here. After untrusted.MAX_KILLS matches lost to the limit, this schema's other patterns
+    are not run at all: a schema full of such patterns costs a few seconds, not its count times the limit. The next
+    schema starts with a budget of its own. The schema's steps are counted too (WORK_LIMIT above): past the limit
+    validate() stops and reports the whole schema not graded."""
 
     def __init__(self, schema: Any, matcher: untrusted.Matcher | None = None) -> None:
         self.root = schema
         self.not_graded: set[str] = set()
+        self.why_not: set[str] = set()   # why a pattern of this schema got no answer, in the Matcher's words
         self._matcher = matcher or untrusted.DEFAULT
         self._lost = 0
+        self._work = 0
+        self._canon: dict[int, str] = {}     # by id(): the schema and the instance live as long as this object
+        self._excerpt: dict[tuple[int, int], str] = {}
+
+    def _spend(self, steps: int) -> None:
+        self._work += steps
+        if self._work > WORK_LIMIT:
+            raise _OverWork
 
     def _search(self, pattern: str, text: str) -> bool | None:
         if self._lost >= untrusted.MAX_KILLS:
+            self.why_not.add(f"the schema had already lost {untrusted.MAX_KILLS} matches to the time limit")
             return None
+        self._spend(MATCH_COST)
         before = self._matcher.kills
-        hit = self._matcher.search(pattern, text)
+        hit, why = self._matcher.search_why(pattern, text)
         self._lost += self._matcher.kills - before
+        if hit is None:
+            self.why_not.add(why)
         return hit
 
+    def _c(self, v: Any) -> str:
+        """_canon(v), worked out once for a list or an object: a schema can hold one value against thousands."""
+        if not isinstance(v, dict | list):
+            return _canon(v)
+        got = self._canon.get(id(v))
+        if got is None:
+            got = self._canon[id(v)] = _canon(v)
+        return got
+
+    def _same(self, a: Any, b: Any) -> bool:
+        if _type_ok(a, "number") and _type_ok(b, "number"):
+            return bool(a == b)
+        if isinstance(a, bool) != isinstance(b, bool):
+            return False
+        return self._c(a) == self._c(b)
+
+    def _show(self, v: Any, n: int = 60) -> str:
+        """The first n characters of v as JSON, for a message; worked out once for a list or an object."""
+        if not isinstance(v, dict | list):
+            return json.dumps(v)[:n]
+        got = self._excerpt.get((id(v), n))
+        if got is None:
+            got = self._excerpt[(id(v), n)] = json.dumps(v)[:n]
+        return got
+
     def validate(self, inst: Any) -> list[str]:
-        return self._v(inst, self.root, "", 0)
+        try:
+            return self._v(inst, self.root, "", 0)
+        except _OverWork:
+            # Nothing is concluded from a schema that was not walked to its end: a problem found on the way may have
+            # been one branch of an anyOf, and what was not reached is not known to hold.
+            self.not_graded.add(OVER_WORK)
+            return []
 
     def _v(self, inst: Any, s: Any, at: str, depth: int) -> list[str]:  # noqa: C901
         where = at or "/"
+        self._spend(1)
         if depth > 64:
             return [f"at {where}: schema nests more than 64 levels (a $ref cycle?)"]
         if s is True or s == {}:
@@ -118,17 +173,23 @@ class Validator:
         if "type" in s:
             ts = s["type"] if isinstance(s["type"], list) else [s["type"]]
             if not any(_type_ok(inst, str(t)) for t in ts):
-                p.append(f"at {where}: {json.dumps(inst)[:60]} is not of type {' or '.join(map(str, ts))}")
+                p.append(f"at {where}: {self._show(inst)} is not of type {' or '.join(map(str, ts))}")
                 return p  # the other keywords would only repeat the type mismatch
-        if "enum" in s and isinstance(s["enum"], list) and not any(_same(inst, e) for e in s["enum"]):
-            p.append(f"at {where}: {json.dumps(inst)[:60]} is not one of {json.dumps(s['enum'])[:80]}")
-        if "const" in s and not _same(inst, s["const"]):
-            p.append(f"at {where}: {json.dumps(inst)[:60]} is not {json.dumps(s['const'])[:60]}")
+        if "enum" in s and isinstance(s["enum"], list):
+            self._spend(len(s["enum"]))
+            if not any(self._same(inst, e) for e in s["enum"]):
+                p.append(f"at {where}: {self._show(inst)} is not one of {self._show(s['enum'], 80)}")
+        if "const" in s and not self._same(inst, s["const"]):
+            p.append(f"at {where}: {self._show(inst)} is not {self._show(s['const'])}")
         if isinstance(inst, dict):
             props: dict[str, Any] = s["properties"] if isinstance(s.get("properties"), dict) else {}
             pats: dict[str, Any] = s["patternProperties"] if isinstance(s.get("patternProperties"), dict) else {}
             for r in s.get("required", []) if isinstance(s.get("required"), list) else []:
-                if isinstance(r, str) and r not in inst:  # a name that is not a string names no property
+                try:
+                    missing = r not in inst
+                except TypeError:  # a name that cannot be looked up (a list, an object) names no property
+                    continue
+                if missing:
                     p.append(f"at {where}: required property {r!r} is missing")
             for k, v in inst.items():
                 sub = f"{at}/{k}"
@@ -169,7 +230,7 @@ class Validator:
                 p.append(f"at {where}: fewer than {s['minItems']} items")
             if isinstance(s.get("maxItems"), int) and len(inst) > s["maxItems"]:
                 p.append(f"at {where}: more than {s['maxItems']} items")
-            if s.get("uniqueItems") is True and len({_canon(x) for x in inst}) < len(inst):
+            if s.get("uniqueItems") is True and len({self._c(x) for x in inst}) < len(inst):
                 p.append(f"at {where}: items are not unique")
         if isinstance(inst, str):
             if isinstance(s.get("minLength"), int) and len(inst) < s["minLength"]:
@@ -218,16 +279,12 @@ class Validator:
         return p
 
 
+class _OverWork(Exception):
+    """A schema spent its WORK_LIMIT: Validator.validate stops and reports it not graded."""
+
+
 def _canon(v: Any) -> str:
     return json.dumps(v, sort_keys=True, separators=(",", ":"))
-
-
-def _same(a: Any, b: Any) -> bool:
-    if _type_ok(a, "number") and _type_ok(b, "number"):
-        return bool(a == b)
-    if isinstance(a, bool) != isinstance(b, bool):
-        return False
-    return _canon(a) == _canon(b)
 
 
 def _external_refs(s: Any, at: str = "") -> list[str]:
@@ -275,6 +332,8 @@ def check_bazaar(pr: Any) -> list[CheckResult]:
     detail: Json = {"problems": probs[:20], "input_type": inp.get("type") if isinstance(inp, dict) else None}
     if v.not_graded:
         detail["keywords_not_graded"] = sorted(v.not_graded)
+    if v.why_not:  # a pattern that got no answer is not an ordinary pass: the result says why it got none
+        detail["patterns_not_graded_because"] = sorted(v.why_not)
     if probs:
         detail["fix"] = ("make the example in info match the schema, or the schema match what the endpoint accepts; "
                          "a facilitator validates info against schema before cataloging")

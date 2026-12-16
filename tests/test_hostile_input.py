@@ -2,10 +2,10 @@
 and never hold one.
 
 Before this file, one 402 could end a run with a traceback and no verdicts (maxTimeoutSeconds as an integer of 401
-digits, an amount of 5000 digits, a body of 100000 open brackets), and one regular expression in a server's own schema
-could hold a run for days.
+digits, an amount of 5000 digits, a body of 100000 open brackets), and a server's own schema could hold a run for days:
+with one regular expression, or with no slow pattern at all (thirty definitions that each refer twice to the next).
 
-The two sweeps run in a child process with a hard time limit (tests/hostile_fuzz.py), so that a hang or a crash of the
+The sweeps run in a child process with a hard time limit (tests/hostile_fuzz.py), so that a hang or a crash of the
 interpreter fails one test here and nothing else. Everything is in memory or on loopback; no request leaves the machine.
 """
 from __future__ import annotations
@@ -63,8 +63,10 @@ def by_id(results: list[Any]) -> dict[str, Any]:
 class EveryEntryPoint(unittest.TestCase):
     def test_no_answer_a_server_controls_raises_in_any_entry_point(self) -> None:
         """Every place in a sound 402, manifest, /supported, /verify and /settle answer takes every hostile value; then
-        bodies that are not JSON at all; then every keyword of the schema validator. Through run_resource, run_live, the
-        unpaid facilitator run and url mode, as the command line and a maintainer run call them."""
+        bodies that are not JSON at all; then every keyword of the schema validator. `x402conf resource` and `x402conf
+        live` run through the command line's own main(), to the last line it prints; url mode and the unpaid
+        facilitator run through their run() and the JSON their callers write. At the interpreter's default recursion
+        limit, with values nested just under and far over what the suite's parser accepts."""
         out = child("fuzz", 900)
         lines = [f"{r['entry']}: {r['exception']} at {r['site']}, {r['times']} time(s), e.g. {r['example']}"
                  for r in out["raised"]]
@@ -88,9 +90,36 @@ class Patterns(unittest.TestCase):
         """A schema's patterns are ECMA-262. One that Python's re refuses says nothing against the endpoint, as before
         this change; as a patternProperties key it ended the run with re.error, and now it is named not graded and the
         property it might have named is not called an additional one."""
-        out = child("patterns", 180)
+        out = child("invalid", 60)
         self.assertEqual(out["invalid"], {"problems": [], "not_graded": ["pattern"]})
         self.assertEqual(out["invalid_key"], {"problems": [], "not_graded": ["patternProperties"]})
+
+
+class WorkLimit(unittest.TestCase):
+    def test_a_schema_that_needs_no_slow_pattern_to_take_hours_is_stopped_and_named_not_graded(self) -> None:
+        """Thirty definitions that each refer twice to the next (allOf, anyOf, oneOf under not), 3000 patterns against
+        3000 keys, one pattern on 200000 items, an enum of 3000 against 3000 items: each is a few hundred kilobytes at
+        most and millions to a thousand million steps. The validator counts its steps, stops at D.WORK_LIMIT and
+        concludes nothing. 50000 comparisons with one large value are graded: the value is written out once."""
+        out = child("holds", 300)
+        got = {c["case"]: c for c in out["cases"]}
+        self.assertEqual(len(got), 7)
+        for name, c in got.items():
+            with self.subTest(case=name):
+                self.assertLess(c["seconds"], 60)
+                if name.startswith("50000 consts"):
+                    self.assertEqual((c["problems"], c["not_graded"]), (50_000, []))
+                else:
+                    self.assertEqual((c["problems"], c["not_graded"]), (0, [D.OVER_WORK]))
+        self.assertEqual(out["wide"], {"problems": 1, "not_graded": []})   # 100001 honest items keep their verdict
+
+    def test_nothing_is_concluded_from_a_schema_that_was_not_walked_to_its_end(self) -> None:
+        # the first branch fails at once; the second cannot be walked: no problem may be reported for the anyOf
+        defs: dict[str, Any] = {f"d{i}": {"allOf": [{"$ref": f"#/$defs/d{i + 1}"}] * 2} for i in range(30)}
+        defs["d30"] = {"type": "integer"}
+        v = D.Validator({"$defs": defs, "anyOf": [{"type": "string"}, {"$ref": "#/$defs/d0"}]})
+        self.assertEqual(v.validate(1), [])
+        self.assertEqual(v.not_graded, {D.OVER_WORK})
 
 
 class Matcher(unittest.TestCase):
@@ -204,9 +233,58 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(len(D.Validator({"multipleOf": 3}).validate(10)), 1)   # an honest one keeps its verdict
         self.assertEqual(D.Validator({"multipleOf": 3}).validate(9), [])
 
-    def test_required_names_that_are_not_strings_name_no_property(self) -> None:
-        self.assertEqual(D.Validator({"required": [["a"], {"b": 1}, 5, None]}).validate({"q": 1}), [])
-        self.assertEqual(len(D.Validator({"required": ["a", ["b"]]}).validate({"q": 1})), 1)
+    def test_a_required_name_that_cannot_be_looked_up_names_no_property(self) -> None:
+        # a list or an object as a name ended the run with TypeError; it names no property now
+        self.assertEqual(D.Validator({"required": [["a"], {"b": 1}]}).validate({"q": 1}), [])
+        # every other name keeps the verdict it had: a string, and also a number or null, is a missing property
+        self.assertEqual(len(D.Validator({"required": ["a", ["b"], 5, None]}).validate({"q": 1})), 3)
+        self.assertEqual(D.Validator({"required": ["q"]}).validate({"q": 1}), [])
+
+    def test_an_answer_nested_past_the_parsers_cap_does_not_decode(self) -> None:
+        from x402conf import untrusted
+        cap = untrusted.MAX_DEPTH
+        self.assertEqual(len(untrusted.loads(b"[" * cap + b"]" * cap)), 0 if cap == 1 else 1)
+        untrusted.loads(b'{"a":' * cap + b"1" + b"}" * cap)
+        for raw in (b"[" * (cap + 1) + b"]" * (cap + 1), b'{"a":' * (cap + 1) + b"1" + b"}" * (cap + 1),
+                    b'{"x402Version": 2, "accepts": [], "error": ' + b"[" * 900 + b"]" * 900 + b"}"):
+            with self.assertRaises(ValueError):
+                untrusted.loads(raw)
+        # such a body is an answer that does not decode; nothing after the parser has to walk it
+        r = by_id(H.check_402(answer(body=b"[" * 900 + b"]" * 900)))
+        self.assertFalse(r["P2"]["pass"], r["P2"])
+
+    def test_why_a_pattern_was_not_graded_is_said_in_p9s_detail(self) -> None:
+        """A pattern that got no answer is not an ordinary pass. P9's detail names the cause beside the keyword: the
+        time limit, a pattern Python does not compile, or no child process to run it in (a sandbox, an odd runner),
+        where a mismatch would otherwise go unseen without a word."""
+        from x402conf import untrusted
+        real, exe = untrusted.DEFAULT, sys.executable
+        self.addCleanup(setattr, untrusted, "DEFAULT", real)
+        self.addCleanup(setattr, sys, "executable", exe)
+        untrusted.DEFAULT = untrusted.Matcher()   # type: ignore[misc]
+        sys.executable = os.path.join(ROOT, "no-such-interpreter")
+        pr = {"extensions": {"bazaar": {"info": {"input": {"type": "http", "method": "GET", "queryParams": {"q": "ABC"}}},
+                                        "schema": {"type": "object", "properties": {"input": {"type": "object", "properties": {
+                                            "queryParams": {"type": "object", "properties": {
+                                                "q": {"type": "string", "pattern": "^[a-z]+$"}}}}}}}}}}
+        detail = D.check_bazaar(pr)[0]["detail"]
+        self.assertEqual(detail["keywords_not_graded"], ["pattern"])
+        self.assertEqual(detail["patterns_not_graded_because"], [untrusted.NO_CHILD])
+        sys.executable = exe
+        untrusted.DEFAULT = real   # type: ignore[misc]
+        got = D.check_bazaar(pr)[0]
+        self.assertFalse(got["pass"])                          # with a child the mismatch is seen
+        self.assertNotIn("patterns_not_graded_because", got["detail"])
+
+        def because(pattern: str, value: str) -> list[str]:
+            q = pr["extensions"]["bazaar"]["schema"]["properties"]["input"]["properties"]["queryParams"]["properties"]["q"]
+            q["pattern"] = pattern
+            pr["extensions"]["bazaar"]["info"]["input"]["queryParams"]["q"] = value
+            d = D.check_bazaar(pr)[0]["detail"]
+            self.assertEqual(d["keywords_not_graded"], ["pattern"])
+            return list(d["patterns_not_graded_because"])
+        self.assertEqual(because("(", "x"), [untrusted.NOT_COMPILED])
+        self.assertEqual(because("(a+)+$", "a" * 40 + "!"), [untrusted.TOO_SLOW])
 
     def test_a_url_that_does_not_parse_is_no_site_and_equals_no_url(self) -> None:
         self.assertFalse(D._same_site("http://[::1", "example.com"))
