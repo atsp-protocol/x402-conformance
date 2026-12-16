@@ -24,8 +24,8 @@ None yet. The live `GET /supported` checks in the README are my own read-only ru
 ## Runs by arrangement
 
 Projects I ran the suite for, by arrangement, that agreed in writing to be listed publicly. An entry gives the project,
-the release or commit tested and the date of the run, and nothing else: no results. The report of a run stays private
-to the project.
+the release or commit tested and the date of the run, and nothing else: no results. Where what was run was not the
+suite, the row names what was run. The report of a run stays private to the project.
 
 | project | release tested | date of the run |
 |---|---|---|
@@ -62,3 +62,4 @@ to the project.
 | aspern.org | 2 routes on aspern.org | 15 December 2026 |
 | Speech is Cheap | testnet-api.speechischeap.com (Base Sepolia sandbox) | 15 December 2026 |
 | xynaptic.io | 12 routes on api.xynaptic.io | 15 December 2026 |
+| @gblin-protocol/agent-treasury | @gblin-protocol/agent-treasury 0.1.1 and 0.1.2, tested with my own cases; no suite check counted (the suite's client checks offer Base Sepolia, this client pays on Base mainnet only) | 10 and 15 December 2026 |
