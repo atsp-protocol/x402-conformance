@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import math
 import os
 import re
 import time
@@ -28,6 +29,7 @@ from .discovery import check_bazaar, check_well_known, fetch_well_known, well_kn
 from .mock import Chain, Vectors
 from .pacing import RequestBudgetExceeded
 from .types import CheckResult, Facilitator, Json, Severity
+from .untrusted import loads
 
 MAX_BYTES = 1 << 20
 UA = f"x402-conformance/{__version__} (+https://github.com/atsp-protocol/x402-conformance)"
@@ -94,7 +96,7 @@ def fetch_supported(base: str, timeout: float = 10, opener: Opener | None = None
         status = int(r.status)
     if len(body) > MAX_BYTES:
         raise ValueError("response larger than 1 MiB")
-    return {"url": url, "status": status, "ms": int((time.time() - t0) * 1000), "raw": body, "json": json.loads(body)}
+    return {"url": url, "status": status, "ms": int((time.time() - t0) * 1000), "raw": body, "json": loads(body)}
 
 
 S0 = "S0 GET /supported answers HTTP 200 with a JSON object"
@@ -123,7 +125,8 @@ def check_supported(doc: Json) -> list[CheckResult]:
     out.append(result("S2 every V2 kind names its network in CAIP-2 (V2 11.1)", not bad_net,
                       {"v2_kinds": len(v2), "v1_kinds": len(v1), "non_caip2": bad_net[:10]}))
     sol = [k for k in v2 if str(k.get("network", "")).startswith("solana:")]
-    v1names = [k.get("network") for k in v2 if k.get("network") in S.SOLANA_V1_NAMES]
+    # a network that is not a string (a list, an object) is no V1 name, and cannot be looked up in a set
+    v1names = [k.get("network") for k in v2 if isinstance(k.get("network"), str) and k.get("network") in S.SOLANA_V1_NAMES]
     unknown = [k.get("network") for k in sol if k.get("network") not in (S.SOLANA_MAINNET, S.SOLANA_DEVNET)]
     out.append(result("S3 Solana V2 kinds use the published CAIP-2 IDs, not V1 names", not v1names and not unknown,
                       {"solana_v2_kinds": [[k.get("scheme"), k.get("network")] for k in sol],
@@ -140,7 +143,8 @@ def check_supported(doc: Json) -> list[CheckResult]:
     exact = [k for k in sol if k.get("scheme") == "exact"]
     probs: list[Json] = []
     for k in exact:
-        fp = (k.get("extra") or {}).get("feePayer")
+        extra = k.get("extra")
+        fp = extra.get("feePayer") if isinstance(extra, dict) else None  # extra may be anything the facilitator sent
         if not S.is_solana_pubkey(fp):
             probs.append({"network": k.get("network"), "basis": "spec",
                           "problem": "extra.feePayer missing or not a 32-byte base58 key"})
@@ -177,7 +181,8 @@ def run_live(base: str, *, timeout: float = 10, opener: Opener | None = None,
     # S0 is written on a pass too (XC-132), so the raw results show that it was checked and what it saw.
     s0 = result(S0, True, {"http": r["status"], "body_type": type(r["json"]).__name__})
     return {"target": base, "mode": "live-GET-only", "http": r["status"], "ms": r["ms"],
-            "checks": [s0, *check_supported(r["json"])], "kinds_total": len(r["json"].get("kinds") or []),
+            "checks": [s0, *check_supported(r["json"])],
+            "kinds_total": len(r["json"]["kinds"]) if isinstance(r["json"].get("kinds"), list) else 0,
             "raw": r["raw"]}
 
 
@@ -218,7 +223,9 @@ def _positive(pattern: re.Pattern[str], s: str) -> bool:
 def _amount_finding(a: dict[str, Any], amount_key: str, version: int) -> tuple[str | None, str | None]:
     """(problem, warning) for an accepts[] entry's amount under P4: at most one of them is set."""
     amt = a.get(amount_key)
-    if isinstance(amt, str) and _DIGITS.match(amt) and int(amt) > 0:
+    # Digits with one that is not zero: the value is greater than 0. Never int() it: the string comes from the server,
+    # and past 4300 digits int() raises.
+    if isinstance(amt, str) and _DIGITS.match(amt) and amt.strip("0"):
         return None, None
     general = f"{amount_key} must be a string of atomic units (an integer with no sign, decimal point or exponent)"
     net = a.get("network")
@@ -284,7 +291,21 @@ def _decode_header(v: str) -> Any:
         raw = base64.b64decode(v + pad, validate=True)
     except (binascii.Error, ValueError):
         raw = base64.urlsafe_b64decode(v + pad)
-    return json.loads(raw)
+    return loads(raw)
+
+
+def _positive_whole(v: Any) -> bool:
+    """v is a JSON number with a whole value greater than 0, as a reader with one number type sees it. JSON.parse in
+    the TypeScript port cannot tell 60 from 60.0, so an integral float is whole here too; 60.5, NaN, Infinity and
+    booleans are not. Nor is an integer too large for a double: that reader makes Infinity of it, and float() raises
+    on it here."""
+    if isinstance(v, bool) or not isinstance(v, int | float):
+        return False
+    try:
+        f = float(v)
+    except OverflowError:
+        return False
+    return math.isfinite(f) and f.is_integer() and f > 0
 
 
 def _accept_problems(a: Any, version: int) -> list[str]:
@@ -299,9 +320,7 @@ def _accept_problems(a: Any, version: int) -> list[str]:
     if problem:
         p.append(problem)
     mts = a.get("maxTimeoutSeconds")
-    # JSON has one number type: 60 and 60.0 are the same value, and JSON.parse in the TypeScript port cannot tell
-    # them apart. So an integral float is an integer here too; 60.5, NaN and booleans are not.
-    if not (isinstance(mts, int | float) and not isinstance(mts, bool) and float(mts).is_integer() and mts > 0):
+    if not _positive_whole(mts):
         p.append("maxTimeoutSeconds must be a positive integer")
     if "extra" in a and a["extra"] is not None and not isinstance(a["extra"], dict):
         p.append("extra must be an object")
@@ -340,7 +359,7 @@ def _p1_evidence(resp: Json) -> Json:
     body = resp.get("body") or b""
     raw = body if isinstance(body, bytes) else str(body).encode()
     try:
-        b = json.loads(raw)
+        b = loads(raw)
         x402 = isinstance(b, dict) and "x402Version" in b and (isinstance(b.get("accepts"), list) or "error" in b)
     except (ValueError, UnicodeDecodeError):
         x402 = False
@@ -412,7 +431,7 @@ def check_402(resp: Json) -> list[CheckResult]:
             err = f"header does not decode as base64 JSON: {type(e).__name__}"
     else:
         try:
-            body = json.loads(resp["body"] or b"null")
+            body = loads(resp["body"] or b"null")
         except ValueError:
             body = None
         if isinstance(body, dict) and body.get("x402Version") == 1:
@@ -484,7 +503,7 @@ def payment_required_of(resp: Json) -> Any:
     """The decoded PaymentRequired of a 402 answer (header first, then a V1 body), or None when there is none."""
     try:
         hv = resp["headers"].get("payment-required")
-        return _decode_header(hv.strip()) if hv else json.loads(resp["body"] or b"null")
+        return _decode_header(hv.strip()) if hv else loads(resp["body"] or b"null")
     except Exception:  # noqa: BLE001
         return None
 

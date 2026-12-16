@@ -33,6 +33,7 @@ from typing import Any
 from . import spec as S
 from .harness import S0, check_supported, result
 from .types import CheckResult
+from .untrusted import loads
 
 MODE = "facilitator-unpaid"
 MIN_INTERVAL = 5.0
@@ -106,7 +107,7 @@ class Session:
         self.first = self.last if self.first is None else self.first
         status, headers, raw = self.transport(method, self.base + path, body, dict(HEADERS))
         try:
-            parsed: Any = json.loads(raw) if raw else None
+            parsed: Any = loads(raw) if raw else None
         except ValueError:
             parsed = None
         entry = {"method": method, "path": path, "status": status, "at_s": round(self.last - self.first, 3)}
@@ -171,7 +172,8 @@ def grade_f16(a: dict[str, Any]) -> tuple[str, str]:
         return "fail", f"HTTP {st}"
     if isinstance(j, dict) and j.get("isValid") is True:
         return "fail", "isValid true for a network the facilitator does not advertise"
-    if isinstance(j, dict) and j.get("isValid") is False and reason in F16_REASONS:
+    # a reason that is not a string (a list, an object) is none of the two, and cannot be looked up in a set
+    if isinstance(j, dict) and j.get("isValid") is False and isinstance(reason, str) and reason in F16_REASONS:
         return "pass", str(reason)
     if reason == "invalid_payload":
         return "not_run", F16_PAYLOAD_FIRST

@@ -19,12 +19,24 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+from fractions import Fraction
 from typing import Any
 
+from . import untrusted
 from .types import CheckResult, Json
 
 P9 = "P9 the bazaar discovery info (info.input and its examples) validates against the schema the endpoint declares"
 P10 = "P10 the /.well-known/x402 manifest lists the paid URL on its own origin and its terms match the live offer"
+# One schema's budget of work. A schema is the endpoint's, so its size and shape are too: thirty definitions that each
+# refer twice to the next are a few kilobytes and a thousand million steps, and twenty thousand patterns against twenty
+# thousand keys need no slow pattern at all. A step is one visit of a value with a subschema or one comparison with an
+# enum member; a pattern match, which crosses to a child process, costs MATCH_COST steps. A count, not a clock: the
+# same schema gets the same answer on a slow machine. The matches that do not end share PATTERN_BUDGET_S: each is
+# charged the matcher's limit, so five of them fit at two seconds each, and the patterns after them are not run.
+# A schema that runs into one of these limits is never passed (Validator.could_not_grade).
+WORK_LIMIT = 250_000
+MATCH_COST = 40
+PATTERN_BUDGET_S = 10.0
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
 ANNOTATIONS = frozenset({"$schema", "$id", "$comment", "$defs", "definitions", "title", "description", "default",
                          "examples", "example", "deprecated", "readOnly", "writeOnly", "format", "contentMediaType",
@@ -49,7 +61,11 @@ def _type_ok(v: Any, t: str) -> bool:
     if t == "number":
         return isinstance(v, int | float) and not isinstance(v, bool)
     if t == "integer":  # JSON has one number type: 3 and 3.0 are both integers, "3" is a string
-        return isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) and float(v).is_integer()
+        if isinstance(v, bool):
+            return False
+        if isinstance(v, int):  # an integer of any size; float() and math.isfinite() raise on one past a double
+            return True
+        return isinstance(v, float) and math.isfinite(v) and v.is_integer()
     return False
 
 
@@ -62,70 +78,235 @@ def _pointer(root: Any, ref: str) -> Any:
 
 
 class Validator:
-    """validate(instance) returns a list of problems ("at /input/queryParams/limit: '3' is not of type integer")."""
+    """validate(instance) returns a list of problems ("at /input/queryParams/limit: '3' is not of type integer").
 
-    def __init__(self, schema: Any) -> None:
+    A schema of ours (the matrix row schema) is trusted: with no matcher its patterns run in this process, as they
+    always did. The schema of an endpoint is not, and neither is the instance beside it: give a Matcher
+    (untrusted.DEFAULT) and every regular expression is run in a child process with a time limit.
+
+    The endpoint never chooses its verdict. A problem that was established is returned, whatever limit the schema runs
+    into afterwards; and a schema that ran into a limit with no problem established is not passed: validate() lists the
+    limits in could_not_grade, and the caller must not call the instance valid. To that end:
+    - Every keyword that is not a pattern is checked over the whole instance first, in a walk of its own, so a long
+      list of pattern-checked values cannot use up the steps before a plain fault beside it is reached.
+    - A value is then walked again with the patterns. One match that does not end stops only that match; the matches
+      that do not end share PATTERN_BUDGET_S, and the steps are counted (WORK_LIMIT, MATCH_COST per match). When this
+      walk runs to its end its list is the answer; only when it is cut short are the first walk's problems added.
+    - What could not be decided is kept apart from what is wrong: under anyOf, oneOf and not, a branch that could not
+      be decided neither satisfies nor violates the keyword, and no problem is made of it.
+    A pattern that Python's re does not compile, and a place where no child process can be started, are limits of
+    ours, not of the schema: the keyword goes into not_graded and nothing is concluded from it, as before; why_not
+    says which it was.
+    """
+
+    def __init__(self, schema: Any, matcher: untrusted.Matcher | None = None) -> None:
         self.root = schema
         self.not_graded: set[str] = set()
+        self.why_not: set[str] = set()       # why a pattern was not graded, when the reason is ours
+        self.could_not_grade: list[str] = []  # the limits the schema ran into, when the grading did not reach its end
+        self._matcher = matcher
+        self._patterns = True
+        self._saw_pattern = False
+        self._work = 0
+        self._spent = False
+        self._lost_s = 0.0
+        self._limits: set[str] = set()
+        self._canon: dict[int, str] = {}
+        self._excerpt: dict[tuple[int, int], str] = {}
+        self._enums: dict[int, tuple[set[Any], set[tuple[bool, str]]]] = {}
+        self._matched: dict[tuple[str, str], bool] = {}
 
     def validate(self, inst: Any) -> list[str]:
+        # Written-out values are kept by id(), which is only theirs while this call holds the instance: start empty.
+        self._canon, self._excerpt, self._enums, self._matched = {}, {}, {}, {}
+        self.could_not_grade = []
+        self._saw_pattern = False
+        first, unknown = self._walk(inst, patterns=False)
+        if not self._saw_pattern:
+            if unknown:
+                self.could_not_grade = sorted(self._limits)
+            return first
+        second, unknown = self._walk(inst, patterns=True)
+        if not unknown:
+            return second  # it ran to its end, so it is the whole list: one fault, one line, in the words used before
+        # Cut short: what the first walk established still stands, beside what this one got to.
+        self.could_not_grade = sorted(self._limits)
+        seen = set(second)
+        return second + [p for p in first if p not in seen]
+
+    def _walk(self, inst: Any, patterns: bool) -> tuple[list[str], bool]:
+        self._patterns, self._work, self._spent, self._lost_s, self._limits = patterns, 0, False, 0.0, set()
         return self._v(inst, self.root, "", 0)
 
-    def _v(self, inst: Any, s: Any, at: str, depth: int) -> list[str]:  # noqa: C901
+    def _over(self, steps: int) -> bool:
+        """Counts steps; True once this walk has used WORK_LIMIT, and from then on."""
+        if not self._spent:
+            self._work += steps
+            if self._work > WORK_LIMIT:
+                self._spent = True
+                self._limits.add(f"the schema and its example need more than {WORK_LIMIT} steps to check")
+        return self._spent
+
+    def _match(self, pattern: str, text: str, keyword: str) -> tuple[bool | None, bool]:
+        """(the answer, undecided). (None, False): not graded for a reason of ours, nothing concluded. (None, True):
+        not decided: the first walk runs no pattern, or the schema ran into a limit."""
+        self._saw_pattern = True
+        if not self._patterns:
+            return None, True
+        if self._matcher is None:  # a schema of ours
+            try:
+                return re.search(pattern, text) is not None, False
+            except re.error:
+                self.not_graded.add(keyword)
+                return None, False
+        known = self._matched.get((pattern, text))
+        if known is not None:  # the same pattern on the same text: asked once
+            return known, self._over(1)
+        if self._over(MATCH_COST):
+            return None, True
+        if self._lost_s >= PATTERN_BUDGET_S:
+            self._limits.add(f"its patterns had used the {PATTERN_BUDGET_S:g} s set aside for matches that do not end")
+            return None, True
+        hit, why = self._matcher.search_why(pattern, text)
+        if hit is not None:
+            self._matched[(pattern, text)] = hit
+            return hit, False
+        if why in (untrusted.NOT_COMPILED, untrusted.NO_CHILD):
+            self.not_graded.add(keyword)
+            self.why_not.add(why)
+            return None, False
+        self._lost_s += self._matcher.limit_s
+        self._limits.add(f"{keyword}: {why}")
+        return None, True
+
+    def _c(self, v: Any) -> str:
+        """_canon(v), worked out once for a list or an object: a schema can hold one value against thousands."""
+        if not isinstance(v, dict | list):
+            return _canon(v)
+        got = self._canon.get(id(v))
+        if got is None:
+            got = self._canon[id(v)] = _canon(v)
+        return got
+
+    def _same(self, a: Any, b: Any) -> bool:
+        if _type_ok(a, "number") and _type_ok(b, "number"):
+            return bool(a == b)
+        if isinstance(a, bool) != isinstance(b, bool):
+            return False
+        return self._c(a) == self._c(b)
+
+    def _in_enum(self, inst: Any, enum: list[Any]) -> bool | None:
+        """inst is the same as a member of enum, as _same decides it; None when the steps ran out. The members are
+        written out once: an enum of thousands held against thousands of values is a lookup each, not a walk each."""
+        got = self._enums.get(id(enum))
+        if got is None:
+            if self._over(len(enum)):
+                return None
+            numbers = {e for e in enum if _type_ok(e, "number") and e == e}  # a NaN is the same as nothing
+            got = self._enums[id(enum)] = (numbers, {(isinstance(e, bool), self._c(e)) for e in enum
+                                                     if not _type_ok(e, "number")})
+        if _type_ok(inst, "number"):
+            return inst in got[0] if inst == inst else False
+        return (isinstance(inst, bool), self._c(inst)) in got[1]
+
+    def _show(self, v: Any, n: int = 60) -> str:
+        """The first n characters of v as JSON, for a message; worked out once for a list or an object."""
+        if not isinstance(v, dict | list):
+            return json.dumps(v)[:n]
+        got = self._excerpt.get((id(v), n))
+        if got is None:
+            got = self._excerpt[(id(v), n)] = json.dumps(v)[:n]
+        return got
+
+    def _v(self, inst: Any, s: Any, at: str, depth: int) -> tuple[list[str], bool]:  # noqa: C901
+        """(problems established, undecided). Undecided: something under this value could not be decided, so that no
+        problem here does not mean the value is valid."""
         where = at or "/"
+        if self._over(1):
+            return [], True
         if depth > 64:
-            return [f"at {where}: schema nests more than 64 levels (a $ref cycle?)"]
+            return [f"at {where}: schema nests more than 64 levels (a $ref cycle?)"], False
         if s is True or s == {}:
-            return []
+            return [], False
         if s is False:
-            return [f"at {where}: the schema allows nothing here"]
+            return [f"at {where}: the schema allows nothing here"], False
         if not isinstance(s, dict):
-            return [f"at {where}: the schema is not an object or a boolean"]
+            return [f"at {where}: the schema is not an object or a boolean"], False
         p: list[str] = []
+        und = False
         for k in s:
             if k not in _ASSERTIONS and k not in ANNOTATIONS:
                 self.not_graded.add(k)
         if "$ref" in s:
             ref = s["$ref"]
             if not (isinstance(ref, str) and ref.startswith("#")):
-                return [f"at {where}: $ref {ref!r} is not a same-document reference"]
+                return [f"at {where}: $ref {ref!r} is not a same-document reference"], False
             try:
-                p += self._v(inst, _pointer(self.root, ref), at, depth + 1)
+                r, u = self._v(inst, _pointer(self.root, ref), at, depth + 1)
             except (KeyError, IndexError, ValueError, TypeError):
-                return [f"at {where}: $ref {ref!r} does not resolve"]
+                return [f"at {where}: $ref {ref!r} does not resolve"], False
+            p += r
+            und = und or u
         if "type" in s:
             ts = s["type"] if isinstance(s["type"], list) else [s["type"]]
             if not any(_type_ok(inst, str(t)) for t in ts):
-                p.append(f"at {where}: {json.dumps(inst)[:60]} is not of type {' or '.join(map(str, ts))}")
-                return p  # the other keywords would only repeat the type mismatch
-        if "enum" in s and isinstance(s["enum"], list) and not any(_same(inst, e) for e in s["enum"]):
-            p.append(f"at {where}: {json.dumps(inst)[:60]} is not one of {json.dumps(s['enum'])[:80]}")
-        if "const" in s and not _same(inst, s["const"]):
-            p.append(f"at {where}: {json.dumps(inst)[:60]} is not {json.dumps(s['const'])[:60]}")
+                p.append(f"at {where}: {self._show(inst)} is not of type {' or '.join(map(str, ts))}")
+                return p, und  # the other keywords would only repeat the type mismatch
+        if "enum" in s and isinstance(s["enum"], list):
+            among = self._in_enum(inst, s["enum"])
+            if among is None:
+                return p, True
+            if not among:
+                p.append(f"at {where}: {self._show(inst)} is not one of {self._show(s['enum'], 80)}")
+        if "const" in s and not self._same(inst, s["const"]):
+            p.append(f"at {where}: {self._show(inst)} is not {self._show(s['const'])}")
         if isinstance(inst, dict):
             props: dict[str, Any] = s["properties"] if isinstance(s.get("properties"), dict) else {}
             pats: dict[str, Any] = s["patternProperties"] if isinstance(s.get("patternProperties"), dict) else {}
-            for r in s.get("required", []) if isinstance(s.get("required"), list) else []:
-                if r not in inst:
-                    p.append(f"at {where}: required property {r!r} is missing")
+            for name in s.get("required", []) if isinstance(s.get("required"), list) else []:
+                try:
+                    missing = name not in inst
+                except TypeError:  # a list or an object can be no property's name
+                    missing = True
+                if missing:
+                    p.append(f"at {where}: required property {name!r} is missing")
             for k, v in inst.items():
                 sub = f"{at}/{k}"
-                matched = False
+                matched = maybe = False
                 if k in props:
                     matched = True
-                    p += self._v(v, props[k], sub, depth + 1)
-                for pat, ps in pats.items():
-                    if re.search(pat, k):
+                    r, u = self._v(v, props[k], sub, depth + 1)
+                    p += r
+                    und = und or u
+                if pats and not self._patterns:  # the first walk runs no pattern: one answer for them all
+                    self._saw_pattern = True
+                    maybe = und = True
+                for pat, ps in pats.items() if self._patterns else ():
+                    if self._spent:  # out of steps: the patterns not yet asked stay unasked
+                        maybe = und = True
+                        break
+                    hit, u = self._match(pat, k, "patternProperties")
+                    und = und or u
+                    if hit:
                         matched = True
-                        p += self._v(v, ps, sub, depth + 1)
-                if not matched and "additionalProperties" in s:
+                        r, u = self._v(v, ps, sub, depth + 1)
+                        p += r
+                        und = und or u
+                    elif hit is None:
+                        maybe = True  # not known whether the pattern names this property
+                # A property that a pattern without an answer may have named is not called an additional one.
+                if not matched and not maybe and "additionalProperties" in s:
                     ap = s["additionalProperties"]
                     if ap is False:
                         p.append(f"at {where}: property {k!r} is not allowed (additionalProperties: false)")
                     else:
-                        p += self._v(v, ap, sub, depth + 1)
+                        r, u = self._v(v, ap, sub, depth + 1)
+                        p += r
+                        und = und or u
                 if "propertyNames" in s:
-                    p += self._v(k, s["propertyNames"], sub, depth + 1)
+                    r, u = self._v(k, s["propertyNames"], sub, depth + 1)
+                    p += r
+                    und = und or u
             if isinstance(s.get("minProperties"), int) and len(inst) < s["minProperties"]:
                 p.append(f"at {where}: fewer than {s['minProperties']} properties")
             if isinstance(s.get("maxProperties"), int) and len(inst) > s["maxProperties"]:
@@ -134,26 +315,32 @@ class Validator:
             pre: list[Any] = s["prefixItems"] if isinstance(s.get("prefixItems"), list) else []
             for i, v in enumerate(inst):
                 if i < len(pre):
-                    p += self._v(v, pre[i], f"{at}/{i}", depth + 1)
+                    r, u = self._v(v, pre[i], f"{at}/{i}", depth + 1)
                 elif "items" in s:
-                    p += self._v(v, s["items"], f"{at}/{i}", depth + 1)
+                    r, u = self._v(v, s["items"], f"{at}/{i}", depth + 1)
+                else:
+                    continue
+                p += r
+                und = und or u
             if isinstance(s.get("minItems"), int) and len(inst) < s["minItems"]:
                 p.append(f"at {where}: fewer than {s['minItems']} items")
             if isinstance(s.get("maxItems"), int) and len(inst) > s["maxItems"]:
                 p.append(f"at {where}: more than {s['maxItems']} items")
-            if s.get("uniqueItems") is True and len({_canon(x) for x in inst}) < len(inst):
-                p.append(f"at {where}: items are not unique")
+            if s.get("uniqueItems") is True:
+                if self._over(len(inst)):
+                    return p, True
+                if len({self._c(x) for x in inst}) < len(inst):
+                    p.append(f"at {where}: items are not unique")
         if isinstance(inst, str):
             if isinstance(s.get("minLength"), int) and len(inst) < s["minLength"]:
                 p.append(f"at {where}: shorter than {s['minLength']} characters")
             if isinstance(s.get("maxLength"), int) and len(inst) > s["maxLength"]:
                 p.append(f"at {where}: longer than {s['maxLength']} characters")
             if isinstance(s.get("pattern"), str):
-                try:
-                    if not re.search(s["pattern"], inst):
-                        p.append(f"at {where}: {inst[:60]!r} does not match {s['pattern']!r}")
-                except re.error:
-                    self.not_graded.add("pattern")
+                hit, u = self._match(s["pattern"], inst, "pattern")
+                und = und or u
+                if hit is False:
+                    p.append(f"at {where}: {inst[:60]!r} does not match {s['pattern']!r}")
         if _type_ok(inst, "number"):
             for k in ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"):
                 b = s.get(k)
@@ -164,36 +351,55 @@ class Validator:
                 if bad:
                     p.append(f"at {where}: {inst} violates {k} {b}")
             m: Any = s.get("multipleOf")
-            if _type_ok(m, "number") and m > 0 and not float(inst / m).is_integer():
+            if _type_ok(m, "number") and m > 0 and not _multiple(inst, m):
                 p.append(f"at {where}: {inst} is not a multiple of {m}")
         for k in ("allOf", "anyOf", "oneOf"):
             subs = s.get(k)
             if not isinstance(subs, list):
                 continue
             res = [self._v(inst, x, at, depth + 1) for x in subs]
-            ok = sum(1 for r in res if not r)
+            holds = sum(1 for r, u in res if not r and not u)      # branches the value is known to satisfy
+            open_ = sum(1 for r, u in res if not r and u)          # branches with no problem, but not decided
             if k == "allOf":
-                for r in res:
+                for r, u in res:
                     p += r
-            elif k == "anyOf" and ok == 0:
-                p.append(f"at {where}: matches none of anyOf ({'; '.join(r[0] for r in res if r)[:160]})")
-            elif k == "oneOf" and ok != 1:
-                p.append(f"at {where}: matches {ok} of oneOf, not exactly 1")
-        if "not" in s and not self._v(inst, s["not"], at, depth + 1):
-            p.append(f"at {where}: matches a schema under not")
-        return p
+                    und = und or u
+            elif k == "anyOf":
+                if holds == 0 and open_ == 0:
+                    p.append(f"at {where}: matches none of anyOf ({'; '.join(r[0] for r, _ in res if r)[:160]})")
+                elif holds == 0:
+                    und = True
+            elif open_ == 0:
+                if holds != 1:
+                    p.append(f"at {where}: matches {holds} of oneOf, not exactly 1")
+            elif holds > 1:
+                p.append(f"at {where}: matches at least {holds} of oneOf, not exactly 1")
+            else:
+                und = True
+        if "not" in s:
+            r, u = self._v(inst, s["not"], at, depth + 1)
+            if not r and not u:
+                p.append(f"at {where}: matches a schema under not")
+            elif not r:
+                und = True
+        return p, und
+
+
+def _multiple(x: Any, m: Any) -> bool:
+    """x is a multiple of m (m > 0). As it always was for every pair a double can hold; exact for an integer past a
+    double, where the division raised."""
+    try:
+        return float(x / m).is_integer()
+    except OverflowError:
+        pass
+    try:
+        return Fraction(x) % Fraction(m) == 0
+    except (OverflowError, ValueError):  # m is an infinity: every finite number divided by it is 0
+        return True
 
 
 def _canon(v: Any) -> str:
     return json.dumps(v, sort_keys=True, separators=(",", ":"))
-
-
-def _same(a: Any, b: Any) -> bool:
-    if _type_ok(a, "number") and _type_ok(b, "number"):
-        return bool(a == b)
-    if isinstance(a, bool) != isinstance(b, bool):
-        return False
-    return _canon(a) == _canon(b)
 
 
 def _external_refs(s: Any, at: str = "") -> list[str]:
@@ -233,15 +439,29 @@ def check_bazaar(pr: Any) -> list[CheckResult]:
     if declared is not None and str(declared).rstrip("#") != DRAFT_2020_12:
         probs.append(f"schema declares $schema {declared!r}; the bazaar extension requires Draft 2020-12")
     probs += _external_refs(schema)
-    v = Validator(schema)
-    probs += v.validate(info)
+    v = Validator(schema, matcher=untrusted.DEFAULT)
+    found = v.validate(info)
+    probs += found
     inp = info.get("input")
     if isinstance(inp, dict) and inp.get("type") not in ("http", "mcp"):
         probs.append(f"info.input.type is {inp.get('type')!r}, not \"http\" or \"mcp\"")
+    # The schema ran into a limit and the walk did not reach its end. Whatever was established stands; with nothing
+    # established the info is still not known to be valid, so P9 is not passed. The endpoint never chooses its verdict.
+    limited = bool(v.could_not_grade) and not found
+    if limited:
+        probs.append("the suite could not check info against this schema to the end (" + "; ".join(v.could_not_grade)
+                     + "), so P9 is not passed; this is not a statement that the schema is wrong")
     detail: Json = {"problems": probs[:20], "input_type": inp.get("type") if isinstance(inp, dict) else None}
+    if v.could_not_grade:
+        detail["could_not_grade"] = v.could_not_grade
     if v.not_graded:
         detail["keywords_not_graded"] = sorted(v.not_graded)
-    if probs:
+    if v.why_not:  # a pattern that got no answer for a reason of ours: the result says which
+        detail["patterns_not_graded_because"] = sorted(v.why_not)
+    if limited and len(probs) == 1:
+        detail["fix"] = ("a schema and example that can be checked within the suite's limits: fewer steps, and "
+                         "patterns whose match ends")
+    elif probs:
         detail["fix"] = ("make the example in info match the schema, or the schema match what the endpoint accepts; "
                          "a facilitator validates info against schema before cataloging")
     return [result(P9, not probs, detail)]
@@ -267,27 +487,42 @@ def fetch_well_known(url: str, timeout: float = 15, opener: Any = None) -> Json:
         status, body = int(e.code), e.read(MAX_BYTES + 1)
     doc: Any = None
     try:
-        doc = json.loads(body) if status == 200 else None
+        doc = untrusted.loads(body) if status == 200 else None
     except ValueError:
         doc = ValueError
     return {"url": req.full_url, "status": status, "doc": doc}
 
 
 def _same_site(url: str, host: str) -> bool:
-    u = urllib.parse.urlsplit(url)
-    h, base = (u.hostname or "").lower(), host.lower()
+    try:
+        u = urllib.parse.urlsplit(url)
+        h = (u.hostname or "").lower()
+    except ValueError:  # a URL in the manifest that does not parse (a broken IPv6 literal) is on no site
+        return False
+    base = host.lower()
     return u.scheme == "https" and (h == base or h.endswith("." + base))
 
 
 def _strip(url: str) -> str:
-    u = urllib.parse.urlsplit(url)
-    return urllib.parse.urlunsplit((u.scheme, (u.hostname or "").lower() + (f":{u.port}" if u.port else ""),
+    """scheme://host[:port]/path, with no query, fragment or trailing slash; "" for a URL that does not parse (a port
+    out of range, a broken IPv6 literal), which then equals no other URL's."""
+    try:
+        u = urllib.parse.urlsplit(url)
+        port = u.port
+    except ValueError:
+        return ""
+    return urllib.parse.urlunsplit((u.scheme, (u.hostname or "").lower() + (f":{port}" if port else ""),
                                     u.path.rstrip("/") or "/", "", ""))
+
+
+def _list(v: Any) -> list[Any]:
+    """v when it is a list, else nothing to walk: a manifest member that should be a list may be anything."""
+    return v if isinstance(v, list) else []
 
 
 def _resource_urls(doc: Json) -> list[str]:
     out: list[str] = []
-    for r in doc.get("resources") or []:
+    for r in _list(doc.get("resources")):
         if isinstance(r, str):
             out.append(r)
         elif isinstance(r, dict):
@@ -295,7 +530,7 @@ def _resource_urls(doc: Json) -> list[str]:
                 if isinstance(r.get(k), str):
                     out.append(r[k])
                     break
-    for r in doc.get("remotes") or []:  # MCP servers listed as remotes (the MCP registry's server.json shape)
+    for r in _list(doc.get("remotes")):  # MCP servers listed as remotes (the MCP registry's server.json shape)
         if isinstance(r, dict) and isinstance(r.get("url"), str):
             out.append(r["url"])
     return out
@@ -310,7 +545,7 @@ def _declared_terms(doc: Json, target: str) -> list[Json]:
                 terms.append(x)
 
     add(doc.get("accepts"))
-    for r in doc.get("resources") or []:
+    for r in _list(doc.get("resources")):
         if isinstance(r, dict) and _strip(str(r.get("url") or r.get("resource") or "")) == _strip(target):
             add(r.get("accepts"))
     return terms
