@@ -1147,6 +1147,8 @@ graph LR
   interdeps_map["interdeps-map<br/>doc"]
   interdeps_tests["interdeps-tests<br/>test"]
   coverage["coverage<br/>code"]
+  surface["surface<br/>code"]
+  system_map["system-map<br/>code"]
   traceability["traceability<br/>code"]
   contract["contract<br/>contract"]
   proposals["proposals<br/>contract"]
@@ -1194,6 +1196,13 @@ graph LR
   coverage ==> interdeps_map
   coverage ==> docs
   coverage -.-> py_tests
+  surface ==> interdeps_map
+  surface ==> docs
+  surface -.-> py_tests
+  system_map ==> interdeps_map
+  system_map ==> docs
+  system_map -.-> ci
+  system_map -.-> py_tests
   catalog -.-> coverage
   catalog -.-> traceability
   traceability ==> docs
@@ -1302,6 +1311,8 @@ graph LR
 | interdeps-map | doc | `docs/INTERDEPENDENCY.md` | this map |
 | interdeps-tests | test | `tests/test_interdeps.py`; `tests/test_interdeps_shipped_ranges.py` | the generator's tests |
 | coverage | code | `tools/build_coverage.py` | the generator of the check table in docs/COVERAGE.md |
+| surface | code | `tools/surface.py` | the public-surface snapshot tool and its 1.7.0 compatibility baseline, checked in CI |
+| system-map | code | `tools/system_map.py` | the system map gate: every stage has code, unit tests and an end-to-end test that names its tool |
 | traceability | code | `tools/traceability.py` | the generator of docs/TRACEABILITY.md: every check classified normative (with its spec anchor) or hardening |
 | contract | contract | `proofline.json`; `proofline.json.sig`; `guard/owner.pub` | the owner-signed contract, its signature and key |
 | proposals | contract | `docs/proposals/**` | proposed, unsigned contract addenda |
@@ -1352,6 +1363,13 @@ graph LR
 | coverage | interdeps-map | update |
 | coverage | docs | update |
 | coverage | py-tests | review |
+| surface | interdeps-map | update |
+| surface | docs | update |
+| surface | py-tests | review |
+| system-map | interdeps-map | update |
+| system-map | docs | update |
+| system-map | ci | review |
+| system-map | py-tests | review |
 | catalog | coverage | review |
 | catalog | traceability | review |
 | traceability | docs | update |

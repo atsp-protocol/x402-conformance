@@ -1,14 +1,21 @@
 """XC-227: nothing that worked in 1.7.0 is removed, and an empty consent lists nothing."""
 from __future__ import annotations
-import contextlib, io, json, os, sys, tempfile, unittest
+
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
 from pathlib import Path
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
-import surface  # noqa: E402
 import maintainer_run as M  # noqa: E402
+import surface  # noqa: E402
 
 SNAP = os.path.join(ROOT, "docs", "compat", "surface-1.7.0.json")
 
@@ -46,8 +53,10 @@ class NoConsentNoListing(unittest.TestCase):
         pkg = root / "project" / "demo-pkg"
         pkg.mkdir(parents=True)
         (pkg / "package.json").write_text(json.dumps({"name": "demo-x402-pkg", "version": "1.2.3"}), encoding="utf-8")
-        temp = d / "runner-temp"; temp.mkdir()
-        out = d / "github-output"; out.write_text("")
+        temp = d / "runner-temp"
+        temp.mkdir()
+        out = d / "github-output"
+        out.write_text("")
         env = {"GITHUB_ACTOR": "mgillr", "GITHUB_TRIGGERING_ACTOR": "mgillr",
                "RUNNER_TEMP": str(temp), "GITHUB_OUTPUT": str(out), "PATH": os.environ.get("PATH", ""),
                "X402_CONSENT": ""}
@@ -75,7 +84,8 @@ class NoConsentNoListing(unittest.TestCase):
     def test_no_consent_leaves_row_and_attestation_tree_unchanged(self):
         # A surface-preservation run never creates a listing artefact in the tree without consent.
         d = Path(tempfile.mkdtemp(prefix="xc227b-"))
-        rows = d / "matrix" / "rows"; rows.mkdir(parents=True)
+        rows = d / "matrix" / "rows"
+        rows.mkdir(parents=True)
         row = {"schema": "x402-conformance.matrix-row/1", "slug": "demo-pkg", "version": "1.2.3",
                "networks": ["eip155:84532"], "consent": {"listing": True, "maintainer_run": False},
                "maintainer": {"kind": "package", "package": {"registry": "npm", "name": "demo-x402-pkg",
@@ -84,7 +94,10 @@ class NoConsentNoListing(unittest.TestCase):
         p = rows / "demo-pkg.json"
         p.write_text(json.dumps(row), encoding="utf-8")
         before = {str(x): x.read_bytes() for x in d.rglob("*") if x.is_file()}
-        temp = d / "rt"; temp.mkdir(); out = d / "gh-output"; out.write_text("")
+        temp = d / "rt"
+        temp.mkdir()
+        out = d / "gh-output"
+        out.write_text("")
         env = {"GITHUB_ACTOR": "mgillr", "GITHUB_TRIGGERING_ACTOR": "mgillr", "RUNNER_TEMP": str(temp),
                "GITHUB_OUTPUT": str(out), "PATH": os.environ.get("PATH", ""), "X402_CONSENT": ""}
         calls = []

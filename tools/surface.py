@@ -149,10 +149,7 @@ def collect(ref: str | None = None) -> dict:
 def missing_entries(snapshot: dict, current: dict) -> list[str]:
     """Entries present in the snapshot surface but absent from the current surface."""
     out = []
-    for a, b in (
-        ("python_cli", None), ("devnet_cli", None), ("ts_cli", None),
-        ("action", None), ("conformance_workflow", None), ("ts_exports", None),
-    ):
+    for a in ("python_cli", "devnet_cli", "ts_cli", "action", "conformance_workflow", "ts_exports"):
         old, new = snapshot.get(a, {}), current.get(a, {})
         if isinstance(old, dict) and isinstance(new, dict):
             for k, vals in old.items():

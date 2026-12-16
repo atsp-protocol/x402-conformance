@@ -91,6 +91,8 @@ jobs:
       - run: pip install pyyaml==6.0.2
       - name: README, CHANGELOG, architecture, spec, VV, coverage and the interdependency map are aligned
         run: python3 tools/interdeps.py --docs
+      - name: The system map gate passes
+        run: python3 tools/system_map.py --check
   parity:
     # XC-56: the shared vector set against the official TypeScript, Python and Go libraries at docs/parity/pin, offline.
     runs-on: ubuntu-latest

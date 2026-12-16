@@ -1,5 +1,11 @@
 """XC-221: matrix_rows.py --write generates docs/ADOPTION.md's listed-row block and --check fails on edits."""
-import os, shutil, subprocess, sys, tempfile, unittest
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOL = os.path.join(ROOT, "tools", "matrix_rows.py")
 
@@ -42,7 +48,9 @@ class AdoptionBlock(unittest.TestCase):
     def test_check_fails_on_hand_edited_block(self):
         self.assertEqual(self.run_tool("--write").returncode, 0)
         p = os.path.join(self.root, "docs", "ADOPTION.md")
-        text = open(p).read().replace("| project | CI run | date listed |", "| project | CI run | date listed |\n| evil | [run](x) | 2099-01-01 |", 1)
+        evil = "| evil | [run](x) | 2099-01-01 |"
+        text = open(p).read().replace("| project | CI run | date listed |",
+                                      "| project | CI run | date listed |\n" + evil, 1)
         open(p, "w").write(text)
         r = self.run_tool("--check")
         self.assertNotEqual(r.returncode, 0)
