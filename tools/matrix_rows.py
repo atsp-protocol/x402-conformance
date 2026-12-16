@@ -78,6 +78,11 @@ CONSENTS = {"listing": "list this project", "data_license": "CC BY 4.0", "testne
             "badge": "Display the badge in our README with attribution to Optitransfer/x402-conformance"}
 HOOK = ("Free run program", "Install the notify hook")
 MAINTAINER = ("Maintainer run", "Optitransfer may run the suite against the endpoint or package named here, by arrangement")
+# XC-229: url mode through the form. A ticked box is written into the row's consent; an unticked one is never written,
+# so a row without the ticks is as before. The signed run must carry the same consent (tools/auto_listing.py).
+URL_MODE = ("url mode (a service that runs only in production)",
+            {"unpaid_live": "unpaid_live: my CI may send unpaid GET requests to my own URL",
+             "unpaid_post": "unpaid_post: my CI may send one unpaid POST"})
 # The facilitator kind's written permission (XC-171), from the facilitator's operator. Written to the row only when
 # ticked, so a row without it reads as before.
 FACILITATOR_OPERATOR = ("Facilitator operator",
@@ -152,6 +157,9 @@ def from_issue(body: str, issue_url: str, today: str = "") -> tuple[dict[str, ob
                                               re.M | re.I))
     if re.search(r"^- \[[xX]\] .*" + re.escape(FACILITATOR_OPERATOR[1]), s.get(FACILITATOR_OPERATOR[0], ""), re.M | re.I):
         ticked["facilitator_operator"] = True
+    for key, words in URL_MODE[1].items():
+        if re.search(r"^- \[[xX]\] .*" + re.escape(words), s.get(URL_MODE[0], ""), re.M | re.I):
+            ticked[key] = True
     endpoint = s.get(LABELS["testnet_endpoint"], "").strip()
     envs = items(s.get(LABELS["environments"], ""))
     if ticked["hook"] and not (endpoint and "testnet" in envs):

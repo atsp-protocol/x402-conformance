@@ -302,7 +302,11 @@ P9 and P10, and R16a when you consented to the HEAD; R24 and every other check a
 from url mode shows "Live unpaid (project CI)", and on a mainnet network the note "Unpaid checks (live, mainnet):
 paid steps not exercised". Url mode is the only way a row can name a mainnet network.
 
-Then link that run on the row form. The `matrix-row` workflow opens the row's pull request as before;
+Then link that run on the row form, and tick the form's url-mode boxes: `unpaid_live` (needed for a url-mode row), and
+`unpaid_post` when your run sends the POST. The form writes a ticked box into your row's `consent` and never an
+unticked one; a tick alone lists nothing, because the run your CI signs must carry the same words. Without the
+`unpaid_live` tick the pull request is not labelled for the automatic path and waits for a maintainer. The
+`matrix-row` workflow opens the row's pull request as before;
 `tools/auto_listing.py label` verifies the signed run (signer `suite-workflow` at an accepted release, a GitHub-hosted
 runner, your repository, the row and all four consents in the signed `run.json`) and labels the pull request
 `matrix-row: auto`. Listed automatically means the hourly `matrix-auto-merge` workflow merges it only when:
