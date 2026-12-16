@@ -99,6 +99,7 @@ def run(faults=()):
                            slow=lambda: R.HttpFacilitator(url + "/slow", timeout=0.05))
     finally:
         srv.shutdown()
+        srv.server_close()
     return {r["check"].split()[0] for r in res if not r["pass"]}, res
 
 
