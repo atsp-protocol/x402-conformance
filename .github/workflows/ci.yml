@@ -93,6 +93,8 @@ jobs:
         run: python3 tools/interdeps.py --docs
       - name: The system map gate passes
         run: python3 tools/system_map.py --check
+      - name: The coverage ledger has evidence, a task or a stated reason for every row
+        run: python3 tools/coverage_ledger.py --check
   parity:
     # XC-56: the shared vector set against the official TypeScript, Python and Go libraries at docs/parity/pin, offline.
     runs-on: ubuntu-latest

@@ -178,6 +178,16 @@ with the operator's permission, and none has been asked yet ([MATRIX.md](MATRIX.
 longer names open-source facilitators that have not accepted. Verify-only F checks against open-source facilitators
 built at pinned commits and run on loopback as my own instances are signed as XC-51 and not built yet.
 
+## Coverage ledger
+
+The [coverage ledger](coverage-ledger.json) lists every inventoried facilitator, chain family, SDK language, scheme,
+transport and extension, each with evidence from the suite's own loopback runs on reference code, a task id that will
+produce that evidence, or a stated out-of-reach reason (`hosted-only`, `mainnet-only`, `needs-credentials`,
+`needs-proprietary-runtime`, `spec-only-no-implementation`). It never carries a result for a third-party project that
+has not opted in; hosted-only facilitators are out of reach for `/verify` and `/settle` runs. `tools/coverage_ledger.py
+--check` verifies it in CI, and `tools/evidence_guard.py` is the shared guard for coverage slices (testnet ids only,
+loopback facilitator URLs only, no `/settle` unless the task allows it).
+
 ## Lean models
 
 `lean/X402Conformance/`: the credit rule (`Settlement.lean`: `credit_sound`, `step_idem`, `step_nodup`, `run_nodup`),

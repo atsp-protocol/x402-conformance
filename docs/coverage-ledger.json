@@ -1,0 +1,937 @@
+{
+ "schema": "x402-conformance.coverage-ledger/1",
+ "sources": [
+  "docs.x402.org facilitators",
+  "2026-10-20 live run",
+  "GitHub search: x402 facilitator",
+  "upstream x402 e2e mechanisms catalog and sdk-features"
+ ],
+ "facilitators": [
+  {
+   "name": "AlgoVoi",
+   "url": "https://pay.algovoi.co.uk",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "Built on Stellar",
+   "url": "https://developers.stellar.org/docs/build/apps/x402/built-on-stellar",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "CDP Facilitator",
+   "url": "https://docs.cdp.coinbase.com/x402/docs/quickstart-sellers",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "Celo Facilitator",
+   "url": "https://x402.celo.org",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "Circle Facilitator Service",
+   "url": "https://developers.circle.com/facilitator-service",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "Corbits",
+   "url": "https://corbits.dev",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "CSPR.cloud x402 Facilitator",
+   "url": "https://docs.cspr.cloud/x402-facilitator-api/reference",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "Dexter",
+   "url": "https://dexter.cash/facilitator",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "Fireblocks Facilitator",
+   "url": "https://developers.fireblocks.com/docs/x402-facilitator-overview",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "FTP Canton Facilitator",
+   "url": "https://www.ftptech.xyz/x402",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "HPP Facilitator",
+   "url": "https://docs.hpp.io/x402/facilitator",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "Meridian",
+   "url": "https://mrdn.finance",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "Mogami Facilitator",
+   "url": "https://facilitator.mogami.tech",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "NEAR x402 Facilitator",
+   "url": "https://x402.mikedotexe.com/",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "PayAI Facilitator",
+   "url": "https://facilitator.payai.network",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "Polygon Facilitator",
+   "url": "https://docs.polygon.technology/payment-services/agentic-payments/x402/intro/",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "Radius Facilitator",
+   "url": "https://facilitator.radiustech.xyz",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "Solvador",
+   "url": "https://solvador.com",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "Sui Facilitator (UIG Studios)",
+   "url": "https://github.com/DrVelvetFog/sui-x402-facilitator",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "T54 XRPL Facilitator",
+   "url": "https://xrpl-x402.t54.ai",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "Tempo x402 Facilitator",
+   "url": "https://tempo.com/developers/docs/guide/machine-payments/x402-facilitator",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "X Pay",
+   "url": "https://x-pay.llc/",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "TRDEFI Arc Facilitator",
+   "url": "https://trdefi-arc-facilitator.netlify.app",
+   "kind": "hosted",
+   "source": "docs.x402.org facilitators",
+   "reason": "hosted-only"
+  },
+  {
+   "name": "Self-hosted reference facilitator (@x402/core, @x402/svm 2.28.0)",
+   "url": "http://127.0.0.1:4402",
+   "kind": "self-hosted",
+   "source": "suite reference",
+   "evidence": "evidence/devnet"
+  },
+  {
+   "name": "qntx/facilitator",
+   "url": "https://github.com/qntx/facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "accensa/x402-facilitator-stellar",
+   "url": "https://github.com/accensa/x402-facilitator-stellar",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "michielpost/x402-dev",
+   "url": "https://github.com/michielpost/x402-dev",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "Dhaiwat10/x402-sovereign",
+   "url": "https://github.com/Dhaiwat10/x402-sovereign",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "bentatum/OpenFacilitator",
+   "url": "https://github.com/bentatum/OpenFacilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "daydreamsai/facilitator",
+   "url": "https://github.com/daydreamsai/facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "gosuda/x402-facilitator",
+   "url": "https://github.com/gosuda/x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "X402blockchains/x402-registry",
+   "url": "https://github.com/X402blockchains/x402-registry",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "Swader/x402facilitators",
+   "url": "https://github.com/Swader/x402facilitators",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "ChaosChain/chaoschain-x402",
+   "url": "https://github.com/ChaosChain/chaoschain-x402",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "LumenRoute/lumenbazaar-backend",
+   "url": "https://github.com/LumenRoute/lumenbazaar-backend",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "Sperax/USDs-x402-facilitator",
+   "url": "https://github.com/Sperax/USDs-x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "Vellar-Wallet/vellar-facilitator",
+   "url": "https://github.com/Vellar-Wallet/vellar-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "Jnix2007/x402-demo",
+   "url": "https://github.com/Jnix2007/x402-demo",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "nuwa-protocol/x402-exec",
+   "url": "https://github.com/nuwa-protocol/x402-exec",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "OpenZeppelin/relayer-plugin-x402-facilitator",
+   "url": "https://github.com/OpenZeppelin/relayer-plugin-x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "algorandfoundation/x402-flight-search-demo",
+   "url": "https://github.com/algorandfoundation/x402-flight-search-demo",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "ChainSafe/canton-x402-sdk",
+   "url": "https://github.com/ChainSafe/canton-x402-sdk",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "0xKoda/x402-facilitator",
+   "url": "https://github.com/0xKoda/x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "BelgacemElbar/amnt-x402-facilitator",
+   "url": "https://github.com/BelgacemElbar/amnt-x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "x402-Systems/xmr-x402-facilitator",
+   "url": "https://github.com/x402-Systems/xmr-x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "x402Stacks/x402-stacks-facilitator",
+   "url": "https://github.com/x402Stacks/x402-stacks-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "nirholas/modelcontextprotocol.name",
+   "url": "https://github.com/nirholas/modelcontextprotocol.name",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "BofAI/x402-facilitator",
+   "url": "https://github.com/BofAI/x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "make-software/casper-x402",
+   "url": "https://github.com/make-software/casper-x402",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "OpenGradient/inference-facilitator",
+   "url": "https://github.com/OpenGradient/inference-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "smartflowproai-lang/solana-x402-facilitator",
+   "url": "https://github.com/smartflowproai-lang/solana-x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "nerochain/nero-x402",
+   "url": "https://github.com/nerochain/nero-x402",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "nhevers/project-r0x",
+   "url": "https://github.com/nhevers/project-r0x",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "getAlby/x402-facilitator",
+   "url": "https://github.com/getAlby/x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "nirholas/x402-facilitator",
+   "url": "https://github.com/nirholas/x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "adipundir/starknet-x402",
+   "url": "https://github.com/adipundir/starknet-x402",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "agent-guide/go-x402-facilitator",
+   "url": "https://github.com/agent-guide/go-x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "cardano-foundation/cardano-x402-facilitator",
+   "url": "https://github.com/cardano-foundation/cardano-x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "fortylabs/local-x402-facilitator",
+   "url": "https://github.com/fortylabs/local-x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "brave-experiments/private-x402-gateway",
+   "url": "https://github.com/brave-experiments/private-x402-gateway",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "mogami-tech/x402-facilitator",
+   "url": "https://github.com/mogami-tech/x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "ravenofdoom/stakefy-x402",
+   "url": "https://github.com/ravenofdoom/stakefy-x402",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "mcccsm/x402-list-mcp",
+   "url": "https://github.com/mcccsm/x402-list-mcp",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "melonask/facilitator",
+   "url": "https://github.com/melonask/facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "primev/mainnet-x402-facilitator",
+   "url": "https://github.com/primev/mainnet-x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "OviatoHQ/x402-facilitator-hono",
+   "url": "https://github.com/OviatoHQ/x402-facilitator-hono",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "raid-guild/x402-facilitator-go",
+   "url": "https://github.com/raid-guild/x402-facilitator-go",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "Vellar-Wallet/vellar-playground",
+   "url": "https://github.com/Vellar-Wallet/vellar-playground",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "crypto-com/facilitator-client-ts",
+   "url": "https://github.com/crypto-com/facilitator-client-ts",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "hummusonrails/x402-facilitator",
+   "url": "https://github.com/hummusonrails/x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "Vellar-Wallet/vellar-explorer",
+   "url": "https://github.com/Vellar-Wallet/vellar-explorer",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "atsp-protocol/x402-conformance",
+   "url": "https://github.com/atsp-protocol/x402-conformance",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "AceDataCloud/FacilitatorX402",
+   "url": "https://github.com/AceDataCloud/FacilitatorX402",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "SemanticPay/wdk-wallet-evm-x402-facilitator",
+   "url": "https://github.com/SemanticPay/wdk-wallet-evm-x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "gonkalabs/x402-gonka",
+   "url": "https://github.com/gonkalabs/x402-gonka",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "Hydraprotocol402/Hydra-Facilitator",
+   "url": "https://github.com/Hydraprotocol402/Hydra-Facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "tolgayayci/rail402",
+   "url": "https://github.com/tolgayayci/rail402",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "0d1026/Rialto",
+   "url": "https://github.com/0d1026/Rialto",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "ohld/x402-ton-facilitator",
+   "url": "https://github.com/ohld/x402-ton-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "xarmian/rome-x402-mcp",
+   "url": "https://github.com/xarmian/rome-x402-mcp",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "kevzzsk/x402-fl",
+   "url": "https://github.com/kevzzsk/x402-fl",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "nirholas/robinhood-chain-x402",
+   "url": "https://github.com/nirholas/robinhood-chain-x402",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "fastnear/x402-facilitator",
+   "url": "https://github.com/fastnear/x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "402md/facilitator",
+   "url": "https://github.com/402md/facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "cryptonly-net/x402",
+   "url": "https://github.com/cryptonly-net/x402",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "xpaysh/xpay-x402",
+   "url": "https://github.com/xpaysh/xpay-x402",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "springmint/x402-sdk-ts",
+   "url": "https://github.com/springmint/x402-sdk-ts",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "artlu99/my-x402-facilitator",
+   "url": "https://github.com/artlu99/my-x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "snc2work/x402-facilitator-hono",
+   "url": "https://github.com/snc2work/x402-facilitator-hono",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "oasisprotocol/rofl-x402-facilitator",
+   "url": "https://github.com/oasisprotocol/rofl-x402-facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "robgilmore26/nanoroute",
+   "url": "https://github.com/robgilmore26/nanoroute",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "rplryan/x402-discovery-mcp",
+   "url": "https://github.com/rplryan/x402-discovery-mcp",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "seyoj7/ghostrail",
+   "url": "https://github.com/seyoj7/ghostrail",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "springmint/x402-sdk-go",
+   "url": "https://github.com/springmint/x402-sdk-go",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "pursekeeper/skill",
+   "url": "https://github.com/pursekeeper/skill",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "otomat-fun/otomat",
+   "url": "https://github.com/otomat-fun/otomat",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "ShinjukuStaition/shinjuku-shield",
+   "url": "https://github.com/ShinjukuStaition/shinjuku-shield",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "Arvmor/xByte",
+   "url": "https://github.com/Arvmor/xByte",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "X402blockchains/X402blockchains",
+   "url": "https://github.com/X402blockchains/X402blockchains",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "X402blockchains/arc-x402-registry",
+   "url": "https://github.com/X402blockchains/arc-x402-registry",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "ramosdiegocom/facilitator",
+   "url": "https://github.com/ramosdiegocom/facilitator",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "57blocks/agentsmith-contracts",
+   "url": "https://github.com/57blocks/agentsmith-contracts",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "bus402/x402-sandbox",
+   "url": "https://github.com/bus402/x402-sandbox",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  },
+  {
+   "name": "X402blockchains/x402blockchain",
+   "url": "https://github.com/X402blockchains/x402blockchain",
+   "kind": "self-hosted",
+   "source": "GitHub search: x402 facilitator",
+   "task": "XC-51"
+  }
+ ],
+ "chains": [
+  {
+   "name": "eip155",
+   "family": "EVM",
+   "caip2": "eip155:84532",
+   "evidence": "evidence/impl-matrix/express-2.28.0"
+  },
+  {
+   "name": "base",
+   "family": "Base (EVM)",
+   "caip2": "eip155:84532",
+   "evidence": "evidence/impl-matrix/express-2.28.0"
+  },
+  {
+   "name": "solana",
+   "family": "Solana",
+   "caip2": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+   "evidence": "evidence/devnet"
+  },
+  {
+   "name": "polygon",
+   "family": "Polygon (EVM)",
+   "caip2": "eip155:80002",
+   "reason": "spec-only-no-implementation"
+  },
+  {
+   "name": "tvm",
+   "family": "TON (TVM)",
+   "caip2": "tvm:-3",
+   "reason": "spec-only-no-implementation"
+  },
+  {
+   "name": "algorand",
+   "family": "Algorand (AVM)",
+   "caip2": "algorand:SGO1GKSzyE7IEPItTxCByw9x8FmnrCDe",
+   "reason": "spec-only-no-implementation"
+  },
+  {
+   "name": "stellar",
+   "family": "Stellar",
+   "caip2": "stellar:testnet",
+   "reason": "spec-only-no-implementation"
+  },
+  {
+   "name": "aptos",
+   "family": "Aptos",
+   "caip2": "aptos:2",
+   "reason": "spec-only-no-implementation"
+  },
+  {
+   "name": "hedera",
+   "family": "Hedera",
+   "caip2": "hedera:testnet",
+   "reason": "spec-only-no-implementation"
+  },
+  {
+   "name": "keeta",
+   "family": "Keeta",
+   "caip2": "keeta:testnet",
+   "reason": "spec-only-no-implementation"
+  },
+  {
+   "name": "near",
+   "family": "NEAR",
+   "caip2": "near:testnet",
+   "reason": "spec-only-no-implementation"
+  },
+  {
+   "name": "canton",
+   "family": "Canton",
+   "caip2": "canton:testnet",
+   "reason": "spec-only-no-implementation"
+  },
+  {
+   "name": "ccd",
+   "family": "Concordium",
+   "caip2": "ccd:testnet",
+   "reason": "spec-only-no-implementation"
+  },
+  {
+   "name": "xrpl",
+   "family": "XRPL",
+   "caip2": "xrpl:1",
+   "reason": "spec-only-no-implementation"
+  },
+  {
+   "name": "cardano",
+   "family": "Cardano",
+   "caip2": "cardano:preprod",
+   "reason": "spec-only-no-implementation"
+  },
+  {
+   "name": "sui",
+   "family": "Sui",
+   "caip2": "sui:testnet",
+   "reason": "spec-only-no-implementation"
+  },
+  {
+   "name": "atto",
+   "family": "Atto",
+   "caip2": "atto:dev",
+   "reason": "spec-only-no-implementation"
+  },
+  {
+   "name": "casper",
+   "family": "Casper",
+   "caip2": "casper:testnet",
+   "reason": "spec-only-no-implementation"
+  }
+ ],
+ "languages": [
+  {
+   "name": "TypeScript",
+   "evidence": "evidence/parity/6b6ee91fee027b540faabcb25774e73851006c3b"
+  },
+  {
+   "name": "Python",
+   "evidence": "evidence/parity/6b6ee91fee027b540faabcb25774e73851006c3b"
+  },
+  {
+   "name": "Go",
+   "evidence": "evidence/parity/6b6ee91fee027b540faabcb25774e73851006c3b"
+  },
+  {
+   "name": "Java",
+   "task": "XC-51"
+  },
+  {
+   "name": "Rust",
+   "task": "XC-51"
+  },
+  {
+   "name": "Ruby",
+   "task": "XC-51"
+  },
+  {
+   "name": "Elixir",
+   "task": "XC-51"
+  },
+  {
+   "name": "C#",
+   "task": "XC-51"
+  },
+  {
+   "name": "PHP",
+   "task": "XC-51"
+  }
+ ],
+ "schemes": [
+  {
+   "name": "exact",
+   "evidence": "evidence/parity/6b6ee91fee027b540faabcb25774e73851006c3b"
+  },
+  {
+   "name": "upto",
+   "task": "XC-51"
+  },
+  {
+   "name": "batch-settlement",
+   "task": "XC-51"
+  }
+ ],
+ "transports": [
+  {
+   "name": "http",
+   "evidence": "evidence/impl-matrix/express-2.28.0"
+  },
+  {
+   "name": "mcp",
+   "task": "XC-51"
+  },
+  {
+   "name": "a2a",
+   "task": "XC-51"
+  }
+ ],
+ "extensions": [
+  {
+   "name": "bazaar",
+   "task": "XC-51"
+  },
+  {
+   "name": "payment-identifier",
+   "task": "XC-51"
+  },
+  {
+   "name": "sign-in-with-x",
+   "task": "XC-51"
+  },
+  {
+   "name": "eip2612-gas-sponsoring",
+   "task": "XC-51"
+  },
+  {
+   "name": "erc20-approval-gas-sponsoring",
+   "task": "XC-51"
+  }
+ ]
+}

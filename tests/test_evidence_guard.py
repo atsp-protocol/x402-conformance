@@ -81,5 +81,33 @@ class ActionEvidenceMode(unittest.TestCase):
         self.assertEqual(rc, 1)
 
 
+
+class SliceGuard(unittest.TestCase):
+    """XC-54: the shared guard refuses mainnet ids, non-loopback facilitators and /settle unless allowed."""
+
+    def test_mainnet_caip2_ids_are_refused_and_testnets_pass(self):
+        from tools import evidence_guard as G
+        for net in ("eip155:8453", "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "not-a-caip2"):
+            with self.assertRaises(G.GuardError, msg=net):
+                G.check_networks([net])
+        for net in ("eip155:84532", "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "xrpl:1"):
+            G.check_networks([net])
+
+    def test_non_loopback_facilitator_url_is_refused_and_loopback_passes(self):
+        from tools import evidence_guard as G
+        for url in ("https://facilitator.example.com", "http://10.0.0.5:4402", "https://api.x402.org"):
+            with self.assertRaises(G.GuardError, msg=url):
+                G.check_facilitator_url(url)
+        for url in ("http://127.0.0.1:4402", "http://localhost:4402", "http://[::1]:4402"):
+            G.check_facilitator_url(url)
+
+    def test_settle_call_is_refused_unless_the_task_allows_it(self):
+        from tools import evidence_guard as G
+        with self.assertRaises(G.GuardError):
+            G.check_settle("POST /settle")
+        G.check_settle("POST /verify")
+        G.check_settle("POST /settle", task_allows_settle=True)
+
+
 if __name__ == "__main__":
     unittest.main()
