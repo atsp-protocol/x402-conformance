@@ -1,5 +1,21 @@
 # Changelog
 ## Unreleased
+- Fixed: a server under test could end a run with a traceback and no verdicts, or hold it for as long as it liked.
+  One 402 was enough: a `maxTimeoutSeconds` of 401 digits, an amount of 5000 digits or a body of 100000 open brackets
+  ended `x402conf resource` with exit code 1 and no result, and a regular expression such as `(a+)+$` in the
+  endpoint's own bazaar schema, next to a value it does not match, kept P9 running for days. `x402conf live`, the
+  unpaid facilitator run and url mode had places of the same kind (a `/supported` kind whose `network` is a list or
+  whose `extra` is a number, a manifest URL that does not parse, an `invalidReason` that is a list). What a server
+  sends is now graded and never raises. An amount is read as digits and never converted. `maxTimeoutSeconds` is judged
+  as the TypeScript check judges it: an integer too large for a double is not a positive integer, so P4 fails. JSON
+  nested past the parser is an answer that does not decode. A regular expression from a server's schema (`pattern`,
+  `patternProperties`) is matched in a child process with a time limit of two seconds, never in the caller's own:
+  when the match does not end, the child is stopped and P9's detail names the keyword under `keywords_not_graded`, as
+  it already did for a pattern that Python's `re` does not compile; nothing is concluded from it. After two matches
+  lost that way, a schema's other patterns are not run. A schema whose patterns end is graded as before. The new
+  tests put more than 15,000 hostile answers through `run_resource`, `run_live`, the unpaid facilitator run, url mode
+  and the schema validator, in a child process with a hard time limit (`tests/test_hostile_input.py`). Not covered
+  by them: the offline facilitator checks, which take a facilitator object, and the TypeScript package.
 
 ## 1.7.1 (2026-12-15)
 - The contract: XC-208, Release 1.7.1, carries everything merged since 1.7.0. It adds four check ids, C6, C7, C8 and

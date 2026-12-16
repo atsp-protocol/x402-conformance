@@ -21,6 +21,7 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+from . import untrusted
 from .types import CheckResult, Json
 
 P9 = "P9 the bazaar discovery info (info.input and its examples) validates against the schema the endpoint declares"
@@ -49,7 +50,11 @@ def _type_ok(v: Any, t: str) -> bool:
     if t == "number":
         return isinstance(v, int | float) and not isinstance(v, bool)
     if t == "integer":  # JSON has one number type: 3 and 3.0 are both integers, "3" is a string
-        return isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) and float(v).is_integer()
+        if isinstance(v, bool):
+            return False
+        if isinstance(v, int):  # an integer of any size; float() and math.isfinite() raise on one past a double
+            return True
+        return isinstance(v, float) and math.isfinite(v) and v.is_integer()
     return False
 
 
@@ -62,11 +67,28 @@ def _pointer(root: Any, ref: str) -> Any:
 
 
 class Validator:
-    """validate(instance) returns a list of problems ("at /input/queryParams/limit: '3' is not of type integer")."""
+    """validate(instance) returns a list of problems ("at /input/queryParams/limit: '3' is not of type integer").
 
-    def __init__(self, schema: Any) -> None:
+    The schema and the instance both come from the endpoint. A regular expression in the schema is therefore run by a
+    Matcher (untrusted.DEFAULT unless one is given): in a child process with a time limit, never in this one. When it
+    gives no answer (the match ran past the limit, or Python's re does not compile the pattern), the keyword is
+    recorded in not_graded and nothing is concluded from it. After untrusted.MAX_KILLS matches lost to the limit, this
+    schema's other patterns are not run at all: a schema full of such patterns costs a few seconds, not its count
+    times the limit. The next schema starts with a budget of its own."""
+
+    def __init__(self, schema: Any, matcher: untrusted.Matcher | None = None) -> None:
         self.root = schema
         self.not_graded: set[str] = set()
+        self._matcher = matcher or untrusted.DEFAULT
+        self._lost = 0
+
+    def _search(self, pattern: str, text: str) -> bool | None:
+        if self._lost >= untrusted.MAX_KILLS:
+            return None
+        before = self._matcher.kills
+        hit = self._matcher.search(pattern, text)
+        self._lost += self._matcher.kills - before
+        return hit
 
     def validate(self, inst: Any) -> list[str]:
         return self._v(inst, self.root, "", 0)
@@ -106,7 +128,7 @@ class Validator:
             props: dict[str, Any] = s["properties"] if isinstance(s.get("properties"), dict) else {}
             pats: dict[str, Any] = s["patternProperties"] if isinstance(s.get("patternProperties"), dict) else {}
             for r in s.get("required", []) if isinstance(s.get("required"), list) else []:
-                if r not in inst:
+                if isinstance(r, str) and r not in inst:  # a name that is not a string names no property
                     p.append(f"at {where}: required property {r!r} is missing")
             for k, v in inst.items():
                 sub = f"{at}/{k}"
@@ -115,7 +137,13 @@ class Validator:
                     matched = True
                     p += self._v(v, props[k], sub, depth + 1)
                 for pat, ps in pats.items():
-                    if re.search(pat, k):
+                    hit = self._search(pat, k)
+                    if hit is None:
+                        # Not known whether this property is one the pattern names: it is not held against the
+                        # pattern's schema, and not called an additional property either.
+                        self.not_graded.add("patternProperties")
+                        matched = True
+                    elif hit:
                         matched = True
                         p += self._v(v, ps, sub, depth + 1)
                 if not matched and "additionalProperties" in s:
@@ -149,11 +177,11 @@ class Validator:
             if isinstance(s.get("maxLength"), int) and len(inst) > s["maxLength"]:
                 p.append(f"at {where}: longer than {s['maxLength']} characters")
             if isinstance(s.get("pattern"), str):
-                try:
-                    if not re.search(s["pattern"], inst):
-                        p.append(f"at {where}: {inst[:60]!r} does not match {s['pattern']!r}")
-                except re.error:
+                hit = self._search(s["pattern"], inst)
+                if hit is None:
                     self.not_graded.add("pattern")
+                elif not hit:
+                    p.append(f"at {where}: {inst[:60]!r} does not match {s['pattern']!r}")
         if _type_ok(inst, "number"):
             for k in ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"):
                 b = s.get(k)
@@ -164,8 +192,14 @@ class Validator:
                 if bad:
                     p.append(f"at {where}: {inst} violates {k} {b}")
             m: Any = s.get("multipleOf")
-            if _type_ok(m, "number") and m > 0 and not float(inst / m).is_integer():
-                p.append(f"at {where}: {inst} is not a multiple of {m}")
+            if _type_ok(m, "number") and m > 0:
+                try:
+                    multiple = float(inst / m).is_integer()
+                except OverflowError:  # a number past a double on either side: the division cannot be made here
+                    self.not_graded.add("multipleOf")
+                else:
+                    if not multiple:
+                        p.append(f"at {where}: {inst} is not a multiple of {m}")
         for k in ("allOf", "anyOf", "oneOf"):
             subs = s.get(k)
             if not isinstance(subs, list):
@@ -267,27 +301,42 @@ def fetch_well_known(url: str, timeout: float = 15, opener: Any = None) -> Json:
         status, body = int(e.code), e.read(MAX_BYTES + 1)
     doc: Any = None
     try:
-        doc = json.loads(body) if status == 200 else None
+        doc = untrusted.loads(body) if status == 200 else None
     except ValueError:
         doc = ValueError
     return {"url": req.full_url, "status": status, "doc": doc}
 
 
 def _same_site(url: str, host: str) -> bool:
-    u = urllib.parse.urlsplit(url)
-    h, base = (u.hostname or "").lower(), host.lower()
+    try:
+        u = urllib.parse.urlsplit(url)
+        h = (u.hostname or "").lower()
+    except ValueError:  # a URL in the manifest that does not parse (a broken IPv6 literal) is on no site
+        return False
+    base = host.lower()
     return u.scheme == "https" and (h == base or h.endswith("." + base))
 
 
 def _strip(url: str) -> str:
-    u = urllib.parse.urlsplit(url)
-    return urllib.parse.urlunsplit((u.scheme, (u.hostname or "").lower() + (f":{u.port}" if u.port else ""),
+    """scheme://host[:port]/path, with no query, fragment or trailing slash; "" for a URL that does not parse (a port
+    out of range, a broken IPv6 literal), which then equals no other URL's."""
+    try:
+        u = urllib.parse.urlsplit(url)
+        port = u.port
+    except ValueError:
+        return ""
+    return urllib.parse.urlunsplit((u.scheme, (u.hostname or "").lower() + (f":{port}" if port else ""),
                                     u.path.rstrip("/") or "/", "", ""))
+
+
+def _list(v: Any) -> list[Any]:
+    """v when it is a list, else nothing to walk: a manifest member that should be a list may be anything."""
+    return v if isinstance(v, list) else []
 
 
 def _resource_urls(doc: Json) -> list[str]:
     out: list[str] = []
-    for r in doc.get("resources") or []:
+    for r in _list(doc.get("resources")):
         if isinstance(r, str):
             out.append(r)
         elif isinstance(r, dict):
@@ -295,7 +344,7 @@ def _resource_urls(doc: Json) -> list[str]:
                 if isinstance(r.get(k), str):
                     out.append(r[k])
                     break
-    for r in doc.get("remotes") or []:  # MCP servers listed as remotes (the MCP registry's server.json shape)
+    for r in _list(doc.get("remotes")):  # MCP servers listed as remotes (the MCP registry's server.json shape)
         if isinstance(r, dict) and isinstance(r.get("url"), str):
             out.append(r["url"])
     return out
@@ -310,7 +359,7 @@ def _declared_terms(doc: Json, target: str) -> list[Json]:
                 terms.append(x)
 
     add(doc.get("accepts"))
-    for r in doc.get("resources") or []:
+    for r in _list(doc.get("resources")):
         if isinstance(r, dict) and _strip(str(r.get("url") or r.get("resource") or "")) == _strip(target):
             add(r.get("accepts"))
     return terms

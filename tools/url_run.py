@@ -45,6 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from x402conf import external, harness  # noqa: E402
 from x402conf.discovery import _strip, check_well_known, well_known_url  # noqa: E402
 from x402conf.pacing import Pacer, RequestBudgetExceeded, _NoRedirect  # noqa: E402
+from x402conf.untrusted import loads  # noqa: E402
 
 MAX_REQUESTS = 8
 MIN_INTERVAL = 5.0
@@ -147,14 +148,18 @@ def ownership(doc: Any, repository: str) -> bool:
 
 def post_body(doc: Any, url: str) -> tuple[bytes | None, str]:
     """The POST body this URL's manifest entry declares, or None and why not."""
-    entries = [r for r in (doc.get("resources") or []) if isinstance(r, dict)
-               and _strip(str(r.get("url") or r.get("resource") or "")) == _strip(url)] if isinstance(doc, dict) else []
+    resources = doc.get("resources") if isinstance(doc, dict) else None
+    entries = [r for r in (resources if isinstance(resources, list) else []) if isinstance(r, dict)
+               and _strip(str(r.get("url") or r.get("resource") or "")) == _strip(url)]
     if not entries or "post_body" not in entries[0]:
         return None, "the manifest declares no post_body for this URL"
     body = entries[0]["post_body"]
     if not isinstance(body, dict):
         return None, "the declared post_body is not a JSON object"
-    raw = json.dumps(body, separators=(",", ":")).encode()
+    try:
+        raw = json.dumps(body, separators=(",", ":")).encode()
+    except (ValueError, RecursionError):  # nested past what the encoder walks: no body this run can send
+        return None, "the declared post_body cannot be written as JSON"
     if len(raw) > POST_BODY_MAX:
         return None, f"the declared post_body is {len(raw)} bytes, over {POST_BODY_MAX}"
     return raw, ""
@@ -175,31 +180,36 @@ def _send(url: str, method: str, opener: Callable[..., Any], body: bytes | None 
     return {"status": status, "headers": {k.lower(): v for k, v in hdrs.items()}, "body": data}
 
 
-def _networks(resp: dict[str, Any]) -> list[str]:
+def _payment_required(resp: dict[str, Any]) -> dict[str, Any]:
+    """The 402's PaymentRequired object (the header first, then the body), or {} when the answer carries none that is
+    an object. Whatever the route sent, this gives an object."""
     pr = external._decoded(resp["headers"].get("payment-required"))
     if pr is None:
         try:
-            pr = json.loads(resp["body"] or b"null")
+            pr = loads(resp["body"] or b"null")
         except ValueError:
             pr = None
-    acc = pr.get("accepts") if isinstance(pr, dict) else None
-    return sorted({str(a["network"]) for a in acc or [] if isinstance(a, dict) and a.get("network")})
+    return pr if isinstance(pr, dict) else {}
+
+
+def _entries(pr: dict[str, Any]) -> list[dict[str, Any]]:
+    """accepts[] as a list of objects: accepts may be anything, and so may each entry."""
+    acc = pr.get("accepts")
+    return [a for a in acc if isinstance(a, dict)] if isinstance(acc, list) else []
+
+
+def _networks(resp: dict[str, Any]) -> list[str]:
+    return sorted({str(a["network"]) for a in _entries(_payment_required(resp)) if a.get("network")})
 
 
 def _offer(resp: dict[str, Any]) -> dict[str, Any]:
     """What the route offers, in the shape maintainer_run.offer_from gives the listing (extensions, schemes, Permit2);
     url mode reaches the route only after its manifest proved ownership, so well_known is true."""
-    pr = external._decoded(resp["headers"].get("payment-required"))
-    if pr is None:
-        try:
-            pr = json.loads(resp["body"] or b"null")
-        except ValueError:
-            pr = None
-    pr = pr if isinstance(pr, dict) else {}
+    pr = _payment_required(resp)
     ext = pr.get("extensions")
     names = sorted(ext) if isinstance(ext, dict) else sorted(str(e) for e in ext if isinstance(e, str)) \
         if isinstance(ext, list) else []
-    acc = [a for a in pr.get("accepts") or [] if isinstance(a, dict)]
+    acc = _entries(pr)
     return {"extensions": names, "schemes": sorted({str(a.get("scheme")) for a in acc if a.get("scheme")}),
             "permit2": any(str((a.get("extra") or {}).get("assetTransferMethod")) == "permit2"
                            for a in acc if isinstance(a.get("extra"), dict)),
@@ -232,7 +242,7 @@ def run(url: str, *, consent: set[str], repository: str, opener: Callable[..., A
         # 2. ownership: one GET of the origin's manifest
         wk = _send(well_known_url(url), "GET", send)
         try:
-            manifest = json.loads(wk["body"]) if wk["status"] == 200 else None
+            manifest = loads(wk["body"]) if wk["status"] == 200 else None
         except ValueError:
             manifest = None
         if not ownership(manifest, repository):

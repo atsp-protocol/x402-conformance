@@ -28,6 +28,7 @@ from typing import Any
 from . import pacing
 from .pacing import RequestBudgetExceeded, is_loopback
 from .types import CheckResult, Json
+from .untrusted import loads
 
 R16A = ("R16a an unpaid HEAD on a paid route never reaches the handler: 402 with PAYMENT-REQUIRED like GET, "
         "or refused with 405")
@@ -135,7 +136,7 @@ def _structured(status: int, header: str | None, body: bytes) -> bool:
             pass
     if status in (400, 402):
         try:
-            j = json.loads(body or b"null")
+            j = loads(body or b"null")
         except ValueError:
             return False
         return isinstance(j, dict) and "error" in j
