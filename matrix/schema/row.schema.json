@@ -404,6 +404,21 @@
      }
     }
    }
+  },
+  "repo_id": {
+   "description": "GitHub repository numeric id recorded by tools/discover_rows.py; a changed id is never updated by the bot",
+   "type": [
+    "integer",
+    "null"
+   ]
+  },
+  "caller_workflow": {
+   "description": "The caller workflow path whose completed default-branch runs discovery reads",
+   "type": [
+    "string",
+    "null"
+   ],
+   "pattern": "^\\.github/workflows/[A-Za-z0-9._-]+$"
   }
  }
 }

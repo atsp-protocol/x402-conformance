@@ -1,0 +1,35 @@
+# XC-211: hourly discovery of public repositories with the x402-conformance topic. Opens or updates bot pull requests
+# labelled 'matrix-row: auto' after a verified passing suite run, or removes a row whose repository lost the topic or
+# has no passing run in 14 days. Nothing merges here; auto_listing.py keeps the 24-hour hold and the owner's veto.
+name: matrix-discover
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  actions: read
+concurrency:
+  group: matrix-discover
+  cancel-in-progress: false
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Discover passing suite runs and propose rows
+        run: python3 tools/discover_rows.py --today "$(date -u +%F)"

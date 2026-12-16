@@ -51,6 +51,7 @@ GH_REPO = re.compile(r"^https://github\.com/([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]
 MAX_ZIP = 5 * 1024 * 1024
 PAGES = "https://atsp-protocol.github.io/x402-conformance"
 ATT = "x402-conformance-attestation.json"
+SUITE_RUN = "x402-conformance.suite-run/1"
 
 
 def gh(path: str, raw: bool = False) -> object:
@@ -132,9 +133,52 @@ def unpack(blob: bytes, dest: str) -> bool:
     return os.path.isfile(os.path.join(dest, ATT))
 
 
+def newest_suite_run(runs: object) -> dict[str, object] | None:
+    """XC-211: the newest completed default-branch run of the caller workflow, whatever event or conclusion."""
+    if not isinstance(runs, list):
+        return None
+    got = [r for r in runs if isinstance(r, dict) and r.get("status") == "completed"
+           and str(r.get("head_branch") or "") in ("", str(r.get("default_branch") or "main"))]
+    if not got:
+        return None
+    return max(got, key=lambda r: (str(r.get("updated_at") or r.get("completed_at") or ""), int(r.get("id") or 0)))
+
+
+def suite_ingest(row: dict[str, object], facts: dict[str, object], root: str, today: str) -> str:
+    """XC-211: a row listed through the reusable workflow refreshes from its verified suite run.json."""
+    ver = facts.get("suite_verified")
+    if not isinstance(ver, dict):
+        return ""
+    rj = ver.get("run_json")
+    res = rj.get("results") if isinstance(rj, dict) else None
+    if not isinstance(res, dict) or not res:
+        return ""
+    if any(not isinstance(e, dict) or e.get("status") not in ("pass", "not_applicable", "not_run") for e in res.values()):
+        return ""
+    if "pass" not in [e.get("status") for e in res.values() if isinstance(e, dict)]:
+        return ""
+    if ver.get("signer") != "suite-workflow" or rj.get("row") != row.get("slug"):
+        return ""
+    slug = str(row["slug"])
+    att = str(row.get("attestation") or f"matrix/attestations/{slug}.json")
+    os.makedirs(os.path.dirname(os.path.join(root, att)), exist_ok=True)
+    doc = {"schema": SUITE_RUN, "slug": slug, "verified_at": today, "signer": "suite-workflow",
+           "run": ver.get("run") or "", "run_json": json.dumps(rj, sort_keys=True)}
+    with open(os.path.join(root, att), "w", encoding="utf-8") as f:
+        json.dump(doc, f, indent=1, sort_keys=True)
+        f.write("\n")
+    row["attestation"] = att
+    row["tier"] = "external-verified"
+    if isinstance(rj.get("version"), str) and rj["version"]:
+        row["version"] = rj["version"]
+    return "attestation verified"
+
+
 def ingest(row: dict[str, object], facts: dict[str, object], root: str, today: str) -> str:
     """Tier 2: verify the attestation of the project's newest release run of the full suite. Nothing is run. An empty
     note means the run did not pass every check (XC-165): the caller leaves the row as it is."""
+    if isinstance(facts.get("suite_verified"), dict):
+        return suite_ingest(row, facts, root, today) or ""
     a = facts.get("attest")
     if not isinstance(a, dict) or not a.get("file"):
         return "no attested full-suite run"

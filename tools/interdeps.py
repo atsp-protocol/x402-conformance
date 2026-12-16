@@ -341,6 +341,7 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
                        "tools/run_queue.py", ".github/workflows/run-queue.yml", "tools/attestation.py",
                        "tools/matrix_withdraw.py", "tools/release_watch.py", "tools/merchant_rows.py",
                        "tools/auto_listing.py", "tools/pin_suite.py", "tools/owner_add.py", "tools/verify-owner-add.mjs",
+                       "tools/discover_rows.py", ".github/workflows/matrix-discover.yml",
                        ".github/workflows/conformance.yml",
                        ".github/workflows/matrix-auto-merge.yml", ".github/workflows/e2e-listing.yml",
                        ".github/workflows/acceptance-listing.yml"),
@@ -354,7 +355,7 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "contributing, conduct, security and templates"),
     ("legal", "doc", ("LICENSE", "NOTICE", "DATA-LICENSE", "CITATION.cff"),
      "the code licence and notice, the CC BY 4.0 data licence for public results, and the citation file"),
-    ("ci", "gate", (".github/workflows/ci.yml", ".github/truedone.yml", ".gitignore"),
+    ("ci", "gate", (".github/workflows/ci.yml", ".github/truedone.yml", ".gitignore", "requirements-dev.txt"),
      "CI: lint, tests, Lean, the TS and MCP builds, V&V, red-green and this map"),
 ]
 GATE_KINDS = ("doc", "contract", "test")
