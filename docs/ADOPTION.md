@@ -60,3 +60,4 @@ to the project.
 | api-triangle.com | 15 routes on api-triangle.com | 15 December 2026 |
 | fractalai-mcp-server | fractalai.net.co (/.well-known/x402.json, /api/x402/*) | 10 December 2026 |
 | aspern.org | 2 routes on aspern.org | 15 December 2026 |
+| Speech is Cheap | testnet-api.speechischeap.com (Base Sepolia sandbox) | 15 December 2026 |
