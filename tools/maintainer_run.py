@@ -757,6 +757,15 @@ def results_map(kind: str, files: dict[str, Any], offer: dict[str, Any],
     return out
 
 
+def run_ident(env: dict[str, str], started: float) -> dict[str, str] | None:
+    """XC-230: the workflow run this run.json comes from: GitHub's run id and attempt, and the start time in UTC. None
+    outside a workflow run (either value missing or not a number): no partial block is written."""
+    rid, att = str(env.get("GITHUB_RUN_ID") or ""), str(env.get("GITHUB_RUN_ATTEMPT") or "")
+    if not (re.fullmatch(r"[1-9][0-9]{0,19}", rid) and re.fullmatch(r"[1-9][0-9]{0,19}", att)):
+        return None
+    return {"id": rid, "attempt": att, "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(started))}
+
+
 def suite_ident() -> dict[str, Any]:
     def git(*a: str) -> str:
         r = subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, check=False)
@@ -822,7 +831,8 @@ def url_mode_run(url: str, *, consent: set[str], repository: str) -> dict[str, A
 
 def self_run(argv: list[str], env: dict[str, str],
              grade: Callable[[dict[str, Any], Path], tuple[dict[str, Any], dict[str, Any]] | None] | None = None,
-             url_runner: Callable[..., dict[str, Any]] | None = None) -> int:
+             url_runner: Callable[..., dict[str, Any]] | None = None, clock: Callable[[], float] = time.time) -> int:
+    started = clock()
     ap = argparse.ArgumentParser(prog="maintainer_run.py package --row", allow_abbrev=False)
     ap.add_argument("kind", choices=("package",))
     for a in ("--row", "--base", "--path", "--type", "--runtime", "--start", "--port", "--out"):
@@ -851,7 +861,7 @@ def self_run(argv: list[str], env: dict[str, str],
             out = root / check_out(args.out, root)
             if out.exists():
                 raise Refused(f"--out {args.out} exists")
-            return url_self_run(args.row, args.url, out, env, url_runner or url_mode_run)
+            return url_self_run(args.row, args.url, out, env, url_runner or url_mode_run, started)
         if not SEGMENT.fullmatch(args.base) or args.base in ("suite", "tools") or not (root / args.base).is_dir():
             raise Refused("--base must be the project checkout, one plain path segment")
         base = (root / args.base).resolve()
@@ -890,13 +900,17 @@ def self_run(argv: list[str], env: dict[str, str],
     files, offer = got
     doc = {"schema": RUN_SCHEMA, "row": args.row, "consent": consent, "type": args.type, "offer": offer,
            "results": results_map(args.type, files, offer), "suite": suite_ident()}
+    ident = run_ident(env, started)
+    if ident:
+        doc["run"] = ident
     out.mkdir(parents=True)
     (out / "run.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(FINISHED)
     return 0
 
 
-def url_self_run(row: str, url: str, out: Path, env: dict[str, str], runner: Callable[..., dict[str, Any]]) -> int:
+def url_self_run(row: str, url: str, out: Path, env: dict[str, str], runner: Callable[..., dict[str, Any]],
+                 started: float | None = None) -> int:
     """XC-212: the url-mode run.json, in the shape the listing grades. A refused URL or an ownership not proven
     writes nothing."""
     sys.path.insert(0, str(ROOT / "tools"))
@@ -913,6 +927,9 @@ def url_self_run(row: str, url: str, out: Path, env: dict[str, str], runner: Cal
            "offer": got.get("offer") or {},
            "results": results_map("server", files, got.get("offer") or {}, AL.graded_url(consent)),
            "suite": suite_ident()}
+    ident = run_ident(env, time.time() if started is None else started)
+    if ident:
+        doc["run"] = ident
     out.mkdir(parents=True)
     (out / "run.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(FINISHED)
