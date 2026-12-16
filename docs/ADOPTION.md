@@ -61,3 +61,4 @@ to the project.
 | fractalai-mcp-server | fractalai.net.co (/.well-known/x402.json, /api/x402/*) | 10 December 2026 |
 | aspern.org | 2 routes on aspern.org | 15 December 2026 |
 | Speech is Cheap | testnet-api.speechischeap.com (Base Sepolia sandbox) | 15 December 2026 |
+| xynaptic.io | 12 routes on api.xynaptic.io | 15 December 2026 |
