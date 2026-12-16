@@ -57,3 +57,5 @@ to the project.
 | Hermes Micro-Agent | 8 routes on hermesmicroservice.theworkpc.com | 15 December 2026 |
 | cryptonly-net/x402 | cryptonly-net/x402 | 29 November 2026 |
 | headlessoracle.com | https://headlessoracle.com/v5/status/x402 | 15 December 2026 |
+| api-triangle.com | 15 routes on api-triangle.com | 15 December 2026 |
+| fractalai-mcp-server | fractalai.net.co (/.well-known/x402.json, /api/x402/*) | 10 December 2026 |
