@@ -1,8 +1,8 @@
 # Save this in your own repository as .github/workflows/x402-conformance.yml to keep your row in the
 # x402-conformance matrix fresh (https://atsp-protocol.github.io/x402-conformance/matrix/).
 #
-# It runs the full suite on your own code, on loopback with testnet ids, on every push to your default branch, on
-# every release or tag, and weekly. On a release it also writes and signs the attestation for tier 2, Full suite
+# It runs the full suite on your own code, on loopback with testnet ids, on pushes to main (edit the branch name if yours differs),
+# on every release or tag, and weekly. On a release it also writes and signs the attestation for tier 2, Full suite
 # (self-hosted), and uploads it as the artifact x402-conformance-attestation-<your slug>. Each week the matrix picks
 # up the newest successful release run of this workflow, verifies the attestation (gh attestation verify, then
 # tools/attestation.py: your repository, the attested commit and tag, the pinned suite, every applicable check) and

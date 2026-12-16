@@ -93,7 +93,7 @@ one. Both CLIs produce identical cases from the same report; CI checks both agai
 Every request `x402conf live`, `x402conf resource`, `x402conf-svm resource`, `x402conf-svm live` and `x402conf-svm mcp` send to a live
 host goes through one pacer: at least `--min-interval` seconds between the start of one request and the next (default
 5), at most `--max-requests` requests in the run when you set a cap, and one line per request on stderr (time, method,
-URL, and how long it waited). A request over the cap is not sent and the check that needed it is reported as skipped.
+URL, and how long it waited). A request over the cap is not sent and the check that needed it is reported as a check entry with status not_run and the reason request cap.
 Loopback targets are counted and logged but not spaced, so local servers and CI runs are not slowed down. The JSON
 output records the same log under `pacing`. No request follows a redirect: a 3xx is the answer the check grades (P1 grades a
 3xx with no x402 data as not applicable, with a warning), its `Location` is kept in that request's `pacing` entry, and nothing

@@ -1624,6 +1624,29 @@ class ResourcePost(unittest.TestCase):
                        operator_permission="https://example.org/consent/1")
         self.assertEqual(sent, [("POST", far, POST_BODY)])
 
+
+class CapSkipEntry(unittest.TestCase):
+    """XC-224: a request the cap refuses is a check entry with status not_run and reason request cap."""
+
+    def test_refused_requests_are_not_run_entries_with_reason_request_cap(self):
+        srv, base = cli._demo_server(None)
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            rc = cli.main(["resource", base + "/paid", "--well-known", "--unpaid-head", "--malformed-header",
+                           "--max-requests", "1"])
+        self.assertEqual(rc, 0)
+        doc = json.loads(out.getvalue())
+        self.assertEqual(doc["pacing"]["sent"], 1)
+        checks = doc["results"][0]["checks"]
+        got = {c["check"].split()[0]: c for c in checks}
+        for cid in ("P10", "R16a", "R24"):
+            self.assertIn(cid, got)
+            self.assertEqual(got[cid].get("status"), "not_run", cid)
+            self.assertEqual(got[cid]["detail"].get("reason"), "request cap", cid)
+
+
 if __name__ == "__main__":
     unittest.main()
 

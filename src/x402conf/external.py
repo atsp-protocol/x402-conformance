@@ -23,7 +23,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 from . import pacing
 from .pacing import RequestBudgetExceeded, is_loopback
@@ -62,6 +62,27 @@ MALFORMED_HEADERS: dict[str, str] = {
 REQUESTS: dict[str, int] = {"R16a": 1, "R24": 5}
 
 Opener = Callable[..., Any]
+
+
+def _cap_left(opener: Opener | None) -> int | None:
+    """Requests left under the pacer's cap, when the opener is a paced wrapper; None for an uncapped run."""
+    for cell in getattr(opener, "__closure__", None) or ():
+        try:
+            v = cell.cell_contents
+        except ValueError:
+            continue
+        if hasattr(v, "max_requests") and hasattr(v, "requests"):
+            if v.max_requests is None:
+                return None
+            return max(0, int(v.max_requests) - len(v.requests))
+    return None
+
+
+def _cap_result(check: str, e: object) -> CheckResult:
+    """A check entry whose request the cap refused: status not_run, reason request cap."""
+    from .harness import result
+    r = result(check, False, {"reason": "request cap", "error": str(e)})
+    return cast(CheckResult, {**r, "status": "not_run"})
 
 
 def head_needs_permission(url: str, permission: str | None) -> bool:
@@ -153,8 +174,8 @@ def unpaid_head(url: str, get_status: int, *, timeout: float = 15, opener: Opene
         return result(R16A, False, {"get_status": get_status, "error": "the route did not answer an unpaid GET with 402"})
     try:
         h = _send(url, "HEAD", {}, timeout, opener)
-    except RequestBudgetExceeded:
-        raise
+    except RequestBudgetExceeded as e:
+        return _cap_result(R16A, e)
     except Exception as e:  # noqa: BLE001
         return result(R16A, False, {"get_status": get_status, "head_status": None,
                                     "error": f"no answer to the unpaid HEAD: {repr(e)[:160]}"})
@@ -188,14 +209,20 @@ def malformed_header(url: str, get_status: int, *, timeout: float = 15, opener: 
     cases: list[dict[str, Any]] = []
     not_sent = 0
     budget = ""
-    for i, (name, value) in enumerate(MALFORMED_HEADERS.items()):
+    values = list(MALFORMED_HEADERS.items())
+    # The tier-1 run has room for the original five values and not twelve: grade those five, complete, inside the cap.
+    # An uncapped run, or one with room for all twelve, still sends every value as in 1.7.0.
+    left = _cap_left(opener)
+    if left is not None and REQUESTS["R24"] <= left < len(values):
+        values = values[:REQUESTS["R24"]]
+    for i, (name, value) in enumerate(values):
         t0 = time.time()
         try:
             r = _send(url, "GET", {"PAYMENT-SIGNATURE": value}, timeout, opener)
         except RequestBudgetExceeded as e:
             # XC-133: --max-requests ran out part-way. Keep every case already sent, with its status; the values not
             # sent were not checked, so the result is incomplete and never a pass.
-            not_sent = len(MALFORMED_HEADERS) - i
+            not_sent = len(values) - i
             budget = str(e)
             break
         except Exception as e:  # noqa: BLE001
@@ -224,7 +251,11 @@ def malformed_header(url: str, get_status: int, *, timeout: float = 15, opener: 
         detail["not_sent"] = not_sent
         detail["budget"] = budget
         detail.setdefault("error", f"incomplete: --max-requests was reached after {len(cases)} of "
-                                   f"{len(MALFORMED_HEADERS)} malformed values; {not_sent} were not sent")
+                                   f"{len(values)} malformed values; {not_sent} were not sent")
+        if not cases:
+            detail["reason"] = "request cap"
+            r = result(R24, False, detail)
+            return cast(CheckResult, {**r, "status": "not_run"})
     # An incomplete R24 with no failed case is a warning, not an error: it is never a pass, but a run that hits
     # --max-requests inside R24 keeps the exit code it had in 1.7.0 (--fail-on-error counts errors only).
     return result(R24, not failed and not not_sent, detail, severity="warning" if not_sent and not failed else "error")

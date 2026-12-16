@@ -25,7 +25,7 @@ from typing import Any, cast
 from . import __version__, eip712, pacing
 from . import mock as M
 from . import spec as S
-from .discovery import check_bazaar, check_well_known, fetch_well_known, well_known_url
+from .discovery import P10, check_bazaar, check_well_known, fetch_well_known, well_known_url
 from .mock import Chain, Vectors
 from .pacing import RequestBudgetExceeded
 from .types import CheckResult, Facilitator, Json, Severity
@@ -578,7 +578,11 @@ def well_known_checks(url: str, offers: list[Any], *, timeout: float = 15, opene
         except Exception as e:  # noqa: BLE001
             cache[key] = {"url": key, "status": 0, "doc": None, "error": repr(e)[:200]}
     wk = cache[key]
-    if wk.get("skipped") or wk.get("error"):
+    if wk.get("skipped"):
+        # A request the cap refuses is a check entry with status not_run and reason request cap (XC-224 S5).
+        r = result(P10, False, {"reason": "request cap", "error": wk["skipped"]})
+        return [cast(CheckResult, {**r, "status": "not_run"})]
+    if wk.get("error"):
         return []
     return check_well_known(wk, url, offers)
 

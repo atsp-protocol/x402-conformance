@@ -197,5 +197,46 @@ class External(unittest.TestCase):
         self.assertNotIn("secrets.", yaml.dump(wf["jobs"]["run"]))
 
 
+
+class R24InsideCap(unittest.TestCase):
+    """XC-224: the tier-1 run under --max-requests 8 grades R24 over the original five values; an uncapped run still
+    sends all twelve values."""
+
+    def run_cli(self, url: str, *args: str) -> dict[str, Any]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            C.main(["resource", url, *args])
+        return json.loads(out.getvalue())
+
+    def test_tier_1_run_grades_r24_inside_eight_requests(self) -> None:
+        for fault, expected in (("", True), ("decode_unchecked", False)):
+            srv, seen = serve(fault)
+            try:
+                url = f"http://127.0.0.1:{srv.server_address[1]}/paid"
+                doc = self.run_cli(url, "--well-known", "--malformed-header", "--unpaid-head", "--max-requests", "8")
+            finally:
+                srv.shutdown()
+                srv.server_close()
+            self.assertEqual(doc["pacing"]["sent"], 8, fault)
+            self.assertLessEqual(len(seen), 8, fault)
+            r24 = check(doc["results"][0], "R24")
+            self.assertIs(r24["pass"], expected, fault)
+            self.assertEqual(len(r24["detail"]["cases"]), X.REQUESTS["R24"], fault)
+            self.assertNotIn("incomplete", r24["detail"], fault)
+
+    def test_uncapped_run_sends_all_twelve_values(self) -> None:
+        srv, seen = serve()
+        try:
+            url = f"http://127.0.0.1:{srv.server_address[1]}/paid"
+            doc = self.run_cli(url, "--malformed-header")
+        finally:
+            srv.shutdown()
+            srv.server_close()
+        r24 = check(doc["results"][0], "R24")
+        self.assertIs(r24["pass"], True)
+        self.assertEqual(len(r24["detail"]["cases"]), len(X.MALFORMED_HEADERS))
+        self.assertEqual(len(seen), 1 + len(X.MALFORMED_HEADERS))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -139,7 +139,7 @@ Is a check missing? Propose one with the
 
 Copy [templates/x402-conformance.yml](templates/x402-conformance.yml) into your repository as
 `.github/workflows/x402-conformance.yml` and set your slug. It runs the full suite on your own code, on loopback with
-testnet ids, on every push to your default branch, on every release or tag, and weekly, and on a release signs and
+testnet ids, on pushes to main (edit the branch name if yours differs), on every release or tag, and weekly, and on a release signs and
 uploads the attestation. Each week the matrix's freshness job (`tools/matrix_freshness.py`) checks your latest release
 or tag and default-branch commit against the version tested, verifies the attestation of your newest release run
 (tier 2), asks the run queue for a tier-1 rerun of a new release, and opens a pull request updating your row, its
