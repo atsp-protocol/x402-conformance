@@ -341,14 +341,15 @@ def badge_text(tier: str, suite_tag: str, passed: object, applicable: object, da
     return left, right
 
 
-def badge_svg(slug: str, left: str, right: str, grey: bool, example: bool = False) -> str:
+def badge_svg(slug: str, left: str, right: str, grey: bool, example: bool = False, category: str = "") -> str:
     """No script, no remote resource, no logo; the link goes to the project's row on the Pages matrix."""
     lw, rw = 6 * len(left) + 14, 6 * len(right) + 14
     color = "#9e9e9e" if grey else "#2e7d32"
     href = f"{PAGES}/matrix/#{slug}"
     title = f"{left}: {slug}, {right}" + (" (example, not a real result)" if example else "")
+    cat = f' data-category="{html.escape(category)}"' if category else ""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{lw + rw}" '
-            f'height="20" role="img" aria-label="{html.escape(left)}: {html.escape(right)}">\n'
+            f'height="20" role="img" aria-label="{html.escape(left)}: {html.escape(right)}"{cat}>\n'
             f'<title>{html.escape(title)}</title>\n<a xlink:href="{href}" href="{href}">\n'
             f'<rect width="{lw}" height="20" fill="#555"/>\n<rect x="{lw}" width="{rw}" height="20" fill="{color}"/>\n'
             f'<g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle">\n'
@@ -381,6 +382,20 @@ EXAMPLE = {
     "evidence": "evidence/impl-matrix/<slug>/run.json", "example": True,
 }
 EXAMPLE_LABEL = "Example (illustrative, not a real result)"
+CATEGORIES: dict[str, tuple[str, str]] = {
+    "facilitator-self-hosted": ("facilitators", "Facilitators"),
+    "facilitator-hosted": ("facilitators", "Facilitators"),
+    "merchant-paid-api": ("services", "Service providers"),
+    "sdk": ("sdks", "SDKs and libraries"),
+    "client-wallet": ("clients", "Clients and wallets"),
+    "mcp-tool": ("mcp", "MCP tools"),
+}
+CATEGORY_BLURB = "The category tabs on the Pages matrix and rows.json use the CATEGORIES table in tools/matrix_rows.py."
+CATEGORY_TABS: tuple[tuple[str, str], ...] = (
+    ("facilitators", "Facilitators"), ("services", "Service providers"), ("sdks", "SDKs and libraries"),
+    ("clients", "Clients and wallets"), ("mcp", "MCP tools"))
+NO_GRADED_CATEGORIES = frozenset({"mcp"})
+
 SUITE_RUN = "x402-conformance.suite-run/1"  # tools/attestation.py verify --suite
 SELF_HOSTED = "needs the self-hosted run"  # tools/auto_listing.py R_SELF_HOSTED
 # XC-212: a row listed from a url-mode run (the project's own CI, unpaid requests to its own URL)
@@ -486,6 +501,37 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
     return None, {}
 
 
+def how_verified(label: str, tier: object) -> str:
+    low = label.lower()
+    if "live unpaid" in low:
+        return "Live unpaid"
+    if "package" in low:
+        return "Package"
+    if "maintainer" in low:
+        return "Maintainer"
+    if tier == T.TIER2:
+        return "Container"
+    if tier == T.TIER1:
+        return "Live unpaid"
+    return "not run yet"
+
+
+def check_list(*, v_slug: str, na: dict[str, object], tier: object, c: dict[str, object]) -> list[dict[str, str]]:
+    del v_slug
+    out = []
+    for cid in T.catalogue():
+        if cid in na:
+            st = "not_applicable"
+        elif tier == T.TIER1 and cid not in T.EXTERNAL:
+            st = "not_run"
+        elif c.get("failed"):
+            st = "fail"
+        else:
+            st = "pass"
+        out.append({"id": cid, "status": st})
+    return out
+
+
 def view(rows: list[dict[str, object]], root: str) -> list[dict[str, object]]:
     """What is published for each accepted row: its public fields, its tier and the counts from its results."""
     compat = compat_rows(root)
@@ -515,6 +561,11 @@ def view(rows: list[dict[str, object]], root: str) -> list[dict[str, object]]:
             "evidence": got.get("evidence"),
             "badge": f"{PAGES}/badge/{r['slug']}.svg" if tier else None,
             "source_issue": r.get("source_issue"),
+            "category": CATEGORIES.get(str(r["type"]), ("services", "Service providers"))[0],
+            "category_label": CATEGORIES.get(str(r["type"]), ("services", "Service providers"))[1],
+            "how": how_verified(str(got.get("how") or tier_label_of(r, tier)), tier),
+            "attestation": f"{REPO}/blob/main/{r['attestation']}" if r.get("attestation") else None,
+            "checks": check_list(v_slug=r["slug"], na=got.get("na") or {}, tier=tier, c=c),
             **({"client_checks": got["client_checks"]} if "client_checks" in got else {}),
             **({"note": got["note"]} if got.get("note") else {}),
         })
@@ -641,62 +692,167 @@ def html_row(v: dict[str, object]) -> str:
 
 
 def page(rows: list[dict[str, object]], root: str) -> tuple[str, str]:
-    """docs/site/matrix/index.html (searchable, one anchor per row for its badge) and docs/site/matrix/rows.json."""
-    vs = view(rows, root)
+    """docs/site/matrix/index.html (category tabs, filters, drawers) and rows.json."""
+    vs = [v for v in view(rows, root) if v.get("category") not in NO_GRADED_CATEGORIES]
+    vs = sorted(vs, key=lambda v: str(v.get("last_run") or ""), reverse=True)
     data = json.dumps({"schema": "x402-conformance.matrix-pages/2", "license": "CC BY 4.0",
                        "attribution": f"Optitransfer/x402-conformance, {REPO}", "catalogue": len(T.catalogue()),
+                       "categories": {k: lbl for k, lbl in CATEGORY_TABS}, "category_map": CATEGORIES,
                        "example": EXAMPLE, "rows": vs}, indent=1, ensure_ascii=False) + "\n"
-    body = [html_row(EXAMPLE)] + [html_row(v) for v in vs]
+    counts = {k: sum(1 for v in vs if v.get("category") == k) for k, _ in CATEGORY_TABS}
+    tabs = []
+    panels = []
+    for i, (key, label) in enumerate(CATEGORY_TABS):
+        sel = "true" if i == 0 else "false"
+        tabs.append(f'<button role="tab" id="tab-{key}" aria-controls="panel-{key}" aria-selected="{sel}" '
+                    f'data-cat="{key}" type="button">{esc(label)} ({counts[key]})</button>')
+        extra = ""
+        if key in NO_GRADED_CATEGORIES:
+            extra = (f'<p class="soon">Coming soon: there is no graded check set on the CI route yet. '
+                     f'<a href="{FORM}">Add or update your row</a> to be ready when it opens.</p>')
+        elif counts[key] == 0:
+            extra = f'<p class="soon">No projects in this category yet. <a href="{FORM}">How to get listed</a>.</p>'
+        panels.append(f'<div role="tabpanel" id="panel-{key}" data-cat="{key}"{" hidden" if i else ""}>{extra}</div>')
+    nets: dict[str, int] = {}
+    langs: dict[str, int] = {}
+    hows: dict[str, int] = {}
+    for v in vs:
+        for n in v.get("networks") or []:
+            nets[str(n)] = 1
+        for lang in v.get("languages") or []:
+            langs[str(lang)] = 1
+        hows[str(v.get("how"))] = 1
+    def opts(d: dict[str, int]) -> str:
+        return "".join(f'<option value="{esc(x)}">{esc(x)}</option>' for x in sorted(d))
+    body: list[str] = []
+    # the labelled illustrative example row (not in rows.json, never counted)
+    ex = EXAMPLE
+    body.append(f'<tr id="example" class="example" data-cat="services" data-net="eip155:84532" '
+                f'data-lang="TypeScript" data-how="Live unpaid"><td><strong>{EXAMPLE_LABEL}:</strong> {esc(ex["project"])}</td>'
+                f'<td><span class="chip">{esc(", ".join(ex["networks"]))}</span></td><td>{esc(ex["tier_label"])}</td>'
+                f'<td>{ex["checks_passed"]} of {ex["checks_applicable"]}</td><td>{esc(ex["tested_with"])}</td>'
+                f'<td>{esc(ex["last_run"])}</td><td><img src="../badge/example.svg" alt="{ALT}"></td></tr>')
+    body.append(f'<tr class="drawer-row" data-cat="services"><td colspan="7"><details id="drawer-example">'
+                f'<summary>Details</summary><p>Illustrative example, not a real result. Checks: {len(T.catalogue())} '
+                f'in the catalogue.</p></details></td></tr>')
+    for v in vs:
+        name = (f'<a href="{esc(v.get("repo") or v.get("site"))}">{esc(v["project"])}</a>'
+                if (v.get("repo") or v.get("site")) else esc(v["project"]))
+        chips = " ".join(f'<span class="chip">{esc(n)}</span>' for n in v.get("networks") or [])
+        badge = (f'<img src="../badge/{esc(v["slug"])}.svg" alt="{ALT}">' if v.get("tier") else "-")
+        run_link = (f'<a href="{esc(v["evidence"])}">run {esc(v["last_run"])}</a>' if v.get("evidence") else "-")
+        att_link = (f'<a href="{esc(v["attestation"])}">attestation</a>' if v.get("attestation") else "-")
+        checks = "".join(f'<li>{esc(c["id"])}: {esc(c["status"])}</li>' for c in v.get("checks") or [])
+        body.append(
+            f'<tr id="{esc(v["slug"])}" class="data-row" data-cat="{esc(v["category"])}" '
+            f'data-net="{esc(" ".join(v.get("networks") or []))}" data-lang="{esc(" ".join(v.get("languages") or []))}" '
+            f'data-how="{esc(v["how"])}"><td>{name}</td><td>{chips or "-"}</td><td>{esc(v["how"])}</td>'
+            f'<td>{esc(v.get("checks_passed"))} of {esc(v.get("checks_applicable"))}</td>'
+            f'<td>{esc(v["tested_with"])}</td><td>{esc(v.get("last_run") or "-")}</td><td>{badge}</td></tr>')
+        body.append(
+            f'<tr class="drawer-row" data-cat="{esc(v["category"])}"><td colspan="7">'
+            f'<details id="drawer-{esc(v["slug"])}"><summary>Details for {esc(v["project"])}</summary>'
+            f'<p class="run-link">{run_link} · {att_link}</p><ul class="checks">{checks}</ul></details></td></tr>')
     if not vs:
-        body.append(f'<tr><td colspan="16">No accepted projects yet. <a href="{FORM}">Add your row</a>.</td></tr>')
+        body.append(f'<tr><td colspan="7">No accepted projects yet. <a href="{FORM}">Add your row</a>.</td></tr>')
     doc = f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>x402-conformance matrix: accepted projects</title>
-<style>body{{font-family:system-ui,sans-serif;margin:2rem;max-width:96rem}}table{{border-collapse:collapse;width:100%}}
-td,th{{border:1px solid #ccc;padding:.3rem .5rem;text-align:left;font-size:.85rem;vertical-align:top}}
-tr:target{{background:#fff8c4}}tr.example{{font-style:italic;background:#f4f4f4}}code{{font-size:.75rem}}
-input{{padding:.4rem;width:20rem;margin:.5rem 0}}</style>
+<meta name="description" content="Opt-in x402-conformance matrix: consented projects that passed every check they ran.">
+<meta property="og:title" content="x402-conformance matrix: accepted projects">
+<meta property="og:description" content="Opt-in x402-conformance matrix: consented projects that passed every check they ran.">
+<meta property="og:url" content="{PAGES}/matrix/">
+<style>
+:root{{--fg:#1f2328;--muted:#57606a;--bg:#fff;--line:#d1d9e0;--chip:#eaeef2;--link:#0969da}}
+body{{font-family:system-ui,sans-serif;margin:0;color:var(--fg);background:var(--bg);}}
+main{{max-width:96rem;margin:0 auto;padding:1rem;}} a{{color:var(--link);}}
+nav a{{margin-right:1rem;white-space:nowrap;}}
+table{{border-collapse:collapse;width:100%;table-layout:fixed;}} td,th{{border:1px solid var(--line);
+  padding:.3rem .45rem;text-align:left;font-size:.85rem;vertical-align:top;overflow-wrap:anywhere;}}
+th{{background:#f6f8fa;color:var(--fg);}} tr:target{{background:#fff8c4;}}
+tr.example{{font-style:italic;background:#f4f4f4;}}
+.chip{{display:inline-block;background:var(--chip);color:var(--fg);padding:.05em .4em;border-radius:4px;margin:.05em;}}
+.tabs{{display:flex;flex-wrap:wrap;gap:.3rem;margin:.75rem 0;}}
+[role=tab]{{padding:.4rem .7rem;border:1px solid var(--line);background:#f6f8fa;color:var(--fg);cursor:pointer;}}
+[role=tab][aria-selected=true]{{background:#0969da;color:#fff;}}
+.filters{{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0;}}
+input,select{{padding:.35rem;max-width:100%;}} img{{max-width:100%;height:auto;}}
+.soon{{color:var(--muted);}} .checks{{columns:2;font-size:.8rem;}} details summary{{cursor:pointer;}}
+@media (max-width:600px){{.checks{{columns:1;}} td,th{{font-size:.75rem;padding:.2rem;}}}}
+</style>
 </head>
 <body>
+<main>
+<nav><a href="/matrix/">Matrix</a> <a href="/get-listed/">Get listed</a> <a href="/">Home</a></nav>
 <h1>x402-conformance matrix</h1>
-<p>Projects that accepted to be listed, opt-in only, in two tiers. <strong>External-verified</strong>: the checks
-that run from outside a project's stack against its public testnet endpoint, run by the x402-conformance run queue
-on each new release, with no spend. <strong>Full suite (self-hosted)</strong>: the whole suite, run in the project's
-own CI with the Action on each release; the queue verifies its signed attestation and never runs it. Each row shows
-checks passed out of applicable checks, the denominator (exercised / not applicable / needs the self-hosted run, out
-of {len(T.catalogue())}), the suite version it was tested with and the date. A row shows the latest version whose
-run passed every check it ran; only such a run is listed. There is no score and no ranking. Listed projects
-display the badge in their own README with the line
-"Conformance tested by Optitransfer/x402-conformance"; both link to their row. The badge shows the tier, the suite
-tag, the count and the date. It is not a certification and not an endorsement.
-<a href="{FORM}">Add or update your row</a>. Data: <a href="rows.json">rows.json</a>, CC BY 4.0,
+<p>Projects that accepted to be listed, opt-in only, in two tiers; checks are mappings to spec text and a listing is
+not a certification. <a href="{FORM}">Add or update your row</a>. Data: <a href="rows.json">rows.json</a>, CC BY 4.0,
 "Optitransfer/x402-conformance", <a href="{REPO}">{REPO}</a>.</p>
+<div class="tabs" role="tablist" aria-label="Project categories">{''.join(tabs)}</div>
+{''.join(panels)}
+<div class="filters">
 <label>Search <input id="q" type="search" placeholder="project, type, tier, chain, language"></label>
+<label>Network <select id="f-net"><option value="">All</option>{opts(nets)}</select></label>
+<label>Language <select id="f-lang"><option value="">All</option>{opts(langs)}</select></label>
+<label>How verified <select id="f-how"><option value="">All</option>{opts(hows)}</select></label>
+</div>
 <table id="rows">
-<thead><tr><th>project</th><th>type</th><th>tier</th><th>environment</th><th>languages</th><th>networks</th>
-<th>version tested</th><th>tested with</th><th>passed/applicable</th><th>denominator</th>
-<th>suite</th><th>last run</th><th>badge</th><th>badge in README</th><th>contact</th>
-<th>add or update</th></tr></thead>
+<thead><tr><th scope="col">project</th><th scope="col">networks</th><th scope="col">how verified</th>
+<th scope="col">checks passed of run</th><th scope="col">tested with</th><th scope="col">last verified</th>
+<th scope="col">badge</th></tr></thead>
 <tbody>
 {chr(10).join(body)}
 </tbody>
 </table>
 <script>
-document.getElementById("q").addEventListener("input", function (e) {{
-  var q = e.target.value.toLowerCase();
-  document.querySelectorAll("#rows tbody tr").forEach(function (tr) {{
-    tr.hidden = q !== "" && tr.textContent.toLowerCase().indexOf(q) < 0;
+(function () {{
+  var active = "facilitators";
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role=tab]'));
+  var panels = Array.prototype.slice.call(document.querySelectorAll('[role=tabpanel]'));
+  var rows = Array.prototype.slice.call(document.querySelectorAll("#rows tbody tr.data-row, #rows tbody tr.drawer-row"));
+  function apply() {{
+    var q = document.getElementById("q").value.toLowerCase();
+    var net = document.getElementById("f-net").value, lang = document.getElementById("f-lang").value;
+    var how = document.getElementById("f-how").value;
+    rows.forEach(function (tr) {{
+      var ok = (tr.getAttribute("data-cat") === active)
+        && (!net || (tr.getAttribute("data-net") || "").split(" ").indexOf(net) >= 0)
+        && (!lang || (tr.getAttribute("data-lang") || "").split(" ").indexOf(lang) >= 0)
+        && (!how || tr.getAttribute("data-how") === how || tr.classList.contains("drawer-row"))
+        && (!q || tr.textContent.toLowerCase().indexOf(q) >= 0);
+      tr.hidden = !ok;
+    }});
+  }}
+  function select(key) {{
+    active = key;
+    tabs.forEach(function (t) {{ t.setAttribute("aria-selected", t.getAttribute("data-cat") === key ? "true" : "false"); }});
+    panels.forEach(function (p) {{ p.hidden = p.getAttribute("data-cat") !== key; }});
+    apply();
+  }}
+  tabs.forEach(function (t) {{
+    t.addEventListener("click", function () {{ select(t.getAttribute("data-cat")); }});
+    t.addEventListener("keydown", function (e) {{
+      var i = tabs.indexOf(t), n = i + (e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0);
+      if (n >= 0 && n < tabs.length && n !== i) {{
+        e.preventDefault(); tabs[n].focus(); select(tabs[n].getAttribute("data-cat"));
+      }}
+    }});
   }});
-}});
+  ["q", "f-net", "f-lang", "f-how"].forEach(function (id) {{
+    document.getElementById(id).addEventListener("input", apply);
+    document.getElementById(id).addEventListener("change", apply);
+  }});
+  apply();
+}})();
 </script>
+</main>
 </body>
 </html>
 """
     return doc, data
-
 
 def withdrawn(root: str) -> list[str]:
     """Slugs withdrawn by tools/matrix_withdraw.py: slugs only, no reason, no result."""
@@ -711,7 +867,8 @@ WITHDRAWN_LEFT = "x402-conformance \u00b7 Optitransfer"
 
 def badges(rows: list[dict[str, object]], root: str) -> dict[str, str]:
     el, er = example_badge()
-    out = {f"{BADGES}/{EXAMPLE['slug']}.svg": badge_svg(str(EXAMPLE["slug"]), el, er, False, True)}
+    out = {f"{BADGES}/{EXAMPLE['slug']}.svg": badge_svg(str(EXAMPLE["slug"]), el, er, False, True,
+                                                          category="services")}
     for w in withdrawn(root):  # a listed row with results (below) takes its badge back
         out[f"{BADGES}/{w}.svg"] = badge_svg(w, WITHDRAWN_LEFT, NOT_LISTED, True)
     for v in view(rows, root):
@@ -719,14 +876,20 @@ def badges(rows: list[dict[str, object]], root: str) -> dict[str, str]:
             left, right = badge_text(str(v["tier"]), str(v["suite_tag"]), v["checks_passed"], v["checks_applicable"],
                                      v["last_run"], False, False, v.get("client_checks"),  # type: ignore[arg-type]
                                      label=OWNER_LIVE_LABEL if v["tier_label"] == OWNER_LIVE_LABEL else None)
-            out[f"{BADGES}/{v['slug']}.svg"] = badge_svg(str(v["slug"]), left, right, False)
+            out[f"{BADGES}/{v['slug']}.svg"] = badge_svg(str(v["slug"]), left, right, False,
+                                                           category=str(v.get("category") or ""))
     return out
 
 
 def readme_block(rows: list[dict[str, object]], root: str) -> str:
     """The README's "Conformance matrix" block, between RSTART and REND; CI fails when it differs."""
-    tested = [v for v in view(rows, root) if v["tier"]]
+    all_v = view(rows, root)
+    tested = [v for v in all_v if v["tier"]]
+    cat_counts = {k: sum(1 for v in all_v if v.get("category") == k) for k, _ in CATEGORY_TABS}
+    cats = ", ".join(f"{lbl} ({cat_counts[k]})" for k, lbl in CATEGORY_TABS)
     lines = [RSTART, "",
+             f"Categories: {cats}. " + CATEGORY_BLURB,
+             "",
              "Projects listed with their consent. A listing means the checks its run exercised passed; checks are "
              "mappings to spec text, and a listing is not a certification of x402 conformance. A row shows the latest "
              "version whose run passed every check it ran. Generated by `python3 tools/matrix_rows.py --write`; the "
@@ -800,9 +963,110 @@ def consistency(rows: list[dict[str, object]], root: str) -> list[str]:
     return bad
 
 
+def _md_to_html(md: str) -> str:
+    """A small Markdown renderer for docs/GET-LISTED.md (headings, lists, code fences, links, paragraphs)."""
+    out: list[str] = []
+    in_code = False
+    in_list = False
+    for raw in md.splitlines():
+        line = raw.rstrip()
+        if line.startswith("```"):
+            if in_list:
+                out.append("</ul>")
+                in_list = False
+            if not in_code:
+                out.append("<pre><code>" + html.escape(line[3:].strip()) + "\n")
+                in_code = True
+            else:
+                out[-1] += "</code></pre>"
+                in_code = False
+            continue
+        if in_code:
+            out.append(html.escape(line) + "\n")
+            continue
+        if not line.strip():
+            if in_list:
+                out.append("</ul>")
+                in_list = False
+            continue
+        inline = html.escape(line)
+        inline = re.sub(r"`([^`]+)`", lambda m: f"<code>{m.group(1)}</code>", inline)
+        inline = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', inline)
+        inline = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", inline)
+        if line.startswith("### "):
+            if in_list:
+                out.append("</ul>")
+                in_list = False
+            out.append(f"<h3>{inline[4:]}</h3>")
+        elif line.startswith("## "):
+            if in_list:
+                out.append("</ul>")
+                in_list = False
+            out.append(f"<h2>{inline[3:]}</h2>")
+        elif line.startswith("# "):
+            if in_list:
+                out.append("</ul>")
+                in_list = False
+            out.append(f"<h1>{inline[2:]}</h1>")
+        elif line.lstrip().startswith(("- ", "* ")):
+            if not in_list:
+                out.append("<ul>")
+                in_list = True
+            out.append("<li>" + inline.lstrip()[2:] + "</li>")
+        else:
+            if in_list:
+                out.append("</ul>")
+                in_list = False
+            out.append(f"<p>{inline}</p>")
+    if in_list:
+        out.append("</ul>")
+    if in_code:
+        out[-1] += "</code></pre>"
+    return "\n".join(out)
+
+
+def get_listed_page(root: str) -> str | None:
+    p = os.path.join(root, "docs", "GET-LISTED.md")
+    if not os.path.isfile(p):
+        return None
+    body = _md_to_html(open(p, encoding="utf-8").read())
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get listed in the x402-conformance matrix</title>
+<meta name="description" content="Get your project listed in the opt-in x402-conformance matrix.">
+<meta property="og:title" content="Get listed in the x402-conformance matrix">
+<meta property="og:description" content="How to get your project listed in the opt-in x402-conformance matrix.">
+<meta property="og:url" content="{PAGES}/get-listed/">
+<style>
+body{{font-family:system-ui,sans-serif;margin:0;color:#1f2328;background:#fff}}
+main{{max-width:60rem;margin:0 auto;padding:1rem}} a{{color:#0969da}}
+pre{{background:#f6f8fa;padding:.8rem;overflow-x:auto}} code{{font-size:.9em}} nav a{{margin-right:1rem}}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="/matrix/">Matrix</a> <a href="/get-listed/">Get listed</a> <a href="/">Home</a></nav>
+{body}
+</main>
+</body>
+</html>
+"""
+
+
 def outputs(rows: list[dict[str, object]], root: str) -> dict[str, str]:
     doc, data = page(rows, root)
-    return {f"{PAGE_DIR}/index.html": doc, f"{PAGE_DIR}/rows.json": data, **badges(rows, root)}
+    out = {f"{PAGE_DIR}/index.html": doc, f"{PAGE_DIR}/rows.json": data, **badges(rows, root)}
+    gl = get_listed_page(root)
+    if gl is not None:
+        out["docs/site/get-listed/index.html"] = gl
+        pages = [f"{PAGES}/", f"{PAGES}/matrix/", f"{PAGES}/get-listed/"]
+        out["docs/site/sitemap.xml"] = ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + "".join(f"  <url><loc>{u}</loc></url>\n" for u in pages) + "</urlset>\n")
+    return out
 
 
 def write_md(root: str) -> list[str]:
@@ -828,7 +1092,9 @@ def write_md(root: str) -> list[str]:
         if name.endswith(".svg") and f"{BADGES}/{name}" not in want:
             os.remove(os.path.join(bdir, name))
     for rel, text in want.items():
-        with open(os.path.join(root, rel), "w", encoding="utf-8") as f:
+        dest = os.path.join(root, rel)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(dest, "w", encoding="utf-8") as f:
             f.write(text)
     ap = os.path.join(root, ADOPTION)
     if os.path.isfile(ap):

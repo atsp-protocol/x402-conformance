@@ -999,7 +999,11 @@ def write_job_summary(env: dict[str, str], results: dict[str, Any], names: dict[
             lines.append(f"- {label}: {FIXES}{cid.lower()}")
         lines += ["", FIX_PHRASE]
     else:
-        lines += ["## x402 Conformance: all checks passed", "", "All checks in this run passed."]
+        lines += ["## x402 Conformance: all checks passed", "",
+                  "Passed every check it ran. With the topic x402-conformance on this repository, a row is proposed "
+                  "within about two hours of GitHub's search showing the topic and listed 24 hours later unless the "
+                  "maintainer holds it. Fallback: [Add my row](https://github.com/atsp-protocol/x402-conformance/"
+                  "issues/new?template=matrix-row.yml)."]
     lines.append("")
     with open(path, "a", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")

@@ -3,6 +3,39 @@
  "license": "CC BY 4.0",
  "attribution": "Optitransfer/x402-conformance, https://github.com/atsp-protocol/x402-conformance",
  "catalogue": 99,
+ "categories": {
+  "facilitators": "Facilitators",
+  "services": "Service providers",
+  "sdks": "SDKs and libraries",
+  "clients": "Clients and wallets",
+  "mcp": "MCP tools"
+ },
+ "category_map": {
+  "facilitator-self-hosted": [
+   "facilitators",
+   "Facilitators"
+  ],
+  "facilitator-hosted": [
+   "facilitators",
+   "Facilitators"
+  ],
+  "merchant-paid-api": [
+   "services",
+   "Service providers"
+  ],
+  "sdk": [
+   "sdks",
+   "SDKs and libraries"
+  ],
+  "client-wallet": [
+   "clients",
+   "Clients and wallets"
+  ],
+  "mcp-tool": [
+   "mcp",
+   "MCP tools"
+  ]
+ },
  "example": {
   "slug": "example",
   "project": "example-org/example-x402-server",
@@ -79,7 +112,409 @@
    "program_end": null,
    "evidence": "https://github.com/atsp-protocol/x402-conformance/blob/main/evidence/impl-matrix/a2a-live-node/run.json",
    "badge": "https://atsp-protocol.github.io/x402-conformance/badge/a2a-live-node.svg",
-   "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/249"
+   "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/249",
+   "category": "services",
+   "category_label": "Service providers",
+   "how": "Maintainer",
+   "attestation": null,
+   "checks": [
+    {
+     "id": "S0",
+     "status": "pass"
+    },
+    {
+     "id": "S1",
+     "status": "pass"
+    },
+    {
+     "id": "S2",
+     "status": "pass"
+    },
+    {
+     "id": "S3",
+     "status": "pass"
+    },
+    {
+     "id": "S4",
+     "status": "pass"
+    },
+    {
+     "id": "S5",
+     "status": "pass"
+    },
+    {
+     "id": "P1",
+     "status": "pass"
+    },
+    {
+     "id": "P2",
+     "status": "pass"
+    },
+    {
+     "id": "P3",
+     "status": "pass"
+    },
+    {
+     "id": "P4",
+     "status": "pass"
+    },
+    {
+     "id": "P5",
+     "status": "pass"
+    },
+    {
+     "id": "P6",
+     "status": "pass"
+    },
+    {
+     "id": "P7",
+     "status": "pass"
+    },
+    {
+     "id": "P9",
+     "status": "pass"
+    },
+    {
+     "id": "P10",
+     "status": "pass"
+    },
+    {
+     "id": "F1",
+     "status": "pass"
+    },
+    {
+     "id": "F2",
+     "status": "pass"
+    },
+    {
+     "id": "F3",
+     "status": "pass"
+    },
+    {
+     "id": "F4",
+     "status": "pass"
+    },
+    {
+     "id": "F5",
+     "status": "pass"
+    },
+    {
+     "id": "F6",
+     "status": "pass"
+    },
+    {
+     "id": "F7",
+     "status": "pass"
+    },
+    {
+     "id": "F8",
+     "status": "pass"
+    },
+    {
+     "id": "F9",
+     "status": "pass"
+    },
+    {
+     "id": "F10",
+     "status": "pass"
+    },
+    {
+     "id": "F11",
+     "status": "pass"
+    },
+    {
+     "id": "F12",
+     "status": "pass"
+    },
+    {
+     "id": "F13",
+     "status": "pass"
+    },
+    {
+     "id": "F14",
+     "status": "pass"
+    },
+    {
+     "id": "F14a",
+     "status": "pass"
+    },
+    {
+     "id": "F15",
+     "status": "pass"
+    },
+    {
+     "id": "F16",
+     "status": "pass"
+    },
+    {
+     "id": "R0",
+     "status": "pass"
+    },
+    {
+     "id": "R1",
+     "status": "pass"
+    },
+    {
+     "id": "R2",
+     "status": "pass"
+    },
+    {
+     "id": "R3",
+     "status": "pass"
+    },
+    {
+     "id": "R4",
+     "status": "pass"
+    },
+    {
+     "id": "R5",
+     "status": "pass"
+    },
+    {
+     "id": "R6",
+     "status": "pass"
+    },
+    {
+     "id": "R7",
+     "status": "pass"
+    },
+    {
+     "id": "R8",
+     "status": "pass"
+    },
+    {
+     "id": "R9",
+     "status": "pass"
+    },
+    {
+     "id": "R10",
+     "status": "pass"
+    },
+    {
+     "id": "R11",
+     "status": "pass"
+    },
+    {
+     "id": "R11a",
+     "status": "pass"
+    },
+    {
+     "id": "R11b",
+     "status": "pass"
+    },
+    {
+     "id": "R11c",
+     "status": "pass"
+    },
+    {
+     "id": "R11d",
+     "status": "pass"
+    },
+    {
+     "id": "R11e",
+     "status": "pass"
+    },
+    {
+     "id": "R11f",
+     "status": "pass"
+    },
+    {
+     "id": "W1",
+     "status": "pass"
+    },
+    {
+     "id": "W2",
+     "status": "pass"
+    },
+    {
+     "id": "W3",
+     "status": "pass"
+    },
+    {
+     "id": "R12",
+     "status": "pass"
+    },
+    {
+     "id": "R13",
+     "status": "pass"
+    },
+    {
+     "id": "R14",
+     "status": "pass"
+    },
+    {
+     "id": "R15",
+     "status": "pass"
+    },
+    {
+     "id": "R16",
+     "status": "pass"
+    },
+    {
+     "id": "R16a",
+     "status": "pass"
+    },
+    {
+     "id": "D1",
+     "status": "pass"
+    },
+    {
+     "id": "G1",
+     "status": "pass"
+    },
+    {
+     "id": "R17",
+     "status": "pass"
+    },
+    {
+     "id": "R18",
+     "status": "pass"
+    },
+    {
+     "id": "R19",
+     "status": "pass"
+    },
+    {
+     "id": "R20",
+     "status": "pass"
+    },
+    {
+     "id": "R20a",
+     "status": "pass"
+    },
+    {
+     "id": "R20b",
+     "status": "pass"
+    },
+    {
+     "id": "R20c",
+     "status": "pass"
+    },
+    {
+     "id": "R21",
+     "status": "pass"
+    },
+    {
+     "id": "C3",
+     "status": "pass"
+    },
+    {
+     "id": "C2",
+     "status": "pass"
+    },
+    {
+     "id": "C1",
+     "status": "pass"
+    },
+    {
+     "id": "C4",
+     "status": "pass"
+    },
+    {
+     "id": "C5",
+     "status": "pass"
+    },
+    {
+     "id": "C6",
+     "status": "pass"
+    },
+    {
+     "id": "C8",
+     "status": "pass"
+    },
+    {
+     "id": "C7",
+     "status": "pass"
+    },
+    {
+     "id": "R23",
+     "status": "pass"
+    },
+    {
+     "id": "R25",
+     "status": "pass"
+    },
+    {
+     "id": "R24",
+     "status": "pass"
+    },
+    {
+     "id": "R22",
+     "status": "pass"
+    },
+    {
+     "id": "U1",
+     "status": "pass"
+    },
+    {
+     "id": "U2",
+     "status": "pass"
+    },
+    {
+     "id": "U3",
+     "status": "pass"
+    },
+    {
+     "id": "B1",
+     "status": "pass"
+    },
+    {
+     "id": "B2",
+     "status": "pass"
+    },
+    {
+     "id": "B3",
+     "status": "pass"
+    },
+    {
+     "id": "X1",
+     "status": "pass"
+    },
+    {
+     "id": "X2",
+     "status": "pass"
+    },
+    {
+     "id": "F20",
+     "status": "pass"
+    },
+    {
+     "id": "F21",
+     "status": "pass"
+    },
+    {
+     "id": "F22",
+     "status": "pass"
+    },
+    {
+     "id": "F23",
+     "status": "pass"
+    },
+    {
+     "id": "R27",
+     "status": "pass"
+    },
+    {
+     "id": "R28",
+     "status": "pass"
+    },
+    {
+     "id": "R29",
+     "status": "pass"
+    },
+    {
+     "id": "R30",
+     "status": "pass"
+    },
+    {
+     "id": "R31",
+     "status": "pass"
+    },
+    {
+     "id": "R11g",
+     "status": "pass"
+    }
+   ]
   },
   {
    "slug": "sipiteno",
@@ -168,6 +603,408 @@
    "evidence": "https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/sipiteno.json",
    "badge": "https://atsp-protocol.github.io/x402-conformance/badge/sipiteno.svg",
    "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/292",
+   "category": "services",
+   "category_label": "Service providers",
+   "how": "Live unpaid",
+   "attestation": "https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/sipiteno.json",
+   "checks": [
+    {
+     "id": "S0",
+     "status": "not_applicable"
+    },
+    {
+     "id": "S1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "S2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "S3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "S4",
+     "status": "not_applicable"
+    },
+    {
+     "id": "S5",
+     "status": "not_applicable"
+    },
+    {
+     "id": "P1",
+     "status": "pass"
+    },
+    {
+     "id": "P2",
+     "status": "pass"
+    },
+    {
+     "id": "P3",
+     "status": "pass"
+    },
+    {
+     "id": "P4",
+     "status": "pass"
+    },
+    {
+     "id": "P5",
+     "status": "pass"
+    },
+    {
+     "id": "P6",
+     "status": "pass"
+    },
+    {
+     "id": "P7",
+     "status": "pass"
+    },
+    {
+     "id": "P9",
+     "status": "pass"
+    },
+    {
+     "id": "P10",
+     "status": "pass"
+    },
+    {
+     "id": "F1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F4",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F5",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F6",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F7",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F8",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F9",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F10",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F11",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F12",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F13",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F14",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F14a",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F15",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F16",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R0",
+     "status": "not_run"
+    },
+    {
+     "id": "R1",
+     "status": "not_run"
+    },
+    {
+     "id": "R2",
+     "status": "not_run"
+    },
+    {
+     "id": "R3",
+     "status": "not_run"
+    },
+    {
+     "id": "R4",
+     "status": "not_run"
+    },
+    {
+     "id": "R5",
+     "status": "not_run"
+    },
+    {
+     "id": "R6",
+     "status": "not_run"
+    },
+    {
+     "id": "R7",
+     "status": "not_run"
+    },
+    {
+     "id": "R8",
+     "status": "not_run"
+    },
+    {
+     "id": "R9",
+     "status": "not_run"
+    },
+    {
+     "id": "R10",
+     "status": "not_run"
+    },
+    {
+     "id": "R11",
+     "status": "not_run"
+    },
+    {
+     "id": "R11a",
+     "status": "not_run"
+    },
+    {
+     "id": "R11b",
+     "status": "not_run"
+    },
+    {
+     "id": "R11c",
+     "status": "not_run"
+    },
+    {
+     "id": "R11d",
+     "status": "not_run"
+    },
+    {
+     "id": "R11e",
+     "status": "not_run"
+    },
+    {
+     "id": "R11f",
+     "status": "not_run"
+    },
+    {
+     "id": "W1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "W2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "W3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R12",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R13",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R14",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R15",
+     "status": "not_run"
+    },
+    {
+     "id": "R16",
+     "status": "not_run"
+    },
+    {
+     "id": "R16a",
+     "status": "pass"
+    },
+    {
+     "id": "D1",
+     "status": "not_run"
+    },
+    {
+     "id": "G1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R17",
+     "status": "not_run"
+    },
+    {
+     "id": "R18",
+     "status": "not_run"
+    },
+    {
+     "id": "R19",
+     "status": "not_run"
+    },
+    {
+     "id": "R20",
+     "status": "not_run"
+    },
+    {
+     "id": "R20a",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R20b",
+     "status": "not_run"
+    },
+    {
+     "id": "R20c",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R21",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C4",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C5",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C6",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C8",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C7",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R23",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R24",
+     "status": "pass"
+    },
+    {
+     "id": "R22",
+     "status": "not_run"
+    },
+    {
+     "id": "U1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "U2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "U3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "B1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "B2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "B3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "X1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "X2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F20",
+     "status": "not_run"
+    },
+    {
+     "id": "F21",
+     "status": "not_run"
+    },
+    {
+     "id": "F22",
+     "status": "not_run"
+    },
+    {
+     "id": "F23",
+     "status": "not_run"
+    },
+    {
+     "id": "R27",
+     "status": "not_run"
+    },
+    {
+     "id": "R28",
+     "status": "not_run"
+    },
+    {
+     "id": "R29",
+     "status": "not_run"
+    },
+    {
+     "id": "R30",
+     "status": "not_run"
+    },
+    {
+     "id": "R31",
+     "status": "not_run"
+    },
+    {
+     "id": "R11g",
+     "status": "not_run"
+    }
+   ],
    "note": "Unpaid checks (live, mainnet): paid steps not exercised"
   }
  ]

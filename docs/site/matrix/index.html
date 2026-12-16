@@ -4,44 +4,98 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>x402-conformance matrix: accepted projects</title>
-<style>body{font-family:system-ui,sans-serif;margin:2rem;max-width:96rem}table{border-collapse:collapse;width:100%}
-td,th{border:1px solid #ccc;padding:.3rem .5rem;text-align:left;font-size:.85rem;vertical-align:top}
-tr:target{background:#fff8c4}tr.example{font-style:italic;background:#f4f4f4}code{font-size:.75rem}
-input{padding:.4rem;width:20rem;margin:.5rem 0}</style>
+<meta name="description" content="Opt-in x402-conformance matrix: consented projects that passed every check they ran.">
+<meta property="og:title" content="x402-conformance matrix: accepted projects">
+<meta property="og:description" content="Opt-in x402-conformance matrix: consented projects that passed every check they ran.">
+<meta property="og:url" content="https://atsp-protocol.github.io/x402-conformance/matrix/">
+<style>
+:root{--fg:#1f2328;--muted:#57606a;--bg:#fff;--line:#d1d9e0;--chip:#eaeef2;--link:#0969da}
+body{font-family:system-ui,sans-serif;margin:0;color:var(--fg);background:var(--bg);}
+main{max-width:96rem;margin:0 auto;padding:1rem;} a{color:var(--link);}
+nav a{margin-right:1rem;white-space:nowrap;}
+table{border-collapse:collapse;width:100%;table-layout:fixed;} td,th{border:1px solid var(--line);
+  padding:.3rem .45rem;text-align:left;font-size:.85rem;vertical-align:top;overflow-wrap:anywhere;}
+th{background:#f6f8fa;color:var(--fg);} tr:target{background:#fff8c4;}
+tr.example{font-style:italic;background:#f4f4f4;}
+.chip{display:inline-block;background:var(--chip);color:var(--fg);padding:.05em .4em;border-radius:4px;margin:.05em;}
+.tabs{display:flex;flex-wrap:wrap;gap:.3rem;margin:.75rem 0;}
+[role=tab]{padding:.4rem .7rem;border:1px solid var(--line);background:#f6f8fa;color:var(--fg);cursor:pointer;}
+[role=tab][aria-selected=true]{background:#0969da;color:#fff;}
+.filters{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0;}
+input,select{padding:.35rem;max-width:100%;} img{max-width:100%;height:auto;}
+.soon{color:var(--muted);} .checks{columns:2;font-size:.8rem;} details summary{cursor:pointer;}
+@media (max-width:600px){.checks{columns:1;} td,th{font-size:.75rem;padding:.2rem;}}
+</style>
 </head>
 <body>
+<main>
+<nav><a href="/matrix/">Matrix</a> <a href="/get-listed/">Get listed</a> <a href="/">Home</a></nav>
 <h1>x402-conformance matrix</h1>
-<p>Projects that accepted to be listed, opt-in only, in two tiers. <strong>External-verified</strong>: the checks
-that run from outside a project's stack against its public testnet endpoint, run by the x402-conformance run queue
-on each new release, with no spend. <strong>Full suite (self-hosted)</strong>: the whole suite, run in the project's
-own CI with the Action on each release; the queue verifies its signed attestation and never runs it. Each row shows
-checks passed out of applicable checks, the denominator (exercised / not applicable / needs the self-hosted run, out
-of 99), the suite version it was tested with and the date. A row shows the latest version whose
-run passed every check it ran; only such a run is listed. There is no score and no ranking. Listed projects
-display the badge in their own README with the line
-"Conformance tested by Optitransfer/x402-conformance"; both link to their row. The badge shows the tier, the suite
-tag, the count and the date. It is not a certification and not an endorsement.
-<a href="https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml">Add or update your row</a>. Data: <a href="rows.json">rows.json</a>, CC BY 4.0,
+<p>Projects that accepted to be listed, opt-in only, in two tiers; checks are mappings to spec text and a listing is
+not a certification. <a href="https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml">Add or update your row</a>. Data: <a href="rows.json">rows.json</a>, CC BY 4.0,
 "Optitransfer/x402-conformance", <a href="https://github.com/atsp-protocol/x402-conformance">https://github.com/atsp-protocol/x402-conformance</a>.</p>
+<div class="tabs" role="tablist" aria-label="Project categories"><button role="tab" id="tab-facilitators" aria-controls="panel-facilitators" aria-selected="true" data-cat="facilitators" type="button">Facilitators (0)</button><button role="tab" id="tab-services" aria-controls="panel-services" aria-selected="false" data-cat="services" type="button">Service providers (2)</button><button role="tab" id="tab-sdks" aria-controls="panel-sdks" aria-selected="false" data-cat="sdks" type="button">SDKs and libraries (0)</button><button role="tab" id="tab-clients" aria-controls="panel-clients" aria-selected="false" data-cat="clients" type="button">Clients and wallets (0)</button><button role="tab" id="tab-mcp" aria-controls="panel-mcp" aria-selected="false" data-cat="mcp" type="button">MCP tools (0)</button></div>
+<div role="tabpanel" id="panel-facilitators" data-cat="facilitators"><p class="soon">No projects in this category yet. <a href="https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml">How to get listed</a>.</p></div><div role="tabpanel" id="panel-services" data-cat="services" hidden></div><div role="tabpanel" id="panel-sdks" data-cat="sdks" hidden><p class="soon">No projects in this category yet. <a href="https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml">How to get listed</a>.</p></div><div role="tabpanel" id="panel-clients" data-cat="clients" hidden><p class="soon">No projects in this category yet. <a href="https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml">How to get listed</a>.</p></div><div role="tabpanel" id="panel-mcp" data-cat="mcp" hidden><p class="soon">Coming soon: there is no graded check set on the CI route yet. <a href="https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml">Add or update your row</a> to be ready when it opens.</p></div>
+<div class="filters">
 <label>Search <input id="q" type="search" placeholder="project, type, tier, chain, language"></label>
+<label>Network <select id="f-net"><option value="">All</option><option value="eip155:8453">eip155:8453</option><option value="eip155:84532">eip155:84532</option></select></label>
+<label>Language <select id="f-lang"><option value="">All</option><option value="JavaScript">JavaScript</option><option value="Python">Python</option></select></label>
+<label>How verified <select id="f-how"><option value="">All</option><option value="Live unpaid">Live unpaid</option><option value="Maintainer">Maintainer</option></select></label>
+</div>
 <table id="rows">
-<thead><tr><th>project</th><th>type</th><th>tier</th><th>environment</th><th>languages</th><th>networks</th>
-<th>version tested</th><th>tested with</th><th>passed/applicable</th><th>denominator</th>
-<th>suite</th><th>last run</th><th>badge</th><th>badge in README</th><th>contact</th>
-<th>add or update</th></tr></thead>
+<thead><tr><th scope="col">project</th><th scope="col">networks</th><th scope="col">how verified</th>
+<th scope="col">checks passed of run</th><th scope="col">tested with</th><th scope="col">last verified</th>
+<th scope="col">badge</th></tr></thead>
 <tbody>
-<tr id="example" class="example"><td><strong>Example (illustrative, not a real result):</strong> example-org/example-x402-server</td><td>merchant-paid-api</td><td>External-verified</td><td>testnet</td><td>TypeScript</td><td>eip155:84532</td><td>1.4.0</td><td>tested with v1.7.0</td><td>9/9</td><td>9 exercised / 2 NA / 78 needs self-hosted</td><td title="P9: the 402 carries no bazaar extension; P10: the origin serves no /.well-known/x402">v1.7.0</td><td>2026-10-20: <code>evidence/impl-matrix/&lt;slug&gt;/run.json</code></td><td><a href="https://atsp-protocol.github.io/x402-conformance/matrix/#example"><img src="https://atsp-protocol.github.io/x402-conformance/badge/example.svg" alt="Tested with x402-conformance · Optitransfer"></a> <a href="https://atsp-protocol.github.io/x402-conformance/matrix/#example">Conformance tested by Optitransfer/x402-conformance</a></td><td>shown</td><td>@example-org</td><td><a href="https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml">add or update</a></td></tr>
-<tr id="a2a-live-node"><td><a href="https://github.com/khoap1220-hue/a2a-live-node">a2a-live-node</a></td><td>merchant-paid-api</td><td>Maintainer-verified (live)</td><td>testnet</td><td>Python, JavaScript</td><td>eip155:84532</td><td>1.8.0</td><td>tested with v1.7.2</td><td>10/10</td><td>10 exercised / 0 NA / 79 needs self-hosted</td><td title="">v1.7.2</td><td><a href="https://github.com/atsp-protocol/x402-conformance/blob/main/evidence/impl-matrix/a2a-live-node/run.json">2026-12-16</a></td><td><a href="https://atsp-protocol.github.io/x402-conformance/matrix/#a2a-live-node"><img src="https://atsp-protocol.github.io/x402-conformance/badge/a2a-live-node.svg" alt="Tested with x402-conformance · Optitransfer"></a> <a href="https://atsp-protocol.github.io/x402-conformance/matrix/#a2a-live-node">Conformance tested by Optitransfer/x402-conformance</a></td><td>not checked yet</td><td>@khoap1220-hue</td><td><a href="https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml">add or update</a></td></tr>
-<tr id="sipiteno"><td><a href="https://github.com/Sipi-bot/sipiteno-x402">sipiteno</a></td><td>merchant-paid-api</td><td>Live unpaid (project CI) (Unpaid checks (live, mainnet): paid steps not exercised)</td><td>live-not-run</td><td>JavaScript</td><td>eip155:8453</td><td>1.0.0</td><td>tested with v1.7.2</td><td>10/10</td><td>10 exercised / 50 NA / 29 needs self-hosted</td><td title="B1: the offer carries no batch-settlement extension; B2: the offer carries no batch-settlement extension; B3: the offer carries no batch-settlement extension; C1: client checks apply to clients and wallets, not to this row; C2: client checks apply to clients and wallets, not to this row; C3: client checks apply to clients and wallets, not to this row; C4: client checks apply to clients and wallets, not to this row; C5: client checks apply to clients and wallets, not to this row; C6: client checks apply to clients and wallets, not to this row; C7: client checks apply to clients and wallets, not to this row; C8: client checks apply to clients and wallets, not to this row; F1: the row is a resource server: facilitator checks do not apply; F10: the row is a resource server: facilitator checks do not apply; F11: the row is a resource server: facilitator checks do not apply; F12: the row is a resource server: facilitator checks do not apply; F13: the row is a resource server: facilitator checks do not apply; F14: the row is a resource server: facilitator checks do not apply; F14a: the row is a resource server: facilitator checks do not apply; F15: the row is a resource server: facilitator checks do not apply; F16: the row is a resource server: facilitator checks do not apply; F2: the row is a resource server: facilitator checks do not apply; F3: the row is a resource server: facilitator checks do not apply; F4: the row is a resource server: facilitator checks do not apply; F5: the row is a resource server: facilitator checks do not apply; F6: the row is a resource server: facilitator checks do not apply; F7: the row is a resource server: facilitator checks do not apply; F8: the row is a resource server: facilitator checks do not apply; F9: the row is a resource server: facilitator checks do not apply; G1: the server does not use the A2A transport; R12: the offer carries no payment-identifier extension; R13: the offer carries no payment-identifier extension; R14: the offer carries no payment-identifier extension; R20a: the offer carries no payment-identifier extension; R20c: the offer carries no payment-identifier extension; R21: the offer has no EVM exact Permit2 transfer; R23: client checks apply to clients and wallets, not to this row; S0: the row is a resource server: facilitator checks do not apply; S1: the row is a resource server: facilitator checks do not apply; S2: the row is a resource server: facilitator checks do not apply; S3: the row is a resource server: facilitator checks do not apply; S4: the row is a resource server: facilitator checks do not apply; S5: the row is a resource server: facilitator checks do not apply; U1: the offer has no upto scheme; U2: the offer has no upto scheme; U3: the offer has no upto scheme; W1: the offer carries no sign-in-with-x extension; W2: the offer carries no sign-in-with-x extension; W3: the offer carries no sign-in-with-x extension; X1: the server is not an MCP tool server; X2: the server is not an MCP tool server">v1.7.2</td><td><a href="https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/sipiteno.json">2026-12-16</a></td><td><a href="https://atsp-protocol.github.io/x402-conformance/matrix/#sipiteno"><img src="https://atsp-protocol.github.io/x402-conformance/badge/sipiteno.svg" alt="Tested with x402-conformance · Optitransfer"></a> <a href="https://atsp-protocol.github.io/x402-conformance/matrix/#sipiteno">Conformance tested by Optitransfer/x402-conformance</a></td><td>not checked yet</td><td>@Sipi-bot</td><td><a href="https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml">add or update</a></td></tr>
+<tr id="example" class="example" data-cat="services" data-net="eip155:84532" data-lang="TypeScript" data-how="Live unpaid"><td><strong>Example (illustrative, not a real result):</strong> example-org/example-x402-server</td><td><span class="chip">eip155:84532</span></td><td>External-verified</td><td>9 of 9</td><td>tested with v1.7.0</td><td>2026-10-20</td><td><img src="../badge/example.svg" alt="Tested with x402-conformance · Optitransfer"></td></tr>
+<tr class="drawer-row" data-cat="services"><td colspan="7"><details id="drawer-example"><summary>Details</summary><p>Illustrative example, not a real result. Checks: 99 in the catalogue.</p></details></td></tr>
+<tr id="a2a-live-node" class="data-row" data-cat="services" data-net="eip155:84532" data-lang="Python JavaScript" data-how="Maintainer"><td><a href="https://github.com/khoap1220-hue/a2a-live-node">a2a-live-node</a></td><td><span class="chip">eip155:84532</span></td><td>Maintainer</td><td>10 of 10</td><td>tested with v1.7.2</td><td>2026-12-16</td><td><img src="../badge/a2a-live-node.svg" alt="Tested with x402-conformance · Optitransfer"></td></tr>
+<tr class="drawer-row" data-cat="services"><td colspan="7"><details id="drawer-a2a-live-node"><summary>Details for a2a-live-node</summary><p class="run-link"><a href="https://github.com/atsp-protocol/x402-conformance/blob/main/evidence/impl-matrix/a2a-live-node/run.json">run 2026-12-16</a> · -</p><ul class="checks"><li>S0: pass</li><li>S1: pass</li><li>S2: pass</li><li>S3: pass</li><li>S4: pass</li><li>S5: pass</li><li>P1: pass</li><li>P2: pass</li><li>P3: pass</li><li>P4: pass</li><li>P5: pass</li><li>P6: pass</li><li>P7: pass</li><li>P9: pass</li><li>P10: pass</li><li>F1: pass</li><li>F2: pass</li><li>F3: pass</li><li>F4: pass</li><li>F5: pass</li><li>F6: pass</li><li>F7: pass</li><li>F8: pass</li><li>F9: pass</li><li>F10: pass</li><li>F11: pass</li><li>F12: pass</li><li>F13: pass</li><li>F14: pass</li><li>F14a: pass</li><li>F15: pass</li><li>F16: pass</li><li>R0: pass</li><li>R1: pass</li><li>R2: pass</li><li>R3: pass</li><li>R4: pass</li><li>R5: pass</li><li>R6: pass</li><li>R7: pass</li><li>R8: pass</li><li>R9: pass</li><li>R10: pass</li><li>R11: pass</li><li>R11a: pass</li><li>R11b: pass</li><li>R11c: pass</li><li>R11d: pass</li><li>R11e: pass</li><li>R11f: pass</li><li>W1: pass</li><li>W2: pass</li><li>W3: pass</li><li>R12: pass</li><li>R13: pass</li><li>R14: pass</li><li>R15: pass</li><li>R16: pass</li><li>R16a: pass</li><li>D1: pass</li><li>G1: pass</li><li>R17: pass</li><li>R18: pass</li><li>R19: pass</li><li>R20: pass</li><li>R20a: pass</li><li>R20b: pass</li><li>R20c: pass</li><li>R21: pass</li><li>C3: pass</li><li>C2: pass</li><li>C1: pass</li><li>C4: pass</li><li>C5: pass</li><li>C6: pass</li><li>C8: pass</li><li>C7: pass</li><li>R23: pass</li><li>R25: pass</li><li>R24: pass</li><li>R22: pass</li><li>U1: pass</li><li>U2: pass</li><li>U3: pass</li><li>B1: pass</li><li>B2: pass</li><li>B3: pass</li><li>X1: pass</li><li>X2: pass</li><li>F20: pass</li><li>F21: pass</li><li>F22: pass</li><li>F23: pass</li><li>R27: pass</li><li>R28: pass</li><li>R29: pass</li><li>R30: pass</li><li>R31: pass</li><li>R11g: pass</li></ul></details></td></tr>
+<tr id="sipiteno" class="data-row" data-cat="services" data-net="eip155:8453" data-lang="JavaScript" data-how="Live unpaid"><td><a href="https://github.com/Sipi-bot/sipiteno-x402">sipiteno</a></td><td><span class="chip">eip155:8453</span></td><td>Live unpaid</td><td>10 of 10</td><td>tested with v1.7.2</td><td>2026-12-16</td><td><img src="../badge/sipiteno.svg" alt="Tested with x402-conformance · Optitransfer"></td></tr>
+<tr class="drawer-row" data-cat="services"><td colspan="7"><details id="drawer-sipiteno"><summary>Details for sipiteno</summary><p class="run-link"><a href="https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/sipiteno.json">run 2026-12-16</a> · <a href="https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/sipiteno.json">attestation</a></p><ul class="checks"><li>S0: not_applicable</li><li>S1: not_applicable</li><li>S2: not_applicable</li><li>S3: not_applicable</li><li>S4: not_applicable</li><li>S5: not_applicable</li><li>P1: pass</li><li>P2: pass</li><li>P3: pass</li><li>P4: pass</li><li>P5: pass</li><li>P6: pass</li><li>P7: pass</li><li>P9: pass</li><li>P10: pass</li><li>F1: not_applicable</li><li>F2: not_applicable</li><li>F3: not_applicable</li><li>F4: not_applicable</li><li>F5: not_applicable</li><li>F6: not_applicable</li><li>F7: not_applicable</li><li>F8: not_applicable</li><li>F9: not_applicable</li><li>F10: not_applicable</li><li>F11: not_applicable</li><li>F12: not_applicable</li><li>F13: not_applicable</li><li>F14: not_applicable</li><li>F14a: not_applicable</li><li>F15: not_applicable</li><li>F16: not_applicable</li><li>R0: not_run</li><li>R1: not_run</li><li>R2: not_run</li><li>R3: not_run</li><li>R4: not_run</li><li>R5: not_run</li><li>R6: not_run</li><li>R7: not_run</li><li>R8: not_run</li><li>R9: not_run</li><li>R10: not_run</li><li>R11: not_run</li><li>R11a: not_run</li><li>R11b: not_run</li><li>R11c: not_run</li><li>R11d: not_run</li><li>R11e: not_run</li><li>R11f: not_run</li><li>W1: not_applicable</li><li>W2: not_applicable</li><li>W3: not_applicable</li><li>R12: not_applicable</li><li>R13: not_applicable</li><li>R14: not_applicable</li><li>R15: not_run</li><li>R16: not_run</li><li>R16a: pass</li><li>D1: not_run</li><li>G1: not_applicable</li><li>R17: not_run</li><li>R18: not_run</li><li>R19: not_run</li><li>R20: not_run</li><li>R20a: not_applicable</li><li>R20b: not_run</li><li>R20c: not_applicable</li><li>R21: not_applicable</li><li>C3: not_applicable</li><li>C2: not_applicable</li><li>C1: not_applicable</li><li>C4: not_applicable</li><li>C5: not_applicable</li><li>C6: not_applicable</li><li>C8: not_applicable</li><li>C7: not_applicable</li><li>R23: not_applicable</li><li>R25: not_run</li><li>R24: pass</li><li>R22: not_run</li><li>U1: not_applicable</li><li>U2: not_applicable</li><li>U3: not_applicable</li><li>B1: not_applicable</li><li>B2: not_applicable</li><li>B3: not_applicable</li><li>X1: not_applicable</li><li>X2: not_applicable</li><li>F20: not_run</li><li>F21: not_run</li><li>F22: not_run</li><li>F23: not_run</li><li>R27: not_run</li><li>R28: not_run</li><li>R29: not_run</li><li>R30: not_run</li><li>R31: not_run</li><li>R11g: not_run</li></ul></details></td></tr>
 </tbody>
 </table>
 <script>
-document.getElementById("q").addEventListener("input", function (e) {
-  var q = e.target.value.toLowerCase();
-  document.querySelectorAll("#rows tbody tr").forEach(function (tr) {
-    tr.hidden = q !== "" && tr.textContent.toLowerCase().indexOf(q) < 0;
+(function () {
+  var active = "facilitators";
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role=tab]'));
+  var panels = Array.prototype.slice.call(document.querySelectorAll('[role=tabpanel]'));
+  var rows = Array.prototype.slice.call(document.querySelectorAll("#rows tbody tr.data-row, #rows tbody tr.drawer-row"));
+  function apply() {
+    var q = document.getElementById("q").value.toLowerCase();
+    var net = document.getElementById("f-net").value, lang = document.getElementById("f-lang").value;
+    var how = document.getElementById("f-how").value;
+    rows.forEach(function (tr) {
+      var ok = (tr.getAttribute("data-cat") === active)
+        && (!net || (tr.getAttribute("data-net") || "").split(" ").indexOf(net) >= 0)
+        && (!lang || (tr.getAttribute("data-lang") || "").split(" ").indexOf(lang) >= 0)
+        && (!how || tr.getAttribute("data-how") === how || tr.classList.contains("drawer-row"))
+        && (!q || tr.textContent.toLowerCase().indexOf(q) >= 0);
+      tr.hidden = !ok;
+    });
+  }
+  function select(key) {
+    active = key;
+    tabs.forEach(function (t) { t.setAttribute("aria-selected", t.getAttribute("data-cat") === key ? "true" : "false"); });
+    panels.forEach(function (p) { p.hidden = p.getAttribute("data-cat") !== key; });
+    apply();
+  }
+  tabs.forEach(function (t) {
+    t.addEventListener("click", function () { select(t.getAttribute("data-cat")); });
+    t.addEventListener("keydown", function (e) {
+      var i = tabs.indexOf(t), n = i + (e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0);
+      if (n >= 0 && n < tabs.length && n !== i) {
+        e.preventDefault(); tabs[n].focus(); select(tabs[n].getAttribute("data-cat"));
+      }
+    });
   });
-});
+  ["q", "f-net", "f-lang", "f-how"].forEach(function (id) {
+    document.getElementById(id).addEventListener("input", apply);
+    document.getElementById(id).addEventListener("change", apply);
+  });
+  apply();
+})();
 </script>
+</main>
 </body>
 </html>

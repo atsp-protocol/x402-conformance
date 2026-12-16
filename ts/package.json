@@ -9,7 +9,7 @@
     "url": "git+https://github.com/atsp-protocol/x402-conformance.git",
     "directory": "ts"
   },
-  "homepage": "https://atsp-protocol.github.io/x402-conformance/",
+  "homepage": "https://atsp-protocol.github.io/x402-conformance/get-listed/",
   "bugs": {
     "url": "https://github.com/atsp-protocol/x402-conformance/issues"
   },
@@ -35,7 +35,9 @@
     "hono",
     "express",
     "test-matchers",
-    "security-testing"
+    "security-testing",
+    "matrix",
+    "get-listed"
   ],
   "type": "module",
   "engines": {

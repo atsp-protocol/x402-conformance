@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- The matrix page gains category tabs with counts, seven columns, per-row detail drawers, search and filters, and a generated get-listed page; the get-listed guide documents the workflow snippets, opt-out and older routes.
 - The coverage ledger records every inventoried facilitator, chain family, language, scheme, transport and extension with evidence, a task or a stated out-of-reach reason, never a third-party result without opt-in, and CI checks it with the shared evidence guard.
 - Program dates now come from the opt-in date or an earlier first report, and rows we run can carry the optional `reruns` consent so new project or suite releases queue one rerun automatically inside the free period; without it reruns still wait for the owner's go, and a failing rerun changes nothing public.
 - Production dependencies of the MCP package, the devnet node helper and the framework examples were refreshed to current releases, clearing all high and critical npm advisories without changing tool names or options.

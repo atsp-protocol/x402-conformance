@@ -1,5 +1,5 @@
 name: x402 Conformance
-description: Safety and conformance checks for x402. No double credit, no credit on timeouts or settlement_pending. Never pays.
+description: Safety and conformance checks for x402. No double credit, no credit on timeouts or settlement_pending. Never pays. Matrix and listing at https://atsp-protocol.github.io/x402-conformance/matrix/ and https://atsp-protocol.github.io/x402-conformance/get-listed/
 author: mgillr
 branding:
   icon: shield

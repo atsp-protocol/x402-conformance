@@ -1,5 +1,7 @@
 # x402-conformance matrix
 
+[Matrix](https://atsp-protocol.github.io/x402-conformance/matrix/) · [Get listed](GET-LISTED.md) · [Add or update your row](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml)
+
 **[Add or update your row](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml)**: one issue form, checked against `matrix/schema/row.schema.json`, opens a pull request with your row for review. See [Rerun or get listed](#rerun-or-get-listed).
 
 The matrix is opt-in only. A project is listed, with its results and a badge for its own README, only after it

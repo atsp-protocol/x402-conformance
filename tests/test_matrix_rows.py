@@ -106,7 +106,7 @@ class MatrixRows(unittest.TestCase):
         self.assertEqual((v["environment"], v["tier"], v["checks_applicable"], v["tested_with"]),
                          ("testnet", None, None, "not run yet"))
         html = open(os.path.join(self.root, "docs", "site", "matrix", "index.html")).read()
-        self.assertIn('<tr id="example-pay">', html)
+        self.assertIn('<tr id="example-pay"', html)
         self.assertNotRegex(own_text(md).lower(), r"overall score|\branking\b|certified")
         r = subprocess.run([sys.executable, TOOL, "--check", "--root", self.root], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout)
@@ -488,7 +488,8 @@ class Freshness(unittest.TestCase):
         self.assertIn("Example (illustrative, not a real result)", line)
         self.assertIn("example-org/example-x402-server", line)
         html = open(os.path.join(ROOT, "docs", "site", "matrix", "index.html"), encoding="utf-8").read()
-        self.assertIn('<tr id="example" class="example"><td><strong>Example (illustrative, not a real result):', html)
+        self.assertIn('<tr id="example" class="example"', html)
+        self.assertIn('<td><strong>Example (illustrative, not a real result):', html)
         pages = json.load(open(os.path.join(ROOT, "docs", "site", "matrix", "rows.json"), encoding="utf-8"))
         self.assertNotIn("example", [r["slug"] for r in pages["rows"]])
 

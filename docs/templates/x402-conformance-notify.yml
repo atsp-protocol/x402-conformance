@@ -1,3 +1,4 @@
+Older route, still supported: see GET-LISTED.md
 # The notify hook for the x402-conformance free program (two tiers). Save it in your own repository as
 # .github/workflows/x402-conformance-notify.yml. It runs on each published release, only then, not on every commit.
 #
