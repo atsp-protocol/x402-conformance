@@ -20,7 +20,14 @@ one, is the release pinned before it, accepted until 30 days after the new pin w
 tag's annotated tag object (null for a lightweight tag); v1_tag_object is the major tag's (v1) object while that tag
 points at the release. A caller at an annotated tag is signed with the tag object's digest, not the commit, so
 tools/attestation.py accepts either for that one release. --tag moves the old pin to the second entry and drops an
-entry whose until has passed. --check also fails when 'accepted' has more than two entries, its first entry is not
+entry whose until has passed.
+
+The keeping tag (XC-243). When v1 moves to a new release, the v1 tag object it pointed at is referenced by nothing any
+more, and a run signed through @v1 before the move would match no accepted entry. So before v1 moves, the release
+procedure pushes one more tag name, kept-v1-at-<version v1 is leaving> (kept-v1-at-1.7.1), pointing at that v1 tag
+object itself. For an entry whose release v1 no longer points at, --tag reads v1_tag_object from that keeping tag, when
+it peels to the entry's commit. --check prints a note naming the keeping tag for an entry without a v1 object; the
+note does not fail the check. --check also fails when 'accepted' has more than two entries, its first entry is not
 the pin, a tag does not resolve to its entry's commit, a recorded tag object does not peel to its entry's commit, a
 commit has no .github/workflows/conformance.yml, or an until is in the past for --today (default: today, UTC).
 
@@ -95,15 +102,25 @@ def major_of(tag: str) -> str:
     return tag.split(".")[0]
 
 
+def keeping_tag(tag: str) -> str:
+    """The tag name that keeps the major tag's object for a release after the major tag has moved on (XC-243)."""
+    return f"kept-{major_of(tag)}-at-{tag[1:]}"
+
+
 def entry_from_git(root: str, tag: str, until: str | None) -> dict[str, object]:
     """One accepted entry, read from git: the tag, its commit, its tag object, and the major tag's object while the
-    major tag points at the same commit."""
+    major tag points at the same commit; after it has moved, the object its keeping tag holds, when that peels to the
+    release's commit (XC-243)."""
     commit = commit_of(root, tag)
     if not commit:
         raise Refused(f"no tag {tag!r} in this clone (a vX.Y.Z release tag; fetch tags first)")
     major = major_of(tag)
     major_commit = git(root, "rev-parse", "--verify", "--quiet", f"refs/tags/{major}^{{commit}}")
     v1_obj = tag_object(root, major) if major_commit and str(major_commit).strip() == commit else None
+    if v1_obj is None:
+        kept = tag_object(root, keeping_tag(tag))
+        if kept and peels_to(root, kept) == commit:
+            v1_obj = kept
     return {"tag": tag, "commit": commit, "tag_object": tag_object(root, tag), "v1_tag_object": v1_obj,
             "until": until}
 
@@ -234,7 +251,16 @@ def check(root: str, require: bool, today: str | None = None) -> str:
         if any(c != tag for c in calls):
             raise Refused(f"{ACCEPT} calls conformance.yml at {sorted(set(calls) - {tag})}, not the pinned {tag}")
     check_accepted(root, pin, today or today_utc())
-    return f"pinned {tag} at {want['commit']}: {len(want['checks'])} checks"  # type: ignore[arg-type]
+    notes = []
+    for e in pin.get("accepted") or []:  # type: ignore[union-attr]
+        if not isinstance(e, dict) or e.get("until") is None:
+            continue
+        obj = e.get("v1_tag_object")
+        if obj is None or peels_to(root, str(obj)) is None:
+            why = "has no v1 tag object" if obj is None else f"records v1 tag object {obj}, which is not in this clone"
+            notes.append(f"note: accepted {e.get('tag')} {why}: tag {keeping_tag(str(e.get('tag')))} is missing; a run signed "
+                         f"through @{major_of(str(e.get('tag')))} at that release is not accepted")
+    return "\n".join([f"pinned {tag} at {want['commit']}: {len(want['checks'])} checks"] + notes)  # type: ignore[arg-type]
 
 
 def write(root: str, tag: str, today: str | None = None) -> str:
