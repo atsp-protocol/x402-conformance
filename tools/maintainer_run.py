@@ -905,6 +905,7 @@ def self_run(argv: list[str], env: dict[str, str],
         doc["run"] = ident
     out.mkdir(parents=True)
     (out / "run.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    write_job_summary(env, doc["results"], _names_from_files(files))
     print(FINISHED)
     return 0
 
@@ -932,8 +933,76 @@ def url_self_run(row: str, url: str, out: Path, env: dict[str, str], runner: Cal
         doc["run"] = ident
     out.mkdir(parents=True)
     (out / "run.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    write_job_summary(env, doc["results"], _check_names(got.get("checks")))
     print(FINISHED)
     return 0
+
+
+FIXES = "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#"
+FIX_PHRASE = "Not listed from this run; fix these and push again."
+_DEFAULT_NAMES: dict[str, str] | None = None
+
+
+def _default_names() -> dict[str, str]:
+    global _DEFAULT_NAMES
+    if _DEFAULT_NAMES is None:
+        try:
+            doc = json.loads((ROOT / "docs" / "check-ids.json").read_text(encoding="utf-8"))
+            _DEFAULT_NAMES = {str(e["id"]): str(e.get("property") or "") for e in doc.get("checks", [])
+                             if isinstance(e, dict) and e.get("id")}
+        except (OSError, ValueError):
+            _DEFAULT_NAMES = {}
+    return _DEFAULT_NAMES
+
+
+def _check_names(checks: Any) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for c in checks or []:
+        if not isinstance(c, dict):
+            continue
+        text = " ".join(str(c.get("check") or "").split())
+        if not text:
+            continue
+        cid = text.split()[0]
+        out[cid] = text[len(cid):].strip()
+    return out
+
+
+def _names_from_files(files: dict[str, Any]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for doc in files.values():
+        if not isinstance(doc, dict):
+            continue
+        for r in doc.get("results") or []:
+            if isinstance(r, dict):
+                out.update(_check_names(r.get("checks")))
+    return out
+
+
+def write_job_summary(env: dict[str, str], results: dict[str, Any], names: dict[str, str] | None = None) -> None:
+    """XC-222: the caller's job summary names each failed check with its FIXES.md link and the fix line."""
+    path = env.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    names = names or {}
+    default = _default_names()
+    failed = sorted(cid for cid, e in results.items()
+                    if isinstance(e, dict) and e.get("status") in ("fail", "warn"))
+    lines: list[str] = []
+    if failed:
+        lines += ["## x402 Conformance: checks that did not pass", ""]
+        for cid in failed:
+            name = " ".join((names.get(cid) or default.get(cid) or "").split())
+            if name.startswith(cid):
+                name = name[len(cid):].strip()
+            label = f"{cid} {name}" if name else cid
+            lines.append(f"- {label}: {FIXES}{cid.lower()}")
+        lines += ["", FIX_PHRASE]
+    else:
+        lines += ["## x402 Conformance: all checks passed", "", "All checks in this run passed."]
+    lines.append("")
+    with open(path, "a", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
 
 
 def set_output(env: dict[str, str], passed: bool) -> None:

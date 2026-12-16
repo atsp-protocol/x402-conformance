@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+- A failing run of the reusable workflow now writes a job summary in the caller's repository naming each failed
+  check with its fix link, and a passing run says so without naming any failure; nothing is sent to this repository.
 - `matrix_rows.py --write` now generates the listed-row block in `docs/ADOPTION.md` and `--check` fails
   when it is hand-edited; the row schema requires the public contact for form rows, and release-alignment
   facts stay in the row while public output shows the tested version and date.
