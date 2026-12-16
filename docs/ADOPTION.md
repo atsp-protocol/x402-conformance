@@ -59,3 +59,4 @@ to the project.
 | headlessoracle.com | https://headlessoracle.com/v5/status/x402 | 15 December 2026 |
 | api-triangle.com | 15 routes on api-triangle.com | 15 December 2026 |
 | fractalai-mcp-server | fractalai.net.co (/.well-known/x402.json, /api/x402/*) | 10 December 2026 |
+| aspern.org | 2 routes on aspern.org | 15 December 2026 |
