@@ -172,14 +172,19 @@ def load_watchlist(path: str) -> list[dict[str, Any]]:
         if tested is None:
             raise Refused("{}: last_tested must be a release version".format(p["project"]))
         report = parse_day(p.get("report_date"), "{} report_date".format(p["project"]))
-        end = parse_day(p["free_period_end"], "free_period_end") if "free_period_end" in p else add_months(report, 6)
+        start_day = report
+        if "opt_in_date" in p:
+            opt_in = parse_day(p.get("opt_in_date"), "{} opt_in_date".format(p["project"]))
+            start_day = min(start_day, opt_in)
+        end = parse_day(p["free_period_end"], "free_period_end") if "free_period_end" in p else add_months(start_day, 6)
         feeds = p.get("feeds")
         if not isinstance(feeds, list) or not feeds:
             raise Refused("{}: needs a non-empty 'feeds' list".format(p["project"]))
         if not all(isinstance(f, dict) for f in feeds):
             raise Refused("{}: each feed must be an object".format(p["project"]))
-        out.append({"project": p["project"], "slug": slug, "last_tested": p["last_tested"], "report_date": report,
-                    "end": end, "reminder": add_months(report, 5),
+        out.append({"project": p["project"], "slug": p.get("slug") if isinstance(p.get("slug"), str) else slug,
+                    "last_tested": p["last_tested"], "report_date": report, "start": start_day,
+                    "end": end, "reminder": add_months(start_day, 5),
                     "feeds": [(f.get("type"), feed_url(f)) for f in feeds]})
     return out
 
@@ -204,6 +209,31 @@ def now_text() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _row(root: str, slug: str) -> dict[str, Any]:
+    try:
+        doc = json.loads((Path(root) / "matrix" / "rows" / (slug + ".json")).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def _limits(root: str, row: dict[str, Any]) -> dict[str, Any]:
+    caps: dict[str, Any] = {}
+    try:
+        raw = json.loads((Path(root) / "matrix" / "queue" / "caps.json").read_text(encoding="utf-8"))
+        caps = raw if isinstance(raw, dict) else {}
+    except (OSError, ValueError):
+        pass
+    return {"endpoint": row.get("testnet_endpoint"), "unpaid_head": (row.get("consent") or {}).get("unpaid_head") is True,
+            "max_requests": 8, "min_interval": max(5, int(caps.get("min_probe_interval_s", 5)))}
+
+
+def _auto(entry: dict[str, Any], limits: dict[str, Any], today: date) -> dict[str, Any]:
+    entry.update({"state": APPROVED, "auto": True, "approved_by": "consent.reruns",
+                  "approved_at": today.isoformat(), "limits": limits})
+    return entry
+
+
 def watch(args: Any) -> int:
     today = parse_day(args.today, "--today") if args.today else date.today()
     projects = load_watchlist(args.watchlist)
@@ -217,8 +247,30 @@ def watch(args: Any) -> int:
             raise Refused("--facts must map URL to answer")
     queue = Path(args.queue)
     queue.mkdir(exist_ok=True)
+    root = str(getattr(args, "root", None) or Path(__file__).resolve().parent.parent)
+    suite_tag = ""
+    try:
+        pin = json.loads((Path(root) / "matrix" / "queue" / "suite.json").read_text(encoding="utf-8"))
+        suite_tag = str(pin.get("tag") or "") if isinstance(pin, dict) else ""
+    except (OSError, ValueError):
+        suite_tag = ""
     errors = []
     for p in projects:
+        row = _row(root, p["slug"])
+        if row.get("program_end"):
+            try:
+                p["end"] = parse_day(row.get("program_end"), "program_end")
+            except Refused:
+                pass
+        if row.get("program_start"):
+            try:
+                p["start"] = parse_day(row.get("program_start"), "program_start")
+                p["reminder"] = add_months(p["start"], 5)
+            except Refused:
+                pass
+        consent = row.get("consent") if isinstance(row.get("consent"), dict) else {}
+        reruns = consent.get("reruns") is True
+        limits = _limits(root, row) if reruns else {}
         best: tuple[str, str] | None = None
         for kind, url in p["feeds"]:
             try:
@@ -237,6 +289,27 @@ def watch(args: Any) -> int:
             if not rp.exists():
                 write_entry(rp, {"project": p["project"], "state": REMINDER, "report_date": p["report_date"].isoformat(),
                                  "deadline": p["end"].isoformat(), "found_at": today.isoformat()})
+        expired = today > p["end"]
+        # A new release of the suite during the period also queues one rerun, once per suite tag.
+        if reruns and suite_tag and not expired:
+            state_dir = queue / ".state"
+            state_dir.mkdir(exist_ok=True)
+            sp = state_dir / (p["slug"] + ".suite.json")
+            try:
+                prev_suite = json.loads(sp.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                prev_suite = {}
+            if not prev_suite:
+                sp.write_text(json.dumps({"suite_tag": suite_tag}) + "\n", encoding="utf-8")
+            elif prev_suite.get("suite_tag") != suite_tag:
+                ep = queue / (p["slug"] + ".suite.json")
+                e = {"project": p["project"], "slug": p["slug"], "old_version": p["last_tested"],
+                     "new_version": row.get("version") or p["last_tested"], "feed": "suite",
+                     "suite_tag": suite_tag, "trigger": "suite", "found_at": today.isoformat(),
+                     "deadline": p["end"].isoformat(), "state": WAITING}
+                _auto(e, limits, today)
+                write_entry(ep, e)
+                sp.write_text(json.dumps({"suite_tag": suite_tag}) + "\n", encoding="utf-8")
         if best is None or not newer(parse_version(best[0]) or (), parse_version(p["last_tested"]) or ()):
             continue
         path = queue / (p["slug"] + ".json")
@@ -251,10 +324,12 @@ def watch(args: Any) -> int:
                 done_dir = queue / "done"
                 done_dir.mkdir(exist_ok=True)
                 path.rename(done_dir / ("{}-{}.json".format(p["slug"], old.get("new_version"))))
-        expired = today > p["end"]
-        write_entry(path, {"project": p["project"], "old_version": p["last_tested"], "new_version": best[0],
-                           "feed": best[1], "found_at": today.isoformat(), "deadline": p["end"].isoformat(),
-                           "state": ("expired: free period ended {}".format(p["end"].isoformat())) if expired else WAITING})
+        entry = {"project": p["project"], "slug": p["slug"], "old_version": p["last_tested"], "new_version": best[0],
+                 "feed": best[1], "found_at": today.isoformat(), "deadline": p["end"].isoformat(),
+                 "state": ("expired: free period ended {}".format(p["end"].isoformat())) if expired else WAITING}
+        if reruns and not expired:
+            _auto(entry, limits, today)
+        write_entry(path, entry)
     write_digest(Path(args.digest), queue, today, errors)
     for e in errors:
         print("release_watch: " + e, file=sys.stderr)
@@ -331,6 +406,7 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--digest", required=True)
     w.add_argument("--facts")
     w.add_argument("--today")
+    w.add_argument("--root")
     a = sub.add_parser("approve")
     a.add_argument("--entry", required=True)
     a.add_argument("--by")

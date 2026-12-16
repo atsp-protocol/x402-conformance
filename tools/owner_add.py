@@ -98,7 +98,7 @@ def sha256_canonical(v: Any) -> str:
 
 def opts(argv: list[str]) -> dict[str, str]:
     names = ("--slug", "--repo", "--category", "--version", "--mode", "--consent-date", "--checklist", "--limits",
-             "--suite", "--private", "--root", "--maintainer", "--url")
+             "--suite", "--private", "--root", "--maintainer", "--url", "--first-report-date")
     o: dict[str, str] = {}
     i = 0
     while i < len(argv):
@@ -149,6 +149,7 @@ def read_checklist(path: Path) -> dict[str, Any]:
         raise Stop(1, "owner_add: the checklist has no findings list")
     feed = doc.get("feed") if isinstance(doc.get("feed"), dict) else {}
     return {"hold": doc.get("hold") is True, "unpaid_post": doc.get("unpaid_post") is True,
+            "reruns": doc.get("reruns") is True,
             "feed": {"type": feed.get("type"), "name": feed.get("name")},
             "findings": [{"fixed_in": f.get("fixed_in")} for f in findings if isinstance(f, dict)]}
 
@@ -328,12 +329,22 @@ def build(o: dict[str, str], result: dict[str, Any], cl: dict[str, Any]) -> tupl
     env = ["devnet"]
     if mode == "live":
         env = ["mainnet-only"] if any(n not in testnets() for n in nets) else ["testnet"]
+    start = dt.date.fromisoformat(o["--consent-date"])
+    report = o.get("--first-report-date")
+    if report:
+        report_day = dt.date.fromisoformat(report)
+        if report_day < start:
+            start = report_day
+    end = RW.add_months(start, 6)
     row: dict[str, Any] = {
         "schema": "x402-conformance.matrix-row/1", "slug": o["--slug"], "project": o["--slug"], "type": o["--category"],
         "repo": o["--repo"], "languages": [], "chains": [], "networks": nets, "environments": env,
         "version": o["--version"], "tier": TIERS[mode],
         "consent": {"listing": True, "data_license": True, "testnet_only": True, "badge": True,
                     "basis": f"written agreement, {o['--consent-date']}"}}
+    if cl.get("reruns"):
+        row["consent"]["reruns"] = True
+    row["program_start"], row["program_end"] = start.isoformat(), end.isoformat()
     if mode == "live":
         row["consent"].update({c: True for c in run_consent(cl) if c != "listing"})
     m = read_maintainer(o.get("--maintainer"), mode)
@@ -389,6 +400,13 @@ def gate_and_run(o: dict[str, str], env: dict[str, str], fetch: Callable[[str], 
         dt.date.fromisoformat(day)
     except ValueError:
         raise Stop(1, "owner_add: --consent-date is not a real day") from None
+    if o.get("--first-report-date"):
+        if not DAY.fullmatch(o["--first-report-date"]):
+            raise Stop(2, "owner_add: --first-report-date must be YYYY-MM-DD")
+        try:
+            dt.date.fromisoformat(o["--first-report-date"])
+        except ValueError:
+            raise Stop(2, "owner_add: --first-report-date is not a real day") from None
     # findings are named by their position in the checklist only: a finding id can be a private or advisory id
     for n, f in enumerate(cl["findings"], 1):
         if not isinstance(f["fixed_in"], str) or version_tuple(f["fixed_in"]) is None:

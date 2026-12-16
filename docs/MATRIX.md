@@ -351,6 +351,12 @@ In return your project:
 Tick the matching boxes in the [Add or update my row](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml)
 form and give your public testnet endpoint.
 
+`program_start` is the opt-in date (or the first emailed report's date, whichever is earlier) and `program_end` is six
+months later. Rows we run (owner-added, maintainer and outside-tier rows) may carry the optional `reruns` consent; with
+it a new release of the project or of the suite queues one rerun automatically inside the free period, within the
+row's recorded limits (same target, unpaid, paced, capped). Without it a queued rerun waits for my go. A rerun that does
+not pass changes nothing public.
+
 Requests go into the run queue (`matrix/queue/`, the `run-queue` workflow). It drops duplicates, takes release tags
 only, and runs within its caps (`matrix/queue/caps.json`):
 

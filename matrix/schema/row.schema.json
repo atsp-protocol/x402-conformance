@@ -163,6 +163,10 @@
      "description": "Written only by the owner's manual add (tools/owner_add.py, XC-217): the project agreed in writing on that day. A row with it names no contact and no source issue and is listed at maintainer-package or maintainer-live; a row without it needs both",
      "type": "string",
      "pattern": "^written agreement, [0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "reruns": {
+     "description": "Optional: 'rerun the same checks on each new release of my project and of the suite during the free period.' Without it a queued rerun waits for the owner's go",
+     "type": "boolean"
     }
    }
   },
@@ -255,7 +259,7 @@
     "null"
    ],
    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
-   "description": "Free run program: the day the project consented (the hook ticked); queued reruns on new releases run until program_end"
+   "description": "Free run program: the day the project opted in (the first accepted signed run carrying the consents, the written agreement date for an owner-added row, or the first emailed report date when earlier); queued reruns on new releases run until program_end"
   },
   "program_end": {
    "type": [
@@ -263,7 +267,7 @@
     "null"
    ],
    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
-   "description": "Free run program: six months after program_start. After it the row stays listed with its last result, marked stale, and the badge greys out; nothing is deleted"
+   "description": "Free run program: six months after program_start. After it our reruns stop and the row keeps its last passing result; nothing is deleted"
   },
   "program_notice": {
    "type": [

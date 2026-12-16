@@ -90,6 +90,7 @@ URL_MODE = ("url mode (a service that runs only in production)",
 FACILITATOR_OPERATOR = ("Facilitator operator",
                         "I operate this facilitator and give Optitransfer written permission for the unpaid facilitator run")
 UNPAID_HEAD = "also allow one unpaid HEAD request per tier-1 run"  # R16a off loopback needs the operator's permission
+RERUNS = "rerun the same checks on each new release of my project and of the suite during the free period"
 WORDING = re.compile(r"(?i)\bcertified\b|\boverall score\b|\brank(ed|ing)?\b|\b[0-9]{1,3}\s*/\s*100\b|\bscore\s*:")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 SECRET = re.compile(r"(?i)\b[0-9a-f]{64}\b|-----BEGIN|\bmnemonic\b|\bseed phrase\b|\bprivate key\b|\bsk_live_")
@@ -155,6 +156,8 @@ def from_issue(body: str, issue_url: str, today: str = "") -> tuple[dict[str, ob
             bad.append(f"consent not given: '{CONSENTS[k]}' must be ticked; nothing is listed without it")
     ticked["hook"] = bool(re.search(r"^- \[[xX]\] .*" + re.escape(HOOK[1]), s.get(HOOK[0], ""), re.M | re.I))
     ticked["unpaid_head"] = bool(re.search(r"^- \[[xX]\] .*" + re.escape(UNPAID_HEAD), s.get(HOOK[0], ""), re.M | re.I))
+    if re.search(r"^- \[[xX]\] .*" + re.escape(RERUNS), s.get(HOOK[0], ""), re.M | re.I):
+        ticked["reruns"] = True
     ticked["maintainer_run"] = bool(re.search(r"^- \[[xX]\] .*" + re.escape(MAINTAINER[1]), s.get(MAINTAINER[0], ""),
                                               re.M | re.I))
     if re.search(r"^- \[[xX]\] .*" + re.escape(FACILITATOR_OPERATOR[1]), s.get(FACILITATOR_OPERATOR[0], ""), re.M | re.I):
@@ -193,7 +196,7 @@ def from_issue(body: str, issue_url: str, today: str = "") -> tuple[dict[str, ob
         "evidence": None, "tier": None, "attestation": None,
         "program_start": None, "program_end": None,
     }
-    if ticked["hook"]:
+    if ticked["hook"] or ticked.get("reruns"):
         day = today or datetime.date.today().isoformat()
         row["program_start"], row["program_end"] = day, add_months(day, PROGRAM_MONTHS)
     return row, evidence, bad
@@ -951,7 +954,7 @@ def main(argv: list[str]) -> int:  # noqa: C901
                 return 1
             # Results, tier and program dates are written by the tools, never by the form: an update keeps them.
             for k in ("release", "evidence", "tier", "attestation", "program_start", "program_end", "program_notice"):
-                if prev.get(k) and (k not in ("program_start", "program_end", "program_notice") or row["consent"].get("hook")):  # type: ignore[union-attr]
+                if prev.get(k):
                     row[k] = prev[k]
             # What a maintainer run runs is agreed with the project and written by a maintainer (XC-166): the form has
             # no field for it, so an update from the form keeps it. It goes when the form no longer carries the
