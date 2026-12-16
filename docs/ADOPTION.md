@@ -56,3 +56,4 @@ to the project.
 | relayshield.net | POST https://api.relayshield.net/v1/payg/counterparty-screen | 13 December 2026 |
 | alaserver.com.br | 1 route on api.alaserver.com.br | 15 December 2026 |
 | Hermes Micro-Agent | 8 routes on hermesmicroservice.theworkpc.com | 15 December 2026 |
+| cryptonly-net/x402 | cryptonly-net/x402 | 29 November 2026 |
