@@ -453,7 +453,7 @@ Projects listed with their consent. A listing means the checks its run exercised
 
 | project | type | tier | version tested | checks passed/run | suite tag | date | badge |
 |---|---|---|---|---|---|---|---|
-| no project listed yet | | | | | | | |
+| [sipiteno](https://github.com/Sipi-bot/sipiteno-x402) | merchant-paid-api | Live unpaid (project CI) | 1.0.0 | 10/10 | v1.7.2 | None | [![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/sipiteno.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#sipiteno) |
 
 <!-- matrix:end -->
 
