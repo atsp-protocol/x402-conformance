@@ -16,6 +16,7 @@ import { freshPayload } from "./retry.js";
 import { RequestBudgetExceeded } from "./pace.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, whyNotPaid } from "./signer.js";
+import { userAgent, type Via } from "./report.js";
 
 export const X1 = "X1 a paid MCP tool called without a payment answers a tool result with isError true, the "
   + "PaymentRequired object in structuredContent and the same object JSON-encoded in content[0].text";
@@ -34,6 +35,8 @@ export interface McpOptions extends OperatorPermission {
   /** X1 only: false skips initialize and notifications/initialized for a server that answers tools/call without a
    * session, so the check is one request. Defaults to true. */
   initialize?: boolean;
+  /** Which entry point runs the check; it goes into the User-Agent only. */
+  via?: Via;
 }
 
 const PROTOCOL = "2025-06-18";
@@ -58,7 +61,7 @@ export class McpSession {
   private session: string | null = null;
   private next = 1;
   constructor(public url: string, private timeoutMs = 15_000, private fetchImpl: typeof fetch = fetchNoFollow,
-    private operatorPermission?: string) {}
+    private operatorPermission?: string, private via: Via = "library") {}
 
   private async post(body: unknown, expectAnswer: boolean): Promise<RpcAnswer> {
     // Owner rule 2: an unpaid request with a method other than GET goes off loopback only with the operator's
@@ -66,7 +69,7 @@ export class McpSession {
     const refused = whyRouteRefused(this.url, "POST", this.operatorPermission);
     if (refused) return { status: 0, timedOut: false, raw: "", refused };
     const headers: Record<string, string> = { "content-type": "application/json",
-      accept: "application/json, text/event-stream", "mcp-protocol-version": PROTOCOL };
+      accept: "application/json, text/event-stream", "mcp-protocol-version": PROTOCOL, "user-agent": userAgent(this.via) };
     if (this.session) headers["mcp-session-id"] = this.session;
     let r: Response;
     try {
@@ -173,7 +176,7 @@ export async function checkMcpPaymentRequired(target: McpTarget, opts: McpOption
 /** X1 and the unpaid answer it graded, so a caller can grade the offer in it too. */
 export async function unpaidToolCall(target: McpTarget, opts: McpOptions = {}):
     Promise<{ results: Result[]; answer: RpcAnswer | null }> {
-  const s = new McpSession(target.url, opts.timeoutMs ?? 15_000, opts.fetch ?? fetchNoFollow, opts.operatorPermission);
+  const s = new McpSession(target.url, opts.timeoutMs ?? 15_000, opts.fetch ?? fetchNoFollow, opts.operatorPermission, opts.via);
   const moved = (a: RpcAnswer): Result => ({ check: X1, pass: false, status: "unsupported",
     detail: { tool: target.tool, status: a.status, ...redirectDetail(a.status, a.location) } });
   const refused = (a: RpcAnswer): Result => ({ check: X1, pass: false, status: "unsupported",
@@ -207,7 +210,7 @@ const settleCount = (d: Double) => d.calls.filter((c) => c.path === "/settle").l
 /** Runs X2 against an MCP server whose facilitator URL is the double's. */
 export async function probeMcpTransport(target: McpTarget, double: Double, opts: McpOptions = {}): Promise<Result[]> {
   const timeoutMs = opts.timeoutMs ?? 15_000;
-  const s = new McpSession(target.url, timeoutMs, opts.fetch ?? fetchNoFollow, opts.operatorPermission);
+  const s = new McpSession(target.url, timeoutMs, opts.fetch ?? fetchNoFollow, opts.operatorPermission, opts.via);
   const init = await s.initialize();
   if (init.refused) {
     return [{ check: X2, pass: false, status: "unsupported", detail: { method: "POST", reason: init.refused } }];

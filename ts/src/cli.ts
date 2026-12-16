@@ -323,7 +323,7 @@ async function mcpMain(o: Record<string, string>): Promise<number> {
   const skipped: string[] = [];
   try {
     results = await checkMcpSeller({ url: o.url, tool: o.tool, arguments: JSON.parse(o.arguments ?? "{}") },
-      { fetch: f as typeof fetch, initialize: !o["no-initialize"], operatorPermission: o["operator-permission"] });
+      { fetch: f as typeof fetch, initialize: !o["no-initialize"], operatorPermission: o["operator-permission"], via: via() });
   } catch (e) {
     if (!(e instanceof RequestBudgetExceeded)) throw e;
     skipped.push(e.message);
