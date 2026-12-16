@@ -18,7 +18,8 @@ signed tag `mcp-v1.6.1` (the `v1.6.0` commit plus the publish scripts), with its
 
 | release | published | tag commit | PyPI `x402-conformance` | npm `x402-conformance-svm` | npm `x402-conformance-mcp` | GHCR image |
 |---|---|---|---|---|---|---|
-| [1.7.1](#171) | 2026-12-15 | the `v1.7.1` tag | 1.7.1 | 1.7.1 | 1.7.1 | `1.7.1`, `1`, `latest` |
+| [1.7.2](#172) | 2026-12-16 | the `v1.7.2` tag | 1.7.2 | 1.7.2 | 1.7.2 | `1.7.2`, `1`, `latest` |
+| [1.7.1](#171) | 2026-12-15 | the `v1.7.1` tag | 1.7.1 | 1.7.1 | 1.7.1 | `1.7.1` |
 | [1.7.0](#170) | 2026-12-12 | the `v1.7.0` tag | 1.7.0 | 1.7.0 | 1.7.0 | `1.7.0` |
 | [1.6.0](#160) | 2026-10-24 | the `v1.6.0` tag | 1.6.0 | 1.6.0 | 1.6.1 (1.6.0 deprecated) | `1.6.0` |
 | [1.5.0](#150) | 2026-10-23 | the `v1.5.0` tag | 1.5.0 | 1.5.0 | 1.5.0 | `1.5.0` |
@@ -36,6 +37,28 @@ Releases before 1.2.1 were GitHub releases only; 1.2.1 was the first on PyPI and
 package and the container image. The GitHub Action is listed on the Marketplace as
 [x402 Conformance](https://github.com/marketplace/actions/x402-conformance); `uses: atsp-protocol/x402-conformance@v1`
 runs the latest 1.x release.
+
+## 1.7.2
+
+Published 2026-12-16. A patch release with no new check (the 89 check ids of 1.7.1): it carries the fix that lets no
+answer of a server under test end or hold a run of the Python package or of url mode, and what landed on main since
+1.7.1; it closes the release task XC-240.
+
+- The fix: one 402 could end a run with a traceback and no verdicts (a `maxTimeoutSeconds` of 401 digits, an amount
+  of 5000 digits, a body of 100000 open brackets), and an endpoint's own bazaar schema could keep P9 running for
+  days. What a server sends is now graded and never raises: an amount is read as digits, JSON nested more than 200
+  levels deep is an answer that does not decode, a regular expression from a server's schema is matched in a child
+  process with a time limit, and the validator counts its steps. A limit never buys a pass: when a schema runs into
+  one and nothing was established, P9 fails with a problem that says the suite could not check to the end.
+  `tests/test_hostile_input.py` puts more than 17,000 hostile answers through `resource`, `live`, url mode, the
+  unpaid facilitator run and the schema validator; every one of the 56 stored real schemas keeps its verdict.
+- Listing: the row form asks for url mode's consent, so a service that runs only in production can ask for a
+  url-mode row from the form (XC-229); a run signed through `@v1` before `v1` moves stays accepted for the 30 days
+  after the next release is pinned, because the release keeps the old `v1` tag object under the name
+  `kept-v1-at-<version>` and `tools/pin_suite.py` records it (XC-243).
+- Also: the local test servers close their listening sockets, the Pages workflow builds and deploys in two jobs,
+  documentation fixes, and more projects under Runs by arrangement in [ADOPTION.md](ADOPTION.md). Every change is
+  in [CHANGELOG.md](../CHANGELOG.md#172-2026-12-16).
 
 ## 1.7.1
 

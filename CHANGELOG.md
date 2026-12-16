@@ -1,5 +1,16 @@
 # Changelog
 ## Unreleased
+
+## 1.7.2 (2026-12-16)
+- The contract: XC-240, Release 1.7.2, carries everything merged since 1.7.1. It adds no check id: the catalogue
+  is the 89 ids of 1.7.1. It carries the fix that lets no answer of a server under test end or hold a run of the
+  Python package or of url mode (below), url mode through the row form (XC-229) and the tag that keeps the
+  previous release's `v1` tag object (XC-243).
+- The row form asks for url mode's consent (XC-229). A service that runs only in production can ask for a url-mode
+  row from the form: one box gives `unpaid_live` (the project's CI may send unpaid GET requests to its own URL,
+  which a url-mode row needs) and one gives `unpaid_post` (one unpaid POST, with the body its `/.well-known/x402`
+  declares, to its own URL). A ticked box sets that consent in the row; an unticked box writes nothing. A tick alone
+  lists nothing: the row still needs a passing attested run, and the pull request waits for a maintainer.
 - A run made through `@v1` before `v1` moved stays accepted for the 30 days after a new release is pinned, as a run
   at the previous release's own tag already did (XC-243). Before `v1` moves, the release puts the tag name
   `kept-v1-at-<version>` on the tag object `v1` points at; `tools/pin_suite.py --tag` records that object for the
