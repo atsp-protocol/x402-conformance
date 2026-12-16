@@ -9,7 +9,7 @@
   attestations and the verified record of one could name the other run. The listing check compares the run id and
   the attempt with the run the attestation's certificate names and refuses a file that names another run, or names
   its run in a form the suite does not write. A file without the fields is judged as before only when it names a
-  release that did not write them (1.7.1 or earlier); a file of a later release must carry them. A run outside a
+  release that did not write them (1.7.2 or earlier); a file of a later release must carry them. A run outside a
   workflow (no run id in the environment) writes no partial block.
 
 ## 1.7.2 (2026-12-16)

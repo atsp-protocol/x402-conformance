@@ -1153,7 +1153,7 @@ class RunIdentity(unittest.TestCase):
     """XC-230: run.json names the workflow run it came from (the run id, the attempt and the start time in UTC), so two
     runs of one commit no longer give the same bytes, and the listing check refuses a file that names another run than
     the one its attestation was made in. A file without the fields is judged as before only when it names a release
-    that did not write them (1.7.1 or earlier); a later release's file must carry them."""
+    that did not write them (1.7.2 or earlier); a later release's file must carry them."""
 
     ID, ATTEMPT, STARTED = "17389205461", "2", "2026-12-16T08:40:12Z"
 
@@ -1248,7 +1248,7 @@ class RunIdentity(unittest.TestCase):
                 self.assertIn(AL.R_RUN_FORM, self.why(run_doc(self.commit, run=blk)))
 
     def test_a_file_of_an_earlier_accepted_release_is_judged_as_before(self) -> None:
-        for version in ("1.7.0", "1.7.1", "1.6.4"):
+        for version in ("1.7.0", "1.7.1", "1.6.4", "1.7.2"):  # 1.7.2 was released without the block
             with self.subTest(version=version):
                 run = run_doc(self.commit, suite={**run_doc(self.commit)["suite"], "version": version})
                 self.assertNotIn("run", run)
@@ -1256,7 +1256,7 @@ class RunIdentity(unittest.TestCase):
                 self.assertEqual(self.why(run, REPO_URL + "/actions/runs/1"), [])  # the old attestation form too
 
     def test_a_file_of_a_release_that_writes_the_fields_must_carry_them(self) -> None:
-        for version in ("1.7.2", "1.7.10", "1.8.0", "2.0.0"):
+        for version in ("1.7.3", "1.7.10", "1.8.0", "2.0.0"):
             with self.subTest(version=version):
                 run = run_doc(self.commit, suite={**run_doc(self.commit)["suite"], "version": version})
                 self.assertIn(AL.R_NO_RUN, self.why(run))

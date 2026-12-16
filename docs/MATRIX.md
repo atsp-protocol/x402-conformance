@@ -310,7 +310,7 @@ unticked one; a tick alone lists nothing, because the run your CI signs must car
 `tools/auto_listing.py label` verifies the signed run (signer `suite-workflow` at an accepted release, a GitHub-hosted
 runner, your repository, the row and all four consents in the signed `run.json`, and the workflow run the
 `run.json` names, its run id and attempt, equal to the run the attestation was made in) and labels the pull request
-`matrix-row: auto`. A `run.json` written by 1.7.1 or earlier names no run and is judged without it; one written by a
+`matrix-row: auto`. A `run.json` written by 1.7.2 or earlier names no run and is judged without it; one written by a
 later release must name it. Listed automatically means the hourly `matrix-auto-merge` workflow merges it only when:
 
 - it was opened by `github-actions[bot]` from a branch of this repository;

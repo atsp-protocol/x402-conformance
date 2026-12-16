@@ -30,7 +30,7 @@ A row is eligible only when all of these hold; anything else stays on the hand p
     consents (listing, data_license, testnet_only, badge): ticks in an issue alone never make a row automatic
   - XC-230: the signed run.json names the workflow run it came from (run: id, attempt and start time in UTC), and they
     are the run and the attempt the attestation's certificate names (runInvocationURI); a file without them is judged
-    as before only when it names a suite release that did not write them (1.7.1 or earlier, LAST_WITHOUT_RUN)
+    as before only when it names a suite release that did not write them (1.7.2 or earlier, LAST_WITHOUT_RUN)
 
 A labelled pull request merges only when it was opened by github-actions[bot] from a branch of this repository,
 changes only that row's files (matrix/rows/<slug>.json, matrix/attestations/<slug>.json and the files
@@ -77,7 +77,7 @@ SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 # XC-230: run.json names its workflow run. LAST_WITHOUT_RUN is the last release whose run.json does not: a file that
 # names it or an earlier release may lack the block; a later release writes it, and its file must carry it. The run and
 # the attempt are compared with the ones the attestation's certificate names; the messages name no value of the file.
-LAST_WITHOUT_RUN = (1, 7, 1)
+LAST_WITHOUT_RUN = (1, 7, 2)   # 1.7.2 was cut without XC-230: its run.json has no run block
 RUN_KEYS = frozenset({"id", "attempt", "started"})
 RUN_ID = re.compile(r"[1-9][0-9]{0,19}")
 RUN_STARTED = re.compile(r"[0-9]{4}-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-6][0-9]Z")
