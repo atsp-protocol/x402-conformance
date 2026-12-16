@@ -178,12 +178,12 @@ Listed projects display the badge in their README with the line "Conformance tes
 
 | by | accepted projects |
 |---|---|
-| total | 1 accepted, 0 with results |
-| tier | none yet |
-| type | merchant-paid-api 1 |
-| chain | Base 1 |
-| language | JavaScript 1, Python 1 |
-| environment | testnet 1 |
+| total | 2 accepted, 1 with results |
+| tier | Live unpaid (project CI) 1 |
+| type | merchant-paid-api 2 |
+| chain | Base 2 |
+| language | JavaScript 2, Python 1 |
+| environment | live-not-run 1, testnet 1 |
 
 **Accepted projects with evidence**
 
@@ -194,7 +194,7 @@ A row shows the latest version whose run passed every check it ran; only such a 
 | project | type | tier | environment | version tested | tested with | passed/applicable | denominator | suite | last run | badge in README | README snippet | add or update |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | <a id="project-example"></a>**Example (illustrative, not a real result):** example-org/example-x402-server | merchant-paid-api | External-verified | testnet | 1.4.0 | tested with v1.7.0 | 9/9 | 9 exercised / 2 NA / 78 needs self-hosted | v1.7.0 | 2026-10-20: `evidence/impl-matrix/<slug>/run.json` | shown | `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/example.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#example) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#example)` | [add or update](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
-| no accepted project yet | | | | | | | | | | | | [add your row](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
+| <a id="project-sipiteno"></a>[sipiteno](https://github.com/Sipi-bot/sipiteno-x402) | merchant-paid-api | Live unpaid (project CI) (Unpaid checks (live, mainnet): paid steps not exercised) | live-not-run | 1.0.0 | tested with v1.7.2 | 10/10 | 10 exercised / 50 NA / 29 needs self-hosted | v1.7.2 | [None](https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/sipiteno.json) | not checked yet | `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/sipiteno.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#sipiteno) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#sipiteno)` | [add or update](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
 
 <!-- matrix-rows:end -->
 
@@ -210,6 +210,7 @@ The suite's own reference baseline, not listings: stock example servers at pinne
 
 | row | environment | stack | version tested | network | passed/run | failed | last run | hashes | listing | rerun / get listed | missing check? |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| <a id="row-a2a-live-node"></a>a2a-live-node | testnet | a2a-live | node | `None` | 10/10 | 0 | [2026-12-16](../evidence/impl-matrix/a2a-live-node/run.json) | [`83dc1f1cb614`](../evidence/impl-matrix/a2a-live-node/SHA256SUMS) | [listed](https://atsp-protocol.github.io/x402-conformance/matrix/#a2a-live-node) | [rerun](#rerun-or-get-listed) | [propose a check](https://github.com/atsp-protocol/x402-conformance/issues/new?template=check-proposal.yml) |
 | <a id="row-express-2.27.0"></a>express-2.27.0 | devnet | express | 2.27.0 | `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` | 11/11 | 0 | [2026-10-24](../evidence/impl-matrix/express-2.27.0/run.json) | [`4cb84a761d1f`](../evidence/impl-matrix/express-2.27.0/SHA256SUMS) | baseline | [rerun](#rerun-or-get-listed) | [propose a check](https://github.com/atsp-protocol/x402-conformance/issues/new?template=check-proposal.yml) |
 | <a id="row-express-2.28.0"></a>express-2.28.0 | devnet | express | 2.28.0 | `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` | 11/11 | 0 | [2026-10-24](../evidence/impl-matrix/express-2.28.0/run.json) | [`dc7730d56b44`](../evidence/impl-matrix/express-2.28.0/SHA256SUMS) | baseline | [rerun](#rerun-or-get-listed) | [propose a check](https://github.com/atsp-protocol/x402-conformance/issues/new?template=check-proposal.yml) |
 | <a id="row-fastapi-2.25.0"></a>fastapi-2.25.0 | devnet | fastapi | 2.25.0 | `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` | 11/11 | 0 | [2026-10-23](../evidence/impl-matrix/fastapi-2.25.0/run.json) | [`de0969cd88e4`](../evidence/impl-matrix/fastapi-2.25.0/SHA256SUMS) | baseline | [rerun](#rerun-or-get-listed) | [propose a check](https://github.com/atsp-protocol/x402-conformance/issues/new?template=check-proposal.yml) |
