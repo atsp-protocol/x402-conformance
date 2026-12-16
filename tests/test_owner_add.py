@@ -316,7 +316,10 @@ def outward(seen: list) -> list[str]:
     found = []
     for c in seen:
         line = " ".join(map(str, c)) if isinstance(c, list | tuple) else str(c)
-        words = line.split()
+        # Words are what stands between white space and the shell's own marks, so a word glued to one is still seen:
+        # 'cd repo;gh pr create', '(gh pr create)', "git 'push'". A temporary folder's name holds none of these marks,
+        # so its path stays one word.
+        words = [w for w in re.split(r"""[\s;&|()<>'"`$]+""", line) if w]
         # the program, or any later word (a shell's -c text is words too), with or without its folder: /usr/bin/gh is gh
         if any(pathlib.PurePath(w).name == "gh" for w in words):
             found.append(f"the GitHub CLI: {line}")
@@ -337,6 +340,15 @@ class Outward(unittest.TestCase):
                          ("gh pr create --fill", "the GitHub CLI"), (["sh", "-c", "gh pr create"], "the GitHub CLI"),
                          (["sh", "-c", "/usr/bin/gh pr create"], "the GitHub CLI"),
                          (["env", "GH_TOKEN=x", "/opt/homebrew/bin/gh", "api", "user"], "the GitHub CLI"),
+                         (["gh"], "the GitHub CLI"),
+                         # glued to the shell's marks inside a -c text: no space on one side, or quoted
+                         (["sh", "-c", "cd repo;gh pr create --fill"], "the GitHub CLI"),
+                         (["sh", "-c", "cd repo&&gh pr create"], "the GitHub CLI"),
+                         (["sh", "-c", "(gh pr create)"], "the GitHub CLI"),
+                         (["sh", "-c", "echo $(gh api user)"], "the GitHub CLI"),
+                         (["sh", "-c", "git commit -m x && git push;echo done"], "a push"),
+                         (["sh", "-c", "git push||true"], "a push"),
+                         (["sh", "-c", "git 'push' origin main"], "a push"),
                          (["git", "-C", "/tmp/tmpab12cd34", "push", "origin", "main"], "a push"),
                          ("git push origin main", "a push"),
                          (["curl", "-s", "https://api.github.com/user"], "the GitHub API"),
