@@ -439,9 +439,9 @@ class Isolation(unittest.TestCase):
               "try{const h=fs.readFileSync('/proc/net/route','utf8').split('\\n').find(l=>l.split('\\t')[1]==='00000000');"
               "const x=h.split('\\t')[2];gw=[3,2,1,0].map(i=>parseInt(x.substr(i*2,2),16)).join('.')}catch(e){}"
               "const hosts=['host.docker.internal',gw];let left=hosts.length,hit=[];"
-              "for(const h of hosts){const s=net.connect({host:h,port:%d,timeout:3000});"
+              "for(const h of hosts){const s=net.connect({host:h,port:PORT,timeout:3000});"
               "s.on('connect',()=>{hit.push(h);s.destroy()});s.on('timeout',()=>s.destroy());s.on('error',()=>{});"
-              "s.on('close',()=>{if(--left===0)console.log('HIT='+hit.join(','))})}") % port
+              "s.on('close',()=>{if(--left===0)console.log('HIT='+hit.join(','))})}").replace("PORT", str(port))
         try:
             cp = subprocess.run(M.docker_cmd("node:20-alpine", free_port(), ["node", "-e", js]), capture_output=True,
                                 text=True, timeout=120)
