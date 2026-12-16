@@ -51,3 +51,6 @@ to the project.
 | CRYPTYX | @cryptyx/agentkit-tools 0.1.1 with @cryptyx/x402-client 0.1.1 (10 December); @cryptyx/x402-client 0.4.0 (15 December) | 10 and 15 December 2026 |
 | Stock Value Lens ([stockvaluelens.com](https://stockvaluelens.com/)) | GET https://stockvaluelens.com/api/v1/companies/AAPL/financials | 14 December 2026 |
 | paydlux.com | GET https://check.paydlux.com | 14 December 2026 |
+| calligraphyeda.com | 1 route on calligraphyeda.com | 15 December 2026 |
+| mayim AgentGigs (mAG) — x402 demo endpoint | POST https://kari.mayim-mayim.com/api/bazaar/omikuji | 14 December 2026 (UTC) |
+| relayshield.net | POST https://api.relayshield.net/v1/payg/counterparty-screen | 13 December 2026 |
