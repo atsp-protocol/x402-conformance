@@ -31,7 +31,6 @@ to the project.
 |---|---|---|
 | a2a-live-node | 1.8.0 (its Base Sepolia mirror) | 15 Dec 2026 |
 | TBS Digital | x402.tbs-digital.com, production (no release named) | 14 Dec 2026 |
-| spec72 | spec72.dev, production (no release named) | 13 and 15 Dec 2026 |
 | Sui Facilitator (UIG Studios) | sui-facilitator.onrender.com (/supported, /verify, /settle) and github.com/DrVelvetFog/sui-x402-facilitator | 10 December 2026 |
 | x402-bch-axios | x402-bch-axios | 10 December 2026 |
 | inovtrust.com | 2 routes on inovtrust.com | 15 December 2026 |
