@@ -485,8 +485,8 @@ jobs:
           grep -q 'R14' crash-faulty/junit.xml && grep -q 'FIXES.md#r14' crash-faulty/pr-comment.md
   vv-shard:
     # XC-125: the contract's tasks split into 12 shards by the measured costs in vv/costs.json (XC-126), each shard on its
-    # own runner and checkout. Every criterion still runs, in exactly one shard; the job named vv merges the eight
-    # receipts into one verdict.
+    # own runner and checkout. Every criterion still runs, in exactly one shard; the job named vv merges all twelve
+    # shard receipts into one verdict.
     needs: [lint, test, lean, ts, first-run, mcp, pytest-plugin, docker, action]
     runs-on: ubuntu-latest
     timeout-minutes: 20
