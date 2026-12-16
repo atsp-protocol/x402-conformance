@@ -26,7 +26,7 @@ Release map: [RELEASES.md](https://github.com/atsp-protocol/x402-conformance/blo
 How the project is run: [GOVERNANCE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/GOVERNANCE.md).
 
 <!-- docs-aligned:counts -->
-The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 199 tasks and 1303 acceptance criteria; 116 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)). 1 more are proposed in unsigned addenda (XC-127).
+The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 199 tasks and 1303 acceptance criteria; 126 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)). 1 more are proposed in unsigned addenda (XC-127).
 <!-- /docs-aligned:counts -->
 
 ## 60-second quickstart
@@ -454,6 +454,7 @@ Projects listed with their consent. A listing means the checks its run exercised
 
 | project | type | tier | version tested | checks passed/run | suite tag | date | badge |
 |---|---|---|---|---|---|---|---|
+| [a2a-live-node](https://github.com/khoap1220-hue/a2a-live-node) | merchant-paid-api | Maintainer-verified (live) | 1.8.0 | 10/10 | v1.7.2 | 2026-12-16 | [![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/a2a-live-node.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#a2a-live-node) |
 | [sipiteno](https://github.com/Sipi-bot/sipiteno-x402) | merchant-paid-api | Live unpaid (project CI) | 1.0.0 | 10/10 | v1.7.2 | None | [![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/sipiteno.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#sipiteno) |
 
 <!-- matrix:end -->

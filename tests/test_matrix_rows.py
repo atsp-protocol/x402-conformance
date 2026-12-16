@@ -54,9 +54,20 @@ class MatrixRows(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root, True)
         shutil.copytree(os.path.join(ROOT, "matrix", "schema"), os.path.join(self.root, "matrix", "schema"))
         shutil.copytree(os.path.join(ROOT, "evidence", "impl-matrix"), os.path.join(self.root, "evidence", "impl-matrix"))
+        # These fixture tests model a tree with only the suite's reference baseline; a consented project's evidence
+        # needs its matrix/rows/<slug>.json, and the fixture has no rows of its own until it creates one.
+        ev = os.path.join(self.root, "evidence", "impl-matrix")
+        for name in os.listdir(ev):
+            readme = os.path.join(ev, name, "README.md")
+            if os.path.isfile(readme) and "Listed with the project's consent:" in open(readme, encoding="utf-8").read():
+                shutil.rmtree(os.path.join(ev, name))
         os.makedirs(os.path.join(self.root, "docs", "site"))
         for f in ("MATRIX.md", "compat-matrix.json"):
             shutil.copy2(os.path.join(ROOT, "docs", f), os.path.join(self.root, "docs", f))
+        cp = os.path.join(self.root, "docs", "compat-matrix.json")
+        compat = json.load(open(cp, encoding="utf-8"))
+        compat["rows"] = [r for r in compat["rows"] if r.get("row") in os.listdir(ev)]
+        json.dump(compat, open(cp, "w", encoding="utf-8"), indent=1)
         shutil.copytree(os.path.join(ROOT, "docs", "site", "badge"), os.path.join(self.root, "docs", "site", "badge"))
         shutil.copytree(os.path.join(ROOT, "docs", "site", "matrix"), os.path.join(self.root, "docs", "site", "matrix"))
 

@@ -797,6 +797,16 @@ graph LR
   class XC_212 done
   class XC_213 done
   class XC_217 done
+  class XC_244 done
+  class XC_245 done
+  class XC_246 done
+  class XC_247 done
+  class XC_248 done
+  class XC_249 done
+  class XC_250 done
+  class XC_251 done
+  class XC_252 done
+  class XC_253 done
   class XC_M1 done
   class XC_M3 done
   class XC_M4 done
@@ -993,16 +1003,16 @@ Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
 | XC-241 A release cannot make an earlier release's signed criteria false: they are run against the tags as the release will leave them | implement | signed | XC-208, XC-210 | - | R-RELEASE, R-CI | 6 (command 4, pushed 1, scope 1) | `tools/release_criteria.py`; `tests/test_release_criteria.py`; `.github/workflows/ci.yml`; `docs/RELEASES.md`; `CHANGELOG.md`; `tools/interdeps.py`; `docs/INTERDEPENDENCY.md` |
 | XC-242 url mode: the manifest's repository field in the forms people write it | implement | signed | XC-212 | - | R-MATRIX, R-SAFE-GET | 6 (command 4, pushed 1, scope 1) | `tools/url_run.py`; `tests/test_url_run.py`; `docs/MATRIX.md`; `docs/RUN-IT-YOURSELF.md`; `CHANGELOG.md`; `tools/interdeps.py`; `docs/INTERDEPENDENCY.md` |
 | XC-243 The previous release's v1 tag object stays reachable, so a run signed through @v1 before a move is accepted for the promised window | implement | signed | XC-210, XC-169 | - | R-MATRIX, R-RELEASE | 6 (command 4, pushed 1, scope 1) | `tools/pin_suite.py`; `tests/test_pin_suite.py`; `matrix/queue/suite.json`; `docs/MATRIX.md`; `docs/RELEASES.md`; `CHANGELOG.md`; `tools/interdeps.py`; `docs/INTERDEPENDENCY.md` |
-| XC-244 R27: facilitator /verify transport faults fail closed | implement | signed | XC-18, XC-140 | - | R27, R-DELIV | 6 (command 4, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
-| XC-245 R11g: payment-to-request body-price binding | implement | signed | XC-10 | - | R11g, R-BIND | 5 (command 3, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
-| XC-246 R28: concurrent replay of one identical signed payment | implement | signed | XC-17 | - | R28, R-CONC | 5 (command 3, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
-| XC-247 F20: payment authorization validity window is enforced by /verify | implement | signed | XC-123 | - | F20, R-F10 | 6 (command 4, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
-| XC-248 R29: an unpaid request executes no protected handler | implement | signed | XC-00, XC-18 | - | R29, R-DELIV | 5 (command 3, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
-| XC-249 R30: the PAYMENT-RESPONSE is a well-formed SettlementResponse | implement | signed | XC-00, XC-140 | - | R30, R-DELIV | 5 (command 3, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
-| XC-250 F21-F22: Solana exact one matching transfer and fee-payer isolation | implement | signed | XC-61 | - | F21, F22, R-F10 | 6 (command 4, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
-| XC-251 F23: an ERC-7710 exact payload is structurally validated at /verify | implement | signed | XC-60 | - | F23, R-F10 | 6 (command 4, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
-| XC-252 Probe --full: expose the route-and-double library checks through the CLI and Action | implement | signed | XC-140, XC-138 | - | R-CLI, R-PROBE | 4 (command 2, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
-| XC-253 R31: duplicate or conflicting payment headers are refused | implement | signed | XC-42, XC-90 | - | R31, R-HEADER | 5 (command 3, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
+| XC-244 R27: facilitator /verify transport faults fail closed | implement | done | XC-18, XC-140 | - | R27, R-DELIV | 6 (command 4, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
+| XC-245 R11g: payment-to-request body-price binding | implement | done | XC-10 | - | R11g, R-BIND | 5 (command 3, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
+| XC-246 R28: concurrent replay of one identical signed payment | implement | done | XC-17 | - | R28, R-CONC | 5 (command 3, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
+| XC-247 F20: payment authorization validity window is enforced by /verify | implement | done | XC-123 | - | F20, R-F10 | 6 (command 4, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
+| XC-248 R29: an unpaid request executes no protected handler | implement | done | XC-00, XC-18 | - | R29, R-DELIV | 5 (command 3, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
+| XC-249 R30: the PAYMENT-RESPONSE is a well-formed SettlementResponse | implement | done | XC-00, XC-140 | - | R30, R-DELIV | 5 (command 3, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
+| XC-250 F21-F22: Solana exact one matching transfer and fee-payer isolation | implement | done | XC-61 | - | F21, F22, R-F10 | 6 (command 4, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
+| XC-251 F23: an ERC-7710 exact payload is structurally validated at /verify | implement | done | XC-60 | - | F23, R-F10 | 6 (command 4, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
+| XC-252 Probe --full: expose the route-and-double library checks through the CLI and Action | implement | done | XC-140, XC-138 | - | R-CLI, R-PROBE | 4 (command 2, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
+| XC-253 R31: duplicate or conflicting payment headers are refused | implement | done | XC-42, XC-90 | - | R31, R-HEADER | 5 (command 3, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
 | XC-M1 M1 Devnet runner: F1-F6 over real x402 V2 /verify and /settle on Solana devnet | implement | done | XC-05 | XC-51 | R-GRANT | 5 (command 1, file_exists 1, grep 1, pushed 1, scope 1) | `src/x402conf/devnet/**`; `tests/test_devnet.py`; `evidence/devnet/**` |
 | XC-M2 M2 Facilitator matrix: >= 3 devnet facilitator reports, with operator permission | verify | signed | XC-05 | - | R-GRANT | 4 (command 1, grep 1, pushed 1, scope 1) | `evidence/matrix/**`; `docs/MATRIX.md` |
 | XC-M3 M3 Lean models: timeouts, settlement_pending reconciliation, concurrent settles | verify | done | XC-05 | XC-24 | R-GRANT | 4 (file_exists 1, grep 1, pushed 1, scope 1) | `lean/X402Conformance/Pending.lean` |

@@ -26,6 +26,9 @@ class CompatMatrix(unittest.TestCase):
             shutil.copy2(os.path.join(ROOT, "docs", f), os.path.join(self.tmp, "docs", f))
         shutil.copytree(os.path.join(ROOT, "docs", "site", "badge"), os.path.join(self.tmp, "docs", "site", "badge"))
         self.rows = sorted(os.listdir(os.path.join(self.tmp, "evidence", "impl-matrix")))
+        self.baseline_rows = [n for n in self.rows
+                              if "Listed with the project's consent:" not in open(os.path.join(
+                                  self.tmp, "evidence", "impl-matrix", n, "README.md"), encoding="utf-8").read()]
 
     # ---------------- the real tree ----------------
     def test_committed_matrix_is_current(self) -> None:
@@ -126,12 +129,13 @@ class RowFormat(unittest.TestCase):
 
     def test_counts_come_from_the_run(self) -> None:
         import json
-        p = os.path.join(self.tmp, "evidence", "impl-matrix", self.rows[0], "run.json")
+        row = self.baseline_rows[0]
+        p = os.path.join(self.tmp, "evidence", "impl-matrix", row, "run.json")
         doc = json.load(open(p))
         doc["results"][0]["status"], doc["results"][0]["pass"] = "fail", False
         with open(p, "w", encoding="utf-8") as f:
             json.dump(doc, f, indent=1)
-        sums = os.path.join(self.tmp, "evidence", "impl-matrix", self.rows[0], "SHA256SUMS")
+        sums = os.path.join(self.tmp, "evidence", "impl-matrix", row, "SHA256SUMS")
         import hashlib
         lines = []
         for line in open(sums, encoding="utf-8"):
@@ -144,7 +148,7 @@ class RowFormat(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn("stale or hand-edited", out)
         self.assertEqual(run("--write", root=self.tmp)[0], 0)
-        line = [x for x in self.table_rows(self.tmp) if f'id="row-{self.rows[0]}"' in x][0]
+        line = [x for x in self.table_rows(self.tmp) if f'id="row-{row}"' in x][0]
         cells = [c.strip() for c in line.strip("|").split("|")]
         n = len(doc["results"])
         self.assertEqual(cells[5], f"{n - 1}/{n}")
@@ -163,7 +167,7 @@ class RowFormat(unittest.TestCase):
     def test_the_reference_baseline_has_no_badge_and_is_not_a_listing(self) -> None:
         # Opt-in (XC-96): a row without recorded consent is the suite's own baseline; badges belong to listed projects.
         md = open(os.path.join(ROOT, "docs", "MATRIX.md"), encoding="utf-8").read()
-        for name in self.rows:
+        for name in self.baseline_rows:
             line = next(x for x in md.splitlines() if f'id="row-{name}"' in x)
             self.assertIn("| baseline |", line)
             self.assertFalse(os.path.exists(os.path.join(ROOT, "docs", "site", "badge", f"{name}.svg")))
