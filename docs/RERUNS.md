@@ -1,9 +1,8 @@
 # Reruns on new releases: the owner-go queue
 
-When a project I have run the suite against and sent a report to publishes a new release, `tools/release_watch.py`
-(task XC-167) puts that release in a queue. Nothing in the queue runs or sends anything by itself. Each day or week I
-go through the queue with the team. A rerun happens only for an entry I have approved, and a new report or email
-follows only from that rerun.
+When a project that received a conformance report publishes a new release, `tools/release_watch.py` (task XC-167)
+puts that release in a queue. Nothing in the queue runs or sends anything by itself. I go through the queue, and a
+rerun happens only for an entry I have approved; a new report follows only from that rerun.
 
 ## What the watch does and does not do
 
@@ -11,7 +10,7 @@ follows only from that rerun.
   `fetch` function. That function refuses any other host, any `http://` URL, an IP address, a port and a
   `user@host` URL before it makes a request, and it follows no redirect. A watchlist that names any such feed is
   refused as a whole before the first request.
-- It never contacts a project's own host, runs no check, sends no mail and posts no bus line.
+- It never contacts a project's own host, runs no check and sends no mail.
 - It writes only under `--queue` and to the `--digest` file.
 
 ## The watchlist (private, never committed)
@@ -59,7 +58,7 @@ python3 tools/matrix_withdraw.py --due --results DIR
 3. For each entry I agree to rerun:
    `python3 tools/release_watch.py approve --entry ~/private/rerun-queue/example-server.json --by OWNER_LOGIN`.
    approve refuses an entry whose free period has ended, by today's date, even if no watch has marked it expired yet.
-4. The team runs the suite under the usual run rules and writes the report. Then:
+4. After the rerun and its report:
    `python3 tools/release_watch.py done --entry FILE --report REF`.
 
 ## Entry states

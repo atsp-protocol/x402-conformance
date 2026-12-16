@@ -67,10 +67,9 @@ A run that does not pass publishes nothing: the job prints one line and exits 0 
 the evidence only when every check it ran passed. The sign job then opens a pull request with the row
 (`tools/row_from_evidence.py --pr`), which the owner reviews and merges by hand.
 
-In a public repository a skipped sign job still shows that a run did not pass. So the owner starts maintainer-run.yml
-only after a private run of the same version passed, and deletes any public run that did not pass (`gh run delete`).
-The outreach team proposes a maintainer run only after the project's report was sent, the project consented in
-writing or through the form, and the latest private run passed every check it ran.
+In a public repository a skipped sign job still shows that a run did not pass. So maintainer-run.yml is started only
+after a run of the same version passed outside this repository, and a public run that did not pass is deleted. A
+maintainer run is proposed only after the project consented in writing or through the form.
 
 ### Client run contract
 
@@ -266,8 +265,10 @@ jobs:
 `atsp-protocol/x402-conformance/.github/workflows/conformance.yml@refs/tags/<tag>` as the signer, not a workflow of
 yours. The release tags are annotated, so the certificate's signer digest is the tag object, not the release commit;
 `matrix/queue/suite.json` records each accepted release's commit, tag object and `v1`'s tag object, and a run signed
-at any of them is accepted. After a new release is pinned, runs at the previous one stay accepted for 30 days. The
-`consent` line is written into the
+at any of them is accepted. After a new release is pinned, runs at the previous one stay accepted for 30 days: that
+holds for a run that called the previous release by its own tag. A run made through `@v1` before the release was
+signed with the tag object `v1` had then, which is no longer recorded once `v1` has moved, so it is listed from the
+project's next run. The `consent` line is written into the
 signed run as given; without all four words the row is never listed automatically. The run builds your folder into a
 container (no mount, no secret, `--cap-drop ALL`, published on 127.0.0.1 only, testnet ids, no chain call, no key)
 and runs the suite from outside it: a server gets the tier-1 external checks (P1 to P7, P9, P10, R16a, R24), a
