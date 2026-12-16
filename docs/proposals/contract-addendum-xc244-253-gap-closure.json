@@ -94,6 +94,22 @@
       "expect_exit": 0,
       "timeout_s": 600
      }
+    },
+    {
+     "id": "XC-244-AC05",
+     "mandatory": true,
+     "statement": "Every changed file is inside this task's scope",
+     "verifier": {
+      "type": "scope"
+     }
+    },
+    {
+     "id": "XC-244-AC06",
+     "mandatory": true,
+     "statement": "Committed and pushed to main",
+     "verifier": {
+      "type": "pushed"
+     }
     }
    ],
    "stop_rules": [
@@ -177,6 +193,22 @@
       "expect_exit": 0,
       "timeout_s": 600
      }
+    },
+    {
+     "id": "XC-245-AC04",
+     "mandatory": true,
+     "statement": "Every changed file is inside this task's scope",
+     "verifier": {
+      "type": "scope"
+     }
+    },
+    {
+     "id": "XC-245-AC05",
+     "mandatory": true,
+     "statement": "Committed and pushed to main",
+     "verifier": {
+      "type": "pushed"
+     }
     }
    ],
    "stop_rules": [
@@ -259,6 +291,22 @@
       "cmd": "grep -q '^## R28$' docs/FIXES.md",
       "expect_exit": 0,
       "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-246-AC04",
+     "mandatory": true,
+     "statement": "Every changed file is inside this task's scope",
+     "verifier": {
+      "type": "scope"
+     }
+    },
+    {
+     "id": "XC-246-AC05",
+     "mandatory": true,
+     "statement": "Committed and pushed to main",
+     "verifier": {
+      "type": "pushed"
      }
     }
    ],
@@ -354,6 +402,22 @@
       "expect_exit": 0,
       "timeout_s": 600
      }
+    },
+    {
+     "id": "XC-247-AC05",
+     "mandatory": true,
+     "statement": "Every changed file is inside this task's scope",
+     "verifier": {
+      "type": "scope"
+     }
+    },
+    {
+     "id": "XC-247-AC06",
+     "mandatory": true,
+     "statement": "Committed and pushed to main",
+     "verifier": {
+      "type": "pushed"
+     }
     }
    ],
    "stop_rules": [
@@ -368,7 +432,7 @@
    "team": "engineering",
    "agent": "code agent",
    "depends_on": [
-    "XC-0",
+    "XC-00",
     "XC-18"
    ],
    "requirements": [
@@ -438,6 +502,22 @@
       "expect_exit": 0,
       "timeout_s": 600
      }
+    },
+    {
+     "id": "XC-248-AC04",
+     "mandatory": true,
+     "statement": "Every changed file is inside this task's scope",
+     "verifier": {
+      "type": "scope"
+     }
+    },
+    {
+     "id": "XC-248-AC05",
+     "mandatory": true,
+     "statement": "Committed and pushed to main",
+     "verifier": {
+      "type": "pushed"
+     }
     }
    ],
    "stop_rules": [
@@ -452,7 +532,7 @@
    "team": "engineering",
    "agent": "code agent",
    "depends_on": [
-    "XC-0",
+    "XC-00",
     "XC-140"
    ],
    "requirements": [
@@ -521,6 +601,22 @@
       "cmd": "grep -q '^## R30$' docs/FIXES.md",
       "expect_exit": 0,
       "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-249-AC04",
+     "mandatory": true,
+     "statement": "Every changed file is inside this task's scope",
+     "verifier": {
+      "type": "scope"
+     }
+    },
+    {
+     "id": "XC-249-AC05",
+     "mandatory": true,
+     "statement": "Committed and pushed to main",
+     "verifier": {
+      "type": "pushed"
      }
     }
    ],
@@ -617,6 +713,22 @@
       "expect_exit": 0,
       "timeout_s": 600
      }
+    },
+    {
+     "id": "XC-250-AC05",
+     "mandatory": true,
+     "statement": "Every changed file is inside this task's scope",
+     "verifier": {
+      "type": "scope"
+     }
+    },
+    {
+     "id": "XC-250-AC06",
+     "mandatory": true,
+     "statement": "Committed and pushed to main",
+     "verifier": {
+      "type": "pushed"
+     }
     }
    ],
    "stop_rules": [
@@ -711,6 +823,22 @@
       "expect_exit": 0,
       "timeout_s": 600
      }
+    },
+    {
+     "id": "XC-251-AC05",
+     "mandatory": true,
+     "statement": "Every changed file is inside this task's scope",
+     "verifier": {
+      "type": "scope"
+     }
+    },
+    {
+     "id": "XC-251-AC06",
+     "mandatory": true,
+     "statement": "Committed and pushed to main",
+     "verifier": {
+      "type": "pushed"
+     }
     }
    ],
    "stop_rules": [
@@ -783,6 +911,22 @@
       "cmd": "grep -q 'full' action.yml && grep -q -- '--full' ts/README.md && grep -q -- '--full' docs/USING.md",
       "expect_exit": 0,
       "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-252-AC03",
+     "mandatory": true,
+     "statement": "Every changed file is inside this task's scope",
+     "verifier": {
+      "type": "scope"
+     }
+    },
+    {
+     "id": "XC-252-AC04",
+     "mandatory": true,
+     "statement": "Committed and pushed to main",
+     "verifier": {
+      "type": "pushed"
      }
     }
    ],
@@ -867,6 +1011,22 @@
       "cmd": "grep -q '^## R31$' docs/FIXES.md",
       "expect_exit": 0,
       "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-253-AC04",
+     "mandatory": true,
+     "statement": "Every changed file is inside this task's scope",
+     "verifier": {
+      "type": "scope"
+     }
+    },
+    {
+     "id": "XC-253-AC05",
+     "mandatory": true,
+     "statement": "Committed and pushed to main",
+     "verifier": {
+      "type": "pushed"
      }
     }
    ],
