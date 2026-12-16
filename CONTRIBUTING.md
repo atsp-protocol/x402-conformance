@@ -23,7 +23,7 @@ Thanks for helping. This project is experimental. Review happens in the open, th
 - **Downstream docs, contracts and tests.** On a pull request CI runs `python3 tools/interdeps.py --gate --base origin/<base>`. It fails when your change leaves a doc, contract or test component directly downstream neither touched nor acknowledged, and lists the rest for review. If you checked one and it needs no change, add a line `Interdeps-Ack: <component>[, <component>] - <reason>` to a commit message or the pull request body.
 - **Before you push,** run the local checks:
 
-      pip install ruff==0.7.4 mypy==1.13.0 pytest==8.3.5
+      pip install ruff==0.7.4 mypy==1.13.0 pytest==8.3.5 pyyaml==6.0.2
       ruff check . && mypy && PYTHONPATH=src python -m unittest discover -s tests
       (cd ts && npm ci && npm test)
       (cd ts/mcp && npm ci && npm test)

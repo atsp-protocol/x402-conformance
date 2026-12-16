@@ -28,10 +28,10 @@ not a certification of x402 conformance.
 | **Maintainer-verified (live)** | the external checks of tier 1, unpaid GETs only, paced as tier 1, no signing | the row's own testnet endpoint, as the project wrote it in its row; a hosted facilitator named in the row is never contacted unless its operator is the project | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (live) · x402-conformance <tag> · Optitransfer" |
 | **Maintainer-verified (package)** | the suite against the project's published npm or PyPI release at the row's version, served on 127.0.0.1 from a container (testnet ids, no chain call, no funded key) | GitHub's runner | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (package) · x402-conformance <tag> · Optitransfer" |
 | **Maintainer-verified (live unpaid)** | the owner's manual add (XC-217): the suite's url mode against the project's own deployed paid URL, unpaid requests only (at most 8, at least 5 s apart, never a payment or signature header; one POST only with the project's written agreement), the URL's `/.well-known/x402` naming the project's repository | the owner's own machine, never CI; a mainnet network is allowed | the owner, for a project that agreed in writing and whose reported findings are fixed in its newest release; the row's evidence is signed with the contract key | "Maintainer-verified (live unpaid) · x402-conformance <tag> · Optitransfer" |
-
-A package row the owner adds the same way (`tools/owner_add.py --mode package`) carries the package label and runs the
-same container on the owner's machine instead of GitHub's runner.
 | **Maintainer-verified (facilitator)** | S0-S4, F15 and F16 only: one GET /supported and at most seven unpaid /verify and /settle fault bodies, at least 5 s apart, with no signature and no payment; every other facilitator check needs the self-hosted run | the row's own devnet or testnet facilitator, only with its operator's written permission (the form's Facilitator operator box) | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (facilitator) · S0-S4, F15, F16 · x402-conformance <tag> · Optitransfer" |
+
+A package row the owner adds the same way as a live unpaid one (`tools/owner_add.py --mode package`) carries the package
+label and runs the same container on the owner's machine instead of GitHub's runner.
 
 ### Maintainer runs, by arrangement
 

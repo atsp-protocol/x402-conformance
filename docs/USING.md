@@ -212,7 +212,7 @@ writes the anonymised case and returns the issue link.
 
 Since 1.5.0, `x402-conformance-svm` also exports R12, R13, R15, R16, R16a, R22, R23 and R24 for your server and C1, C2
 and C3 for your client, as functions, since 1.6.0 R17, R18 and R19 (`probeCacheLeak`, `probePending`, `probeFlows`),
-and since 1.7.0 R21, W1 to W3, D1, G1, U1 to U3, B1 to B3, X1, X2 and C5. The CLIs, the Action, `runConformance`, the
+since 1.7.0 R21, W1 to W3, D1, G1, U1 to U3, B1 to B3, X1, X2 and C5, and since 1.7.1 C6, C7, C8 and R25. The CLIs, the Action, `runConformance`, the
 pytest plugin and the MCP server don't run them, so call them from your own test. Each one takes the facilitator
 double from `startDouble()`, except `probeUnpaidHead`, `checkDiscovery` and `checkMcpPaymentRequired`, and your server
 or client must use the double's `url` as its facilitator:
@@ -238,7 +238,12 @@ route on two replicas), `probeDelivery({ error, redirect, throws }, double)` (R1
 throw), `probeStatus(routes, double)` (R22, routes by name, each `{ url, status, headers? }`) and `probeAbort(url,
 double)` (R23). A client check takes your client as a function that fetches a URL, pays and returns the final
 `Response`, and returns one result: `checkClientHandles402(client, url, double)` (C1), `checkClientOfferPolicy(client,
-url, double, { networks, maxAmount })` (C2) and `checkClientKeepsV2(client, url, double)` (C3). Both take a last
+url, double, { networks, maxAmount })` (C2) and `checkClientKeepsV2(client, url, double)` (C3). Since 1.7.1 there are
+three more client checks, each behind a recording proxy on loopback: `checkClientReportsPrice(client, url, double)` (C6;
+here the client returns or throws whatever it hands its caller on a 402), `checkClientRedirect(client, url, double)`
+(C7) and `checkClientHeaderEncoding(client, url, double)` (C8); and one more for your server,
+`probeSettleFault(url, double, { hook })` (R25), where `hook` is a loopback URL of yours that makes the server's next
+step after a settlement fail; without it R25 is reported as unsupported. C2 and C3 take a last
 argument `{ signsPayments: false }` for a client with no payment path by design: if it signs nothing, the result is
 `not_applicable` (the report lists it in `summary.not_applicable` and `passed()` ignores it); if it signs anyway, it is
 graded as usual. `probeUnpaidHead` and `probeMalformedHeader` take `{ fetch, unpaidGetStatus }`, so a paced fetch from
