@@ -16,7 +16,8 @@
   "networks",
   "environments",
   "version",
-  "consent"
+  "consent",
+  "contact"
  ],
  "properties": {
   "schema": {

@@ -460,6 +460,28 @@ class Freshness(unittest.TestCase):
         self.assertIn("#2e7d32", listed)
         self.assertIn("#9e9e9e", withdrawn)
 
+    def test_release_facts_private_row_shows_tested_with(self) -> None:
+        import tempfile
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        for rel in ("docs", "matrix", "evidence"):
+            shutil.copytree(os.path.join(ROOT, rel), os.path.join(d, rel))
+        p = os.path.join(d, "matrix", "rows", "a2a-live-node.json")
+        row = json.load(open(p))
+        row["release"] = {"checked_at": "2026-12-14", "latest": "v1.9.0",
+                          "default_branch_commit": None, "behind_since": "2026-10-01", "readme_badge": True}
+        json.dump(row, open(p, "w"))
+        import matrix_rows as MR
+        rows, bad = MR.load_rows(d)
+        self.assertEqual(bad, [])
+        v = next(x for x in MR.view(rows, d) if x["slug"] == "a2a-live-node")
+        self.assertTrue(str(v["tested_with"]).startswith("tested with "))
+        self.assertEqual(v["last_run"], "2026-12-16")
+        md = MR.table(rows, d)
+        html = MR.page(rows, d)[0]
+        self.assertNotRegex(md + html, SHAMING)
+        self.assertEqual(json.load(open(p))["release"]["behind_since"], "2026-10-01")
+
     def test_example_row_is_labelled_and_not_counted(self) -> None:
         md = open(os.path.join(ROOT, "docs", "MATRIX.md"), encoding="utf-8").read()
         line = next(x for x in md.splitlines() if 'id="project-example"' in x)
