@@ -57,8 +57,8 @@ answer of a server under test end or hold a run of the Python package or of url 
   after the next release is pinned, because the release keeps the old `v1` tag object under the name
   `kept-v1-at-<version>` and `tools/pin_suite.py` records it (XC-243).
 - Also: the local test servers close their listening sockets, the Pages workflow builds and deploys in two jobs,
-  documentation fixes, and more projects under Runs by arrangement in [ADOPTION.md](ADOPTION.md). Every change is
-  in [CHANGELOG.md](../CHANGELOG.md#172-2026-12-16).
+  documentation fixes, and more projects under Runs by arrangement in [ADOPTION.md](ADOPTION.md). The changes of
+  note are in [CHANGELOG.md](../CHANGELOG.md#172-2026-12-16).
 
 ## 1.7.1
 

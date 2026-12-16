@@ -10,7 +10,9 @@
   row from the form: one box gives `unpaid_live` (the project's CI may send unpaid GET requests to its own URL,
   which a url-mode row needs) and one gives `unpaid_post` (one unpaid POST, with the body its `/.well-known/x402`
   declares, to its own URL). A ticked box sets that consent in the row; an unticked box writes nothing. A tick alone
-  lists nothing: the row still needs a passing attested run, and the pull request waits for a maintainer.
+  lists nothing, because the run the project's CI signs must carry the same words: with the `unpaid_live` tick and a
+  valid signed run the pull request is labelled for the automatic path, and without the tick it waits for a
+  maintainer.
 - A run made through `@v1` before `v1` moved stays accepted for the 30 days after a new release is pinned, as a run
   at the previous release's own tag already did (XC-243). Before `v1` moves, the release puts the tag name
   `kept-v1-at-<version>` on the tag object `v1` points at; `tools/pin_suite.py --tag` records that object for the
