@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- Matrix refusal paths now have one test each, the demo hold can be shortened only for the acceptance demo slug, and url mode has an in-process loopback acceptance script; cross-repository acceptance and its evidence await the owner's release tag and dispatch.
 - Discovery reads the x402-conformance topic hourly, verifies the newest completed default-branch suite run and opens or updates the bot row pull request only when its run id changes; a topic removal or 14 days without a passing run proposes removal, while a non-passing run alone changes nothing.
 - The matrix page gains category tabs with counts, seven columns, per-row detail drawers, search and filters, and a generated get-listed page; the get-listed guide documents the workflow snippets, opt-out and older routes.
 - The coverage ledger records every inventoried facilitator, chain family, language, scheme, transport and extension with evidence, a task or a stated out-of-reach reason, never a third-party result without opt-in, and CI checks it with the shared evidence guard.

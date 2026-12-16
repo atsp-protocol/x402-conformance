@@ -7,6 +7,12 @@ on:
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
+    inputs:
+      demo_short_hold:
+        description: "Acceptance demo only: shorten the hold to one hour for slug atsp-protocol--x402-conformance-demo"
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: write
   pull-requests: write
@@ -20,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      X402_DEMO_SHORT_HOLD: ${{ inputs.demo_short_hold }}
     steps:
       - uses: actions/checkout@v4
         with:

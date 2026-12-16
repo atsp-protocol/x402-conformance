@@ -42,6 +42,18 @@ jobs:
       runtime: python
       start: python3 facilitator.py
       port: "4021"
+  demo-url-loopback:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: url mode against a loopback stand-in with an injected resolver
+        run: PYTHONPATH=src python3 tests/e2e_url_loopback.py
   verify:
     needs: [demo-project, demo-facilitator]
     runs-on: ubuntu-latest

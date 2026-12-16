@@ -1070,6 +1070,34 @@ class CheckIds(unittest.TestCase):
         self.assertEqual(AL.check_ids(pinned, None, root), IDS[:-6])
 
 
+
+class DemoHold(unittest.TestCase):
+    """XC-219-AC03: the shortened hold applies only to slug atsp-protocol--x402-conformance-demo."""
+    NOW = __import__("datetime").datetime(2026, 12, 15, 12, 0, tzinfo=__import__("datetime").timezone.utc)
+
+    def pr(self, slug: str, hours: int = 2) -> dict:
+        import datetime
+        at = (self.NOW - datetime.timedelta(hours=hours)).isoformat()
+        return {"number": 5, "author": BOT, "head_repository": "atsp-protocol/x402-conformance",
+                "base_repository": "atsp-protocol/x402-conformance", "head_sha": "c" * 40,
+                "files": [f"{AL.ROWS}/{slug}.json", f"{AL.OUT}/{slug}.json"],
+                "labels": [AL.AUTO], "labelled_at": at, "labelled_by": BOT, "labelled_sha": "c" * 40}
+
+    def test_demo_slug_with_the_dispatch_input_accepts_a_one_hour_hold(self):
+        slug, bad = AL.rules(self.pr(AL.DEMO_SLUG, 2), self.NOW, demo_hold=True)
+        self.assertEqual(slug, AL.DEMO_SLUG)
+        self.assertEqual(bad, [])
+
+    def test_every_other_slug_keeps_the_24_hour_hold_even_with_the_demo_input(self):
+        for slug in ("atsp-protocol--other-demo", "example-pay"):
+            _, bad = AL.rules(self.pr(slug, 2), self.NOW, demo_hold=True)
+            self.assertTrue(any("younger than 24 hours" in b for b in bad), (slug, bad))
+
+    def test_demo_slug_keeps_the_24_hour_hold_without_the_dispatch_input(self):
+        _, bad = AL.rules(self.pr(AL.DEMO_SLUG, 2), self.NOW, demo_hold=False)
+        self.assertTrue(any("younger than 24 hours" in b for b in bad), bad)
+
+
 if __name__ == "__main__":
     unittest.main()
 

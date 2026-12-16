@@ -62,6 +62,8 @@ AUTO = "matrix-row: auto"
 HOLD = "matrix-row: hold"
 BOT = "github-actions[bot]"
 HOLD_HOURS = 24
+DEMO_SLUG = "atsp-protocol--x402-conformance-demo"
+DEMO_HOLD_HOURS = 1
 SUITE_WORKFLOW = "atsp-protocol/x402-conformance/.github/workflows/conformance.yml"
 REPOSITORY = "atsp-protocol/x402-conformance"
 ARTIFACT = "x402-conformance-run"
@@ -70,7 +72,8 @@ STAMP = "matrix-row: auto at "
 ROWS = "matrix/rows"
 OUT = "matrix/attestations"
 PIN = "matrix/queue/suite.json"
-GENERATED = ("README.md", "docs/MATRIX.md", "docs/site/matrix/index.html", "docs/site/matrix/rows.json")
+GENERATED = ("README.md", "docs/MATRIX.md", "docs/ADOPTION.md", "docs/site/matrix/index.html",
+             "docs/site/matrix/rows.json")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 
@@ -535,7 +538,7 @@ def allowed_paths(slug: str) -> set[str]:
     return {f"{ROWS}/{slug}.json", f"{OUT}/{slug}.json", f"docs/site/badge/{slug}.svg", *GENERATED}
 
 
-def rules(pr: dict[str, object], now: datetime.datetime) -> tuple[str | None, list[str]]:
+def rules(pr: dict[str, object], now: datetime.datetime, *, demo_hold: bool = False) -> tuple[str | None, list[str]]:
     """The row slug and every rule of the pull request itself that fails (before the recomputation)."""
     bad: list[str] = []
     files = [str(f) for f in pr.get("files") or []] if isinstance(pr.get("files"), list) else []
@@ -559,8 +562,9 @@ def rules(pr: dict[str, object], now: datetime.datetime) -> tuple[str | None, li
     if AUTO not in labels:  # type: ignore[operator]
         bad.append(f"it has no '{AUTO}' label")
     at = iso(pr.get("labelled_at"))
-    if at is None or at.tzinfo is None or (now - at).total_seconds() < HOLD_HOURS * 3600:
-        bad.append(f"the label is younger than {HOLD_HOURS} hours")
+    hold = DEMO_HOLD_HOURS if (demo_hold and slug == DEMO_SLUG) else HOLD_HOURS
+    if at is None or at.tzinfo is None or (now - at).total_seconds() < hold * 3600:
+        bad.append(f"the label is younger than {hold} hours")
     if pr.get("labelled_by") != BOT:
         bad.append(f"the label was not set by {BOT}")
     head = str(pr.get("head_sha") or "")
@@ -706,11 +710,12 @@ def cmd_merge(argv: list[str], root: str) -> int:
     assert isinstance(pin, dict)
     actions: list[dict[str, object]] = []
     pulls = facts.get("pulls") if isinstance(facts, dict) else []
+    demo_hold = os.environ.get("X402_DEMO_SHORT_HOLD", "").lower() in ("1", "true", "yes")
     for pr in pulls if isinstance(pulls, list) else []:
         if not isinstance(pr, dict):
             continue
         num = pr.get("number")
-        slug, bad = rules(pr, now)
+        slug, bad = rules(pr, now, demo_hold=demo_hold)
         if not bad and slug:
             tree = head_tree(pr, root, slug)
             if tree is None:
