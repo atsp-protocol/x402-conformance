@@ -303,9 +303,65 @@ def snapshot_paths() -> set[str]:
     return {"matrix/schema/row.schema.json", "guard/owner.pub", "matrix/queue/suite.json"}
 
 
+def outward(seen: list) -> list[str]:
+    """The commands in `seen` that would reach GitHub or publish something, each with why: the GitHub CLI, a git push,
+    the words 'pull request', the API host.
+
+    A command is judged by its words, each without its folder, never by a piece of text inside a word: gh is called
+    when a word is gh or ends in /gh, wherever it stands. The folders these tests work in have random names, and a path
+    is one word whose last part is that name: the check used to look for the text 'gh ' anywhere in the line, so
+    'git -C /tmp/tmpejyrj6gh ls-files' counted as a call of gh, and the test failed about once in 1400 runs for no
+    fault of the code. (tempfile never names a folder exactly gh: its names begin with tmp.)
+    """
+    found = []
+    for c in seen:
+        line = " ".join(map(str, c)) if isinstance(c, list | tuple) else str(c)
+        words = line.split()
+        # the program, or any later word (a shell's -c text is words too), with or without its folder: /usr/bin/gh is gh
+        if any(pathlib.PurePath(w).name == "gh" for w in words):
+            found.append(f"the GitHub CLI: {line}")
+        if "push" in words:
+            found.append(f"a push: {line}")
+        if "pull request" in line.lower():         # two words: no folder name holds a space
+            found.append(f"a pull request: {line}")
+        if "api.github.com" in line:               # a random folder name holds no dot
+            found.append(f"the GitHub API: {line}")
+    return found
+
+
+class Outward(unittest.TestCase):
+    """outward() itself: what it must name and what it must leave alone."""
+
+    def test_names_every_outward_command(self):
+        for cmd, why in ((["gh", "pr", "create"], "the GitHub CLI"), (["/usr/bin/gh", "api", "user"], "the GitHub CLI"),
+                         ("gh pr create --fill", "the GitHub CLI"), (["sh", "-c", "gh pr create"], "the GitHub CLI"),
+                         (["sh", "-c", "/usr/bin/gh pr create"], "the GitHub CLI"),
+                         (["env", "GH_TOKEN=x", "/opt/homebrew/bin/gh", "api", "user"], "the GitHub CLI"),
+                         (["git", "-C", "/tmp/tmpab12cd34", "push", "origin", "main"], "a push"),
+                         ("git push origin main", "a push"),
+                         (["curl", "-s", "https://api.github.com/user"], "the GitHub API"),
+                         (["echo", "open a pull request"], "a pull request")):
+            with self.subTest(cmd=cmd):
+                got = outward([cmd])
+                self.assertEqual(len(got), 1, got)
+                self.assertTrue(got[0].startswith(why), got)
+
+    def test_a_folder_name_is_not_a_command(self):
+        """The line that failed in CI, and its like: the text is inside a path, which is one word."""
+        for cmd in (["git", "-C", "/tmp/tmpejyrj6gh", "ls-files", "--error-unmatch", "checklist.json"],
+                    ["git", "-C", "/tmp/tmpejyrj6gh", "rev-parse", "HEAD"],
+                    ["git", "-C", "/tmp/tmp__push", "status", "--porcelain"],
+                    ["git", "-C", "/tmp/push", "status"], ["git", "-C", "/tmp/tmpgh", "status"],
+                    "git -C /tmp/tmpejyrj6gh ls-files --error-unmatch checklist.json"):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(outward([cmd]), [])
+
+
 class FailLeavesNothing(unittest.TestCase):
+    priv_suffix = ""
+
     def setUp(self):
-        self.root, self.priv = tree(), pathlib.Path(tempfile.mkdtemp())
+        self.root, self.priv = tree(), pathlib.Path(tempfile.mkdtemp(suffix=self.priv_suffix))
         self.cl = checklist(self.priv / "checklist.json")
         self.before = snapshot(self.root)
         self.head = subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout
@@ -328,9 +384,7 @@ class FailLeavesNothing(unittest.TestCase):
                                         text=True).stdout, self.head)
         self.assertEqual(subprocess.run(["git", "-C", str(self.root), "status", "--porcelain"], capture_output=True,
                                         text=True).stdout, "")
-        flat = [" ".join(map(str, c)) if isinstance(c, list | tuple) else str(c) for c in seen]
-        for bad in ("push", "gh ", "pull request", "api.github.com"):
-            self.assertFalse(any(bad in f for f in flat), (bad, flat))
+        self.assertEqual(outward(seen), [])
         self.assertFalse(any("github.com" in u and "api.github.com/repos" not in u for u in calls.fetched))
         return calls
 
@@ -341,6 +395,12 @@ class FailLeavesNothing(unittest.TestCase):
         def boom(*_a, **_k):
             raise RuntimeError("container died")
         self.check(Calls(run=boom))
+
+
+class FailLeavesNothingInAFolderNamedLikeACommand(FailLeavesNothing):
+    """The same two runs with the private folder's name ending in 'gh', as a random name does about once in 1400:
+    owner_add runs 'git -C <that folder> ls-files ...', which is not a call of gh."""
+    priv_suffix = "gh"
 
 
 def _url_run_fakes():
