@@ -7,6 +7,7 @@ limit, never imported by the test run itself: a hang or a crash of the interpret
     python tests/hostile_fuzz.py holds      schemas that need no slow pattern to take hours: fan-out, many fast matches
     python tests/hostile_fuzz.py hides      a fault beside a long list, and a fault after patterns that do not end
     python tests/hostile_fuzz.py invalid    a pattern that Python's re does not compile
+    python tests/hostile_fuzz.py eligible   what each outcome of P9 does to a run that could be listed (url mode)
 
 Each prints one JSON object. No request leaves the process: every transport is a table in memory. The interpreter's
 recursion limit is left as it is: the command line runs with the default, so the sweep does too.
@@ -471,6 +472,33 @@ def hides() -> None:
     print(json.dumps(out))
 
 
+def eligible() -> None:
+    """What each outcome of P9 does to a run that could be listed: url mode, with the site as a table. (P9 passes, the
+    run is eligible) for a pattern the value matches, one it does not match, one that does not end, and one that
+    Python's re does not compile next to a value it would not match."""
+    import url_run
+    from x402conf.pacing import Pacer
+
+    def run(pattern: str, value: str) -> list[bool]:
+        pr = {**PR, "extensions": {"bazaar": {
+            "info": {"input": {"type": "http", "method": "GET", "queryParams": {"q": value}}},
+            "schema": {"type": "object", "properties": {"input": {"type": "object", "properties": {
+                "queryParams": {"type": "object", "properties": {"q": {"type": "string", "pattern": pattern}}}}}}}}}}
+        wk = (200, {"content-type": "application/json"}, json.dumps(MANIFEST).encode())
+        site = Site({("GET", URL): answer_402(json.dumps(pr).encode()), ("GET", WK): wk})
+        c = Clock()
+        pacer = Pacer(5, 8, log=io.StringIO(), clock=c.now, sleep=c.sleep, wall=lambda: 0.0)
+        doc = url_run.run(URL, consent=set(), repository=REPO, opener=site, resolve=lambda host: ["93.184.215.14"],
+                          pacer=pacer)
+        return [bool(doc["results"]["P9"]["pass"]), bool(doc["eligible"])]
+    restore = short_limit()
+    out = {"matches": run("^[a-z]+$", "abc"), "does not match": run("^[a-z]+$", "ABC"),
+           "does not end": run("(a+)+$", "a" * 40 + "!"), "does not compile": run("(", "ABC")}
+    if restore:
+        restore()
+    print(json.dumps(out))
+
+
 def invalid() -> None:
     """A pattern that Python's re does not compile: as pattern, and as a patternProperties key next to
     additionalProperties false, where the property it might have named must not be called an additional one."""
@@ -511,9 +539,11 @@ if __name__ == "__main__":
         hides()
     elif sys.argv[1:] == ["invalid"]:
         invalid()
+    elif sys.argv[1:] == ["eligible"]:
+        eligible()
     elif sys.argv[1:] == ["fuzz"]:
         fuzz()
         print(json.dumps({"cases": CASES, "raised": [{"entry": k[0], "exception": k[1], "site": k[2], "times": len(v),
                                                       "example": v[0][:120]} for k, v in RAISED.items()]}))
     else:
-        sys.exit("usage: hostile_fuzz.py fuzz|patterns|holds|hides|invalid")
+        sys.exit("usage: hostile_fuzz.py fuzz|patterns|holds|hides|invalid|eligible")

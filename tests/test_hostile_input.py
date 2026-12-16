@@ -14,8 +14,6 @@ interpreter fails one test here and nothing else. Everything is in memory or on 
 from __future__ import annotations
 
 import base64
-import importlib.util
-import io
 import json
 import os
 import subprocess
@@ -63,15 +61,6 @@ def answer(accept: dict[str, Any] | None = None, body: bytes | None = None, stat
 
 def by_id(results: list[Any]) -> dict[str, Any]:
     return {r["check"].split()[0]: r for r in results}
-
-
-def helper() -> Any:
-    """tests/hostile_fuzz.py as a module, for its in-memory site; importing it puts src/ and tools/ on the path."""
-    spec = importlib.util.spec_from_file_location("hostile_fuzz", HELPER)
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 class EveryEntryPoint(unittest.TestCase):
@@ -378,9 +367,9 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(D.Validator({"required": ["q"]}).validate({"q": 1}), [])
 
     def test_why_a_pattern_got_no_answer_decides_what_p9_says(self) -> None:
-        """A limit the endpoint's schema runs into: P9 is not passed, and says it could not check. A limit of ours
-        (Python does not compile the pattern; no child process can be started here): the keyword is named not graded
-        with the reason, and P9 can pass, as it did before this change for a pattern that does not compile."""
+        """A limit of ours (Python does not compile the pattern; no child process can be started here): the keyword is
+        named not graded with the reason, and P9 can pass, as it did before this change for a pattern that does not
+        compile. A limit the endpoint's schema runs into is never a pass (Patterns, Limits)."""
         from x402conf import untrusted
         # ours: the pattern does not compile
         got = D.check_bazaar(bazaar("(", "x"))[0]
@@ -388,11 +377,8 @@ class Verdicts(unittest.TestCase):
         self.assertEqual((got["detail"]["keywords_not_graded"], got["detail"]["patterns_not_graded_because"]),
                          (["pattern"], [untrusted.NOT_COMPILED]))
         self.assertNotIn("could_not_grade", got["detail"])
-        # the endpoint's: the match does not end
-        got = D.check_bazaar(bazaar("(a+)+$", "a" * 40 + "!"))[0]
-        self.assertFalse(got["pass"])
-        self.assertEqual(got["detail"]["could_not_grade"], [f"pattern: {untrusted.TOO_SLOW}"])
-        self.assertTrue(got["detail"]["problems"][0].startswith("the suite could not check info against this schema"))
+        # the endpoint's, a match that does not end, is in Patterns: it runs in a child process with a hard limit,
+        # because where the match has no limit (before this change, or after a regression) it would hold this test run
         # an honest mismatch is a plain failure, an honest match a plain pass
         got = D.check_bazaar(bazaar("^[a-z]+$", "ABC"))[0]
         self.assertEqual((got["pass"], len(got["detail"]["problems"]), "could_not_grade" in got["detail"]), (False, 1, False))
@@ -409,28 +395,13 @@ class Verdicts(unittest.TestCase):
                          (["pattern"], [untrusted.NO_CHILD]))
 
     def test_what_each_outcome_does_to_a_run_that_could_be_listed(self) -> None:
-        """Url mode, with the site as a table. A pattern that does not end: P9 fails and the run is not eligible. A
-        pattern Python does not compile: P9 passes with the keyword named not graded, and the run is eligible, as it
-        was before this change. An endpoint can therefore still leave one of its own patterns unchecked by writing it
-        in a form Python does not compile; that is for a later change to settle, and this test holds the fact."""
-        fz = helper()
-        import url_run
-        from x402conf.pacing import Pacer
-
-        def eligible(pattern: str, value: str) -> tuple[bool, bool]:
-            body = json.dumps(bazaar(pattern, value)).encode()
-            got = fz.answer_402(body)
-            wk = (200, {"content-type": "application/json"}, json.dumps(fz.MANIFEST).encode())
-            site = fz.Site({("GET", fz.URL): got, ("GET", fz.WK): wk})
-            c = fz.Clock()
-            pacer = Pacer(5, 8, log=io.StringIO(), clock=c.now, sleep=c.sleep, wall=lambda: 0.0)
-            doc = url_run.run(fz.URL, consent=set(), repository=fz.REPO, opener=site,
-                              resolve=lambda host: ["93.184.215.14"], pacer=pacer)
-            return bool(doc["results"]["P9"]["pass"]), bool(doc["eligible"])
-        self.assertEqual(eligible("^[a-z]+$", "abc"), (True, True))
-        self.assertEqual(eligible("^[a-z]+$", "ABC"), (False, False))
-        self.assertEqual(eligible("(a+)+$", "a" * 40 + "!"), (False, False))
-        self.assertEqual(eligible("(", "ABC"), (True, True))
+        """Url mode, with the site as a table, in a child process: one of the four patterns does not end. A pattern
+        that does not end: P9 fails and the run is not eligible. A pattern Python does not compile: P9 passes with the
+        keyword named not graded, and the run is eligible, as it was before this change. An endpoint can therefore
+        still leave one of its own patterns unchecked by writing it in a form Python does not compile; that is for a
+        later change to settle, and this test holds the fact."""
+        self.assertEqual(child("eligible", 120), {"matches": [True, True], "does not match": [False, False],
+                                                  "does not end": [False, False], "does not compile": [True, True]})
 
     def test_a_url_that_does_not_parse_is_no_site_and_equals_no_url(self) -> None:
         self.assertFalse(D._same_site("http://[::1", "example.com"))
