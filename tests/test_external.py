@@ -98,6 +98,7 @@ def run(fault: str = "", **kw: Any) -> tuple[dict[str, Any], list[tuple[str, str
         return H.run_resource(url, **kw), seen
     finally:
         srv.shutdown()
+        srv.server_close()
 
 
 def check(out: dict[str, Any], cid: str) -> dict[str, Any]:
@@ -166,6 +167,7 @@ class External(unittest.TestCase):
                 code = C.main(["resource", url, "--malformed-header", "--unpaid-head", "--max-requests", "3"])
         finally:
             srv.shutdown()
+            srv.server_close()
         doc = json.loads(buf.getvalue())
         self.assertEqual(code, 0)
         self.assertEqual(doc["mode"], "resource-unpaid")
