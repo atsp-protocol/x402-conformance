@@ -65,7 +65,7 @@ jobs:
       - uses: atsp-protocol/x402-conformance@v1
         with:
           facilitators: https://x402.org/facilitator   # GET /supported only</code></pre>
-<p>With no inputs it runs only the self-test of the suite, F1-F15, F14a and S5. To test your own resource server, add
+<p>With no inputs it runs only the self-test of the suite, F1-F23, F14a and S5. To test your own resource server, add
 <code>resource-url</code> (your paid route) and <code>start</code> (the command that starts your server, which receives
 <code>X402_FACILITATOR_URL</code>); servers on Solana devnet and Base Sepolia are graded. To check any paid URL's 402
 answer, on any network, add <code>resources</code>. The Action fails closed: a requested check that can't run fails the
@@ -79,7 +79,7 @@ npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start 
 <pre><code>pip install x402-conformance
 x402conf live https://x402.org/facilitator   # S0-S4, GET /supported only
 x402conf resource https://your.api/paid      # P1-P7, one unpaid GET
-x402conf offline                             # F1-F15, F14a and S5 against reference and fault-injected doubles
+x402conf offline                             # F1-F23, F14a and S5 against reference and fault-injected doubles
 x402conf report --dir DIR --sarif out.sarif --junit junit.xml --badge badge.json</code></pre>
 
 <h2>What it checks</h2>

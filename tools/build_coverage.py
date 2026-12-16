@@ -45,7 +45,7 @@ for _i in ("P1", "P2", "P3", "P4", "P5", "P6", "P7"):
                 "MCP `x402_check_payment_required`")
 for _i in ("F1", "F2", "F3", "F4", "F5", "F6"):
     RUNS[_i] = "`x402conf offline`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)"
-for _i in ("F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "F14a", "F15"):
+for _i in ("F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "F14a", "F15", "F20", "F21", "F22", "F23"):
     RUNS[_i] = "`x402conf offline`"
 RUNS["F16"] = "`python3 -m unittest tests.test_offline.F16`"
 RUNS["C4"] = "`node --test` on `ts/test/c4-resume.test.ts`"
@@ -66,7 +66,9 @@ for _i in ("R20", "R20a", "R20b"):
 RUNS["R20c"] = "`x402conf-svm probe --retry`, Action `retry` (server only)"
 LIB = {"R12": "probeParallel", "R13": "probeReplicas", "R15": "probeDelivery", "R16": "probeHead", "R16a": "probeUnpaidHead",
        "R17": "probeCacheLeak", "R18": "probePending", "R19": "probeFlows", "R21": "probePreempt",
-       "R22": "probeStatus", "R23": "probeAbort", "R24": "probeMalformedHeader", "C1": "checkClientHandles402",
+       "R22": "probeStatus", "R23": "probeAbort", "R24": "probeMalformedHeader", "R27": "probeVerifyFaults",
+       "R28": "probeIdenticalPayment", "R29": "probeUnpaidExecution", "R30": "probeSettlementResponse",
+       "R31": "probeDuplicateHeaders", "R11g": "probeBodyBinding", "C1": "checkClientHandles402",
        "C2": "checkClientOfferPolicy", "C3": "checkClientKeepsV2", "X1": "checkMcpPaymentRequired",
        "X2": "probeMcpTransport"}
 for _i, _fn in LIB.items():

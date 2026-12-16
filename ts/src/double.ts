@@ -25,8 +25,14 @@ export type Mode =
   | "settle_preempted" // R21: a third party submitted the signed transfer first. /settle answers success=false,
                         // errorReason=permit2_invalid_nonce, and the payment counts as spent (in `preempted`, not in
                         // `successes`): the funds moved, but not in a settlement this server made
-  | "settle_fault";  // R25: as reference, but before /settle answers success it awaits `faultHook`, which arms the
+  | "settle_fault"   // R25: as reference, but before /settle answers success it awaits `faultHook`, which arms the
                      // server's own fault hook so its next step after the settlement fails
+  | "verify_timeout" // R27: /verify never answers: the connection is held until the server gives up or the probe ends
+  | "verify_502"     // R27: /verify answers an HTML 502
+  | "verify_non_json"// R27: /verify answers 200 with an HTML page
+  | "verify_truncated" // R27: /verify answers 200 with half a JSON body
+  | "verify_dropped" // R27: /verify drops the connection without an answer
+  | "verify_refused"; // R26/R27: /verify answers isValid=false with a reason
 
 export const MODES: Mode[] = ["reference", "settle_timeout", "settle_502", "settle_503", "settle_non_json",
   "settle_truncated", "settle_pending", "settle_failed"];
@@ -115,7 +121,31 @@ export async function startDouble(port = 0): Promise<Double> {
     // The payer is the payload's own `from` when it has one (EVM exact), so per-payer records such as SIWX work.
     const from = body?.paymentPayload?.payload?.authorization?.from;
     const payer = network.startsWith("eip155:") ? (typeof from === "string" ? from : DOUBLE_EVM_SIGNER) : "double-payer";
-    if (path === "/verify") return json(200, { isValid: true, payer });
+    if (path === "/verify") {
+      switch (d.mode) {
+        case "verify_timeout":
+          held.add(rs);
+          rs.on("close", () => held.delete(rs));
+          return;
+        case "verify_502":
+          rs.writeHead(502, { "content-type": "text/html" });
+          return rs.end("<html><body>502 Bad Gateway</body></html>");
+        case "verify_non_json":
+          rs.writeHead(200, { "content-type": "text/html" });
+          return rs.end("<html><body>Service temporarily unavailable</body></html>");
+        case "verify_truncated": {
+          const raw = JSON.stringify({ isValid: true, payer });
+          rs.writeHead(200, { "content-type": "application/json" });
+          return rs.end(raw.slice(0, Math.floor(raw.length / 2)));
+        }
+        case "verify_dropped":
+          return void rq.socket.destroy();
+        case "verify_refused":
+          return json(200, { isValid: false, invalidReason: "invalid_payload" });
+        default:
+          return json(200, { isValid: true, payer });
+      }
+    }
     if (path !== "/settle") return json(404, { error: "not found" });
     const tx = txOf(body);
     const success = { success: true, transaction: tx, network, payer };

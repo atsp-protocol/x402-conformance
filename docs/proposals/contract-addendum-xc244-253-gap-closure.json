@@ -1,0 +1,878 @@
+{
+ "about": "PROPOSED, UNSIGNED. Ten Proofline tasks XC-244 to XC-253 closing the gaps found in the 16 Dec 2026 review of origin/main 83d3534 that no signed task covered: R27 /verify transport faults, R11g request-body price binding, R28 concurrent identical signed payment, F20 authorization validity window, R29 unpaid handler execution, R30 PAYMENT-RESPONSE schema, F21-F22 Solana exact transfer/fee-payer rules, F23 ERC-7710 validation, probe --full runner exposure, and R31 duplicate payment headers. Nothing here is binding and vv does not read this file; it becomes part of the contract only when the owner merges it into proofline.json and re-signs with the owner key pinned in guard/owner.pub.",
+ "schema": "proofline/1",
+ "status": "PROPOSED, UNSIGNED",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks[]",
+ "tasks": [
+  {
+   "id": "XC-244",
+   "title": "R27: facilitator /verify transport faults fail closed",
+   "phase": "implement",
+   "owner": "mgillr",
+   "team": "engineering",
+   "agent": "code agent",
+   "depends_on": [
+    "XC-18",
+    "XC-140"
+   ],
+   "requirements": [
+    "R27",
+    "R-DELIV"
+   ],
+   "deadline": {
+    "from": "signed into proofline.json and every depends_on task done",
+    "days": 5
+   },
+   "lease": {
+    "hours": 24,
+    "heartbeat_hours": 2,
+    "on_lapse": [
+     "retry by the same agent",
+     "reassign to the next free agent",
+     "raise to the owner"
+    ]
+   },
+   "description": "The default authorization flow verifies before the resource executes, but the facilitator double's fault modes all fault /settle; /verify always answers isValid true. R27 adds verify_timeout, verify_502, verify_non_json, verify_truncated and verify_dropped modes to the double and probes a default-flow route under each: no content may be served, no PAYMENT-RESPONSE may report success, /settle must not be called, and where the server exposes its execution counter no handler execution may occur. Loopback only.",
+   "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
+   "scope": {
+    "allow": [
+     "CHANGELOG.md",
+     "README.md",
+     "action.yml",
+     "docs/**",
+     "src/x402conf/**",
+     "tests/**",
+     "tools/**",
+     "ts/README.md",
+     "ts/example/**",
+     "ts/src/**",
+     "ts/test/**"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-244-AC01",
+     "mandatory": true,
+     "statement": "R27 is in the catalogue and catalogues agree; coverage, traceability, mutation matrix and check ids regenerate",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '\"R27\"' src/x402conf/spec.py && grep -q 'R27' ts/src/catalog.ts && python3 tools/build_coverage.py --check && python3 tools/traceability.py --check && python3 tools/mutation_matrix.py --check",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-244-AC02",
+     "mandatory": true,
+     "statement": "The facilitator double answers /verify with a timeout, a 502, a non-JSON body, a truncated body and a dropped connection",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npx tsc -p . && node --test dist/test/verify-faults.test.js",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-244-AC03",
+     "mandatory": true,
+     "statement": "A server that serves after a failed /verify, calls /settle after a failed /verify, or runs its handler is caught; the control passes",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npx tsc -p . && node --test dist/test/verify-faults.test.js",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-244-AC04",
+     "mandatory": true,
+     "statement": "R27 is documented in FIXES.md with a fix section and README/USING name it",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '^## R27$' docs/FIXES.md && grep -q 'R27' docs/COVERAGE.md",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    }
+   ],
+   "stop_rules": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  },
+  {
+   "id": "XC-245",
+   "title": "R11g: payment-to-request body-price binding",
+   "phase": "implement",
+   "owner": "mgillr",
+   "team": "engineering",
+   "agent": "code agent",
+   "depends_on": [
+    "XC-10"
+   ],
+   "requirements": [
+    "R11g",
+    "R-BIND"
+   ],
+   "deadline": {
+    "from": "signed into proofline.json and every depends_on task done",
+    "days": 5
+   },
+   "lease": {
+    "hours": 24,
+    "heartbeat_hours": 2,
+    "on_lapse": [
+     "retry by the same agent",
+     "reassign to the next free agent",
+     "raise to the owner"
+    ]
+   },
+   "description": "R11 binds a payment to route, method, query, recipient, asset and network but not to the request body. R11g adds a route priced by POST body: a payment quoted for the cheaper body presented with the dearer body must be refused with 402 before /settle, and the control pays each body's own offer once. It is a security-profile check exported from x402-conformance-svm.",
+   "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
+   "scope": {
+    "allow": [
+     "CHANGELOG.md",
+     "README.md",
+     "action.yml",
+     "docs/**",
+     "src/x402conf/**",
+     "tests/**",
+     "tools/**",
+     "ts/README.md",
+     "ts/example/**",
+     "ts/src/**",
+     "ts/test/**"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-245-AC01",
+     "mandatory": true,
+     "statement": "R11g is in the catalogue and catalogues agree; coverage, traceability, mutation matrix and check ids regenerate",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '\"R11g\"' src/x402conf/spec.py && grep -q 'R11g' ts/src/catalog.ts && python3 tools/build_coverage.py --check && python3 tools/traceability.py --check && python3 tools/mutation_matrix.py --check",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-245-AC02",
+     "mandatory": true,
+     "statement": "A server whose route prices by body refuses a payment quoted for a cheaper body before /settle; the stock control passes",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npx tsc -p . && node --test dist/test/body-binding.test.js",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-245-AC03",
+     "mandatory": true,
+     "statement": "R11g is documented in FIXES.md",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '^## R11g$' docs/FIXES.md",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    }
+   ],
+   "stop_rules": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  },
+  {
+   "id": "XC-246",
+   "title": "R28: concurrent replay of one identical signed payment",
+   "phase": "implement",
+   "owner": "mgillr",
+   "team": "engineering",
+   "agent": "code agent",
+   "depends_on": [
+    "XC-17"
+   ],
+   "requirements": [
+    "R28",
+    "R-CONC"
+   ],
+   "deadline": {
+    "from": "signed into proofline.json and every depends_on task done",
+    "days": 5
+   },
+   "lease": {
+    "hours": 24,
+    "heartbeat_hours": 2,
+    "on_lapse": [
+     "retry by the same agent",
+     "reassign to the next free agent",
+     "raise to the owner"
+    ]
+   },
+   "description": "R12 and R13 send parallel requests with fresh payments under one payment-identifier id; R2 covers sequential duplicate presentation. R28 sends eight simultaneous requests carrying the identical signed payment (no payment-identifier extension required) to a server behind the double: at most one may be served, at most one settle may succeed, and every served response must name the same transaction. The control with an atomic reservation passes; non-atomic and no-record builds fail.",
+   "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
+   "scope": {
+    "allow": [
+     "CHANGELOG.md",
+     "README.md",
+     "action.yml",
+     "docs/**",
+     "src/x402conf/**",
+     "tests/**",
+     "tools/**",
+     "ts/README.md",
+     "ts/example/**",
+     "ts/src/**",
+     "ts/test/**"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-246-AC01",
+     "mandatory": true,
+     "statement": "R28 is in the catalogue and catalogues agree; coverage, traceability, mutation matrix and check ids regenerate",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '\"R28\"' src/x402conf/spec.py && grep -q 'R28' ts/src/catalog.ts && python3 tools/build_coverage.py --check && python3 tools/traceability.py --check && python3 tools/mutation_matrix.py --check",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-246-AC02",
+     "mandatory": true,
+     "statement": "R28 passes an atomic reservation control and catches a non-atomic check-then-set and a server with no record",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npx tsc -p . && node --test dist/test/same-payment.test.js",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-246-AC03",
+     "mandatory": true,
+     "statement": "R28 is documented in FIXES.md",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '^## R28$' docs/FIXES.md",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    }
+   ],
+   "stop_rules": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  },
+  {
+   "id": "XC-247",
+   "title": "F20: payment authorization validity window is enforced by /verify",
+   "phase": "implement",
+   "owner": "mgillr",
+   "team": "engineering",
+   "agent": "code agent",
+   "depends_on": [
+    "XC-123"
+   ],
+   "requirements": [
+    "F20",
+    "R-F10"
+   ],
+   "deadline": {
+    "from": "signed into proofline.json and every depends_on task done",
+    "days": 5
+   },
+   "lease": {
+    "hours": 24,
+    "heartbeat_hours": 2,
+    "on_lapse": [
+     "retry by the same agent",
+     "reassign to the next free agent",
+     "raise to the owner"
+    ]
+   },
+   "description": "No check sends an expired authorization, a not-yet-valid authorization or one whose validity window exceeds maxTimeoutSeconds to a facilitator. F20 signs real EIP-3009 TransferWithAuthorization payloads with a per-run throwaway key at a fixed offline clock; the reference rejects each outside the window and accepts the in-window control; a faulty double that ignores the validity window is caught. Testnet ids only, no network.",
+   "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
+   "scope": {
+    "allow": [
+     "CHANGELOG.md",
+     "README.md",
+     "action.yml",
+     "docs/**",
+     "src/x402conf/**",
+     "tests/**",
+     "tools/**",
+     "ts/README.md",
+     "ts/example/**",
+     "ts/src/**",
+     "ts/test/**"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-247-AC01",
+     "mandatory": true,
+     "statement": "F20 is in the catalogue and catalogues agree; coverage, traceability, mutation matrix and check ids regenerate",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '\"F20\"' src/x402conf/spec.py && grep -q 'F20' ts/src/catalog.ts && python3 tools/build_coverage.py --check && python3 tools/traceability.py --check && python3 tools/mutation_matrix.py --check",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-247-AC02",
+     "mandatory": true,
+     "statement": "The reference rejects expired, not-yet-valid and over-long authorizations and accepts an in-window one",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_offline.F20",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-247-AC03",
+     "mandatory": true,
+     "statement": "A faulty facilitator that ignores the validity window is caught by F20 and no other check",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_offline.F20",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-247-AC04",
+     "mandatory": true,
+     "statement": "F20 is documented in FIXES.md",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '^## F20$' docs/FIXES.md",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    }
+   ],
+   "stop_rules": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  },
+  {
+   "id": "XC-248",
+   "title": "R29: an unpaid request executes no protected handler",
+   "phase": "implement",
+   "owner": "mgillr",
+   "team": "engineering",
+   "agent": "code agent",
+   "depends_on": [
+    "XC-0",
+    "XC-18"
+   ],
+   "requirements": [
+    "R29",
+    "R-DELIV"
+   ],
+   "deadline": {
+    "from": "signed into proofline.json and every depends_on task done",
+    "days": 5
+   },
+   "lease": {
+    "hours": 24,
+    "heartbeat_hours": 2,
+    "on_lapse": [
+     "retry by the same agent",
+     "reassign to the next free agent",
+     "raise to the owner"
+    ]
+   },
+   "description": "R26 is about a refused verification; no check observes whether a handler executes on an unpaid request. R29 sends an unpaid request to a route with an optional execution counter and requires 402 without handler execution. A server whose handler runs before the paywall is caught; the stock control passes. Without a counter the check is unsupported.",
+   "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
+   "scope": {
+    "allow": [
+     "CHANGELOG.md",
+     "README.md",
+     "action.yml",
+     "docs/**",
+     "src/x402conf/**",
+     "tests/**",
+     "tools/**",
+     "ts/README.md",
+     "ts/example/**",
+     "ts/src/**",
+     "ts/test/**"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-248-AC01",
+     "mandatory": true,
+     "statement": "R29 is in the catalogue and catalogues agree; coverage, traceability, mutation matrix and check ids regenerate",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '\"R29\"' src/x402conf/spec.py && grep -q 'R29' ts/src/catalog.ts && python3 tools/build_coverage.py --check && python3 tools/traceability.py --check && python3 tools/mutation_matrix.py --check",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-248-AC02",
+     "mandatory": true,
+     "statement": "R29 passes a control that answers 402 before the handler and catches a server that executes its handler before the paywall",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npx tsc -p . && node --test dist/test/unpaid-execution.test.js",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-248-AC03",
+     "mandatory": true,
+     "statement": "R29 is documented in FIXES.md",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '^## R29$' docs/FIXES.md",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    }
+   ],
+   "stop_rules": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  },
+  {
+   "id": "XC-249",
+   "title": "R30: the PAYMENT-RESPONSE is a well-formed SettlementResponse",
+   "phase": "implement",
+   "owner": "mgillr",
+   "team": "engineering",
+   "agent": "code agent",
+   "depends_on": [
+    "XC-0",
+    "XC-140"
+   ],
+   "requirements": [
+    "R30",
+    "R-DELIV"
+   ],
+   "deadline": {
+    "from": "signed into proofline.json and every depends_on task done",
+    "days": 5
+   },
+   "lease": {
+    "hours": 24,
+    "heartbeat_hours": 2,
+    "on_lapse": [
+     "retry by the same agent",
+     "reassign to the next free agent",
+     "raise to the owner"
+    ]
+   },
+   "description": "R10 only checks that the PAYMENT-RESPONSE decodes with success true. R30 also checks a non-empty transaction, the network matching the offer, and that a refused paid request carries no success response; where a failed settlement is answered, success false carries a non-empty errorReason. It catches a server that reports success with an empty transaction or another network; the stock server passes.",
+   "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
+   "scope": {
+    "allow": [
+     "CHANGELOG.md",
+     "README.md",
+     "action.yml",
+     "docs/**",
+     "src/x402conf/**",
+     "tests/**",
+     "tools/**",
+     "ts/README.md",
+     "ts/example/**",
+     "ts/src/**",
+     "ts/test/**"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-249-AC01",
+     "mandatory": true,
+     "statement": "R30 is in the catalogue and catalogues agree; coverage, traceability, mutation matrix and check ids regenerate",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '\"R30\"' src/x402conf/spec.py && grep -q 'R30' ts/src/catalog.ts && python3 tools/build_coverage.py --check && python3 tools/traceability.py --check && python3 tools/mutation_matrix.py --check",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-249-AC02",
+     "mandatory": true,
+     "statement": "R30 passes the stock control and catches an empty transaction, another network and a success header on a failed request",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npx tsc -p . && node --test dist/test/settlement-response.test.js",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-249-AC03",
+     "mandatory": true,
+     "statement": "R30 is documented in FIXES.md",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '^## R30$' docs/FIXES.md",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    }
+   ],
+   "stop_rules": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  },
+  {
+   "id": "XC-250",
+   "title": "F21-F22: Solana exact one matching transfer and fee-payer isolation",
+   "phase": "implement",
+   "owner": "mgillr",
+   "team": "engineering",
+   "agent": "code agent",
+   "depends_on": [
+    "XC-61"
+   ],
+   "requirements": [
+    "F21",
+    "F22",
+    "R-F10"
+   ],
+   "deadline": {
+    "from": "signed into proofline.json and every depends_on task done",
+    "days": 5
+   },
+   "lease": {
+    "hours": 24,
+    "heartbeat_hours": 2,
+    "on_lapse": [
+     "retry by the same agent",
+     "reassign to the next free agent",
+     "raise to the owner"
+    ]
+   },
+   "description": "SVM exact 1.4 requires exactly one matching transfer and 2.1 requires fee-payer isolation and signer-set integrity. F21 sends payloads with two matching transfers and with none; F22 sends payloads whose fee payer appears as an account or authority or requires an extra signer. The reference rejects them; faulty doubles that accept multiple/no matching transfers or fail to isolate the fee payer are caught. Offline synthetic payloads only.",
+   "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
+   "scope": {
+    "allow": [
+     "CHANGELOG.md",
+     "README.md",
+     "action.yml",
+     "docs/**",
+     "src/x402conf/**",
+     "tests/**",
+     "tools/**",
+     "ts/README.md",
+     "ts/example/**",
+     "ts/src/**",
+     "ts/test/**"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-250-AC01",
+     "mandatory": true,
+     "statement": "F21 and F22 are in the catalogue and catalogues agree; coverage, traceability, mutation matrix and check ids regenerate",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '\"F21\"' src/x402conf/spec.py && grep -q '\"F22\"' src/x402conf/spec.py && grep -q 'F21' ts/src/catalog.ts && grep -q 'F22' ts/src/catalog.ts && python3 tools/build_coverage.py --check && python3 tools/traceability.py --check && python3 tools/mutation_matrix.py --check",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-250-AC02",
+     "mandatory": true,
+     "statement": "The reference rejects zero or duplicate matching transfers and fee-payer/account violations; controls pass",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_offline.F21 tests.test_offline.F22",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-250-AC03",
+     "mandatory": true,
+     "statement": "Faulty doubles that accept multiple transfers, zero transfers or an isolated fee payer are caught by F21/F22",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_offline.F21 tests.test_offline.F22",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-250-AC04",
+     "mandatory": true,
+     "statement": "F21 and F22 are documented in FIXES.md",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '^## F21$' docs/FIXES.md && grep -q '^## F22$' docs/FIXES.md",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    }
+   ],
+   "stop_rules": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  },
+  {
+   "id": "XC-251",
+   "title": "F23: an ERC-7710 exact payload is structurally validated at /verify",
+   "phase": "implement",
+   "owner": "mgillr",
+   "team": "engineering",
+   "agent": "code agent",
+   "depends_on": [
+    "XC-60"
+   ],
+   "requirements": [
+    "F23",
+    "R-F10"
+   ],
+   "deadline": {
+    "from": "signed into proofline.json and every depends_on task done",
+    "days": 5
+   },
+   "lease": {
+    "hours": 24,
+    "heartbeat_hours": 2,
+    "on_lapse": [
+     "retry by the same agent",
+     "reassign to the next free agent",
+     "raise to the owner"
+    ]
+   },
+   "description": "The pinned EVM exact spec defines ERC-7710 as a third asset transfer method, and no check covers it. F23 sends an exact offer with extra.assetTransferMethod=erc7710 and payloads missing delegationManager or permissionContext, plus an unknown assetTransferMethod; the reference rejects them before settlement and accepts a complete ERC-7710-shaped control. A faulty double that ignores the transfer method is caught. Offline only, no chain.",
+   "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
+   "scope": {
+    "allow": [
+     "CHANGELOG.md",
+     "README.md",
+     "action.yml",
+     "docs/**",
+     "src/x402conf/**",
+     "tests/**",
+     "tools/**",
+     "ts/README.md",
+     "ts/example/**",
+     "ts/src/**",
+     "ts/test/**"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-251-AC01",
+     "mandatory": true,
+     "statement": "F23 is in the catalogue and catalogues agree; coverage, traceability, mutation matrix and check ids regenerate",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '\"F23\"' src/x402conf/spec.py && grep -q 'F23' ts/src/catalog.ts && python3 tools/build_coverage.py --check && python3 tools/traceability.py --check && python3 tools/mutation_matrix.py --check",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-251-AC02",
+     "mandatory": true,
+     "statement": "The reference accepts a complete ERC-7710-shaped control and rejects malformed ERC-7710 payloads and unknown asset transfer methods",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_offline.F23",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-251-AC03",
+     "mandatory": true,
+     "statement": "A faulty facilitator that ignores the asset transfer method is caught by F23",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_offline.F23",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-251-AC04",
+     "mandatory": true,
+     "statement": "F23 is documented in FIXES.md",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '^## F23$' docs/FIXES.md",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    }
+   ],
+   "stop_rules": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  },
+  {
+   "id": "XC-252",
+   "title": "Probe --full: expose the route-and-double library checks through the CLI and Action",
+   "phase": "implement",
+   "owner": "mgillr",
+   "team": "engineering",
+   "agent": "code agent",
+   "depends_on": [
+    "XC-140",
+    "XC-138"
+   ],
+   "requirements": [
+    "R-CLI",
+    "R-PROBE"
+   ],
+   "deadline": {
+    "from": "signed into proofline.json and every depends_on task done",
+    "days": 5
+   },
+   "lease": {
+    "hours": 24,
+    "heartbeat_hours": 2,
+    "on_lapse": [
+     "retry by the same agent",
+     "reassign to the next free agent",
+     "raise to the owner"
+    ]
+   },
+   "description": "Many existing server checks are TypeScript library exports only (R12, R16, R17, R18, R23, plus the new R27-R30). XC-252 adds `x402conf-svm probe --full` (and Action input full: true) that runs the library-only route-and-double checks applicable to --resource after R0-R10: probeParallel (R12), probeHead (R16), probeCacheLeak (R17), probePending (R18), probeAbort (R23), probeVerifyFaults (R27), probeIdenticalPayment (R28) and probeSettlementResponse (R30). Checks whose prerequisite is absent report unsupported as their functions define. The run stays loopback only and never adds a payment or signature off loopback.",
+   "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
+   "scope": {
+    "allow": [
+     "CHANGELOG.md",
+     "README.md",
+     "action.yml",
+     "docs/**",
+     "src/x402conf/**",
+     "tests/**",
+     "tools/**",
+     "ts/README.md",
+     "ts/example/**",
+     "ts/src/**",
+     "ts/test/**"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-252-AC01",
+     "mandatory": true,
+     "statement": "`x402conf-svm probe --full --resource URL --start CMD` runs R12, R16, R17, R18, R23, R27, R28 and R30 against the bundled example server",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npx tsc -p . && node --test dist/test/cli-full.test.js",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-252-AC02",
+     "mandatory": true,
+     "statement": "The Action accepts a full input and passes it to the probe; docs/USING.md and ts/README.md describe it",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q 'full' action.yml && grep -q -- '--full' ts/README.md && grep -q -- '--full' docs/USING.md",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    }
+   ],
+   "stop_rules": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  },
+  {
+   "id": "XC-253",
+   "title": "R31: duplicate or conflicting payment headers are refused",
+   "phase": "implement",
+   "owner": "mgillr",
+   "team": "engineering",
+   "agent": "code agent",
+   "depends_on": [
+    "XC-42",
+    "XC-90"
+   ],
+   "requirements": [
+    "R31",
+    "R-HEADER"
+   ],
+   "deadline": {
+    "from": "signed into proofline.json and every depends_on task done",
+    "days": 5
+   },
+   "lease": {
+    "hours": 24,
+    "heartbeat_hours": 2,
+    "on_lapse": [
+     "retry by the same agent",
+     "reassign to the next free agent",
+     "raise to the owner"
+    ]
+   },
+   "description": "A server that reads only the first or last of two PAYMENT-SIGNATURE headers lets an attacker smuggle a second payment or split a proxy and app between two values. R31 sends a request with duplicate PAYMENT-SIGNATURE headers (one valid, one malformed; and two different well-formed values) on loopback: the server must answer 402 or 400 with a structured error, never 5xx, content or a facilitator settle with the smuggled value. Duplicate headers with identical values are recorded and graded; an empty duplicate is malformed.",
+   "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
+   "scope": {
+    "allow": [
+     "CHANGELOG.md",
+     "README.md",
+     "action.yml",
+     "docs/**",
+     "src/x402conf/**",
+     "tests/**",
+     "tools/**",
+     "ts/README.md",
+     "ts/example/**",
+     "ts/src/**",
+     "ts/test/**"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-253-AC01",
+     "mandatory": true,
+     "statement": "R31 is in the catalogue and catalogues agree; coverage, traceability, mutation matrix and check ids regenerate",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '\"R31\"' src/x402conf/spec.py && grep -q 'R31' ts/src/catalog.ts && python3 tools/build_coverage.py --check && python3 tools/traceability.py --check && python3 tools/mutation_matrix.py --check",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-253-AC02",
+     "mandatory": true,
+     "statement": "R31 catches a server that accepts a conflicting duplicate PAYMENT-SIGNATURE header and passes a control that refuses it with 400/402",
+     "verifier": {
+      "type": "command",
+      "cmd": "cd ts && npx tsc -p . && node --test dist/test/duplicate-headers.test.js",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    },
+    {
+     "id": "XC-253-AC03",
+     "mandatory": true,
+     "statement": "R31 is documented in FIXES.md",
+     "verifier": {
+      "type": "command",
+      "cmd": "grep -q '^## R31$' docs/FIXES.md",
+      "expect_exit": 0,
+      "timeout_s": 600
+     }
+    }
+   ],
+   "stop_rules": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
+   ]
+  }
+ ]
+}

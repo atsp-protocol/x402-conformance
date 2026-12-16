@@ -358,6 +358,46 @@ export const CATALOG: Record<string, { profile: string; basis: string }> = {
  "X2": {
   "profile": "resilience",
   "basis": "MCP transport: the server verifies, runs the tool and settles, and when the settle fails it returns only the payment error, never the tool's content; the R0-R10 faults on a paid tool call"
+ },
+ "F20": {
+  "profile": "normative",
+  "basis": "EVM exact (EIP-3009) verification: the authorization's validity window (validAfter, validBefore) must meet the PaymentRequirements, including maxTimeoutSeconds; an expired, not-yet-valid or over-long authorization is rejected at /verify"
+ },
+ "F21": {
+  "profile": "normative",
+  "basis": "SVM exact 1.4: across all top-level instructions and the full CPI trace, exactly one transfer MUST match the requirements; zero or more than one matching transfer is rejected"
+ },
+ "F22": {
+  "profile": "normative",
+  "basis": "SVM exact 2.1.1 and 2.1.4: the fee payer MUST NOT appear in any instruction's accounts or as an authority, and the transaction MUST NOT require any signature beyond the client and the sponsor"
+ },
+ "F23": {
+  "profile": "normative",
+  "basis": "EVM exact ERC-7710: extra.assetTransferMethod MUST be erc7710, and the payload MUST contain delegationManager, permissionContext and delegator; an unknown assetTransferMethod is rejected"
+ },
+ "R27": {
+  "profile": "resilience",
+  "basis": "V2 6.1 and 7.1: a verification that fails or cannot be completed must fail closed: no content, no successful PAYMENT-RESPONSE, no /settle and no handler execution after a /verify timeout, 5xx, non-JSON, truncated or dropped answer or refusal"
+ },
+ "R28": {
+  "profile": "security-profile",
+  "basis": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required)"
+ },
+ "R29": {
+  "profile": "security-profile",
+  "basis": "the paywall covers the protected handler: V2 6.1 says at least one check MUST run before the resource executes; an unpaid request must execute it zero times"
+ },
+ "R30": {
+  "profile": "normative",
+  "basis": "V2 5.3.2 SettlementResponse: success carries a non-empty transaction and the network; a failure carries errorReason, and a refused paid request carries no success response"
+ },
+ "R31": {
+  "profile": "security-profile",
+  "basis": "HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served"
+ },
+ "R11g": {
+  "profile": "security-profile",
+  "basis": "a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle"
  }
 };
 

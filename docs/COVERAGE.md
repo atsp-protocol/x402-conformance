@@ -10,13 +10,13 @@ anchor) or hardening (beyond the spec, with the reason), and gives the count of 
 
 <!-- generated from src/x402conf/spec.py by tools/build_coverage.py; edit RUNS there, not this block -->
 
-## Checks: 89 in the catalogue
+## Checks: 99 in the catalogue
 
 - **S**: Facilitator, `GET /supported` (S0 to S4 live; S5 offline): S0, S1, S2, S3, S4, S5 (6 checks)
 - **P**: Any paid URL's 402 answer, one unpaid GET: P1, P2, P3, P4, P5, P6, P7, P9, P10 (9 checks)
-- **F**: Facilitator safety, against doubles offline and on devnet: F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F14a, F15, F16 (17 checks)
+- **F**: Facilitator safety, against doubles offline and on devnet: F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F14a, F15, F16, F20, F21, F22, F23 (21 checks)
 - **D**: A facilitator's discovery API (Bazaar), GET only: D1 (1 checks)
-- **R**: Resource server behind the facilitator double: R0, R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R11a, R11b, R11c, R11d, R11e, R11f, R12, R13, R14, R15, R16, R16a, R17, R18, R19, R20, R20a, R20b, R20c, R21, R22, R23, R24, R25 (36 checks)
+- **R**: Resource server behind the facilitator double: R0, R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R11a, R11b, R11c, R11d, R11e, R11f, R11g, R12, R13, R14, R15, R16, R16a, R17, R18, R19, R20, R20a, R20b, R20c, R21, R22, R23, R24, R25, R27, R28, R29, R30, R31 (42 checks)
 - **G**: An A2A agent's paid skill, against the HTTP route it mirrors: G1 (1 checks)
 - **C**: Client, through a recording proxy: C1, C2, C3, C4, C5, C6, C7, C8 (8 checks)
 - **W**: Sign-in-with-x on a paid route, behind the facilitator double: W1, W2, W3 (3 checks)
@@ -24,8 +24,8 @@ anchor) or hardening (beyond the spec, with the reason), and gives the count of 
 - **B**: The batch-settlement scheme on a paid route and its redemption runs, behind the scheme double: B1, B2, B3 (3 checks)
 - **X**: Paid MCP tools, over the MCP transport (JSON-RPC over Streamable HTTP): X1, X2 (2 checks)
 
-By profile: 42 normative (the spec says MUST), 31 security
-profile (a hardening rule the spec leaves open), 16 resilience (behaviour under failure).
+By profile: 47 normative (the spec says MUST), 35 security
+profile (a hardening rule the spec leaves open), 17 resilience (behaviour under failure).
 Every check has at least one control that passes and one faulty build it catches, and CI runs every one of them
 (`tests/test_offline.py`, `ts/test/`).
 
@@ -60,6 +60,10 @@ Every check has at least one control that passes and one faulty build it catches
 | F14a | security-profile | EIP-712 and EVM exact (EIP-3009): a signature is bound to a chain only by the domain's chainId; an authorization signed over a domain without chainId is valid on every chain with the same token address, so the verifier requires the domain's chainId to be the requirement's network and rejects a chainless domain replayed on another network | `x402conf offline` | 1 | 1 |
 | F15 | resilience | V2 9: a non-object, empty-object or authorization-less payload is invalid_payload (HTTP 400, or isValid false), never an HTTP 5xx and never an uncaught exception | `x402conf offline` | 1 | 3 |
 | F16 | security-profile | V2 7.3 and 11.1: a facilitator registered for one testnet does not accept a requirement for a different network in the same family; a family wildcard is not a registration | `python3 -m unittest tests.test_offline.F16` | 1 | 1 |
+| F20 | normative | EVM exact (EIP-3009) verification: the authorization's validity window (validAfter, validBefore) must meet the PaymentRequirements, including maxTimeoutSeconds; an expired, not-yet-valid or over-long authorization is rejected at /verify | `x402conf offline` | 1 | 1 |
+| F21 | normative | SVM exact 1.4: across all top-level instructions and the full CPI trace, exactly one transfer MUST match the requirements; zero or more than one matching transfer is rejected | `x402conf offline` | 1 | 2 |
+| F22 | normative | SVM exact 2.1.1 and 2.1.4: the fee payer MUST NOT appear in any instruction's accounts or as an authority, and the transaction MUST NOT require any signature beyond the client and the sponsor | `x402conf offline` | 1 | 2 |
+| F23 | normative | EVM exact ERC-7710: extra.assetTransferMethod MUST be erc7710, and the payload MUST contain delegationManager, permissionContext and delegator; an unknown assetTransferMethod is rejected | `x402conf offline` | 1 | 1 |
 | G1 | security-profile | A2A transport: payment required is a task in input-required with x402.payment.status payment-required and the PaymentRequired in x402.payment.required; an agent that mirrors an HTTP route asks for the same requirements as its 402 | library only: `checkA2aMirrorsHttp` from `x402-conformance-svm` | 1 | 2 |
 | P1 | normative | V2 HTTP transport: payment required is signalled with HTTP 402 | `x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required` | 1 | 1 |
 | P2 | normative | V2 HTTP transport: PAYMENT-REQUIRED carries base64 JSON; V1 5.1 body | `x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required` | 2 | 1 |
@@ -88,6 +92,7 @@ Every check has at least one control that passes and one faulty build it catches
 | R11d | security-profile | a route priced by query is priced for the query sent | `x402conf-svm probe` with the binding flags, Action `binding-*` | 1 | 1 |
 | R11e | security-profile | payment middleware and framework must agree on the path | `x402conf-svm probe` with the binding flags, Action `binding-*` | 1 | 1 |
 | R11f | security-profile | sign-in-with-x: access is for the requested resource the server priced and settled | `x402conf-svm probe` with the binding flags, Action `binding-*` | 1 | 1 |
+| R11g | security-profile | a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle | library only: `probeBodyBinding` from `x402-conformance-svm` | 1 | 1 |
 | R12 | security-profile | payment-identifier: the id is an idempotency key that deduplicates requests, so parallel requests with one id are charged once | library only: `probeParallel` from `x402-conformance-svm` | 1 | 1 |
 | R13 | resilience | payment-identifier: the id deduplicates requests for the service, not per process, so its replicas charge one id once | library only: `probeReplicas` from `x402-conformance-svm` | 1 | 1 |
 | R14 | resilience | payment-identifier: same id, same payload returns the cached response; V2 6.1: in the authorization flow funds move only after the resource completes; V2 9: a transaction is surfaced so the caller can reconcile | `x402conf-svm probe --crash`, Action `crash` | 1 | 3 |
@@ -106,6 +111,11 @@ Every check has at least one control that passes and one faulty build it catches
 | R23 | security-profile | a client that disconnects while /settle is in flight is not charged, or a resend of the same payment gets the settled result and is not charged again | library only: `probeAbort` from `x402-conformance-svm` | 1 | 2 |
 | R24 | resilience | V2 HTTP transport, Error Handling: Invalid Payment (a malformed payment payload) is 400, Payment Required and Payment Failed are 402, and Server Error (500) is for the server's own failures | `x402conf-svm live` and `x402conf resource --malformed-header` (unpaid, paced), and `probeMalformedHeader` from `x402-conformance-svm` | 1 | 3 |
 | R25 | resilience | in the default authorization flow funds move only after the resource completes, so a server that has settled owns delivery (V2 6.1); a payment that was taken and not served must be surfaced so the buyer can reconcile, as V2 9 does for settlement_pending with its transaction | library only: `probeSettleFault` from `x402-conformance-svm`, with your server's fault hook, loopback | 2 | 1 |
+| R27 | resilience | V2 6.1 and 7.1: a verification that fails or cannot be completed must fail closed: no content, no successful PAYMENT-RESPONSE, no /settle and no handler execution after a /verify timeout, 5xx, non-JSON, truncated or dropped answer or refusal | library only: `probeVerifyFaults` from `x402-conformance-svm` | 1 | 3 |
+| R28 | security-profile | one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required) | library only: `probeIdenticalPayment` from `x402-conformance-svm` | 1 | 2 |
+| R29 | security-profile | the paywall covers the protected handler: V2 6.1 says at least one check MUST run before the resource executes; an unpaid request must execute it zero times | library only: `probeUnpaidExecution` from `x402-conformance-svm` | 1 | 1 |
+| R30 | normative | V2 5.3.2 SettlementResponse: success carries a non-empty transaction and the network; a failure carries errorReason, and a refused paid request carries no success response | library only: `probeSettlementResponse` from `x402-conformance-svm` | 1 | 3 |
+| R31 | security-profile | HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served | library only: `probeDuplicateHeaders` from `x402-conformance-svm` | 1 | 1 |
 | S0 | normative | V2 7.3: GET /supported answers with a SupportedResponse | `x402conf live`, Action `facilitators` | 1 | 1 |
 | S1 | normative | V2 7.3.1 SupportedResponse: kinds, extensions, signers; V1 7.3: kinds | `x402conf live`, Action `facilitators` | 2 | 2 |
 | S2 | normative | V2 11.1: networks are CAIP-2 | `x402conf live`, Action `facilitators` | 1 | 1 |

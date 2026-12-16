@@ -87,6 +87,10 @@ def _fail(reason: str, req: Json, tx: str = "") -> Json:
     return {"success": False, "errorReason": reason, "transaction": tx, "network": req.get("network")}
 
 
+# Offline clock for the authorization validity-window checks (F20): fixed so every run grades the same instants.
+REFERENCE_NOW = 1_780_000_000
+
+
 class Chain:
     """A simulated ledger the offline checks can advance. By default a payload's own `finalized` flag decides its
     status; set() overrides it per transaction, so the same /settle body can be retried as the chain moves on."""
@@ -117,6 +121,7 @@ class Reference:
         self.failed: set[str] = set()        # transactions the chain reported as failed
         self.memo_tx: dict[str, str] = {}    # memo -> the transaction that holds it, in flight or settled
         self.req_hash: dict[str, str] = {}   # transaction -> the requirements hash it was verified under
+        self.now = REFERENCE_NOW               # fixed offline clock, see REFERENCE_NOW
         fx = load_fixture()["requirements"]
         self.networks: set[str] = {fx["network"]}              # the networks /supported advertises
         self.tokens: set[tuple[str, str]] = {(fx["network"], fx["asset"])}   # (network, asset) with token code
@@ -145,9 +150,52 @@ class Reference:
             # network (a cross-chain / EIP-3009 cross-domain replay) is not valid here even when amount,
             # asset and payTo match.
             return {"isValid": False, "invalidReason": "invalid_payment_requirements"}
+        # F23: EVM exact assetTransferMethod: ERC-7710 is structurally validated; unknown methods are refused.
+        atm = (req.get("extra") or {}).get("assetTransferMethod") if isinstance(req.get("extra"), dict) else None
+        if atm is not None:
+            if str(req.get("network", "")).startswith("eip155:"):
+                if atm == "erc7710":
+                    if not all(isinstance(p.get(k), str) and p.get(k) for k in
+                               ("delegationManager", "permissionContext", "delegator")):
+                        return {"isValid": False, "invalidReason": "invalid_payload"}
+                    return None
+                if atm not in ("eip3009", "permit2"):
+                    return {"isValid": False, "invalidReason": "unsupported_scheme"}
         required = self._units(req["amount"])
         if required is None or required <= 0:
             return {"isValid": False, "invalidReason": "invalid_payment_requirements"}
+        # F21: SVM exact 1.4: exactly one matching transfer in the transaction.
+        transfers = p.get("transfers")
+        if transfers is not None and not p.get("_ignore_transfer_count"):
+            if not isinstance(transfers, list):
+                return {"isValid": False, "invalidReason": "invalid_payload"}
+            matching = 0
+            for t in transfers:
+                if not isinstance(t, dict):
+                    continue
+                amt = self._units(t.get("amount"), allow_int=True)
+                if (str(t.get("mint")) == str(req["asset"]) and str(t.get("dest")) == str(req["payTo"])
+                        and amt is not None and amt >= required):
+                    matching += 1
+            if matching != 1:
+                return {"isValid": False, "invalidReason": "invalid_exact_svm_payload_transaction"}
+        # F22: SVM exact 2.1: fee-payer isolation and signer-set integrity.
+        sponsor = p.get("sponsor")
+        if sponsor is not None:
+            if not isinstance(sponsor, dict) or not isinstance(sponsor.get("feePayer"), str) or not sponsor["feePayer"]:
+                return {"isValid": False, "invalidReason": "invalid_payload"}
+            fee = sponsor["feePayer"]
+            raw_accounts = sponsor.get("accounts")
+            raw_authorities = sponsor.get("authorities")
+            accounts: list[Any] = raw_accounts if isinstance(raw_accounts, list) else []
+            authorities: list[Any] = raw_authorities if isinstance(raw_authorities, list) else []
+            if fee in accounts or fee in authorities:
+                return {"isValid": False, "invalidReason": "smart_wallet_fee_payer_not_isolated"}
+            raw_signers = sponsor.get("requiredSigners")
+            required_signers: list[Any] = raw_signers if isinstance(raw_signers, list) else []
+            allowed = {fee} | ({str(p.get("payer"))} if p.get("payer") else set())
+            if any(not isinstance(x, str) or x not in allowed for x in required_signers):
+                return {"isValid": False, "invalidReason": "smart_wallet_unexpected_signer"}
         paid = self._units(p.get("amount"), allow_int=True)
         if paid is None:
             return {"isValid": False, "invalidReason": "invalid_payload"}
@@ -190,6 +238,21 @@ class Reference:
         value = atomic_units(str(msg.get("value")))
         if value is None or value < required:
             return {"isValid": False, "invalidReason": "insufficient_funds"}
+        # F20: EIP-3009 validAfter/validBefore must enclose now and the window must fit maxTimeoutSeconds.
+        if p.get("_ignore_validity"):
+            return None
+        va = atomic_units(msg.get("validAfter"))
+        vb = atomic_units(msg.get("validBefore"))
+        if va is None or vb is None or vb <= va:
+            return {"isValid": False, "invalidReason": "invalid_exact_evm_payload_authorization_valid_before"}
+        if va > self.now:
+            return {"isValid": False, "invalidReason": "invalid_exact_evm_payload_authorization_valid_after"}
+        if vb <= self.now:
+            return {"isValid": False, "invalidReason": "invalid_exact_evm_payload_authorization_valid_before"}
+        max_timeout = req.get("maxTimeoutSeconds")
+        if isinstance(max_timeout, int) and not isinstance(max_timeout, bool) and max_timeout > 0 \
+                and vb - va > max_timeout:
+            return {"isValid": False, "invalidReason": "invalid_payment_requirements"}
         return None
 
     def _units(self, x: Any, *, allow_int: bool = False) -> int | None:
@@ -263,7 +326,10 @@ class Faulty(Reference):
                  reasonless_invalid: bool = False, trust_asset: bool = False,
                  trust_network: bool = False, chainless_domain: bool = False,
                  http_500_non_object: bool = False, http_500_empty: bool = False,
-                 http_500_no_authorization: bool = False) -> None:
+                 http_500_no_authorization: bool = False,
+                 ignore_validity_window: bool = False, accept_multiple_transfers: bool = False,
+                 accept_zero_transfers: bool = False, ignore_fee_payer_isolation: bool = False,
+                 allow_extra_signers: bool = False, ignore_transfer_method: bool = False) -> None:
         super().__init__()
         self.open_on_malformed, self.accept_dust = open_on_malformed, accept_dust
         self.no_dup_cache, self.no_memo_check = no_dup_cache, no_memo_check
@@ -279,6 +345,12 @@ class Faulty(Reference):
         self.http_500_non_object = http_500_non_object
         self.http_500_empty = http_500_empty
         self.http_500_no_authorization = http_500_no_authorization
+        self.ignore_validity_window = ignore_validity_window
+        self.accept_multiple_transfers = accept_multiple_transfers
+        self.accept_zero_transfers = accept_zero_transfers
+        self.ignore_fee_payer_isolation = ignore_fee_payer_isolation
+        self.allow_extra_signers = allow_extra_signers
+        self.ignore_transfer_method = ignore_transfer_method
         self.burned: set[str] = set()
 
     def supported(self) -> Json:
@@ -329,6 +401,22 @@ class Faulty(Reference):
                 p = dict(p, mint=req["asset"])      # the fault: the paid asset is taken from the requirement on trust
             if self.trust_network and "network" in req:
                 p = dict(p, net=req["network"])     # the fault: the authorization network is taken on trust
+            if self.ignore_transfer_method and (req.get("extra") or {}).get("assetTransferMethod") is not None:
+                # the fault: the asset transfer method is ignored, so an unknown or malformed ERC-7710 shape passes
+                if (req.get("extra") or {}).get("assetTransferMethod") in ("erc7710", "bogus"):
+                    if p.get("mint") == req.get("asset") and p.get("dest") == req.get("payTo"):
+                        return None
+            if self.ignore_validity_window:
+                # the fault: an expired, future or over-long validity window is accepted as if it were in the window
+                p = dict(p, _ignore_validity=True)
+            if self.accept_multiple_transfers and isinstance(p.get("transfers"), list):
+                p = dict(p, _ignore_transfer_count=True)
+            if self.accept_zero_transfers and isinstance(p.get("transfers"), list):
+                p = dict(p, _ignore_transfer_count=True)
+            if self.ignore_fee_payer_isolation and isinstance(p.get("sponsor"), dict):
+                p = dict(p, sponsor={**p["sponsor"], "accounts": [], "authorities": []})
+            if self.allow_extra_signers and isinstance(p.get("sponsor"), dict):
+                p = dict(p, sponsor={**p["sponsor"], "requiredSigners": []})
         return super()._payment_matches(p, req)
 
     def _domain_bound(self, domain: Json, chain_id: int) -> bool:
@@ -398,6 +486,12 @@ FAULTS: dict[str, Callable[[], Reference]] = {
     "http_500_non_object": lambda: Faulty(http_500_non_object=True),
     "http_500_empty": lambda: Faulty(http_500_empty=True),
     "http_500_no_authorization": lambda: Faulty(http_500_no_authorization=True),
+    "ignore_validity_window": lambda: Faulty(ignore_validity_window=True),
+    "accept_multiple_transfers": lambda: Faulty(accept_multiple_transfers=True),
+    "accept_zero_transfers": lambda: Faulty(accept_zero_transfers=True),
+    "ignore_fee_payer_isolation": lambda: Faulty(ignore_fee_payer_isolation=True),
+    "allow_extra_signers": lambda: Faulty(allow_extra_signers=True),
+    "ignore_transfer_method": lambda: Faulty(ignore_transfer_method=True),
 }
 
 

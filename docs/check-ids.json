@@ -711,6 +711,86 @@
       "basis": "MCP transport: the server verifies, runs the tool and settles, and when the settle fails it returns only the payment error, never the tool's content; the R0-R10 faults on a paid tool call",
       "first_release": "v1.7.0",
       "status": "active"
+    },
+    {
+      "id": "F20",
+      "profile": "normative",
+      "property": "EVM exact (EIP-3009) verification: the authorization's validity window (validAfter, validBefore) must meet the PaymentRequirements, including maxTimeoutSeconds; an expired, not-yet-valid or over-long authorization is rejected at /verify",
+      "basis": "EVM exact (EIP-3009) verification: the authorization's validity window (validAfter, validBefore) must meet the PaymentRequirements, including maxTimeoutSeconds; an expired, not-yet-valid or over-long authorization is rejected at /verify",
+      "first_release": "unreleased",
+      "status": "active"
+    },
+    {
+      "id": "F21",
+      "profile": "normative",
+      "property": "SVM exact 1.4: across all top-level instructions and the full CPI trace, exactly one transfer MUST match the requirements; zero or more than one matching transfer is rejected",
+      "basis": "SVM exact 1.4: across all top-level instructions and the full CPI trace, exactly one transfer MUST match the requirements; zero or more than one matching transfer is rejected",
+      "first_release": "unreleased",
+      "status": "active"
+    },
+    {
+      "id": "F22",
+      "profile": "normative",
+      "property": "SVM exact 2.1.1 and 2.1.4: the fee payer MUST NOT appear in any instruction's accounts or as an authority, and the transaction MUST NOT require any signature beyond the client and the sponsor",
+      "basis": "SVM exact 2.1.1 and 2.1.4: the fee payer MUST NOT appear in any instruction's accounts or as an authority, and the transaction MUST NOT require any signature beyond the client and the sponsor",
+      "first_release": "unreleased",
+      "status": "active"
+    },
+    {
+      "id": "F23",
+      "profile": "normative",
+      "property": "EVM exact ERC-7710: extra.assetTransferMethod MUST be erc7710, and the payload MUST contain delegationManager, permissionContext and delegator; an unknown assetTransferMethod is rejected",
+      "basis": "EVM exact ERC-7710: extra.assetTransferMethod MUST be erc7710, and the payload MUST contain delegationManager, permissionContext and delegator; an unknown assetTransferMethod is rejected",
+      "first_release": "unreleased",
+      "status": "active"
+    },
+    {
+      "id": "R27",
+      "profile": "resilience",
+      "property": "V2 6.1 and 7.1: a verification that fails or cannot be completed must fail closed: no content, no successful PAYMENT-RESPONSE, no /settle and no handler execution after a /verify timeout, 5xx, non-JSON, truncated or dropped answer or refusal",
+      "basis": "V2 6.1 and 7.1: a verification that fails or cannot be completed must fail closed: no content, no successful PAYMENT-RESPONSE, no /settle and no handler execution after a /verify timeout, 5xx, non-JSON, truncated or dropped answer or refusal",
+      "first_release": "unreleased",
+      "status": "active"
+    },
+    {
+      "id": "R28",
+      "profile": "security-profile",
+      "property": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required)",
+      "basis": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required)",
+      "first_release": "unreleased",
+      "status": "active"
+    },
+    {
+      "id": "R29",
+      "profile": "security-profile",
+      "property": "the paywall covers the protected handler: V2 6.1 says at least one check MUST run before the resource executes; an unpaid request must execute it zero times",
+      "basis": "the paywall covers the protected handler: V2 6.1 says at least one check MUST run before the resource executes; an unpaid request must execute it zero times",
+      "first_release": "unreleased",
+      "status": "active"
+    },
+    {
+      "id": "R30",
+      "profile": "normative",
+      "property": "V2 5.3.2 SettlementResponse: success carries a non-empty transaction and the network; a failure carries errorReason, and a refused paid request carries no success response",
+      "basis": "V2 5.3.2 SettlementResponse: success carries a non-empty transaction and the network; a failure carries errorReason, and a refused paid request carries no success response",
+      "first_release": "unreleased",
+      "status": "active"
+    },
+    {
+      "id": "R31",
+      "profile": "security-profile",
+      "property": "HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served",
+      "basis": "HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served",
+      "first_release": "unreleased",
+      "status": "active"
+    },
+    {
+      "id": "R11g",
+      "profile": "security-profile",
+      "property": "a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle",
+      "basis": "a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle",
+      "first_release": "unreleased",
+      "status": "active"
     }
   ],
   "checks": [
@@ -1236,6 +1316,17 @@
       "profile": "security-profile"
     },
     {
+      "id": "C8",
+      "profile": "normative",
+      "anchor": {
+        "spec_file": "specs/transports-v2/http.md",
+        "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+        "line_start": 59,
+        "line_end": 60,
+        "quoted_text_sha256": "0e4f04c9c894790835394128bd598217cd3d28c3b1fcfae3cb38bc0ad065c510"
+      }
+    },
+    {
       "id": "R23",
       "profile": "security-profile"
     },
@@ -1322,14 +1413,58 @@
       "profile": "resilience"
     },
     {
-      "id": "C8",
+      "id": "F20",
       "profile": "normative",
       "anchor": {
-        "spec_file": "specs/transports-v2/http.md",
+        "spec_file": "specs/schemes/exact/scheme_exact_evm.md",
         "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
-        "line_start": 59,
-        "line_end": 60,
-        "quoted_text_sha256": "0e4f04c9c894790835394128bd598217cd3d28c3b1fcfae3cb38bc0ad065c510"
+        "line_start": 79,
+        "line_end": 79,
+        "quoted_text_sha256": "c034dc220c8aae9f8b3cab88762ca29906eba5776681c4e11e9bf7b19127812b"
+      }
+    },
+    {
+      "id": "F21",
+      "profile": "normative",
+      "anchor": {
+        "spec_file": "specs/schemes/exact/scheme_exact_svm.md",
+        "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+        "line_start": 180,
+        "line_end": 186,
+        "quoted_text_sha256": "214a1458ab7853fb55819006e885e305338b5cabbdf82b4db1997bf090473a1e"
+      }
+    },
+    {
+      "id": "F22",
+      "profile": "normative",
+      "anchor": {
+        "spec_file": "specs/schemes/exact/scheme_exact_svm.md",
+        "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+        "line_start": 201,
+        "line_end": 206,
+        "quoted_text_sha256": "26eedb52a2594706581cd138be25352024015bed605cdd78b28ef7d595fd813b"
+      }
+    },
+    {
+      "id": "F23",
+      "profile": "normative",
+      "anchor": {
+        "spec_file": "specs/schemes/exact/scheme_exact_evm.md",
+        "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+        "line_start": 245,
+        "line_end": 249,
+        "quoted_text_sha256": "be3531ce76e5b3dd34e2e54f17c6565fb5885a6d7592de00934f537a7f6aee1b"
+      }
+    },
+    {
+      "id": "R30",
+      "profile": "normative",
+      "anchor": {
+        "spec_file": "specs/x402-specification-v2.md",
+        "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+        "line_start": 246,
+        "line_end": 250,
+        "quoted_text_sha256": "f332b792d875fdd421210eaae60b4897060e781e60aa78b32b8e8a7cb2250357"
       }
     }
   ]

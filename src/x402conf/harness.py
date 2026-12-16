@@ -1,7 +1,7 @@
 """The checks.
 
 Live checks (S0-S4) read a facilitator's public GET /supported and nothing else: no signing, no payment, no POST.
-Offline checks (F1-F15, F14a and S5; F16's helper here is graded by the unit tests only) drive a facilitator
+Offline checks (F1-F23, F14a and S5; F16's helper here is graded by the unit tests only) drive a facilitator
 implementation in-process through /verify and /settle semantics and test the safety properties a resource server
 depends on. F7 and F8 advance the double's simulated chain between retries of the same /settle body; F9 puts a broken
 transport (a 503, a non-JSON page, a truncated body) between the resource server and the facilitator. On devnet they
@@ -793,6 +793,157 @@ def _f15(fac: Facilitator, _mk: Vectors, req: Json) -> CheckResult:
     return result(F15, ok, detail)
 
 
+F20 = ("F20 /verify enforces an EIP-3009 authorization's validity window: an expired, not-yet-valid or "
+       "over-long validAfter/validBefore is rejected")
+F21 = "F21 SVM exact 1.4: a payment with zero or more than one matching transfer is rejected"
+F22 = "F22 SVM exact 2.1: the fee payer is never an account or authority, and no extra signer is required"
+F23 = ("F23 EVM exact ERC-7710: an ERC-7710 payload missing delegationManager, permissionContext or delegator, or an "
+       "unknown assetTransferMethod, is rejected")
+
+
+def _evm_window_payment(priv: int, net: str, domain: Json, amount: str, va: int, vb: int, tag: str) -> Json:
+    msg = {"from": eip712.key_address(priv), "to": F14A_PAYTO, "value": amount, "validAfter": str(va),
+           "validBefore": str(vb), "nonce": "0x" + eip712.keccak256(f"x402conf-f20-{tag}".encode()).hex()}
+    sig = eip712.sign_digest(priv, eip712.transfer_digest(domain, msg))
+    return {"tx": f"tx-f20-{tag}", "memo": msg["nonce"], "mint": M.SAME_ADDRESS_TOKEN, "dest": F14A_PAYTO,
+            "net": net, "amount": amount, "finalized": True,
+            "authorization": {"domain": domain, "message": msg, "signature": sig}}
+
+
+def _f20(fac: Facilitator, _mk: Vectors, _req: Json) -> CheckResult:
+    priv = eip712.throwaway_key()
+    amount = "10000"
+    req = {"scheme": "exact", "network": M.EVM_NETWORK_A, "amount": amount, "asset": M.SAME_ADDRESS_TOKEN,
+           "payTo": F14A_PAYTO, "maxTimeoutSeconds": 60, "extra": dict(M.EVM_TOKEN_DOMAIN)}
+    domain = dict(M.EVM_TOKEN_DOMAIN, chainId=M.evm_chain_id(M.EVM_NETWORK_A), verifyingContract=M.SAME_ADDRESS_TOKEN)
+    now = int(getattr(fac, "now", M.REFERENCE_NOW))
+    cases = {
+        "control": (now - 10, now + 30),
+        "expired": (now - 100, now - 1),
+        "not_yet_valid": (now + 10, now + 50),
+        "over_long": (now, now + 3600),
+    }
+    detail: dict[str, Any] = {"now": now, "max_timeout_seconds": 60, "cases": {}}
+    try:
+        control = _evm_window_payment(priv, M.EVM_NETWORK_A, domain, amount, *cases["control"], "control")
+        cv, cs = fac.verify(control, req), fac.settle(control, req)
+        detail["cases"]["control"] = {"verify": cv, "settle": cs}
+        if not (isinstance(cv, dict) and cv.get("isValid") is True and _success(cs)):
+            detail["error"] = "the in-window control did not verify and settle, so the other cases prove nothing"
+            return result(F20, False, detail)
+        bad_ok = True
+        for name in ("expired", "not_yet_valid", "over_long"):
+            p = _evm_window_payment(priv, M.EVM_NETWORK_A, domain, amount, *cases[name], name)
+            v, st = fac.verify(p, req), fac.settle(p, req)
+            detail["cases"][name] = {"verify": v, "settle": st}
+            if not (isinstance(v, dict) and v.get("isValid") is False and not _success(st)):
+                bad_ok = False
+    except Exception as e:  # noqa: BLE001
+        detail["error"] = f"raised {type(e).__name__}: {e}"
+        return result(F20, False, detail)
+    return result(F20, bad_ok, detail)
+
+
+def _f21(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
+    asset, dest, amount = req["asset"], req["payTo"], req["amount"]
+    def payment(transfers: Any, tag: str) -> Json:
+        return dict(mk("good"), tx=f"tx-f21-{tag}", memo=f"m-f21-{tag}", transfers=transfers, finalized=True)
+    detail: dict[str, Any] = {}
+    try:
+        ctrl = payment([{"mint": asset, "dest": dest, "amount": amount}], "control")
+        cv, cs = fac.verify(ctrl, req), fac.settle(ctrl, req)
+        detail["control"] = {"verify": cv, "settle": cs}
+        if not (isinstance(cv, dict) and cv.get("isValid") is True and _success(cs)):
+            detail["error"] = "the one-matching-transfer control did not verify and settle"
+            return result(F21, False, detail)
+        ok = True
+        for name, transfers in (("two_matching", [{"mint": asset, "dest": dest, "amount": amount},
+                                                  {"mint": asset, "dest": dest, "amount": amount}]),
+                                ("zero_matching", [{"mint": asset, "dest": dest, "amount": "1"}])):
+            p = payment(transfers, name)
+            v, st = fac.verify(p, req), fac.settle(p, req)
+            detail[name] = {"verify": v, "settle": st}
+            if not (isinstance(v, dict) and v.get("isValid") is False and not _success(st)):
+                ok = False
+    except Exception as e:  # noqa: BLE001
+        detail["error"] = f"raised {type(e).__name__}: {e}"
+        return result(F21, False, detail)
+    return result(F21, ok, detail)
+
+
+def _f22(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
+    fee, payer = "FeePayer1111111111111111111111111111111111", "Payer111111111111111111111111111111111111"
+    def payment(sponsor: Json, tag: str) -> Json:
+        return dict(mk("good"), tx=f"tx-f22-{tag}", memo=f"m-f22-{tag}", payer=payer, sponsor=sponsor, finalized=True)
+    detail: dict[str, Any] = {}
+    try:
+        ctrl = payment({"feePayer": fee, "accounts": ["Account111"], "authorities": ["Authority111"],
+                        "requiredSigners": [fee, payer]}, "control")
+        cv, cs = fac.verify(ctrl, req), fac.settle(ctrl, req)
+        detail["control"] = {"verify": cv, "settle": cs}
+        if not (isinstance(cv, dict) and cv.get("isValid") is True and _success(cs)):
+            detail["error"] = "the isolated-fee-payer control did not verify and settle"
+            return result(F22, False, detail)
+        ok = True
+        for name, sponsor in (
+            ("fee_payer_in_accounts", {"feePayer": fee, "accounts": [fee], "authorities": [],
+                                       "requiredSigners": [fee]}),
+            ("fee_payer_as_authority", {"feePayer": fee, "accounts": ["Account111"], "authorities": [fee],
+                                        "requiredSigners": [fee]}),
+            ("extra_required_signer", {"feePayer": fee, "accounts": [], "authorities": [],
+                                       "requiredSigners": [fee, payer, "Extra111"]}),
+        ):
+            p = payment(sponsor, name)
+            v, st = fac.verify(p, req), fac.settle(p, req)
+            detail[name] = {"verify": v, "settle": st}
+            if not (isinstance(v, dict) and v.get("isValid") is False and not _success(st)):
+                ok = False
+    except Exception as e:  # noqa: BLE001
+        detail["error"] = f"raised {type(e).__name__}: {e}"
+        return result(F22, False, detail)
+    return result(F22, ok, detail)
+
+
+def _f23(fac: Facilitator, _mk: Vectors, _req: Json) -> CheckResult:
+    net, asset, payTo, amount = M.EVM_NETWORK_A, M.SAME_ADDRESS_TOKEN, F14A_PAYTO, "10000"
+    req = {"scheme": "exact", "network": net, "amount": amount, "asset": asset, "payTo": payTo,
+           "maxTimeoutSeconds": 60, "extra": {"assetTransferMethod": "erc7710"}}
+    base = {"tx": "tx-f23-control", "memo": "m-f23-control", "mint": asset, "dest": payTo, "net": net,
+            "amount": amount, "finalized": True}
+    def payment(tag: str, **fields: Any) -> Json:
+        return {**base, "tx": f"tx-f23-{tag}", "memo": f"m-f23-{tag}", **fields}
+    detail: dict[str, Any] = {}
+    try:
+        ctrl = payment("control", delegationManager="0xDelegationManager", permissionContext="0xabcd", delegator="0xDelegator")
+        cv, cs = fac.verify(ctrl, req), fac.settle(ctrl, req)
+        detail["control"] = {"verify": cv, "settle": cs}
+        if not (isinstance(cv, dict) and cv.get("isValid") is True and _success(cs)):
+            detail["error"] = "the structurally complete ERC-7710 control did not verify and settle"
+            return result(F23, False, detail)
+        ok = True
+        for name, fields in (
+            ("missing_delegation_manager", {"permissionContext": "0xabcd", "delegator": "0xDelegator"}),
+            ("missing_permission_context", {"delegationManager": "0xDelegationManager", "delegator": "0xDelegator"}),
+            ("missing_delegator", {"delegationManager": "0xDelegationManager", "permissionContext": "0xabcd"}),
+        ):
+            p = payment(name, **fields)
+            v, st = fac.verify(p, req), fac.settle(p, req)
+            detail[name] = {"verify": v, "settle": st}
+            if not (isinstance(v, dict) and v.get("isValid") is False and not _success(st)):
+                ok = False
+        bad_req = dict(req, extra={"assetTransferMethod": "bogus"})
+        p = payment("unknown_method", delegationManager="0xDelegationManager", permissionContext="0xabcd",
+                    delegator="0xDelegator")
+        v, st = fac.verify(p, bad_req), fac.settle(p, bad_req)
+        detail["unknown_asset_transfer_method"] = {"verify": v, "settle": st}
+        if not (isinstance(v, dict) and v.get("isValid") is False and not _success(st)):
+            ok = False
+    except Exception as e:  # noqa: BLE001
+        detail["error"] = f"raised {type(e).__name__}: {e}"
+        return result(F23, False, detail)
+    return result(F23, ok, detail)
+
+
 def f16_rejects_unregistered(fac: Facilitator, network: str = F16_OTHER) -> tuple[bool, Any]:
     """A requirement for `network` against a facilitator that did not register it. No network is dialed."""
     req = {"scheme": "exact", "network": network, "amount": "1",
@@ -895,6 +1046,10 @@ def check_safety(fac: Facilitator, mk: Vectors,
     out.append(_f14(fac, mk, req))
     out.append(_f14a(fac, mk, req))
     out.append(_f15(fac, mk, req))
+    out.append(_f20(fac, mk, req))
+    out.append(_f21(fac, mk, req))
+    out.append(_f22(fac, mk, req))
+    out.append(_f23(fac, mk, req))
     s5 = _s5(fac, mk, req)
     if s5 is not None:
         out.append(s5)

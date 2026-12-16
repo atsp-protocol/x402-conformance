@@ -5,8 +5,8 @@
   "docs/check-ids.json"
  ],
  "counts": {
-  "normative": 42,
-  "hardening": 47
+  "normative": 47,
+  "hardening": 52
  },
  "rows": [
   {
@@ -306,6 +306,62 @@
    "anchor": null,
    "reason": "security-profile: V2 7.3 and 11.1: a facilitator registered for one testnet does not accept a requirement for a different network in the same family; a family wildcard is not a registration",
    "property": "V2 7.3 and 11.1: a facilitator registered for one testnet does not accept a requirement for a different network in the same family; a family wildcard is not a registration"
+  },
+  {
+   "id": "F20",
+   "class": "normative",
+   "profile": "normative",
+   "anchor": {
+    "spec_file": "specs/schemes/exact/scheme_exact_evm.md",
+    "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+    "line_start": 79,
+    "line_end": 79,
+    "quoted_text_sha256": "c034dc220c8aae9f8b3cab88762ca29906eba5776681c4e11e9bf7b19127812b"
+   },
+   "reason": null,
+   "property": "EVM exact (EIP-3009) verification: the authorization's validity window (validAfter, validBefore) must meet the PaymentRequirements, including maxTimeoutSeconds; an expired, not-yet-valid or over-long authorization is rejected at /verify"
+  },
+  {
+   "id": "F21",
+   "class": "normative",
+   "profile": "normative",
+   "anchor": {
+    "spec_file": "specs/schemes/exact/scheme_exact_svm.md",
+    "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+    "line_start": 180,
+    "line_end": 186,
+    "quoted_text_sha256": "214a1458ab7853fb55819006e885e305338b5cabbdf82b4db1997bf090473a1e"
+   },
+   "reason": null,
+   "property": "SVM exact 1.4: across all top-level instructions and the full CPI trace, exactly one transfer MUST match the requirements; zero or more than one matching transfer is rejected"
+  },
+  {
+   "id": "F22",
+   "class": "normative",
+   "profile": "normative",
+   "anchor": {
+    "spec_file": "specs/schemes/exact/scheme_exact_svm.md",
+    "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+    "line_start": 201,
+    "line_end": 206,
+    "quoted_text_sha256": "26eedb52a2594706581cd138be25352024015bed605cdd78b28ef7d595fd813b"
+   },
+   "reason": null,
+   "property": "SVM exact 2.1.1 and 2.1.4: the fee payer MUST NOT appear in any instruction's accounts or as an authority, and the transaction MUST NOT require any signature beyond the client and the sponsor"
+  },
+  {
+   "id": "F23",
+   "class": "normative",
+   "profile": "normative",
+   "anchor": {
+    "spec_file": "specs/schemes/exact/scheme_exact_evm.md",
+    "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+    "line_start": 245,
+    "line_end": 249,
+    "quoted_text_sha256": "be3531ce76e5b3dd34e2e54f17c6565fb5885a6d7592de00934f537a7f6aee1b"
+   },
+   "reason": null,
+   "property": "EVM exact ERC-7710: extra.assetTransferMethod MUST be erc7710, and the payload MUST contain delegationManager, permissionContext and delegator; an unknown assetTransferMethod is rejected"
   },
   {
    "id": "G1",
@@ -628,6 +684,14 @@
    "property": "sign-in-with-x: access is for the requested resource the server priced and settled"
   },
   {
+   "id": "R11g",
+   "class": "hardening",
+   "profile": "security-profile",
+   "anchor": null,
+   "reason": "security-profile: a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle",
+   "property": "a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle"
+  },
+  {
    "id": "R12",
    "class": "hardening",
    "profile": "security-profile",
@@ -788,6 +852,52 @@
    "anchor": null,
    "reason": "resilience: in the default authorization flow funds move only after the resource completes, so a server that has settled owns delivery (V2 6.1); a payment that was taken and not served must be surfaced so the buyer can reconcile, as V2 9 does for settlement_pending with its transaction",
    "property": "in the default authorization flow funds move only after the resource completes, so a server that has settled owns delivery (V2 6.1); a payment that was taken and not served must be surfaced so the buyer can reconcile, as V2 9 does for settlement_pending with its transaction"
+  },
+  {
+   "id": "R27",
+   "class": "hardening",
+   "profile": "resilience",
+   "anchor": null,
+   "reason": "resilience: V2 6.1 and 7.1: a verification that fails or cannot be completed must fail closed: no content, no successful PAYMENT-RESPONSE, no /settle and no handler execution after a /verify timeout, 5xx, non-JSON, truncated or dropped answer or refusal",
+   "property": "V2 6.1 and 7.1: a verification that fails or cannot be completed must fail closed: no content, no successful PAYMENT-RESPONSE, no /settle and no handler execution after a /verify timeout, 5xx, non-JSON, truncated or dropped answer or refusal"
+  },
+  {
+   "id": "R28",
+   "class": "hardening",
+   "profile": "security-profile",
+   "anchor": null,
+   "reason": "security-profile: one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required)",
+   "property": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required)"
+  },
+  {
+   "id": "R29",
+   "class": "hardening",
+   "profile": "security-profile",
+   "anchor": null,
+   "reason": "security-profile: the paywall covers the protected handler: V2 6.1 says at least one check MUST run before the resource executes; an unpaid request must execute it zero times",
+   "property": "the paywall covers the protected handler: V2 6.1 says at least one check MUST run before the resource executes; an unpaid request must execute it zero times"
+  },
+  {
+   "id": "R30",
+   "class": "normative",
+   "profile": "normative",
+   "anchor": {
+    "spec_file": "specs/x402-specification-v2.md",
+    "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+    "line_start": 246,
+    "line_end": 250,
+    "quoted_text_sha256": "f332b792d875fdd421210eaae60b4897060e781e60aa78b32b8e8a7cb2250357"
+   },
+   "reason": null,
+   "property": "V2 5.3.2 SettlementResponse: success carries a non-empty transaction and the network; a failure carries errorReason, and a refused paid request carries no success response"
+  },
+  {
+   "id": "R31",
+   "class": "hardening",
+   "profile": "security-profile",
+   "anchor": null,
+   "reason": "security-profile: HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served",
+   "property": "HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served"
   },
   {
    "id": "S0",

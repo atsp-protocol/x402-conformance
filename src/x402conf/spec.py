@@ -441,4 +441,63 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
            "controls": ["ts:X2 control: a paid tool returns its result once, only on a final first-time settle"],
            "faulty": ["ts:X2 catches a paid tool that returns its result when the settle failed",
                       "ts:X2 catches a paid tool that returns its result before the settle"]},
+    "F20": {"profile": "normative",
+            "basis": "EVM exact (EIP-3009) verification: the authorization's validity window (validAfter, validBefore) "
+                     "must meet the PaymentRequirements, including maxTimeoutSeconds; an expired, not-yet-valid or "
+                     "over-long authorization is rejected at /verify",
+            "controls": ["py:tests.test_offline.F20.test_reference_enforces_validity_window"],
+            "faulty": ["fault:ignore_validity_window"]},
+    "F21": {"profile": "normative",
+            "basis": "SVM exact 1.4: across all top-level instructions and the full CPI trace, exactly one transfer "
+                     "MUST match the requirements; zero or more than one matching transfer is rejected",
+            "controls": ["py:tests.test_offline.F21.test_reference_rejects_zero_and_duplicate_matching_transfers"],
+            "faulty": ["fault:accept_multiple_transfers", "fault:accept_zero_transfers"]},
+    "F22": {"profile": "normative",
+            "basis": "SVM exact 2.1.1 and 2.1.4: the fee payer MUST NOT appear in any instruction's accounts or as "
+                     "an authority, and the transaction MUST NOT require any signature beyond the client and the sponsor",
+            "controls": ["py:tests.test_offline.F22.test_reference_rejects_fee_payer_accounts_authority_and_extra_signer"],
+            "faulty": ["fault:ignore_fee_payer_isolation", "fault:allow_extra_signers"]},
+    "F23": {"profile": "normative",
+            "basis": "EVM exact ERC-7710: extra.assetTransferMethod MUST be erc7710, and the payload MUST contain "
+                     "delegationManager, permissionContext and delegator; an unknown assetTransferMethod is rejected",
+            "controls": ["py:tests.test_offline.F23.test_reference_accepts_complete_erc7710_and_rejects_malformed_and_unknown"],
+            "faulty": ["fault:ignore_transfer_method"]},
+    "R27": {"profile": "resilience",
+            "basis": "V2 6.1 and 7.1: a verification that fails or cannot be completed must fail closed: no content, "
+                     "no successful PAYMENT-RESPONSE, no /settle and no handler execution after a /verify timeout, "
+                     "5xx, non-JSON, truncated or dropped answer or refusal",
+            "controls": ["ts:R27 control: a server that refuses a failed /verify without serving, settling or "
+                         "executing passes"],
+            "faulty": ["ts:R27 catches a server that serves content after a failed /verify",
+                       "ts:R27 catches a server that calls /settle after a failed /verify",
+                       "ts:R27 catches a server whose handler runs before the paywall on a failed /verify"]},
+    "R28": {"profile": "security-profile",
+            "basis": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are "
+                     "served at most once and reach /settle at most once (the payment-identifier extension is not required)",
+            "controls": ["ts:R28 control: an atomic reservation settles and serves one identical concurrent payment once"],
+            "faulty": ["ts:R28 catches a server with no record: one identical payment reaches /settle more than once",
+                       "ts:R28 catches a server that re-settles an already settled payment concurrently"]},
+    "R29": {"profile": "security-profile",
+            "basis": "the paywall covers the protected handler: V2 6.1 says at least one check MUST run before the "
+                     "resource executes; an unpaid request must execute it zero times",
+            "controls": ["ts:R29 control: a server that answers 402 before its handler executes nothing on an unpaid request"],
+            "faulty": ["ts:R29 catches a server whose handler runs before the paywall"]},
+    "R30": {"profile": "normative",
+            "basis": "V2 5.3.2 SettlementResponse: success carries a non-empty transaction and the network; a failure "
+                     "carries errorReason, and a refused paid request carries no success response",
+            "controls": ["ts:R30 control: a well-formed PAYMENT-RESPONSE passes"],
+            "faulty": ["ts:R30 catches a PAYMENT-RESPONSE with an empty transaction",
+                       "ts:R30 catches a PAYMENT-RESPONSE naming another network",
+                       "ts:R30 catches a success PAYMENT-RESPONSE on a failed settlement"]},
+    "R31": {"profile": "security-profile",
+            "basis": "HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE "
+                     "headers is refused with a structured 4xx before any /settle, never served",
+            "controls": ["ts:R31 control: a server that refuses duplicate payment headers with a structured 400 passes"],
+            "faulty": ["ts:R31 catches a server that accepts a conflicting duplicate PAYMENT-SIGNATURE header"]},
+    "R11g": {"profile": "security-profile",
+             "basis": "a route priced by POST request body binds the payment to the body it priced: a payment quoted "
+                      "for a cheaper body presented with a dearer body is refused before /settle",
+             "controls": ["ts:R11g control: a server that prices by request body passes the body control and "
+                          "refuses the cheaper payment"],
+             "faulty": ["ts:R11g catches a server that trusts the client's accepted requirements across bodies"]},
 }

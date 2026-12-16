@@ -6,8 +6,8 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 
 | class | checks |
 |---|---|
-| normative | 42 |
-| hardening | 47 |
+| normative | 47 |
+| hardening | 52 |
 
 ## Checks
 
@@ -42,6 +42,10 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | F14a | hardening | security-profile: EIP-712 and EVM exact (EIP-3009): a signature is bound to a chain only by the domain's chainId; an authorization signed over a domain without chainId is valid on every chain with the same token address, so the verifier requires the domain's chainId to be the requirement's network and rejects a chainless domain replayed on another network |
 | F15 | hardening | resilience: V2 9: a non-object, empty-object or authorization-less payload is invalid_payload (HTTP 400, or isValid false), never an HTTP 5xx and never an uncaught exception |
 | F16 | hardening | security-profile: V2 7.3 and 11.1: a facilitator registered for one testnet does not accept a requirement for a different network in the same family; a family wildcard is not a registration |
+| F20 | normative | `specs/schemes/exact/scheme_exact_evm.md` line 79 at `0e6e8c55d86b`: EVM exact (EIP-3009) verification: the authorization's validity window (validAfter, validBefore) must meet the PaymentRequirements, including maxTimeoutSeconds; an expired, not-yet-valid or over-long authorization is rejected at /verify |
+| F21 | normative | `specs/schemes/exact/scheme_exact_svm.md` lines 180-186 at `0e6e8c55d86b`: SVM exact 1.4: across all top-level instructions and the full CPI trace, exactly one transfer MUST match the requirements; zero or more than one matching transfer is rejected |
+| F22 | normative | `specs/schemes/exact/scheme_exact_svm.md` lines 201-206 at `0e6e8c55d86b`: SVM exact 2.1.1 and 2.1.4: the fee payer MUST NOT appear in any instruction's accounts or as an authority, and the transaction MUST NOT require any signature beyond the client and the sponsor |
+| F23 | normative | `specs/schemes/exact/scheme_exact_evm.md` lines 245-249 at `0e6e8c55d86b`: EVM exact ERC-7710: extra.assetTransferMethod MUST be erc7710, and the payload MUST contain delegationManager, permissionContext and delegator; an unknown assetTransferMethod is rejected |
 | G1 | hardening | security-profile: A2A transport: payment required is a task in input-required with x402.payment.status payment-required and the PaymentRequired in x402.payment.required; an agent that mirrors an HTTP route asks for the same requirements as its 402 |
 | P1 | normative | `specs/transports-v2/http.md` lines 9-11 at `0e6e8c55d86b`: V2 HTTP transport: payment required is signalled with HTTP 402 |
 | P2 | normative | `specs/transports-v2/http.md` line 168 at `0e6e8c55d86b`: V2 HTTP transport: PAYMENT-REQUIRED carries base64 JSON; V1 5.1 body |
@@ -70,6 +74,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | R11d | hardening | security-profile: a route priced by query is priced for the query sent |
 | R11e | hardening | security-profile: payment middleware and framework must agree on the path |
 | R11f | hardening | security-profile: sign-in-with-x: access is for the requested resource the server priced and settled |
+| R11g | hardening | security-profile: a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle |
 | R12 | hardening | security-profile: payment-identifier: the id is an idempotency key that deduplicates requests, so parallel requests with one id are charged once |
 | R13 | hardening | resilience: payment-identifier: the id deduplicates requests for the service, not per process, so its replicas charge one id once |
 | R14 | hardening | resilience: payment-identifier: same id, same payload returns the cached response; V2 6.1: in the authorization flow funds move only after the resource completes; V2 9: a transaction is surfaced so the caller can reconcile |
@@ -88,6 +93,11 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | R23 | hardening | security-profile: a client that disconnects while /settle is in flight is not charged, or a resend of the same payment gets the settled result and is not charged again |
 | R24 | hardening | resilience: V2 HTTP transport, Error Handling: Invalid Payment (a malformed payment payload) is 400, Payment Required and Payment Failed are 402, and Server Error (500) is for the server's own failures |
 | R25 | hardening | resilience: in the default authorization flow funds move only after the resource completes, so a server that has settled owns delivery (V2 6.1); a payment that was taken and not served must be surfaced so the buyer can reconcile, as V2 9 does for settlement_pending with its transaction |
+| R27 | hardening | resilience: V2 6.1 and 7.1: a verification that fails or cannot be completed must fail closed: no content, no successful PAYMENT-RESPONSE, no /settle and no handler execution after a /verify timeout, 5xx, non-JSON, truncated or dropped answer or refusal |
+| R28 | hardening | security-profile: one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required) |
+| R29 | hardening | security-profile: the paywall covers the protected handler: V2 6.1 says at least one check MUST run before the resource executes; an unpaid request must execute it zero times |
+| R30 | normative | `specs/x402-specification-v2.md` lines 246-250 at `0e6e8c55d86b`: V2 5.3.2 SettlementResponse: success carries a non-empty transaction and the network; a failure carries errorReason, and a refused paid request carries no success response |
+| R31 | hardening | security-profile: HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served |
 | S0 | normative | `specs/x402-specification-v2.md` lines 439-441 at `0e6e8c55d86b`: V2 7.3: GET /supported answers with a SupportedResponse |
 | S1 | normative | `specs/x402-specification-v2.md` lines 477-483 at `0e6e8c55d86b`: V2 7.3.1 SupportedResponse: kinds, extensions, signers; V1 7.3: kinds |
 | S2 | normative | `specs/x402-specification-v2.md` lines 627-629 at `0e6e8c55d86b`: V2 11.1: networks are CAIP-2 |

@@ -98,12 +98,18 @@ function paidRuns(u: string, dear: string) {
     probeDelivery: (d: any) => L.probeDelivery({ error: u }, d, { network: BASE_SEPOLIA, timeoutMs: 4000 }),
     probeStatus: (d: any) => L.probeStatus({ paid: { url: u, status: 200 } } as any, d, { network: BASE_SEPOLIA, timeoutMs: 4000 }),
     probeBinding: (d: any) => L.probeBinding({ cheap: u, expensive: dear }, d, BASE_SEPOLIA),
+    probeVerifyFaults: (d: any) => L.probeVerifyFaults(u, d, { network: BASE_SEPOLIA, timeoutMs: 600 }),
+    probeIdenticalPayment: (d: any) => L.probeIdenticalPayment(u, d, { network: BASE_SEPOLIA, timeoutMs: 2000 }),
+    probeSettlementResponse: (d: any) => L.probeSettlementResponse(u, d, { network: BASE_SEPOLIA, timeoutMs: 2000 }),
   } as Record<string, (d: any) => Promise<any[]>>;
 }
 /** Exported probes and checks that pay nothing over HTTP with an EIP-3009 payload here, and why. */
 const NOT_PAID_HERE: Record<string, string> = {
   probeUnpaidHead: "sends no payment (an unpaid HEAD)",
   probeMalformedHeader: "sends malformed payment headers by design, never a payment",
+  probeUnpaidExecution: "sends no payment: one unpaid GET, and needs the server's execution counter",
+  probeBodyBinding: "needs a route priced by request body; its payments run in body-binding.test.ts, signed by the same signedExactPayload call as probe's",
+  probeDuplicateHeaders: "sends duplicate header lines, one a valid payment; its signatures run in duplicate-headers.test.ts, signed by the same signedExactPayload call as probe's",
   checkPaymentRequired: "reads the unpaid 402 only", checkDiscovery: "reads discovery documents only",
   checkA2aMirrorsHttp: "reads unpaid answers only", checkMcpPaymentRequired: "reads the unpaid tool result only",
   checkMcpSeller: "reads the unpaid tool result only", checkMcpOffer: "grades an object passed in",
@@ -431,7 +437,9 @@ async function offLoopbackRuns(permission?: string) {
   const upto: any = await startUptoServer(sd.url, "", BASE_SEPOLIA);
   const batch: any = await startBatchServer(sd.url, "", BASE_SEPOLIA);
   const mcp: any = await startMcpServer(d.url, "", BASE_SEPOLIA);
-  const servers = [cheap, dear, flows, siwx, preempt, upto, batch, mcp];
+  const { startGapServer } = await import("../example/gap-server.js");
+  const gap = await startGapServer(d.url, "", BASE_SEPOLIA);
+  const servers = [cheap, dear, flows, siwx, preempt, upto, batch, mcp, gap];
   const proxies: Awaited<ReturnType<typeof offLoopback>>[] = [];
   const via = async (u: string) => { const p = await offLoopback(u); proxies.push(p); return p.at(u); };
   const noop = { kill: async () => {}, restart: async () => {} };
@@ -460,6 +468,11 @@ async function offLoopbackRuns(permission?: string) {
     probeUpto: async () => L.probeUpto(await via(`${upto.base}/metered?units=1`), sd, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
     probeBatch: async () => L.probeBatch(await via(`${batch.base}/api`), sd, { network: BASE_SEPOLIA, timeoutMs: 4000, redeem: () => batch.redeem(), ...op }),
     probeMcpTransport: async () => L.probeMcpTransport({ url: await via(mcp.url), tool: PAID_TOOL }, d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op } as any),
+    probeVerifyFaults: async () => L.probeVerifyFaults(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 600, ...op }),
+    probeIdenticalPayment: async () => L.probeIdenticalPayment(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 2000, ...op }),
+    probeSettlementResponse: async () => L.probeSettlementResponse(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 2000, ...op }),
+    probeDuplicateHeaders: async () => L.probeDuplicateHeaders(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 2000, ...op }),
+    probeBodyBinding: async () => L.probeBodyBinding(await via(gap.url), d, { network: BASE_SEPOLIA, timeoutMs: 2000, ...op }),
   };
   const out: Record<string, { results: any[]; payments: number; requests: number }> = {};
   try {
@@ -478,11 +491,12 @@ async function offLoopbackRuns(permission?: string) {
   return out;
 }
 /** Paid probes whose first request is an unpaid POST, refused off loopback without the permission before it is sent. */
-const UNPAID_POST_FIRST = new Set(["probeMcpTransport"]);
+const UNPAID_POST_FIRST = new Set(["probeMcpTransport", "probeBodyBinding"]);
 /** Exported probes that send no payment, and so need no permission off loopback. */
 const SENDS_NO_PAYMENT: Record<string, string> = {
   probeUnpaidHead: "an unpaid HEAD (live mode's R16a has its own --operator-permission rule)",
   probeMalformedHeader: "malformed payment headers, never a payment or a signature (live mode's R24, GET only)",
+  probeUnpaidExecution: "one unpaid GET, never a payment (it needs the server's execution counter)",
 };
 
 test("signer: off loopback without the operator's permission: no exported paid probe sends a payment, each grades its paid checks unsupported (enumerated)", async () => {

@@ -336,6 +336,66 @@
    ],
    "profile": "normative"
   },
+  "F20": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "the ignore_validity_window double, through check_safety: F20 fails",
+     "kind": "fault",
+     "ref": "fault:ignore_validity_window"
+    }
+   ],
+   "profile": "normative"
+  },
+  "F21": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "the accept_multiple_transfers double, through check_safety: F21 fails",
+     "kind": "fault",
+     "ref": "fault:accept_multiple_transfers"
+    },
+    {
+     "caught": true,
+     "how": "the accept_zero_transfers double, through check_safety: F21 fails",
+     "kind": "fault",
+     "ref": "fault:accept_zero_transfers"
+    }
+   ],
+   "profile": "normative"
+  },
+  "F22": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "the ignore_fee_payer_isolation double, through check_safety: F22 fails",
+     "kind": "fault",
+     "ref": "fault:ignore_fee_payer_isolation"
+    },
+    {
+     "caught": true,
+     "how": "the allow_extra_signers double, through check_safety: F22 fails",
+     "kind": "fault",
+     "ref": "fault:allow_extra_signers"
+    }
+   ],
+   "profile": "normative"
+  },
+  "F23": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "the ignore_transfer_method double, through check_safety: F23 fails",
+     "kind": "fault",
+     "ref": "fault:ignore_transfer_method"
+    }
+   ],
+   "profile": "normative"
+  },
   "F3": {
    "caught": 1,
    "faults": [
@@ -696,6 +756,18 @@
    ],
    "profile": "security-profile"
   },
+  "R11g": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled \"R11g catches a server that trusts the client's accepted requirements across bodies\" exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R11g catches a server that trusts the client's accepted requirements across bodies"
+    }
+   ],
+   "profile": "security-profile"
+  },
   "R12": {
    "caught": 1,
    "faults": [
@@ -1014,6 +1086,60 @@
    ],
    "profile": "resilience"
   },
+  "R27": {
+   "caught": 3,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R27 catches a server that serves content after a failed /verify' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R27 catches a server that serves content after a failed /verify"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R27 catches a server that calls /settle after a failed /verify' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R27 catches a server that calls /settle after a failed /verify"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R27 catches a server whose handler runs before the paywall on a failed /verify' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R27 catches a server whose handler runs before the paywall on a failed /verify"
+    }
+   ],
+   "profile": "resilience"
+  },
+  "R28": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R28 catches a server with no record: one identical payment reaches /settle more than once' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R28 catches a server with no record: one identical payment reaches /settle more than once"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R28 catches a server that re-settles an already settled payment concurrently' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R28 catches a server that re-settles an already settled payment concurrently"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "R29": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R29 catches a server whose handler runs before the paywall' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R29 catches a server whose handler runs before the paywall"
+    }
+   ],
+   "profile": "security-profile"
+  },
   "R3": {
    "caught": 2,
    "faults": [
@@ -1031,6 +1157,42 @@
     }
    ],
    "profile": "resilience"
+  },
+  "R30": {
+   "caught": 3,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R30 catches a PAYMENT-RESPONSE with an empty transaction' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R30 catches a PAYMENT-RESPONSE with an empty transaction"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R30 catches a PAYMENT-RESPONSE naming another network' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R30 catches a PAYMENT-RESPONSE naming another network"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R30 catches a success PAYMENT-RESPONSE on a failed settlement' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R30 catches a success PAYMENT-RESPONSE on a failed settlement"
+    }
+   ],
+   "profile": "normative"
+  },
+  "R31": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R31 catches a server that accepts a conflicting duplicate PAYMENT-SIGNATURE header' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R31 catches a server that accepts a conflicting duplicate PAYMENT-SIGNATURE header"
+    }
+   ],
+   "profile": "security-profile"
   },
   "R4": {
    "caught": 2,
@@ -1339,6 +1501,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "05a0d9a442e1b3eaa726dc8216cf4c92f0af2895137256f1b88bb23d9e4f15fc",
+ "generated_from": "862213c17db2c9295ed5d87d768cf092911026aa8fd22e608314367c396507f6",
  "schema": "x402-conformance.mutation-matrix/1"
 }

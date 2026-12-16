@@ -434,6 +434,7 @@ class Offline(unittest.TestCase):
         emitted |= {"D1", "G1"}
         emitted |= {"R21"}
         emitted |= {"X1", "X2"}
+        emitted |= {"R27", "R28", "R29", "R30", "R31", "R11g"}
         self.assertEqual(emitted - set(S.CATALOG), set(), "checks with no catalog entry")
         for cid, e in S.CATALOG.items():
             with self.subTest(check=cid):
@@ -805,6 +806,100 @@ class F16(unittest.TestCase):
         ok, got = H.f16_rejects_unregistered(M.WildcardFamily("eip155"))
         self.assertFalse(ok, got)
         self.assertIs(got.get("isValid"), True)
+
+
+class F20(unittest.TestCase):
+    """F20: an EIP-3009 authorization's validity window is enforced by /verify, at the fixed offline clock."""
+
+    def _f20(self, fac):
+        return next(x for x in H.check_safety(fac, M.vectors()) if x["check"].startswith("F20 "))
+
+    def test_reference_enforces_validity_window(self):
+        r = self._f20(M.Reference())
+        self.assertTrue(r["pass"], r)
+        cases = r["detail"]["cases"]
+        self.assertTrue(cases["control"]["verify"]["isValid"])
+        self.assertTrue(cases["control"]["settle"]["success"])
+        for name in ("expired", "not_yet_valid", "over_long"):
+            self.assertIs(cases[name]["verify"].get("isValid"), False, name)
+            self.assertFalse(cases[name]["settle"].get("success"), name)
+
+    def test_expired_and_future_authorizations_carry_a_reason(self):
+        d = self._f20(M.Reference())["detail"]["cases"]
+        self.assertEqual(d["expired"]["verify"].get("invalidReason"),
+                         "invalid_exact_evm_payload_authorization_valid_before")
+        self.assertEqual(d["not_yet_valid"]["verify"].get("invalidReason"),
+                         "invalid_exact_evm_payload_authorization_valid_after")
+        self.assertEqual(d["over_long"]["verify"].get("invalidReason"), "invalid_payment_requirements")
+
+    def test_ignore_validity_window_is_caught(self):
+        self.assertEqual(fails(H.check_safety(M.FAULTS["ignore_validity_window"](), M.vectors())), {"F20"})
+
+
+class F21(unittest.TestCase):
+    """F21: SVM exact 1.4 requires exactly one matching transfer."""
+
+    def _r(self, fac):
+        return next(x for x in H.check_safety(fac, M.vectors()) if x["check"].startswith("F21 "))
+
+    def test_reference_rejects_zero_and_duplicate_matching_transfers(self):
+        r = self._r(M.Reference())
+        self.assertTrue(r["pass"], r)
+        for name in ("two_matching", "zero_matching"):
+            self.assertIs(r["detail"][name]["verify"].get("isValid"), False, name)
+            self.assertFalse(r["detail"][name]["settle"].get("success"), name)
+
+    def test_duplicate_matching_transfers_caught(self):
+        self.assertEqual(fails(H.check_safety(M.FAULTS["accept_multiple_transfers"](), M.vectors())), {"F21"})
+
+    def test_zero_matching_transfers_caught(self):
+        self.assertEqual(fails(H.check_safety(M.FAULTS["accept_zero_transfers"](), M.vectors())), {"F21"})
+
+
+class F22(unittest.TestCase):
+    """F22: SVM exact 2.1 fee-payer isolation and signer-set integrity."""
+
+    def _r(self, fac):
+        return next(x for x in H.check_safety(fac, M.vectors()) if x["check"].startswith("F22 "))
+
+    def test_reference_rejects_fee_payer_accounts_authority_and_extra_signer(self):
+        r = self._r(M.Reference())
+        self.assertTrue(r["pass"], r)
+        for name in ("fee_payer_in_accounts", "fee_payer_as_authority", "extra_required_signer"):
+            self.assertIs(r["detail"][name]["verify"].get("isValid"), False, name)
+            self.assertFalse(r["detail"][name]["settle"].get("success"), name)
+
+    def test_fee_payer_isolation_fault_caught(self):
+        self.assertEqual(fails(H.check_safety(M.FAULTS["ignore_fee_payer_isolation"](), M.vectors())), {"F22"})
+
+    def test_extra_signer_fault_caught(self):
+        self.assertEqual(fails(H.check_safety(M.FAULTS["allow_extra_signers"](), M.vectors())), {"F22"})
+
+
+class F23(unittest.TestCase):
+    """F23: EVM exact ERC-7710 structural validation and unknown assetTransferMethod rejection."""
+
+    def _r(self, fac):
+        return next(x for x in H.check_safety(fac, M.vectors()) if x["check"].startswith("F23 "))
+
+    def test_reference_accepts_complete_erc7710_and_rejects_malformed_and_unknown(self):
+        r = self._r(M.Reference())
+        self.assertTrue(r["pass"], r)
+        self.assertTrue(r["detail"]["control"]["verify"]["isValid"])
+        self.assertTrue(r["detail"]["control"]["settle"]["success"])
+        for name in ("missing_delegation_manager", "missing_permission_context", "missing_delegator",
+                     "unknown_asset_transfer_method"):
+            self.assertIs(r["detail"][name]["verify"].get("isValid"), False, name)
+            self.assertFalse(r["detail"][name]["settle"].get("success"), name)
+
+    def test_ignore_transfer_method_fault_caught(self):
+        self.assertEqual(fails(H.check_safety(M.FAULTS["ignore_transfer_method"](), M.vectors())), {"F23"})
+
+    def test_unknown_asset_transfer_method_is_not_settled(self):
+        fac = M.Reference()
+        r = self._r(fac)
+        self.assertEqual(r["detail"]["unknown_asset_transfer_method"]["verify"].get("invalidReason"),
+                         "unsupported_scheme")
 
 
 class Extensions(unittest.TestCase):

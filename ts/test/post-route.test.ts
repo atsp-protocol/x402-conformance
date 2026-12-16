@@ -322,7 +322,7 @@ const NOT_SENT = /a (POST|HEAD) request goes to a host off loopback only with th
  * before its first request. */
 const UNPAID_NON_GET = ["probeBinding (R11c, by method)", "checkA2aMirrorsHttp", "checkMcpPaymentRequired", "checkMcpSeller",
   "unpaidToolCall", "probeMcpTransport", "McpSession", "probeUnpaidHead", "createPacedFetch (passed to probeUnpaidHead)",
-  "createPacedFetch (passed to unpaidToolCall)"];
+  "createPacedFetch (passed to unpaidToolCall)", "probeBodyBinding"];
 
 /** Public functions that send nothing to the host under test, each with the reason. */
 const SENDS_TO_NO_PROBED_HOST: Record<string, string> = {
@@ -401,6 +401,12 @@ const SENDERS: Record<string, [number, string]> = {
   "probe.ts:get": [1, ROUTE], "resource.ts:fetch402": [3, ROUTE + " (fetch402 asks refuseRoute itself)"],
   "resource.ts:checkPaymentRequired": [1, ROUTE + " (through fetch402)"],
   "retry.ts:send": [1, ROUTE], "retry.ts:probeRetryRun": [1, ROUTE],
+  "body-binding.ts:challenge": [1, GATED], "body-binding.ts:probeBodyBinding": [1, GATED],
+  "duplicate-headers.ts:rawRequest": [1, GATED], "duplicate-headers.ts:probeDuplicateHeaders": [1, GATED],
+  "same-payment.ts:probeIdenticalPayment": [2, ROUTE],
+  "settlement-response.ts:probeSettlementResponse": [2, ROUTE],
+  "unpaid-execution.ts:probeUnpaidExecution": [1, ROUTE],
+  "verify-faults.ts:probeVerifyFaults": [2, ROUTE],
 };
 
 /** The functions of ts/src (by "file:name") that hold a way to send: fetchNoFollow or fetch named anywhere in them, as a
@@ -518,6 +524,12 @@ async function offLoopbackSends(permission?: string, only?: string[]) {
     probeSettleFault: async () => L.probeSettleFault(await via(ex.url), d, { hook: "http://127.0.0.1:9/fault", deadlineMs: 4000, ...op }),
     probeUpto: async () => L.probeUpto(await via(ex.url), sd, { ...t, ...op }),
     probeBatch: async () => L.probeBatch(await via(ex.url), sd, { ...t, redeem: async () => [], ...op }),
+    probeBodyBinding: async () => L.probeBodyBinding(await via(ex.url), d, { timeoutMs: 4000, ...op }),
+    probeDuplicateHeaders: async () => L.probeDuplicateHeaders(await via(ex.url), d, { timeoutMs: 4000, ...op }),
+    probeIdenticalPayment: async () => L.probeIdenticalPayment(await via(ex.url), d, { timeoutMs: 4000, ...op }),
+    probeSettlementResponse: async () => L.probeSettlementResponse(await via(ex.url), d, { timeoutMs: 4000, ...op }),
+    probeUnpaidExecution: async () => L.probeUnpaidExecution(await via(ex.url), { executed: () => 0, timeoutMs: 4000, ...op }),
+    probeVerifyFaults: async () => L.probeVerifyFaults(await via(ex.url), d, { timeoutMs: 800, ...op }),
     probeMcpTransport: async () => L.probeMcpTransport(await tool(), d, { ...t, ...op }),
     probeUnpaidHead: async () => L.probeUnpaidHead(await via(ex.url), { ...t, ...op }),
     probeMalformedHeader: async () => L.probeMalformedHeader(await via(ex.url), { calls: [] } as any, op),

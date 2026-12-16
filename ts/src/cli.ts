@@ -24,6 +24,14 @@ import { liveRequestCount, MALFORMED_HEADERS, probeMalformedHeader } from "./hea
 import { checkMcpSeller } from "./mcp-seller.js";
 import { probeBinding, type BindingTargets } from "./binding.js";
 import { probeRetry } from "./retry.js";
+import { probeParallel } from "./concurrency.js";
+import { probeHead } from "./head.js";
+import { probeCacheLeak } from "./cache.js";
+import { probePending } from "./pending.js";
+import { probeAbort } from "./abort.js";
+import { probeVerifyFaults } from "./verify-faults.js";
+import { probeIdenticalPayment } from "./same-payment.js";
+import { probeSettlementResponse } from "./settlement-response.js";
 import { EVIDENCE_FORMAT, label } from "./catalog.js";
 import { provenance } from "./provenance.js";
 import { MOCK_FAULTS, startMockResource } from "./mock-server.js";
@@ -35,7 +43,7 @@ export const VERSION: string = JSON.parse(readFileSync(new URL("../../package.js
 const USAGE = `x402conf-svm ${VERSION}: resource-server checks R0-R11, R14 and R20 for x402 V2 servers (Solana devnet, Base Sepolia)
 
 usage:
-  x402conf-svm probe --resource <url> [binding options] [--retry] [--port 4402] [--start "<command>"]
+  x402conf-svm probe --resource <url> [binding options] [--retry] [--full] [--port 4402] [--start "<command>"]
                      [--network auto|${NETWORKS.join("|")}] [--out file] [--share]
                      [--crash] [--crash-kill "<command>" --crash-restart "<command>"] [--operator-permission REF]
   x402conf-svm probe <binding options> [--port 4402] [--start "<command>"] [--out file] [--share] [--operator-permission REF]
@@ -60,6 +68,10 @@ usage:
               it again and present the same payment. With --start the probe kills and restarts that command itself
   --crash-kill, --crash-restart  for a server --start did not launch: a command that kills it hard and returns once
               it is gone, and one that starts it again in the background and returns (R14)
+  --full      also run the library-only route-and-double checks on --resource: R12 (probeParallel), R16 (probeHead),
+              R17 (probeCacheLeak), R18 (probePending), R23 (probeAbort), R27 (probeVerifyFaults), R28
+              (probeIdenticalPayment) and R30 (probeSettlementResponse). A check whose prerequisite is absent
+              (for example R12 on a route that does not declare payment-identifier) is reported unsupported
   --retry     also run R20 on --resource: the client times out before /settle answers and retries, with a fresh
               payment under the same idempotency key (R20a) and with the same signed payment (R20b); the request
               must be paid once and the retry must get the earlier result. R20c grades the fresh-payment retry for
@@ -103,7 +115,7 @@ const BINDING = ["cheap", "expensive", "by-method", "by-query", "param", "siwx-c
 const FLAGS = new Set(["--resource", "--port", "--start", "--out", "--network", "--url", "--crash-kill", "--crash-restart",
   "--min-interval", "--max-requests", "--tool", "--arguments", "--operator-permission", "--method", "--body",
   ...BINDING.map((b) => `--${b}`)]);
-const BOOL = new Set(["--share", "--crash", "--retry", "--no-initialize"]);
+const BOOL = new Set(["--share", "--crash", "--retry", "--full", "--no-initialize"]);
 
 function bindingTargets(o: Record<string, string>): BindingTargets | string | null {
   if (!BINDING.some((b) => o[b])) return null;
@@ -139,6 +151,8 @@ function parse(argv: string[]): Record<string, string> | number {
   if (o["max-requests"] !== undefined && !/^[1-9]\d*$/.test(o["max-requests"])) {
     console.error("x402conf-svm: --max-requests must be a whole number, at least 1"); return 2;
   }
+  if (o.full && o.cmd !== "probe") { console.error(`x402conf-svm: --full goes with probe\n\n${USAGE}`); return 2; }
+  if (o.full && !o.resource) { console.error(`x402conf-svm: --full needs --resource\n\n${USAGE}`); return 2; }
   if (o.cmd === "probe" && (o["min-interval"] || o["max-requests"])) {
     console.error("x402conf-svm: --min-interval and --max-requests go with resource, live or mcp (probe runs on loopback)");
     return 2;
@@ -147,7 +161,7 @@ function parse(argv: string[]): Record<string, string> | number {
     console.error(`x402conf-svm: --tool, --arguments and --no-initialize go with mcp\n\n${USAGE}`); return 2;
   }
   if (o.cmd === "mcp") {
-    if (!o.url || !o.tool || o.share || o.resource || o.start || o.port || o.network || o.crash || o.retry ||
+    if (!o.url || !o.tool || o.share || o.resource || o.start || o.port || o.network || o.crash || o.retry || o.full ||
         o["crash-kill"] || o["crash-restart"] || BINDING.some((b) => o[b])) {
       console.error("x402conf-svm: mcp takes --url and --tool (and optionally --arguments, --no-initialize, " +
         `--min-interval, --max-requests, --operator-permission, --out)\n\n${USAGE}`);
@@ -188,7 +202,7 @@ function parse(argv: string[]): Record<string, string> | number {
   }
   if (o.cmd === "resource" || o.cmd === "live") {
     if (o.cmd === "live" && o.share) { console.error(`x402conf-svm: live takes no --share\n\n${USAGE}`); return 2; }
-    if (!o.url || o.resource || o.start || o.port || o.network || o.crash || o["crash-kill"] || o["crash-restart"] ||
+    if (!o.url || o.resource || o.start || o.port || o.network || o.crash || o.full || o["crash-kill"] || o["crash-restart"] ||
         BINDING.some((b) => o[b])) {
       console.error(`x402conf-svm: ${o.cmd} takes --url (and optionally --min-interval, --max-requests, --out` +
         `${o.cmd === "resource" ? ", --share" : ""})\n\n${USAGE}`);
@@ -436,6 +450,19 @@ async function main(): Promise<number> {
       const offered = results.find((r) => r.check.startsWith("R0"))?.detail as any;
       const rnet = (o.network && o.network !== "auto" ? o.network : offered?.network) as string | undefined;
       results = results.concat(await probeRetry(o.resource, double, { network: rnet, operatorPermission }));
+    }
+    if (o.full && o.resource && double) {
+      const offered0 = results.find((r) => r.check.startsWith("R0 "))?.detail as any;
+      const fnet = (o.network && o.network !== "auto" ? o.network : offered0?.graded_on) as string | undefined;
+      const fopts = { network: fnet, operatorPermission };
+      results = results.concat(await probeParallel(o.resource, double, fopts));
+      results = results.concat(await probeHead(o.resource, double, fopts));
+      results = results.concat(await probeCacheLeak(o.resource, double, fopts));
+      results = results.concat(await probePending(o.resource, double, fopts));
+      results = results.concat(await probeAbort(o.resource, double, fopts));
+      results = results.concat(await probeVerifyFaults(o.resource, double, fopts));
+      results = results.concat(await probeIdenticalPayment(o.resource, double, fopts));
+      results = results.concat(await probeSettlementResponse(o.resource, double, fopts));
     }
     if (exited()) throw new RunError(`${exited()} during the probe; the results are not trustworthy`);
     // R14 runs last: it kills and restarts the server. Only on a server R1 showed is wired to the double.

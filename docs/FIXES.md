@@ -820,3 +820,53 @@ cannot reconcile what it was charged.
 well-formed success. On any other outcome, a timeout included, return the payment error alone as a tool result with
 `isError: true`, and drop the content you computed. Put the settle response in `_meta["x402/payment-response"]` on
 the result you do return (see `ts/example/mcp-server.ts`).
+
+## F20
+**What failed.** `/verify` accepted an EIP-3009 authorization whose `validAfter`/`validBefore` window was expired, not yet valid, or longer than `maxTimeoutSeconds`.
+**Why it matters.** An authorization outside its window is not a valid payment, and one whose window is far wider than the quote lets a signature stay spendable long after the price or request changed.
+**How to fix it.** Check the authorization's `validAfter <= now < validBefore` and that `validBefore - validAfter <= maxTimeoutSeconds` before returning `isValid: true`; reject with a reason naming the field.
+
+## F21
+**What failed.** The facilitator accepted an SVM exact payment with zero matching transfers, or with more than one matching transfer.
+**Why it matters.** SVM exact §1.4 requires exactly one matching transfer. Zero means nothing was paid; two matching transfers is ambiguous and a double-payment or instruction-confusion risk.
+**How to fix it.** Walk the top-level instructions and the full CPI trace, count every transfer matching the required mint, destination ATA and amount, and accept only a count of exactly one.
+
+## F22
+**What failed.** The facilitator accepted an SVM transaction in which the sponsor's `feePayer` appeared as an instruction account or authority, or which required a signature beyond the client and the sponsor.
+**Why it matters.** The sponsor's signature authorizes the network fee only. Letting the fee payer appear in instruction accounts or as an authority opens fee-payer drain and arbitrary-debit paths; extra required signers broaden the transaction's authority.
+**How to fix it.** Resolve ALTs before the isolation check, reject if `feePayer` appears in any instruction account or as an authority/source/delegate, and reject required signers outside `{payer, feePayer}`.
+
+## F23
+**What failed.** `/verify` accepted an EVM exact offer declaring `extra.assetTransferMethod: erc7710` with a payload missing `delegationManager`, `permissionContext` or `delegator`, or ignored an unknown `assetTransferMethod`.
+**Why it matters.** ERC-7710 verification is simulation-based, but a structurally incomplete payload cannot be simulated, and an unknown transfer method must never fall through to another verifier.
+**How to fix it.** Validate the declared `assetTransferMethod` before dispatch; require all three ERC-7710 payload fields; reject unknown methods with `unsupported_scheme` or `invalid_payload`.
+
+## R11g
+**What failed.** A payment quoted for a cheaper POST request body was accepted with a dearer request body on the same route.
+**Why it matters.** When a route prices by request body, a payment for one body must not authorize a more expensive body.
+**How to fix it.** Recompute the requirements from the body actually received and match the payment's `accepted` offer against those requirements before `/verify` or `/settle`.
+
+## R27
+**What failed.** After `/verify` timed out, returned a 5xx, a non-JSON or truncated body, dropped the connection or returned `isValid: false`, the server served content, reported a successful `PAYMENT-RESPONSE`, called `/settle`, or executed its handler.
+**Why it matters.** The verification step gates the resource. A failed or incomplete verification must fail closed or the buyer gets content with no confirmed payment.
+**How to fix it.** Treat any `/verify` failure, exception, malformed answer or `isValid: false` as a refusal: answer 402 with a reason, run no handler, call no `/settle`, and emit no success response.
+
+## R28
+**What failed.** Concurrent requests carrying the identical signed `PAYMENT-SIGNATURE` were served more than once or called `/settle` more than once.
+**Why it matters.** One signed payment is one grant; a non-atomic check-then-set lets the same payment race through several times.
+**How to fix it.** Reserve the payment key atomically before any await and settle once; serve at most one request and return a conflict/refusal for duplicates.
+
+## R29
+**What failed.** An unpaid request executed the protected handler (the execution counter moved) even though the server answered 402.
+**Why it matters.** V2 6.1 requires at least one payment check before the resource executes; running the handler unpaid leaks compute or side effects.
+**How to fix it.** Check the paywall before any handler work and only invoke the handler after a passing check.
+
+## R30
+**What failed.** A successful `PAYMENT-RESPONSE` had an empty transaction or a network other than the offer's, a failed settlement reported success, or a failed response carried no `errorReason`.
+**Why it matters.** Clients and reconciliation tooling rely on a well-formed `SettlementResponse` to identify the payment on chain.
+**How to fix it.** Emit `success: true` with the non-empty transaction and the offer's network only when settlement succeeded; on failure emit `success: false` with a non-empty `errorReason`.
+
+## R31
+**What failed.** A request with duplicate or conflicting `PAYMENT-SIGNATURE` headers was served or reached `/settle` instead of getting a structured 400/402.
+**Why it matters.** Proxies and app servers may read different copies of a duplicate header, letting an attacker smuggle a second payment or bypass the paywall.
+**How to fix it.** Reject any request with more than one `PAYMENT-SIGNATURE` header with a structured 400 or 402 before verification and settlement.

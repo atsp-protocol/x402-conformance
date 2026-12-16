@@ -12,7 +12,7 @@ flowchart LR
     PROBE[x402conf-svm probe<br/>R0-R11, R14, R20] --> DBL[Facilitator double<br/>loopback, fault modes]
     LIB[x402-conformance-svm library<br/>R12, R13, R15-R19, R16a, R21-R24, C1-C3, C5,<br/>W1-W3, U1-U3, B1-B3, D1, G1, X1, X2] --> DBL
     DBL -->|X402_FACILITATOR_URL| RS[(Your resource server<br/>Solana devnet or Base Sepolia)]
-    CLI --> OFF[Safety checks F1-F15, F14a, S5]
+    CLI --> OFF[Safety checks F1-F23, F14a, S5]
     OFF --> DOUBLES[Facilitator doubles<br/>Reference + Faulty]
     CLI --> DEVNET[Devnet runner F1-F6<br/>self-hosted or permitted facilitator]
     GUARD[ResourceServerGuard<br/>credit rule] --- OFF
@@ -29,7 +29,7 @@ flowchart LR
 | path | role |
 |---|---|
 | `src/x402conf/spec.py` | Identifiers quoted from the x402 V2 spec and the Solana `exact` scheme (CAIP-2 IDs, error codes), and `CATALOG`: the profile, spec basis, controls and faulty builds of every check |
-| `src/x402conf/harness.py` | The checks. `run_live` makes exactly one GET per target (S0-S4); `run_resource` makes one unpaid GET per paid URL (P1-P7, and P9 when the 402 carries the bazaar extension). `check_safety` runs F1 to F6, F10 to F14, F14a and F15 against anything that has `verify` and `settle`, F7 to F9 against a double whose simulated chain it can advance between retries, and S5 when the facilitator also has `supported()` |
+| `src/x402conf/harness.py` | The checks. `run_live` makes exactly one GET per target (S0-S4); `run_resource` makes one unpaid GET per paid URL (P1-P7, and P9 when the 402 carries the bazaar extension). `check_safety` runs F1 to F6, F10 to F14, F14a, F15 and F20 to F23 against anything that has `verify` and `settle`, F7 to F9 against a double whose simulated chain it can advance between retries, and S5 when the facilitator also has `supported()` |
 | `src/x402conf/mock.py` | The `Reference` double, which behaves as the spec asks, and `Faulty` doubles, each reproducing one known failure. `Chain` is the simulated ledger F7 to F9 advance |
 | `src/x402conf/eip712.py` | EIP-712 typed-data signing with no dependency (Keccak-256, secp256k1 with RFC 6979 nonces, public-key recovery), so F14a can sign a real EIP-3009 authorization with a throwaway key generated per run and the doubles can check it |
 | `src/x402conf/extensions.py` | Offline checks for the six extension specs in task XC-75: EIP-2612 and ERC-20 gas sponsoring, offer-and-receipt, builder-code, HTTP message signatures and auth hints. Each one has a pinned spec line, a passing control and a faulty build. No network is dialed |
@@ -65,6 +65,13 @@ flowchart LR
 | `ts/src/client-price.ts` | C6: a client that reports a 402's price reports PAYMENT-REQUIRED's amount and network, read through a recording proxy that makes the body disagree |
 | `ts/src/client-redirect.ts` | C7: after a paid request, a redirect to another origin does not receive PAYMENT-SIGNATURE, read through a recording proxy that answers the paid request with 302 to a second loopback origin |
 | `ts/src/settle-fault.ts` | R25: a server that fails after the facilitator reported a successful settlement names the payment (PAYMENT-RESPONSE or the transaction) or serves the content |
+| `ts/src/verify-faults.ts` | R27: /verify timeout, 5xx, non-JSON, truncated, dropped or refused answers must fail closed (no content, no success PAYMENT-RESPONSE, no /settle, no handler execution) |
+| `ts/src/body-binding.ts` | R11g: a payment quoted for a cheaper POST request body presented with a dearer body is refused before /settle |
+| `ts/src/same-payment.ts` | R28: concurrent requests carrying the identical signed payment are served at most once and call /settle once |
+| `ts/src/unpaid-execution.ts` | R29: an unpaid request is answered 402 without executing the protected handler (execution counter) |
+| `ts/src/settlement-response.ts` | R30: PAYMENT-RESPONSE is a well-formed SettlementResponse (transaction, network, failure errorReason) |
+| `ts/src/duplicate-headers.ts` | R31: duplicate or conflicting PAYMENT-SIGNATURE headers are refused with a structured 4xx before /settle |
+| `ts/example/gap-server.ts` | hand-rolled loopback paid server behind the double with the faulty builds for R11g, R27 to R31 |
 | `src/x402conf/cli.py` | The `x402conf` command: `live`, `resource` (with `--well-known` for P10, `--malformed-header` for R24 and `--unpaid-head` for R16a), `offline`, `report` (SARIF, JUnit and `--badge`), `demo`, `pr-comment`, `devnet` and `parity` |
 | `src/x402conf/discovery.py` | P9 and P10: the bazaar discovery `info` in a 402 against the schema it ships with, and the host's `/.well-known/x402` manifest against the live 402 |
 | `src/x402conf/external.py` | R16a and R24 from outside the project's stack, the Python ports of `ts/src/head-unpaid.ts` and `ts/src/header.ts`, for `x402conf resource` and the tier-1 queue |
