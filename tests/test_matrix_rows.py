@@ -518,6 +518,46 @@ class Freshness(unittest.TestCase):
         self.assertEqual(json.load(open(p))["program_notice"], "2027-03-25")
 
 
+class UrlModeConsent(unittest.TestCase):
+    """XC-229-AC01. The form's url-mode ticks: a ticked one is written into the row's consent, an unticked one never;
+    the row with them passes the schema. It borrows MatrixRows' fixture and helper, not its tests."""
+    setUp = MatrixRows.setUp
+    submit = MatrixRows.submit
+
+    LIVE = "- [X] unpaid_live: my CI may send unpaid GET requests to my own URL (needed for a url-mode row)"
+    POST = "- [X] unpaid_post: my CI may send one unpaid POST, with the body my /.well-known/x402 declares, to my own URL"
+    SECTION = "url mode (a service that runs only in production)"
+
+    def row_from(self, boxes: str | None) -> dict:
+        over = {} if boxes is None else {self.SECTION: boxes}
+        rc, out = self.submit(body(**over))
+        self.assertEqual(rc, 0, out)
+        return json.load(open(os.path.join(self.root, "matrix", "rows", "example-pay.json")))
+
+    def test_the_live_tick_writes_unpaid_live_true(self) -> None:
+        c = self.row_from(self.LIVE)["consent"]
+        self.assertIs(c.get("unpaid_live"), True)
+        self.assertNotIn("unpaid_post", c)
+
+    def test_both_ticks_write_both(self) -> None:
+        c = self.row_from(self.LIVE + "\n" + self.POST)["consent"]
+        self.assertEqual((c.get("unpaid_live"), c.get("unpaid_post")), (True, True))
+
+    def test_without_a_tick_the_row_carries_neither_key(self) -> None:
+        for boxes in (None, self.LIVE.replace("[X]", "[ ]") + "\n" + self.POST.replace("[X]", "[ ]")):
+            with self.subTest(boxes=boxes is not None):
+                c = self.row_from(boxes)["consent"]
+                self.assertNotIn("unpaid_live", c)
+                self.assertNotIn("unpaid_post", c)
+
+    def test_the_form_carries_both_ticks_under_its_own_heading(self) -> None:
+        form = open(os.path.join(ROOT, ".github", "ISSUE_TEMPLATE", "matrix-row.yml"), encoding="utf-8").read()
+        self.assertIn("label: " + self.SECTION, form)
+        for words in ("unpaid_live: my CI may send unpaid GET requests to my own URL",
+                      "unpaid_post: my CI may send one unpaid POST"):
+            self.assertIn(words, form)
+
+
 if __name__ == "__main__":
     unittest.main()
 

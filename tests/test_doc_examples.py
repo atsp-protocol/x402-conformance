@@ -190,5 +190,34 @@ x402-conformance:
                          "a run that finds nothing to run is a failure, not a pass")
 
 
+
+class UrlModeForm(unittest.TestCase):
+    """XC-229-AC04. What docs/MATRIX.md says about the form's url-mode ticks is what the code does: the two tick words
+    stand in the form, the row tool reads the same words, and the page names both, says a tick alone lists nothing and
+    that without the unpaid_live tick the pull request waits for a maintainer."""
+
+    def setUp(self):
+        self.page = (ROOT / "docs" / "MATRIX.md").read_text(encoding="utf-8")
+        self.assertIn("tick the form's url-mode boxes", self.page, "docs/MATRIX.md does not describe the url-mode ticks")
+        self.form = (ROOT / ".github" / "ISSUE_TEMPLATE" / "matrix-row.yml").read_text(encoding="utf-8")
+        import matrix_rows
+        self.MR = matrix_rows
+
+    def test_the_page_names_both_ticks_and_the_form_and_the_tool_carry_them(self):
+        heading, words = self.MR.URL_MODE
+        self.assertIn("label: " + heading, self.form)
+        for key, w in words.items():
+            self.assertIn(w, self.form, key)
+            self.assertIn(f"`{key}`", self.page.split("tick the form's url-mode boxes", 1)[1][:600], key)
+
+    def test_the_page_says_a_tick_alone_lists_nothing_and_without_it_the_pr_waits(self):
+        part = self.page.split("tick the form's url-mode boxes", 1)[1][:600]
+        self.assertIn("a tick alone lists nothing", part)
+        self.assertIn("waits for a maintainer", part)
+        import auto_listing
+        self.assertEqual(auto_listing.URL_CONSENT, "unpaid_live")
+        self.assertEqual(auto_listing.POST_CONSENT, "unpaid_post")
+
+
 if __name__ == "__main__":
     unittest.main()

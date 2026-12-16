@@ -306,6 +306,52 @@ class UrlMode(unittest.TestCase):
         self.assertTrue(any("mode" in b for b in self.why(url_run_doc(self.commit, mode="paid"))))
 
 
+class UrlModeFormPath(unittest.TestCase):
+    """XC-229-AC02 and AC03. The consent of a row made from the row form by tools/matrix_rows.py, with or without the
+    url-mode ticks, against a passing url-mode run: the ticks and the signed run must both carry the consent."""
+
+    LIVE = "- [X] unpaid_live: my CI may send unpaid GET requests to my own URL (needed for a url-mode row)"
+    POST = "- [X] unpaid_post: my CI may send one unpaid POST, with the body my /.well-known/x402 declares, to my own URL"
+
+    def setUp(self) -> None:
+        self.root, self.commit = make_root()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        with open(os.path.join(self.root, AL.PIN), encoding="utf-8") as f:
+            self.pin = json.load(f)
+
+    def form_row(self, *boxes: str) -> dict:
+        """A url-mode row whose consent is exactly what tools/matrix_rows.py reads from the form."""
+        import matrix_rows as MRows
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from test_matrix_rows import body
+        extra = {"url mode (a service that runs only in production)": "\n".join(boxes)} if boxes else {}
+        row, _, bad = MRows.from_issue(body(**extra), "https://github.com/example/example-pay/issues/7")
+        self.assertEqual(bad, [])
+        out = url_row()
+        out["consent"] = dict(row["consent"])  # type: ignore[arg-type]
+        return out
+
+    def why(self, run: dict, row: dict) -> list[str]:
+        return AL.eligibility(row, verified(self.commit, run), self.pin, self.commit, self.root)
+
+    def test_a_ticked_form_row_and_a_run_with_the_consent_are_eligible(self) -> None:
+        self.assertEqual(self.why(url_run_doc(self.commit), self.form_row(self.LIVE)), [])
+        both = self.form_row(self.LIVE, self.POST)
+        self.assertEqual(self.why(url_run_doc(self.commit, {"unpaid_post": True}, post=True), both), [])
+
+    def test_a_form_row_without_the_tick_is_not_eligible_and_the_reason_names_the_consent(self) -> None:
+        bad = self.why(url_run_doc(self.commit), self.form_row())
+        self.assertTrue(any("a url-mode row needs consent.unpaid_live" in b for b in bad), bad)
+        bad = self.why(url_run_doc(self.commit, {"unpaid_post": True}, post=True), self.form_row(self.LIVE))
+        self.assertTrue(any("unpaid_post" in b for b in bad), bad)
+
+    def test_ticks_without_the_signed_consent_list_nothing(self) -> None:
+        run = url_run_doc(self.commit)
+        run["consent"].pop("unpaid_live")
+        bad = self.why(run, self.form_row(self.LIVE, self.POST))
+        self.assertTrue(any("the attested url-mode run carries no unpaid_live consent" in b for b in bad), bad)
+
+
 class UrlModePost(unittest.TestCase):
     """XC-212-AC11: a url-mode run whose recorded requests include a POST is refused unless the attested consent and
     the row both include unpaid_post."""
