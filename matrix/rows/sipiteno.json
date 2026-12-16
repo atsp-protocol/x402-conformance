@@ -32,8 +32,8 @@
  },
  "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/292",
  "evidence": null,
- "tier": null,
- "attestation": null,
+ "tier": "external-verified",
+ "attestation": "matrix/attestations/sipiteno.json",
  "program_start": null,
  "program_end": null
 }

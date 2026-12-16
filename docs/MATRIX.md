@@ -178,8 +178,8 @@ Listed projects display the badge in their README with the line "Conformance tes
 
 | by | accepted projects |
 |---|---|
-| total | 2 accepted, 0 with results |
-| tier | none yet |
+| total | 2 accepted, 1 with results |
+| tier | Live unpaid (project CI) 1 |
 | type | merchant-paid-api 2 |
 | chain | Base 2 |
 | language | JavaScript 2, Python 1 |
@@ -194,7 +194,7 @@ A row shows the latest version whose run passed every check it ran; only such a 
 | project | type | tier | environment | version tested | tested with | passed/applicable | denominator | suite | last run | badge in README | README snippet | add or update |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | <a id="project-example"></a>**Example (illustrative, not a real result):** example-org/example-x402-server | merchant-paid-api | External-verified | testnet | 1.4.0 | tested with v1.7.0 | 9/9 | 9 exercised / 2 NA / 78 needs self-hosted | v1.7.0 | 2026-10-20: `evidence/impl-matrix/<slug>/run.json` | shown | `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/example.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#example) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#example)` | [add or update](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
-| no accepted project yet | | | | | | | | | | | | [add your row](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
+| <a id="project-sipiteno"></a>[sipiteno](https://github.com/Sipi-bot/sipiteno-x402) | merchant-paid-api | Live unpaid (project CI) (Unpaid checks (live, mainnet): paid steps not exercised) | live-not-run | 1.0.0 | tested with v1.7.2 | 10/10 | 10 exercised / 50 NA / 29 needs self-hosted | v1.7.2 | [None](https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/sipiteno.json) | not checked yet | `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/sipiteno.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#sipiteno) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#sipiteno)` | [add or update](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
 
 <!-- matrix-rows:end -->
 
