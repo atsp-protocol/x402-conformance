@@ -1179,7 +1179,7 @@ class RunIdentity(unittest.TestCase):
         """One self-run as the reusable workflow's step makes it, in container mode or in url mode (a stand-in for
         tools/url_run.py: ownership proven, no request sent)."""
         out = f"x402run{n}"
-        url = ["--mode", "url", "--url", "https://pay.example.com/paid"] if mode == "url" else []
+        url = ["--mode", "url", "--url", "https://example.com/paid"] if mode == "url" else []
         e = {"RUNNER_TEMP": root, **env, **({"X402_CONSENT": "unpaid_live", "GITHUB_REPOSITORY": REPO}
                                              if mode == "url" else {})}
 
