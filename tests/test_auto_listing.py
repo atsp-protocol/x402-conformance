@@ -28,6 +28,7 @@ SLUG = "example-pay"
 REPO = "example/example-pay"
 REPO_URL = "https://github.com/example/example-pay"
 HOST = REPO_URL[: -len(REPO)]  # the GitHub origin, with its trailing slash
+RUN_URI = REPO_URL + "/actions/runs/{}/attempts/{}"  # the run an attestation names (XC-230)
 BOT = "github-actions[bot]"
 CONSENT = {"listing": True, "data_license": True, "testnet_only": True, "badge": True}
 IDS = list(spec.CATALOG)
@@ -804,9 +805,12 @@ class UrlRun(unittest.TestCase):
         return rc, out
 
     def test_url_mode_writes_the_run_the_listing_grades(self) -> None:
-        rc, out = self.self_run("listing,data_license,testnet_only,badge,unpaid_live")
+        # as the reusable workflow runs it: GitHub names the run and the attempt (XC-230)
+        rc, out = self.self_run("listing,data_license,testnet_only,badge,unpaid_live",
+                                env={"GITHUB_RUN_ID": "17389205461", "GITHUB_RUN_ATTEMPT": "1"})
         self.assertEqual(rc, 0)
         run = json.load(open(os.path.join(self.root, out, "run.json")))
+        self.assertEqual((run["run"]["id"], run["run"]["attempt"]), ("17389205461", "1"))
         self.assertEqual((run["mode"], run["url"], run["networks"]), ("url", self.U.URL, ["eip155:8453"]))
         self.assertEqual([q["method"] for q in run["requests"]], ["GET", "GET"])
         self.assertEqual(run["consent"], {**CONSENT, "unpaid_live": True})
@@ -817,7 +821,8 @@ class UrlRun(unittest.TestCase):
         self.addCleanup(shutil.rmtree, root, True)
         pin = json.load(open(os.path.join(root, AL.PIN)))
         run["suite"]["commit"] = commit
-        self.assertEqual(AL.eligibility(url_row(), verified(commit, run), pin, commit, root), [])
+        doc = {**verified(commit, run), "run": RUN_URI.format("17389205461", "1")}
+        self.assertEqual(AL.eligibility(url_row(), doc, pin, commit, root), [])
 
     def test_url_mode_with_head_consent_grades_r16a(self) -> None:
         rc, out = self.self_run("listing,data_license,testnet_only,badge,unpaid_live,unpaid_head")
@@ -1093,7 +1098,7 @@ def fake_gh(digest: str, ref: str, signer: str = A.SIGNER_WORKFLOW, repo: str = 
         sha = hashlib.sha256(open(path, "rb").read()).hexdigest()
         cert = {"issuer": A.ISSUER, "buildSignerURI": f"{HOST}{signer}@{ref}", "buildSignerDigest": digest,
                 "runnerEnvironment": "github-hosted", "sourceRepositoryURI": f"{HOST}{repo}",
-                "runInvocationURI": f"{HOST}{repo}/actions/runs/1"}
+                "runInvocationURI": f"{HOST}{repo}/actions/runs/1/attempts/1"}  # GitHub's form: run and attempt
         return [{"verificationResult": {"signature": {"certificate": cert},
                                         "statement": {"subject": [{"digest": {"sha256": sha}}]}}}]
     return gh
@@ -1111,6 +1116,8 @@ class _Signed(unittest.TestCase):
                **kw: str) -> dict:
         pin = pin_two(self.root, until17)
         run = run_doc(suite_commit, suite={"repository": AL.REPOSITORY, "commit": suite_commit, "version": version})
+        if AL.release_of(run) and AL.release_of(run) > AL.LAST_WITHOUT_RUN:  # type: ignore[operator]
+            run["run"] = {"id": "1", "attempt": "1", "started": "2026-12-20T00:00:00Z"}  # XC-230: the release writes it
         with open(self.f, "w") as fh:
             json.dump(run, fh, sort_keys=True)
         A.gh_verify = fake_gh(digest, ref, **kw)
@@ -1140,6 +1147,124 @@ class Grace(_Signed):
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("never takes --expect-commit", p.stdout + p.stderr)
 
+
+
+class RunIdentity(unittest.TestCase):
+    """XC-230: run.json names the workflow run it came from (the run id, the attempt and the start time in UTC), so two
+    runs of one commit no longer give the same bytes, and the listing check refuses a file that names another run than
+    the one its attestation was made in. A file without the fields is judged as before only when it names a release
+    that did not write them (1.7.2 or earlier); a later release's file must carry them."""
+
+    ID, ATTEMPT, STARTED = "17389205461", "2", "2026-12-16T08:40:12Z"
+
+    def setUp(self) -> None:
+        self.root, self.commit = make_root()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.pin = json.loads(Path(self.root, AL.PIN).read_text(encoding="utf-8"))
+
+    def block(self, **over: object) -> dict:
+        return {"id": self.ID, "attempt": self.ATTEMPT, "started": self.STARTED, **over}
+
+    def attested(self, run: dict, uri: object) -> dict:
+        """The verified record of run, with the run the attestation's certificate names (None: it named none)."""
+        doc = verified(self.commit, run)
+        doc["run"] = uri
+        return doc
+
+    def why(self, run: dict, uri: object = None) -> list[str]:
+        doc = self.attested(run, uri if uri is not None else RUN_URI.format(self.ID, self.ATTEMPT))
+        return AL.eligibility(row_doc(), doc, self.pin, self.commit, self.root)
+
+    def package(self, root: str, n: int, env: dict, clock: float, mode: str = "container") -> dict:
+        """One self-run as the reusable workflow's step makes it, in container mode or in url mode (a stand-in for
+        tools/url_run.py: ownership proven, no request sent)."""
+        out = f"x402run{n}"
+        url = ["--mode", "url", "--url", "https://example.com/paid"] if mode == "url" else []
+        e = {"RUNNER_TEMP": root, **env, **({"X402_CONSENT": "unpaid_live", "GITHUB_REPOSITORY": REPO}
+                                             if mode == "url" else {})}
+
+        def stand_in(target: str, *, consent: set, repository: str) -> dict:
+            del target, consent, repository
+            return {"ownership": {"proven": True}, "checks": [], "offer": {}, "networks": [], "requests": []}
+        rc = MR.self_run(["package", "--row", SLUG, "--base", "project", "--path", "demo", "--type", "server",
+                          "--runtime", "python", "--start", "python3 server.py", "--port", "4020", "--out", out,
+                          "--root", root, *url], e, grade=fake_grade, url_runner=stand_in, clock=lambda: clock)
+        self.assertEqual(rc, 0)
+        return json.loads(Path(root, out, "run.json").read_text(encoding="utf-8"))
+
+    def test_two_runs_of_one_commit_differ(self) -> None:
+        root = tempfile.mkdtemp(prefix="x402-rid-")
+        self.addCleanup(shutil.rmtree, root, True)
+        os.makedirs(os.path.join(root, "project", "demo"))
+        first = self.package(root, 1, {"GITHUB_RUN_ID": "17389205461", "GITHUB_RUN_ATTEMPT": "1"}, 1797409200.0)
+        second = self.package(root, 2, {"GITHUB_RUN_ID": "17389211907", "GITHUB_RUN_ATTEMPT": "1"}, 1797409260.0)
+        self.assertEqual(first["suite"], second["suite"])  # the same commit of the suite
+        self.assertNotEqual(Path(root, "x402run1", "run.json").read_bytes(), Path(root, "x402run2", "run.json").read_bytes())
+        self.assertEqual(first["run"], {"id": "17389205461", "attempt": "1", "started": "2026-12-16T08:20:00Z"})
+        self.assertEqual(second["run"], {"id": "17389211907", "attempt": "1", "started": "2026-12-16T08:21:00Z"})
+        # each is the file of its own run only: graded against the other run's attestation it is refused
+        for mine, other in ((first, second), (second, first)):
+            run = run_doc(self.commit, run=mine["run"], suite={**run_doc(self.commit)["suite"], "version": "1.7.2"})
+            self.assertEqual(self.why(run, RUN_URI.format(mine["run"]["id"], "1")), [])
+            self.assertTrue(any("another workflow run" in b for b in self.why(run, RUN_URI.format(other["run"]["id"], "1"))))
+        # url mode writes the same block
+        u1 = self.package(root, 4, {"GITHUB_RUN_ID": "17389205461", "GITHUB_RUN_ATTEMPT": "1"}, 1797409200.0, "url")
+        u2 = self.package(root, 5, {"GITHUB_RUN_ID": "17389205461", "GITHUB_RUN_ATTEMPT": "2"}, 1797409500.0, "url")
+        self.assertEqual((u1["mode"], u1["run"]), ("url", {"id": "17389205461", "attempt": "1",
+                                                           "started": "2026-12-16T08:20:00Z"}))
+        self.assertEqual(u2["run"], {"id": "17389205461", "attempt": "2", "started": "2026-12-16T08:25:00Z"})
+        # a run outside a workflow (no run id, or one that is not a number) writes no partial block
+        for n, env in ((3, {}), (6, {"GITHUB_RUN_ID": "17389205461"}), (7, {"GITHUB_RUN_ID": "x", "GITHUB_RUN_ATTEMPT": "1"})):
+            with self.subTest(env=env):
+                self.assertNotIn("run", self.package(root, n, env, 1797409320.0))
+
+    def test_the_run_the_attestation_names_is_eligible(self) -> None:
+        for version in ("1.7.0", "1.7.1", "1.7.2", "1.8.0"):
+            with self.subTest(version=version):
+                run = run_doc(self.commit, run=self.block(), suite={**run_doc(self.commit)["suite"], "version": version})
+                self.assertEqual(self.why(run), [])
+
+    def test_another_run_id_is_refused(self) -> None:
+        bad = self.why(run_doc(self.commit, run=self.block(id="17389205462")))
+        self.assertIn(AL.R_OTHER_RUN, bad)
+        self.assertFalse([b for b in bad if self.ID in b or "17389205462" in b], bad)  # no value of the file is echoed
+
+    def test_another_attempt_is_refused(self) -> None:
+        self.assertIn(AL.R_OTHER_RUN, self.why(run_doc(self.commit, run=self.block(attempt="1"))))
+        self.assertIn(AL.R_OTHER_RUN, self.why(run_doc(self.commit, run=self.block()), RUN_URI.format(self.ID, "3")))
+
+    def test_an_attestation_that_names_no_attempt_or_no_run_cannot_be_matched(self) -> None:
+        run = run_doc(self.commit, run=self.block())
+        for uri in (REPO_URL + "/actions/runs/" + self.ID, "", REPO_URL + "/actions/runs/" + self.ID + "/attempts/x"):
+            with self.subTest(uri=uri):
+                doc = self.attested(run, uri or None)
+                self.assertIn(AL.R_RUN_UNMATCHED, AL.eligibility(row_doc(), doc, self.pin, self.commit, self.root))
+
+    def test_a_partial_or_malformed_block_is_refused(self) -> None:
+        for blk in ({"id": self.ID, "attempt": self.ATTEMPT}, self.block(id=""), self.block(id=17389205461),
+                    self.block(attempt="02"), self.block(started="2026-12-16 08:40:12"), self.block(extra="x"),
+                    self.block(started="2026-12-16T08:40:12+01:00"), None, "17389205461", []):
+            with self.subTest(blk=blk):
+                self.assertIn(AL.R_RUN_FORM, self.why(run_doc(self.commit, run=blk)))
+
+    def test_a_file_of_an_earlier_accepted_release_is_judged_as_before(self) -> None:
+        for version in ("1.7.0", "1.7.1", "1.6.4", "1.7.2"):  # 1.7.2 was released without the block
+            with self.subTest(version=version):
+                run = run_doc(self.commit, suite={**run_doc(self.commit)["suite"], "version": version})
+                self.assertNotIn("run", run)
+                self.assertEqual(self.why(run), [])
+                self.assertEqual(self.why(run, REPO_URL + "/actions/runs/1"), [])  # the old attestation form too
+
+    def test_a_file_of_a_release_that_writes_the_fields_must_carry_them(self) -> None:
+        for version in ("1.7.3", "1.7.10", "1.8.0", "2.0.0"):
+            with self.subTest(version=version):
+                run = run_doc(self.commit, suite={**run_doc(self.commit)["suite"], "version": version})
+                self.assertIn(AL.R_NO_RUN, self.why(run))
+
+    def test_a_named_run_trips_no_secret_or_email_filter(self) -> None:
+        text = json.dumps(run_doc(self.commit, run=self.block()), sort_keys=True)
+        self.assertIsNone(A.SECRET.search(text))
+        self.assertIsNone(A.EMAIL.search(text))
 
 class FlagSpelling(unittest.TestCase):
     """A known flag written with '=' (--expect-commit=SHA) is refused with the usage text on every path. opts() matches

@@ -28,6 +28,9 @@ A row is eligible only when all of these hold; anything else stays on the hand p
     probe read (derived_na below); there is no other way to declare a check not applicable
   - the row form is valid with all four consents, and the signed run.json names this row and carries all four
     consents (listing, data_license, testnet_only, badge): ticks in an issue alone never make a row automatic
+  - XC-230: the signed run.json names the workflow run it came from (run: id, attempt and start time in UTC), and they
+    are the run and the attempt the attestation's certificate names (runInvocationURI); a file without them is judged
+    as before only when it names a suite release that did not write them (1.7.2 or earlier, LAST_WITHOUT_RUN)
 
 A labelled pull request merges only when it was opened by github-actions[bot] from a branch of this repository,
 changes only that row's files (matrix/rows/<slug>.json, matrix/attestations/<slug>.json and the files
@@ -70,6 +73,20 @@ PIN = "matrix/queue/suite.json"
 GENERATED = ("README.md", "docs/MATRIX.md", "docs/site/matrix/index.html", "docs/site/matrix/rows.json")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+
+# XC-230: run.json names its workflow run. LAST_WITHOUT_RUN is the last release whose run.json does not: a file that
+# names it or an earlier release may lack the block; a later release writes it, and its file must carry it. The run and
+# the attempt are compared with the ones the attestation's certificate names; the messages name no value of the file.
+LAST_WITHOUT_RUN = (1, 7, 2)   # 1.7.2 was cut without XC-230: its run.json has no run block
+RUN_KEYS = frozenset({"id", "attempt", "started"})
+RUN_ID = re.compile(r"[1-9][0-9]{0,19}")
+RUN_STARTED = re.compile(r"[0-9]{4}-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-6][0-9]Z")
+RUN_URI = re.compile(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/([1-9][0-9]{0,19})"
+                     r"/attempts/([1-9][0-9]{0,19})")
+R_NO_RUN = "the attested run.json does not name the workflow run it came from, which its suite release writes"
+R_RUN_FORM = "the attested run.json names its workflow run in a form the suite does not write"
+R_RUN_UNMATCHED = "the attestation names no run and attempt, so the run the run.json names cannot be matched to it"
+R_OTHER_RUN = "the attested run.json names another workflow run than the one its attestation was made in"
 
 # The row types the package run grades, and what it grades them as.
 KIND = {"facilitator-self-hosted": "facilitator", "facilitator-hosted": "facilitator", "merchant-paid-api": "server",
@@ -203,6 +220,30 @@ def run_of(doc: dict[str, object]) -> dict[str, object] | None:
     return run if isinstance(run, dict) else None
 
 
+def release_of(run: dict[str, object]) -> tuple[int, int, int] | None:
+    s = run.get("suite")
+    m = re.fullmatch(r"([0-9]{1,4})\.([0-9]{1,4})\.([0-9]{1,4})", str(s.get("version") if isinstance(s, dict) else None))
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
+
+
+def run_identity(run: dict[str, object], attested: object) -> str | None:
+    """XC-230: None when the run.json names the run its attestation was made in, or is a file of a release that did
+    not name it; otherwise the one reason."""
+    if "run" not in run:
+        rel = release_of(run)
+        return R_NO_RUN if rel is not None and rel > LAST_WITHOUT_RUN else None
+    blk = run["run"]
+    if (not isinstance(blk, dict) or set(blk) != RUN_KEYS
+            or not all(isinstance(blk[k], str) for k in RUN_KEYS)
+            or not RUN_ID.fullmatch(blk["id"]) or not RUN_ID.fullmatch(blk["attempt"])
+            or not RUN_STARTED.fullmatch(blk["started"])):
+        return R_RUN_FORM
+    m = RUN_URI.fullmatch(attested) if isinstance(attested, str) else None
+    if m is None:
+        return R_RUN_UNMATCHED
+    return None if (blk["id"], blk["attempt"]) == (m.group(1), m.group(2)) else R_OTHER_RUN
+
+
 def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, root: str) -> list[str]:
     """Every reason the row is not eligible for the automatic path; empty when it is."""
     import attestation as A  # noqa: PLC0415
@@ -246,6 +287,9 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
         return [gate]  # passing only (XC-165): this one neutral line alone, no check id or count, nothing else
     if run.get("row") != slug:
         bad.append("the attested run.json names another row than this one")
+    ident = run_identity(run, doc.get("run") if isinstance(doc, dict) else None)
+    if ident:
+        bad.append(ident)
     mode = run.get("mode", "container")
     if mode not in MODES:
         bad.append("the attested run.json names a mode the suite does not have (container or url)")

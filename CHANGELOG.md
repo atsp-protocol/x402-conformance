@@ -4,6 +4,13 @@
   the runtime's default User-Agent, so an operator could not tell them from other traffic, as the HTTP checks allow.
   Every request of an MCP session now carries `x402-conformance/<version> (+<repository>; via=<entry point>)`.
   `McpOptions` takes `via`, and `McpSession` an optional fifth argument; the default is `library`.
+- `run.json` names the workflow run it came from (XC-230): the run id, the attempt and the start time in UTC, as the
+  reusable workflow and url mode write it. Two runs of one commit gave byte-identical files, so one subject carried two
+  attestations and the verified record of one could name the other run. The listing check compares the run id and
+  the attempt with the run the attestation's certificate names and refuses a file that names another run, or names
+  its run in a form the suite does not write. A file without the fields is judged as before only when it names a
+  release that did not write them (1.7.2 or earlier); a file of a later release must carry them. A run outside a
+  workflow (no run id in the environment) writes no partial block.
 
 ## 1.7.2 (2026-12-16)
 - The contract: XC-240, Release 1.7.2, carries everything merged since 1.7.1. It adds no check id: the catalogue
