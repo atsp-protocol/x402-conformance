@@ -447,6 +447,8 @@ class Isolation(unittest.TestCase):
                                 text=True, timeout=120)
         finally:
             srv.shutdown()
+            srv.server_close()   # shutdown() ends the loop and leaves the listening socket open; its warning then lands in
+            #                      whichever later test is capturing the tool's error output, and that test fails by chance
         self.assertIn("HIT=", cp.stdout, cp.stderr)
         if platform.system() == "Darwin":
             # Docker Desktop forwards host.docker.internal to the Mac's loopback; CI's Linux runner does not.
