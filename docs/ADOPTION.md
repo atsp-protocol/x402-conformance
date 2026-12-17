@@ -77,6 +77,7 @@ For some projects the suite checks did not apply yet; those runs used my own cas
 | apivend.dev | GET https://api.apivend.dev/v1/name-check | 14 December 2026 |
 | spec72 | spec72.dev, production (v13.4) | 13 and 15 Dec 2026 |
 | poorboyai.com | GET https://poorboyai.com/api/x402/safety-check | 17 December 2026 |
+| Zero Orbit (Radar402, RPC402, Smart402) | 11 routes on pro., rpc. and smart.zero-orbit.online | 15 December 2026 |
 
 ## Listed matrix projects
 
