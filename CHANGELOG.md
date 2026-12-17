@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+- The README's top link line names one way to get listed: 'Get listed' (the get-listed page); the duplicate 'Get your
+  project listed' link to the same purpose is gone (docs/MATRIX.md keeps its section, and the get-listed page links the form).
 - Dependencies of the TypeScript tooling, its parity harness and the examples move to patched releases: hono 4.13.16,
   @hono/node-server 2.1.6, vite 8.3.7, ws 8.23.0 and zod 4.6.6 (npm overrides where a parent pins an older one), and in
   the Go examples OpenTelemetry 1.47.0, klauspost/compress 1.20.2, gorilla/websocket 1.5.3 and golang.org/x/net 0.55.0.
