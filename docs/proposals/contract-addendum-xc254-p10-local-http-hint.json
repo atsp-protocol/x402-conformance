@@ -34,7 +34,7 @@
      "raise to the owner"
     ]
    },
-   "description": "check_well_known (src/x402conf/discovery.py) keeps every rule and its verdict. When the target URL's scheme is http and every problem P10 found is an entry that differs from the target only in being http:// on the SAME host (the target's exact hostname; a subdomain gets no hint, because a local run serves one host), the result's detail gains a 'hint' string: the manifest lists plain-HTTP URLs, which is expected on a local run over HTTP; a deployed manifest lists https:// URLs on its own host; run the check against the HTTPS deployment, or read the warning as a note on a local run. The hint is in P10's JSON detail and is printed beside P10 in the Action's job summary (cli.action_summary). No hint when the target is https, when any other problem is present, or when there are no problems. FIRST COMMIT, before any code change: tests/fixtures/p10_golden_xc254.json, the pass, severity and problem list of every existing P10 vector (at least 10: the fixtures of tests/test_offline.py, test_hostile_input.py and test_auto_listing.py that reach check_well_known), captured on the main commit the task starts from, whose sha the file records as 'base'. docs/FIXES.md's P10 entry gains one sentence on the local case. Offline tests only: manifests and offers are fixtures, no request is made.",
+   "description": "check_well_known (src/x402conf/discovery.py) keeps every rule and its verdict. When the target URL's scheme is http and every problem P10 found is an entry that differs from the target only in being http:// on the SAME host (the target's exact hostname; a subdomain gets no hint, because a local run serves one host), the result's detail gains a 'hint' string: the manifest lists plain-HTTP URLs, which is expected on a local run over HTTP; a deployed manifest lists https:// URLs on its own host; run the check against the HTTPS deployment, or read the warning as a note on a local run. The hint is in P10's JSON detail and is printed beside P10 in the Action's job summary (cli.action_summary). No hint when the target is https, when any other problem is present, or when there are no problems. FIRST COMMIT, before any code change: tests/fixtures/p10_golden_xc254.json, the inputs (wk, target, offers) and the pass, severity and problem list of EVERY call of check_well_known made by tests/test_offline.py, tests/test_hostile_input.py and tests/test_auto_listing.py (recorded by a wrapper around check_well_known while those modules run), captured on the main commit the task starts from, whose sha the file records as 'base'. docs/FIXES.md's P10 entry gains one sentence on the local case. Offline tests only: manifests and offers are fixtures, no request is made.",
    "scope": {
     "allow": [
      "CHANGELOG.md",
@@ -78,13 +78,13 @@
     {
      "id": "XC-254-AC03",
      "mandatory": true,
-     "statement": "For every vector in tests/fixtures/p10_golden_xc254.json (at least 10), one test per vector computes P10 twice, with src/x402conf/discovery.py as it is at the file's 'base' commit (read with git show and loaded as a module) and with the changed code; both give exactly the recorded pass, severity and problem list, and the hint is the only key the changed code may add",
+     "statement": "The golden file holds every call of check_well_known made by tests/test_offline.py, tests/test_hostile_input.py and tests/test_auto_listing.py: test_golden_covers_every_existing_call re-records those calls with the same wrapper and asserts its set of inputs equals the golden's (at least 10). For every golden vector, one test per vector computes P10 twice, with src/x402conf/discovery.py at the file's 'base' commit (git show, loaded as a module) and with the changed code; both give exactly the recorded pass, severity and problem list, and the hint is the only key the changed code may add",
      "verifier": {
       "type": "command",
-      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_p10_local_hint.Unchanged",
+      "cmd": "o=$(PYTHONPATH=src python3 -m unittest -v tests.test_p10_local_hint.Unchanged 2>&1); r=$?; printf '%s\\n' \"$o\"; printf '%s' \"$o\" | grep -q 'test_golden_covers_every_existing_call .* ok' || { echo 'missing or failing: test_golden_covers_every_existing_call'; exit 1; }; exit $r",
       "expect_exit": 0,
-      "timeout_s": 300,
-      "min_tests": 10,
+      "timeout_s": 600,
+      "min_tests": 11,
       "max_skipped": 0
      }
     },
