@@ -28,6 +28,7 @@ None yet. The live `GET /supported` checks in the README are my own read-only ru
 Projects I ran the suite for, by arrangement, that agreed in writing to be listed publicly. An entry gives the project,
 the release or commit tested and the date of the run, and nothing else: no results. Where what was run was not the
 suite, the row names what was run. The report of a run stays private to the project.
+For some projects the suite checks did not apply yet; those runs used my own cases, and the report says so.
 
 | project | release tested | date of the run |
 |---|---|---|
