@@ -77,6 +77,498 @@
  },
  "rows": [
   {
+   "slug": "agent-tip-jar",
+   "project": "Agent Tip Jar",
+   "type": "merchant-paid-api",
+   "repo": "https://github.com/matt8poi/agent-tip-jar",
+   "site": "https://tipjar.matthewshaw.dev",
+   "languages": [
+    "JavaScript",
+    "TypeScript"
+   ],
+   "chains": [
+    "EVM"
+   ],
+   "networks": [
+    "eip155:8453"
+   ],
+   "environment": "live-not-run",
+   "tier": "external-verified",
+   "tier_label": "Live unpaid (project CI)",
+   "version": "1.7.0",
+   "contact": "@matt8poi",
+   "suite_tag": "v1.7.2",
+   "suite_status": "current",
+   "checks_passed": 10,
+   "checks_applicable": 10,
+   "exercised": 10,
+   "not_applicable": 50,
+   "needs_self_hosted": 29,
+   "na_reasons": {
+    "B1": "the offer carries no batch-settlement extension",
+    "B2": "the offer carries no batch-settlement extension",
+    "B3": "the offer carries no batch-settlement extension",
+    "C1": "client checks apply to clients and wallets, not to this row",
+    "C2": "client checks apply to clients and wallets, not to this row",
+    "C3": "client checks apply to clients and wallets, not to this row",
+    "C4": "client checks apply to clients and wallets, not to this row",
+    "C5": "client checks apply to clients and wallets, not to this row",
+    "C6": "client checks apply to clients and wallets, not to this row",
+    "C7": "client checks apply to clients and wallets, not to this row",
+    "C8": "client checks apply to clients and wallets, not to this row",
+    "F1": "the row is a resource server: facilitator checks do not apply",
+    "F10": "the row is a resource server: facilitator checks do not apply",
+    "F11": "the row is a resource server: facilitator checks do not apply",
+    "F12": "the row is a resource server: facilitator checks do not apply",
+    "F13": "the row is a resource server: facilitator checks do not apply",
+    "F14": "the row is a resource server: facilitator checks do not apply",
+    "F14a": "the row is a resource server: facilitator checks do not apply",
+    "F15": "the row is a resource server: facilitator checks do not apply",
+    "F16": "the row is a resource server: facilitator checks do not apply",
+    "F2": "the row is a resource server: facilitator checks do not apply",
+    "F3": "the row is a resource server: facilitator checks do not apply",
+    "F4": "the row is a resource server: facilitator checks do not apply",
+    "F5": "the row is a resource server: facilitator checks do not apply",
+    "F6": "the row is a resource server: facilitator checks do not apply",
+    "F7": "the row is a resource server: facilitator checks do not apply",
+    "F8": "the row is a resource server: facilitator checks do not apply",
+    "F9": "the row is a resource server: facilitator checks do not apply",
+    "G1": "the server does not use the A2A transport",
+    "R12": "the offer carries no payment-identifier extension",
+    "R13": "the offer carries no payment-identifier extension",
+    "R14": "the offer carries no payment-identifier extension",
+    "R20a": "the offer carries no payment-identifier extension",
+    "R20c": "the offer carries no payment-identifier extension",
+    "R21": "the offer has no EVM exact Permit2 transfer",
+    "R23": "client checks apply to clients and wallets, not to this row",
+    "S0": "the row is a resource server: facilitator checks do not apply",
+    "S1": "the row is a resource server: facilitator checks do not apply",
+    "S2": "the row is a resource server: facilitator checks do not apply",
+    "S3": "the row is a resource server: facilitator checks do not apply",
+    "S4": "the row is a resource server: facilitator checks do not apply",
+    "S5": "the row is a resource server: facilitator checks do not apply",
+    "U1": "the offer has no upto scheme",
+    "U2": "the offer has no upto scheme",
+    "U3": "the offer has no upto scheme",
+    "W1": "the offer carries no sign-in-with-x extension",
+    "W2": "the offer carries no sign-in-with-x extension",
+    "W3": "the offer carries no sign-in-with-x extension",
+    "X1": "the server is not an MCP tool server",
+    "X2": "the server is not an MCP tool server"
+   },
+   "last_run": "2026-12-17",
+   "tested_with": "tested with v1.7.2",
+   "readme_badge": "not checked yet",
+   "free_run": false,
+   "program_end": null,
+   "evidence": "https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/agent-tip-jar.json",
+   "badge": "https://atsp-protocol.github.io/x402-conformance/badge/agent-tip-jar.svg",
+   "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/304",
+   "category": "services",
+   "category_label": "Service providers",
+   "how": "Live unpaid",
+   "attestation": "https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/agent-tip-jar.json",
+   "checks": [
+    {
+     "id": "S0",
+     "status": "not_applicable"
+    },
+    {
+     "id": "S1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "S2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "S3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "S4",
+     "status": "not_applicable"
+    },
+    {
+     "id": "S5",
+     "status": "not_applicable"
+    },
+    {
+     "id": "P1",
+     "status": "pass"
+    },
+    {
+     "id": "P2",
+     "status": "pass"
+    },
+    {
+     "id": "P3",
+     "status": "pass"
+    },
+    {
+     "id": "P4",
+     "status": "pass"
+    },
+    {
+     "id": "P5",
+     "status": "pass"
+    },
+    {
+     "id": "P6",
+     "status": "pass"
+    },
+    {
+     "id": "P7",
+     "status": "pass"
+    },
+    {
+     "id": "P9",
+     "status": "pass"
+    },
+    {
+     "id": "P10",
+     "status": "pass"
+    },
+    {
+     "id": "F1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F4",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F5",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F6",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F7",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F8",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F9",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F10",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F11",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F12",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F13",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F14",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F14a",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F15",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F16",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R0",
+     "status": "not_run"
+    },
+    {
+     "id": "R1",
+     "status": "not_run"
+    },
+    {
+     "id": "R2",
+     "status": "not_run"
+    },
+    {
+     "id": "R3",
+     "status": "not_run"
+    },
+    {
+     "id": "R4",
+     "status": "not_run"
+    },
+    {
+     "id": "R5",
+     "status": "not_run"
+    },
+    {
+     "id": "R6",
+     "status": "not_run"
+    },
+    {
+     "id": "R7",
+     "status": "not_run"
+    },
+    {
+     "id": "R8",
+     "status": "not_run"
+    },
+    {
+     "id": "R9",
+     "status": "not_run"
+    },
+    {
+     "id": "R10",
+     "status": "not_run"
+    },
+    {
+     "id": "R11",
+     "status": "not_run"
+    },
+    {
+     "id": "R11a",
+     "status": "not_run"
+    },
+    {
+     "id": "R11b",
+     "status": "not_run"
+    },
+    {
+     "id": "R11c",
+     "status": "not_run"
+    },
+    {
+     "id": "R11d",
+     "status": "not_run"
+    },
+    {
+     "id": "R11e",
+     "status": "not_run"
+    },
+    {
+     "id": "R11f",
+     "status": "not_run"
+    },
+    {
+     "id": "W1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "W2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "W3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R12",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R13",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R14",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R15",
+     "status": "not_run"
+    },
+    {
+     "id": "R16",
+     "status": "not_run"
+    },
+    {
+     "id": "R16a",
+     "status": "pass"
+    },
+    {
+     "id": "D1",
+     "status": "not_run"
+    },
+    {
+     "id": "G1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R17",
+     "status": "not_run"
+    },
+    {
+     "id": "R18",
+     "status": "not_run"
+    },
+    {
+     "id": "R19",
+     "status": "not_run"
+    },
+    {
+     "id": "R20",
+     "status": "not_run"
+    },
+    {
+     "id": "R20a",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R20b",
+     "status": "not_run"
+    },
+    {
+     "id": "R20c",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R21",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C4",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C5",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C6",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C8",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C7",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R23",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R24",
+     "status": "pass"
+    },
+    {
+     "id": "R22",
+     "status": "not_run"
+    },
+    {
+     "id": "U1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "U2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "U3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "B1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "B2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "B3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "X1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "X2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F20",
+     "status": "not_run"
+    },
+    {
+     "id": "F21",
+     "status": "not_run"
+    },
+    {
+     "id": "F22",
+     "status": "not_run"
+    },
+    {
+     "id": "F23",
+     "status": "not_run"
+    },
+    {
+     "id": "R27",
+     "status": "not_run"
+    },
+    {
+     "id": "R28",
+     "status": "not_run"
+    },
+    {
+     "id": "R29",
+     "status": "not_run"
+    },
+    {
+     "id": "R30",
+     "status": "not_run"
+    },
+    {
+     "id": "R31",
+     "status": "not_run"
+    },
+    {
+     "id": "R11g",
+     "status": "not_run"
+    }
+   ],
+   "note": "Unpaid checks (live, mainnet): paid steps not exercised"
+  },
+  {
    "slug": "with-silex",
    "project": "With Silex",
    "type": "merchant-paid-api",
@@ -1498,446 +1990,6 @@
     }
    ],
    "note": "Unpaid checks (live, mainnet): paid steps not exercised"
-  },
-  {
-   "slug": "agent-tip-jar",
-   "project": "Agent Tip Jar",
-   "type": "merchant-paid-api",
-   "repo": "https://github.com/matt8poi/agent-tip-jar",
-   "site": "https://tipjar.matthewshaw.dev",
-   "languages": [
-    "JavaScript",
-    "TypeScript"
-   ],
-   "chains": [
-    "EVM"
-   ],
-   "networks": [
-    "eip155:8453"
-   ],
-   "environment": "live-not-run",
-   "tier": null,
-   "tier_label": "not run yet",
-   "version": "1.7.0",
-   "contact": "@matt8poi",
-   "suite_tag": null,
-   "suite_status": null,
-   "checks_passed": null,
-   "checks_applicable": null,
-   "exercised": null,
-   "not_applicable": null,
-   "needs_self_hosted": null,
-   "na_reasons": {},
-   "last_run": null,
-   "tested_with": "not run yet",
-   "readme_badge": "not checked yet",
-   "free_run": false,
-   "program_end": null,
-   "evidence": null,
-   "badge": null,
-   "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/304",
-   "category": "services",
-   "category_label": "Service providers",
-   "how": "not run yet",
-   "attestation": null,
-   "checks": [
-    {
-     "id": "S0",
-     "status": "pass"
-    },
-    {
-     "id": "S1",
-     "status": "pass"
-    },
-    {
-     "id": "S2",
-     "status": "pass"
-    },
-    {
-     "id": "S3",
-     "status": "pass"
-    },
-    {
-     "id": "S4",
-     "status": "pass"
-    },
-    {
-     "id": "S5",
-     "status": "pass"
-    },
-    {
-     "id": "P1",
-     "status": "pass"
-    },
-    {
-     "id": "P2",
-     "status": "pass"
-    },
-    {
-     "id": "P3",
-     "status": "pass"
-    },
-    {
-     "id": "P4",
-     "status": "pass"
-    },
-    {
-     "id": "P5",
-     "status": "pass"
-    },
-    {
-     "id": "P6",
-     "status": "pass"
-    },
-    {
-     "id": "P7",
-     "status": "pass"
-    },
-    {
-     "id": "P9",
-     "status": "pass"
-    },
-    {
-     "id": "P10",
-     "status": "pass"
-    },
-    {
-     "id": "F1",
-     "status": "pass"
-    },
-    {
-     "id": "F2",
-     "status": "pass"
-    },
-    {
-     "id": "F3",
-     "status": "pass"
-    },
-    {
-     "id": "F4",
-     "status": "pass"
-    },
-    {
-     "id": "F5",
-     "status": "pass"
-    },
-    {
-     "id": "F6",
-     "status": "pass"
-    },
-    {
-     "id": "F7",
-     "status": "pass"
-    },
-    {
-     "id": "F8",
-     "status": "pass"
-    },
-    {
-     "id": "F9",
-     "status": "pass"
-    },
-    {
-     "id": "F10",
-     "status": "pass"
-    },
-    {
-     "id": "F11",
-     "status": "pass"
-    },
-    {
-     "id": "F12",
-     "status": "pass"
-    },
-    {
-     "id": "F13",
-     "status": "pass"
-    },
-    {
-     "id": "F14",
-     "status": "pass"
-    },
-    {
-     "id": "F14a",
-     "status": "pass"
-    },
-    {
-     "id": "F15",
-     "status": "pass"
-    },
-    {
-     "id": "F16",
-     "status": "pass"
-    },
-    {
-     "id": "R0",
-     "status": "pass"
-    },
-    {
-     "id": "R1",
-     "status": "pass"
-    },
-    {
-     "id": "R2",
-     "status": "pass"
-    },
-    {
-     "id": "R3",
-     "status": "pass"
-    },
-    {
-     "id": "R4",
-     "status": "pass"
-    },
-    {
-     "id": "R5",
-     "status": "pass"
-    },
-    {
-     "id": "R6",
-     "status": "pass"
-    },
-    {
-     "id": "R7",
-     "status": "pass"
-    },
-    {
-     "id": "R8",
-     "status": "pass"
-    },
-    {
-     "id": "R9",
-     "status": "pass"
-    },
-    {
-     "id": "R10",
-     "status": "pass"
-    },
-    {
-     "id": "R11",
-     "status": "pass"
-    },
-    {
-     "id": "R11a",
-     "status": "pass"
-    },
-    {
-     "id": "R11b",
-     "status": "pass"
-    },
-    {
-     "id": "R11c",
-     "status": "pass"
-    },
-    {
-     "id": "R11d",
-     "status": "pass"
-    },
-    {
-     "id": "R11e",
-     "status": "pass"
-    },
-    {
-     "id": "R11f",
-     "status": "pass"
-    },
-    {
-     "id": "W1",
-     "status": "pass"
-    },
-    {
-     "id": "W2",
-     "status": "pass"
-    },
-    {
-     "id": "W3",
-     "status": "pass"
-    },
-    {
-     "id": "R12",
-     "status": "pass"
-    },
-    {
-     "id": "R13",
-     "status": "pass"
-    },
-    {
-     "id": "R14",
-     "status": "pass"
-    },
-    {
-     "id": "R15",
-     "status": "pass"
-    },
-    {
-     "id": "R16",
-     "status": "pass"
-    },
-    {
-     "id": "R16a",
-     "status": "pass"
-    },
-    {
-     "id": "D1",
-     "status": "pass"
-    },
-    {
-     "id": "G1",
-     "status": "pass"
-    },
-    {
-     "id": "R17",
-     "status": "pass"
-    },
-    {
-     "id": "R18",
-     "status": "pass"
-    },
-    {
-     "id": "R19",
-     "status": "pass"
-    },
-    {
-     "id": "R20",
-     "status": "pass"
-    },
-    {
-     "id": "R20a",
-     "status": "pass"
-    },
-    {
-     "id": "R20b",
-     "status": "pass"
-    },
-    {
-     "id": "R20c",
-     "status": "pass"
-    },
-    {
-     "id": "R21",
-     "status": "pass"
-    },
-    {
-     "id": "C3",
-     "status": "pass"
-    },
-    {
-     "id": "C2",
-     "status": "pass"
-    },
-    {
-     "id": "C1",
-     "status": "pass"
-    },
-    {
-     "id": "C4",
-     "status": "pass"
-    },
-    {
-     "id": "C5",
-     "status": "pass"
-    },
-    {
-     "id": "C6",
-     "status": "pass"
-    },
-    {
-     "id": "C8",
-     "status": "pass"
-    },
-    {
-     "id": "C7",
-     "status": "pass"
-    },
-    {
-     "id": "R23",
-     "status": "pass"
-    },
-    {
-     "id": "R25",
-     "status": "pass"
-    },
-    {
-     "id": "R24",
-     "status": "pass"
-    },
-    {
-     "id": "R22",
-     "status": "pass"
-    },
-    {
-     "id": "U1",
-     "status": "pass"
-    },
-    {
-     "id": "U2",
-     "status": "pass"
-    },
-    {
-     "id": "U3",
-     "status": "pass"
-    },
-    {
-     "id": "B1",
-     "status": "pass"
-    },
-    {
-     "id": "B2",
-     "status": "pass"
-    },
-    {
-     "id": "B3",
-     "status": "pass"
-    },
-    {
-     "id": "X1",
-     "status": "pass"
-    },
-    {
-     "id": "X2",
-     "status": "pass"
-    },
-    {
-     "id": "F20",
-     "status": "pass"
-    },
-    {
-     "id": "F21",
-     "status": "pass"
-    },
-    {
-     "id": "F22",
-     "status": "pass"
-    },
-    {
-     "id": "F23",
-     "status": "pass"
-    },
-    {
-     "id": "R27",
-     "status": "pass"
-    },
-    {
-     "id": "R28",
-     "status": "pass"
-    },
-    {
-     "id": "R29",
-     "status": "pass"
-    },
-    {
-     "id": "R30",
-     "status": "pass"
-    },
-    {
-     "id": "R31",
-     "status": "pass"
-    },
-    {
-     "id": "R11g",
-     "status": "pass"
-    }
-   ]
   }
  ]
 }
