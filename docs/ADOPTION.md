@@ -55,6 +55,8 @@ For some projects the suite checks did not apply yet; those runs used my own cas
 | Stock Value Lens ([stockvaluelens.com](https://stockvaluelens.com/)) | GET https://stockvaluelens.com/api/v1/companies/AAPL/financials | 14 December 2026 |
 | paydlux.com | GET https://check.paydlux.com | 14 December 2026 |
 | calligraphyeda.com | 1 route on calligraphyeda.com | 15 December 2026 |
+| fresh402.com | api.fresh402.com (the four paid Web routes) | 13 December 2026 |
+| [XFeedAPI](https://xfeedapi.com/docs/x402) | GET https://api.xfeedapi.com/twitter/user/info, and the xfeedapi-js, xfeedapi-python and xfeedapi-go SDKs | 17 December 2026 |
 | mayim AgentGigs (mAG) — x402 demo endpoint | POST https://kari.mayim-mayim.com/api/bazaar/omikuji | 14 December 2026 (UTC) |
 | relayshield.net | POST https://api.relayshield.net/v1/payg/counterparty-screen | 13 December 2026 |
 | alaserver.com.br | 1 route on api.alaserver.com.br | 15 December 2026 |
