@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def npm_commands(text):
     """Every npm invocation in the run: blocks of action.yml, one string each (continuation lines joined)."""
-    code = "\n".join(l for l in text.split("\n") if not l.lstrip().startswith("#"))   # comments are not commands
+    code = "\n".join(line for line in text.split("\n") if not line.lstrip().startswith("#"))   # comments are not commands
     joined = re.sub(r"\\\s*\n\s*", " ", code)
     return [m.group(0).strip() for m in re.finditer(r"\bnpm\s+[^\n&|;)]*", joined)]
 
