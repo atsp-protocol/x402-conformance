@@ -23,8 +23,9 @@
 - The public matrix shows one badge and link per row; the attested verified date is recorded for suite-workflow runs.
   URL mode prefers IPv4 when both address families resolve and records connection failures as no answer, so a runner
   without an IPv6 route does not report a false ownership failure.
-- CI keeps the evidence matrix sharded by measured task cost from refreshed shard receipts, maps the facilitator
-  crosswalk checks used by the new catalogue, and leaves enough time for the expanded Python test matrix.
+- CI keeps the evidence matrix sharded by measured task cost from refreshed shard receipts, lists the facilitator
+  checks F14 and F20 to F23 in the USENIX crosswalk (each a gap until its rule is mapped), and leaves enough time for
+  the expanded Python test matrix.
 - The MCP checks name the suite in their User-Agent (XC-33). X1, X2 and `x402conf-svm mcp` sent their requests with
   the runtime's default User-Agent, so an operator could not tell them from other traffic, as the HTTP checks allow.
   Every request of an MCP session now carries `x402-conformance/<version> (+<repository>; via=<entry point>)`.

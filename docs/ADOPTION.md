@@ -21,7 +21,8 @@ If you run it, open an issue and I'll add you.
 | facilitator | results | date |
 |---|---|---|
 
-None yet. The live `GET /supported` checks in the README are my own read-only runs, not operator-published results.
+None yet. The live `GET /supported` checks of 2026-10-20 ([../evidence/2026-10-20-v1.3.0](../evidence/2026-10-20-v1.3.0)) are my own read-only runs,
+not operator-published results.
 
 ## Runs by arrangement
 
