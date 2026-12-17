@@ -10,7 +10,7 @@
  "tasks": [
   {
    "id": "XC-254",
-   "title": "P10 names the plain-HTTP local run: when the only problem is http:// entries on the target's own host and the target itself is http://, the result carries a hint; the verdict is unchanged",
+   "title": "P10 names the plain-HTTP local run: when the target is http:// and every problem is an http:// entry on the target's OWN host, the result carries a hint; the verdict is unchanged",
    "phase": "implement",
    "owner": "mgillr",
    "team": "engineering",
@@ -34,16 +34,17 @@
      "raise to the owner"
     ]
    },
-   "description": "check_well_known (src/x402conf/discovery.py) keeps every rule and its verdict. When the target URL's scheme is http and every problem P10 found is an entry that differs from the target only in being http:// on the same host (or a subdomain), the result's detail gains a 'hint' string: the manifest lists plain-HTTP URLs, which is expected on a local run over HTTP; a deployed manifest lists https:// URLs on its own host; run the check against the HTTPS deployment, or read the warning as a note on a local run. The hint is in P10's JSON detail and is printed beside P10 in the Action's job summary (cli.action_summary). No hint when the target is https, when any other problem is present (an off-host entry, the paid URL not listed, terms that match no live offer, a bad x402Version), or when there are no problems. docs/FIXES.md's P10 entry gains one sentence on the local case. Offline tests only: manifests and offers are fixtures, no request is made.",
+   "description": "check_well_known (src/x402conf/discovery.py) keeps every rule and its verdict. When the target URL's scheme is http and every problem P10 found is an entry that differs from the target only in being http:// on the SAME host (the target's exact hostname; a subdomain gets no hint, because a local run serves one host), the result's detail gains a 'hint' string: the manifest lists plain-HTTP URLs, which is expected on a local run over HTTP; a deployed manifest lists https:// URLs on its own host; run the check against the HTTPS deployment, or read the warning as a note on a local run. The hint is in P10's JSON detail and is printed beside P10 in the Action's job summary (cli.action_summary). No hint when the target is https, when any other problem is present, or when there are no problems. FIRST COMMIT, before any code change: tests/fixtures/p10_golden_xc254.json, the pass, severity and problem list of every existing P10 vector (at least 10: the fixtures of tests/test_offline.py, test_hostile_input.py and test_auto_listing.py that reach check_well_known), captured on the main commit the task starts from, whose sha the file records as 'base'. docs/FIXES.md's P10 entry gains one sentence on the local case. Offline tests only: manifests and offers are fixtures, no request is made.",
    "scope": {
     "allow": [
-     "src/x402conf/discovery.py",
-     "src/x402conf/cli.py",
-     "tests/test_p10_local_hint.py",
-     "docs/FIXES.md",
      "CHANGELOG.md",
-     "docs/VV.md",
+     "docs/FIXES.md",
      "docs/INTERDEPENDENCY.md",
+     "docs/VV.md",
+     "src/x402conf/cli.py",
+     "src/x402conf/discovery.py",
+     "tests/fixtures/p10_golden_xc254.json",
+     "tests/test_p10_local_hint.py",
      "vv/costs.json"
     ]
    },
@@ -51,7 +52,7 @@
     {
      "id": "XC-254-AC01",
      "mandatory": true,
-     "statement": "A target http://127.0.0.1:PORT/paid whose manifest lists http://127.0.0.1:PORT/paid with matching terms gets P10 failed as a warning, as before, and its detail carries a 'hint' that names the plain-HTTP local run and the https:// deployment",
+     "statement": "A target http://127.0.0.1:PORT/paid whose manifest lists http://127.0.0.1:PORT/paid with matching terms gets P10 failed as a warning, as before, and its detail carries a 'hint' that names the plain-HTTP local run and the https:// deployment; the same with http://localhost:PORT",
      "verifier": {
       "type": "command",
       "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_p10_local_hint.LocalHttp",
@@ -64,44 +65,55 @@
     {
      "id": "XC-254-AC02",
      "mandatory": true,
-     "statement": "No hint when the target is https://, when the manifest has any other problem (an off-host entry, the paid URL not listed, terms that match no live offer, a bad x402Version), or when P10 passes",
+     "statement": "No hint in each of six cases, one name-guarded test each (test_no_hint_<case>): an https:// target; an http:// target whose manifest has an http:// entry on ANOTHER host; an http:// entry on a subdomain of the target; the paid URL not listed; terms that match no live offer; a bad x402Version (each beside an otherwise hint-worthy manifest)",
      "verifier": {
       "type": "command",
-      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_p10_local_hint.NoHint",
+      "cmd": "o=$(PYTHONPATH=src python3 -m unittest -v tests.test_p10_local_hint.NoHint 2>&1); r=$?; printf '%s\\n' \"$o\"; for k in https_target other_host subdomain paid_url_not_listed terms_no_live_offer bad_version; do printf '%s' \"$o\" | grep -q \"test_no_hint_$k .* ok\" || { echo \"missing or failing: test_no_hint_$k\"; exit 1; }; done; exit $r",
       "expect_exit": 0,
       "timeout_s": 120,
-      "min_tests": 4,
+      "min_tests": 6,
       "max_skipped": 0
      }
     },
     {
      "id": "XC-254-AC03",
      "mandatory": true,
-     "statement": "P10's pass/fail, severity and problem list are the same with and without the change for every vector of the existing P10 tests (the hint is the only new key)",
+     "statement": "For every vector in tests/fixtures/p10_golden_xc254.json (at least 10), one test per vector computes P10 twice, with src/x402conf/discovery.py as it is at the file's 'base' commit (read with git show and loaded as a module) and with the changed code; both give exactly the recorded pass, severity and problem list, and the hint is the only key the changed code may add",
      "verifier": {
       "type": "command",
       "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_p10_local_hint.Unchanged",
       "expect_exit": 0,
       "timeout_s": 300,
-      "min_tests": 1,
+      "min_tests": 10,
       "max_skipped": 0
      }
     },
     {
      "id": "XC-254-AC04",
      "mandatory": true,
-     "statement": "The Action's job summary (cli.action_summary) prints the hint beside P10 when it is present",
+     "statement": "The golden file's 'base' is an ancestor of HEAD and its src/x402conf/discovery.py has no hint, so the recorded behaviour is the behaviour before this task",
+     "verifier": {
+      "type": "command",
+      "cmd": "b=$(python3 -c \"import json;print(json.load(open('tests/fixtures/p10_golden_xc254.json'))['base'])\") && git merge-base --is-ancestor \"$b\" HEAD && git show \"$b:src/x402conf/discovery.py\" > /dev/null && ! git show \"$b:src/x402conf/discovery.py\" | grep -q hint",
+      "expect_exit": 0,
+      "timeout_s": 120
+     }
+    },
+    {
+     "id": "XC-254-AC05",
+     "mandatory": true,
+     "statement": "The Action's job summary (cli.action_summary) prints the hint beside P10 when it is present, and prints nothing extra when it is not",
      "verifier": {
       "type": "command",
       "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_p10_local_hint.Report",
       "expect_exit": 0,
       "timeout_s": 120,
-      "min_tests": 1,
+      "min_tests": 2,
       "max_skipped": 0
      }
     },
     {
-     "id": "XC-254-AC05",
+     "id": "XC-254-AC06",
      "mandatory": true,
      "statement": "docs/FIXES.md's P10 entry says what a plain-HTTP local run shows and why it is still a warning",
      "verifier": {
@@ -109,6 +121,22 @@
       "file": "docs/FIXES.md",
       "pattern": "local run over plain HTTP",
       "must": "present"
+     }
+    },
+    {
+     "id": "XC-254-AC07",
+     "mandatory": true,
+     "statement": "Every changed file is inside this task's scope",
+     "verifier": {
+      "type": "scope"
+     }
+    },
+    {
+     "id": "XC-254-AC08",
+     "mandatory": true,
+     "statement": "Committed and pushed to main",
+     "verifier": {
+      "type": "pushed"
      }
     }
    ],

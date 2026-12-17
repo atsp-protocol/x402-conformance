@@ -201,7 +201,7 @@ graph LR
   XC_251["XC-251<br/>F23: an ERC-7710 exact payload is structurally v..."]
   XC_252["XC-252<br/>Probe --full: expose the route-and-double librar..."]
   XC_253["XC-253<br/>R31: duplicate or conflicting payment headers ar..."]
-  XC_254("XC-254<br/>P10 names the plain-HTTP local run: when the onl...")
+  XC_254("XC-254<br/>P10 names the plain-HTTP local run: when the tar...")
   XC_M1["XC-M1<br/>M1 Devnet runner: F1-F6 over real x402 V2 /verif..."]
   XC_M2["XC-M2<br/>M2 Facilitator matrix: >= 3 devnet facilitator r..."]
   XC_M3["XC-M3<br/>M3 Lean models: timeouts, settlement_pending rec..."]
@@ -1011,7 +1011,7 @@ Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
 | XC-251 F23: an ERC-7710 exact payload is structurally validated at /verify | implement | done | XC-60 | - | F23, R-F10 | 6 (command 4, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
 | XC-252 Probe --full: expose the route-and-double library checks through the CLI and Action | implement | done | XC-140, XC-138 | - | R-CLI, R-PROBE | 4 (command 2, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
 | XC-253 R31: duplicate or conflicting payment headers are refused | implement | done | XC-42, XC-90 | - | R31, R-HEADER | 5 (command 3, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
-| XC-254 P10 names the plain-HTTP local run: when the only problem is http:// entries on the target's own host and the target itself is http://, the result carries a hint; the verdict is unchanged | implement | proposed | - | - | P10, R-DISCOVERY, R-DOCS | 5 (command 4, grep 1) | `src/x402conf/discovery.py`; `src/x402conf/cli.py`; `tests/test_p10_local_hint.py`; `docs/FIXES.md`; `CHANGELOG.md`; `docs/VV.md`; `docs/INTERDEPENDENCY.md`; `vv/costs.json` |
+| XC-254 P10 names the plain-HTTP local run: when the target is http:// and every problem is an http:// entry on the target's OWN host, the result carries a hint; the verdict is unchanged | implement | proposed | - | - | P10, R-DISCOVERY, R-DOCS | 8 (command 5, grep 1, pushed 1, scope 1) | `CHANGELOG.md`; `docs/FIXES.md`; `docs/INTERDEPENDENCY.md`; `docs/VV.md`; `src/x402conf/cli.py`; `src/x402conf/discovery.py`; `tests/fixtures/p10_golden_xc254.json`; `tests/test_p10_local_hint.py`; `vv/costs.json` |
 | XC-M1 M1 Devnet runner: F1-F6 over real x402 V2 /verify and /settle on Solana devnet | implement | done | XC-05 | XC-51 | R-GRANT | 5 (command 1, file_exists 1, grep 1, pushed 1, scope 1) | `src/x402conf/devnet/**`; `tests/test_devnet.py`; `evidence/devnet/**` |
 | XC-M2 M2 Facilitator matrix: >= 3 devnet facilitator reports, with operator permission | verify | signed | XC-05 | - | R-GRANT | 4 (command 1, grep 1, pushed 1, scope 1) | `evidence/matrix/**`; `docs/MATRIX.md` |
 | XC-M3 M3 Lean models: timeouts, settlement_pending reconciliation, concurrent settles | verify | done | XC-05 | XC-24 | R-GRANT | 4 (file_exists 1, grep 1, pushed 1, scope 1) | `lean/X402Conformance/Pending.lean` |
