@@ -26,7 +26,7 @@ Release map: [RELEASES.md](https://github.com/atsp-protocol/x402-conformance/blo
 How the project is run: [GOVERNANCE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/GOVERNANCE.md).
 
 <!-- docs-aligned:counts -->
-The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 199 tasks and 1303 acceptance criteria; 126 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
+The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 199 tasks and 1303 acceptance criteria; 151 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
 <!-- /docs-aligned:counts -->
 
 ## 60-second quickstart
