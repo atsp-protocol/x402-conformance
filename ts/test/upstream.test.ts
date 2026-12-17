@@ -1,7 +1,7 @@
 // CodeQL first run on main (17 Dec 2026): js/polynomial-redos at client-header.ts and discovery.ts, and
-// js/stack-trace-exposure at the eight loopback proxies. trimTrailing is linear on a long run; a proxy whose upstream
-// refuses answers the client under test with a fixed text and logs the cause to the suite's stderr; no proxy in src/
-// writes an error's text to the client any more.
+// js/stack-trace-exposure at the eight loopback proxies. The first three tests are GUARDS on the helpers (they need
+// upstream.ts, so they do not show main's behaviour); the red-first proof is the last two here (no rs.end(String(e)) in
+// src/, the two regex trims gone: red on main) and test/proxy-error.test.ts (a REAL proxy: red on main).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -13,7 +13,7 @@ import { trimTrailing, upstreamFailed, UPSTREAM_ERROR } from "../src/upstream.js
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "src");
 
-test("trimTrailing removes only the run at the end", () => {
+test("guard: trimTrailing removes only the run at the end", () => {
   assert.equal(trimTrailing("abc==", "="), "abc");
   assert.equal(trimTrailing("a=b=", "="), "a=b");
   assert.equal(trimTrailing("===", "="), "");
@@ -22,7 +22,7 @@ test("trimTrailing removes only the run at the end", () => {
   assert.equal(trimTrailing("no-trailer", "/"), "no-trailer");
 });
 
-test("trimTrailing is linear on a long run that is not at the end", () => {
+test("guard: trimTrailing is linear on a long run that is not at the end", () => {
   const s = "=".repeat(200_000) + "x";
   const t0 = process.hrtime.bigint();
   assert.equal(trimTrailing(s, "="), s);
@@ -31,7 +31,7 @@ test("trimTrailing is linear on a long run that is not at the end", () => {
   assert.ok(ms < 200, `took ${ms} ms`);
 });
 
-test("a proxy whose upstream refuses sends the fixed text and logs the cause to stderr", async () => {
+test("guard: a test-local proxy using upstreamFailed sends the fixed text and logs the cause to stderr", async () => {
   // an upstream port with nothing listening: take a port, close it
   const dead = http.createServer();
   await new Promise<void>((ok) => dead.listen(0, "127.0.0.1", ok));
