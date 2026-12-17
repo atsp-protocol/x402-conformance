@@ -240,12 +240,14 @@ accepts a payment in a token the route never priced, so the resource server serv
 authorization or the on-chain transfer and require an exact match.
 
 ## F15
-**What failed.** `/verify` was given a non-object body, an empty object, or a body with no authorization. It answered HTTP 5xx, or the library raised and nothing turned that into `invalid_payload`.
+**What failed.** `/verify` was given a non-object body, an empty object, or a body with no authorization. It answered HTTP 5xx, or `isValid: true`, or the library raised and nothing turned that into a structured refusal.
 **Why it matters.** A malformed payload is a client error. A 5xx says the facilitator failed, so a caller retries or treats the route as down, and the failure is not the structured reject V2 §9 names.
-**How to fix it.** On those three bodies, return HTTP 400 or HTTP 200 with `isValid: false` and `invalidReason: invalid_payload`. Catch the decode error. Do not let it become an unhandled exception.
+**How to fix it.** On those three bodies, answer with a structured refusal: HTTP 400 or 422, or HTTP 200 with `isValid: false` and an `invalidReason`. Catch the decode error. Do not let it become an unhandled exception.
+
+F15 records the reason you give and does not require one code: V2 §9 lists `invalid_payload` and `invalid_x402_version` among others without saying which a malformed payload gets or in which order a facilitator checks, and a payload with no `x402Version` of its own may rightly be refused on the version first. A reason outside V2 §9 is noted beside the result, not failed.
 
 ## F16
-**What failed.** The facilitator is registered for one testnet and was given a requirement for a different network in the same family. It answered `isValid: true`.
+**What failed.** The facilitator is registered for one testnet and was given a correctly signed payment for a different network in the same family. It answered `isValid: true`. (F16 is graded on a signed payload: an unsigned body cannot show that a refusal came from the network check, so the unpaid facilitator run leaves F16 to the self-hosted run.)
 **Why it matters.** A family prefix is not a registration. Accepting every network in the family settles a payment against a network the facilitator did not advertise.
 **How to fix it.** Compare the requirement's CAIP-2 `network` to the exact ids you registered. Answer `isValid: false` with `invalid_network` or `unsupported_scheme`. Do not treat `eip155:*` as registered.
 

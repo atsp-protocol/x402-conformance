@@ -26,7 +26,7 @@ Release map: [RELEASES.md](https://github.com/atsp-protocol/x402-conformance/blo
 How the project is run: [GOVERNANCE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/GOVERNANCE.md).
 
 <!-- docs-aligned:counts -->
-The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 199 tasks and 1303 acceptance criteria; 151 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
+The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 201 tasks and 1321 acceptance criteria; 151 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
 <!-- /docs-aligned:counts -->
 
 ## 60-second quickstart
@@ -242,7 +242,7 @@ asset with no token contract (F12), a payment in a different asset at the quoted
 a payment authorized for another network accepted when amount, recipient and asset match (F14), an EIP-3009 signature
 over an EIP-712 domain without `chainId` replayed from one network onto another and accepted (F14a, a real signature
 from a throwaway key generated per run), a non-object, empty or authorization-less `/verify` body answered with an
-HTTP 5xx instead of `invalid_payload` (F15), a facilitator registered for one testnet accepting another testnet of the
+HTTP 5xx instead of a structured refusal (F15), a facilitator registered for one testnet accepting another testnet of the
 same family or a family wildcard (F16, graded in the suite's own tests; no CLI mode runs it yet), and a facilitator whose `/supported` lists no kinds, or a listed kind that
 `/verify` answers with an exception or with `isValid: false` and no `invalidReason` (S5). F14a, F15 and F16 are new in
 1.7.0, F13 and F14 in 1.6.0, F12 and S5 in 1.5.0. `offline` runs all of them but F16 against built-in doubles: it's a self-test of

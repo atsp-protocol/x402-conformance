@@ -781,9 +781,9 @@ class F15(unittest.TestCase):
         self.assertTrue(r["pass"], r)
         for name in ("non_object", "empty_object", "authorization_less"):
             got = r["detail"][name]
-            self.assertIsInstance(got, dict, name)
-            self.assertIs(got.get("isValid"), False, name)
-            self.assertEqual(got.get("invalidReason"), "invalid_payload", name)
+            self.assertEqual(got.get("verdict"), "pass", name)   # XC-255: a structured refusal, reason recorded
+            self.assertIs(got["answer"].get("isValid"), False, name)
+            self.assertEqual(got.get("reason"), "invalid_payload", name)
 
     def test_three_http_500_builds_are_caught(self):
         for name in ("http_500_non_object", "http_500_empty", "http_500_no_authorization"):
