@@ -2,6 +2,7 @@
 2026: the XC-254 proposal on main made the line say 'proposed in unsigned addenda (XC-254)' and the signed check failed).
 The pending proposals are named in docs/VV.md's 'At a glance' line instead."""
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -44,7 +45,22 @@ class CountsLine(unittest.TestCase):
 
     def test_the_pending_proposals_are_named_in_vv_at_a_glance(self):
         vv = [v for k, v in self.blocks.items() if k[0] == "docs/VV.md"]
-        self.assertTrue(any(all(x in v for x in self.proposed) and "unsigned addend" in v for v in vv), vv)
+        self.assertTrue(any(set(self.proposed) <= named(v) and "unsigned addend" in v for v in vv), (self.proposed, vv))
+
+    def test_a_range_names_every_id_inside_it(self):
+        # the generator writes three or more proposals as a range ('XC-254 to XC-256'); a missing id must still fail
+        self.assertEqual(named("proposed in unsigned addenda (XC-254 to XC-256)"), {"XC-254", "XC-255", "XC-256"})
+        self.assertEqual(named("(XC-254, XC-256)"), {"XC-254", "XC-256"})
+        self.assertFalse({"XC-255"} <= named("(XC-254, XC-256)"))
+
+
+def named(text):
+    """The task ids a generated line names, a range 'XC-a to XC-b' counting every id inside it."""
+    out = set()
+    for a, b in re.findall(r"XC-(\d+) to XC-(\d+)", text):
+        out |= {f"XC-{n}" for n in range(int(a), int(b) + 1)}
+    out |= set(re.findall(r"XC-\d+", text))
+    return out
 
 
 if __name__ == "__main__":
