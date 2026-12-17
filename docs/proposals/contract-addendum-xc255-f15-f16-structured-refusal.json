@@ -165,6 +165,7 @@
           "docs/SPEC.md",
           "docs/TRACEABILITY.md",
           "docs/VV.md",
+          "docs/site/mutation-matrix.json",
           "src/x402conf/harness.py",
           "src/x402conf/mock.py",
           "src/x402conf/spec.py",
