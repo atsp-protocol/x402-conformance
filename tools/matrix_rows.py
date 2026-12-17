@@ -786,7 +786,7 @@ input,select{{padding:.35rem;max-width:100%;}} img{{max-width:100%;height:auto;}
 </head>
 <body>
 <main>
-<nav><a href="/matrix/">Matrix</a> <a href="/get-listed/">Get listed</a> <a href="/">Home</a></nav>
+<nav><a href="../matrix/">Matrix</a> <a href="../get-listed/">Get listed</a> <a href="../">Home</a></nav>
 <h1>x402-conformance matrix</h1>
 <p>Projects that accepted to be listed, opt-in only, in two tiers; checks are mappings to spec text and a listing is
 not a certification. <a href="{FORM}">Add or update your row</a>. Data: <a href="rows.json">rows.json</a>, CC BY 4.0,
@@ -1048,7 +1048,7 @@ pre{{background:#f6f8fa;padding:.8rem;overflow-x:auto}} code{{font-size:.9em}} n
 </head>
 <body>
 <main>
-<nav><a href="/matrix/">Matrix</a> <a href="/get-listed/">Get listed</a> <a href="/">Home</a></nav>
+<nav><a href="../matrix/">Matrix</a> <a href="../get-listed/">Get listed</a> <a href="../">Home</a></nav>
 {body}
 </main>
 </body>
