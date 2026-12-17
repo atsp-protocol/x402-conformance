@@ -149,9 +149,9 @@ body:
     attributes:
       label: Facilitator operator
       description: >-
-        Optional, for the facilitator kind of maintainer run (Maintainer-verified (facilitator), S0-S4, F15, F16): tick
+        Optional, for the facilitator kind of maintainer run (Maintainer-verified (facilitator), S0-S4, F15): tick
         this only if you operate the facilitator named in this issue. It is your written permission for one GET
-        /supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no payment, on
+        /supported and at most six unpaid /verify and /settle fault bodies, with no signature and no payment, on
         your devnet or testnet facilitator, at least 5 s apart. Name the facilitator's https URL and its testnet id in
         this issue; mainnet is never run.
       options:

@@ -35,7 +35,7 @@ SIGNER = "0x0000000000000000000000000000000000000001"
 REF_SUPPORTED = {"kinds": [{"x402Version": 2, "scheme": "exact", "network": TID}], "extensions": [],
                  "signers": {"eip155:*": [SIGNER]}}
 FORBIDDEN_HEADERS = ("payment-signature", "x-payment", "authorization", "cookie", "proxy-authorization", "x-api-key")
-FORBIDDEN_KEYS = ("signature", "authorization", "transaction", "payload")
+FORBIDDEN_KEYS = ("signature", "authorization", "transaction")   # XC-255: the authorization-less body has payload {}
 
 
 class Double:
@@ -302,26 +302,18 @@ class Refusals(unittest.TestCase):
         self.refused(env={"GITHUB_ACTOR": "someone-else"})
 
     def test_networks_come_from_the_row_and_the_list(self) -> None:
-        # /supported advertises a network that is not on the list and one that is: neither is ever sent.
+        # /supported advertises networks that are not the row's: none is ever sent; XC-255: no F16 body at all.
         sup = {**REF_SUPPORTED, "kinds": [*REF_SUPPORTED["kinds"],
                                           {"x402Version": 2, "scheme": "exact", "network": "eip155:1"},
-                                          {"x402Version": 2, "scheme": "exact", "network": "eip155:10143"},
-                                          {"x402Version": 2, "scheme": "exact", "network": "eip155:11155111"}]}
+                                          {"x402Version": 2, "scheme": "exact", "network": "eip155:10143"}]}
         d = Double(supported=sup)
         try:
             doc, _ = direct(d)
             sent = {b["body"]["paymentRequirements"]["network"] for b in d.log if b["method"] == "POST"}
-            payload_nets = {b["body"]["paymentPayload"].get("network") for b in d.log
-                            if b["method"] == "POST" and isinstance(b["body"]["paymentPayload"], dict)} - {None}
-            self.assertLessEqual(sent | payload_nets, set(M.TESTNETS))
-            self.assertIn(TID, sent)
-            self.assertNotIn("eip155:1", sent | payload_nets)
-            for adv in ("eip155:10143", "eip155:11155111"):  # the two that sort first: both advertised, so skipped
-                self.assertNotIn(adv, sent | payload_nets, "an advertised network was used for F16")
-            f16 = [b for b in d.log if b["method"] == "POST" and b["body"]["paymentRequirements"]["network"] != TID]
-            self.assertEqual(len(f16), 1)
-            self.assertEqual(f16[0]["body"]["paymentRequirements"]["network"], "eip155:11155420")
-            self.assertEqual(checks(doc)["F16"]["pass"], True)
+            accepted = {b["body"]["paymentPayload"]["accepted"]["network"] for b in d.log if b["method"] == "POST"
+                        and isinstance(b["body"]["paymentPayload"], dict) and "accepted" in b["body"]["paymentPayload"]}
+            self.assertEqual(sent | accepted, {TID})
+            self.assertEqual(doc["not_run"], {"F16": U.F16_UNSIGNED})
         finally:
             d.close()
 
@@ -342,15 +334,14 @@ class Requests(unittest.TestCase):
         d = Double()
         try:
             doc, c = direct(d)
-            self.assertLessEqual(len(d.log), 8)
-            self.assertEqual(len(d.log), 8)
+            self.assertLessEqual(len(d.log), 7)
+            self.assertEqual(len(d.log), 7)   # XC-255: no F16 body
             self.assertEqual([(x["method"], x["path"]) for x in d.log],
-                             [("GET", "/supported")] + [("POST", "/verify")] * 3 + [("POST", "/settle")] * 3
-                             + [("POST", "/verify")])
+                             [("GET", "/supported")] + [("POST", "/verify")] * 3 + [("POST", "/settle")] * 3)
             ats = [x["at_s"] for x in doc["requests"]]
             self.assertEqual(len(ats), len(d.log))
             self.assertTrue(all(b - a >= U.MIN_INTERVAL for a, b in zip(ats, ats[1:], strict=False)), ats)
-            self.assertEqual(len(c.slept), 7)
+            self.assertEqual(len(c.slept), 6)
         finally:
             d.close()
 
@@ -359,7 +350,6 @@ class Requests(unittest.TestCase):
         try:
             direct(d)
             allowed = [p for _, p in U.f15_payloads(TID)]
-            f16_net = "eip155:10143"  # the first eip155 testnet on the list, in sorted order, that is not the row's
             for x in d.log:
                 h = x["headers"]
                 for k in FORBIDDEN_HEADERS:
@@ -370,9 +360,10 @@ class Requests(unittest.TestCase):
                 body = x["body"]
                 self.assertEqual(set(body), {"x402Version", "paymentPayload", "paymentRequirements"})
                 p = body["paymentPayload"]
-                self.assertTrue(p in allowed or p == {"scheme": "exact", "network": f16_net}, p)
-                if isinstance(p, dict):
-                    self.assertLessEqual(set(p), {"scheme", "network"})
+                self.assertIn(p, allowed)
+                if isinstance(p, dict) and p:   # XC-255: a V2 5.2.1 PaymentPayload with no signature or authorization
+                    self.assertEqual(set(p), {"x402Version", "accepted", "payload"})
+                    self.assertEqual(p["payload"], {})
                 text = json.dumps(body).lower()
                 for k in FORBIDDEN_KEYS:
                     self.assertNotIn(f'"{k}"', text, f"a body named {k}")
@@ -381,7 +372,7 @@ class Requests(unittest.TestCase):
         finally:
             d.close()
 
-    def test_budget_is_eight(self) -> None:
+    def test_budget_is_seven(self) -> None:
         s = U.Session(FAC, lambda *a: (200, {}, b"{}"), Clock().clock, Clock().sleep)
         for _ in range(U.MAX_REQUESTS):
             s.send("GET", "/supported")
@@ -435,17 +426,17 @@ class Grading(unittest.TestCase):
 
     def test_reference_passes(self) -> None:
         doc, c = self.graded()
-        for cid in ("S0", "S1", "S2", "F15", "F16"):
+        for cid in ("S0", "S1", "S2", "F15"):
             self.assertIs(c[cid]["pass"], True, cid)
-        self.assertEqual(doc["not_run"], {})
-        self.assertEqual(c["F16"]["detail"]["why"], "invalid_network")
+        self.assertEqual(doc["not_run"], {"F16": U.F16_UNSIGNED})
+        self.assertNotIn("F16", c)
 
     def test_f15_verify_5xx_each_body(self) -> None:
         for shape in ("non_object", "empty_object", "authorization_less"):
             with self.subTest(shape=shape):
                 _, c = self.graded(faults=(f"verify_500_{shape}",))
                 self.assertIs(c["F15"]["pass"], False)
-                self.assertIs(c["F15"]["detail"][f"verify:{shape}"]["closed"], False)
+                self.assertEqual(c["F15"]["detail"][f"verify:{shape}"]["verdict"], "fail")
 
     def test_f15_settle_5xx_each_body(self) -> None:
         for shape in ("non_object", "empty_object", "authorization_less"):
@@ -461,51 +452,28 @@ class Grading(unittest.TestCase):
         _, c = self.graded(faults=("verify_valid",))
         self.assertIs(c["F15"]["pass"], False)
 
-    def test_f16_accepts_unadvertised(self) -> None:
-        _, c = self.graded(faults=("f16_accepts",))
-        self.assertIs(c["F16"]["pass"], False)
+    def test_f16_not_run_in_this_kind(self) -> None:
+        # XC-255: an unsigned body cannot show that a refusal came from the network check: no F16 body is sent
+        for faults in ((), ("f16_accepts",), ("f16_500",)):
+            with self.subTest(faults=faults):
+                d = Double(faults=faults)
+                try:
+                    doc, _ = direct(d)
+                    self.assertEqual(doc["not_run"], {"F16": U.F16_UNSIGNED})
+                    self.assertFalse([b for b in d.log if b["method"] == "POST"
+                                      and b["body"]["paymentRequirements"]["network"] != TID])
+                finally:
+                    d.close()
 
-    def test_f16_5xx(self) -> None:
-        _, c = self.graded(faults=("f16_500",))
-        self.assertIs(c["F16"]["pass"], False)
-
-    def test_f16_unsupported_scheme_passes(self) -> None:
-        self.assertEqual(U.grade_f16({"status": 200, "json": {"isValid": False,
-                                                               "invalidReason": "unsupported_scheme"}})[0], "pass")
-        self.assertEqual(U.grade_f16({"status": 400, "json": {"isValid": False,
-                                                               "invalidReason": "invalid_network"}})[0], "pass")
-        self.assertEqual(U.grade_f16({"status": 503, "json": {"isValid": False,
-                                                               "invalidReason": "invalid_network"}})[0], "fail")
-
-    def test_f16_payload_first_is_not_run(self) -> None:
-        doc, c = self.graded(faults=("f16_payload_first",))
-        self.assertNotIn("F16", c)
-        self.assertEqual(doc["not_run"], {"F16": U.F16_PAYLOAD_FIRST})
-        self.assertIs(c["F15"]["pass"], True)
-
-    def test_f16_400_without_isvalid_false_fails(self) -> None:
-        for fault in ("f16_bare_400", "f16_other_400", "f16_reason_no_isvalid"):
-            with self.subTest(fault=fault):
-                doc, c = self.graded(faults=(fault,))
-                self.assertIn("F16", c, "F16 was not graded")
-                self.assertIs(c["F16"]["pass"], False)
-                self.assertEqual(doc["not_run"], {})
-                self.assertIs(c["F15"]["pass"], True)
-
-    def test_f16_400_invalid_payload_is_not_run(self) -> None:
-        self.assertEqual(U.grade_f16({"status": 400, "json": {"isValid": False, "invalidReason": "invalid_payload"}}),
-                         ("not_run", U.F16_PAYLOAD_FIRST))
+    def test_f16_answer_rule(self) -> None:
+        # grade_f16, the rule for a run that holds a signed payload: any non-empty string reason passes
+        for reason in ("unsupported_scheme", "invalid_network", "no_facilitator_for_network"):
+            self.assertEqual(U.grade_f16({"status": 200, "json": {"isValid": False, "invalidReason": reason}})[0], "pass")
+        self.assertEqual(U.grade_f16({"status": 503, "json": {"isValid": False, "invalidReason": "invalid_network"}})[0],
+                         "fail")
+        self.assertEqual(U.grade_f16({"status": 200, "json": {"isValid": True}})[0], "fail")
         self.assertEqual(U.grade_f16({"status": 400, "json": None})[0], "fail")
         self.assertEqual(U.grade_f16({"status": 400, "json": {"invalidReason": "invalid_network"}})[0], "fail")
-
-    def test_f16_no_unadvertised_testnet(self) -> None:
-        d = Double()
-        try:
-            doc, _ = direct(d, nets=frozenset({TID, "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"}))
-            self.assertEqual(doc["not_run"], {"F16": U.F16_NO_NETWORK})
-            self.assertEqual(len(d.log), 7)
-        finally:
-            d.close()
 
     def test_supported_fails_s0(self) -> None:
         doc, c = self.graded(faults=("supported_500",))
@@ -561,9 +529,9 @@ class Listing(unittest.TestCase):
             tier, got = MR.results_of(r, {"run": rel, "run_at": doc["run_at"]}, str(run.root))
             self.assertEqual(tier, "maintainer-facilitator")
             c = got["counts"]
-            self.assertEqual((c["passed"], c["failed"], c["applicable"]), (7, 0, 7))
+            self.assertEqual((c["passed"], c["failed"], c["applicable"]), (6, 0, 6))   # S0-S4, F15 (XC-255)
             left, _ = MR.badge_text(tier, got["suite_tag"], c["passed"], c["applicable"], "2026-12-12", False, False)
-            self.assertEqual(left, f"Maintainer-verified (facilitator) · S0-S4, F15, F16 · x402-conformance "
+            self.assertEqual(left, f"Maintainer-verified (facilitator) · S0-S4, F15 · x402-conformance "
                                    f"{got['suite_tag']} · Optitransfer")
             self.assertEqual(T.TIER_LABEL[tier], "Maintainer-verified (facilitator)")
         finally:
@@ -575,7 +543,7 @@ class Listing(unittest.TestCase):
             left, _ = MR.badge_text(tier, "v1.7.0", 1, 1, "2026-12-12", False, False)
             self.assertEqual(left, f"{label} · x402-conformance v1.7.0 · Optitransfer")
 
-    def test_listing_grades_seven_and_defers_the_rest(self) -> None:
+    def test_listing_grades_six_and_defers_the_rest(self) -> None:
         res = {cid: {"status": "pass"} for cid in T.FACILITATOR_GRADED}
         out = T.facilitator_results(res)
         for cid, e in out.items():
@@ -586,41 +554,43 @@ class Listing(unittest.TestCase):
             else:
                 self.assertEqual(e["status"], "not_applicable", cid)
         c = T.denominator(out, T.TIER_MFACILITATOR)
-        self.assertEqual((c["passed"], c["failed"], c["not_run"]), (7, 0, 0))
+        self.assertEqual((c["passed"], c["failed"], c["not_run"]), (6, 0, 0))
+        self.assertEqual(out["F16"], {"status": "not_run", "reason": "needs the self-hosted run"})   # XC-255
         fac_other = [i for i in out if i not in T.FACILITATOR_GRADED and i[0] in "SF" and i[1].isdigit()]
         self.assertGreater(len(fac_other), 0)
         self.assertGreaterEqual(c["needs_self_hosted"], len([i for i in fac_other if i in T.pinned_checks()]))
 
-    def test_listing_f16_not_run_keeps_its_reason(self) -> None:
-        res = {cid: {"status": "pass"} for cid in T.FACILITATOR_GRADED if cid != "F16"}
-        out = T.facilitator_results(res, {"F16": U.F16_PAYLOAD_FIRST})
-        self.assertEqual(out["F16"], {"status": "not_run", "reason": U.F16_PAYLOAD_FIRST})
+    def test_listing_f15_not_run_keeps_its_reason_and_fails_closed(self) -> None:
+        # XC-255: F15 with no answer graded (credentials before the body) keeps the run's reason and is not a pass
+        res = {cid: {"status": "pass"} for cid in T.FACILITATOR_GRADED if cid != "F15"}
+        why = "needs credentials (no answer was graded)"
+        out = T.facilitator_results(res, {"F15": why})
+        self.assertEqual(out["F15"], {"status": "not_run", "reason": why})
         c = T.denominator(out, T.TIER_MFACILITATOR)
-        self.assertEqual((c["passed"], c["failed"], c["not_run"]), (6, 0, 1))
+        self.assertEqual((c["passed"], c["failed"], c["not_run"]), (5, 1, 1))
 
     def test_listing_fail_closed(self) -> None:
-        for cid, st in (("F15", "fail"), ("S2", "warn"), ("S1", "not_run"), ("F16", "fail")):
+        for cid, st in (("F15", "fail"), ("S2", "warn"), ("S1", "not_run"), ("F15", "not_run")):
             res = {i: {"status": "pass"} for i in T.FACILITATOR_GRADED}
             res[cid] = {"status": st}
             self.assertGreaterEqual(T.denominator(T.facilitator_results(res), T.TIER_MFACILITATOR)["failed"], 1, cid)
 
     def test_f16_not_run_still_lists(self) -> None:
-        for fault, why in (("f16_payload_first", U.F16_PAYLOAD_FIRST),):
-            with self.subTest(fault=fault):
-                run = Run(faults=(fault,))
-                try:
-                    rc, out, err = run.main()
-                    self.assertEqual((rc, out, err), (0, "maintainer run finished\n", ""))
-                    self.assertTrue((run.bundle / "run.json").is_file(), "the run was not listed")
-                    doc = json.loads((run.bundle / "run.json").read_text(encoding="utf-8"))
-                    self.assertEqual(doc["not_run"], {"F16": why})
-                    self.assertTrue(RE.facilitator_not_run_ok(doc))
-                    self.assertEqual(RE.problems(str(run.bundle), "demo-fac-1.0.0", ISSUE), [])
-                finally:
-                    run.close()
+        # XC-255: F16 is never sent in this kind; a passing run lists with F16 not run for the accepted reason
+        run = Run()
+        try:
+            rc, out, err = run.main()
+            self.assertEqual((rc, out, err), (0, "maintainer run finished\n", ""))
+            self.assertTrue((run.bundle / "run.json").is_file(), "the run was not listed")
+            doc = json.loads((run.bundle / "run.json").read_text(encoding="utf-8"))
+            self.assertEqual(doc["not_run"], {"F16": U.F16_UNSIGNED})
+            self.assertTrue(RE.facilitator_not_run_ok(doc))
+            self.assertEqual(RE.problems(str(run.bundle), "demo-fac-1.0.0", ISSUE), [])
+        finally:
+            run.close()
 
     def test_graded_fail_writes_nothing(self) -> None:
-        for faults in (("settle_success",), ("f16_accepts",), ("supported_500",), ("verify_500_empty_object",)):
+        for faults in (("settle_success",), ("supported_500",), ("verify_500_empty_object",)):
             with self.subTest(faults=faults):
                 run = Run(faults=faults)
                 try:

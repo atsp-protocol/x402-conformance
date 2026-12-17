@@ -160,14 +160,18 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
              "controls": [_OFF + "test_f14a_reference_rejects_chainless_domain_replay"],
              "faulty": ["fault:chainless_domain"]},
     "F15": {"profile": "resilience",
-            "basis": "V2 9: a non-object, empty-object or authorization-less payload is invalid_payload (HTTP 400, or "
-                     "isValid false), never an HTTP 5xx and never an uncaught exception",
-            "controls": ["py:tests.test_offline.F15.test_reference_rejects_three_payloads"],
+            "basis": "V2 9: a non-object, empty-object or authorization-less payload is refused in a structured way "
+                     "(HTTP 400 or 422, or isValid false with a reason, recorded, not required to be one code), never an "
+                     "HTTP 5xx and never an uncaught exception",
+            "controls": ["py:tests.test_offline.F15.test_reference_rejects_three_payloads",
+                         "py:tests.test_f15_f16_grading.ReferenceReplay.test_f15_recorded_answers"],
             "faulty": ["fault:http_500_non_object", "fault:http_500_empty", "fault:http_500_no_authorization"]},
     "F16": {"profile": "security-profile",
-            "basis": "V2 7.3 and 11.1: a facilitator registered for one testnet does not accept a requirement for a "
-                     "different network in the same family; a family wildcard is not a registration",
-            "controls": ["py:tests.test_offline.F16.test_registered_testnet_rejects_other_testnet"],
+            "basis": "V2 7.3 and 11.1: a facilitator registered for one testnet refuses a correctly signed payment for a "
+                     "different network in the same family (isValid false with a reason); a family wildcard is not a "
+                     "registration",
+            "controls": ["py:tests.test_offline.F16.test_registered_testnet_rejects_other_testnet",
+                         "py:tests.test_f15_f16_grading.ReferenceReplay.test_f16_recorded_answers"],
             "faulty": ["py:tests.test_offline.F16.test_wildcard_family_accept_is_caught"]},
     "R0": {"profile": "normative", "basis": "V2 HTTP transport: an unpaid request gets 402 with PAYMENT-REQUIRED",
            "controls": [_TS_OK, _TS_STOCK], "faulty": ["ts:a server that serves without payment is caught"]},
