@@ -35,7 +35,7 @@ TIER2: Final = "full-suite-self-hosted"
 # checks against the row's own testnet endpoint; 'package' runs the project's published release in a container.
 TIER_MLIVE: Final = "maintainer-live"
 TIER_MPACKAGE: Final = "maintainer-package"
-# 'facilitator' (XC-171) sends one GET /supported and the unpaid F15 and F16 fault bodies to the row's own devnet or
+# 'facilitator' (XC-171, XC-255) sends one GET /supported and the unpaid F15 fault bodies to the row's own devnet or
 # testnet facilitator, with its operator's written permission (src/x402conf/unpaid_facilitator.py).
 TIER_MFACILITATOR: Final = "maintainer-facilitator"
 MAINTAINER_TIERS: Final = (TIER_MLIVE, TIER_MPACKAGE, TIER_MFACILITATOR)
@@ -44,8 +44,8 @@ TIER_LABEL: Final = {TIER1: "External-verified", TIER2: "Full suite (self-hosted
                      TIER_MFACILITATOR: "Maintainer-verified (facilitator)"}
 # What the facilitator kind grades, and how its badge says so. Every other facilitator check needs the self-hosted
 # run; resource-server and client checks do not apply to a facilitator.
-FACILITATOR_GRADED: Final = ("S0", "S1", "S2", "S3", "S4", "F15", "F16")
-FACILITATOR_COVERS: Final = "S0-S4, F15, F16"
+FACILITATOR_GRADED: Final = ("S0", "S1", "S2", "S3", "S4", "F15")
+FACILITATOR_COVERS: Final = "S0-S4, F15"   # F16 needs a signed payload: the self-hosted run (XC-255)
 SELF_HOSTED: Final = "needs the self-hosted run"
 NA_FACILITATOR: Final = "the row is a facilitator: resource-server checks do not apply"
 NA_CLIENT: Final = "client checks apply to clients and wallets, not to this row"
@@ -103,14 +103,15 @@ def denominator(results: dict[str, dict[str, Any]], tier: str) -> dict[str, int]
 
 
 def _facilitator_counts(results: dict[str, dict[str, Any]]) -> dict[str, int]:
-    """The facilitator kind: S0-S4, F15 and F16 are graded; every other facilitator check needs the self-hosted run.
+    """The facilitator kind: S0-S4 and F15 are graded; every other facilitator check needs the self-hosted run.
     The graded checks count even before the release pin lists them: the run that graded them is the record."""
     pinned = set(pinned_checks())
     ids = [i for i in catalogue() if i in pinned or i in FACILITATOR_GRADED]
     st = {i: str((results.get(i) or {}).get("status") or "not_run") for i in FACILITATOR_GRADED}
     passed = sum(1 for s in st.values() if s == "pass")
-    # Fail-closed (XC-165): a warning is not a pass, and only F16 may be left unrun (unpaid_facilitator says when).
-    failed = sum(1 for i, s in st.items() if s != "pass" and not (i == "F16" and s == "not_run"))
+    # Fail-closed (XC-165): a warning is not a pass, and a graded check left unrun (F15 with no answer graded, XC-255)
+    # is not a pass either.
+    failed = sum(1 for s in st.values() if s != "pass")
     not_run = sum(1 for s in st.values() if s == "not_run")
     other = [i for i in ids if i not in FACILITATOR_GRADED]
     na = sum(1 for i in other if not _facilitator_family(i))
@@ -125,7 +126,7 @@ def _facilitator_family(cid: str) -> bool:
 
 def facilitator_results(results: dict[str, dict[str, Any]], not_run: dict[str, str] | None = None
                         ) -> dict[str, dict[str, Any]]:
-    """The facilitator kind's listing: S0-S4, F15 and F16 as the run graded them (a check it did not run keeps the
+    """The facilitator kind's listing: S0-S4 and F15 as the run graded them (a check it did not run keeps the
     run's reason), every other facilitator check not_run because it needs the self-hosted run, and every other check
     not applicable to a facilitator."""
     out: dict[str, dict[str, Any]] = {}

@@ -30,7 +30,7 @@ not a certification of x402 conformance.
 | **Maintainer-verified (live)** | the external checks of tier 1, unpaid GETs only, paced as tier 1, no signing | the row's own testnet endpoint, as the project wrote it in its row; a hosted facilitator named in the row is never contacted unless its operator is the project | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (live) · x402-conformance <tag> · Optitransfer" |
 | **Maintainer-verified (package)** | the suite against the project's published npm or PyPI release at the row's version, served on 127.0.0.1 from a container (testnet ids, no chain call, no funded key) | GitHub's runner | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (package) · x402-conformance <tag> · Optitransfer" |
 | **Maintainer-verified (live unpaid)** | the owner's manual add (XC-217): the suite's url mode against the project's own deployed paid URL, unpaid requests only (at most 8, at least 5 s apart, never a payment or signature header; one POST only with the project's written agreement), the URL's `/.well-known/x402` naming the project's repository | the owner's own machine, never CI; a mainnet network is allowed | the owner, for a project that agreed in writing and whose reported findings are fixed in its newest release; the row's evidence is signed with the contract key | "Maintainer-verified (live unpaid) · x402-conformance <tag> · Optitransfer" |
-| **Maintainer-verified (facilitator)** | S0-S4, F15 and F16 only: one GET /supported and at most seven unpaid /verify and /settle fault bodies, at least 5 s apart, with no signature and no payment; every other facilitator check needs the self-hosted run | the row's own devnet or testnet facilitator, only with its operator's written permission (the form's Facilitator operator box) | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (facilitator) · S0-S4, F15, F16 · x402-conformance <tag> · Optitransfer" |
+| **Maintainer-verified (facilitator)** | S0-S4 and F15 only: one GET /supported and at most six unpaid /verify and /settle fault bodies, at least 5 s apart, with no signature and no payment; F16 needs the self-hosted run with a signed payload, as every other facilitator check does | the row's own devnet or testnet facilitator, only with its operator's written permission (the form's Facilitator operator box) | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (facilitator) · S0-S4, F15 · x402-conformance <tag> · Optitransfer" |
 
 A package row the owner adds the same way as a live unpaid one (`tools/owner_add.py --mode package`) carries the package
 label and runs the same container on the owner's machine instead of GitHub's runner.
@@ -47,11 +47,13 @@ the exception path, "by arrangement, with written permission", is a maintainer r
   network). The run always takes these from the row, never from the dispatch.
 - for the facilitator kind, also the written permission of the facilitator's operator: the form's Facilitator operator
   box, ticked (`consent.facilitator_operator` in its row). Without it, or without a testnet id on the suite's list, the
-  run is refused before any request. The run sends one GET /supported and at most seven unpaid /verify and /settle
+  run is refused before any request. The run sends one GET /supported and at most six unpaid /verify and /settle
   fault bodies, with no signature and no payment, at least 5 s apart, and never follows a redirect
-  (`src/x402conf/unpaid_facilitator.py`). It grades S0-S4, F15 and F16; F16 is not run, with its reason, when the
-  facilitator checks the payload before the network or the suite's testnet list has no testnet of the row's family
-  that /supported leaves out. Every other facilitator check needs the self-hosted run.
+  (`src/x402conf/unpaid_facilitator.py`). It grades S0-S4 and F15. F15 grades a structured refusal (HTTP 400 or 422,
+  or isValid false with a reason, which is recorded); a 401 or 403 before the body, or a 404 or 405, leaves that answer
+  not graded, and F15 with no answer graded is not run and not a pass. F16 needs the self-hosted run with a signed
+  payload: an unsigned body cannot show that a refusal came from the network check. Every other facilitator check needs
+  the self-hosted run.
 
 It runs only from `.github/workflows/maintainer-run.yml`, started and re-run only by the owner's account; the step that
 opens the row pull request checks both actors itself, since re-running that job alone reuses the run's outputs. Every

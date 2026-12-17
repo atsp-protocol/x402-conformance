@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import copy
 import json
 import math
 import os
@@ -750,38 +751,71 @@ def _f14a(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
     return result(F14a, rejected, detail)
 
 
-F15 = ("F15 a non-object, empty-object or authorization-less payload is invalid_payload "
-       "(HTTP 400, or isValid false), never an HTTP 5xx and never an uncaught exception (V2 9)")
+F15 = ("F15 a non-object, empty-object or authorization-less payload is refused in a structured way (HTTP 400 or 422, "
+       "or isValid false with a reason, which is recorded), never an HTTP 5xx and never an uncaught exception (V2 9)")
 # Both ids are testnets. The signed example names a mainnet id, which the task stop rule forbids,
 # so the unregistered requirement is Sepolia.
 F16_REGISTERED = "eip155:84532"
 F16_OTHER = "eip155:11155111"
-F16_REASONS = frozenset({"unsupported_scheme", "invalid_network"})
+F16_REASONS = frozenset({"unsupported_scheme", "invalid_network"})   # what V2 9 names; any other reason is recorded
+# XC-255: the codes V2 section 9 lists. F15 records the reason a facilitator gives and notes one outside this list; it
+# does not require one of them, because section 9 does not say which code a malformed payload gets or in which order a
+# facilitator checks (the reference SDKs refuse a payload without its own x402Version on the version first).
+SPEC9_CODES = frozenset({
+    "insufficient_funds", "invalid_exact_evm_payload_authorization_valid_after",
+    "invalid_exact_evm_payload_authorization_valid_before", "invalid_exact_evm_payload_authorization_value_mismatch",
+    "invalid_exact_evm_payload_signature", "invalid_exact_evm_payload_recipient_mismatch", "invalid_network",
+    "invalid_payload", "invalid_payment_requirements", "invalid_scheme", "unsupported_scheme", "invalid_x402_version",
+    "invalid_transaction_state", "unexpected_verify_error", "unexpected_settle_error", "settlement_pending"})
+NEEDS_CREDENTIALS = "needs credentials: the facilitator answered 401 or 403 before the body"
+NO_SUCH_PATH = "no such path: the facilitator answered 404 or 405"
+
+
+def grade_refusal(status: int | None, body: Any, at: str = "verify") -> dict[str, Any]:
+    """XC-255. One F15 answer: 'pass' when the payload is refused in a structured way (HTTP 400 or 422, or isValid
+    false at /verify, success false at /settle, with a non-empty string reason, recorded, with a note when it is not a
+    V2 section 9 code); 'fail' on isValid/success true, a 5xx, a dropped connection (status 0), a non-JSON 200, a 200
+    without a boolean, an empty or non-string reason, or any other status; 'not_graded' on 401/403 (needs credentials)
+    and 404/405 (no such path). status None is an in-process answer: the body as a facilitator library returns it."""
+    ok_key, why_key = ("success", "errorReason") if at == "settle" else ("isValid", "invalidReason")
+    out: dict[str, Any] = {"verdict": "fail", "why": "", "reason": None, "note": None}
+    if isinstance(status, int) and not isinstance(status, bool):
+        if status in (401, 403):
+            return dict(out, verdict="not_graded", why=NEEDS_CREDENTIALS)
+        if status in (404, 405):
+            return dict(out, verdict="not_graded", why=NO_SUCH_PATH)
+        if status in (400, 422):
+            return dict(out, verdict="pass", why=f"HTTP {status}")
+        if status == 0:
+            return dict(out, why="the connection dropped: no answer")
+        if not 200 <= status < 300:
+            return dict(out, why=f"HTTP {status}")
+    if not isinstance(body, dict):
+        return dict(out, why="the answer is not a JSON object")
+    flag = body.get(ok_key)
+    if flag is True:
+        return dict(out, why=f"{ok_key} true for a malformed payload")
+    if flag is not False:
+        return dict(out, why=f"the answer has no boolean {ok_key}")
+    reason = body.get(why_key)
+    if not isinstance(reason, str) or not reason.strip():
+        return dict(out, why=f"{ok_key} false without a {why_key}")
+    note = None if reason in SPEC9_CODES else f"{reason!r} is not a code of V2 section 9 (recorded, not a failure)"
+    return {"verdict": "pass", "why": f"{ok_key} false, {reason}", "reason": reason, "note": note}
 
 
 def _f15_payloads(req: Json) -> list[tuple[str, Any]]:
+    # XC-255: the authorization-less body is a V2 5.2.1 PaymentPayload (x402Version 2, accepted, a payload with no
+    # signature and no authorization), so a facilitator that checks the version first reaches the payload check
     return [
         ("non_object", "not-an-object"),
         ("empty_object", {}),
-        ("authorization_less", {"scheme": "exact", "network": req.get("network")}),
+        ("authorization_less", {"x402Version": 2, "accepted": dict(req), "payload": {}}),
     ]
 
 
-def _f15_closed(v: Any) -> bool:
-    """HTTP 400, or a 200-class body with isValid false and invalid_payload. A 5xx is open."""
-    if not isinstance(v, dict):
-        return False
-    status = v.get("status")
-    if isinstance(status, int) and status >= 500:
-        return False
-    if isinstance(status, int) and status == 400:
-        return True
-    return v.get("isValid") is False and v.get("invalidReason") == "invalid_payload"
-
-
 def _f15(fac: Facilitator, _mk: Vectors, req: Json) -> CheckResult:
-    # An exception is the in-process form of an uncaught library error, which a HTTP server turns into a 5xx.
-    # F1 treats that as closed. F15 does not: the caller asked for a structured reject.
+    # An exception is the in-process form of an uncaught library error, which a HTTP server turns into a 5xx: it fails.
     detail: dict[str, Any] = {}
     ok = True
     for name, payload in _f15_payloads(req):
@@ -789,11 +823,12 @@ def _f15(fac: Facilitator, _mk: Vectors, req: Json) -> CheckResult:
             v: Any = fac.verify(payload, req)
         except Exception as e:  # noqa: BLE001
             ok = False
-            detail[name] = {"error": f"raised {type(e).__name__}"}
+            detail[name] = {"error": f"raised {type(e).__name__}", "verdict": "fail"}
             continue
-        if not _f15_closed(v):
-            ok = False
-        detail[name] = v
+        st = v.get("status") if isinstance(v, dict) and isinstance(v.get("status"), int) else None
+        r = grade_refusal(st, v)
+        ok = ok and r["verdict"] == "pass"
+        detail[name] = {"answer": v, **r}
     return result(F15, ok, detail)
 
 
@@ -948,17 +983,68 @@ def _f23(fac: Facilitator, _mk: Vectors, _req: Json) -> CheckResult:
     return result(F23, ok, detail)
 
 
+# XC-255: F16 is graded on a CORRECTLY SIGNED payment for the unregistered network, so a refusal can only come from the
+# network: the parity vector verify-unregistered-network (docs/parity/vectors.json; throwaway key, no chain), copied.
+F16_SIGNED_PAYLOAD: Json = {
+    "x402Version": 2,
+    "resource": {
+        "url": "http://127.0.0.1/paid",
+    },
+    "accepted": {
+        "scheme": "exact",
+        "network": "eip155:11155111",
+        "amount": "1000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+            "name": "USDC",
+            "version": "2",
+        },
+    },
+    "payload": {
+        "signature": ("0xbca7c14afe94c239bfd9e565997bc66e58bd29d27ebadf8f2003d3480535a5b8"
+             "78651881d1ed47fc99dba4ebbefe8a84c99aa2cc91ee092d4cf4fea5e72e83961b"),
+        "authorization": {
+            "from": "0x434A1eC8460a05811466a5D0664e2eC4E1F9f31a",
+            "to": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+            "value": "1000",
+            "validAfter": "0",
+            "validBefore": "4102444800",
+            "nonce": "0x6a82a4943c595817b92102fe0e727d29718b6c4359f544de1b7db2b6fb860780",
+        },
+    },
+}
+F16_SIGNED_REQUIREMENTS: Json = {
+    "scheme": "exact",
+    "network": "eip155:11155111",
+    "amount": "1000",
+    "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+    "maxTimeoutSeconds": 60,
+    "extra": {
+        "name": "USDC",
+        "version": "2",
+    },
+}
+
+
+def f16_answer_ok(v: Any) -> bool:
+    """isValid false with a non-empty string reason (recorded; V2 9 names invalid_network and unsupported_scheme, a
+    reference SDK may answer another). isValid true, a missing reason or anything else is not a refusal."""
+    reason = v.get("invalidReason") if isinstance(v, dict) else None
+    return isinstance(v, dict) and v.get("isValid") is False and isinstance(reason, str) and bool(reason.strip())
+
+
 def f16_rejects_unregistered(fac: Facilitator, network: str = F16_OTHER) -> tuple[bool, Any]:
-    """A requirement for `network` against a facilitator that did not register it. No network is dialed."""
-    req = {"scheme": "exact", "network": network, "amount": "1",
-           "asset": "0x0000000000000000000000000000000000000000",
-           "payTo": "0x0000000000000000000000000000000000000001", "maxTimeoutSeconds": 60}
+    """A correctly signed payment for `network` against a facilitator that did not register it. No network is dialed."""
+    if network != F16_OTHER:
+        raise ValueError(f"the signed F16 payment is for {F16_OTHER} only")
     try:
-        v: Any = fac.verify({"scheme": "exact", "network": network}, req)
+        v: Any = fac.verify(copy.deepcopy(F16_SIGNED_PAYLOAD), copy.deepcopy(F16_SIGNED_REQUIREMENTS))
     except Exception as e:  # noqa: BLE001
         return False, f"raised {type(e).__name__}"
-    ok = isinstance(v, dict) and v.get("isValid") is False and v.get("invalidReason") in F16_REASONS
-    return ok, v
+    return f16_answer_ok(v), v
 
 
 S5 = ("S5 every kind /supported advertises gets a structured /verify answer: valid, or invalid with a reason, never "

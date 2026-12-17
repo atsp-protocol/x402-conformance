@@ -125,11 +125,11 @@ export const CATALOG: Record<string, { profile: string; basis: string }> = {
  },
  "F15": {
   "profile": "resilience",
-  "basis": "V2 9: a non-object, empty-object or authorization-less payload is invalid_payload (HTTP 400, or isValid false), never an HTTP 5xx and never an uncaught exception"
+  "basis": "V2 9: a non-object, empty-object or authorization-less payload is refused in a structured way (HTTP 400 or 422, or isValid false with a reason, recorded, not required to be one code), never an HTTP 5xx and never an uncaught exception"
  },
  "F16": {
   "profile": "security-profile",
-  "basis": "V2 7.3 and 11.1: a facilitator registered for one testnet does not accept a requirement for a different network in the same family; a family wildcard is not a registration"
+  "basis": "V2 7.3 and 11.1: a facilitator registered for one testnet refuses a correctly signed payment for a different network in the same family (isValid false with a reason); a family wildcard is not a registration"
  },
  "R0": {
   "profile": "normative",
