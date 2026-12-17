@@ -3,7 +3,9 @@
 The pending proposals are named in docs/VV.md's 'At a glance' line instead."""
 import os
 import re
+import shutil
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -12,9 +14,25 @@ import interdeps  # noqa: E402
 
 
 class CountsLine(unittest.TestCase):
-    def setUp(self):
-        self.blocks = interdeps.render_blocks(ROOT)
-        self.proposed = interdeps.contract_state(ROOT)["proposed"]
+    """With a real proposal pending the tree itself is checked; with none pending (right after a fold) a temporary copy
+    of the tree gets one fixture proposal, so the test neither fails for lack of a proposal nor passes on nothing."""
+
+    @classmethod
+    def setUpClass(cls):
+        root = ROOT
+        if not interdeps.contract_state(ROOT)["proposed"]:
+            cls._tmp = tempfile.mkdtemp()
+            root = os.path.join(cls._tmp, "repo")
+            shutil.copytree(ROOT, root, ignore=shutil.ignore_patterns(".git", "node_modules", "dist", ".venv*", "__pycache__"))
+            shutil.copy(os.path.join(ROOT, "tests", "fixtures", "proposal-xc990-fixture.json"),
+                        os.path.join(root, "docs", "proposals", "contract-addendum-xc990-fixture.json"))
+        cls.blocks = interdeps.render_blocks(root)
+        cls.proposed = interdeps.contract_state(root)["proposed"]
+
+    @classmethod
+    def tearDownClass(cls):
+        if getattr(cls, "_tmp", None):
+            shutil.rmtree(cls._tmp, ignore_errors=True)
 
     def test_there_is_a_pending_proposal_to_test_with(self):
         self.assertTrue(self.proposed, "no unsigned addendum under docs/proposals: this test would not test anything")

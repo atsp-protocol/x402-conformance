@@ -1,0 +1,10 @@
+{
+ "payloadType": "application/vnd.x402conf.owner-add",
+ "payload": "NDkyMTNiN2E2MjNlY2EzMTU0ZmZiNTk2MjQ5M2ZiNTE5ZjY2YmQ0MTNjZTgyYTc2NTRhNzI3MjFkNGY1ZWYxOQ==",
+ "signatures": [
+  {
+   "keyid": "kb71a7ce9e7b76859",
+   "sig": "VvD9bXv5k2OXsb5T9cDOqHc414O3nk7HE9oLalnYm9H3D+L3lpgpqMGSmLYNnjwDOzUC1LTOTYuRYeuPijMqDg=="
+  }
+ ]
+}

@@ -23,7 +23,8 @@ reach the suite's install or the evidence directory.
 facilitator (XC-171): the row's own devnet or testnet facilitator (row.maintainer.facilitator, a plain https URL), only
 when the row also carries consent.facilitator_operator (the facilitator's operator gave written permission) and a
 testnet id from TESTNETS (row.maintainer.testnet_id). One GET /supported and at most seven unpaid /verify and /settle
-fault bodies (F15, F16), at least 5 s apart, with no signature and no payment (src/x402conf/unpaid_facilitator.py). A
+fault bodies (F15; F16 needs a signed payload, XC-255), at least 5 s apart, with no signature and no payment
+(src/x402conf/unpaid_facilitator.py). A
 row of this kind is run as this kind whichever kind the dispatch names; --path is refused.
 
 client (XC-172): a client or wallet library (row type sdk or client-wallet, row.maintainer.client) at the row's version
@@ -329,8 +330,8 @@ def run_facilitator(target: str, tid: str, private: Path, transport: Callable[..
 
 
 def facilitator_passed(doc: dict[str, Any]) -> bool:
-    """Passing only, and narrower than all_passed: S0-S4 and F15 passed, F16 passed or was not run for one of the two
-    reasons the suite accepts, and nothing else was left out."""
+    """Passing only, and narrower than all_passed: S0-S4 and F15 passed (F15 graded, never not run: XC-255), F16
+    not run for one of the reasons the suite accepts, and nothing else was left out."""
     from row_from_evidence import facilitator_not_run_ok
 
     if not all_passed(doc) or not facilitator_not_run_ok(doc):  # all_passed puts this folder on sys.path
@@ -338,7 +339,7 @@ def facilitator_passed(doc: dict[str, Any]) -> bool:
     nr = doc.get("not_run") or {}
     ids = {str(c.get("check", "")).split(" ")[0] for r in doc.get("results") or [] if isinstance(r, dict)
            for c in r.get("checks") or [] if isinstance(c, dict)}
-    need = {"S0", "S1", "S2", "S3", "S4", "F15"} | ({"F16"} if "F16" not in nr else set())
+    need = {"S0", "S1", "S2", "S3", "S4", "F15"} | ({"F16"} if "F16" not in nr else set())   # F15 must be graded
     return need <= ids
 
 

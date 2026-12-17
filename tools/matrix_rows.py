@@ -477,7 +477,7 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
         tier = str(r.get("tier")) if r.get("tier") in T.MAINTAINER_TIERS else T.TIER1
         p = os.path.join(root, str(run["run"]))
         doc = json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else {}
-        if tier == T.TIER_MFACILITATOR:  # S0-S4, F15, F16 graded; the rest needs the self-hosted run (XC-171)
+        if tier == T.TIER_MFACILITATOR:  # S0-S4, F15 graded; the rest needs the self-hosted run (XC-171, XC-255)
             nr = doc.get("not_run") if isinstance(doc, dict) else None
             res = T.facilitator_results(T.results_from_run(p), nr if isinstance(nr, dict) else {}) \
                 if os.path.isfile(p) else {}

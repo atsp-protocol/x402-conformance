@@ -109,7 +109,8 @@ FACILITATOR_MODE = "facilitator-unpaid"
 
 def facilitator_not_run_ok(doc: dict[str, object]) -> bool:
     """A facilitator run (XC-171) records the checks it did not run beside its results. Only F16 may be missing, and
-    only for one of the two reasons the suite accepts; anything else is not a pass. True for every other run."""
+    only for a reason the suite accepts (unpaid_facilitator.F16_NOT_RUN); anything else is not a pass. True for every
+    other run."""
     if doc.get("mode") != FACILITATOR_MODE:
         return True
     src = os.path.join(ROOT, "src")
