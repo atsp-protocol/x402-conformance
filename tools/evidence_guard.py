@@ -26,7 +26,7 @@ def check_networks(networks: object, *, allowed_extra: frozenset[str] = frozense
     """Refuse any CAIP-2 id that is not a known testnet id (mainnet ids included)."""
     if isinstance(networks, str):
         networks = [networks]
-    if not isinstance(networks, (list, tuple, set, frozenset)):
+    if not isinstance(networks, list | tuple | set | frozenset):
         raise GuardError("networks must be a list of CAIP-2 ids")
     for net in networks:
         if not isinstance(net, str) or (net not in TESTNET_IDS and net not in allowed_extra):

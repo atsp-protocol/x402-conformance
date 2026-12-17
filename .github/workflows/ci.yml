@@ -487,6 +487,19 @@ jobs:
         run: |
           python3 -c "import json,sys;d=json.load(open('crash-faulty/x402-conformance.sarif'));ids={r['ruleId'] for r in d['runs'][0]['results']};print(sorted(ids));sys.exit(0 if ids=={'R14'} else 1)"
           grep -q 'R14' crash-faulty/junit.xml && grep -q 'FIXES.md#r14' crash-faulty/pr-comment.md
+  demo-url-loopback:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: url mode against a loopback stand-in with an injected resolver
+        run: PYTHONPATH=src python3 tests/e2e_url_loopback.py
   vv-shard:
     # XC-125: the contract's tasks split into 12 shards by the measured costs in vv/costs.json (XC-126), each shard on its
     # own runner and checkout. Every criterion still runs, in exactly one shard; the job named vv merges all twelve
