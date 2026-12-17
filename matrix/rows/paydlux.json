@@ -1,0 +1,39 @@
+{
+ "schema": "x402-conformance.matrix-row/1",
+ "slug": "paydlux",
+ "project": "Paydlux",
+ "type": "merchant-paid-api",
+ "repo": "https://github.com/Mesher589/paydlux",
+ "site": "https://paydlux.com/check/",
+ "languages": [
+  "TypeScript"
+ ],
+ "chains": [
+  "Stellar"
+ ],
+ "networks": [
+  "stellar:pubnet"
+ ],
+ "environments": [
+  "mainnet-only"
+ ],
+ "testnet_endpoint": null,
+ "version": "928d34982e3b59f420610cbf6beef6f2bf393e86",
+ "contact": "@Mesher589",
+ "consent": {
+  "listing": true,
+  "data_license": true,
+  "testnet_only": true,
+  "badge": true,
+  "hook": false,
+  "unpaid_head": false,
+  "maintainer_run": false,
+  "unpaid_live": true
+ },
+ "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/322",
+ "evidence": null,
+ "tier": "external-verified",
+ "attestation": "matrix/attestations/paydlux.json",
+ "program_start": null,
+ "program_end": null
+}
