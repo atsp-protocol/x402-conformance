@@ -1,0 +1,308 @@
+{
+  "about": "PROPOSED, UNSIGNED. Corrects a false failure found on a live facilitator. Amends six signed criteria (XC-58-AC01 and -AC02, the task that introduced F15 and F16; XC-171-AC02, -AC04, -AC05 and -AC06, the maintainer-facilitator kind; and the verifier of XC-171-AC02), each quoted below as it stands ('from') beside the proposed text ('to'), and adds XC-255, which implements them (id checked free in every registry with tools/id_free.py, 17 Dec 2026). What changes, per criterion: WEAKENED: F15 no longer requires the one reason invalid_payload (any structured refusal passes, the reason recorded); F16's other refusal reasons pass on a signed payload; in the unpaid kind a 401/403 or 404/405 answer is not graded, and F16 is not run there. KEPT: a 5xx, a dropped connection, a non-JSON 200 and isValid/success true still fail F15, a wildcard accept still fails F16, each with a faulty double. STRENGTHENED: the authorization-less body is a V2 5.2.1 PaymentPayload; the controls replay the reference SDKs' recorded answers instead of our own mock's; F15 with nothing graded is never a pass. Why: V2 5.2.2 makes x402Version required in PaymentPayload and V2 section 9 lists codes without fixing which one a malformed payload gets or in which order a facilitator checks; the parity evidence (evidence/parity/6b6ee91fee027b540faabcb25774e73851006c3b/run.json) records every reference SDK diverging from the exact reasons F15 and F16 required. Nothing here is binding and CI does not read this file; it becomes part of the contract only when the owner key signs it into proofline.json.",
+  "schema": "proofline/1",
+  "status": "proposed",
+  "proposed_by": "mgillr",
+  "target": "proofline.json tasks[XC-58], tasks[XC-171] (amended); tasks (append XC-255)",
+  "applies_after": [
+    "XC-253"
+  ],
+  "edge_cases": [
+    [
+      "answer",
+      "F15 before",
+      "F15 after",
+      "F16 before (unpaid)",
+      "F16 after (unpaid)"
+    ],
+    [
+      "HTTP 400 / 422",
+      "pass (400) / fail (422)",
+      "pass",
+      "fail",
+      "not sent: not_run"
+    ],
+    [
+      "200 isValid false, invalid_payload",
+      "pass",
+      "pass",
+      "not_run",
+      "not sent: not_run"
+    ],
+    [
+      "200 isValid false, another section 9 code (e.g. invalid_x402_version)",
+      "fail",
+      "pass",
+      "fail",
+      "not sent: not_run"
+    ],
+    [
+      "200 isValid false, a scheme-specific code",
+      "fail",
+      "pass, with a note",
+      "fail",
+      "not sent: not_run"
+    ],
+    [
+      "200 isValid false, empty or non-string reason",
+      "fail",
+      "fail",
+      "fail",
+      "not sent: not_run"
+    ],
+    [
+      "200 isValid true / success true",
+      "fail",
+      "fail",
+      "fail",
+      "not sent: not_run"
+    ],
+    [
+      "5xx, dropped connection, non-JSON 200",
+      "fail",
+      "fail",
+      "fail",
+      "not sent: not_run"
+    ],
+    [
+      "401 / 403 (before the body)",
+      "fail",
+      "that answer not graded; F15 not_run if none graded",
+      "fail",
+      "not sent: not_run"
+    ],
+    [
+      "404 / 405",
+      "fail",
+      "that answer not graded, named",
+      "fail",
+      "not sent: not_run"
+    ]
+  ],
+  "changes": [
+    {
+      "task": "XC-58",
+      "field": "criteria[XC-58-AC01].statement",
+      "from": "F15: a facilitator answers a non-object, empty-object or authorization-less payload with HTTP 400 or isValid false and invalid_payload, never 5xx and never an uncaught library exception; the reference passes and three faulty builds are caught",
+      "to": "F15: a facilitator refuses a non-object, empty-object or authorization-less payload in a structured way: HTTP 400 or 422, or isValid false with a non-empty string invalidReason (the reason is recorded, with a note when it is not a code of V2 section 9); it fails on isValid true, a 5xx, a dropped connection, a non-JSON 200, a 200 without a boolean isValid, an empty or non-string reason, or an uncaught library exception; every structured answer the reference SDKs recorded for these payloads (evidence/parity/6b6ee91fee027b540faabcb25774e73851006c3b/run.json) passes when replayed through the grader, and three faulty builds are caught"
+    },
+    {
+      "task": "XC-58",
+      "field": "criteria[XC-58-AC02].statement",
+      "from": "F16: a facilitator registered only for a testnet answers a requirement for a different network on the same family (eip155:8453 when only eip155:84532 is registered) with isValid false and unsupported_scheme or invalid_network, never a wildcard accept",
+      "to": "F16: a facilitator registered only for a testnet refuses a correctly signed payment for a different network of the same family (eip155:11155111 when only eip155:84532 is registered) with isValid false and a non-empty string invalidReason (recorded; V2 9 names invalid_network and unsupported_scheme, and a reference SDK may answer another), never isValid true and never a wildcard accept; every structured answer the reference SDKs recorded for the signed vector verify-unregistered-network (evidence/parity/6b6ee91fee027b540faabcb25774e73851006c3b/run.json) passes when replayed"
+    },
+    {
+      "task": "XC-171",
+      "field": "criteria[XC-171-AC02].statement",
+      "from": "The form carries the operator's box (id facilitator_operator), tiers.py labels the tier 'Maintainer-verified (facilitator)', MATRIX.md lists the tier with its badge text, which names the checks it covers (S0-S4, F15, F16), and no longer says a hosted facilitator can use no tier; add-facilitator.yml carries a pointer naming this badge and the matrix-row form",
+      "to": "The form carries the operator's box (id facilitator_operator), tiers.py labels the tier 'Maintainer-verified (facilitator)', MATRIX.md lists the tier with its badge text, which names the checks it covers (S0-S4, F15), and no longer says a hosted facilitator can use no tier; add-facilitator.yml carries a pointer naming this badge and the matrix-row form"
+    },
+    {
+      "task": "XC-171",
+      "field": "criteria[XC-171-AC04].statement",
+      "from": "Requests, on a recording loopback double: at most eight in a run, at least 5 s apart (injected clock); only GET /supported, POST /verify and POST /settle; every POST body's paymentPayload is one of the F15 bodies or the F16 body (scheme and network only) and no request carries a signature, an authorization, a transaction, a PAYMENT-SIGNATURE or X-PAYMENT header, or a credential; a 3xx from the endpoint is recorded as the answer and its Location is never requested",
+      "to": "Requests, on a recording loopback double: at most seven in a run, at least 5 s apart (injected clock); only GET /supported, POST /verify and POST /settle; every POST body's paymentPayload is one of the three F15 bodies (the authorization-less one a V2 5.2.1 PaymentPayload with x402Version 2 and accepted, and a payload with no signature and no authorization) and no request carries a signature, an authorization, a transaction, a PAYMENT-SIGNATURE or X-PAYMENT header, or a credential; no F16 body is sent; a 3xx from the endpoint is recorded as the answer and its Location is never requested"
+    },
+    {
+      "task": "XC-171",
+      "field": "criteria[XC-171-AC05].statement",
+      "from": "Grading against faulty doubles: a 5xx or success true on any F15 body at /verify or /settle fails F15; F16 passes on isValid false with invalidReason unsupported_scheme or invalid_network, fails on isValid true or a 5xx, and is not_run with a reason on invalid_payload (the payload was checked first, so the unpaid body cannot reach the network check) or when TESTNETS has no unadvertised testnet of the row's family; a /supported that fails S0-S2 fails them; S3 and S4 are graded as check_supported grades them, unchanged; the reference double passes S0-S2, F15 and F16; no new status value",
+      "to": "Grading against faulty doubles: F15 per answer as XC-58-AC01 grades it (a structured refusal passes; a 5xx, a dropped connection, a non-JSON 200 or success/isValid true fails); a 401 or 403 leaves that answer not graded ('needs credentials') and a 404 or 405 leaves it not graded ('no such path'); F15 is graded on the answers that remain and is not_run, with the reason, when none remains, never a pass; F16 is not_run in this kind with the reason that an unsigned body cannot show a refusal came from the network check; a /supported that fails S0-S2 fails them; S3 and S4 are graded as check_supported grades them, unchanged; the reference double passes S0-S2 and F15; no new status value"
+    },
+    {
+      "task": "XC-171",
+      "field": "criteria[XC-171-AC06].statement",
+      "from": "Passing-only and listing: a passing run writes a row with tier maintainer-facilitator and the badge 'Maintainer-verified (facilitator) · S0-S4, F15, F16 · x402-conformance <tag> · Optitransfer'; a run with any graded fail writes no bundle and no row and prints exactly 'maintainer run finished'; the listing grades S0-S4, F15 and F16 for this kind and shows every other facilitator check as needing the self-hosted run",
+      "to": "Passing-only and listing: a passing run writes a row with tier maintainer-facilitator and the badge 'Maintainer-verified (facilitator) · S0-S4, F15 · x402-conformance <tag> · Optitransfer'; a run with any graded fail, or with F15 not run, writes no bundle and no row and prints exactly 'maintainer run finished'; the listing grades S0-S4 and F15 for this kind and shows F16 and every other facilitator check as needing the self-hosted run"
+    },
+    {
+      "task": "XC-171",
+      "field": "criteria[XC-171-AC02].verifier.cmd",
+      "from": "grep -q 'id: facilitator_operator' .github/ISSUE_TEMPLATE/matrix-row.yml && grep -q '\"Maintainer-verified (facilitator)\"' src/x402conf/tiers.py && grep -q 'Maintainer-verified (facilitator) · S0-S4, F15, F16 · x402-conformance' docs/MATRIX.md && ! grep -q 'neither tier (a hosted facilitator' docs/MATRIX.md && grep -q 'Maintainer-verified (facilitator)' .github/ISSUE_TEMPLATE/add-facilitator.yml && grep -q 'matrix-row' .github/ISSUE_TEMPLATE/add-facilitator.yml",
+      "to": "grep -q 'id: facilitator_operator' .github/ISSUE_TEMPLATE/matrix-row.yml && grep -q '\"Maintainer-verified (facilitator)\"' src/x402conf/tiers.py && grep -q 'Maintainer-verified (facilitator) · S0-S4, F15 · x402-conformance' docs/MATRIX.md && ! grep -q 'neither tier (a hosted facilitator' docs/MATRIX.md && grep -q 'Maintainer-verified (facilitator)' .github/ISSUE_TEMPLATE/add-facilitator.yml && grep -q 'matrix-row' .github/ISSUE_TEMPLATE/add-facilitator.yml"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "XC-255",
+      "title": "F15 grades a structured refusal, not one reason code, and F16 needs a signed payload: corrects a false failure found on a live facilitator",
+      "phase": "implement",
+      "owner": "mgillr",
+      "team": "engineering",
+      "agent": "code agent",
+      "depends_on": [],
+      "requirements": [
+        "R-F1",
+        "R-F12",
+        "R-MATRIX"
+      ],
+      "deadline": {
+        "from": "signed into proofline.json and every depends_on task done",
+        "days": 3
+      },
+      "lease": {
+        "hours": 24,
+        "heartbeat_hours": 2,
+        "on_lapse": [
+          "retry by the same agent",
+          "reassign to the next free agent",
+          "raise to the owner"
+        ]
+      },
+      "description": "One grader for F15, used by harness.check_safety (offline and self-hosted) and by unpaid_facilitator (the maintainer-facilitator kind): a structured refusal passes (HTTP 400 or 422, or isValid/success false with a non-empty string reason, which is recorded, with a note when it is not a V2 section 9 code); isValid/success true, a 5xx, a dropped connection, a non-JSON 200, a 200 without a boolean isValid/success and an empty or non-string reason fail. F16 (offline and self-hosted, signed payload): isValid false with a non-empty string reason passes, the reason recorded. The unpaid kind: the authorization-less body becomes a V2 5.2.1 PaymentPayload (x402Version 2, accepted = the requirement, a payload with no signature and no authorization), the non-object and empty-object bodies stay as XC-58 names them; a 401 or 403 leaves that answer not graded ('needs credentials'), a 404 or 405 too ('no such path'); F15 is graded on the answers that remain and is not_run when none remains; no F16 body is sent and F16 is not_run with its reason; the run sends at most seven requests; the tier grades and shows S0-S4 and F15. a new double, mock.VersionFirst, follows the version-first order the reference SDKs follow (mock.Reference is unchanged), and the F15/F16 controls replay the reference SDKs' recorded answers (evidence/parity/6b6ee91fee027b540faabcb25774e73851006c3b/run.json). Found on a live testnet facilitator's maintainer run (17 Dec 2026): every /verify body was refused with HTTP 200, isValid false and invalid_x402_version, because the suite's payloads carried x402Version only at the top of the request (V2 5.2.2 makes it required in PaymentPayload; V2 7.1's example carries it in both places); /settle answered 401 before the body. The facilitator refused every bad body and never answered 5xx, which is the property F15 exists for, and the suite graded it fail on both checks. The parity evidence already recorded every reference SDK diverging from the exact reasons F15 and F16 required.",
+      "scope": {
+        "allow": [
+          ".github/ISSUE_TEMPLATE/add-facilitator.yml",
+          ".github/ISSUE_TEMPLATE/matrix-row.yml",
+          "CHANGELOG.md",
+          "README.md",
+          "docs/BADGE.md",
+          "docs/COVERAGE.md",
+          "docs/FIXES.md",
+          "docs/INTERDEPENDENCY.md",
+          "docs/MATRIX.md",
+          "docs/SPEC.md",
+          "docs/TRACEABILITY.md",
+          "docs/VV.md",
+          "docs/site/mutation-matrix.json",
+          "src/x402conf/harness.py",
+          "src/x402conf/mock.py",
+          "src/x402conf/spec.py",
+          "src/x402conf/tiers.py",
+          "src/x402conf/unpaid_facilitator.py",
+          "tests/test_f15_f16_grading.py",
+          "tests/test_maintainer_facilitator.py",
+          "tests/test_offline.py",
+          "tools/maintainer_run.py",
+          "tools/matrix_rows.py",
+          "tools/row_from_evidence.py",
+          "ts/src/catalog.ts",
+          "vv/costs.json"
+        ]
+      },
+      "criteria": [
+        {
+          "id": "XC-255-AC01",
+          "mandatory": true,
+          "statement": "The F15 grader, one test per case (test_f15_<case>): HTTP 400 and 422 pass; isValid false with a V2 section 9 reason passes with no note; isValid false with a reason outside section 9 passes with a note naming it; success false the same at /settle; isValid or success true, HTTP 500, a dropped connection (status 0), a non-JSON 200, a 200 without a boolean isValid, and an empty or non-string reason each fail",
+          "verifier": {
+            "type": "command",
+            "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_f15_f16_grading.F15Rule",
+            "expect_exit": 0,
+            "timeout_s": 180,
+            "min_tests": 10,
+            "max_skipped": 0
+          }
+        },
+        {
+          "id": "XC-255-AC02",
+          "mandatory": true,
+          "statement": "Replay: every answer recorded in evidence/parity/6b6ee91fee027b540faabcb25774e73851006c3b/run.json for the F15 vectors (verify-payload-empty-object, -string, -null, -number, -array, verify-authorization-less) and for verify-unregistered-network goes through the new graders: each structured one passes, each that is not structured fails, and the test names the vectors it read (none missing)",
+          "verifier": {
+            "type": "command",
+            "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_f15_f16_grading.ReferenceReplay",
+            "expect_exit": 0,
+            "timeout_s": 180,
+            "min_tests": 2,
+            "max_skipped": 0
+          }
+        },
+        {
+          "id": "XC-255-AC03",
+          "mandatory": true,
+          "statement": "The faulty builds are still caught: the three http_500 builds fail F15, a double answering isValid true to an F15 body fails F15, a double answering isValid false with an empty reason fails F15, and the wildcard-family accept fails F16",
+          "verifier": {
+            "type": "command",
+            "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_f15_f16_grading.StillCaught",
+            "expect_exit": 0,
+            "timeout_s": 180,
+            "min_tests": 4,
+            "max_skipped": 0
+          }
+        },
+        {
+          "id": "XC-255-AC04",
+          "mandatory": true,
+          "statement": "A new double, mock.VersionFirst, refuses a payload with no x402Version of its own with isValid false and invalid_x402_version before any other check (the order the reference SDKs follow) and passes F15 under the new grader; mock.Reference is unchanged (its vectors carry no x402Version, so every other offline check keeps its double) and still passes F15 and F16; test_offline.F15 and test_offline.F16 pass",
+          "verifier": {
+            "type": "command",
+            "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_offline.F15 tests.test_offline.F16 tests.test_f15_f16_grading.MockOrder",
+            "expect_exit": 0,
+            "timeout_s": 300,
+            "min_tests": 5,
+            "max_skipped": 0
+          }
+        },
+        {
+          "id": "XC-255-AC05",
+          "mandatory": true,
+          "statement": "The live case, on a recording loopback double that answers every /verify body whose paymentPayload has no x402Version with HTTP 200, isValid false and invalid_x402_version, and every /settle with 401: unpaid_facilitator at the base commit grades F15 and F16 fail (the test reads the base file through git show); after this task F15 passes on the /verify answers with /settle not graded ('needs credentials'), F16 is not_run with its reason, at most seven requests are sent and none is an F16 body",
+          "verifier": {
+            "type": "command",
+            "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_f15_f16_grading.LiveCase",
+            "expect_exit": 0,
+            "timeout_s": 180,
+            "min_tests": 2,
+            "max_skipped": 0
+          }
+        },
+        {
+          "id": "XC-255-AC06",
+          "mandatory": true,
+          "statement": "A facilitator answering 401 to every POST gets F15 not_run with 'needs credentials', never a pass, and its row is not listed (tiers: only F16 may be unrun); a 404 or 405 on a path is not graded and named",
+          "verifier": {
+            "type": "command",
+            "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_f15_f16_grading.NotGraded",
+            "expect_exit": 0,
+            "timeout_s": 180,
+            "min_tests": 3,
+            "max_skipped": 0
+          }
+        },
+        {
+          "id": "XC-255-AC07",
+          "mandatory": true,
+          "statement": "The maintainer-facilitator tier grades S0-S4 and F15: tiers.FACILITATOR_COVERS is 'S0-S4, F15', a passing row's badge reads 'Maintainer-verified (facilitator) · S0-S4, F15 · x402-conformance <tag> · Optitransfer', and docs/MATRIX.md and docs/BADGE.md say that F16 needs the self-hosted run with a signed payload",
+          "verifier": {
+            "type": "command",
+            "cmd": "grep -q 'FACILITATOR_COVERS: Final = \"S0-S4, F15\"' src/x402conf/tiers.py && grep -q 'Maintainer-verified (facilitator) · S0-S4, F15 · x402-conformance' docs/MATRIX.md && grep -q 'F16 needs the self-hosted run with a signed payload' docs/MATRIX.md && grep -q 'F16 needs the self-hosted run with a signed payload' docs/BADGE.md",
+            "expect_exit": 0,
+            "timeout_s": 30
+          }
+        },
+        {
+          "id": "XC-255-AC08",
+          "mandatory": true,
+          "statement": "spec.CATALOG's F15 and F16 basis texts state the structured-refusal rule and the signed payload, the generated docs and ts/src/catalog.ts agree (interdeps --check, --docs and --drift exit 0), and docs/FIXES.md's F15 entry says what a structured refusal is and why the reason code is recorded, not required",
+          "verifier": {
+            "type": "command",
+            "cmd": "python3 tools/interdeps.py --check && python3 tools/interdeps.py --docs && python3 tools/interdeps.py --drift && grep -q 'structured refusal' docs/FIXES.md && python3 -c \"import sys; sys.path.insert(0,'src'); from x402conf import spec as S; b=S.CATALOG['F15']['basis']+S.CATALOG['F16']['basis']; sys.exit(0 if 'structured' in b and 'signed' in b else 1)\"",
+            "expect_exit": 0,
+            "timeout_s": 120
+          }
+        },
+        {
+          "id": "XC-255-AC09",
+          "mandatory": true,
+          "statement": "Every changed file is inside this task's scope",
+          "verifier": {
+            "type": "scope"
+          }
+        },
+        {
+          "id": "XC-255-AC10",
+          "mandatory": true,
+          "statement": "Committed and pushed to main",
+          "verifier": {
+            "type": "pushed"
+          }
+        }
+      ],
+      "stop_rules": [
+        "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass.",
+        "No request of the unpaid kind may carry a signature, an authorization, a transaction or a credential, and it sends at most seven requests; if a change would need more, STOP."
+      ]
+    }
+  ]
+}
