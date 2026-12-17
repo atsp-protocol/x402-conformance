@@ -370,6 +370,8 @@ only, and runs within its caps (`matrix/queue/caps.json`):
 - testnet ids only; no hosted facilitator, no mainnet, zero spend;
 - the queue never checks out or runs your code, and refuses to run at all if the caps allow spend or no suite
   release is pinned.
+- nothing is queued or sent to your endpoint while the maintainer's sealing key is not set (the results could
+  reach no one); a run request on your row's issue is answered there that it is held.
 
 The full tier-1 results go to you privately first: they're sealed to my key, and your row is updated by a pull
 request for review only after you've had them, and only when the run passed every check it ran. Tier 2 is never rerun on our
