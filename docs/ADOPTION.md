@@ -68,6 +68,7 @@ suite, the row names what was run. The report of a run stays private to the proj
 | sipiteno.com | GET https://sipiteno.com/api/x402/x402-mpp-fit | 15 December 2026 |
 | php-x402 | sandermuller/php-x402 0.8.0 | 10 December 2026 |
 | Recall Kitchen | rk-mcp Go client, v0.3.2 at the retest | 29 November and 15 December 2026 |
+| spec72 | spec72.dev, production (v13.4) | 13 and 15 Dec 2026 |
 
 ## Listed matrix projects
 
