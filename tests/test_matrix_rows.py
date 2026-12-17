@@ -316,6 +316,50 @@ def owner_row(**over: object) -> dict:
     return row
 
 
+class RowVersionPairsWithEvidence(unittest.TestCase):
+    """A row's version equals the version its evidence ran: a row and its evidence move together
+    (tools/row_from_evidence.py --update), so no path can show one version beside another's run."""
+
+    def tree(self) -> str:
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        for d in ("matrix", "evidence", "docs"):
+            if os.path.isdir(os.path.join(ROOT, d)):
+                shutil.copytree(os.path.join(ROOT, d), os.path.join(root, d))
+        shutil.copy2(os.path.join(ROOT, "README.md"), os.path.join(root, "README.md"))
+        return root
+
+    def check(self, root: str) -> tuple[int, str]:
+        p = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "matrix_rows.py"), "--check", "--root", root],
+                           capture_output=True, text=True)
+        return p.returncode, p.stdout + p.stderr
+
+    def paired(self) -> list[tuple[str, str]]:
+        out = []
+        for name in sorted(n for n in os.listdir(os.path.join(ROOT, "matrix", "rows")) if n.endswith(".json")):
+            r = json.load(open(os.path.join(ROOT, "matrix", "rows", name), encoding="utf-8"))
+            rj = os.path.join(ROOT, str(r.get("evidence") or "-"), "run.json")
+            if r.get("evidence") and os.path.isfile(rj) and json.load(open(rj, encoding="utf-8")).get("version"):
+                out.append((name, str(r["version"])))
+        return out
+
+    def test_every_committed_row_pairs_with_its_evidence(self) -> None:
+        self.assertTrue(self.paired(), "no row with versioned evidence: this test would compare nothing")
+        rc, out = self.check(self.tree())
+        self.assertEqual(rc, 0, out)
+
+    def test_a_hand_edited_row_version_is_refused(self) -> None:
+        name, version = self.paired()[0]
+        root = self.tree()
+        p = os.path.join(root, "matrix", "rows", name)
+        text = open(p, encoding="utf-8").read()
+        self.assertEqual(text.count(f'"version": "{version}"'), 1)
+        open(p, "w", encoding="utf-8").write(text.replace(f'"version": "{version}"', '"version": "99.0.0"'))
+        rc, out = self.check(root)
+        self.assertEqual(rc, 1, out)
+        self.assertIn(f"version 99.0.0 but its evidence ran version {version}", out)
+
+
 class OwnerAddRows(unittest.TestCase):
     """XC-217's row shape, in the schema XC-212 edits: consent.basis 'written agreement,
     YYYY-MM-DD'; with it, no contact and no source_issue, and a maintainer-package or maintainer-live tier."""
