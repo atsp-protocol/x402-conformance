@@ -11,7 +11,7 @@
 [![licence](https://img.shields.io/github/license/atsp-protocol/x402-conformance)](LICENSE)
 [![Tested with x402-conformance](https://img.shields.io/badge/tested%20with-x402--conformance-2ea44f)](https://github.com/atsp-protocol/x402-conformance)
 
-**[Conformance matrix](https://atsp-protocol.github.io/x402-conformance/matrix/)** · **[Get listed](https://atsp-protocol.github.io/x402-conformance/get-listed/)** · **[Get your project listed](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/MATRIX.md#rerun-or-get-listed)** · **[Who uses it](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ADOPTION.md)**
+**[Conformance matrix](https://atsp-protocol.github.io/x402-conformance/matrix/)** · **[Get listed](https://atsp-protocol.github.io/x402-conformance/get-listed/)** · **[Who uses it](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ADOPTION.md)**
 
 An open set of conformance and safety checks for [x402](https://github.com/x402-foundation/x402) facilitators and
 resource servers. It checks the properties a seller's money depends on. It never spends real money: a live service,
