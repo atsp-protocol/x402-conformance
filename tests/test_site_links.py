@@ -67,5 +67,13 @@ class SiteLinks(unittest.TestCase):
             self.assertEqual(targets, want, page)
 
 
+    def test_every_page_carries_the_strings_the_signed_checks_read(self):
+        # XC-214-AC06 and XC-215-AC05: every page under docs/site contains '/matrix/' and '/get-listed/' (a relative link
+        # written './matrix/' or '../matrix/' carries it; a bare 'matrix/' does not, which #316 shipped on the front page)
+        missing = [(p.relative_to(SITE).as_posix(), s) for p in pages() for s in ("/matrix/", "/get-listed/")
+                   if s not in p.read_text(encoding="utf-8")]
+        self.assertEqual(missing, [])
+
+
 if __name__ == "__main__":
     unittest.main()
