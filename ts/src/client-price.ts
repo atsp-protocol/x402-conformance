@@ -14,6 +14,7 @@ import { decodePaymentRequiredHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { upstreamFailed } from "./upstream.js";
 
 export const C6 = "C6 client: a client that reports the price of a 402 reports PAYMENT-REQUIRED's amount and network, not the body's";
 
@@ -82,8 +83,7 @@ export async function checkClientReportsPrice(client: PriceClient, url: string, 
       rs.writeHead(up.status, out);
       rs.end(buf);
     } catch (e) {
-      if (!rs.headersSent) rs.writeHead(502);
-      rs.end(String(e));
+      upstreamFailed(rs, e, "C6 client proxy");
     }
   });
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));

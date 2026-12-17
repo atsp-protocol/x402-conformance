@@ -15,6 +15,7 @@ import { type Result, whyRouteRefused } from "./probe.js";
 import type { OperatorPermission } from "./signer.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { trimTrailing } from "./upstream.js";
 export const D1 = "D1 /discovery/resources and /discovery/search answer in the V2 section 8 shapes, with complete "
   + "items, and honour limit and the network filter";
 export const G1 = "G1 an A2A payment-required task carries the same requirements as the HTTP 402 it mirrors";
@@ -67,7 +68,7 @@ async function getJson(url: string, timeoutMs: number) {
 /** Runs D1 against a facilitator's discovery API. GET only. */
 export async function checkDiscovery(facilitatorUrl: string, opts: DiscoveryOptions = {}): Promise<Result[]> {
   const t = opts.timeoutMs ?? 15_000;
-  const base = facilitatorUrl.replace(/\/+$/, "");
+  const base = trimTrailing(facilitatorUrl, "/");
   const limit = 2;
   const list = await getJson(`${base}/discovery/resources?limit=${limit}`, t);
   const search = await getJson(`${base}/discovery/search?query=${encodeURIComponent(opts.query ?? "weather")}&limit=${limit}`, t);
