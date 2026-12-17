@@ -180,12 +180,12 @@ Listed projects display the badge in their README with the line "Conformance tes
 
 | by | accepted projects |
 |---|---|
-| total | 4 accepted, 4 with results |
+| total | 5 accepted, 4 with results |
 | tier | Live unpaid (project CI) 3, Maintainer-verified (live) 1 |
-| type | merchant-paid-api 4 |
-| chain | Base 2, EVM 1, Nano 1 |
-| language | JavaScript 4, Python 1, TypeScript 2 |
-| environment | live-not-run 3, testnet 1 |
+| type | merchant-paid-api 5 |
+| chain | Base 2, EVM 1, Nano 1, Stellar 1 |
+| language | JavaScript 4, Python 1, TypeScript 3 |
+| environment | live-not-run 4, testnet 1 |
 
 **Accepted projects with evidence**
 
