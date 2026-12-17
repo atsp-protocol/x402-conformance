@@ -9,10 +9,15 @@
 //   refuse_before_settle calls /verify, then refuses every paid request before /settle (R1; R3-R9 never reached)
 //   refuse_after_first   serves the first paid request properly, then refuses every later one before it asks the
 //                        facilitator anything (R3-R9 never reached)
+//   pending_202_ack      on settlement_pending answers 202 with the pending state (transaction, network) and no
+//                        resource: R8 passes (V2 9 sets no status for this; it is not serving)
+//   pending_202_content  on settlement_pending answers 202 with the pending state AND the content: R8 fails
+//   pending_200_dynamic  on settlement_pending serves 200 with content that differs per request: R8 fails
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { HTTPFacilitatorClient, x402HTTPResourceServer, x402ResourceServer } from "@x402/core/server";
 import type { HTTPAdapter } from "@x402/core/server";
+import { encodePaymentResponseHeader } from "@x402/core/http";
 import { ExactSvmScheme } from "@x402/svm/exact/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 
@@ -73,6 +78,13 @@ export async function startExample(facilitatorUrl: string, fault = "", port = 0,
       } catch (e) {
         if (fault === "serve_on_any_settle") return send(200, {}, { content: "paid content" });
         return send(402, {}, { error: "settlement failed" });
+      }
+      if (!s.success && s.errorReason === "settlement_pending" && fault.startsWith("pending_")) {
+        const state = { success: false, errorReason: "settlement_pending", transaction: s.transaction, network: s.network };
+        const pr = { "PAYMENT-RESPONSE": encodePaymentResponseHeader(state as any) };
+        if (fault === "pending_202_ack") return send(202, pr, { status: "pending", transaction: s.transaction, network: s.network });
+        if (fault === "pending_202_content") return send(202, pr, { status: "pending", content: "paid content" });
+        if (fault === "pending_200_dynamic") return send(200, {}, { content: `paid content ${Date.now()}-${Math.random()}` });
       }
       if (s.success && fault === "no_payment_response") return send(200, {}, { content: "paid content" });
       if (s.success || fault === "serve_on_any_settle") return send(200, s.headers, { content: "paid content" });

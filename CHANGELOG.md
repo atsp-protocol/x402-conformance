@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- R8 no longer counts a 202 that only acknowledges a pending settlement as serving: a 202 whose PAYMENT-RESPONSE header or JSON body carries settlement_pending with the transaction and the offer's network, and no other content, passes; a 200 on pending, or a 202 that also carries the content, still fails (V2 9 sets no HTTP status for this case; reported by a project whose 202 was failed).
 - Matrix refusal paths now have one test each, the demo hold can be shortened only for the acceptance demo slug, and url mode has an in-process loopback acceptance script; cross-repository acceptance and its evidence await the owner's release tag and dispatch.
 - Discovery reads the x402-conformance topic hourly, verifies the newest completed default-branch suite run and opens or updates the bot row pull request only when its run id changes; a topic removal or 14 days without a passing run proposes removal, while a non-passing run alone changes nothing.
 - The matrix page gains category tabs with counts, seven columns, per-row detail drawers, search and filters, and a generated get-listed page; the get-listed guide documents the workflow snippets, opt-out and older routes.
