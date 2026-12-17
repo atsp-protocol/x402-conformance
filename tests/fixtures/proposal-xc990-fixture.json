@@ -1,0 +1,89 @@
+{
+ "about": "FIXTURE for tests/test_counts_no_addenda.py: copied into a temporary root only when no real proposal is pending; never under docs/proposals.",
+ "schema": "proofline/1",
+ "status": "proposed",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks (append XC-990)",
+ "applies_after": [],
+ "edge_cases": [],
+ "changes": [],
+ "tasks": [
+  {
+   "id": "XC-990",
+   "title": "A fixture proposal, for tests/test_counts_no_addenda.py only",
+   "phase": "implement",
+   "owner": "mgillr",
+   "team": "engineering",
+   "agent": "code agent",
+   "depends_on": [
+    "XC-253"
+   ],
+   "requirements": [
+    "R-SAFE-GET",
+    "R-MATRIX"
+   ],
+   "deadline": {
+    "from": "signed into proofline.json and every depends_on task done",
+    "days": 4
+   },
+   "lease": {
+    "hours": 24,
+    "heartbeat_hours": 2,
+    "on_lapse": [
+     "retry by the same agent",
+     "reassign to the next free agent",
+     "raise to the owner"
+    ]
+   },
+   "description": "Fixture.",
+   "scope": {
+    "allow": [
+     "src/x402conf/source.py",
+     "src/x402conf/source_checks.json",
+     "src/x402conf/cli.py",
+     "tests/test_source_checks.py",
+     ".github/workflows/conformance.yml",
+     "docs/SOURCE.md",
+     "docs/INTERDEPENDENCY.md",
+     "docs/RUN-IT-YOURSELF.md",
+     "README.md",
+     "CHANGELOG.md",
+     "tools/interdeps.py"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-990-AC01",
+     "mandatory": true,
+     "statement": "x402conf source reads only regular files inside the checkout: a symlinked file or directory, and a file whose real path is outside the checkout, are skipped and listed, never opened (one test each)",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_source_checks.Containment",
+      "expect_exit": 0,
+      "timeout_s": 120,
+      "min_tests": 2,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-990-AC02",
+     "mandatory": true,
+     "statement": "x402conf source sends no request: the whole command runs with every socket connection refused in-process and still exits 0",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_source_checks.NoNetwork",
+      "expect_exit": 0,
+      "timeout_s": 120,
+      "min_tests": 1,
+      "max_skipped": 0
+     }
+    }
+   ],
+   "stop_rules": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass.",
+    "The step never sends a request and never opens a path outside the checkout; if a change would need either, STOP.",
+    "No check enters src/x402conf/source_checks.json under this task: the set stays empty; each check is its own signed amendment after the disclosure gate."
+   ]
+  }
+ ]
+}
