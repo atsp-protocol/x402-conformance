@@ -77,8 +77,10 @@ def make_root(git: bool = False) -> tuple[str, str]:
     """A copy of the matrix, docs and evidence with the example row; with git=True a repository whose HEAD pins
     itself (the pin's commit is HEAD, so the suite version at that commit is readable)."""
     root = tempfile.mkdtemp(prefix="x402-al-")
-    for d in ("matrix", "docs", os.path.join("evidence", "impl-matrix")):
-        shutil.copytree(os.path.join(ROOT, d), os.path.join(root, d))
+    # evidence/owner-add holds the evidence of an owner-added row (XC-217); without it such a row has no counts.
+    for d in ("matrix", "docs", os.path.join("evidence", "impl-matrix"), os.path.join("evidence", "owner-add")):
+        if os.path.isdir(os.path.join(ROOT, d)):
+            shutil.copytree(os.path.join(ROOT, d), os.path.join(root, d))
     for f in ("README.md", "pyproject.toml"):
         shutil.copy(os.path.join(ROOT, f), os.path.join(root, f))
     with open(os.path.join(root, AL.ROWS, f"{SLUG}.json"), "w") as f:
