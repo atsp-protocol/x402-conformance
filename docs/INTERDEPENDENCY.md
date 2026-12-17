@@ -201,8 +201,8 @@ graph LR
   XC_251["XC-251<br/>F23: an ERC-7710 exact payload is structurally v..."]
   XC_252["XC-252<br/>Probe --full: expose the route-and-double librar..."]
   XC_253["XC-253<br/>R31: duplicate or conflicting payment headers ar..."]
-  XC_254("XC-254<br/>P10 names the plain-HTTP local run: when the tar...")
-  XC_255("XC-255<br/>F15 grades a structured refusal, not one reason...")
+  XC_254["XC-254<br/>P10 names the plain-HTTP local run: when the tar..."]
+  XC_255["XC-255<br/>F15 grades a structured refusal, not one reason..."]
   XC_M1["XC-M1<br/>M1 Devnet runner: F1-F6 over real x402 V2 /verif..."]
   XC_M2["XC-M2<br/>M2 Facilitator matrix: >= 3 devnet facilitator r..."]
   XC_M3["XC-M3<br/>M3 Lean models: timeouts, settlement_pending rec..."]
@@ -835,8 +835,6 @@ graph LR
   class XC_M1 done
   class XC_M3 done
   class XC_M4 done
-  class XC_254 proposed
-  class XC_255 proposed
 ```
 
 Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
@@ -1038,8 +1036,8 @@ Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
 | XC-251 F23: an ERC-7710 exact payload is structurally validated at /verify | implement | done | XC-60 | - | F23, R-F10 | 6 (command 4, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
 | XC-252 Probe --full: expose the route-and-double library checks through the CLI and Action | implement | done | XC-140, XC-138 | - | R-CLI, R-PROBE | 4 (command 2, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
 | XC-253 R31: duplicate or conflicting payment headers are refused | implement | done | XC-42, XC-90 | - | R31, R-HEADER | 5 (command 3, pushed 1, scope 1) | `CHANGELOG.md`; `README.md`; `action.yml`; `docs/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `ts/README.md`; `ts/example/**`; `ts/src/**`; `ts/test/**` |
-| XC-254 P10 names the plain-HTTP local run: when the target is http:// and every problem is an http:// entry on the target's OWN host, the result carries a hint; the verdict is unchanged | implement | proposed | - | - | P10, R-DISCOVERY, R-DOCS | 8 (command 5, grep 1, pushed 1, scope 1) | `CHANGELOG.md`; `docs/FIXES.md`; `docs/INTERDEPENDENCY.md`; `docs/VV.md`; `src/x402conf/cli.py`; `src/x402conf/discovery.py`; `tests/fixtures/p10_golden_xc254.json`; `tests/test_p10_local_hint.py`; `vv/costs.json` |
-| XC-255 F15 grades a structured refusal, not one reason code, and F16 needs a signed payload: corrects a false failure found on a live facilitator | implement | proposed | - | - | R-F1, R-F12, R-MATRIX | 10 (command 8, pushed 1, scope 1) | `.github/ISSUE_TEMPLATE/add-facilitator.yml`; `.github/ISSUE_TEMPLATE/matrix-row.yml`; `CHANGELOG.md`; `README.md`; `docs/BADGE.md`; `docs/COVERAGE.md`; `docs/FIXES.md`; `docs/INTERDEPENDENCY.md`; `docs/MATRIX.md`; `docs/SPEC.md`; `docs/TRACEABILITY.md`; `docs/VV.md`; `docs/site/mutation-matrix.json`; `src/x402conf/harness.py`; `src/x402conf/mock.py`; `src/x402conf/spec.py`; `src/x402conf/tiers.py`; `src/x402conf/unpaid_facilitator.py`; `tests/test_f15_f16_grading.py`; `tests/test_maintainer_facilitator.py`; `tests/test_offline.py`; `tools/maintainer_run.py`; `tools/matrix_rows.py`; `tools/row_from_evidence.py`; `ts/src/catalog.ts`; `vv/costs.json` |
+| XC-254 P10 names the plain-HTTP local run: when the target is http:// and every problem is an http:// entry on the target's OWN host, the result carries a hint; the verdict is unchanged | implement | signed | - | - | P10, R-DISCOVERY, R-DOCS | 8 (command 5, grep 1, pushed 1, scope 1) | `CHANGELOG.md`; `docs/FIXES.md`; `docs/INTERDEPENDENCY.md`; `docs/VV.md`; `src/x402conf/cli.py`; `src/x402conf/discovery.py`; `tests/fixtures/p10_golden_xc254.json`; `tests/test_p10_local_hint.py`; `vv/costs.json` |
+| XC-255 F15 grades a structured refusal, not one reason code, and F16 needs a signed payload: corrects a false failure found on a live facilitator | implement | signed | - | - | R-F1, R-F12, R-MATRIX | 10 (command 8, pushed 1, scope 1) | `.github/ISSUE_TEMPLATE/add-facilitator.yml`; `.github/ISSUE_TEMPLATE/matrix-row.yml`; `CHANGELOG.md`; `README.md`; `docs/BADGE.md`; `docs/COVERAGE.md`; `docs/FIXES.md`; `docs/INTERDEPENDENCY.md`; `docs/MATRIX.md`; `docs/SPEC.md`; `docs/TRACEABILITY.md`; `docs/VV.md`; `docs/site/mutation-matrix.json`; `src/x402conf/harness.py`; `src/x402conf/mock.py`; `src/x402conf/spec.py`; `src/x402conf/tiers.py`; `src/x402conf/unpaid_facilitator.py`; `tests/test_f15_f16_grading.py`; `tests/test_maintainer_facilitator.py`; `tests/test_offline.py`; `tools/maintainer_run.py`; `tools/matrix_rows.py`; `tools/row_from_evidence.py`; `ts/src/catalog.ts`; `vv/costs.json` |
 | XC-M1 M1 Devnet runner: F1-F6 over real x402 V2 /verify and /settle on Solana devnet | implement | done | XC-05 | XC-51 | R-GRANT | 5 (command 1, file_exists 1, grep 1, pushed 1, scope 1) | `src/x402conf/devnet/**`; `tests/test_devnet.py`; `evidence/devnet/**` |
 | XC-M2 M2 Facilitator matrix: >= 3 devnet facilitator reports, with operator permission | verify | signed | XC-05 | - | R-GRANT | 4 (command 1, grep 1, pushed 1, scope 1) | `evidence/matrix/**`; `docs/MATRIX.md` |
 | XC-M3 M3 Lean models: timeouts, settlement_pending reconciliation, concurrent settles | verify | done | XC-05 | XC-24 | R-GRANT | 4 (file_exists 1, grep 1, pushed 1, scope 1) | `lean/X402Conformance/Pending.lean` |
