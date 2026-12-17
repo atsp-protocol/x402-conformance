@@ -1,5 +1,9 @@
 # Changelog
 ## Unreleased
+- Dependencies of the TypeScript tooling, its parity harness and the examples move to patched releases: hono 4.13.16,
+  @hono/node-server 2.1.6, vite 8.3.7, ws 8.23.0 and zod 4.6.6 (npm overrides where a parent pins an older one), and in
+  the Go examples OpenTelemetry 1.47.0, klauspost/compress 1.20.2, gorilla/websocket 1.5.3 and golang.org/x/net 0.55.0.
+  None of these is reached by the published packages' runtime code; the Go examples and the parity runner now need Go 1.26.
 - The hygiene check leaves out exactly GitHub's own pull-request test merge commit (authored by whoever opened the
   pull request, so by the bot for a workflow-opened row), never a real commit and without widening the owner list.
 - R8 no longer counts a 202 that only acknowledges a pending settlement as serving: a 202 whose PAYMENT-RESPONSE header or JSON body carries settlement_pending with the transaction and the offer's network, and no other content, passes; a 200 on pending, or a 202 that also carries the content, still fails (V2 9 sets no HTTP status for this case; reported by a project whose 202 was failed).
