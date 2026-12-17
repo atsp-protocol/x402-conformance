@@ -173,6 +173,7 @@
           "tests/test_f15_f16_grading.py",
           "tests/test_maintainer_facilitator.py",
           "tests/test_offline.py",
+          "tools/maintainer_run.py",
           "tools/matrix_rows.py",
           "tools/row_from_evidence.py",
           "ts/src/catalog.ts",
