@@ -59,7 +59,7 @@ suite, the row names what was run. The report of a run stays private to the proj
 | headlessoracle.com | https://headlessoracle.com/v5/status/x402 | 15 December 2026 |
 | api-triangle.com | 15 routes on api-triangle.com | 15 December 2026 |
 | fractalai-mcp-server | fractalai.net.co (/.well-known/x402.json, /api/x402/*) | 10 December 2026 |
-| aspern.org | 2 routes on aspern.org | 15 December 2026 |
+| aspern.org | the 37 paid operations listed at https://aspern.org/openapi.json, unpaid | 15 and 16 December 2026 |
 | Speech is Cheap | testnet-api.speechischeap.com (Base Sepolia sandbox) | 15 December 2026 |
 | xynaptic.io | 12 routes on api.xynaptic.io | 15 December 2026 |
 | @gblin-protocol/agent-treasury | @gblin-protocol/agent-treasury 0.1.1 and 0.1.2, tested with my own cases; no suite check counted (the suite's client checks offer Base Sepolia, this client pays on Base mainnet only) | 10 and 15 December 2026 |
