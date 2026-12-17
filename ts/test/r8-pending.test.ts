@@ -57,6 +57,12 @@ describe("pendingAck, the unit", () => {
     assert.equal(pendingAck({ status: 202, body: JSON.stringify({ ...ok, transaction: "" }), headers: {} }, N), false);
     assert.equal(pendingAck({ status: 202, body: JSON.stringify({ ...ok, network: "eip155:1" }), headers: {} }, N), false);
   });
+  test("202 hiding content in a free-text field: not an acknowledgement", () => {
+    const long = "paid content ".repeat(40);
+    assert.equal(pendingAck({ status: 202, body: JSON.stringify({ ...ok, message: long }), headers: {} }, N), false);
+    assert.equal(pendingAck({ status: 202, body: JSON.stringify({ ...ok, error: { content: "x" } }), headers: {} }, N), false);
+    assert.equal(pendingAck({ status: 202, body: JSON.stringify({ ...ok, message: "settlement is pending" }), headers: {} }, N), true);
+  });
   test("202 with success true in the body: not pending", () => {
     assert.equal(pendingAck({ status: 202, body: JSON.stringify({ ...ok, success: true }), headers: {} }, N), false);
   });

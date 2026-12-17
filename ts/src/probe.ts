@@ -114,12 +114,17 @@ const served = (a: { status: number }) => a.status >= 200 && a.status < 300;
  * resource. A body with any other field (the content, a result, a page) is treated as content. */
 const PENDING_KEYS = new Set(["status", "success", "errorReason", "errorMessage", "transaction", "network", "payer",
   "message", "error", "retryAfter"]);
+/** The free-text pending fields, and the longest note they may carry before it counts as content. */
+const TEXT_KEYS = ["message", "error", "errorMessage"] as const;
+const TEXT_MAX = 200;
 /**
  * R8 only: a 202 that acknowledges a pending settlement without the resource is not "served" (V2 9: settlement_pending
  * is non-terminal and MUST carry the transaction and network; the spec sets no HTTP status for the resource server).
  * Defined positively: status 202, the pending state with a non-empty transaction and the offer's network in the
  * PAYMENT-RESPONSE header or the JSON body, and a body that is empty or holds only pending-state fields. Every other
  * 2xx stays served, so a 200 on pending, or a 202 that also carries content, still fails R8.
+ * The body is read as get() returns it (its first 500 characters): a valid pending body longer than that does not parse
+ * and counts as served, a false fail on the safe side, never a false pass.
  */
 export function pendingAck(r: { status: number; body: string; headers: Record<string, string> }, network: string): boolean {
   if (r.status !== 202) return false;
@@ -135,6 +140,13 @@ export function pendingAck(r: { status: number; body: string; headers: Record<st
     try { body = JSON.parse(text); } catch { return false; }   // a body that is not JSON is treated as content
     if (!body || typeof body !== "object" || Array.isArray(body)) return false;
     if (!Object.keys(body).every((k) => PENDING_KEYS.has(k))) return false;
+    // Free-text fields may carry a short note, never the resource: a value longer than TEXT_MAX, or not a string or
+    // number, counts as content.
+    for (const k of TEXT_KEYS) {
+      const v = body[k];
+      if (v === undefined) continue;
+      if (!(typeof v === "string" || typeof v === "number") || String(v).length > TEXT_MAX) return false;
+    }
   }
   return isPending(header) || isPending(body);
 }
