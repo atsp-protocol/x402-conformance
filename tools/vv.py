@@ -171,6 +171,18 @@ HYGIENE = [
 HYGIENE_SKIP = {"tools/vv.py", "CODE_OF_CONDUCT.md", "LICENSE"}
 
 
+def _synthetic_pr_merge() -> bool:
+    """HEAD is GitHub's own pull-request test merge: two parents, 'Merge <head> into <base>', committer name GitHub."""
+    out = subprocess.run(["git", "log", "-1", "--format=%P%n%cn%n%B", "HEAD"], cwd=ROOT, capture_output=True,
+                         text=True).stdout.split("\n")
+    if len(out) < 3:
+        return False
+    parents = out[0].split()
+    return (len(parents) == 2 and out[1] == "GitHub"
+            and out[2].strip() == f"Merge {parents[1]} into {parents[0]}"
+            and not "\n".join(out[3:]).strip())
+
+
 def hygiene() -> list[dict[str, Any]]:
     hits = []
     for f in tracked():
@@ -189,7 +201,14 @@ def hygiene() -> list[dict[str, Any]]:
             hits.append({"file": "(git log)", "line": 0, "kind": what})
     # The owner commits as mgillr; signing commits made on the owner's machine carry the owner's legal name.
     owner = {"mgillr", "Ryan Gillespie"}
-    names = subprocess.run(["git", "log", "--format=%an"], cwd=ROOT, capture_output=True, text=True).stdout
+    # GitHub tests a pull request on a merge commit it makes itself (refs/pull/N/merge), authored by whoever opened the
+    # pull request, so a workflow-opened one is authored by the bot. Exactly that commit is left out: HEAD only, with two
+    # parents (base and head), the message 'Merge <head> into <base>' and GitHub as committer. Nothing else is skipped,
+    # and the owner list is not widened.
+    log_args = ["git", "log", "--format=%an"]
+    if _synthetic_pr_merge():
+        log_args += ["HEAD^1", "HEAD^2"]
+    names = subprocess.run(log_args, cwd=ROOT, capture_output=True, text=True).stdout
     authors = {a.strip() for a in names.splitlines() if a.strip()}
     if authors - owner:
         hits.append({"file": "(git log)", "line": 0, "kind": f"authors other than the owner: {sorted(authors - owner)}"})
