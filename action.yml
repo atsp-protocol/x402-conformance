@@ -276,8 +276,9 @@ runs:
       run: |
         mkdir -p "$X402C_DIR"
         node_dir="$RUNNER_TEMP/x402c-node"
-        # PATH is changed for npm's own processes in this subshell only.
-        (cd "$GITHUB_ACTION_PATH/ts" && PATH="$node_dir/bin:$PATH" npm ci --no-audit --no-fund --silent \
+        # PATH is changed for npm's own processes in this subshell only. npm ci installs exactly ts/package-lock.json, and
+        # --ignore-scripts runs no package's install script in the caller's job (the build is tsc and needs none).
+        (cd "$GITHUB_ACTION_PATH/ts" && PATH="$node_dir/bin:$PATH" npm ci --ignore-scripts --no-audit --no-fund --silent \
           && PATH="$node_dir/bin:$PATH" npm run --silent build) \
           || { echo "::error title=x402 Conformance::building the probe failed"; exit 0; }
         args=(probe --port "$X402C_PORT" --network "$X402C_NETWORK" --out "$X402C_DIR/resource-server.json")
