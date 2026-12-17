@@ -784,11 +784,12 @@ def render_blocks(root: str) -> dict[tuple[str, str], str]:
               f"The contract, `proofline.json`, has {st['tasks']} tasks and "
               f"{st['criteria']} acceptance criteria; {len(st['done'])} tasks are claimed done, and CI holds each of them "
               f"to every criterion ([docs/VV.md]({SELF}/blob/main/docs/VV.md)).")
-    if st["proposed"]:
-        counts += f" {len(st['proposed'])} more are proposed in unsigned addenda ({id_list(st['proposed'])})."
+    # XC-224-AC04 as signed: the README's counts line names no unsigned addendum; the pending ones are named in VV.md
     vv = (f"**At a glance** (generated from `proofline.json` and `vv/claims.json`): {st['tasks']} tasks and "
           f"{st['criteria']} acceptance criteria, {st['mandatory']} of them mandatory, one row each below. "
           f"{len(st['done'])} tasks are claimed done. {len(st['open'])} signed tasks are open: {id_list(st['open'])}.")
+    if st["proposed"]:
+        vv += f" {len(st['proposed'])} more are proposed in unsigned addenda ({id_list(st['proposed'])})."
     return {
         ("README.md", "counts"): counts,
         ("README.md", "pins"): (f"Pin `x402-conformance=={rel}`, `x402-conformance-svm@{rel}` or the Action at `@v{rel}` if "
