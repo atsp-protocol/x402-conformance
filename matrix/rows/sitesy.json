@@ -1,0 +1,27 @@
+{
+ "schema": "x402-conformance.matrix-row/1",
+ "slug": "sitesy",
+ "project": "sitesy",
+ "type": "merchant-paid-api",
+ "repo": "https://github.com/asheeran/sitesy-website-intelligence",
+ "languages": [],
+ "chains": [],
+ "networks": [
+  "eip155:8453"
+ ],
+ "environments": [
+  "mainnet-only"
+ ],
+ "version": "1.0.1",
+ "tier": "maintainer-live",
+ "consent": {
+  "listing": true,
+  "data_license": true,
+  "testnet_only": true,
+  "badge": true,
+  "basis": "written agreement, 2026-12-16",
+  "unpaid_live": true
+ },
+ "program_start": "2026-12-16",
+ "program_end": "2027-06-16"
+}

@@ -180,12 +180,12 @@ Listed projects display the badge in their README with the line "Conformance tes
 
 | by | accepted projects |
 |---|---|
-| total | 5 accepted, 5 with results |
-| tier | Live unpaid (project CI) 4, Maintainer-verified (live) 1 |
-| type | merchant-paid-api 5 |
-| chain | Base 2, EVM 1, Nano 1, Stellar 1 |
-| language | JavaScript 4, Python 1, TypeScript 3 |
-| environment | live-not-run 4, testnet 1 |
+| total | 6 accepted, 6 with results |
+| tier | Live unpaid (project CI) 4, Maintainer-verified (live unpaid) 1, Maintainer-verified (live) 1 |
+| type | merchant-paid-api 6 |
+| chain | Base 2, EVM 1, Nano 1, Stellar 1, none 1 |
+| language | JavaScript 4, Python 1, TypeScript 3, none 1 |
+| environment | live-not-run 5, testnet 1 |
 
 **Accepted projects with evidence**
 
@@ -200,6 +200,7 @@ A row shows the latest version whose run passed every check it ran; only such a 
 | <a id="project-agent-tip-jar"></a>[Agent Tip Jar](https://github.com/matt8poi/agent-tip-jar) | merchant-paid-api | Live unpaid (project CI) (Unpaid checks (live, mainnet): paid steps not exercised) | live-not-run | 1.7.0 | tested with v1.7.2 | 10/10 | 10 exercised / 50 NA / 29 needs self-hosted | v1.7.2 | [2026-12-17](https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/agent-tip-jar.json) | not checked yet | `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/agent-tip-jar.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#agent-tip-jar) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#agent-tip-jar)` | [add or update](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
 | <a id="project-paydlux"></a>[Paydlux](https://github.com/Mesher589/paydlux) | merchant-paid-api | Live unpaid (project CI) (Unpaid checks (live, mainnet): paid steps not exercised) | live-not-run | 928d34982e3b59f420610cbf6beef6f2bf393e86 | tested with v1.7.2 | 8/8 | 8 exercised / 52 NA / 29 needs self-hosted | v1.7.2 | [2026-12-17](https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/paydlux.json) | not checked yet | `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/paydlux.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#paydlux) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#paydlux)` | [add or update](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
 | <a id="project-sipiteno"></a>[sipiteno](https://github.com/Sipi-bot/sipiteno-x402) | merchant-paid-api | Live unpaid (project CI) (Unpaid checks (live, mainnet): paid steps not exercised) | live-not-run | 1.0.0 | tested with v1.7.2 | 10/10 | 10 exercised / 50 NA / 29 needs self-hosted | v1.7.2 | [2026-12-16](https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/sipiteno.json) | not checked yet | `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/sipiteno.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#sipiteno) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#sipiteno)` | [add or update](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
+| <a id="project-sitesy"></a>[sitesy](https://github.com/asheeran/sitesy-website-intelligence) | merchant-paid-api | Maintainer-verified (live unpaid) | live-not-run | 1.0.1 | tested with v1.7.2 | 9/9 | 9 exercised / 0 NA / 0 needs self-hosted | v1.7.2 | [2026-12-17](https://github.com/atsp-protocol/x402-conformance/blob/main/evidence/owner-add/sitesy/evidence.json) | not checked yet | `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/sitesy.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#sitesy) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#sitesy)` | [add or update](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
 | <a id="project-with-silex"></a>[With Silex](https://github.com/WithSilex/x402-mcp) | merchant-paid-api | Live unpaid (project CI) (Unpaid checks (live, mainnet): paid steps not exercised) | live-not-run | 1.8.24 | tested with v1.7.2 | 9/9 | 9 exercised / 50 NA / 30 needs self-hosted | v1.7.2 | [2026-12-17](https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/with-silex.json) | not checked yet | `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/with-silex.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#with-silex) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#with-silex)` | [add or update](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
 
 <!-- matrix-rows:end -->
