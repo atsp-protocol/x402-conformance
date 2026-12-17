@@ -247,7 +247,7 @@ def watch(args: Any) -> int:
             raise Refused("--facts must map URL to answer")
     queue = Path(args.queue)
     queue.mkdir(exist_ok=True)
-    root = str(getattr(args, "root", None) or Path(__file__).resolve().parent.parent)
+    root = str(args.root)
     suite_tag = ""
     try:
         pin = json.loads((Path(root) / "matrix" / "queue" / "suite.json").read_text(encoding="utf-8"))
@@ -406,7 +406,7 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--digest", required=True)
     w.add_argument("--facts")
     w.add_argument("--today")
-    w.add_argument("--root")
+    w.add_argument("--root", default=".", help="the repository root (default: the current folder)")
     a = sub.add_parser("approve")
     a.add_argument("--entry", required=True)
     a.add_argument("--by")
