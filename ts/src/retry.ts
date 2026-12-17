@@ -26,6 +26,7 @@ import { refuseRoute, routeInit, tagMethod, type Result, type RouteRequest } fro
 import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, signedExactPayload, whyNotPaid } from "./signer.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { upstreamFailed } from "./upstream.js";
 export const PAYMENT_IDENTIFIER = "payment-identifier";
 /** XC-136: the reason R12, R13, R20a and R20c give when the route's 402 does not declare payment-identifier. */
 export const NOT_DECLARED = "the route's 402 does not declare the payment-identifier extension, so this check was not graded";
@@ -241,8 +242,7 @@ export async function checkClientRetry(client: RetryingClient, url: string, doub
       rs.writeHead(up.status, out);
       rs.end(Buffer.from(await up.arrayBuffer()));
     } catch (e) {
-      if (!rs.headersSent) rs.writeHead(502);
-      rs.end(String(e));
+      upstreamFailed(rs, e, "retry proxy");
     }
   });
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));

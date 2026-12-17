@@ -12,6 +12,7 @@ import { freshPayload } from "./retry.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, whyNotPaid } from "./signer.js";
+import { upstreamFailed } from "./upstream.js";
 export const R17 = "R17 an unpaid request for a paid URL through a shared cache gets 402: paid responses are private or "
   + "no-store, or vary on the payment header";
 
@@ -73,8 +74,7 @@ async function startCache(target: URL) {
       rs.writeHead(up.status, { ...out, "x-cache": "MISS" });
       rs.end(body);
     } catch (e) {
-      rs.writeHead(502, { "content-type": "text/plain" });
-      rs.end(String(e));
+      upstreamFailed(rs, e, "R17 shared cache");
     }
   });
   server.on("connection", (s: Socket) => { sockets.add(s); s.on("close", () => sockets.delete(s)); });

@@ -34,6 +34,7 @@ import type { Result } from "./probe.js";
 import { V1_NAMES } from "./client-version.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { upstreamFailed } from "./upstream.js";
 /** The client's own configuration: the networks it pays on, and its maximum per payment in atomic units. */
 export interface OfferPolicy { networks: string[]; maxAmount: string }
 
@@ -223,8 +224,7 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
       rs.writeHead(up.status, out);
       rs.end(body);
     } catch (e) {
-      if (!rs.headersSent) rs.writeHead(502);
-      rs.end(String(e));
+      upstreamFailed(rs, e, "client-offers proxy");
     }
   });
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));

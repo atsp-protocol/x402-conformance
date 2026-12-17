@@ -15,6 +15,7 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { upstreamFailed } from "./upstream.js";
 /** A client under test: it fetches `url` with its own payment handling and returns what it hands its caller. */
 export type PayingClient = (url: string) => Promise<Response>;
 
@@ -68,8 +69,7 @@ export async function checkClientHandles402(client: PayingClient, url: string, d
       rs.writeHead(up.status, out);
       rs.end(Buffer.from(await up.arrayBuffer()));
     } catch (e) {
-      if (!rs.headersSent) rs.writeHead(502);
-      rs.end(String(e));
+      upstreamFailed(rs, e, "client-status proxy");
     }
   });
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));

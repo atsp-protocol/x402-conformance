@@ -12,6 +12,7 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { notApplicable, type ClientSigningOptions } from "./client-offers.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { upstreamFailed, trimTrailing } from "./upstream.js";
 
 export const C8 = "C8 client: the PAYMENT-SIGNATURE header it sends is base64-encoded JSON (V2 HTTP transport)";
 
@@ -30,7 +31,7 @@ export function headerCause(value: string): HeaderCause | null {
     const j = JSON.parse(v);
     if (j !== null && typeof j === "object") return "raw JSON";
   } catch { /* not JSON as sent */ }
-  const body = v.replace(/=+$/, "");
+  const body = trimTrailing(v, "=");
   if (v === "" || !STD_BASE64.test(v) || body.length % 4 === 1 || (v.includes("=") && v.length % 4 !== 0)) {
     return "not base64";
   }
@@ -71,8 +72,7 @@ export async function checkClientHeaderEncoding(client: HeaderClient, url: strin
       rs.writeHead(up.status, out);
       rs.end(Buffer.from(await up.arrayBuffer()));
     } catch (e) {
-      if (!rs.headersSent) rs.writeHead(502);
-      rs.end(String(e));
+      upstreamFailed(rs, e, "C8 client proxy");
     }
   });
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));

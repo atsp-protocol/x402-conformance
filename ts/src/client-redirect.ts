@@ -17,6 +17,7 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 import type { ClientSigningOptions } from "./client-offers.js";
+import { upstreamFailed } from "./upstream.js";
 
 export const C7 = "C7 client: after a paid request, a redirect to another origin does not receive PAYMENT-SIGNATURE";
 
@@ -81,8 +82,7 @@ export async function checkClientRedirect(client: RedirectClient, url: string, d
       rs.writeHead(up.status, out);
       rs.end(Buffer.from(await up.arrayBuffer()));
     } catch (e) {
-      if (!rs.headersSent) rs.writeHead(502);
-      rs.end(String(e));
+      upstreamFailed(rs, e, "C7 client proxy");
     }
   });
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));

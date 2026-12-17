@@ -12,6 +12,7 @@ import { notApplicable, type ClientSigningOptions } from "./client-offers.js";
 import { headerCause, type HeaderCause } from "./client-header.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { upstreamFailed } from "./upstream.js";
 export const C3 = "C3 client: when a 402 offers V2 and V1, the client pays with V2 and never falls back to V1";
 
 /** V1 network names for the V2 networks the suite runs on (V1 used names, not CAIP-2). */
@@ -82,8 +83,7 @@ export async function checkClientKeepsV2(client: VersionClient, url: string, dou
       rs.writeHead(up.status, out);
       rs.end(body);
     } catch (e) {
-      if (!rs.headersSent) rs.writeHead(502);
-      rs.end(String(e));
+      upstreamFailed(rs, e, "client-version proxy");
     }
   });
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));
