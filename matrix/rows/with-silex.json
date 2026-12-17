@@ -1,0 +1,40 @@
+{
+ "schema": "x402-conformance.matrix-row/1",
+ "slug": "with-silex",
+ "project": "With Silex",
+ "type": "merchant-paid-api",
+ "repo": "https://github.com/WithSilex/x402-mcp",
+ "site": "https://withsilex.com/x402",
+ "languages": [
+  "JavaScript",
+  "TypeScript"
+ ],
+ "chains": [
+  "Nano"
+ ],
+ "networks": [
+  "nano:mainnet"
+ ],
+ "environments": [
+  "mainnet-only"
+ ],
+ "testnet_endpoint": null,
+ "version": "1.8.24",
+ "contact": "@WithSilex",
+ "consent": {
+  "listing": true,
+  "data_license": true,
+  "testnet_only": true,
+  "badge": true,
+  "hook": false,
+  "unpaid_head": false,
+  "maintainer_run": false,
+  "unpaid_live": true
+ },
+ "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/300",
+ "evidence": null,
+ "tier": null,
+ "attestation": null,
+ "program_start": null,
+ "program_end": null
+}
