@@ -9,8 +9,10 @@ run or results, and to the third only with the project's written yes.
 | project | link to CI run | since |
 |---|---|---|
 | [INAM Protocol](https://github.com/inamprotocol/inam-protocol) | [x402 conformance workflow](https://github.com/inamprotocol/inam-protocol/actions/workflows/x402-conformance.yml), [run 49361997366](https://github.com/inamprotocol/inam-protocol/actions/runs/49361997366) | 2026-12-14 |
+| [php-x402](https://github.com/SanderMuller/php-x402) | [x402 conformance workflow](https://github.com/SanderMuller/php-x402/actions/workflows/conformance.yml), [run 49793017953](https://github.com/SanderMuller/php-x402/actions/runs/49793017953) | 16 December 2026 |
 
 - repo: [inamprotocol/inam-protocol](https://github.com/inamprotocol/inam-protocol), runs `x402conf resource` against its own paid route after every API deploy and once a week
+- repo: [SanderMuller/php-x402](https://github.com/SanderMuller/php-x402), runs `x402conf-svm probe` against its own test server (`tests/Conformance/server.php`) on loopback, on every push and pull request that changes its sources or its conformance tests
 
 If you run it, open an issue and I'll add you.
 
