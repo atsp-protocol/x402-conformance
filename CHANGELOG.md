@@ -2,6 +2,16 @@
 ## Unreleased
 - The README's top link line names one way to get listed: 'Get listed' (the get-listed page); the duplicate 'Get your
   project listed' link to the same purpose is gone (docs/MATRIX.md keeps its section, and the get-listed page links the form).
+- XC-255 corrects a false failure found on a live facilitator. F15 now grades a structured refusal: HTTP 400 or 422, or
+  isValid / success false with a reason, which is recorded (with a note when it is not a V2 section 9 code), and no
+  longer requires the one reason `invalid_payload`. V2 section 9 does not say which code a malformed payload gets or in
+  which order a facilitator checks, and the parity evidence records every reference SDK answering other codes. A 5xx,
+  a dropped connection, a non-JSON 200 and isValid / success true still fail F15. The authorization-less F15 body is a
+  V2 5.2.1 PaymentPayload (x402Version 2, accepted, a payload with no signature and no authorization). F16 is graded on
+  a correctly signed payment (any reason passes, recorded), so the maintainer run of a facilitator, which sends no
+  signature, no longer sends an F16 body: it grades S0-S4 and F15 in at most seven requests, a 401/403 or 404/405 leaves
+  that answer not graded, and F15 with no answer graded is not run and lists no row. The badge reads
+  'Maintainer-verified (facilitator) · S0-S4, F15'. `mock.VersionFirst` is a double in the reference SDKs' order.
 - Dependencies of the TypeScript tooling, its parity harness and the examples move to patched releases: hono 4.13.16,
   @hono/node-server 2.1.6, vite 8.3.7, ws 8.23.0 and zod 4.6.6 (npm overrides where a parent pins an older one), and in
   the Go examples OpenTelemetry 1.47.0, klauspost/compress 1.20.2, gorilla/websocket 1.5.3 and golang.org/x/net 0.55.0.
