@@ -1,0 +1,41 @@
+{
+ "schema": "x402-conformance.matrix-row/1",
+ "slug": "agent-tip-jar",
+ "project": "Agent Tip Jar",
+ "type": "merchant-paid-api",
+ "repo": "https://github.com/matt8poi/agent-tip-jar",
+ "site": "https://tipjar.matthewshaw.dev",
+ "languages": [
+  "JavaScript",
+  "TypeScript"
+ ],
+ "chains": [
+  "EVM"
+ ],
+ "networks": [
+  "eip155:8453"
+ ],
+ "environments": [
+  "mainnet-only"
+ ],
+ "testnet_endpoint": null,
+ "version": "1.7.0",
+ "contact": "@matt8poi",
+ "consent": {
+  "listing": true,
+  "data_license": true,
+  "testnet_only": true,
+  "badge": true,
+  "hook": false,
+  "unpaid_head": true,
+  "maintainer_run": false,
+  "unpaid_live": true,
+  "unpaid_post": true
+ },
+ "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/304",
+ "evidence": null,
+ "tier": null,
+ "attestation": null,
+ "program_start": null,
+ "program_end": null
+}
