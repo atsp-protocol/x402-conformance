@@ -285,6 +285,33 @@ class Live(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(self._summary(d, X402C_WANT_PROBE=1), (1, "result=fail"))
 
+    def test_action_summary_names_a_probe_that_could_not_be_built(self):
+        # H4: the probe step marks a failed build and exits 0 (fail-on-error decides the job); the summary names it.
+        with tempfile.TemporaryDirectory() as d:
+            open(os.path.join(d, "probe-build-failed"), "w").close()
+            env = {"X402C_DIR": d, "X402C_FAIL": "true", "X402C_WANT_PROBE": "true", "GITHUB_OUTPUT": os.path.join(d, "out")}
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = C.action_summary(env)
+            self.assertEqual(code, 1)
+            self.assertIn("building the probe failed", out.getvalue())
+            self.assertNotIn("the requested run produced no results", out.getvalue())
+
+    def test_a_failed_build_still_honours_fail_on_error_false(self):
+        with tempfile.TemporaryDirectory() as d:
+            open(os.path.join(d, "probe-build-failed"), "w").close()
+            env = {"X402C_DIR": d, "X402C_FAIL": "false", "X402C_WANT_PROBE": "true", "GITHUB_OUTPUT": os.path.join(d, "out")}
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(C.action_summary(env), 0)
+            self.assertEqual(open(env["GITHUB_OUTPUT"]).read().strip(), "result=fail")
+
+    def test_the_action_marks_a_failed_build_and_warns_on_a_failed_report(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "action.yml")) as f:
+            action = f.read()
+        self.assertIn('touch "$X402C_DIR/probe-build-failed"', action)
+        self.assertIn("::warning title=x402 Conformance::the SARIF and JUnit reports", action)
+        self.assertNotIn('--junit "$X402C_DIR/junit.xml" || true', action)
+
     def test_action_summary_reports_unsupported(self):
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, "resource-server.json"), "w") as f:

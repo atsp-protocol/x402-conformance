@@ -70,6 +70,9 @@
   its run in a form the suite does not write. A file without the fields is judged as before only when it names a
   release that did not write them (1.7.2 or earlier); a file of a later release must carry them. A run outside a
   workflow (no run id in the environment) writes no partial block.
+- The Action's job summary names a probe that could not be built ('building the probe failed, so nothing was run')
+  instead of the generic 'produced no results'; the step still exits 0, so `fail-on-error` decides the job as before.
+  The SARIF and JUnit step prints a warning when it cannot write the reports, instead of failing silently.
 
 ## 1.7.2 (2026-12-16)
 - The contract: XC-240, Release 1.7.2, carries everything merged since 1.7.1. It adds no check id: the catalogue

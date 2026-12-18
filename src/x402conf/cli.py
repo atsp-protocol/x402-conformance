@@ -572,7 +572,11 @@ def action_summary(env: dict[str, str] | None = None) -> int:
     bad: list[str] = []
     for name, wanted in want.items():
         if wanted and not os.path.exists(os.path.join(d, name)):
-            bad.append(f"{name}: the requested run produced no results (it crashed or could not start); see the step log")
+            # The probe step marks a failed build and exits 0, so fail-on-error decides the job; the summary names it.
+            if name == "resource-server.json" and os.path.exists(os.path.join(d, "probe-build-failed")):
+                bad.append(f"{name}: building the probe failed, so nothing was run; see the step log")
+            else:
+                bad.append(f"{name}: the requested run produced no results (it crashed or could not start); see the step log")
     rows = collect(d) if os.path.isdir(d) else []
     unsupported = False
     for r in rows:
