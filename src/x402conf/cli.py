@@ -33,6 +33,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from typing import Any, Final
 from xml.sax.saxutils import quoteattr
 
@@ -172,12 +173,30 @@ def write_cases(reports: list[dict[str, Any]], directory: str = ".") -> list[tup
     return out
 
 
+class MalformedResults(ValueError):
+    """A results file that is not JSON (a crashed or truncated write) or not of the shape the suite writes."""
+
+    def __init__(self, problems: list[tuple[str, str]]) -> None:
+        self.problems = problems
+        super().__init__("; ".join(f"{n}: {w}" for n, w in problems))
+
+
 def collect(d: str) -> list[dict[str, Any]]:
     """One row per check from live.json, resource-server.json and offline.json in d, the files the Action writes.
 
     Offline rows cover the reference double only, plus one row saying whether every fault-injected double was caught:
-    a fault-injected double failing its target check is the expected result, not a finding."""
+    a fault-injected double failing its target check is the expected result, not a finding. A results file that cannot
+    be read as the suite writes it raises MalformedResults naming it, never a bare traceback."""
+    rows, problems = collect_checked(d)
+    if problems:
+        raise MalformedResults(problems)
+    return rows
+
+
+def collect_checked(d: str) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
+    """collect(), keeping the rows of every file that can be read and naming each file that cannot: (name, why)."""
     rows: list[dict[str, Any]] = []
+    problems: list[tuple[str, str]] = []
 
     def load(name: str) -> Any:
         p = os.path.join(d, name)
@@ -191,15 +210,18 @@ def collect(d: str) -> list[dict[str, Any]]:
                      "severity": severity, "detail": detail, "source": source,
                      **({"status": status} if status else {})})
 
-    for name in ("live.json", "resource-402.json"):
+    def live(name: str) -> None:
         for r in (load(name) or {}).get("results", []):
             checks = r.get("checks", [])
             if r.get("error") and not checks:  # results written before 1.3.0 carried the error without an S0 check
                 row(r["target"], H.S0, False, "error", r["error"], name)
             for c in checks:
                 row(r["target"], c["check"], c["pass"], c.get("severity", "error"), c.get("detail"), name)
-    rsv = load("resource-server.json")
-    if rsv is not None:
+
+    def resource_server() -> None:
+        rsv = load("resource-server.json")
+        if rsv is None:
+            return
         if rsv.get("error"):
             row(rsv.get("resource") or "resource server", "RX the probe ran to completion", False, "error",
                 {"error": rsv["error"]}, "resource-server.json")
@@ -209,15 +231,32 @@ def collect(d: str) -> list[dict[str, Any]]:
                 detail = {"status": "unsupported", "detail": detail}
             row(rsv.get("resource") or "resource server (binding)", c["check"], c["pass"], "error", detail,
                 "resource-server.json", "not_applicable" if c.get("status") == "not_applicable" else "")
-    off = load("offline.json")
-    if off is not None:
+
+    def offline() -> None:
+        off = load("offline.json")
+        if off is None:
+            return
         res = off["results"]
         for c in res["reference"]:
             row("reference double", c["check"], c["pass"], c.get("severity", "error"), c.get("detail"), "offline.json")
         missed = [k for k, v in res.items() if k != "reference" and all(c["pass"] for c in v)]
         row("fault-injected doubles", "FX every fault-injected double is caught by at least one check", not missed,
             "error", {"uncaught": missed}, "offline.json")
-    return rows
+
+    readers: list[tuple[str, Callable[[], None]]] = [
+        ("live.json", lambda: live("live.json")), ("resource-402.json", lambda: live("resource-402.json")),
+        ("resource-server.json", resource_server), ("offline.json", offline)]
+    for name, read in readers:
+        start = len(rows)
+        try:
+            read()
+        except json.JSONDecodeError as e:
+            del rows[start:]
+            problems.append((name, f"not valid JSON ({e.msg} at line {e.lineno}): the run that wrote it did not finish"))
+        except (KeyError, TypeError, AttributeError, IndexError) as e:
+            del rows[start:]
+            problems.append((name, f"not the shape the suite writes ({type(e).__name__}: {str(e)[:80]})"))
+    return rows, problems
 
 
 def anchor(check_id: str) -> str:
@@ -295,7 +334,12 @@ def junit(rows: list[dict[str, Any]]) -> str:
 
 
 def report(a: argparse.Namespace) -> int:
-    rows = collect(a.dir)
+    try:
+        rows = collect(a.dir)
+    except MalformedResults as e:
+        for name, why in e.problems:
+            print(f"x402conf report: {os.path.join(a.dir, name)}: {why}", file=sys.stderr)
+        return 2
     if not rows:
         print(f"no results JSON found in {a.dir}", file=sys.stderr)
         return 2
@@ -449,8 +493,12 @@ def pr_comment(path: str, env: dict[str, str] | None = None) -> int:
     if not number or not token or not repo:
         print("::warning title=x402 Conformance::pr-comment: not a pull request run, or no token; no comment posted")
         return 0
-    with open(path) as f:
-        body = f.read()
+    try:
+        with open(path) as f:
+            body = f.read()
+    except OSError as err:   # never fail the job over a comment (the docstring's promise)
+        print(f"::warning title=x402 Conformance::pr-comment: {path} could not be read ({err.strerror}); no comment posted")
+        return 0
     if COMMENT_MARKER not in body:
         body = COMMENT_MARKER + "\n" + body
     api = e.get("GITHUB_API_URL", "https://api.github.com").rstrip("/")
@@ -581,7 +629,11 @@ def action_summary(env: dict[str, str] | None = None) -> int:
                 bad.append(f"{name}: building the probe failed, so nothing was run; see the step log")
             else:
                 bad.append(f"{name}: the requested run produced no results (it crashed or could not start); see the step log")
-    rows = collect(d) if os.path.isdir(d) else []
+    rows, malformed = collect_checked(d) if os.path.isdir(d) else ([], [])
+    # A results file the run left broken (a crash mid-write) is a failure the summary names; fail-on-error decides the
+    # job as for any other failure, and the summary is still written.
+    for name, why in malformed:
+        bad.append(f"{name}: {why}; see the step log")
     unsupported = False
     for r in rows:
         if r["pass"] or r["severity"] != "error":
@@ -699,7 +751,8 @@ def action_evidence(env: dict[str, str] | None = None) -> int:
     if src is None:
         print("::error title=x402 Conformance::evidence: no results to bundle (set resource-url, resources or facilitators)")
         return 1
-    raw = open(os.path.join(d, src), "rb").read()
+    with open(os.path.join(d, src), "rb") as f:
+        raw = f.read()
     doc = json.loads(raw)
     targets = [str(doc.get("resource") or "")] if src == "resource-server.json" else [
         str(r.get("target", "")) for r in doc.get("results", []) if isinstance(r, dict)]
@@ -717,8 +770,8 @@ def action_evidence(env: dict[str, str] | None = None) -> int:
     environment = "devnet" if local else ("live" if mainnet else "testnet")
     out = os.path.join(d, "evidence-bundle", row)
     os.makedirs(out, exist_ok=True)
-    with open(os.path.join(out, "run.json"), "wb") as f:
-        f.write(raw)
+    with open(os.path.join(out, "run.json"), "wb") as fw:
+        fw.write(raw)
     summary = doc.get("summary") if isinstance(doc.get("summary"), dict) else {}
     readme = [f"# {row}: a row of the x402-conformance matrix", "",
               f"- Environment: {environment}"
@@ -731,15 +784,17 @@ def action_evidence(env: dict[str, str] | None = None) -> int:
               "Check the files with `shasum -a 256 -c SHA256SUMS` from this directory. To list this row, open the",
               f"'Add or update my row' form ({REPO}/issues/new?template=matrix-row.yml) or a PR that adds this",
               "directory as evidence/impl-matrix/<row>/ (docs/MATRIX.md, Rerun or get listed).", ""]
-    with open(os.path.join(out, "README.md"), "w") as f:
-        f.write("\n".join(readme))
-    sums = "".join(f"{hashlib.sha256(open(os.path.join(out, n), 'rb').read()).hexdigest()}  {n}\n"
-                   for n in ("README.md", "run.json"))
-    with open(os.path.join(out, "SHA256SUMS"), "w") as f:
-        f.write(sums)
+    with open(os.path.join(out, "README.md"), "w") as fm:
+        fm.write("\n".join(readme))
+    def _sha(n: str) -> str:
+        with open(os.path.join(out, n), "rb") as fh:
+            return hashlib.sha256(fh.read()).hexdigest()
+    sums = "".join(f"{_sha(n)}  {n}\n" for n in ("README.md", "run.json"))
+    with open(os.path.join(out, "SHA256SUMS"), "w") as fs:
+        fs.write(sums)
     if e.get("GITHUB_OUTPUT"):
-        with open(e["GITHUB_OUTPUT"], "a") as f:
-            f.write(f"evidence-dir={out}\nenvironment={environment}\n")
+        with open(e["GITHUB_OUTPUT"], "a") as fo:
+            fo.write(f"evidence-dir={out}\nenvironment={environment}\n")
     print(f"x402 Conformance: evidence for row {row} ({environment}) in {out}")
     return 0
 

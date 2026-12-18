@@ -75,7 +75,8 @@ def pinned_checks() -> list[str]:
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     path = os.path.join(root, "matrix", "queue", "suite.json")
     try:
-        raw = json.load(open(path, encoding="utf-8")).get("checks")
+        with open(path, encoding="utf-8") as fh:
+            raw = json.load(fh).get("checks")
     except (OSError, json.JSONDecodeError):
         return catalogue()
     if isinstance(raw, list) and raw and set(raw) <= set(S.CATALOG):
@@ -185,7 +186,8 @@ def results_from_run(path: str) -> dict[str, dict[str, Any]]:
     the suite), read the way the Action reads its results files."""
     import shutil
     import tempfile
-    doc = json.load(open(path, encoding="utf-8"))
+    with open(path, encoding="utf-8") as fh:
+        doc = json.load(fh)
     name = ("resource-server.json" if isinstance(doc, dict) and "resource" in doc and "results" in doc
             and not any(isinstance(r, dict) and "checks" in r for r in doc.get("results", [])) else "resource-402.json")
     d = tempfile.mkdtemp()
