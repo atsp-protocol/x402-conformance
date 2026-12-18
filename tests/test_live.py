@@ -88,7 +88,7 @@ class Live(unittest.TestCase):
         self.assertTrue(runs)
         for run in runs:
             d = json.load(open(run))
-            # runs since the V09 fix name each body through supported-index.json; earlier committed runs by the old rule
+            # runs since the index was added name each body through supported-index.json; earlier committed runs by the old rule
             index_path = os.path.join(os.path.dirname(run), C.SUPPORTED_INDEX)
             by_target = {u: n for n, u in json.load(open(index_path)).items()} if os.path.exists(index_path) else {}
             for r in d["results"]:

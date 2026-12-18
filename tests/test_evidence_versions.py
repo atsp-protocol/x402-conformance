@@ -1,4 +1,4 @@
-"""A doc line that links a dated evidence run names the suite version that made it (deep-analysis V05).
+"""A doc line that links a dated evidence run names the suite version that made it.
 
 evidence/devnet was made by x402-conformance 1.1.0 and evidence/2026-10-20-v1.3.0 by 1.3.0. They are dated records, so
 their old versions are right; the defect was docs citing them as results without saying which version ran. Every

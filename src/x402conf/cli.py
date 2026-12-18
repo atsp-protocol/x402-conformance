@@ -224,7 +224,7 @@ SUPPORTED_INDEX = "supported-index.json"
 
 
 def supported_evidence_name(target: str) -> str:
-    """The file a facilitator's saved /supported body is written to (deep-analysis V09): the host's safe characters plus
+    """The file a facilitator's saved /supported body is written to: the host's safe characters plus
     the first 16 hex of the URL's sha256, so two URLs never share a file and nothing of the path, a query or userinfo
     reaches the name. supported-index.json maps each name back to its URL."""
     host = (urllib.parse.urlsplit(target).hostname or "").lower()

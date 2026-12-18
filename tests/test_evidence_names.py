@@ -1,4 +1,4 @@
-"""Evidence file names of 'x402conf live --evidence' (deep-analysis V09).
+"""Evidence file names of 'x402conf live --evidence'.
 
 The name of a facilitator's saved /supported body came from its URL with '/' turned into '_': 'https://h/a/b' and
 'https://h/a_b' wrote the same file, and a backslash in the URL went into the name. A name is now the host's safe
