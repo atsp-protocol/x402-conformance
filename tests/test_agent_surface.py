@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -175,40 +174,6 @@ class AgentSurface(unittest.TestCase):
         self.assertEqual(counts["released"], sum(counts["by_first_release"].values()))
         self.assertEqual(self.index["checks"]["released"], counts["released"])
         self.assertEqual(self.index["checks"]["unreleased"], counts["unreleased"])
-
-    def test_self_verification_names_the_external_validator(self) -> None:
-        doc = json.loads(self.files["agent/self-verify.json"])
-        self.assertEqual(doc["suite"]["role"], "external validator")
-        ids = {c["id"] for c in self.catalog["checks"]}
-        for c in doc["criteria"]:
-            self.assertLessEqual(set(c["checks"]), ids, c["id"])
-            self.assertTrue(c["validator"]["argv"], c["id"])
-        steps = {s["id"]: s for s in doc["steps"]}
-        self.assertIn("merge", steps)
-        self.assertIn("owner", steps["merge"]["consent"])
-        self.assertIn("verify-receipt", " ".join(steps["receipt"]["commands"][1]))
-        seen = set()
-        for c in doc["criteria"]:
-            for arg in c["validator"]["argv"]:
-                seen |= set(PLACEHOLDER.findall(arg))
-        self.assertLessEqual(seen, set(doc["placeholders"]))
-
-    def test_the_proofline_fragment_quotes_every_value(self) -> None:
-        hostile_url = "http://127.0.0.1:4020/paid?a=1; rm -rf /"
-        hostile_start = "node server.js && echo pwned"
-        fragment = agent_surface._fragment(hostile_url, "http://127.0.0.1:4020/paid", hostile_start,
-                                           "Example Pay", "X402-SELFCHECK", ["src/"])
-        self.assertEqual(fragment["id"], "X402-SELFCHECK")
-        self.assertEqual(len(fragment["criteria"]), len(agent_surface.SELF_CRITERIA) + 2)
-        first = shlex.split(fragment["criteria"][0]["verifier"]["cmd"])
-        self.assertIn(hostile_url, first)
-        second = shlex.split(fragment["criteria"][1]["verifier"]["cmd"])
-        self.assertIn(hostile_start, second)
-
-    def test_the_committed_fragment_is_valid_json(self) -> None:
-        doc = json.loads(self.files["agent/templates/proofline-fragment.json"])
-        self.assertEqual(doc["id"], "<TASK_ID>")
-        self.assertTrue(doc["criteria"])
 
     def test_the_catalogue_matches_the_suite(self) -> None:
         ids = {c["id"] for c in self.catalog["checks"]}

@@ -432,11 +432,9 @@ def _index(version: str, catalog: dict[str, object]) -> dict[str, object]:
         "site": SITE,
         "machine_readable": {
             "adoption_workflow": "agent/adopt.json",
-            "self_verification": "agent/self-verify.json",
             "check_catalog": "agent/catalog.json",
             "schemas": {"adoption": "agent/schemas/adopt.schema.json"},
-            "templates": {**{name: TEMPLATE_FILES[name][0] for name in TEMPLATE_FILES},
-                          "proofline-fragment.json": "agent/templates/proofline-fragment.json"},
+            "templates": {name: TEMPLATE_FILES[name][0] for name in TEMPLATE_FILES},
             "llms_txt": "docs/site/llms.txt",
             "agents_md": "AGENTS.md",
         },
@@ -482,8 +480,6 @@ Apache-2.0. Repository: {REPO}
 - [agent/index.json]({REPO}/blob/main/agent/index.json): everything an agent needs, in one file.
 - [agent/adopt.json]({REPO}/blob/main/agent/adopt.json): the adoption workflow
   (CI, matrix, ADOPTION.md, star), with consent gates.
-- [agent/self-verify.json]({REPO}/blob/main/agent/self-verify.json): let an agent prove its own security
-  claims, with x402-conformance as the external validator and Proofline as the contract and receipt layer.
 - [agent/catalog.json]({REPO}/blob/main/agent/catalog.json): every check, its profile, spec basis and where it runs.
 - [agent/schemas/adopt.schema.json]({REPO}/blob/main/agent/schemas/adopt.schema.json): the workflow's JSON Schema.
 - [AGENTS.md]({REPO}/blob/main/AGENTS.md): how an agent should work in this repository.
@@ -509,154 +505,6 @@ Apache-2.0. Repository: {REPO}
 """
 
 
-
-# ---------------- self-verification: x402-conformance as the external validator ----------------
-SELF_PLACEHOLDERS = {
-    "TASK_ID": ("The Proofline task id for this self-verification.", "X402-SELFCHECK"),
-    "PROJECT_NAME": ("The project under test.", "Example Pay"),
-    "PAID_URL": ("The paid route the validator checks.", "http://127.0.0.1:4020/paid"),
-    "LOCAL_PAID_URL": ("The loopback paid route for the fault-injection probe.", "http://127.0.0.1:4020/paid"),
-    "START_COMMAND": ("The command that starts the resource server; it must read X402_FACILITATOR_URL.",
-                      "node server.js"),
-    "SCOPE_PATH": ("A path the task may change.", "."),
-}
-
-SELF_CRITERIA = [
-    {"id": "answer", "checks": ["P1", "P2", "P3", "P4", "P5", "P6", "P7"],
-     "statement": "the 402 answer is a valid x402 offer with a decodable, well-formed PAYMENT-REQUIRED "
-                  "header (P1-P7)",
-     "command": ["npx", "-y", "x402-conformance-svm", "resource", "--url", "<PAID_URL>",
-                 "--out", "resource-402.json"],
-     "timeout_s": 900, "artifact": "resource-402.json"},
-    {"id": "settlement", "checks": ["R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"],
-     "statement": "the server never serves content before a final, first-time settlement (R0-R10)",
-     "command": ["npx", "-y", "x402-conformance-svm", "probe", "--resource", "<LOCAL_PAID_URL>",
-                 "--start", "<START_COMMAND>", "--out", "resource-server.json"],
-     "timeout_s": 1800, "artifact": "resource-server.json"},
-    {"id": "binding", "checks": ["R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30"],
-     "statement": "payment, delivery and concurrency stay bound to one another (R12, R16-R18, R23, R27, R28, R30)",
-     "command": ["npx", "-y", "x402-conformance-svm", "probe", "--resource", "<LOCAL_PAID_URL>",
-                 "--start", "<START_COMMAND>", "--full", "--out", "resource-server-full.json"],
-     "timeout_s": 1800, "artifact": "resource-server-full.json"},
-    {"id": "retry", "checks": ["R20"],
-     "statement": "a retry after a timeout never charges one request twice (R20)",
-     "command": ["npx", "-y", "x402-conformance-svm", "probe", "--resource", "<LOCAL_PAID_URL>",
-                 "--start", "<START_COMMAND>", "--retry", "--out", "resource-server-retry.json"],
-     "timeout_s": 1800, "artifact": "resource-server-retry.json"},
-    {"id": "crash", "checks": ["R14"],
-     "statement": "a crash between a successful settle and the response never settles again (R14)",
-     "command": ["npx", "-y", "x402-conformance-svm", "probe", "--resource", "<LOCAL_PAID_URL>",
-                 "--start", "<START_COMMAND>", "--crash", "--out", "resource-server-crash.json"],
-     "timeout_s": 1800, "artifact": "resource-server-crash.json"},
-]
-
-
-def _self_verify(version: str) -> dict[str, object]:
-    return {
-        "schema": "x402-conformance.self-verification/1",
-        "suite": {"name": "x402-conformance", "version": version, "role": "external validator",
-                  "repo": REPO, "license": "Apache-2.0"},
-        "principle": ("The agent states its security claims in a Proofline contract; x402-conformance is the "
-                      "external validator that runs each claim; the Proofline receipt is the evidence the agent "
-                      "publishes and anyone can verify."),
-        "roles": {
-            "agent": "writes the contract, runs the checks, fixes the server, never signs for the owner",
-            "x402-conformance": "the external validator: it owns the check ids, the verdicts and the fix text",
-            "proofline": "the contract and receipt layer: one criterion per claim, a verifier per criterion, "
-                         "a receipt per task",
-        },
-        "placeholders": {n: {"description": d, "example": e} for n, (d, e) in sorted(SELF_PLACEHOLDERS.items())},
-        "criteria": [
-            {"id": c["id"], "checks": c["checks"], "statement": c["statement"],
-             "validator": {"argv": c["command"], "expect_exit": 0, "timeout_s": c["timeout_s"],
-                           "artifact": c["artifact"]}}
-            for c in SELF_CRITERIA
-        ],
-        "steps": [
-            {"id": "scaffold", "title": "Start from a Proofline task",
-             "commands": [["proofline", "contract", "scaffold", "--title", "x402 self-verification: <PROJECT_NAME>",
-                           "--scope", "<SCOPE_PATH>", "--kind", "feature"]],
-             "writes": [], "note": "Prints a task; nothing is written. Keep its scope and stop rules."},
-            {"id": "fragment", "title": "Write the x402 criteria",
-             "commands": [["python3", "tools/agent_surface.py", "--fragment", "--paid-url", "<PAID_URL>",
-                           "--local-paid-url", "<LOCAL_PAID_URL>", "--start", "<START_COMMAND>",
-                           "--project", "<PROJECT_NAME>", "--task", "<TASK_ID>", "--scope", "<SCOPE_PATH>",
-                           "--out", "x402-selfcheck.json"]],
-             "writes": ["x402-selfcheck.json"],
-             "note": "Every argument is shell-quoted; the paid URL and the start command never reach the shell raw."},
-            {"id": "merge", "title": "Add the task to the project's contract",
-             "commands": [["proofline", "contract", "merge", "x402-selfcheck.json"]],
-             "writes": ["proofline.json"], "consent": "the project's owner approves the contract change",
-             "note": "The agent never approves or signs with a key it does not own."},
-            {"id": "verify", "title": "Let the external validator run every claim",
-             "commands": [["proofline", "verify", "<TASK_ID>"]],
-             "writes": [".proofline/"],
-             "note": "Each criterion runs its x402-conformance command; a failure is fixed in the server, "
-                     "never in the contract."},
-            {"id": "receipt", "title": "Record the evidence",
-             "commands": [["proofline", "receipt", "<TASK_ID>", "--out", "x402-receipt.json"],
-                          ["proofline", "verify-receipt", "x402-receipt.json"]],
-             "writes": ["x402-receipt.json"], "artifacts": ["x402-receipt.json", "resource-402.json",
-                                                           "resource-server.json"]},
-            {"id": "publish", "title": "Publish the receipt with the conformance results",
-             "commands": [["git", "add", "x402-receipt.json", "resource-402.json", "resource-server.json"],
-                          ["git", "commit", "-m", "security: x402 self-verification receipt"],
-                          ["git", "push"]],
-             "writes": [], "note": "Anyone can rerun proofline verify-receipt on the published file."},
-        ],
-        "rules": [
-            "x402-conformance owns the verdict. The agent never marks a criterion passed by hand.",
-            "A failing criterion is fixed in the server, never by weakening a check, a tolerance or the contract.",
-            "The agent never signs or approves with the owner's key; if the contract needs the owner, the owner approves.",
-            "The receipt records what ran. It is not a certification: a pass is evidence about one property.",
-        ],
-    }
-
-
-def _fragment(paid_url: str, local_paid_url: str, start: str, project: str = "my project",
-              task_id: str = "X402-SELFCHECK", scope: list[str] | None = None) -> dict[str, object]:
-    """A Proofline task fragment whose criteria are run by x402-conformance.
-
-    Every substituted value is shell-quoted: the verifier's cmd is a shell string, and the paid URL and the start
-    command come from the user. The probe receives the start command as ONE argument and runs it itself.
-    """
-    import shlex
-
-    def argv_of(command: list[str]) -> list[str]:
-        return [a.replace("<PAID_URL>", paid_url).replace("<LOCAL_PAID_URL>", local_paid_url)
-                 .replace("<START_COMMAND>", start) for a in command]
-
-    criteria = []
-    for i, c in enumerate(SELF_CRITERIA, 1):
-        criteria.append({
-            "id": f"{task_id}-AC{i:02d}",
-            "mandatory": True,
-            "statement": f"{c['statement']}: {c['artifact']} is written and every check it ran passed",
-            "verifier": {"type": "command", "cmd": " ".join(shlex.quote(a) for a in argv_of(c["command"])),
-                         "expect_exit": 0, "timeout_s": c["timeout_s"]},
-        })
-    n = len(criteria)
-    criteria.append({"id": f"{task_id}-AC{n + 1:02d}", "mandatory": True, "statement": "Changes stay in scope",
-                     "verifier": {"type": "scope"}})
-    criteria.append({"id": f"{task_id}-AC{n + 2:02d}", "mandatory": True,
-                     "statement": "Committed and pushed to main", "verifier": {"type": "pushed"}})
-    return {
-        "id": task_id,
-        "title": f"x402 security self-verification: {project}",
-        "phase": "verify",
-        "requirements": sorted({i for c in SELF_CRITERIA for i in c["checks"]}),
-        "description": ("The agent's own security claims, validated by x402-conformance as an external validator "
-                        "and recorded by Proofline. One criterion per property family; the verifier is the suite."),
-        "scope": {"allow": scope or ["."]},
-        "criteria": criteria,
-        "stop_rules": [
-            "If a criterion cannot pass without weakening a check, widening a bypass list or signing with a key "
-            "that is not the owner's: STOP and report.",
-            "If the environment a criterion needs is missing: report BLOCKED with the exact missing item.",
-        ],
-    }
-
-
 def build(root: str = ROOT) -> dict[str, str]:
     """Every generated file, as relative path -> exact content."""
     catalog, info = _catalog(root)
@@ -668,9 +516,6 @@ def build(root: str = ROOT) -> dict[str, str]:
         "agent/adopt.json": _adopt(version, templates, steps),
         "agent/catalog.json": catalog,
         "docs/site/llms.txt": _llms(version, catalog["counts"]),
-        "agent/self-verify.json": _self_verify(version),
-        "agent/templates/proofline-fragment.json": _fragment(
-            "<PAID_URL>", "<LOCAL_PAID_URL>", "<START_COMMAND>", "<PROJECT_NAME>", "<TASK_ID>", ["<SCOPE_PATH>"]),
     }
     out = {}
     for path, doc in files.items():
@@ -683,26 +528,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true", help="exit 1 if a generated file is stale")
     ap.add_argument("--root", default=ROOT, help="another checkout to read and write")
-    ap.add_argument("--fragment", action="store_true", help="print a Proofline task fragment run by the suite")
-    ap.add_argument("--paid-url", default="", help="with --fragment: the paid route")
-    ap.add_argument("--local-paid-url", default="", help="with --fragment: the loopback paid route")
-    ap.add_argument("--start", default="", help="with --fragment: the command that starts the server")
-    ap.add_argument("--project", default="my project", help="with --fragment")
-    ap.add_argument("--task", default="X402-SELFCHECK", help="with --fragment: the Proofline task id")
-    ap.add_argument("--scope", action="append", default=[], help="with --fragment: a path the task may change")
-    ap.add_argument("--out", default="", help="with --fragment: write here instead of stdout")
     a = ap.parse_args(argv)
-    if a.fragment:
-        if not (a.paid_url and a.local_paid_url and a.start):
-            ap.error("--fragment needs --paid-url, --local-paid-url and --start")
-        doc = _fragment(a.paid_url, a.local_paid_url, a.start, a.project, a.task, a.scope or None)
-        text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
-        if a.out:
-            with open(a.out, "w", encoding="utf-8") as f:
-                f.write(text)
-        else:
-            sys.stdout.write(text)
-        return 0
     root = os.path.abspath(a.root)
     files = build(root)
     stale = []

@@ -12,8 +12,6 @@ Apache-2.0. Repository: https://github.com/atsp-protocol/x402-conformance
 - [agent/index.json](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/index.json): everything an agent needs, in one file.
 - [agent/adopt.json](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/adopt.json): the adoption workflow
   (CI, matrix, ADOPTION.md, star), with consent gates.
-- [agent/self-verify.json](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/self-verify.json): let an agent prove its own security
-  claims, with x402-conformance as the external validator and Proofline as the contract and receipt layer.
 - [agent/catalog.json](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/catalog.json): every check, its profile, spec basis and where it runs.
 - [agent/schemas/adopt.schema.json](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/schemas/adopt.schema.json): the workflow's JSON Schema.
 - [AGENTS.md](https://github.com/atsp-protocol/x402-conformance/blob/main/AGENTS.md): how an agent should work in this repository.

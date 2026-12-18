@@ -8,7 +8,6 @@
   "site": "https://atsp-protocol.github.io/x402-conformance",
   "machine_readable": {
     "adoption_workflow": "agent/adopt.json",
-    "self_verification": "agent/self-verify.json",
     "check_catalog": "agent/catalog.json",
     "schemas": {
       "adoption": "agent/schemas/adopt.schema.json"
@@ -16,8 +15,7 @@
     "templates": {
       "github-actions.yml": "agent/templates/github-actions.yml",
       "matrix-row-issue.md": "agent/templates/matrix-row-issue.md",
-      "adoption-issue.md": "agent/templates/adoption-issue.md",
-      "proofline-fragment.json": "agent/templates/proofline-fragment.json"
+      "adoption-issue.md": "agent/templates/adoption-issue.md"
     },
     "llms_txt": "docs/site/llms.txt",
     "agents_md": "AGENTS.md"
