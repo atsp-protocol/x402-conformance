@@ -95,7 +95,8 @@ host goes through one pacer: at least `--min-interval` seconds between the start
 5), at most `--max-requests` requests in the run when you set a cap, and one line per request on stderr (time, method,
 URL, and how long it waited). A request over the cap is not sent and the check that needed it is reported as a check entry with status not_run and the reason request cap.
 Loopback targets are counted and logged but not spaced, so local servers and CI runs are not slowed down. The JSON
-output records the same log under `pacing`. No request follows a redirect: a 3xx is the answer the check grades (P1 grades a
+output records the same log under `pacing`. The Python package fetches only `http` and `https` URLs: any other scheme
+(`file:`, `ftp:`, `data:`) is refused before a request is made, with `pacing.SchemeRefused`, whichever opener you pass. No request follows a redirect: a 3xx is the answer the check grades (P1 grades a
 3xx with no x402 data as not applicable, with a warning), its `Location` is kept in that request's `pacing` entry, and nothing
 is sent to it, so a redirect cannot carry a request past `--max-requests` or to an origin you did not name. The same holds
 for every other probe and client check (`probe`, the R11 to R24 probes, the C checks' forwarded requests, the devnet

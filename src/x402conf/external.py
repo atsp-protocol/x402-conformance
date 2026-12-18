@@ -92,6 +92,7 @@ def head_needs_permission(url: str, permission: str | None) -> bool:
 
 def _send(url: str, method: str, headers: dict[str, str], timeout: float, opener: Opener | None) -> Json:
     from .harness import user_agent
+    pacing.require_http(url)
     req = urllib.request.Request(url, method=method, headers={"accept": "application/json",
                                                               "user-agent": user_agent(), **headers})
     try:

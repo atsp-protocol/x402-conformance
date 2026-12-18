@@ -1,5 +1,13 @@
 # Changelog
 ## Unreleased
+- Only http and https URLs are fetched. The Python package refused nothing else before: a `file:`, `ftp:` or `data:` URL
+  from a library caller reached urllib's handler for it. `fetch_supported`, `fetch_402`, `fetch_well_known` and the
+  external checks now raise `pacing.SchemeRefused` (a `ValueError`) before any opener is called, the default one or one
+  the caller passes, and the no-redirect opener refuses the same way.
+- `pr-comment` sends its GitHub token only where it was addressed: over https (http on loopback), and never on to a
+  redirect target. Before, a 3xx from the API URL was followed with the Authorization header on the new request; now the
+  3xx is the answer, as for every other request of the suite, and the command warns and exits 0 as it does for any
+  comment it could not post.
 - R8 corrects a false failure: a 202 that acknowledges a pending settlement may carry the SettleResponse's own `amount`
   (a digit string, atomic units) and `extensions` (an object; its contents are protocol data and are not read as
   content) beside the pending state, as the V2 specification's SettleResponse lists them. Before, either field made the
@@ -70,6 +78,43 @@
   its run in a form the suite does not write. A file without the fields is judged as before only when it names a
   release that did not write them (1.7.2 or earlier); a file of a later release must carry them. A run outside a
   workflow (no run id in the environment) writes no partial block.
+- The Action's job summary names a probe that could not be built ('building the probe failed, so nothing was run')
+  instead of the generic 'produced no results'; the step still exits 0, so `fail-on-error` decides the job as before.
+  The SARIF and JUnit step prints a warning when it cannot write the reports, instead of failing silently.
+- A results file the run left broken (not JSON, a truncated write, or JSON of the wrong shape) no longer crashes
+  `x402conf report` or the Action's Summary step with a traceback. `report` names each such file and exits 2; the Summary
+  counts it as a failure that `fail-on-error` decides and still writes the summary, the pull-request comment and the
+  badge. `pr-comment` no longer fails the job when its comment file is missing; files the summary, the evidence bundle
+  and the tier reader opened are closed; a result that was not graded has a typed `status`.
+- The footer printed after a run said "All checks passed. Add the badge to your README" whenever no check failed. That
+  included a run that checked nothing, and every integration printed it: the Python CLI and pytest plugin, the TS CLI
+  and testing helper, and the MCP tool.
+
+  It now shows the badge line only for a completed run in which at least one check passed and none failed or was
+  unsupported. Otherwise it says why there is no badge: the run did not complete, no check ran, no check passed (with
+  the unsupported and not-applicable counts), or some checks were unsupported.
+
+  Released 1.7.2 prints the false line in both ports. Run once on loopback:
+  - `npx x402-conformance-svm@1.7.2 probe` with a `--start` server that exits at once exits 2, prints "All checks
+    passed", then "your server (--start) exited with code 7 before it answered";
+  - the Python package's footer prints it for a report with zero checks, all unsupported, or all not applicable.
+
+  The Action's summary now also fails a requested results file (`live.json`, `resource-402.json`,
+  `resource-server.json`) that holds no check, instead of passing it with nothing run.
+
+  Exit codes are unchanged.
+- A failed probe build could be summarised from the previous run's `resource-server.json`, as a pass if that run
+  passed (rc 0, `result=pass`). This happens only where the results directory survives between runs: a self-hosted
+  runner, or a workspace restored from a cache. A fresh GitHub-hosted runner starts empty.
+
+  Released 1.7.2 has it, more broadly. Its probe step exits 0 on a failed build and leaves no marker, so its summary
+  grades whatever `resource-server.json` is there. Run once: the 1.7.2 summary given a passing `resource-server.json`
+  with the probe requested returns rc 0, `result=pass`.
+
+  The probe step now removes the build-failure marker and `resource-server.json` before it builds, and the summary
+  fails the probe whenever the marker is present, whatever file sits beside it. The other results files were never
+  exposed: `live.json` and `resource-402.json` are truncated before their runs and removed on failure, and
+  `offline.json` is truncated before its run.
 
 ## 1.7.2 (2026-12-16)
 - The contract: XC-240, Release 1.7.2, carries everything merged since 1.7.1. It adds no check id: the catalogue
