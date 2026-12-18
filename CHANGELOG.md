@@ -103,6 +103,18 @@
   `resource-server.json`) that holds no check, instead of passing it with nothing run.
 
   Exit codes are unchanged.
+- A failed probe build could be summarised from the previous run's `resource-server.json`, as a pass if that run
+  passed (rc 0, `result=pass`). This happens only where the results directory survives between runs: a self-hosted
+  runner, or a workspace restored from a cache. A fresh GitHub-hosted runner starts empty.
+
+  Released 1.7.2 has it, more broadly. Its probe step exits 0 on a failed build and leaves no marker, so its summary
+  grades whatever `resource-server.json` is there. Run once: the 1.7.2 summary given a passing `resource-server.json`
+  with the probe requested returns rc 0, `result=pass`.
+
+  The probe step now removes the build-failure marker and `resource-server.json` before it builds, and the summary
+  fails the probe whenever the marker is present, whatever file sits beside it. The other results files were never
+  exposed: `live.json` and `resource-402.json` are truncated before their runs and removed on failure, and
+  `offline.json` is truncated before its run.
 
 ## 1.7.2 (2026-12-16)
 - The contract: XC-240, Release 1.7.2, carries everything merged since 1.7.1. It adds no check id: the catalogue

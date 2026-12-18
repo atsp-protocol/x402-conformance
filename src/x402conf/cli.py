@@ -644,14 +644,18 @@ def action_summary(env: dict[str, str] | None = None) -> int:
                                                           ("resource-server.json", "X402C_WANT_PROBE"),
                                                           ("offline.json", "X402C_WANT_OFFLINE"))}
     bad: list[str] = []
+    build_failed = os.path.exists(os.path.join(d, "probe-build-failed"))
     for name, wanted in want.items():
-        if wanted and not os.path.exists(os.path.join(d, name)):
-            # The probe step marks a failed build and exits 0, so fail-on-error decides the job; the summary names it.
-            if name == "resource-server.json" and os.path.exists(os.path.join(d, "probe-build-failed")):
-                bad.append(f"{name}: building the probe failed, so nothing was run; see the step log")
-            else:
-                bad.append(f"{name}: the requested run produced no results (it crashed or could not start); see the step log")
+        # The probe step marks a failed build and exits 0, so fail-on-error decides the job; the summary names it. The
+        # marker wins over a resource-server.json beside it: that file is an earlier run's, not this one's.
+        if wanted and name == "resource-server.json" and build_failed:
+            bad.append(f"{name}: building the probe failed, so nothing was run; see the step log")
+        elif wanted and not os.path.exists(os.path.join(d, name)):
+            bad.append(f"{name}: the requested run produced no results (it crashed or could not start); see the step log")
     rows, malformed = collect_checked(d) if os.path.isdir(d) else ([], [])
+    if build_failed:  # an earlier run's probe file is neither shown nor judged
+        rows = [r for r in rows if r["source"] != "resource-server.json"]
+        malformed = [(n, w) for n, w in malformed if n != "resource-server.json"]
     # A results file the run left broken (a crash mid-write) is a failure the summary names; fail-on-error decides the
     # job as for any other failure, and the summary is still written.
     for name, why in malformed:
@@ -679,7 +683,7 @@ def action_summary(env: dict[str, str] | None = None) -> int:
             continue
         bad.append(f"{name}: no check ran, so nothing passed; see the step log")
     rsv = os.path.join(d, "resource-server.json")
-    if want["resource-server.json"] and os.path.exists(rsv):
+    if want["resource-server.json"] and os.path.exists(rsv) and not build_failed:
         with open(rsv) as f:
             doc = json.load(f)
         core = [c for c in doc.get("results", []) if not c["check"].startswith(("R11", "R14"))]

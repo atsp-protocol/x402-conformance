@@ -275,6 +275,8 @@ runs:
         X402C_DIR: ${{ inputs.results-dir }}
       run: |
         mkdir -p "$X402C_DIR"
+        # A results directory can be reused: last run's marker or probe results must never read as this run's.
+        rm -f "$X402C_DIR/probe-build-failed" "$X402C_DIR/resource-server.json"
         node_dir="$RUNNER_TEMP/x402c-node"
         # PATH is changed for npm's own processes in this subshell only. npm ci installs exactly ts/package-lock.json, and
         # --ignore-scripts runs no package's install script in the caller's job (the build is tsc and needs none).
