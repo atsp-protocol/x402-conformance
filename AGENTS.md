@@ -12,7 +12,8 @@ It is written in Python (`src/x402conf`) and TypeScript (`ts`), and it is Apache
 
 Start with [`agent/index.json`](agent/index.json). Everything there is for agents, not people:
 
-- [`agent/adopt.json`](agent/adopt.json): the adoption workflow, step by step, with consent gates.
+- [`agent/adopt.json`](agent/adopt.json): the adoption workflow, step by step: a pull request that adds CI, and a
+  listing only when the user merges it.
 - [`agent/catalog.json`](agent/catalog.json): every check, its profile, its spec basis, and where it runs.
 - [`agent/schemas/adopt.schema.json`](agent/schemas/adopt.schema.json): the workflow's JSON Schema.
 - [`agent/templates/`](agent/templates): the files the workflow writes into a user's project.
@@ -23,17 +24,23 @@ Start with [`agent/index.json`](agent/index.json). Everything there is for agent
 Follow `agent/adopt.json` in order. Its commands are argv arrays, never shell strings: run them as given, with the
 placeholders filled from the user's answers.
 
-Consent gates are binding. A step with `requires_consent: true` runs only after the user says yes to that step in
-this conversation. Ask the question in `consent.kinds`, wait for the answer, and never infer a yes.
+The user's request to adopt covers your own steps: inspecting the project, the demo, the checks, a branch, the
+workflow file and the pull request. Ask nothing more for those. The listing is not yours to grant: the user's merge
+of that pull request is their one yes to the four consents its description names first (listing, data_license,
+testnet_only, badge), and deleting the consent line before merging means CI without a listing. After the merge, read
+who merged it (a user account, not a bot, not you) and the workflow file on the default branch (the consent line still
+there); only then add the repository topic `x402-conformance`. Otherwise CI only, and tell the user why.
 
 Never:
 
+- merge a pull request in any form (`gh pr merge`, with or without `--auto`), or turn on auto-merge or a merge queue:
+  the merge is the user's;
+- open an issue in this repository, or tick a consent box, on the user's behalf;
 - pay, sign a real payment, or send a signed payment to a host off loopback;
 - send a POST or HEAD to a third-party host without the operator's written permission;
-- tick a consent box or open a public listing issue on the user's behalf;
 - star the repository, suggest starring it, or ask the user to star it. A star is the user's own act:
   if they ask, give them the link and stop;
-- push to the default branch: keep the change on a branch and open a pull request.
+- write to the default branch directly: keep the change on a branch and open a pull request.
 
 ## Fast commands
 

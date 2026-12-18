@@ -1,19 +1,25 @@
 # x402-conformance in CI, generated from agent/adopt.json.
-# The probe starts a facilitator double and points your server at it through X402_FACILITATOR_URL,
-# so the server you start must read that variable as its facilitator URL.
-name: x402 conformance
-on: [push, pull_request]
-permissions:
-  contents: read
+# Merging this file is the project owner's yes to the four consents its pull request's description names first.
+# To run in CI without a listing, delete the consent line below before you merge.
+name: x402-conformance
+on:
+  push:
+    branches: [<DEFAULT_BRANCH>]
+  release:
+    types: [published]
+  schedule:
+    - cron: "41 4 * * 2"
+  workflow_dispatch:
 jobs:
   x402:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: atsp-protocol/x402-conformance@v1
-        with:
-          resource-url: <PAID_URL>
-          start: <START_COMMAND>
-          # full: "true"    # also runs R12, R16, R17, R18, R23, R27, R28 and R30
-          # crash: "true"   # R14; add crash-kill and crash-restart if start did not launch the server
-          # retry: "true"   # R20 retry double-pay
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1
+    with:
+      row: <ROW_SLUG>
+      consent: listing,data_license,testnet_only,badge
+      path: <SERVER_PATH>
+      type: server
+      runtime: <RUNTIME>
+      start: <START_COMMAND>
+      port: "<PORT>"
+      route: <ROUTE>
+      mode: container

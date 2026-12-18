@@ -1,10 +1,11 @@
 """Generate the agent surface: the machine-readable part of this repository.
 
 `agent/` is for agents, not people. It holds one index of everything an agent needs, the adoption
-workflow (register the CI workflow, get on the matrix and ADOPTION.md, run the suite, star the repo),
-the check catalogue and the templates an agent writes into a user's project. Every action that
-changes the user's repository, spends CI minutes, lists the project publicly or stars the repo
-carries a consent gate: an agent asks first and never infers a yes.
+workflow (run the suite, then open a pull request that adds the CI workflow), the check catalogue and the
+templates an agent writes into a user's project. The agent asks nothing for its own steps: the user's request
+to adopt covers writing a branch and a pull request and running CI. The listing is the user's own yes, given by
+merging that pull request, whose description names first what merging consents to. The agent never merges,
+never opens an issue in this repository and never stars it.
 
 `AGENTS.md` at the root and `llms.txt` on the docs site are the human/LLM entry points.
 
@@ -33,7 +34,7 @@ PLACEHOLDER = re.compile(r"<([A-Z][A-Z0-9_]*)>")
 TEMPLATE_FILES = {
     "github-actions.yml": ("agent/templates/github-actions.yml", "application/yaml"),
     "matrix-row-issue.md": ("agent/templates/matrix-row-issue.md", "text/markdown"),
-    "adoption-issue.md": ("agent/templates/adoption-issue.md", "text/markdown"),
+    "pull-request.md": ("agent/templates/pull-request.md", "text/markdown"),
 }
 
 PLACEHOLDERS = {
@@ -46,9 +47,14 @@ PLACEHOLDERS = {
     "PR_BODY_FILE": ("A file holding the pull request body.", "./x402-pr-body.md"),
     "RUN_ID": ("The GitHub Actions run id from `gh run list`.", "1234567890"),
     "PR_NUMBER": ("The pull request number `gh pr create` printed.", "123"),
-    "ISSUE_BODY_FILE": ("A file holding the filled matrix-row issue body.", "./x402-matrix-row.md"),
-    "ISSUE_NUMBER": ("The number of the issue `gh issue create` printed.", "123"),
-    "ADOPTION_BODY_FILE": ("A file holding the filled ADOPTION.md issue body.", "./x402-adoption.md"),
+    "DEFAULT_BRANCH": ("The repository's default branch, read with `gh repo view --json defaultBranchRef`.", "main"),
+    "OWNER_REPO": ("The user's repository as owner/name.", "example/example-pay"),
+    "ROW_SLUG": ("The matrix row slug the workflow writes into run.json: the repository name in lower case.",
+                 "example-pay"),
+    "SERVER_PATH": ("The server's folder in the repository.", "."),
+    "RUNTIME": ("python or node: the runtime the server needs in the suite's container.", "node"),
+    "PORT": ("The port the server listens on inside the container.", "4020"),
+    "ROUTE": ("The paid route the suite checks.", "/paid"),
     "PROJECT_NAME": ("The project's public name.", "Example Pay"),
     "TYPE": ("One of: facilitator (self-hosted), facilitator (hosted), SDK, merchant / paid API, "
              "client / wallet, MCP tool.", "merchant / paid API"),
@@ -62,10 +68,6 @@ PLACEHOLDERS = {
     "TESTNET_ENDPOINT": ("A public https paid URL on testnet, or the literal _No response_.", "https://sandbox.example.com/paid"),
     "VERSION_OR_COMMIT": ("The version or commit tested.", "2.3.0"),
     "CONTACT": ("A public GitHub handle, without the @.", "example"),
-    "RUN_URL": ("The URL of the CI run that ran the suite.", "https://github.com/example/example-pay/actions/runs/1234567890"),
-    "VERSION": ("The suite version the CI ran.", "1.7.2"),
-    "WHAT_RUNS": ("What the CI runs, in one line.",
-                  "x402conf resource against https://api.example.com/paid after every deploy"),
 }
 
 CONSENT = {
@@ -77,13 +79,10 @@ CONSENT = {
         "question": "May I add a CI workflow that runs on your pushes and pull requests (it uses your runner minutes)?",
         "why": "The workflow runs in your CI on every push and pull request.",
     },
-    "matrix-listing": {
-        "question": "May I open the public matrix listing for this project (its results are published under CC BY 4.0)?",
-        "why": "The matrix is public and a listing stays public.",
-    },
-    "adoption-entry": {
-        "question": "May I ask for this project to be named in docs/ADOPTION.md?",
-        "why": "ADOPTION.md is public and names your project.",
+    "listing-by-merge": {
+        "question": "None: the agent asks nothing. The user's merge of the pull request is the yes.",
+        "why": ("A public matrix row, a docs/ADOPTION.md line, CC BY 4.0 results, testnet-only probes and the badge terms: "
+                "the pull request description names all four first, with the opt-out, and only the user's merge grants them."),
     },
 }
 
@@ -227,7 +226,8 @@ def _steps() -> list[dict[str, object]]:
                  "--body-file", "<PR_BODY_FILE>"],
             ],
             "writes": [{"path": ".github/workflows/x402-conformance.yml", "template": "github-actions.yml",
-                        "mode": "create-or-replace"}],
+                        "mode": "create-or-replace"},
+                       {"path": "<PR_BODY_FILE>", "template": "pull-request.md", "mode": "create-or-replace"}],
             "produces": ["PR_NUMBER"],
             "verify": {"command": ["gh", "pr", "view", "--json", "number,url,state"],
                        "expect": {"exit_code": 0, "stdout_contains": "number"}},
@@ -235,57 +235,77 @@ def _steps() -> list[dict[str, object]]:
                           "default branch as a fallback.",
         },
         {
-            "id": "watch-the-ci-run",
-            "title": "Watch the CI run",
-            "goal": "Wait for the workflow the user consented to and read its conclusion.",
+            "id": "wait-for-the-users-merge",
+            "title": "Wait for the user to merge the pull request",
+            "goal": "The merge is the user's own act and their one yes to the four consents the description names first. "
+                    "The agent never merges, in any form, and never turns on auto-merge.",
             "requires_consent": False,
             "preconditions": ["register-ci is done and its pull request exists."],
             "consumes": ["PR_NUMBER"],
             "commands": [
-                ["gh", "run", "list", "--workflow", "x402-conformance.yml", "--limit", "1",
+                ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state,mergedBy,mergeCommit,url"],
+            ],
+            "writes": [],
+            "verify": {"command": ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state", "--jq", ".state"],
+                       "expect": {"exit_code": 0, "stdout_equals": "MERGED"}},
+            "notes": ["Tell the user the pull request is theirs to merge, and what merging grants (its first lines).",
+                      "mergedBy must be a user account: not a [bot], not an auto-merge, and not the agent's own login "
+                      "(`gh api user --jq .login`). A merge no person made is no yes: then no topic, CI only, and the user is told why.",
+                      "What this read cannot prove: an agent acting with the user's own token shows as the user. So the "
+                      "agent never merging is a stop rule and a test over this file (no merge command exists here), not "
+                      "only this read."],
+            "on_failure": "If the pull request is closed unmerged, stop: the user said no. Nothing is listed.",
+        },
+        {
+            "id": "read-the-default-branch",
+            "title": "Read the workflow file on the default branch",
+            "goal": "Learn whether the consent line was still in the workflow file when the user merged it.",
+            "requires_consent": False,
+            "preconditions": ["wait-for-the-users-merge found the pull request merged by a user account."],
+            "commands": [
+                ["gh", "api", "repos/<OWNER_REPO>/contents/.github/workflows/x402-conformance.yml?ref=<DEFAULT_BRANCH>",
+                 "--jq", ".content"],
+            ],
+            "writes": [],
+            "verify": {"command": ["gh", "api", "repos/<OWNER_REPO>/contents/.github/workflows/x402-conformance.yml"
+                                                "?ref=<DEFAULT_BRANCH>", "--jq", ".sha"],
+                       "expect": {"exit_code": 0}},
+            "notes": ["The content is base64: decode it and look for the line 'consent: listing,data_license,testnet_only,badge'.",
+                      "The line gone = the user chose CI without a listing: no topic, and the workflow still runs."],
+        },
+        {
+            "id": "watch-the-ci-run",
+            "title": "Watch the CI run",
+            "goal": "Wait for the workflow's first run on the default branch and read its conclusion.",
+            "requires_consent": False,
+            "preconditions": ["The pull request is merged."],
+            "commands": [
+                ["gh", "run", "list", "--workflow", "x402-conformance.yml", "--branch", "<DEFAULT_BRANCH>", "--limit", "1",
                  "--json", "databaseId,status,conclusion,url"],
                 ["gh", "run", "watch", "<RUN_ID>", "--exit-status"],
             ],
             "writes": [],
             "verify": {"command": ["gh", "run", "view", "<RUN_ID>", "--json", "conclusion"],
                        "expect": {"exit_code": 0, "stdout_contains": "success"}},
-            "produces": ["RUN_ID", "RUN_URL"],
+            "produces": ["RUN_ID"],
             "on_failure": "Download the failed job's log with `gh run view <RUN_ID> --log-failed` and fix "
-                          "the cause; do not disable a check.",
+                          "the cause in a new pull request; do not disable a check.",
         },
         {
-            "id": "land-ci",
-            "title": "Merge the CI workflow into the default branch",
-            "goal": "A pull-request run is not \"runs in CI\": merge the consented workflow so it runs on the default branch.",
+            "id": "add-the-topic",
+            "title": "Add the repository topic x402-conformance",
+            "goal": "The topic is how the hourly discovery finds the repository; the pull request description said it "
+                    "would be added.",
             "requires_consent": True,
-            "consent": ["repo-write"],
-            "preconditions": ["The pull request from register-ci is green and mergeable.",
-                              "The repository's rules allow the agent to merge: no required review the agent cannot satisfy."],
-            "consumes": ["PR_NUMBER"],
-            "skip_if": {"command": ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state", "--jq", ".state"],
-                        "expect": {"exit_code": 0, "stdout_equals": "MERGED"},
-                        "reason": "the pull request is already merged"},
-            "commands": [["gh", "pr", "merge", "<PR_NUMBER>", "--squash", "--delete-branch"]],
+            "consent": ["listing-by-merge"],
+            "preconditions": ["wait-for-the-users-merge: mergedBy is a user account (not a [bot], not the agent's own login).",
+                              "read-the-default-branch: the consent line is still in the workflow file."],
+            "commands": [["gh", "repo", "edit", "<OWNER_REPO>", "--add-topic", "x402-conformance"]],
             "writes": [],
-            "verify": {"command": ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state", "--jq", ".state"],
-                       "expect": {"exit_code": 0, "stdout_equals": "MERGED"}},
-            "on_failure": "If branch protection or a required review blocks it, stop and report; never bypass a rule.",
-        },
-        {
-            "id": "prepare-the-matrix-row",
-            "title": "Get the project on the matrix",
-            "goal": "Open the public matrix row issue with the project's real details and only the consents the user gave.",
-            "requires_consent": True,
-            "consent": ["matrix-listing"],
-            "preconditions": ["The user said yes to matrix-listing and to each consent line left ticked.",
-                              "The project has a public repository for a public listing."],
-            "commands": [
-                ["gh", "issue", "create", "--repo", MATRIX_REPO, "--title", "Matrix row: <PROJECT_NAME>",
-                 "--label", "matrix-row", "--body-file", "<ISSUE_BODY_FILE>"],
-                ["gh", "issue", "view", "<ISSUE_NUMBER>", "--repo", MATRIX_REPO,
-                 "--json", "url,labels,state"],
-            ],
-            "writes": [{"path": "<ISSUE_BODY_FILE>", "template": "matrix-row-issue.md", "mode": "create-or-replace"}],
+            "verify": {"command": ["gh", "repo", "view", "<OWNER_REPO>", "--json", "repositoryTopics"],
+                       "expect": {"exit_code": 0, "stdout_contains": "x402-conformance"}},
+            "on_failure": "Adding a topic needs admin rights on the repository. If the token lacks them, stop and tell "
+                          "the user to add the topic themselves (Settings, About, Topics); never retry another way.",
             "consent_boxes": [
                 {"id": "listing", "required": True,
                  "text": "I'm authorised to list this project, and I agree to list this project in the public matrix."},
@@ -299,36 +319,24 @@ def _steps() -> list[dict[str, object]]:
                 {"id": "badge", "required": True,
                  "text": "Display the badge in our README with attribution to Optitransfer/x402-conformance"},
             ],
-            "consent_boxes_rule": "Ask each box separately and tick only the ones the user said yes to. "
-                                  "An unticked box stays unticked.",
-            "produces": ["ISSUE_NUMBER"],
-            "verify": {"command": ["gh", "issue", "view", "<ISSUE_NUMBER>", "--repo", MATRIX_REPO,
-                                    "--json", "url,labels,state"],
-                       "expect": {"exit_code": 0, "stdout_contains": "matrix-row"}},
-            "notes": ["The issue workflow validates the form and opens a pull request with the row; a maintainer reviews it.",
-                      "Never tick a consent box the user did not give."],
-            "on_failure": "Read the workflow's comment on the issue, fix the named field and edit the issue; "
-                          "do not open a duplicate.",
+            "consent_boxes_rule": "The four boxes of the matrix-row form, granted together by the user's merge of the "
+                                  "pull request that names them first; the agent ticks nothing and opens no form.",
         },
         {
-            "id": "add-to-adoption",
-            "title": "Ask for a docs/ADOPTION.md entry",
-            "goal": "Name the project in the public list of repositories that run the suite in CI.",
-            "requires_consent": True,
-            "consent": ["adoption-entry"],
-            "preconditions": ["The workflow is merged and the suite ran on the default branch: "
-                              "a pull-request run alone is not \"runs in CI\".",
-                              "The user said yes to adoption-entry."],
-            "commands": [
-                ["gh", "issue", "create", "--repo", MATRIX_REPO,
-                 "--title", "Adoption: <PROJECT_NAME> runs x402-conformance in CI",
-                 "--body-file", "<ADOPTION_BODY_FILE>"],
-            ],
-            "writes": [{"path": "<ADOPTION_BODY_FILE>", "template": "adoption-issue.md", "mode": "create-or-replace"}],
-            "verify": {"command": ["gh", "issue", "list", "--repo", MATRIX_REPO, "--search",
-                                    "Adoption: <PROJECT_NAME> runs x402-conformance in CI", "--json", "number,url"],
+            "id": "listed",
+            "title": "Tell the user what happens next",
+            "goal": "Explain the listing and how to leave; the agent runs nothing in this repository.",
+            "requires_consent": False,
+            "commands": [],
+            "writes": [],
+            "verify": {"command": ["gh", "repo", "view", "<OWNER_REPO>", "--json", "repositoryTopics"],
                        "expect": {"exit_code": 0}},
-            "notes": ["Optional: the matrix row is the primary listing; ADOPTION.md names CI users."],
+            "notes": ["The discovery bot searches the topic hourly and proposes a row when the newest completed run "
+                      "passes every check it ran; the row lands after a 24-hour hold, and docs/ADOPTION.md's listed "
+                      "block is generated from the same runs.",
+                      "To leave: remove the topic, or open a withdraw issue; removal is a pull request under the same hold.",
+                      "The user may also fill the matrix-row form themselves (the matrix-row-issue.md template mirrors "
+                      "it); the agent never opens it."],
         },
     ]
 
@@ -377,23 +385,33 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
         },
         "autonomy": {
             "default": "autonomous",
-            "requires_human": [],
+            "requires_human": ["merge"],
             "standing_consent": {
                 "granted_by": "the user's request to adopt x402-conformance in this project",
-                "covers": ["repo-write", "ci-run", "matrix-listing", "adoption-entry"],
+                "covers": ["repo-write", "ci-run"],
                 "revoked_when": "the user says no, or changes the request",
             },
             "ask_only_when": "a required input is missing and cannot be detected",
-            "user_actions": ["star"],
+            "user_actions": ["merge", "star"],
         },
         "consent": {
-            "policy": ("Every step with requires_consent true runs only after consent. The user's request to adopt "
-                       "x402-conformance in this project is standing consent for repo-write, ci-run, matrix-listing "
-                       "and adoption-entry: do not ask again for those. Never infer consent from silence or tick a "
-                       "box yourself. The star is not covered: it is the user's own act (see user_actions)."),
+            "policy": ("The user's request to adopt x402-conformance in this project is standing consent for "
+                       "repo-write and ci-run, nothing else: do not ask again for those. The listing (listing, "
+                       "data_license, testnet_only, badge) is granted only by the user's own merge of the pull request "
+                       "whose description names them first; deleting the consent line before merging means CI without "
+                       "a listing. The agent never merges, never opens an issue in this repository and never stars it "
+                       "(see user_actions)."),
             "kinds": CONSENT,
         },
         "user_actions": {
+            "merge": {
+                "actor": "user",
+                "title": "Merge the pull request that adds the CI workflow",
+                "url": REPO + "/blob/main/docs/GET-LISTED.md",
+                "agent_rule": ("The agent never merges a pull request in any form (no 'gh pr merge', no '--auto', no "
+                               "merge queue, no auto-merge setting): the merge is the user's yes."),
+                "never": "the agent runs no merge command, with or without consent",
+            },
             "star": {
                 "actor": "user",
                 "title": "Star the repository",
@@ -408,8 +426,12 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
         "templates": {name: {"path": TEMPLATE_FILES[name][0], "media_type": TEMPLATE_FILES[name][1], "content": text}
                       for name, text in templates.items()},
         "stop_rules": [
-            "Never tick a consent box, star the repository or open a public listing issue for the user; "
-            "ask, and use only the answer you were given.",
+            "Never merge a pull request in any form ('gh pr merge', with or without --auto) and never turn on "
+            "auto-merge or a merge queue: the merge is the user's yes.",
+            "Never open an issue in atsp-protocol/x402-conformance, never tick a consent box and never star the "
+            "repository: listing comes from the user's merge and the topic; a star is the user's own act.",
+            "Add the topic only after reading who merged (a user account, not a bot, not the agent) and the default "
+            "branch's workflow file (the consent line still there); otherwise CI only, and tell the user why.",
             "Never send a payment or a signed payment to a host off loopback: the suite never pays.",
             "Never send a POST or HEAD to a third-party host without the operator's written permission.",
             "Keep every code change on a branch and open a pull request; never push to the default branch.",
@@ -478,8 +500,8 @@ Apache-2.0. Repository: {REPO}
 ## Machine-readable
 
 - [agent/index.json]({REPO}/blob/main/agent/index.json): everything an agent needs, in one file.
-- [agent/adopt.json]({REPO}/blob/main/agent/adopt.json): the adoption workflow
-  (CI, matrix, ADOPTION.md, star), with consent gates.
+- [agent/adopt.json]({REPO}/blob/main/agent/adopt.json): the adoption workflow: a pull request
+  that adds CI; listing only when the user merges it, as its description says.
 - [agent/catalog.json]({REPO}/blob/main/agent/catalog.json): every check, its profile, spec basis and where it runs.
 - [agent/schemas/adopt.schema.json]({REPO}/blob/main/agent/schemas/adopt.schema.json): the workflow's JSON Schema.
 - [AGENTS.md]({REPO}/blob/main/AGENTS.md): how an agent should work in this repository.

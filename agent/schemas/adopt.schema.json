@@ -90,8 +90,7 @@
           "required": [
             "repo-write",
             "ci-run",
-            "matrix-listing",
-            "adoption-entry"
+            "listing-by-merge"
           ],
           "properties": {
             "repo-write": {
@@ -100,10 +99,7 @@
             "ci-run": {
               "$ref": "#/$defs/consent_kind"
             },
-            "matrix-listing": {
-              "$ref": "#/$defs/consent_kind"
-            },
-            "adoption-entry": {
+            "listing-by-merge": {
               "$ref": "#/$defs/consent_kind"
             }
           }
@@ -317,8 +313,7 @@
             "enum": [
               "repo-write",
               "ci-run",
-              "matrix-listing",
-              "adoption-entry"
+              "listing-by-merge"
             ]
           }
         },

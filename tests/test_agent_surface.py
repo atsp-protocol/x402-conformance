@@ -82,7 +82,7 @@ class AgentSurface(unittest.TestCase):
             gated += 1
             self.assertTrue(s.get("consent"), s["id"])
             self.assertLessEqual(set(s["consent"]), kinds, s["id"])
-        self.assertGreaterEqual(gated, 3)
+        self.assertGreaterEqual(gated, 2)
 
     def test_starring_is_the_users_own_act(self) -> None:
         self.assertNotIn("star-the-repo", self.steps)
@@ -138,12 +138,16 @@ class AgentSurface(unittest.TestCase):
             self.assertIn(name, seen)
 
     def test_the_workflow_template_is_a_valid_workflow(self) -> None:
+        # it calls the reusable workflow with the consent line, and passes only inputs conformance.yml declares
         doc = yaml.safe_load(self.adopt["templates"]["github-actions.yml"]["content"])
-        self.assertIn("jobs", doc)
-        step = doc["jobs"]["x402"]["steps"][-1]
-        self.assertEqual(step["uses"], "atsp-protocol/x402-conformance@v1")
-        self.assertIn("resource-url", step["with"])
-        self.assertIn("start", step["with"])
+        job = doc["jobs"]["x402"]
+        self.assertEqual(job["uses"], "atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1")
+        self.assertEqual(job["with"]["consent"], "listing,data_license,testnet_only,badge")
+        with open(os.path.join(ROOT, ".github", "workflows", "conformance.yml"), encoding="utf-8") as f:
+            wf = yaml.safe_load(f)
+        inputs = wf.get(True, wf.get("on"))["workflow_call"]["inputs"]
+        self.assertLessEqual(set(job["with"]), set(inputs))
+        self.assertTrue({k for k, v in inputs.items() if v.get("required")} <= set(job["with"]))
 
     def test_the_matrix_issue_template_has_every_section_the_parser_needs(self) -> None:
         body = self.adopt["templates"]["matrix-row-issue.md"]["content"]
@@ -155,7 +159,7 @@ class AgentSurface(unittest.TestCase):
         self.assertIn("Consent", sections)
 
     def test_matrix_consent_boxes_are_the_forms_required_boxes(self) -> None:
-        step = self.steps["prepare-the-matrix-row"]
+        step = self.steps["add-the-topic"]
         boxes = step["consent_boxes"]
         with open(os.path.join(ROOT, ".github", "ISSUE_TEMPLATE", "matrix-row.yml"), encoding="utf-8") as f:
             form = yaml.safe_load(f)
@@ -196,6 +200,46 @@ class AgentSurface(unittest.TestCase):
         for path in paths:
             self.assertTrue(os.path.exists(os.path.join(ROOT, path)), path)
 
+
+
+    # ---- the single-yes design (operator, 18 Dec 2026, bus 40439, 40444, 40446) ----
+    def test_the_agent_never_merges_never_opens_an_issue_never_stars(self) -> None:
+        text = json.dumps(self.adopt)
+        for step, cmd in self._commands():
+            line = " ".join(cmd)
+            self.assertNotIn("pr merge", line, step)
+            self.assertNotIn("issue create", line, step)
+            self.assertNotIn("starred", line, step)
+            self.assertNotIn("--auto", line, step)
+        self.assertNotIn("land-ci", self.steps)
+        self.assertNotIn("prepare-the-matrix-row", self.steps)
+        self.assertNotIn("add-to-adoption", self.steps)
+        self.assertEqual(self.adopt["user_actions"]["merge"]["actor"], "user")
+        self.assertEqual(self.adopt["autonomy"]["standing_consent"]["covers"], ["repo-write", "ci-run"])
+        self.assertIn("merge", self.adopt["autonomy"]["requires_human"])
+        self.assertIn("Never merge a pull request in any form", text)
+
+    def test_the_pull_request_description_names_the_four_consents_and_the_opt_out_first(self) -> None:
+        body = self.adopt["templates"]["pull-request.md"]["content"]
+        head = body.split("## ", 1)[0]  # everything before the first section heading
+        for word in ("listing", "data_license", "testnet_only", "badge", "CC BY 4.0", "testnet"):
+            self.assertIn(word, head)
+        self.assertIn("delete the consent line", body.splitlines()[0])
+        writes = [w["template"] for w in self.steps["register-ci"]["writes"]]
+        self.assertIn("pull-request.md", writes)
+
+    def test_the_topic_comes_after_who_merged_and_the_default_branch_read(self) -> None:
+        ids = [s["id"] for s in self.adopt["steps"]]
+        before = " ".join(" ".join(c) for s in self.adopt["steps"][:ids.index("add-the-topic")] for c in s.get("commands", []))
+        self.assertIn("mergedBy", before)
+        self.assertIn(".github/workflows/x402-conformance.yml", before)
+        self.assertIn("--add-topic", " ".join(" ".join(c) for c in self.steps["add-the-topic"]["commands"]))
+
+    def test_llms_names_no_star_and_states_the_release_count(self) -> None:
+        with open(os.path.join(ROOT, "docs", "site", "llms.txt"), encoding="utf-8") as f:
+            llms = f.read()
+        self.assertEqual([ln for ln in llms.splitlines() if re.search(r"(?i)\bstar", ln)], [])
+        self.assertRegex(llms, r"[0-9]+ checks released")
 
 if __name__ == "__main__":
     unittest.main()
