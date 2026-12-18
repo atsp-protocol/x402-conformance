@@ -92,8 +92,13 @@ class PendingRelease(unittest.TestCase):
             f.write(re.sub(r'^version = "[^"]+"', f'version = "{v}"', t, count=1, flags=re.M))
 
     def test_a_tagged_version_leaves_new_ids_unreleased(self) -> None:
-        tags = self.sp.run(["git", "-C", self.repo, "tag", "-l", "v[0-9]*"], capture_output=True, text=True).stdout.split()
+        # pyproject set to the newest release tag in the clone itself, whatever version this checkout carries (on a
+        # release branch it is the next version, which has no tag yet)
         import re
+        tags = [t for t in self.sp.run(["git", "-C", self.repo, "tag", "-l", "v[0-9]*"], capture_output=True,
+                                       text=True).stdout.split() if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
+        newest = max(tags, key=lambda t: tuple(int(p) for p in t[1:].split(".")))
+        self.set_version(newest[1:])
         with open(os.path.join(self.repo, "pyproject.toml"), encoding="utf-8") as f:
             v = re.search(r'^version = "([^"]+)"', f.read(), re.M).group(1)  # type: ignore[union-attr]
         self.assertIn("v" + v, tags, "this case needs pyproject at a tagged version")
