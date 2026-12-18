@@ -502,7 +502,7 @@ jobs:
         run: PYTHONPATH=src python3 tests/e2e_url_loopback.py
   vv-shard:
     # XC-125: the contract's tasks split into 18 shards by the measured costs in vv/costs.json (XC-126), each shard on its
-    # own runner and checkout. Every criterion still runs, in exactly one shard; the job named vv merges all twelve
+    # own runner and checkout. Every criterion still runs, in exactly one shard; the job named vv merges all the
     # shard receipts into one verdict.
     needs: [lint, test, lean, ts, first-run, mcp, pytest-plugin, docker, action]
     runs-on: ubuntu-latest
