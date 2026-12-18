@@ -305,6 +305,29 @@ class Live(unittest.TestCase):
                 self.assertEqual(C.action_summary(env), 0)
             self.assertEqual(open(env["GITHUB_OUTPUT"]).read().strip(), "result=fail")
 
+    def test_a_failed_build_beside_last_runs_passing_results_still_fails(self):
+        # A reused results directory: last run's resource-server.json passed, this run's build failed. The marker wins:
+        # the old file is not this run's result.
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "resource-server.json"), "w") as f:
+                json.dump({"resource": "http://127.0.0.1:1/p", "results": [{"check": f"R{i} x", "pass": True}
+                                                                           for i in range(11)]}, f)
+            open(os.path.join(d, "probe-build-failed"), "w").close()
+            env = {"X402C_DIR": d, "X402C_FAIL": "true", "X402C_WANT_PROBE": "true", "GITHUB_OUTPUT": os.path.join(d, "out")}
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = C.action_summary(env)
+            self.assertEqual(code, 1, out.getvalue())
+            self.assertIn("building the probe failed", out.getvalue())
+            self.assertEqual(open(env["GITHUB_OUTPUT"]).read().strip(), "result=fail")
+
+    def test_the_action_clears_the_marker_and_last_runs_probe_results_before_the_build(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "action.yml")) as f:
+            action = f.read()
+        clear = 'rm -f "$X402C_DIR/probe-build-failed" "$X402C_DIR/resource-server.json"'
+        self.assertIn(clear, action)
+        self.assertLess(action.index(clear), action.index('npm ci --ignore-scripts'))
+
     def test_the_action_marks_a_failed_build_and_warns_on_a_failed_report(self):
         with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "action.yml")) as f:
             action = f.read()

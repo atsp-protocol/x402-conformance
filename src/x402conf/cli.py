@@ -574,13 +574,14 @@ def action_summary(env: dict[str, str] | None = None) -> int:
                                                           ("resource-server.json", "X402C_WANT_PROBE"),
                                                           ("offline.json", "X402C_WANT_OFFLINE"))}
     bad: list[str] = []
+    build_failed = os.path.exists(os.path.join(d, "probe-build-failed"))
     for name, wanted in want.items():
-        if wanted and not os.path.exists(os.path.join(d, name)):
-            # The probe step marks a failed build and exits 0, so fail-on-error decides the job; the summary names it.
-            if name == "resource-server.json" and os.path.exists(os.path.join(d, "probe-build-failed")):
-                bad.append(f"{name}: building the probe failed, so nothing was run; see the step log")
-            else:
-                bad.append(f"{name}: the requested run produced no results (it crashed or could not start); see the step log")
+        # The probe step marks a failed build and exits 0, so fail-on-error decides the job; the summary names it. The
+        # marker wins over a resource-server.json beside it: that file is an earlier run's, not this one's.
+        if wanted and name == "resource-server.json" and build_failed:
+            bad.append(f"{name}: building the probe failed, so nothing was run; see the step log")
+        elif wanted and not os.path.exists(os.path.join(d, name)):
+            bad.append(f"{name}: the requested run produced no results (it crashed or could not start); see the step log")
     rows = collect(d) if os.path.isdir(d) else []
     unsupported = False
     for r in rows:
