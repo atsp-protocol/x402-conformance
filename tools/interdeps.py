@@ -50,6 +50,7 @@ covers and on a component that covers nothing.
 from __future__ import annotations
 
 import ast
+import concurrent.futures
 import fnmatch
 import glob
 import json
@@ -1131,8 +1132,12 @@ def run_docs(root: str, fix: bool) -> int:
         for c in docs_fix(root):
             print(f"docs-aligned: fixed {c}")
     problems = align_problems(root)
-    for tool, check, _fix in GENERATORS:
-        rc, out = run_tool(root, tool, check)
+    # The generators' --check runs only read, and each is its own subprocess of several seconds: run them side by side and
+    # report in GENERATORS order, so the output is what the one-after-another loop printed (XC-02's discover run calls
+    # --docs many times).
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(GENERATORS)) as pool:
+        checked = list(pool.map(lambda g: run_tool(root, g[0], g[1]), GENERATORS))
+    for (tool, check, _fix), (rc, out) in zip(GENERATORS, checked, strict=True):
         if rc:
             problems.append(f"{tool} {' '.join(check)}: {out.splitlines()[-1] if out else 'failed'}")
     if read(root, MAP) != build(root):
