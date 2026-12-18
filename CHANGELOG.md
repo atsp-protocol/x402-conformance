@@ -78,6 +78,9 @@
   its run in a form the suite does not write. A file without the fields is judged as before only when it names a
   release that did not write them (1.7.2 or earlier); a file of a later release must carry them. A run outside a
   workflow (no run id in the environment) writes no partial block.
+- The Action's job summary names a probe that could not be built ('building the probe failed, so nothing was run')
+  instead of the generic 'produced no results'; the step still exits 0, so `fail-on-error` decides the job as before.
+  The SARIF and JUnit step prints a warning when it cannot write the reports, instead of failing silently.
 - A results file the run left broken (not JSON, a truncated write, or JSON of the wrong shape) no longer crashes
   `x402conf report` or the Action's Summary step with a traceback. `report` names each such file and exits 2; the Summary
   counts it as a failure that `fail-on-error` decides and still writes the summary, the pull-request comment and the
