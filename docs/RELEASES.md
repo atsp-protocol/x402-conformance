@@ -18,7 +18,7 @@ signed tag `mcp-v1.6.1` (the `v1.6.0` commit plus the publish scripts), with its
 
 | release | published | tag commit | PyPI `x402-conformance` | npm `x402-conformance-svm` | npm `x402-conformance-mcp` | GHCR image |
 |---|---|---|---|---|---|---|
-| [1.8.0](#180) | 2026-12-18 | the `v1.8.0` tag | 1.8.0 | 1.8.0 | 1.8.0 | `1.8.0`, `1`, `latest` |
+| [1.8.0](#180) | 2026-12-19 | the `v1.8.0` tag | 1.8.0 | 1.8.0 | 1.8.0 | `1.8.0`, `1`, `latest` |
 | [1.7.2](#172) | 2026-12-16 | the `v1.7.2` tag | 1.7.2 | 1.7.2 | 1.7.2 | `1.7.2` |
 | [1.7.1](#171) | 2026-12-15 | the `v1.7.1` tag | 1.7.1 | 1.7.1 | 1.7.1 | `1.7.1` |
 | [1.7.0](#170) | 2026-12-12 | the `v1.7.0` tag | 1.7.0 | 1.7.0 | 1.7.0 | `1.7.0` |
@@ -41,7 +41,7 @@ runs the latest 1.x release.
 
 ## 1.8.0
 
-Published 2026-12-18. A minor release: ten new checks (F20 to F23, R11g, R27 to R31), so the catalogue holds 99 ids, and a
+Published 2026-12-19. A minor release: ten new checks (F20 to F23, R11g, R27 to R31), so the catalogue holds 99 ids, and a
 project can be listed from its own CI without a form. It closes the release task XC-218.
 
 - Listing without a form (XC-211): a project adds the repository topic `x402-conformance` and runs the reusable
@@ -61,7 +61,7 @@ project can be listed from its own CI without a form. It closes the release task
   - a broken results file is named instead of ending in a traceback.
 - Also: the system map (XC-223), the audit's code fixes (XC-224), refreshed lock files (XC-226), a compatibility test
   that keeps the 1.7.0 surface (XC-227), and reruns on each new release during the six free months (XC-228). The
-  changes of note are in [CHANGELOG.md](../CHANGELOG.md#180-2026-12-18).
+  changes of note are in [CHANGELOG.md](../CHANGELOG.md#180-2026-12-19).
 
 ## 1.7.2
 

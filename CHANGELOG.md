@@ -1,7 +1,7 @@
 # Changelog
 ## Unreleased
 
-## 1.8.0 (2026-12-18)
+## 1.8.0 (2026-12-19)
 - The contract: XC-218, Release 1.8.0, carries everything merged since 1.7.2. The catalogue is the 89 check ids of
   1.7.2 and ten more (F20 to F23, R11g, R27 to R31). It ships:
   - listing without a form (XC-211): a project with the topic x402-conformance whose own CI runs the reusable workflow
