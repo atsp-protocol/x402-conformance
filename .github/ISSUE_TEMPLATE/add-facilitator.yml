@@ -14,7 +14,7 @@ body:
     attributes:
       value: >-
         If you operate a devnet or testnet facilitator and want a listed row with the Maintainer-verified (facilitator)
-        badge (S0-S4, F15, F16: one `GET /supported` and at most seven unpaid `/verify` and `/settle` fault bodies, no
+        badge (S0-S4, F15: one `GET /supported` and at most six unpaid `/verify` and `/settle` fault bodies, no
         signature, no payment), use the matrix-row form instead
         (https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) and tick Facilitator
         operator there.

@@ -30,7 +30,7 @@ not a certification of x402 conformance.
 | **Maintainer-verified (live)** | the external checks of tier 1, unpaid GETs only, paced as tier 1, no signing | the row's own testnet endpoint, as the project wrote it in its row; a hosted facilitator named in the row is never contacted unless its operator is the project | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (live) · x402-conformance <tag> · Optitransfer" |
 | **Maintainer-verified (package)** | the suite against the project's published npm or PyPI release at the row's version, served on 127.0.0.1 from a container (testnet ids, no chain call, no funded key) | GitHub's runner | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (package) · x402-conformance <tag> · Optitransfer" |
 | **Maintainer-verified (live unpaid)** | the owner's manual add (XC-217): the suite's url mode against the project's own deployed paid URL, unpaid requests only (at most 8, at least 5 s apart, never a payment or signature header; one POST only with the project's written agreement), the URL's `/.well-known/x402` naming the project's repository | the owner's own machine, never CI; a mainnet network is allowed | the owner, for a project that agreed in writing and whose reported findings are fixed in its newest release; the row's evidence is signed with the contract key | "Maintainer-verified (live unpaid) · x402-conformance <tag> · Optitransfer" |
-| **Maintainer-verified (facilitator)** | S0-S4, F15 and F16 only: one GET /supported and at most seven unpaid /verify and /settle fault bodies, at least 5 s apart, with no signature and no payment; every other facilitator check needs the self-hosted run | the row's own devnet or testnet facilitator, only with its operator's written permission (the form's Facilitator operator box) | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (facilitator) · S0-S4, F15, F16 · x402-conformance <tag> · Optitransfer" |
+| **Maintainer-verified (facilitator)** | S0-S4 and F15 only: one GET /supported and at most six unpaid /verify and /settle fault bodies, at least 5 s apart, with no signature and no payment; F16 needs the self-hosted run with a signed payload, as every other facilitator check does | the row's own devnet or testnet facilitator, only with its operator's written permission (the form's Facilitator operator box) | Optitransfer, the suite's maintainer, by arrangement (below) | "Maintainer-verified (facilitator) · S0-S4, F15 · x402-conformance <tag> · Optitransfer" |
 
 A package row the owner adds the same way as a live unpaid one (`tools/owner_add.py --mode package`) carries the package
 label and runs the same container on the owner's machine instead of GitHub's runner.
@@ -47,11 +47,13 @@ the exception path, "by arrangement, with written permission", is a maintainer r
   network). The run always takes these from the row, never from the dispatch.
 - for the facilitator kind, also the written permission of the facilitator's operator: the form's Facilitator operator
   box, ticked (`consent.facilitator_operator` in its row). Without it, or without a testnet id on the suite's list, the
-  run is refused before any request. The run sends one GET /supported and at most seven unpaid /verify and /settle
+  run is refused before any request. The run sends one GET /supported and at most six unpaid /verify and /settle
   fault bodies, with no signature and no payment, at least 5 s apart, and never follows a redirect
-  (`src/x402conf/unpaid_facilitator.py`). It grades S0-S4, F15 and F16; F16 is not run, with its reason, when the
-  facilitator checks the payload before the network or the suite's testnet list has no testnet of the row's family
-  that /supported leaves out. Every other facilitator check needs the self-hosted run.
+  (`src/x402conf/unpaid_facilitator.py`). It grades S0-S4 and F15. F15 grades a structured refusal (HTTP 400 or 422,
+  or isValid false with a reason, which is recorded); a 401 or 403 before the body, or a 404 or 405, leaves that answer
+  not graded, and F15 with no answer graded is not run and not a pass. F16 needs the self-hosted run with a signed
+  payload: an unsigned body cannot show that a refusal came from the network check. Every other facilitator check needs
+  the self-hosted run.
 
 It runs only from `.github/workflows/maintainer-run.yml`, started and re-run only by the owner's account; the step that
 opens the row pull request checks both actors itself, since re-running that job alone reuses the run's outputs. Every
@@ -68,6 +70,11 @@ names the checks that passed, here all four:
 A run that does not pass publishes nothing: the job prints one line and exits 0 either way, and it uploads and signs
 the evidence only when every check it ran passed. The sign job then opens a pull request with the row
 (`tools/row_from_evidence.py --pr`), which the owner reviews and merges by hand.
+
+A rerun of a listed row (`tools/row_from_evidence.py --update`) replaces the row's evidence and moves the row's version
+in `matrix/rows/<slug>.json` to the version the run recorded, in the same pull request, so a row never shows one version
+beside another version's run; `tools/matrix_rows.py --check` refuses a row whose version differs from its evidence. A
+rerun that does not pass changes nothing on the row.
 
 In a public repository a skipped sign job still shows that a run did not pass. So maintainer-run.yml is started only
 after a run of the same version passed outside this repository, and a public run that did not pass is deleted. A
@@ -180,12 +187,12 @@ Listed projects display the badge in their README with the line "Conformance tes
 
 | by | accepted projects |
 |---|---|
-| total | 5 accepted, 5 with results |
-| tier | Live unpaid (project CI) 4, Maintainer-verified (live) 1 |
-| type | merchant-paid-api 5 |
-| chain | Base 2, EVM 1, Nano 1, Stellar 1 |
-| language | JavaScript 4, Python 1, TypeScript 3 |
-| environment | live-not-run 4, testnet 1 |
+| total | 6 accepted, 6 with results |
+| tier | Live unpaid (project CI) 4, Maintainer-verified (live unpaid) 1, Maintainer-verified (live) 1 |
+| type | merchant-paid-api 6 |
+| chain | Base 2, EVM 1, Nano 1, Stellar 1, none 1 |
+| language | JavaScript 4, Python 1, TypeScript 3, none 1 |
+| environment | live-not-run 5, testnet 1 |
 
 **Accepted projects with evidence**
 
@@ -200,6 +207,7 @@ A row shows the latest version whose run passed every check it ran; only such a 
 | <a id="project-agent-tip-jar"></a>[Agent Tip Jar](https://github.com/matt8poi/agent-tip-jar) | merchant-paid-api | Live unpaid (project CI) (Unpaid checks (live, mainnet): paid steps not exercised) | live-not-run | 1.7.0 | tested with v1.7.2 | 10/10 | 10 exercised / 50 NA / 29 needs self-hosted | v1.7.2 | [2026-12-17](https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/agent-tip-jar.json) | not checked yet | `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/agent-tip-jar.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#agent-tip-jar) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#agent-tip-jar)` | [add or update](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
 | <a id="project-paydlux"></a>[Paydlux](https://github.com/Mesher589/paydlux) | merchant-paid-api | Live unpaid (project CI) (Unpaid checks (live, mainnet): paid steps not exercised) | live-not-run | 928d34982e3b59f420610cbf6beef6f2bf393e86 | tested with v1.7.2 | 8/8 | 8 exercised / 52 NA / 29 needs self-hosted | v1.7.2 | [2026-12-17](https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/paydlux.json) | not checked yet | `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/paydlux.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#paydlux) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#paydlux)` | [add or update](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
 | <a id="project-sipiteno"></a>[sipiteno](https://github.com/Sipi-bot/sipiteno-x402) | merchant-paid-api | Live unpaid (project CI) (Unpaid checks (live, mainnet): paid steps not exercised) | live-not-run | 1.0.0 | tested with v1.7.2 | 10/10 | 10 exercised / 50 NA / 29 needs self-hosted | v1.7.2 | [2026-12-16](https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/sipiteno.json) | not checked yet | `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/sipiteno.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#sipiteno) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#sipiteno)` | [add or update](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
+| <a id="project-sitesy"></a>[sitesy](https://github.com/asheeran/sitesy-website-intelligence) | merchant-paid-api | Maintainer-verified (live unpaid) | live-not-run | 1.0.1 | tested with v1.7.2 | 9/9 | 9 exercised / 0 NA / 0 needs self-hosted | v1.7.2 | [2026-12-17](https://github.com/atsp-protocol/x402-conformance/blob/main/evidence/owner-add/sitesy/evidence.json) | not checked yet | `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/sitesy.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#sitesy) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#sitesy)` | [add or update](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
 | <a id="project-with-silex"></a>[With Silex](https://github.com/WithSilex/x402-mcp) | merchant-paid-api | Live unpaid (project CI) (Unpaid checks (live, mainnet): paid steps not exercised) | live-not-run | 1.8.24 | tested with v1.7.2 | 9/9 | 9 exercised / 50 NA / 30 needs self-hosted | v1.7.2 | [2026-12-17](https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/with-silex.json) | not checked yet | `[![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/with-silex.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#with-silex) Conformance tested by [Optitransfer/x402-conformance](https://atsp-protocol.github.io/x402-conformance/matrix/#with-silex)` | [add or update](https://github.com/atsp-protocol/x402-conformance/issues/new?template=matrix-row.yml) |
 
 <!-- matrix-rows:end -->

@@ -1,5 +1,30 @@
 # Changelog
 ## Unreleased
+- R8 corrects a false failure: a 202 that acknowledges a pending settlement may carry the SettleResponse's own `amount`
+  (a digit string, atomic units) and `extensions` (an object; its contents are protocol data and are not read as
+  content) beside the pending state, as the V2 specification's SettleResponse lists them. Before, either field made the
+  body count as content. An `amount` or `extensions` of another type, an `extensions` larger than 1024 bytes of JSON (its
+  contents are not read, so the bound keeps a resource from riding inside it; R8's detail names the size), and any other
+  top-level field still count as content, so a resource returned beside the pending state still fails R8.
+- A rerun of a listed row moves the row's version with its new evidence: `tools/row_from_evidence.py --update` replaces
+  the evidence folder and sets `matrix/rows/<slug>.json`'s version to the version the run recorded (only after the
+  passing gate: a run that does not pass refreshes nothing); `--version` only asserts what the run recorded;
+  `--source-run` names the workflow run in the evidence README, and the run's own date is kept; the sign step's pull
+  request carries the row file and the regenerated README block and pages. `tools/matrix_rows.py --check` refuses a
+  row whose version differs from the version its evidence ran. `source_run_problems` states which workflow run may
+  supply a sign step's bundle (used once the maintainer-run workflow can sign an earlier run).
+- The README's top link line names one way to get listed: 'Get listed' (the get-listed page); the duplicate 'Get your
+  project listed' link to the same purpose is gone (docs/MATRIX.md keeps its section, and the get-listed page links the form).
+- XC-255 corrects a false failure found on a live facilitator. F15 now grades a structured refusal: HTTP 400 or 422, or
+  isValid / success false with a reason, which is recorded (with a note when it is not a V2 section 9 code), and no
+  longer requires the one reason `invalid_payload`. V2 section 9 does not say which code a malformed payload gets or in
+  which order a facilitator checks, and the parity evidence records every reference SDK answering other codes. A 5xx,
+  a dropped connection, a non-JSON 200 and isValid / success true still fail F15. The authorization-less F15 body is a
+  V2 5.2.1 PaymentPayload (x402Version 2, accepted, a payload with no signature and no authorization). F16 is graded on
+  a correctly signed payment (any reason passes, recorded), so the maintainer run of a facilitator, which sends no
+  signature, no longer sends an F16 body: it grades S0-S4 and F15 in at most seven requests, a 401/403 or 404/405 leaves
+  that answer not graded, and F15 with no answer graded is not run and lists no row. The badge reads
+  'Maintainer-verified (facilitator) · S0-S4, F15'. `mock.VersionFirst` is a double in the reference SDKs' order.
 - Dependencies of the TypeScript tooling, its parity harness and the examples move to patched releases: hono 4.13.16,
   @hono/node-server 2.1.6, vite 8.3.7, ws 8.23.0 and zod 4.6.6 (npm overrides where a parent pins an older one), and in
   the Go examples OpenTelemetry 1.47.0, klauspost/compress 1.20.2, gorilla/websocket 1.5.3 and golang.org/x/net 0.55.0.

@@ -3,6 +3,7 @@
 
     python3 tools/row_from_evidence.py BUNDLE_DIR --row NAME --consent URL [--root DIR]
     python3 tools/row_from_evidence.py --bundle DIR --row NAME --consent URL [--pr] [--no-matrix]
+                                       [--update [--version V] [--source-run ID]]
 
 A maintainer run's bundle (tools/maintainer_run.py, XC-166, XC-171) carries its tier in run.json ('maintainer-live',
 'maintainer-package' or 'maintainer-facilitator'); the row keeps it. --pr commits the row on a new branch and opens the
@@ -21,6 +22,13 @@ SHA256SUMS and regenerates the matrix and badges with tools/compat_matrix.py --w
   - a run.json that is not a probe run (results, each with a check and a status) or an external GET-only run
     (x402conf resource, the tier-1 run of the run queue, XC-98)
   - a row name that is not lower case letters, digits, '.', '_' or '-', or a row that exists without --update
+  - --version V when the bundle's run.json does not record version V (V only asserts what the run recorded)
+
+A rerun of a listed row (--update): the evidence folder is replaced, and the row's version in matrix/rows/NAME.json
+moves to the version the run recorded, in the same change, so a row and its evidence never show two versions
+(tools/matrix_rows.py --check refuses that pair). It happens only after the passing gate below: a run that does not
+pass refreshes nothing. --source-run names the workflow run the bundle came from in the evidence README; the
+run's own date (run.json run_at) is kept. source_run_problems() checks such a run.
 
 Passing only (XC-165): a run that does not pass every check it ran is never listed. Any check that is not a pass or
 not applicable (a fail, a warning, an unsupported check, an error with no checks) refuses the run with the single
@@ -109,7 +117,8 @@ FACILITATOR_MODE = "facilitator-unpaid"
 
 def facilitator_not_run_ok(doc: dict[str, object]) -> bool:
     """A facilitator run (XC-171) records the checks it did not run beside its results. Only F16 may be missing, and
-    only for one of the two reasons the suite accepts; anything else is not a pass. True for every other run."""
+    only for a reason the suite accepts (unpaid_facilitator.F16_NOT_RUN); anything else is not a pass. True for every
+    other run."""
     if doc.get("mode") != FACILITATOR_MODE:
         return True
     src = os.path.join(ROOT, "src")
@@ -226,9 +235,74 @@ def tier_of(bundle: str) -> str:
     return t if t in MAINTAINER_TIERS else ""
 
 
+MATRIX_ROWS = "matrix/rows"
+WORKFLOW = ".github/workflows/maintainer-run.yml"
+ARTIFACT = "x402-maintainer-run"
+
+
+def run_version(bundle: str) -> str | None:
+    try:
+        v = json.load(open(os.path.join(bundle, "run.json"), encoding="utf-8")).get("version")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return str(v) if v is not None else None
+
+
+def set_row_version(root: str, row: str, version: str) -> tuple[str, bool]:
+    """Move matrix/rows/<row>.json's version to the run's, keeping the file's own form: exactly one top-level
+    '"version": "<old>"' is replaced. Returns (the reason it could not, or ''; whether the file changed)."""
+    p = os.path.join(root, MATRIX_ROWS, f"{row}.json")
+    if not os.path.isfile(p):
+        return "", False
+    text = open(p, encoding="utf-8").read()
+    try:
+        old = str(json.loads(text).get("version"))
+    except (ValueError, AttributeError):
+        return f"{MATRIX_ROWS}/{row}.json is not JSON", False
+    if old == version:
+        return "", False
+    needle = f'"version": {json.dumps(old)}'
+    if text.count(needle) != 1:
+        return f"{MATRIX_ROWS}/{row}.json: its version is not written exactly once as {needle}", False
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(text.replace(needle, f'"version": {json.dumps(version)}'))
+    return "", True
+
+
+def source_run_problems(run: dict, jobs: list, artifacts: list, repo: str, slug: str, version: str,
+                        on_main: bool, digest: str | None) -> list[str]:
+    """Why a workflow run may NOT supply the bundle of a sign step (empty = it may): it is this repository's
+    maintainer-run workflow, dispatched by hand, with actor AND triggering actor the owner, at a commit on main, its
+    run job succeeded, its title names this slug and version, and its one x402-maintainer-run artifact is unexpired
+    with the digest of the bytes we hold. run, jobs and artifacts are the GitHub API's own objects."""
+    bad = []
+    if (run.get("repository") or {}).get("full_name") != repo:
+        bad.append(f"the run is not from {repo}")
+    if run.get("path") != WORKFLOW:
+        bad.append(f"the run is not {WORKFLOW}")
+    if run.get("event") != "workflow_dispatch":
+        bad.append("the run was not dispatched by hand (workflow_dispatch)")
+    for k in ("actor", "triggering_actor"):
+        if (run.get(k) or {}).get("login") != OWNER:
+            bad.append(f"the run's {k} is not {OWNER}")
+    if not on_main:
+        bad.append("the run's head_sha is not a commit on main")
+    if run.get("display_title") != f"maintainer run {slug} {version}":
+        bad.append(f"the run's title is not 'maintainer run {slug} {version}'")
+    if [j.get("conclusion") for j in jobs if j.get("name") == "run"] != ["success"]:
+        bad.append("the run's run job did not succeed")
+    arts = [a for a in artifacts if a.get("name") == ARTIFACT]
+    if len(arts) != 1 or arts[0].get("expired"):
+        bad.append(f"the run has no single unexpired {ARTIFACT} artifact")
+    elif not digest or arts[0].get("digest") != f"sha256:{digest}":
+        bad.append("the artifact's digest is not the one GitHub recorded for it")
+    return bad
+
+
 def open_pr(root: str, row: str, tier: str) -> int:
     branch = f"matrix/{row}-{tier or 'row'}"
     paths = [os.path.join(ROWS, row), "docs"]
+    paths += [p for p in (os.path.join(MATRIX_ROWS, f"{row}.json"), "README.md") if os.path.exists(os.path.join(root, p))]
     msg = f"matrix: list {row} ({tier or 'evidence'})"
     # The sign job checks out with persist-credentials: false, so git gets GH_TOKEN through gh, and the runner has
     # no git identity, so the commit names the Actions bot.
@@ -257,7 +331,8 @@ def main(argv: list[str]) -> int:
             print("row_from_evidence: refused, nothing written")
             return 1
     bundle = argv[0]
-    opt = {k: argv[argv.index(k) + 1] for k in ("--row", "--consent", "--root") if k in argv and argv.index(k) + 1 < len(argv)}
+    opt = {k: argv[argv.index(k) + 1] for k in ("--row", "--consent", "--root", "--version", "--source-run")
+           if k in argv and argv.index(k) + 1 < len(argv)}
     root = os.path.abspath(opt.get("--root", ROOT))
     row, consent = opt.get("--row", ""), opt.get("--consent", "")
     gate = passing(os.path.join(bundle, "run.json"))
@@ -268,6 +343,11 @@ def main(argv: list[str]) -> int:
     dest = os.path.join(root, ROWS, row)
     if not bad and os.path.exists(dest) and "--update" not in argv:
         bad.append(f"{ROWS}/{row} exists: pass --update to refresh it")
+    ran = run_version(bundle)
+    if "--version" in opt and opt["--version"] != ran:
+        bad.append(f"--version {opt['--version']}: the bundle's run.json records version {ran}")
+    if "--source-run" in opt and not re.fullmatch(r"[0-9]{1,20}", opt["--source-run"]):
+        bad.append("--source-run is a workflow run id (digits)")
     if bad:
         for b in bad:
             print(f"row_from_evidence: {b}")
@@ -281,14 +361,26 @@ def main(argv: list[str]) -> int:
     if tier:
         text += f"\n\nTier: {tier}, a run by the suite's maintainer, Optitransfer, by arrangement with the project."
     text += f"\n\nListed with the project's consent: {consent}\n"
+    if "--source-run" in opt:
+        text += (f"\nSource run: https://github.com/atsp-protocol/x402-conformance/actions/runs/{opt['--source-run']} "
+                 "(signed from that run's own bundle; its date is the run's own, run.json run_at)\n")
     with open(os.path.join(dest, "README.md"), "w", encoding="utf-8") as f:
         f.write(text)
     with open(os.path.join(dest, "SHA256SUMS"), "w", encoding="utf-8") as f:
         f.write("".join(f"{sha256(os.path.join(dest, n))}  {n}\n" for n in ("README.md", "run.json")))
     rc = 0
+    moved = False
+    if "--update" in argv and ran is not None:
+        why, moved = set_row_version(root, row, ran)
+        if why:
+            print(f"row_from_evidence: {why}")
+            return 1
     if "--no-matrix" not in argv:
         rc = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "compat_matrix.py"), "--write",
                              "--root", root]).returncode
+        if rc == 0 and moved:  # the row's version moved: its README block, pages and site follow it
+            rc = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "matrix_rows.py"), "--write",
+                                 "--root", root]).returncode
     print(f"row_from_evidence: {ROWS}/{row} written" + (f", tier {tier}" if tier else "")
           + "; commit it with docs/MATRIX.md, docs/compat-matrix.json and the badge")
     if rc == 0 and "--pr" in argv:
