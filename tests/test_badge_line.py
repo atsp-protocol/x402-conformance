@@ -106,6 +106,19 @@ class ActionSummary(unittest.TestCase):
         self.assertIn("the probe stopped after 0 checks", text)
         self.assertNotIn("no check ran", text)
 
+    def test_a_broken_results_file_is_named_once_by_why_it_is_broken(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "live.json"), "w") as f:
+                f.write('{"results": [')
+            env = {"X402C_DIR": d, "X402C_FAIL": "true", "X402C_WANT_LIVE": "true", "GITHUB_OUTPUT": os.path.join(d, "out"),
+                   "GITHUB_STEP_SUMMARY": os.path.join(d, "summary.md")}
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = C.action_summary(env)
+            self.assertEqual(code, 1)
+            self.assertNotIn("no check ran", out.getvalue())
+            self.assertIn("live.json", out.getvalue())
+
     def test_a_live_file_with_a_passing_check_still_passes(self) -> None:
         doc = {"results": [{"target": "http://127.0.0.1:1", "checks": [{"check": "F1 x", "pass": True}]}]}
         code, text = self.summary({"live.json": doc}, "X402C_WANT_LIVE")
