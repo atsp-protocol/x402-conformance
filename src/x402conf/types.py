@@ -12,7 +12,7 @@ Severity = Literal["error", "warning", "info"]
 _CheckResultRequired = TypedDict("_CheckResultRequired", {"check": str, "pass": bool, "severity": Severity, "detail": Any,
                                                           "profile": str, "basis": str})
 # A result that was not graded carries a status ("not_run", "unsupported", "not_applicable"); a graded one does not.
-# total=False makes it optional on Python 3.10 too, without typing.NotRequired (3.11+) or a dependency (deep-analysis P10).
+# total=False makes it optional on Python 3.10 too, without typing.NotRequired (3.11+) or a dependency.
 class _CheckResultOptional(TypedDict, total=False):
     status: str
 

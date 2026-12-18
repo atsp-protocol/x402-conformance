@@ -1,4 +1,4 @@
-"""Results files the summary and the report cannot use, and file handling (deep-analysis H2: V08, P07, P20).
+"""Results files the summary and the report cannot use, and file handling.
 
 A malformed results file (not JSON, a truncated write, or JSON of the wrong shape) is named in one line: 'x402conf
 report' exits 2, and the Action's summary counts it as a failure that fail-on-error decides, the summary still

@@ -186,7 +186,7 @@ def collect(d: str) -> list[dict[str, Any]]:
 
     Offline rows cover the reference double only, plus one row saying whether every fault-injected double was caught:
     a fault-injected double failing its target check is the expected result, not a finding. A results file that cannot
-    be read as the suite writes it raises MalformedResults naming it, never a bare traceback (deep-analysis V08)."""
+    be read as the suite writes it raises MalformedResults naming it, never a bare traceback."""
     rows, problems = collect_checked(d)
     if problems:
         raise MalformedResults(problems)
@@ -492,7 +492,7 @@ def pr_comment(path: str, env: dict[str, str] | None = None) -> int:
     try:
         with open(path) as f:
             body = f.read()
-    except OSError as err:   # never fail the job over a comment (the docstring's promise; deep-analysis P07)
+    except OSError as err:   # never fail the job over a comment (the docstring's promise)
         print(f"::warning title=x402 Conformance::pr-comment: {path} could not be read ({err.strerror}); no comment posted")
         return 0
     if COMMENT_MARKER not in body:
@@ -623,7 +623,7 @@ def action_summary(env: dict[str, str] | None = None) -> int:
             bad.append(f"{name}: the requested run produced no results (it crashed or could not start); see the step log")
     rows, malformed = collect_checked(d) if os.path.isdir(d) else ([], [])
     # A results file the run left broken (a crash mid-write) is a failure the summary names; fail-on-error decides the
-    # job as for any other failure, and the summary is still written (deep-analysis V08 and V06).
+    # job as for any other failure, and the summary is still written.
     for name, why in malformed:
         bad.append(f"{name}: {why}; see the step log")
     unsupported = False
