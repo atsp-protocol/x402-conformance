@@ -1,0 +1,186 @@
+{
+ "about": "PROPOSED, UNSIGNED. A new task XC-256: source checks, a static step a project runs on its OWN source in its OWN CI (the reusable workflow's input 'source: true', the CLI 'x402conf source'). Static and local: regular files inside the checkout only, no request, none of the project's code run, the result in the caller's job summary only, never a listing input. Hits are warnings with fix links by default; a check may fail a build only after a later signed amendment records its measured false-positive rate. A committed baseline names accepted hits. The public check set starts EMPTY; each check is added later by its own signed amendment once it passes the disclosure gate. The checks are worded from the x402 spec, each with its spec section. Re-cut 18 Dec onto main 6f4403f4: XC-256-AC06 first added its own workflow step behind an if:, which signed XC-168-AC05 forbids (no step has an if:; only maintainer_run names project). Now the input reaches the existing maintainer_run step as X402_SOURCE and tools/maintainer_run.py (added to scope) runs the source checks; the workflow's shape is unchanged.",
+ "schema": "proofline/1",
+ "status": "proposed",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks (append XC-256)",
+ "applies_after": [
+  "XC-253"
+ ],
+ "edge_cases": [
+  "A checkout with no Rust, Python or TypeScript source: the step says so and exits 0.",
+  "A symlink or a path outside the checkout: skipped and listed, never opened.",
+  "A baseline entry whose line has changed: it no longer matches, the hit warns again."
+ ],
+ "changes": [],
+ "tasks": [
+  {
+   "id": "XC-256",
+   "title": "Source checks: a static, no-network step that reads a project's own source in its own CI, warnings by default, with a committed baseline; the public check set starts empty",
+   "phase": "implement",
+   "owner": "mgillr",
+   "team": "engineering",
+   "agent": "code agent",
+   "depends_on": [
+    "XC-253"
+   ],
+   "requirements": [
+    "R-SAFE-GET",
+    "R-MATRIX"
+   ],
+   "deadline": {
+    "from": "signed into proofline.json and every depends_on task done",
+    "days": 4
+   },
+   "lease": {
+    "hours": 24,
+    "heartbeat_hours": 2,
+    "on_lapse": [
+     "retry by the same agent",
+     "reassign to the next free agent",
+     "raise to the owner"
+    ]
+   },
+   "description": "A project that runs the reusable workflow may ask it to read its own checkout for code-side properties of the x402 spec: 'x402conf source <dir>' and the workflow input 'source: true'. The step is static: it opens only regular files inside the checkout (never a symlink, never a path outside it), sends no request, runs none of the project's code, and writes its result to the caller's job summary only; nothing is sent to us and it is never a matrix or listing input. Each check is a 'source finding' with an id SRC-NN, a family, the x402 spec section it reads from, and a fix link. A hit is a WARNING (exit 0) by default; a check may be marked to fail the build only by a later signed amendment that records its measured false-positive rate on a corpus. A committed baseline file (.x402conf/source-baseline.json) names accepted hits by check id, file and the sha256 of the matched line, so a reviewed hit stops warning while a new one still does. THE PUBLIC CHECK SET STARTS EMPTY (src/x402conf/source_checks.json = []): a check enters it only by a signed amendment after it has passed the disclosure gate (no open finding of its family in any of our ledgers, or that finding told and fixed, or 90 days passed). docs/SOURCE.md states the step, the baseline and that rule.",
+   "scope": {
+    "allow": [
+     "src/x402conf/source.py",
+     "src/x402conf/source_checks.json",
+     "src/x402conf/cli.py",
+     "tests/test_source_checks.py",
+     ".github/workflows/conformance.yml",
+     "tools/maintainer_run.py",
+     "docs/SOURCE.md",
+     "docs/INTERDEPENDENCY.md",
+     "docs/RUN-IT-YOURSELF.md",
+     "README.md",
+     "CHANGELOG.md",
+     "tools/interdeps.py"
+    ]
+   },
+   "criteria": [
+    {
+     "id": "XC-256-AC01",
+     "mandatory": true,
+     "statement": "x402conf source reads only regular files inside the checkout: a symlinked file or directory, and a file whose real path is outside the checkout, are skipped and listed, never opened (one test each)",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_source_checks.Containment",
+      "expect_exit": 0,
+      "timeout_s": 120,
+      "min_tests": 2,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-256-AC02",
+     "mandatory": true,
+     "statement": "x402conf source sends no request: the whole command runs with every socket connection refused in-process and still exits 0",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_source_checks.NoNetwork",
+      "expect_exit": 0,
+      "timeout_s": 120,
+      "min_tests": 1,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-256-AC03",
+     "mandatory": true,
+     "statement": "With the shipped check set, which is empty, x402conf source exits 0 and its summary says that no source check is public yet",
+     "verifier": {
+      "type": "command",
+      "cmd": "python3 -c \"import json,sys;sys.exit(0 if json.load(open('src/x402conf/source_checks.json'))==[] else 1)\" && PYTHONPATH=src python3 -m unittest -v tests.test_source_checks.EmptySet",
+      "expect_exit": 0,
+      "timeout_s": 120,
+      "min_tests": 1,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-256-AC04",
+     "mandatory": true,
+     "statement": "A hit of a check (a test fixture check, never shipped) is a warning with its fix link and exit 0; only a check marked fail_on_hit exits 1, and no shipped check carries that mark",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_source_checks.Warnings",
+      "expect_exit": 0,
+      "timeout_s": 120,
+      "min_tests": 2,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-256-AC05",
+     "mandatory": true,
+     "statement": "The baseline file suppresses exactly the hits it names by check id, file and the sha256 of the matched line; an edited line or a new hit warns again",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_source_checks.Baseline",
+      "expect_exit": 0,
+      "timeout_s": 120,
+      "min_tests": 2,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-256-AC06",
+     "mandatory": true,
+     "statement": "The reusable workflow's input 'source' (boolean, default false) reaches the one maintainer_run step only as env X402_SOURCE: ${{ inputs.source }}; when it is true, tools/maintainer_run.py runs x402conf source on the caller's checkout and writes the result to GITHUB_STEP_SUMMARY only. The workflow gains no step and no if:, no upload, curl or gh, and no permission; XC-168-AC05 and XC-168's other signed criteria still pass exactly as signed (the source step is not a new run: line: XC-168-AC05 allows only the suite's tools, only maintainer_run naming project, and no if: on any step)",
+     "verifier": {
+      "type": "command",
+      "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_source_checks.Workflow",
+      "expect_exit": 0,
+      "timeout_s": 120,
+      "min_tests": 1,
+      "max_skipped": 0
+     }
+    },
+    {
+     "id": "XC-256-AC07",
+     "mandatory": true,
+     "statement": "docs/SOURCE.md names the step, the baseline file, the warning default and the rule that a check enters the public set only by a signed amendment after the disclosure gate",
+     "verifier": {
+      "type": "command",
+      "cmd": "python3 -c \"import sys;t=open('docs/SOURCE.md').read().lower();need=['x402conf source','source-baseline.json','warning','signed amendment','disclosure'];miss=[w for w in need if w not in t];print(miss);sys.exit(1 if miss else 0)\"",
+      "expect_exit": 0,
+      "timeout_s": 30
+     }
+    },
+    {
+     "id": "XC-256-AC08",
+     "mandatory": true,
+     "statement": "The interdependency map is current and the docs match the code",
+     "verifier": {
+      "type": "command",
+      "cmd": "python3 tools/interdeps.py --check && python3 tools/interdeps.py --docs && python3 tools/interdeps.py --drift",
+      "expect_exit": 0,
+      "timeout_s": 120
+     }
+    },
+    {
+     "id": "XC-256-AC09",
+     "mandatory": true,
+     "statement": "Every changed file is inside this task's scope",
+     "verifier": {
+      "type": "scope"
+     }
+    },
+    {
+     "id": "XC-256-AC10",
+     "mandatory": true,
+     "statement": "Committed and pushed to main",
+     "verifier": {
+      "type": "pushed"
+     }
+    }
+   ],
+   "stop_rules": [
+    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass.",
+    "The step never sends a request and never opens a path outside the checkout; if a change would need either, STOP.",
+    "No check enters src/x402conf/source_checks.json under this task: the set stays empty; each check is its own signed amendment after the disclosure gate."
+   ]
+  }
+ ]
+}

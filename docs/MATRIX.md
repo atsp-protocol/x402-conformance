@@ -187,12 +187,12 @@ Listed projects display the badge in their README with the line "Conformance tes
 
 | by | accepted projects |
 |---|---|
-| total | 6 accepted, 6 with results |
+| total | 7 accepted, 6 with results |
 | tier | Live unpaid (project CI) 4, Maintainer-verified (live unpaid) 1, Maintainer-verified (live) 1 |
-| type | merchant-paid-api 6 |
-| chain | Base 2, EVM 1, Nano 1, Stellar 1, none 1 |
-| language | JavaScript 4, Python 1, TypeScript 3, none 1 |
-| environment | live-not-run 5, testnet 1 |
+| type | merchant-paid-api 7 |
+| chain | Base 2, EVM 2, Nano 1, Stellar 1, none 1 |
+| language | JavaScript 4, Python 1, TypeScript 4, none 1 |
+| environment | live-not-run 5, testnet 2 |
 
 **Accepted projects with evidence**
 
@@ -378,6 +378,8 @@ only, and runs within its caps (`matrix/queue/caps.json`):
 - testnet ids only; no hosted facilitator, no mainnet, zero spend;
 - the queue never checks out or runs your code, and refuses to run at all if the caps allow spend or no suite
   release is pinned.
+- nothing is queued or sent to your endpoint while the maintainer's sealing key is not set (the results could
+  reach no one); a run request on your row's issue is answered there that it is held.
 
 The full tier-1 results go to you privately first: they're sealed to my key, and your row is updated by a pull
 request for review only after you've had them, and only when the run passed every check it ran. Tier 2 is never rerun on our

@@ -29,6 +29,10 @@
   @hono/node-server 2.1.6, vite 8.3.7, ws 8.23.0 and zod 4.6.6 (npm overrides where a parent pins an older one), and in
   the Go examples OpenTelemetry 1.47.0, klauspost/compress 1.20.2, gorilla/websocket 1.5.3 and golang.org/x/net 0.55.0.
   None of these is reached by the published packages' runtime code; the Go examples and the parity runner now need Go 1.26.
+- The run queue sends nothing to a project while the maintainer's sealing key (`X402C_QUEUE_AGE_RECIPIENT`) is not
+  set: enqueue queues nothing, makes no queue branch and answers a run request on its issue that it is held, pick picks
+  nothing, and the run job refuses before any request (before, the requests went out and the seal step then failed, so
+  the project got the requests and no result).
 - The hygiene check leaves out exactly GitHub's own pull-request test merge commit (authored by whoever opened the
   pull request, so by the bot for a workflow-opened row), never a real commit and without widening the owner list.
 - R8 no longer counts a 202 that only acknowledges a pending settlement as serving: a 202 whose PAYMENT-RESPONSE header or JSON body carries settlement_pending with the transaction and the offer's network, and no other content, passes; a 200 on pending, or a 202 that also carries the content, still fails (V2 9 sets no HTTP status for this case; reported by a project whose 202 was failed).
