@@ -286,7 +286,7 @@ class Live(unittest.TestCase):
             self.assertEqual(self._summary(d, X402C_WANT_PROBE=1), (1, "result=fail"))
 
     def test_action_summary_names_a_probe_that_could_not_be_built(self):
-        # H4: the probe step marks a failed build and exits 0 (fail-on-error decides the job); the summary names it.
+        # The probe step marks a failed build and exits 0 (fail-on-error decides the job); the summary names it.
         with tempfile.TemporaryDirectory() as d:
             open(os.path.join(d, "probe-build-failed"), "w").close()
             env = {"X402C_DIR": d, "X402C_FAIL": "true", "X402C_WANT_PROBE": "true", "GITHUB_OUTPUT": os.path.join(d, "out")}
