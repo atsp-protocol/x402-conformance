@@ -7,6 +7,7 @@ one file at a time, so a refusal is shown for that file and no other."""
 
 from __future__ import annotations
 
+import concurrent.futures
 import os
 import shutil
 import subprocess
@@ -61,21 +62,24 @@ class ShippedRanges(unittest.TestCase):
         self.assertEqual(interdeps.offline_fmax(ROOT), 23)  # F16 is in spec.CATALOG; check_safety does not run it
 
     def test_a_stale_range_in_each_shipped_text_is_refused(self) -> None:
-        for path, rng, line in PLANTS:
+        # Each plant goes into its own copy of the tree, and the --docs runs (about 17 s each, one per plant) run side by
+        # side: the same six plants, runs and assertions as one after another, in a fraction of the time (XC-02's
+        # discover run carries this file).
+        trees = []
+        for i, (path, rng, line) in enumerate(PLANTS):
+            tree = os.path.join(self.tmp.name, f"plant{i}")
+            shutil.copytree(self.src, tree, symlinks=True)
+            with open(os.path.join(tree, path), "a", encoding="utf-8") as h:
+                h.write(line.format(r=rng))
+            trees.append(tree)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(len(PLANTS), os.cpu_count() or 1)) as pool:
+            results = list(pool.map(run, trees))
+        for (path, rng, _), tree, (rc, out) in zip(PLANTS, trees, results, strict=True):
             with self.subTest(path=path):
-                f = os.path.join(self.src, path)
-                with open(f, encoding="utf-8") as h:
-                    before = h.read()
-                try:
-                    with open(f, "a", encoding="utf-8") as h:
-                        h.write(line.format(r=rng))
-                    rc, out = run(self.src)
-                finally:
-                    with open(f, "w", encoding="utf-8") as h:
-                        h.write(before)
                 self.assertEqual(rc, 1, out)
                 self.assertIn(f"{path}:", out)
                 self.assertIn(f"names {rng}", out)
+            shutil.rmtree(tree, ignore_errors=True)
 
     def test_the_offline_range_and_devnet_range_pass_in_shipped_text(self) -> None:
         f = os.path.join(self.src, "action.yml")

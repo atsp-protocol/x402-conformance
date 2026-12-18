@@ -501,8 +501,8 @@ jobs:
       - name: url mode against a loopback stand-in with an injected resolver
         run: PYTHONPATH=src python3 tests/e2e_url_loopback.py
   vv-shard:
-    # XC-125: the contract's tasks split into 12 shards by the measured costs in vv/costs.json (XC-126), each shard on its
-    # own runner and checkout. Every criterion still runs, in exactly one shard; the job named vv merges all twelve
+    # XC-125: the contract's tasks split into 18 shards by the measured costs in vv/costs.json (XC-126), each shard on its
+    # own runner and checkout. Every criterion still runs, in exactly one shard; the job named vv merges all the
     # shard receipts into one verdict.
     needs: [lint, test, lean, ts, first-run, mcp, pytest-plugin, docker, action]
     runs-on: ubuntu-latest
@@ -510,7 +510,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -534,13 +534,13 @@ jobs:
         # Some signed verifiers (XC-11, XC-58, XC-90) run `cd ts && npx tsc` or read ts/dist without installing
         # first. In one vv job an earlier task's verifier had installed and built ts/; each shard starts clean.
         run: cd ts && npm ci --silent && npx tsc -p .
-      - name: Proofline V&V, shard ${{ matrix.shard }} of 12
+      - name: Proofline V&V, shard ${{ matrix.shard }} of 18
         # The job's own token, read-only (permissions above: contents read). A signed verifier that reads public
         # GitHub data with gh (XC-209-AC04, the releases list) cannot run without it: gh refuses to start in a
         # workflow that sets no GH_TOKEN.
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/vv.py verify --shard ${{ matrix.shard }}/12 --receipts vv/shard ${{ github.event_name == 'pull_request' && '--pre-merge' || '' }}
+        run: python3 tools/vv.py verify --shard ${{ matrix.shard }}/18 --receipts vv/shard ${{ github.event_name == 'pull_request' && '--pre-merge' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
