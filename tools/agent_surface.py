@@ -250,7 +250,8 @@ def _steps() -> list[dict[str, object]]:
                        "expect": {"exit_code": 0, "stdout_equals": "MERGED"}},
             "notes": ["Tell the user the pull request is theirs to merge, and what merging grants (its first lines).",
                       "mergedBy must be a user account: not a [bot], not an auto-merge, and not the agent's own login "
-                      "(`gh api user --jq .login`). A merge no person made is no yes: then no topic, CI only, and the user is told why.",
+                      "(`gh api user --jq .login`). A merge no person made is no yes: then no topic, CI only, and "
+                      "the user is told why.",
                       "What this read cannot prove: an agent acting with the user's own token shows as the user. So the "
                       "agent never merging is a stop rule and a test over this file (no merge command exists here), not "
                       "only this read."],
@@ -270,7 +271,8 @@ def _steps() -> list[dict[str, object]]:
             "verify": {"command": ["gh", "api", "repos/<OWNER_REPO>/contents/.github/workflows/x402-conformance.yml"
                                                 "?ref=<DEFAULT_BRANCH>", "--jq", ".sha"],
                        "expect": {"exit_code": 0}},
-            "notes": ["The content is base64: decode it and look for the line 'consent: listing,data_license,testnet_only,badge'.",
+            "notes": ["The content is base64: decode it and look for the line "
+                      "'consent: listing,data_license,testnet_only,badge'.",
                       "The line gone = the user chose CI without a listing: no topic, and the workflow still runs."],
         },
         {

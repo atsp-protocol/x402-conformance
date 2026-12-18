@@ -202,7 +202,7 @@ class AgentSurface(unittest.TestCase):
 
 
 
-    # ---- the single-yes design (operator, 18 Dec 2026, bus 40439, 40444, 40446) ----
+    # ---- the single-yes design: the user's merge of the agent's pull request is the one yes ----
     def test_the_agent_never_merges_never_opens_an_issue_never_stars(self) -> None:
         text = json.dumps(self.adopt)
         for step, cmd in self._commands():
