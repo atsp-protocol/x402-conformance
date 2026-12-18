@@ -172,7 +172,7 @@ Flask, Next and Go servers, and the compatibility matrix rebuilt in CI, are in t
 ## Facilitators with published results
 
 The live run of 2026-10-20 covers fifteen public facilitators with one `GET /supported` each (S0 to S4); the
-per-facilitator results (`run.json`) and the raw bodies are in [../evidence/2026-10-20-v1.3.0](../evidence/2026-10-20-v1.3.0).
+per-facilitator results (`run.json`) and the raw bodies are in [../evidence/2026-10-20-v1.3.0](../evidence/2026-10-20-v1.3.0) (x402-conformance 1.3.0).
 The devnet safety run (F1 to F6) covers my self-hosted reference facilitator only; third-party facilitators are run only
 with the operator's permission, and none has been asked yet ([MATRIX.md](MATRIX.md)). The matrix is opt-in, so it no
 longer names open-source facilitators that have not accepted. Verify-only F checks against open-source facilitators
