@@ -59,7 +59,7 @@ jobs:
           if [ -z "$RECIPIENT" ]; then
             echo "no X402C_QUEUE_AGE_RECIPIENT: nothing queued"
             if [ "$GITHUB_EVENT_NAME" = issue_comment ]; then
-              gh issue comment "$ISSUE_URL" --body "Thanks. Your run request is received and held on our side until a setup step is done; nothing has been sent to your endpoint. We will comment here when it has run."
+              gh issue comment "$ISSUE_URL" --body "Thanks. Your run request is received and held on our side until a setup step is done; nothing has been sent to your endpoint. We will reply here."
             fi
             exit 0
           fi
