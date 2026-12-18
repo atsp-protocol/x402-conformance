@@ -79,6 +79,8 @@ For some projects the suite checks did not apply yet; those runs used my own cas
 | poorboyai.com | POST https://poorboyai.com/api/x402/safety-check | 17 December 2026 |
 | Zero Orbit (Radar402, RPC402, Smart402) | 11 routes on pro., rpc. and smart.zero-orbit.online | 15 December 2026 |
 | zaptoll.com | GET https://zaptoll.com/x402/token-verdict | 17 December 2026 |
+| provecart.com | 3 x402 routes on api.provecart.com (/x402/verify, /x402/verify-booking, /x402/verify-reservation) | 17 December 2026 |
+| ASIN-HHC | 3 routes on asin-hhc.org | 17 December 2026 |
 
 ## Listed matrix projects
 
