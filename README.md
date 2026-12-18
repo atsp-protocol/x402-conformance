@@ -21,6 +21,42 @@ nothing. It complements x402 and its facilitators and doesn't replace them.
 **Experimental.** Passing a check is evidence about one property. It doesn't certify conformance to x402.
 — Ryan Gillespie, Optitransfer
 
+## Security research and confidential assessments
+
+The public checks are the part of this work that can be published today. Behind them is a research pipeline that runs
+through coordinated disclosure first: a finding reaches the public suite only after the affected maintainers have had
+the chance to fix it.
+
+**Where that pipeline stands** (18 December 2026):
+
+- **20** advisories filed with the x402 Foundation through GitHub's private vulnerability reporting: 3 published,
+  17 in maintainer triage (7 high, 9 medium, 4 low).
+- A larger corpus of further findings across the core SDKs (TypeScript, Python, Go), third-party SDKs and open-source
+  facilitators, each either validated against real code or still in validation, waiting for its turn in coordinated
+  disclosure.
+- Every published advisory becomes a public check once its fix has shipped. Nothing unpublished is described here or
+  shipped in the suite, and no affected project is named before its maintainers have had the chance to fix it.
+
+### Confidential assessments
+
+If you run an x402 server, client, facilitator or integration and want to know whether pre-publication findings
+affect you, I can run the relevant private checks against your implementation, with your written permission:
+
+- only checks that have been validated against real vulnerable code and a working fix;
+- on your own code, locally, or against the endpoints and limits you name;
+- findings sent to you privately, with reproduction steps and a suggested fix, and a rerun once you've fixed them;
+- held under an agreed confidentiality and disclosure embargo.
+
+Beyond assessments, I also take on custom private runs built around your stack (your scheme, chains, facilitator
+and deployment) and advisory work on x402 integration and hardening, as capacity allows.
+
+The basic conformance run stays free. To ask about an assessment, a custom run or advisory work, open an issue titled "Assessment request" with no
+technical detail, and I'll reply privately. Please don't post vulnerability details in public issues; see
+[SECURITY.md](https://github.com/atsp-protocol/x402-conformance/blob/main/SECURITY.md).
+
+*The figure above counts filed reports, not confirmed impact on any particular deployment. Whether a
+finding applies to your implementation is established during the assessment.*
+
 Project page with the checks and the latest results: https://atsp-protocol.github.io/x402-conformance/
 Release map: [RELEASES.md](https://github.com/atsp-protocol/x402-conformance/blob/main/RELEASES.md). What the suite covers, check by check: [docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md).
 How the project is run: [GOVERNANCE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/GOVERNANCE.md).
