@@ -111,9 +111,14 @@ async function get(url: string, headers: Record<string, string>, timeoutMs: numb
 export const NEVER_REACHED = "the fault was never reached (no /settle call)";
 const served = (a: { status: number }) => a.status >= 200 && a.status < 300;
 /** The fields a pending-settlement answer may carry beside the state itself: a body made only of these carries no
- * resource. A body with any other field (the content, a result, a page) is treated as content. */
+ * resource. A body with any other field (the content, a result, a page) is treated as content. `amount` and `extensions`
+ * are the SettleResponse's own (x402 v2 specification, SettleResponse: `amount` a string in atomic units, `extensions` an
+ * object, "Protocol extensions data"); a vendor's extra data belongs in `extensions`, so an unknown TOP-LEVEL key still
+ * counts as content. */
 const PENDING_KEYS = new Set(["status", "success", "errorReason", "errorMessage", "transaction", "network", "payer",
-  "message", "error", "retryAfter"]);
+  "message", "error", "retryAfter", "amount", "extensions"]);
+/** `amount` as the spec gives it: a string of digits (atomic units; at most 78 digits, the length of 2^256). */
+const AMOUNT_RE = /^[0-9]{1,78}$/;
 /** The free-text pending fields, and the longest note they may carry before it counts as content. */
 const TEXT_KEYS = ["message", "error", "errorMessage"] as const;
 const TEXT_MAX = 200;
@@ -140,6 +145,11 @@ export function pendingAck(r: { status: number; body: string; headers: Record<st
     try { body = JSON.parse(text); } catch { return false; }   // a body that is not JSON is treated as content
     if (!body || typeof body !== "object" || Array.isArray(body)) return false;
     if (!Object.keys(body).every((k) => PENDING_KEYS.has(k))) return false;
+    // The spec's two typed fields: `amount` a digit string, `extensions` a JSON object. An `extensions` object's contents
+    // are protocol data and are not read as content; any other type for either field counts as content.
+    if (body.amount !== undefined && !(typeof body.amount === "string" && AMOUNT_RE.test(body.amount))) return false;
+    if (body.extensions !== undefined
+      && !(body.extensions !== null && typeof body.extensions === "object" && !Array.isArray(body.extensions))) return false;
     // Free-text fields may carry a short note, never the resource: a value longer than TEXT_MAX, or not a string or
     // number, counts as content.
     for (const k of TEXT_KEYS) {
