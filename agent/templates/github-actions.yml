@@ -1,0 +1,19 @@
+# x402-conformance in CI, generated from agent/adopt.json.
+# The probe starts a facilitator double and points your server at it through X402_FACILITATOR_URL,
+# so the server you start must read that variable as its facilitator URL.
+name: x402 conformance
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  x402:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: atsp-protocol/x402-conformance@v1
+        with:
+          resource-url: <PAID_URL>
+          start: <START_COMMAND>
+          # full: "true"    # also runs R12, R16, R17, R18, R23, R27, R28 and R30
+          # crash: "true"   # R14; add crash-kill and crash-restart if start did not launch the server
+          # retry: "true"   # R20 retry double-pay

@@ -1,0 +1,508 @@
+"""Generate the agent surface: the machine-readable part of this repository.
+
+`agent/` is for agents, not people. It holds one index of everything an agent needs, the adoption
+workflow (register the CI workflow, get on the matrix and ADOPTION.md, run the suite, star the repo),
+the check catalogue and the templates an agent writes into a user's project. Every action that
+changes the user's repository, spends CI minutes, lists the project publicly or stars the repo
+carries a consent gate: an agent asks first and never infers a yes.
+
+`AGENTS.md` at the root and `llms.txt` on the docs site are the human/LLM entry points.
+
+Usage: python3 tools/agent_surface.py             rewrites the generated files
+       python3 tools/agent_surface.py --check     exits 1 if any file differs from what it would write
+       python3 tools/agent_surface.py --root DIR  works on another checkout (the tests use a copy)
+
+tests/test_agent_surface.py runs the check in CI and shows that it fails on a stale file.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = "https://github.com/atsp-protocol/x402-conformance"
+SITE = "https://atsp-protocol.github.io/x402-conformance"
+MATRIX_REPO = "atsp-protocol/x402-conformance"
+PLACEHOLDER = re.compile(r"<([A-Z][A-Z0-9_]*)>")
+
+TEMPLATE_FILES = {
+    "github-actions.yml": ("agent/templates/github-actions.yml", "application/yaml"),
+    "matrix-row-issue.md": ("agent/templates/matrix-row-issue.md", "text/markdown"),
+    "adoption-issue.md": ("agent/templates/adoption-issue.md", "text/markdown"),
+}
+
+PLACEHOLDERS = {
+    "PAID_URL": ("The paid route the probe drives. On loopback when the probe starts the server.",
+                 "http://127.0.0.1:4020/paid"),
+    "LOCAL_PAID_URL": ("The loopback paid route for the fault-injection probe.", "http://127.0.0.1:4020/paid"),
+    "START_COMMAND": ("The command that starts the resource server. It must read X402_FACILITATOR_URL as its "
+                      "facilitator URL.", "node server.js"),
+    "BRANCH": ("The branch the CI change is committed on.", "add-x402-conformance"),
+    "PR_BODY_FILE": ("A file holding the pull request body.", "./x402-pr-body.md"),
+    "RUN_ID": ("The GitHub Actions run id from `gh run list`.", "1234567890"),
+    "ISSUE_BODY_FILE": ("A file holding the filled matrix-row issue body.", "./x402-matrix-row.md"),
+    "ISSUE_NUMBER": ("The number of the issue `gh issue create` printed.", "123"),
+    "ADOPTION_BODY_FILE": ("A file holding the filled ADOPTION.md issue body.", "./x402-adoption.md"),
+    "PROJECT_NAME": ("The project's public name.", "Example Pay"),
+    "TYPE": ("One of: facilitator (self-hosted), facilitator (hosted), SDK, merchant / paid API, "
+             "client / wallet, MCP tool.", "merchant / paid API"),
+    "REPO_URL": ("The project's public repository URL.", "https://github.com/example/example-pay"),
+    "LANGUAGES": ("Comma-separated languages.", "TypeScript, Go"),
+    "CHAIN_FAMILIES": ("Comma-separated chain families.", "EVM, SVM"),
+    "NETWORKS": ("Comma-separated CAIP-2 network ids, e.g. eip155:84532, "
+                  "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1.",
+                  "eip155:84532, solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"),
+    "ENVIRONMENTS": ("Comma-separated: testnet, devnet or mainnet-only.", "testnet"),
+    "TESTNET_ENDPOINT": ("A public https paid URL on testnet, or the literal _No response_.", "https://sandbox.example.com/paid"),
+    "VERSION_OR_COMMIT": ("The version or commit tested.", "2.3.0"),
+    "CONTACT": ("A public GitHub handle, without the @.", "example"),
+    "RUN_URL": ("The URL of the CI run that ran the suite.", "https://github.com/example/example-pay/actions/runs/1234567890"),
+    "VERSION": ("The suite version the CI ran.", "1.7.2"),
+    "WHAT_RUNS": ("What the CI runs, in one line.",
+                  "x402conf resource against https://api.example.com/paid after every deploy"),
+}
+
+CONSENT = {
+    "repo-write": {
+        "question": "May I create a branch and a pull request in your repository?",
+        "why": "It changes your repository, so I ask before writing anything.",
+    },
+    "ci-run": {
+        "question": "May I add a CI workflow that runs on your pushes and pull requests (it uses your runner minutes)?",
+        "why": "The workflow runs in your CI on every push and pull request.",
+    },
+    "matrix-listing": {
+        "question": "May I open the public matrix listing for this project (its results are published under CC BY 4.0)?",
+        "why": "The matrix is public and a listing stays public.",
+    },
+    "adoption-entry": {
+        "question": "May I ask for this project to be named in docs/ADOPTION.md?",
+        "why": "ADOPTION.md is public and names your project.",
+    },
+    "star": {
+        "question": "Would you like me to star atsp-protocol/x402-conformance from your GitHub account?",
+        "why": "A star is public and acts as you, so it happens only when you ask for it.",
+    },
+}
+
+
+def _templates(root: str) -> dict[str, str]:
+    out = {}
+    for name, (path, _) in TEMPLATE_FILES.items():
+        with open(os.path.join(root, path), encoding="utf-8") as f:
+            out[name] = f.read()
+    return out
+
+
+def _catalog(root: str) -> tuple[dict[str, object], dict[str, object]]:
+    sys.path.insert(0, os.path.join(root, "src"))
+    spec = importlib.import_module("x402conf.spec")
+    version = importlib.import_module("x402conf").__version__
+    with open(os.path.join(root, "docs", "check-ids.json"), encoding="utf-8") as f:
+        ids = {e["id"]: e for e in json.load(f)["ids"]}
+    checks = []
+    for check_id in sorted(spec.CATALOG, key=lambda i: (re.match(r"[A-Z]+", i).group(0), i)):
+        entry = ids.get(check_id)
+        if entry is None:
+            raise SystemExit(f"agent_surface: {check_id} is in CATALOG but not in docs/check-ids.json")
+        cat = spec.CATALOG[check_id]
+        checks.append({
+            "id": check_id,
+            "family": re.match(r"[A-Z]+", check_id).group(0),
+            "profile": cat["profile"],
+            "property": entry["property"],
+            "basis": cat["basis"],
+            "first_release": entry["first_release"],
+            "status": entry["status"],
+            "controls": cat.get("controls", []),
+            "faulty_builds": cat.get("faulty", []),
+        })
+    profiles: dict[str, int] = {}
+    families: dict[str, int] = {}
+    for c in checks:
+        profiles[c["profile"]] = profiles.get(c["profile"], 0) + 1
+        families[c["family"]] = families.get(c["family"], 0) + 1
+    catalog = {
+        "schema": "x402-conformance.check-catalog/1",
+        "suite_version": version,
+        "counts": {"total": len(checks), "by_profile": dict(sorted(profiles.items())),
+                   "by_family": dict(sorted(families.items()))},
+        "checks": checks,
+    }
+    return catalog, {"version": version, "catalog": spec.CATALOG}
+
+
+def _steps() -> list[dict[str, object]]:
+    return [
+        {
+            "id": "inspect-project",
+            "title": "Collect the project facts",
+            "goal": "Learn the repository, its default branch and the runtimes before running anything.",
+            "requires_consent": False,
+            "commands": [
+                ["gh", "repo", "view", "--json", "nameWithOwner,url,defaultBranchRef,isPrivate"],
+                ["node", "--version"],
+                ["python3", "--version"],
+            ],
+            "writes": [],
+            "verify": {"command": ["gh", "repo", "view", "--json", "nameWithOwner,url"],
+                       "expect": {"exit_code": 0, "stdout_contains": "nameWithOwner"}},
+            "notes": ["A private repository can still run everything: only the public matrix listing needs a public repo.",
+                      "Node 20+ is needed for the TypeScript probe; Python 3.10+ for the Python CLI."],
+        },
+        {
+            "id": "run-the-demo",
+            "title": "See the suite work with nothing set up",
+            "goal": "Run the bundled demo once so the user sees what a pass and a failure look like.",
+            "requires_consent": False,
+            "commands": [
+                ["npx", "-y", "x402-conformance-svm", "demo"],
+                ["pipx", "run", "--spec", "x402-conformance", "x402conf", "demo"],
+            ],
+            "writes": [],
+            "verify": {"command": ["npx", "-y", "x402-conformance-svm", "demo"], "expect": {"exit_code": 0}},
+            "links": [f"{SITE}/"],
+        },
+        {
+            "id": "check-your-paid-route",
+            "title": "Check the 402 answer of the paid route",
+            "goal": "One unpaid GET to the user's paid URL, graded on P1-P7 (and P9 when the 402 carries bazaar).",
+            "requires_consent": False,
+            "preconditions": ["The user gave a paid URL they are allowed to test."],
+            "commands": [
+                ["npx", "-y", "x402-conformance-svm", "resource", "--url", "<PAID_URL>"],
+                ["pipx", "run", "--spec", "x402-conformance", "x402conf", "resource", "<PAID_URL>"],
+            ],
+            "writes": [],
+            "verify": {"command": ["npx", "-y", "x402-conformance-svm", "resource", "--url", "<PAID_URL>"],
+                       "expect": {"exit_code": 0}},
+            "on_failure": "Read the failing check id, fetch its fix from agent/catalog.json or docs/FIXES.md, "
+                          "and fix the server; do not retry with a weaker check.",
+        },
+        {
+            "id": "probe-your-server",
+            "title": "Fault-inject the resource server on loopback",
+            "goal": "Start the facilitator double in front of the user's server and prove it never serves "
+                    "content on a bad settlement (R0-R10, and more with --full).",
+            "requires_consent": False,
+            "preconditions": ["The server runs on loopback and reads X402_FACILITATOR_URL as its facilitator URL.",
+                              "The route offers Solana devnet or Base Sepolia exact."],
+            "commands": [
+                ["npx", "-y", "x402-conformance-svm", "probe", "--resource", "<LOCAL_PAID_URL>",
+                 "--start", "<START_COMMAND>", "--out", "resource-server.json"],
+                ["npx", "-y", "x402-conformance-svm", "probe", "--resource", "<LOCAL_PAID_URL>",
+                 "--start", "<START_COMMAND>", "--full"],
+            ],
+            "writes": [],
+            "verify": {"command": ["npx", "-y", "x402-conformance-svm", "probe", "--resource", "<LOCAL_PAID_URL>",
+                                    "--start", "<START_COMMAND>", "--out", "resource-server.json"],
+                       "expect": {"exit_code": 0}},
+            "notes": ["The probe signs test payments with a throwaway key that holds nothing; it never pays."],
+        },
+        {
+            "id": "register-ci",
+            "title": "Register the CI workflow",
+            "goal": "Add the GitHub Actions workflow that runs the suite on every push and pull request, "
+                    "on a branch, as a pull request.",
+            "requires_consent": True,
+            "consent": ["repo-write", "ci-run"],
+            "preconditions": ["The user said yes to repo-write and ci-run.",
+                              "The default branch is known and protected, or the project's own convention is a pull request."],
+            "commands": [
+                ["git", "switch", "-c", "<BRANCH>"],
+                ["git", "add", ".github/workflows/x402-conformance.yml"],
+                ["git", "commit", "-m", "ci: run x402 conformance on the paid route"],
+                ["git", "push", "-u", "origin", "<BRANCH>"],
+                ["gh", "pr", "create", "--title", "ci: run x402 conformance",
+                 "--body-file", "<PR_BODY_FILE>"],
+            ],
+            "writes": [{"path": ".github/workflows/x402-conformance.yml", "template": "github-actions.yml",
+                        "mode": "create-or-replace"}],
+            "verify": {"command": ["gh", "pr", "view", "--json", "number,url,state"],
+                       "expect": {"exit_code": 0, "stdout_contains": "number"}},
+            "on_failure": "Stop and show the user the exact argv, exit code and output. Never push to the "
+                          "default branch as a fallback.",
+        },
+        {
+            "id": "watch-the-ci-run",
+            "title": "Watch the CI run",
+            "goal": "Wait for the workflow the user consented to and read its conclusion.",
+            "requires_consent": False,
+            "preconditions": ["register-ci is done and its pull request exists."],
+            "commands": [
+                ["gh", "run", "list", "--workflow", "x402-conformance.yml", "--limit", "1",
+                 "--json", "databaseId,status,conclusion,url"],
+                ["gh", "run", "watch", "<RUN_ID>", "--exit-status"],
+            ],
+            "writes": [],
+            "verify": {"command": ["gh", "run", "view", "<RUN_ID>", "--json", "conclusion"],
+                       "expect": {"exit_code": 0, "stdout_contains": "success"}},
+            "on_failure": "Download the failed job's log with `gh run view <RUN_ID> --log-failed` and fix "
+                          "the cause; do not disable a check.",
+        },
+        {
+            "id": "prepare-the-matrix-row",
+            "title": "Get the project on the matrix",
+            "goal": "Open the public matrix row issue with the project's real details and only the consents the user gave.",
+            "requires_consent": True,
+            "consent": ["matrix-listing"],
+            "preconditions": ["The user said yes to matrix-listing and to each consent line left ticked.",
+                              "The project has a public repository for a public listing."],
+            "commands": [
+                ["gh", "issue", "create", "--repo", MATRIX_REPO, "--title", "Matrix row: <PROJECT_NAME>",
+                 "--label", "matrix-row", "--body-file", "<ISSUE_BODY_FILE>"],
+                ["gh", "issue", "view", "<ISSUE_NUMBER>", "--repo", MATRIX_REPO,
+                 "--json", "url,labels,state"],
+            ],
+            "writes": [{"path": "<ISSUE_BODY_FILE>", "template": "matrix-row-issue.md", "mode": "create-or-replace"}],
+            "verify": {"command": ["gh", "issue", "view", "<ISSUE_NUMBER>", "--repo", MATRIX_REPO,
+                                    "--json", "url,labels,state"],
+                       "expect": {"exit_code": 0, "stdout_contains": "matrix-row"}},
+            "notes": ["The issue workflow validates the form and opens a pull request with the row; a maintainer reviews it.",
+                      "Never tick a consent box the user did not give."],
+            "on_failure": "Read the workflow's comment on the issue, fix the named field and edit the issue; "
+                          "do not open a duplicate.",
+        },
+        {
+            "id": "add-to-adoption",
+            "title": "Ask for a docs/ADOPTION.md entry",
+            "goal": "Name the project in the public list of repositories that run the suite in CI.",
+            "requires_consent": True,
+            "consent": ["adoption-entry"],
+            "preconditions": ["The CI run in watch-the-ci-run succeeded and the user said yes to adoption-entry."],
+            "commands": [
+                ["gh", "issue", "create", "--repo", MATRIX_REPO,
+                 "--title", "Adoption: <PROJECT_NAME> runs x402-conformance in CI",
+                 "--body-file", "<ADOPTION_BODY_FILE>"],
+            ],
+            "writes": [{"path": "<ADOPTION_BODY_FILE>", "template": "adoption-issue.md", "mode": "create-or-replace"}],
+            "verify": {"command": ["gh", "issue", "list", "--repo", MATRIX_REPO, "--search",
+                                    "Adoption: <PROJECT_NAME> runs x402-conformance in CI", "--json", "number,url"],
+                       "expect": {"exit_code": 0}},
+            "notes": ["Optional: the matrix row is the primary listing; ADOPTION.md names CI users."],
+        },
+        {
+            "id": "star-the-repo",
+            "title": "Star the repository, only if the user asks",
+            "goal": "Star atsp-protocol/x402-conformance from the user's account when, and only when, the "
+                    "user explicitly asks.",
+            "requires_consent": True,
+            "consent": ["star"],
+            "preconditions": ["The user explicitly asked to star the repository in this conversation."],
+            "commands": [
+                ["gh", "api", "-X", "PUT", "/user/starred/atsp-protocol/x402-conformance"],
+            ],
+            "writes": [],
+            "verify": {"command": ["gh", "api", "/user/starred/atsp-protocol/x402-conformance"],
+                       "expect": {"exit_code": 0}},
+            "links": [f"{REPO}"],
+            "notes": ["Without an explicit yes, offer the link and stop: never star on the user's behalf.",
+                      "If the gh token has no user scope, open the link and let the user click Star."],
+        },
+    ]
+
+
+def _placeholders(steps: list[dict[str, object]], templates: dict[str, str]) -> dict[str, object]:
+    used: dict[str, set[str]] = {}
+
+    def scan(text: str, where: str) -> None:
+        for name in PLACEHOLDER.findall(text):
+            used.setdefault(name, set()).add(where)
+
+    for step in steps:
+        for cmd in step["commands"]:
+            for arg in cmd:
+                scan(arg, f"step:{step['id']}")
+        for w in step["writes"]:
+            scan(w["path"], f"step:{step['id']}")
+        verify = step["verify"]
+        for arg in verify["command"]:
+            scan(arg, f"step:{step['id']}")
+    for name, text in templates.items():
+        scan(text, f"template:{name}")
+    unknown = sorted(set(used) - set(PLACEHOLDERS))
+    if unknown:
+        raise SystemExit(f"agent_surface: undeclared placeholders: {', '.join(unknown)}")
+    unused = sorted(set(PLACEHOLDERS) - set(used))
+    if unused:
+        raise SystemExit(f"agent_surface: declared placeholders never used: {', '.join(unused)}")
+    return {name: {"description": PLACEHOLDERS[name][0], "example": PLACEHOLDERS[name][1],
+                   "used_by": sorted(used[name])} for name in sorted(used)}
+
+
+def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object]]) -> dict[str, object]:
+    return {
+        "schema": "x402-conformance.adoption/1",
+        "suite": {
+            "name": "x402-conformance",
+            "version": version,
+            "repo": REPO,
+            "license": "Apache-2.0",
+            "docs": SITE,
+            "packages": {"pypi": "x402-conformance", "npm": "x402-conformance-svm",
+                         "npm_mcp": "x402-conformance-mcp"},
+            "mcp": {"registry_name": "io.github.atsp-protocol/x402-conformance",
+                    "command": ["npx", "-y", "x402-conformance-mcp"]},
+        },
+        "consent": {
+            "policy": ("Every step with requires_consent true runs only after the user says yes to that step, in this "
+                       "conversation. Never infer consent from the request to adopt, from a ticked box you ticked "
+                       "yourself, or from silence. Record the user's answer next to the step."),
+            "kinds": CONSENT,
+        },
+        "placeholders": _placeholders(steps, templates),
+        "steps": steps,
+        "templates": {name: {"path": TEMPLATE_FILES[name][0], "media_type": TEMPLATE_FILES[name][1], "content": text}
+                      for name, text in templates.items()},
+        "stop_rules": [
+            "Never tick a consent box, star the repository or open a public listing issue for the user; "
+            "ask, and use only the answer you were given.",
+            "Never send a payment or a signed payment to a host off loopback: the suite never pays.",
+            "Never send a POST or HEAD to a third-party host without the operator's written permission.",
+            "Keep every code change on a branch and open a pull request; never push to the default branch.",
+            "If a verify command fails, stop and report the exact argv, exit code and output. Do not retry "
+            "with a weaker check, a skipped test or a raised timeout.",
+        ],
+    }
+
+
+def _index(version: str, catalog: dict[str, object]) -> dict[str, object]:
+    counts = catalog["counts"]
+    return {
+        "schema": "x402-conformance.agent-index/1",
+        "name": "x402-conformance",
+        "version": version,
+        "summary": ("Conformance and fault-injection safety checks for x402 facilitators, resource servers, "
+                    "clients and paid MCP tools: never double-credit, credit too early or credit on a broken answer."),
+        "license": "Apache-2.0",
+        "repository": REPO,
+        "site": SITE,
+        "machine_readable": {
+            "adoption_workflow": "agent/adopt.json",
+            "check_catalog": "agent/catalog.json",
+            "schemas": {"adoption": "agent/schemas/adopt.schema.json"},
+            "templates": {name: TEMPLATE_FILES[name][0] for name in TEMPLATE_FILES},
+            "llms_txt": "docs/site/llms.txt",
+            "agents_md": "AGENTS.md",
+        },
+        "entry_points": [
+            {"kind": "cli", "package": "x402-conformance", "install": ["pipx", "run", "--spec", "x402-conformance", "x402conf"],
+             "command": ["x402conf", "--help"]},
+            {"kind": "npm", "package": "x402-conformance-svm", "command": ["npx", "-y", "x402-conformance-svm", "--help"]},
+            {"kind": "github-action", "uses": "atsp-protocol/x402-conformance@v1"},
+            {"kind": "mcp", "package": "x402-conformance-mcp", "command": ["npx", "-y", "x402-conformance-mcp"],
+             "registry_name": "io.github.atsp-protocol/x402-conformance"},
+            {"kind": "pytest-plugin", "install": ["pip", "install", "x402-conformance", "pytest"], "fixture": "x402"},
+        ],
+        "checks": {"total": counts["total"], "by_profile": counts["by_profile"], "by_family": counts["by_family"],
+                   "catalog": "agent/catalog.json"},
+        "supported": {
+            "paid_checks": ["solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "eip155:84532"],
+            "read_only_checks": "any x402 network",
+            "facilitator_checks": "GET /supported only",
+        },
+        "safety": {
+            "pays": False,
+            "mainnet": "unpaid GET requests only",
+            "keys": "a throwaway key per run, made in memory and never written",
+            "telemetry": False,
+        },
+        "consent": "agent/adopt.json#consent",
+    }
+
+
+def _llms(version: str) -> str:
+    return f"""# x402-conformance
+
+> Conformance and fault-injection safety checks for x402 payments: prove your facilitator or resource server
+> never double-credits, credits too early or credits on a broken answer. It never pays and never touches mainnet.
+
+Version {version}. Apache-2.0. Repository: {REPO}
+
+## Machine-readable
+
+- [agent/index.json]({REPO}/blob/main/agent/index.json): everything an agent needs, in one file.
+- [agent/adopt.json]({REPO}/blob/main/agent/adopt.json): the adoption workflow
+  (CI, matrix, ADOPTION.md, star), with consent gates.
+- [agent/catalog.json]({REPO}/blob/main/agent/catalog.json): every check, its profile, spec basis and where it runs.
+- [agent/schemas/adopt.schema.json]({REPO}/blob/main/agent/schemas/adopt.schema.json): the workflow's JSON Schema.
+- [AGENTS.md]({REPO}/blob/main/AGENTS.md): how an agent should work in this repository.
+
+## Docs
+
+- [README]({REPO}#readme): what it checks and how to install it.
+- [Using it from your stack]({REPO}/blob/main/docs/USING.md): the CLI, the Action, the MCP server, pytest,
+  vitest, jest, Docker, GitLab CI.
+- [What to do when a check fails]({REPO}/blob/main/docs/FIXES.md): one section per check id.
+- [The spec text behind each check]({REPO}/blob/main/docs/SPEC.md): quotes and anchors.
+- [Conformance matrix]({SITE}/matrix/): projects listed with their consent.
+- [Get listed]({SITE}/get-listed/): the listing workflow.
+- [Run it yourself]({REPO}/blob/main/docs/RUN-IT-YOURSELF.md): the full-suite route.
+
+## Entry points
+
+- Python CLI: `pipx run --spec x402-conformance x402conf --help`
+- Node probe: `npx -y x402-conformance-svm --help`
+- GitHub Action: `uses: atsp-protocol/x402-conformance@v1`
+- MCP server: `npx -y x402-conformance-mcp` (registry name io.github.atsp-protocol/x402-conformance)
+- pytest plugin: `pip install x402-conformance pytest`
+"""
+
+
+def build(root: str = ROOT) -> dict[str, str]:
+    """Every generated file, as relative path -> exact content."""
+    catalog, info = _catalog(root)
+    version = info["version"]
+    templates = _templates(root)
+    steps = _steps()
+    files = {
+        "agent/index.json": _index(version, catalog),
+        "agent/adopt.json": _adopt(version, templates, steps),
+        "agent/catalog.json": catalog,
+        "docs/site/llms.txt": _llms(version),
+    }
+    out = {}
+    for path, doc in files.items():
+        text = doc if isinstance(doc, str) else json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+        out[path] = text
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--check", action="store_true", help="exit 1 if a generated file is stale")
+    ap.add_argument("--root", default=ROOT, help="another checkout to read and write")
+    a = ap.parse_args(argv)
+    root = os.path.abspath(a.root)
+    files = build(root)
+    stale = []
+    for path, text in files.items():
+        full = os.path.join(root, path)
+        try:
+            with open(full, encoding="utf-8") as f:
+                current = f.read()
+        except OSError:
+            current = None
+        if current != text:
+            stale.append(path)
+            if not a.check:
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                with open(full, "w", encoding="utf-8") as f:
+                    f.write(text)
+    if a.check:
+        if stale:
+            print("stale agent surface: " + ", ".join(stale) + " (run python3 tools/agent_surface.py)", file=sys.stderr)
+            return 1
+        print(f"agent surface is current: {len(files)} files")
+        return 0
+    print(f"agent surface written: {len(files)} files" + (f" ({len(stale)} changed)" if stale else " (no change)"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

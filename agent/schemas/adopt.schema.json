@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atsp-protocol.github.io/x402-conformance/agent/schemas/adopt.schema.json",
+  "title": "x402-conformance adoption workflow",
+  "description": "The machine-readable workflow an agent follows to adopt x402-conformance in a user's project: run the checks, register the CI workflow, get listed, and star with consent. Commands are argv arrays, never shell strings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "suite", "consent", "placeholders", "steps", "templates", "stop_rules"],
+  "properties": {
+    "schema": { "const": "x402-conformance.adoption/1" },
+    "suite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "repo", "license", "docs", "packages", "mcp"],
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "repo": { "type": "string", "format": "uri" },
+        "license": { "type": "string" },
+        "docs": { "type": "string", "format": "uri" },
+        "packages": { "type": "object", "additionalProperties": { "type": "string" } },
+        "mcp": {
+          "type": "object",
+          "required": ["registry_name", "command"],
+          "properties": {
+            "registry_name": { "type": "string" },
+            "command": { "$ref": "#/$defs/command" }
+          }
+        }
+      }
+    },
+    "consent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["policy", "kinds"],
+      "properties": {
+        "policy": { "type": "string" },
+        "kinds": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repo-write", "ci-run", "matrix-listing", "adoption-entry", "star"],
+          "properties": {
+            "repo-write": { "$ref": "#/$defs/consent_kind" },
+            "ci-run": { "$ref": "#/$defs/consent_kind" },
+            "matrix-listing": { "$ref": "#/$defs/consent_kind" },
+            "adoption-entry": { "$ref": "#/$defs/consent_kind" },
+            "star": { "$ref": "#/$defs/consent_kind" }
+          }
+        }
+      }
+    },
+    "placeholders": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["description", "used_by"],
+        "properties": {
+          "description": { "type": "string" },
+          "example": { "type": "string" },
+          "used_by": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/step" }
+    },
+    "templates": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "media_type", "content"],
+        "properties": {
+          "path": { "type": "string" },
+          "media_type": { "type": "string" },
+          "content": { "type": "string" }
+        }
+      }
+    },
+    "stop_rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string" }
+    }
+  },
+  "$defs": {
+    "command": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string" },
+      "description": "One argv: the program first, then its arguments. Never a shell string, so nothing is word-split or expanded."
+    },
+    "consent_kind": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["question", "why"],
+      "properties": {
+        "question": { "type": "string" },
+        "why": { "type": "string" }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "goal", "requires_consent", "commands", "writes", "verify"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$" },
+        "title": { "type": "string" },
+        "goal": { "type": "string" },
+        "requires_consent": { "type": "boolean" },
+        "consent": { "type": "array", "minItems": 1, "items": { "enum": ["repo-write", "ci-run", "matrix-listing", "adoption-entry", "star"] } },
+        "preconditions": { "type": "array", "items": { "type": "string" } },
+        "commands": { "type": "array", "items": { "$ref": "#/$defs/command" } },
+        "writes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "template"],
+            "properties": {
+              "path": { "type": "string" },
+              "template": { "type": "string" },
+              "mode": { "enum": ["create", "create-or-replace", "append"] }
+            }
+          }
+        },
+        "verify": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["command", "expect"],
+          "properties": {
+            "command": { "$ref": "#/$defs/command" },
+            "expect": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["exit_code"],
+              "properties": {
+                "exit_code": { "type": "integer" },
+                "stdout_contains": { "type": "string" }
+              }
+            }
+          }
+        },
+        "links": { "type": "array", "items": { "type": "string", "format": "uri" } },
+        "on_failure": { "type": "string" },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      },
+      "if": { "properties": { "requires_consent": { "const": true } } },
+      "then": { "required": ["consent"] }
+    }
+  }
+}
