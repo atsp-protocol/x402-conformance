@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. Amendment to the signed task XC-226 (17 Dec 2026): one verifier string, statement unchanged, no code and no scope change. XC-226-AC03 builds the MCP package with a bare 'npx tsc -p .'; the package's own build (ts/mcp/package.json 'build': 'tsc -p . && copyFileSync(../../docs/FIXES.md, dist/FIXES.md)') also places docs/FIXES.md in dist, which the package ships by design (package.json 'files' lists dist/FIXES.md) and which x402_explain_check reads. With the bare tsc, three of the 17 MCP tests fail on main cc2d515, for that one reason: 'x402_explain_check returns the FIXES.md section' (/^## R3/ did not match), the explain error for an id ('no check P5; see .../FIXES.md'), and the package test 'dist/FIXES.md is in the package'. CI's V&V job builds ts/ first ('Install and build the TypeScript suite once', .github/workflows/ci.yml: cd ts && npm ci && npx tsc -p .) and runs 'npm test' in the mcp job, so the code and the package are right and only the verifier's build step is short. As amended, the verifier runs the package's own build. Measured on main cc2d515 with ts/ built as V&V builds it: the signed command 14 of 17 pass (rc 1), the amended one 17 of 17 (rc 0). The XC-226 stop rule forbids weakening a criterion: this runs the same tests against the build the package actually ships. It is the owner's to sign.",
  "schema": "proofline/1",
- "status": "proposed, unsigned",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[XC-226]",
  "applies_after": [

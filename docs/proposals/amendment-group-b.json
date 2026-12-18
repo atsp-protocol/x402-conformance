@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. Group B of the deep analysis of 18 December 2026: changes to what a check asserts, to a signed task, or to the published count, so they need the owner's signature. Thirteen new tasks, XC-257 to XC-268 (XC-268 the release 1.8.0, XC-268 the agent adoption surface it carries), and six verifier changes that go with XC-267, each from an item of that review verified against main 77c63488 (run or read, as each description says). No signed criterion is weakened: the earlier tasks named in depends_on keep every criterion, and each new task adds its own. Two tasks carry an owner choice (XC-259 a new check or wording only; XC-265 catalogue ids or a label). XC-257 extends the parity work of XC-57, whose own amendment is unsigned in fold 7: sign them together. Verifier commands name tests the build creates; a task whose test file is absent fails, by design.",
  "schema": "proofline/1",
- "status": "proposed, unsigned",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks (new: XC-257 to XC-266)",
  "applies_after": [
