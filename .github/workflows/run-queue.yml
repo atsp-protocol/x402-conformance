@@ -13,7 +13,9 @@
 #     and tag) and tools/attestation.py (pinned suite, every applicable check present), and opens a pull request.
 # Queue state lives on the run-queue branch (matrix/queue/<slug>.json). Nothing merges automatically. Setup: the
 # repository variable X402C_QUEUE_AGE_RECIPIENT (an age public key) and the secret X402C_QUEUE_AGE_KEY (its private
-# key); without them nothing is sealed and nothing is published. matrix/queue/suite.json must pin a release.
+# key); without the recipient nothing is queued, picked or sent to a project (enqueue answers a request on its issue
+# that it is held; pick picks nothing; the run job refuses before any request), and without the key nothing is
+# published. matrix/queue/suite.json must pin a release.
 name: run-queue
 on:
   issue_comment:
@@ -35,6 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      issues: write
     env:
       COMMENT_BODY: ${{ github.event.comment.body }}
       ISSUE_URL: ${{ github.event.issue.html_url }}
@@ -47,7 +50,19 @@ jobs:
           ref: main
           fetch-depth: 0
       - name: Queue the request
+        env:
+          RECIPIENT: ${{ vars.X402C_QUEUE_AGE_RECIPIENT }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # No sealing key, no queue (17 Dec 2026): the results could reach no one, so nothing is queued, no queue branch
+          # is made and no request is sent; a request on a row's issue is answered there.
+          if [ -z "$RECIPIENT" ]; then
+            echo "no X402C_QUEUE_AGE_RECIPIENT: nothing queued"
+            if [ "$GITHUB_EVENT_NAME" = issue_comment ]; then
+              gh issue comment "$ISSUE_URL" --body "Thanks. Your run request is received and held on our side until a setup step is done; nothing has been sent to your endpoint. We will reply here."
+            fi
+            exit 0
+          fi
           # Untrusted text reaches the tool only as files.
           git config user.name "mgillr"
           git config user.email "36207807+mgillr@users.noreply.github.com"
@@ -91,7 +106,11 @@ jobs:
           fetch-depth: 0
       - id: next
         name: Pick the next run within the caps
+        env:
+          RECIPIENT: ${{ vars.X402C_QUEUE_AGE_RECIPIENT }}
         run: |
+          # No sealing key, no run: the results could reach no one, so nothing is picked or marked running (17 Dec 2026)
+          if [ -z "$RECIPIENT" ]; then echo "no X402C_QUEUE_AGE_RECIPIENT: nothing picked, no request sent"; echo "slug=" >> "$GITHUB_OUTPUT"; exit 0; fi
           git config user.name "mgillr"
           git config user.email "36207807+mgillr@users.noreply.github.com"
           git fetch -q origin run-queue || { echo "slug=" >> "$GITHUB_OUTPUT"; exit 0; }
@@ -106,6 +125,11 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: The sealing key is set (else no request goes to the project)
+        env:
+          RECIPIENT: ${{ vars.X402C_QUEUE_AGE_RECIPIENT }}
+        run: |
+          [ -n "$RECIPIENT" ] || { echo "no X402C_QUEUE_AGE_RECIPIENT: the results could not be sealed, so no request is sent"; exit 1; }
       - name: The pinned suite release (never the project's code)
         uses: actions/checkout@v4
         with:

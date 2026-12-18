@@ -26,6 +26,13 @@ class RunQueue(unittest.TestCase):
         shutil.copytree(os.path.join(ROOT, "matrix"), os.path.join(self.root, "matrix"))
         shutil.copytree(os.path.join(ROOT, "evidence", "impl-matrix"), os.path.join(self.root, "evidence", "impl-matrix"))
         shutil.copytree(os.path.join(ROOT, "docs"), os.path.join(self.root, "docs"))
+        # A real row in the free program with no result yet (testnet endpoint, hook ticked, no evidence) is queued for its
+        # initial run by `next` ahead of this test's own row: only the fixture may compete (17 Dec 2026, #330 EpochRail).
+        rdir = os.path.join(self.root, "matrix", "rows")
+        for n in os.listdir(rdir):
+            row = json.load(open(os.path.join(rdir, n), encoding="utf-8")) if n.endswith(".json") else {}
+            if row.get("testnet_endpoint") and (row.get("consent") or {}).get("hook") and not row.get("evidence"):
+                os.remove(os.path.join(rdir, n))
         self.queue = os.path.join(self.root, "queue-state")
         self.pin("v1.6.0")
         self.row({})
