@@ -1,5 +1,13 @@
 # Changelog
 ## Unreleased
+- Only http and https URLs are fetched. The Python package refused nothing else before: a `file:`, `ftp:` or `data:` URL
+  from a library caller reached urllib's handler for it. `fetch_supported`, `fetch_402`, `fetch_well_known` and the
+  external checks now raise `pacing.SchemeRefused` (a `ValueError`) before any opener is called, the default one or one
+  the caller passes, and the no-redirect opener refuses the same way.
+- `pr-comment` sends its GitHub token only where it was addressed: over https (http on loopback), and never on to a
+  redirect target. Before, a 3xx from the API URL was followed with the Authorization header on the new request; now the
+  3xx is the answer, as for every other request of the suite, and the command warns and exits 0 as it does for any
+  comment it could not post.
 - R8 corrects a false failure: a 202 that acknowledges a pending settlement may carry the SettleResponse's own `amount`
   (a digit string, atomic units) and `extensions` (an object; its contents are protocol data and are not read as
   content) beside the pending state, as the V2 specification's SettleResponse lists them. Before, either field made the
