@@ -115,6 +115,11 @@
   fails the probe whenever the marker is present, whatever file sits beside it. The other results files were never
   exposed: `live.json` and `resource-402.json` are truncated before their runs and removed on failure, and
   `offline.json` is truncated before its run.
+- `docs/check-ids.json` names an id that no release tag holds after the release in preparation, when
+  `pyproject.toml`'s version has no tag yet (`tools/check_ids.py`). Otherwise it stays `unreleased`. Before this, a
+  release tag's own tree called its new checks unreleased (in llms.txt, the agent catalogue and the count lines) until
+  a pull request after the tag. Regenerating after the tag gives the same bytes. Between the release pull request's
+  merge and the tag, main already names that version, as every version string there does.
 
 ## 1.7.2 (2026-12-16)
 - The contract: XC-240, Release 1.7.2, carries everything merged since 1.7.1. It adds no check id: the catalogue
