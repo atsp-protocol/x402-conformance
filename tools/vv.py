@@ -194,7 +194,8 @@ def hygiene() -> list[dict[str, Any]]:
         if f in HYGIENE_SKIP or f.startswith("evidence/"):
             continue
         try:
-            txt = open(os.path.join(ROOT, f), encoding="utf-8", errors="replace").read()
+            with open(os.path.join(ROOT, f), encoding="utf-8", errors="replace") as fh:
+                txt = fh.read()
         except OSError:
             continue
         for pat, what in HYGIENE:

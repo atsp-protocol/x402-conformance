@@ -321,6 +321,24 @@ class Live(unittest.TestCase):
             self.assertIn("building the probe failed", out.getvalue())
             self.assertEqual(open(env["GITHUB_OUTPUT"]).read().strip(), "result=fail")
 
+    def test_a_failed_build_neither_shows_nor_judges_last_runs_probe_file(self):
+        # beside the marker: a broken old file is not named as malformed, and a short old file is not 'stopped after N'
+        short = {"resource": "http://127.0.0.1:1/p", "results": [{"check": "R1 x", "pass": True}]}
+        for old in ('{"results": [', json.dumps(short)):
+            with self.subTest(old=old[:20]), tempfile.TemporaryDirectory() as d:
+                with open(os.path.join(d, "resource-server.json"), "w") as f:
+                    f.write(old)
+                open(os.path.join(d, "probe-build-failed"), "w").close()
+                env = {"X402C_DIR": d, "X402C_FAIL": "true", "X402C_WANT_PROBE": "true",
+                       "GITHUB_OUTPUT": os.path.join(d, "out"), "GITHUB_STEP_SUMMARY": os.path.join(d, "s.md")}
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(C.action_summary(env), 1)
+                errors = [ln for ln in out.getvalue().splitlines() if ln.startswith("::error")]
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("building the probe failed", errors[0])
+                self.assertNotIn("R1 x", open(env["GITHUB_STEP_SUMMARY"]).read())
+
     def test_the_action_clears_the_marker_and_last_runs_probe_results_before_the_build(self):
         with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "action.yml")) as f:
             action = f.read()
