@@ -65,7 +65,7 @@ report everywhere. Failures you choose to share build the public
 
 Behind the public checks is a security research pipeline run through coordinated disclosure. Findings across the core
 SDKs (TypeScript, Python, Go), third-party SDKs and open-source facilitators go to their maintainers privately first,
-as advisories filed through GitHub's private vulnerability reporting. Each one becomes a public check here once it is
+through GitHub's private vulnerability reporting where the project has it. Each one becomes a public check here once it is
 published and its fix has shipped. Nothing unpublished is described in this repository or shipped in the suite.
 
 **Confidential assessments.** With your written permission, I run the relevant private checks against your server,
