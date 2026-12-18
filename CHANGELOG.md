@@ -1,5 +1,12 @@
 # Changelog
 ## Unreleased
+- A rerun of a listed row moves the row's version with its new evidence: `tools/row_from_evidence.py --update` replaces
+  the evidence folder and sets `matrix/rows/<slug>.json`'s version to the version the run recorded (only after the
+  passing gate: a run that does not pass refreshes nothing); `--version` only asserts what the run recorded;
+  `--source-run` names the workflow run in the evidence README, and the run's own date is kept; the sign step's pull
+  request carries the row file and the regenerated README block and pages. `tools/matrix_rows.py --check` refuses a
+  row whose version differs from the version its evidence ran. `source_run_problems` states which workflow run may
+  supply a sign step's bundle (used once the maintainer-run workflow can sign an earlier run).
 - The README's top link line names one way to get listed: 'Get listed' (the get-listed page); the duplicate 'Get your
   project listed' link to the same purpose is gone (docs/MATRIX.md keeps its section, and the get-listed page links the form).
 - XC-255 corrects a false failure found on a live facilitator. F15 now grades a structured refusal: HTTP 400 or 422, or
