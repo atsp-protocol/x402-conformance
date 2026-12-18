@@ -288,6 +288,74 @@ class Live(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(self._summary(d, X402C_WANT_PROBE=1), (1, "result=fail"))
 
+    def test_action_summary_names_a_probe_that_could_not_be_built(self):
+        # The probe step marks a failed build and exits 0 (fail-on-error decides the job); the summary names it.
+        with tempfile.TemporaryDirectory() as d:
+            open(os.path.join(d, "probe-build-failed"), "w").close()
+            env = {"X402C_DIR": d, "X402C_FAIL": "true", "X402C_WANT_PROBE": "true", "GITHUB_OUTPUT": os.path.join(d, "out")}
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = C.action_summary(env)
+            self.assertEqual(code, 1)
+            self.assertIn("building the probe failed", out.getvalue())
+            self.assertNotIn("the requested run produced no results", out.getvalue())
+
+    def test_a_failed_build_still_honours_fail_on_error_false(self):
+        with tempfile.TemporaryDirectory() as d:
+            open(os.path.join(d, "probe-build-failed"), "w").close()
+            env = {"X402C_DIR": d, "X402C_FAIL": "false", "X402C_WANT_PROBE": "true", "GITHUB_OUTPUT": os.path.join(d, "out")}
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(C.action_summary(env), 0)
+            self.assertEqual(open(env["GITHUB_OUTPUT"]).read().strip(), "result=fail")
+
+    def test_a_failed_build_beside_last_runs_passing_results_still_fails(self):
+        # A reused results directory: last run's resource-server.json passed, this run's build failed. The marker wins:
+        # the old file is not this run's result.
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "resource-server.json"), "w") as f:
+                json.dump({"resource": "http://127.0.0.1:1/p", "results": [{"check": f"R{i} x", "pass": True}
+                                                                           for i in range(11)]}, f)
+            open(os.path.join(d, "probe-build-failed"), "w").close()
+            env = {"X402C_DIR": d, "X402C_FAIL": "true", "X402C_WANT_PROBE": "true", "GITHUB_OUTPUT": os.path.join(d, "out")}
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = C.action_summary(env)
+            self.assertEqual(code, 1, out.getvalue())
+            self.assertIn("building the probe failed", out.getvalue())
+            self.assertEqual(open(env["GITHUB_OUTPUT"]).read().strip(), "result=fail")
+
+    def test_a_failed_build_neither_shows_nor_judges_last_runs_probe_file(self):
+        # beside the marker: a broken old file is not named as malformed, and a short old file is not 'stopped after N'
+        short = {"resource": "http://127.0.0.1:1/p", "results": [{"check": "R1 x", "pass": True}]}
+        for old in ('{"results": [', json.dumps(short)):
+            with self.subTest(old=old[:20]), tempfile.TemporaryDirectory() as d:
+                with open(os.path.join(d, "resource-server.json"), "w") as f:
+                    f.write(old)
+                open(os.path.join(d, "probe-build-failed"), "w").close()
+                env = {"X402C_DIR": d, "X402C_FAIL": "true", "X402C_WANT_PROBE": "true",
+                       "GITHUB_OUTPUT": os.path.join(d, "out"), "GITHUB_STEP_SUMMARY": os.path.join(d, "s.md")}
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(C.action_summary(env), 1)
+                errors = [ln for ln in out.getvalue().splitlines() if ln.startswith("::error")]
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("building the probe failed", errors[0])
+                self.assertNotIn("R1 x", open(env["GITHUB_STEP_SUMMARY"]).read())
+
+    def test_the_action_clears_the_marker_and_last_runs_probe_results_before_the_build(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "action.yml")) as f:
+            action = f.read()
+        clear = 'rm -f "$X402C_DIR/probe-build-failed" "$X402C_DIR/resource-server.json"'
+        self.assertIn(clear, action)
+        self.assertLess(action.index(clear), action.index('npm ci --ignore-scripts'))
+
+    def test_the_action_marks_a_failed_build_and_warns_on_a_failed_report(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "action.yml")) as f:
+            action = f.read()
+        self.assertIn('touch "$X402C_DIR/probe-build-failed"', action)
+        self.assertIn("::warning title=x402 Conformance::the SARIF and JUnit reports", action)
+        self.assertNotIn('--junit "$X402C_DIR/junit.xml" || true', action)
+
     def test_action_summary_reports_unsupported(self):
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, "resource-server.json"), "w") as f:

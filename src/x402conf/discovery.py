@@ -474,13 +474,13 @@ def well_known_url(url: str) -> str:
 
 
 def fetch_well_known(url: str, timeout: float = 15, opener: Any = None) -> Json:
+    from . import pacing
     from .harness import MAX_BYTES, user_agent
 
+    pacing.require_http(url)
     req = urllib.request.Request(well_known_url(url), method="GET",
                                  headers={"accept": "application/json", "user-agent": user_agent()})
     try:
-        from . import pacing
-
         with (opener or pacing.urlopen_no_redirect)(req, timeout=timeout) as r:   # XC-142: no redirect followed
             status, body = int(r.status), r.read(MAX_BYTES + 1)
     except urllib.error.HTTPError as e:

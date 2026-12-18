@@ -11,7 +11,10 @@ import re
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LINK = re.compile(r"\]\((?:\.\./)?(evidence/[A-Za-z0-9._-]+)/?\)")
+# a relative link (evidence/x, ../evidence/x) or the README's absolute form, which PyPI needs
+# (https://github.com/atsp-protocol/x402-conformance/tree/main/evidence/x)
+LINK = re.compile(r"\]\((?:\.\./|https://github\.com/atsp-protocol/x402-conformance/(?:tree|blob)/main/)?"
+                  r"(evidence/[A-Za-z0-9._-]+)/?\)")
 
 
 def run_version(folder: str) -> str | None:

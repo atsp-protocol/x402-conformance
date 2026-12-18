@@ -59,5 +59,76 @@ class CheckIds(unittest.TestCase):
                 self.assertEqual(h.read(), "[]\n")
 
 
+
+class PendingRelease(unittest.TestCase):
+    """An id in no release tag is named for the release in preparation (pyproject's version with no tag yet), so the
+    tag's own tree does not call its new checks unreleased; regenerating after the tag gives the same bytes."""
+
+    def setUp(self) -> None:
+        import shutil
+        import subprocess
+        self.sp = subprocess
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.repo = os.path.join(self.tmp, "repo")
+        subprocess.run(["git", "clone", "-q", "--local", "--no-hardlinks", ROOT, self.repo], check=True)
+        subprocess.run(["git", "-C", self.repo, "fetch", "-q", "--tags", ROOT], check=True)
+
+    def run_ids(self, *args: str) -> int:
+        # as CI runs it: the ids published at v1.6.0 must still match
+        return self.sp.run([sys.executable, os.path.join(ROOT, "tools", "check_ids.py"), "--root", self.repo,
+                            "--since", "v1.6.0", *args], capture_output=True, text=True).returncode
+
+    def registry(self) -> dict[str, str]:
+        with open(os.path.join(self.repo, "docs", "check-ids.json"), encoding="utf-8") as f:
+            return {e["id"]: e["first_release"] for e in json.load(f)["ids"]}
+
+    def set_version(self, v: str) -> None:
+        import re
+        p = os.path.join(self.repo, "pyproject.toml")
+        with open(p, encoding="utf-8") as f:
+            t = f.read()
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(re.sub(r'^version = "[^"]+"', f'version = "{v}"', t, count=1, flags=re.M))
+
+    def test_a_tagged_version_leaves_new_ids_unreleased(self) -> None:
+        tags = self.sp.run(["git", "-C", self.repo, "tag", "-l", "v[0-9]*"], capture_output=True, text=True).stdout.split()
+        import re
+        with open(os.path.join(self.repo, "pyproject.toml"), encoding="utf-8") as f:
+            v = re.search(r'^version = "([^"]+)"', f.read(), re.M).group(1)  # type: ignore[union-attr]
+        self.assertIn("v" + v, tags, "this case needs pyproject at a tagged version")
+        self.assertEqual(self.run_ids(), 0)
+        reg = self.registry()
+        self.assertIn("unreleased", reg.values())
+        self.assertEqual(self.run_ids("--check"), 0)
+
+    def test_a_release_in_preparation_names_its_ids_and_the_tag_keeps_the_bytes(self) -> None:
+        self.set_version("9.9.9")
+        self.assertEqual(self.run_ids(), 0)
+        before = open(os.path.join(self.repo, "docs", "check-ids.json"), "rb").read()
+        reg = self.registry()
+        self.assertNotIn("unreleased", reg.values())
+        self.assertIn("v9.9.9", reg.values())
+        self.assertEqual(self.run_ids("--check"), 0)
+        # tag that tree as the owner would, then regenerate: the same bytes, and --check still green
+        for cmd in (["add", "-A"], ["-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "9.9.9"],
+                    ["tag", "v9.9.9"]):
+            self.sp.run(["git", "-C", self.repo, *cmd], check=True)
+        self.assertEqual(self.run_ids(), 0)
+        after = open(os.path.join(self.repo, "docs", "check-ids.json"), "rb").read()
+        self.assertEqual(before, after)
+        self.assertEqual(self.run_ids("--check"), 0)
+
+
+    def test_a_clone_without_tags_is_refused_not_guessed(self) -> None:
+        bare = os.path.join(self.tmp, "notags")
+        self.sp.run(["git", "clone", "-q", "--no-local", "--no-tags", ROOT, bare], check=True)
+        self.assertEqual(self.sp.run(["git", "-C", bare, "tag", "-l"], capture_output=True, text=True).stdout.strip(), "")
+        r = self.sp.run([sys.executable, os.path.join(ROOT, "tools", "check_ids.py"), "--root", bare, "--check"],
+                        capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no release tags in this clone", r.stdout + r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

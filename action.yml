@@ -275,12 +275,14 @@ runs:
         X402C_DIR: ${{ inputs.results-dir }}
       run: |
         mkdir -p "$X402C_DIR"
+        # A results directory can be reused: last run's marker or probe results must never read as this run's.
+        rm -f "$X402C_DIR/probe-build-failed" "$X402C_DIR/resource-server.json"
         node_dir="$RUNNER_TEMP/x402c-node"
         # PATH is changed for npm's own processes in this subshell only. npm ci installs exactly ts/package-lock.json, and
         # --ignore-scripts runs no package's install script in the caller's job (the build is tsc and needs none).
         (cd "$GITHUB_ACTION_PATH/ts" && PATH="$node_dir/bin:$PATH" npm ci --ignore-scripts --no-audit --no-fund --silent \
           && PATH="$node_dir/bin:$PATH" npm run --silent build) \
-          || { echo "::error title=x402 Conformance::building the probe failed"; exit 0; }
+          || { touch "$X402C_DIR/probe-build-failed"; echo "::error title=x402 Conformance::building the probe failed"; exit 0; }
         args=(probe --port "$X402C_PORT" --network "$X402C_NETWORK" --out "$X402C_DIR/resource-server.json")
         if [ -n "$X402C_RESOURCE" ]; then args+=(--resource "$X402C_RESOURCE"); fi
         if [ -n "$X402C_B_CHEAP" ]; then args+=(--cheap "$X402C_B_CHEAP" --expensive "$X402C_B_DEAR"); fi
@@ -313,7 +315,8 @@ runs:
       run: |
         mkdir -p "$X402C_DIR"
         python3 -m x402conf report --dir "$X402C_DIR" --sarif "$X402C_DIR/x402-conformance.sarif" \
-          --junit "$X402C_DIR/junit.xml" || true
+          --junit "$X402C_DIR/junit.xml" \
+          || echo "::warning title=x402 Conformance::the SARIF and JUnit reports could not be written; see the step log"
     - name: Summary
       id: summary
       shell: bash
