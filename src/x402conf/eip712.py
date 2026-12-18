@@ -8,6 +8,7 @@ This is test code, not a wallet: it is slow and makes no attempt to be constant-
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import hmac
 import secrets
@@ -82,7 +83,55 @@ def _add(p: Point, q: Point) -> Point:
     return x, (lam * (p[0] - x) - p[1]) % P
 
 
+def _jdouble(x: int, y: int, z: int) -> tuple[int, int, int]:
+    if y == 0:
+        return 0, 1, 0
+    ysq = y * y % P
+    s = 4 * x * ysq % P
+    m = 3 * x * x % P
+    nx = (m * m - 2 * s) % P
+    return nx, (m * (s - nx) - 8 * ysq * ysq) % P, 2 * y * z % P
+
+
+def _jadd(x1: int, y1: int, z1: int, x2: int, y2: int, z2: int) -> tuple[int, int, int]:
+    if z1 == 0:
+        return x2, y2, z2
+    if z2 == 0:
+        return x1, y1, z1
+    z1s, z2s = z1 * z1 % P, z2 * z2 % P
+    u1, u2 = x1 * z2s % P, x2 * z1s % P
+    s1, s2 = y1 * z2s * z2 % P, y2 * z1s * z1 % P
+    if u1 == u2:
+        return _jdouble(x1, y1, z1) if s1 == s2 else (0, 1, 0)
+    h, r = (u2 - u1) % P, (s2 - s1) % P
+    h2 = h * h % P
+    h3 = h * h2 % P
+    u1h2 = u1 * h2 % P
+    nx = (r * r - h3 - 2 * u1h2) % P
+    return nx, (r * (u1h2 - nx) - s1 * h3) % P, h * z1 * z2 % P
+
+
 def _mul(k: int, p: Point) -> Point:
+    """k times p, by double-and-add in Jacobian coordinates (one inversion at the end instead of one per step); the same
+    result as repeated _add, which the tests compare."""
+    if p is None or k % N == 0:
+        return None
+    rx, ry, rz = 0, 1, 0
+    qx, qy, qz = p[0], p[1], 1
+    while k:
+        if k & 1:
+            rx, ry, rz = _jadd(rx, ry, rz, qx, qy, qz)
+        qx, qy, qz = _jdouble(qx, qy, qz)
+        k >>= 1
+    if rz == 0:
+        return None
+    zi = pow(rz, -1, P)
+    zi2 = zi * zi % P
+    return rx * zi2 % P, ry * zi2 * zi % P
+
+
+def _mul_affine(k: int, p: Point) -> Point:
+    """The plain double-and-add with affine _add: the reference the tests hold _mul to."""
     r: Point = None
     while k:
         if k & 1:
@@ -143,7 +192,22 @@ def sign_digest(priv: int, digest: bytes) -> str:
 
 
 def recover(digest: bytes, signature: str) -> str | None:
-    """The address that signed digest, or None for a signature that is malformed or recovers nothing."""
+    """The address that signed digest, or None for a signature that is malformed or recovers nothing.
+
+    Recovery is pure, and the doubles and checks recover the same signed payments many times in one run (the pure-Python
+    curve arithmetic is most of the offline run's time), so a well-typed call is answered from a cache; any other call
+    takes the same path as before, uncached."""
+    if isinstance(digest, bytes) and isinstance(signature, str):
+        return _recover_cached(digest, signature)
+    return _recover(digest, signature)
+
+
+@functools.lru_cache(maxsize=4096)
+def _recover_cached(digest: bytes, signature: str) -> str | None:
+    return _recover(digest, signature)
+
+
+def _recover(digest: bytes, signature: str) -> str | None:
     try:
         raw = bytes.fromhex(signature[2:] if signature.startswith("0x") else signature)
     except (ValueError, AttributeError):
