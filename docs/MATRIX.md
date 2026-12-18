@@ -71,6 +71,11 @@ A run that does not pass publishes nothing: the job prints one line and exits 0 
 the evidence only when every check it ran passed. The sign job then opens a pull request with the row
 (`tools/row_from_evidence.py --pr`), which the owner reviews and merges by hand.
 
+A rerun of a listed row (`tools/row_from_evidence.py --update`) replaces the row's evidence and moves the row's version
+in `matrix/rows/<slug>.json` to the version the run recorded, in the same pull request, so a row never shows one version
+beside another version's run; `tools/matrix_rows.py --check` refuses a row whose version differs from its evidence. A
+rerun that does not pass changes nothing on the row.
+
 In a public repository a skipped sign job still shows that a run did not pass. So maintainer-run.yml is started only
 after a run of the same version passed outside this repository, and a public run that did not pass is deleted. A
 maintainer run is proposed only after the project consented in writing or through the form.

@@ -1,5 +1,18 @@
 # Changelog
 ## Unreleased
+- R8 corrects a false failure: a 202 that acknowledges a pending settlement may carry the SettleResponse's own `amount`
+  (a digit string, atomic units) and `extensions` (an object; its contents are protocol data and are not read as
+  content) beside the pending state, as the V2 specification's SettleResponse lists them. Before, either field made the
+  body count as content. An `amount` or `extensions` of another type, an `extensions` larger than 1024 bytes of JSON (its
+  contents are not read, so the bound keeps a resource from riding inside it; R8's detail names the size), and any other
+  top-level field still count as content, so a resource returned beside the pending state still fails R8.
+- A rerun of a listed row moves the row's version with its new evidence: `tools/row_from_evidence.py --update` replaces
+  the evidence folder and sets `matrix/rows/<slug>.json`'s version to the version the run recorded (only after the
+  passing gate: a run that does not pass refreshes nothing); `--version` only asserts what the run recorded;
+  `--source-run` names the workflow run in the evidence README, and the run's own date is kept; the sign step's pull
+  request carries the row file and the regenerated README block and pages. `tools/matrix_rows.py --check` refuses a
+  row whose version differs from the version its evidence ran. `source_run_problems` states which workflow run may
+  supply a sign step's bundle (used once the maintainer-run workflow can sign an earlier run).
 - The README's top link line names one way to get listed: 'Get listed' (the get-listed page); the duplicate 'Get your
   project listed' link to the same purpose is gone (docs/MATRIX.md keeps its section, and the get-listed page links the form).
 - XC-255 corrects a false failure found on a live facilitator. F15 now grades a structured refusal: HTTP 400 or 422, or

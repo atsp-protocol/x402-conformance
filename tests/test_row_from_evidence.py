@@ -95,5 +95,139 @@ class RowFromEvidence(unittest.TestCase):
         self.assertIn("pass --update", out)
 
 
+
+class RerunOfAListedRow(unittest.TestCase):
+    """A rerun of a listed row: --update replaces the evidence and moves the row's version
+    to the version the run recorded, in one change; --version only asserts it; a failing run changes nothing; the
+    evidence README names the source run and run.json keeps the run's own date."""
+    SLUG = "a2a-live-node"
+
+    def setUp(self) -> None:
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        for d in ("matrix", "evidence", "docs"):
+            shutil.copytree(os.path.join(ROOT, d), os.path.join(self.root, d))
+        shutil.copy2(os.path.join(ROOT, "README.md"), os.path.join(self.root, "README.md"))
+        self.ev = os.path.join(self.root, "evidence", "impl-matrix", self.SLUG)
+        self.rowf = os.path.join(self.root, "matrix", "rows", f"{self.SLUG}.json")
+        self.old = json.load(open(self.rowf))["version"]
+        self.bundle = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.bundle, True)
+        self.doc = json.load(open(os.path.join(self.ev, "run.json")))
+        self.assertEqual(self.doc.get("version"), self.old)
+        self.doc["version"] = "1.10.0"
+        self.doc["run_at"] = "2026-12-17T22:50:38Z"
+        self.write()
+
+    def write(self) -> None:
+        with open(os.path.join(self.bundle, "run.json"), "w") as f:
+            json.dump(self.doc, f, indent=1)
+        with open(os.path.join(self.bundle, "README.md"), "w") as f:
+            f.write(f"# {self.SLUG}\n")
+        with open(os.path.join(self.bundle, "SHA256SUMS"), "w") as f:
+            for n in ("README.md", "run.json"):
+                f.write(f"{hashlib.sha256(open(os.path.join(self.bundle, n), 'rb').read()).hexdigest()}  {n}\n")
+
+    def go(self, *extra: str) -> tuple[int, str]:
+        return run(self.bundle, "--row", self.SLUG, "--root", self.root, "--consent", CONSENT, *extra)
+
+    def unchanged(self) -> None:
+        self.assertEqual(json.load(open(self.rowf))["version"], self.old)
+        self.assertEqual(json.load(open(os.path.join(self.ev, "run.json")))["version"], self.old)
+
+    def test_update_moves_evidence_and_row_version_together(self) -> None:
+        rc, out = self.go("--update", "--version", "1.10.0", "--source-run", "50176912183")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(json.load(open(self.rowf))["version"], "1.10.0")
+        ran = json.load(open(os.path.join(self.ev, "run.json")))
+        self.assertEqual((ran["version"], ran["run_at"]), ("1.10.0", "2026-12-17T22:50:38Z"))
+        self.assertIn("actions/runs/50176912183", open(os.path.join(self.ev, "README.md")).read())
+        p = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "matrix_rows.py"), "--check", "--root", self.root],
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
+    def test_version_is_only_an_assertion_of_the_runs(self) -> None:
+        rc, out = self.go("--update", "--version", "1.9.9")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("records version 1.10.0", out)
+        self.unchanged()
+
+    def test_a_failing_rerun_refreshes_nothing(self) -> None:
+        self.assertIs(self.doc["results"][0]["checks"][0]["pass"], True)
+        self.doc["results"][0]["checks"][0]["pass"] = False
+        self.write()
+        rc, out = self.go("--update", "--version", "1.10.0")
+        self.assertEqual(rc, 3, out)
+        self.unchanged()
+
+    def test_without_update_an_existing_row_is_refused(self) -> None:
+        rc, out = self.go("--version", "1.10.0")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("pass --update", out)
+        self.unchanged()
+
+    def test_the_pull_request_carries_the_row_file_and_the_regenerated_pages(self) -> None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("rfe", TOOL)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        seen = []
+
+        class Done:
+            returncode = 0
+        from unittest import mock
+        with mock.patch.object(m.subprocess, "run", lambda cmd, **kw: seen.append(cmd) or Done()):
+            self.assertEqual(m.open_pr(self.root, self.SLUG, "maintainer-live"), 0)
+        add = next(c for c in seen if c[:2] == ["git", "add"])
+        for path in (f"evidence/impl-matrix/{self.SLUG}", "docs", f"matrix/rows/{self.SLUG}.json", "README.md"):
+            self.assertIn(path, add)
+
+
+class SourceRun(unittest.TestCase):
+    """source_run_problems: the run a sign step takes its bundle from."""
+    REPO = "atsp-protocol/x402-conformance"
+
+    def good(self) -> dict:
+        return {"run": {"repository": {"full_name": self.REPO}, "path": ".github/workflows/maintainer-run.yml",
+                        "event": "workflow_dispatch", "actor": {"login": "mgillr"}, "triggering_actor": {"login": "mgillr"},
+                        "display_title": "maintainer run a2a-live-node 1.10.0"},
+                "jobs": [{"name": "run", "conclusion": "success"}, {"name": "sign", "conclusion": "failure"}],
+                "artifacts": [{"name": "x402-maintainer-run", "expired": False, "digest": "sha256:" + "ab" * 32}],
+                "repo": self.REPO, "slug": "a2a-live-node", "version": "1.10.0", "on_main": True, "digest": "ab" * 32}
+
+    def problems(self, **change) -> list:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("rfe2", TOOL)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        g = self.good()
+        for k, v in change.items():
+            if k in g["run"]:
+                g["run"][k] = v
+            else:
+                g[k] = v
+        return m.source_run_problems(g["run"], g["jobs"], g["artifacts"], g["repo"], g["slug"], g["version"],
+                                     g["on_main"], g["digest"])
+
+    def test_control_the_owners_passing_run_may_supply_the_bundle(self) -> None:
+        self.assertEqual(self.problems(), [])
+
+    def test_each_wrong_field_is_named(self) -> None:
+        cases = {"not from": dict(repository={"full_name": "someone/fork"}),
+                 "is not .github": dict(path=".github/workflows/other.yml"),
+                 "workflow_dispatch": dict(event="push"),
+                 "actor is not": dict(actor={"login": "someone"}),
+                 "triggering_actor is not": dict(triggering_actor={"login": "someone"}),
+                 "not a commit on main": dict(on_main=False),
+                 "title is not": dict(display_title="maintainer run a2a-live-node 1.8.0"),
+                 "run job did not succeed": dict(jobs=[{"name": "run", "conclusion": "failure"}]),
+                 "no single unexpired": dict(artifacts=[{"name": "x402-maintainer-run", "expired": True, "digest": "x"}]),
+                 "digest": dict(digest="cd" * 32)}
+        for needle, change in cases.items():
+            with self.subTest(needle):
+                got = self.problems(**change)
+                self.assertEqual(len(got), 1, got)
+                self.assertIn(needle, got[0])
+
 if __name__ == "__main__":
     unittest.main()
