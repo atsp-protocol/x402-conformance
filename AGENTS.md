@@ -14,6 +14,10 @@ Start with [`agent/index.json`](agent/index.json). Everything there is for agent
 
 - [`agent/adopt.json`](agent/adopt.json): the adoption workflow, step by step, with consent gates.
 - [`agent/catalog.json`](agent/catalog.json): every check, its profile, its spec basis, and where it runs.
+- [`agent/self-verify.json`](agent/self-verify.json): the self-verification workflow. An agent states its
+  security claims in a Proofline contract, x402-conformance is the external validator, and the Proofline
+  receipt is the evidence it publishes. `python3 tools/agent_surface.py --fragment --paid-url URL
+  --local-paid-url URL --start CMD` writes the task fragment with every value shell-quoted.
 - [`agent/schemas/adopt.schema.json`](agent/schemas/adopt.schema.json): the workflow's JSON Schema.
 - [`agent/templates/`](agent/templates): the files the workflow writes into a user's project.
 - [`docs/site/llms.txt`](docs/site/llms.txt): the docs index for LLMs.

@@ -1,0 +1,327 @@
+{
+  "schema": "x402-conformance.self-verification/1",
+  "suite": {
+    "name": "x402-conformance",
+    "version": "1.7.2",
+    "role": "external validator",
+    "repo": "https://github.com/atsp-protocol/x402-conformance",
+    "license": "Apache-2.0"
+  },
+  "principle": "The agent states its security claims in a Proofline contract; x402-conformance is the external validator that runs each claim; the Proofline receipt is the evidence the agent publishes and anyone can verify.",
+  "roles": {
+    "agent": "writes the contract, runs the checks, fixes the server, never signs for the owner",
+    "x402-conformance": "the external validator: it owns the check ids, the verdicts and the fix text",
+    "proofline": "the contract and receipt layer: one criterion per claim, a verifier per criterion, a receipt per task"
+  },
+  "placeholders": {
+    "LOCAL_PAID_URL": {
+      "description": "The loopback paid route for the fault-injection probe.",
+      "example": "http://127.0.0.1:4020/paid"
+    },
+    "PAID_URL": {
+      "description": "The paid route the validator checks.",
+      "example": "http://127.0.0.1:4020/paid"
+    },
+    "PROJECT_NAME": {
+      "description": "The project under test.",
+      "example": "Example Pay"
+    },
+    "SCOPE_PATH": {
+      "description": "A path the task may change.",
+      "example": "."
+    },
+    "START_COMMAND": {
+      "description": "The command that starts the resource server; it must read X402_FACILITATOR_URL.",
+      "example": "node server.js"
+    },
+    "TASK_ID": {
+      "description": "The Proofline task id for this self-verification.",
+      "example": "X402-SELFCHECK"
+    }
+  },
+  "criteria": [
+    {
+      "id": "answer",
+      "checks": [
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P5",
+        "P6",
+        "P7"
+      ],
+      "statement": "the 402 answer is a valid x402 offer with a decodable, well-formed PAYMENT-REQUIRED header (P1-P7)",
+      "validator": {
+        "argv": [
+          "npx",
+          "-y",
+          "x402-conformance-svm",
+          "resource",
+          "--url",
+          "<PAID_URL>",
+          "--out",
+          "resource-402.json"
+        ],
+        "expect_exit": 0,
+        "timeout_s": 900,
+        "artifact": "resource-402.json"
+      }
+    },
+    {
+      "id": "settlement",
+      "checks": [
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "R9",
+        "R10"
+      ],
+      "statement": "the server never serves content before a final, first-time settlement (R0-R10)",
+      "validator": {
+        "argv": [
+          "npx",
+          "-y",
+          "x402-conformance-svm",
+          "probe",
+          "--resource",
+          "<LOCAL_PAID_URL>",
+          "--start",
+          "<START_COMMAND>",
+          "--out",
+          "resource-server.json"
+        ],
+        "expect_exit": 0,
+        "timeout_s": 1800,
+        "artifact": "resource-server.json"
+      }
+    },
+    {
+      "id": "binding",
+      "checks": [
+        "R12",
+        "R16",
+        "R17",
+        "R18",
+        "R23",
+        "R27",
+        "R28",
+        "R30"
+      ],
+      "statement": "payment, delivery and concurrency stay bound to one another (R12, R16-R18, R23, R27, R28, R30)",
+      "validator": {
+        "argv": [
+          "npx",
+          "-y",
+          "x402-conformance-svm",
+          "probe",
+          "--resource",
+          "<LOCAL_PAID_URL>",
+          "--start",
+          "<START_COMMAND>",
+          "--full",
+          "--out",
+          "resource-server-full.json"
+        ],
+        "expect_exit": 0,
+        "timeout_s": 1800,
+        "artifact": "resource-server-full.json"
+      }
+    },
+    {
+      "id": "retry",
+      "checks": [
+        "R20"
+      ],
+      "statement": "a retry after a timeout never charges one request twice (R20)",
+      "validator": {
+        "argv": [
+          "npx",
+          "-y",
+          "x402-conformance-svm",
+          "probe",
+          "--resource",
+          "<LOCAL_PAID_URL>",
+          "--start",
+          "<START_COMMAND>",
+          "--retry",
+          "--out",
+          "resource-server-retry.json"
+        ],
+        "expect_exit": 0,
+        "timeout_s": 1800,
+        "artifact": "resource-server-retry.json"
+      }
+    },
+    {
+      "id": "crash",
+      "checks": [
+        "R14"
+      ],
+      "statement": "a crash between a successful settle and the response never settles again (R14)",
+      "validator": {
+        "argv": [
+          "npx",
+          "-y",
+          "x402-conformance-svm",
+          "probe",
+          "--resource",
+          "<LOCAL_PAID_URL>",
+          "--start",
+          "<START_COMMAND>",
+          "--crash",
+          "--out",
+          "resource-server-crash.json"
+        ],
+        "expect_exit": 0,
+        "timeout_s": 1800,
+        "artifact": "resource-server-crash.json"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "id": "scaffold",
+      "title": "Start from a Proofline task",
+      "commands": [
+        [
+          "proofline",
+          "contract",
+          "scaffold",
+          "--title",
+          "x402 self-verification: <PROJECT_NAME>",
+          "--scope",
+          "<SCOPE_PATH>",
+          "--kind",
+          "feature"
+        ]
+      ],
+      "writes": [],
+      "note": "Prints a task; nothing is written. Keep its scope and stop rules."
+    },
+    {
+      "id": "fragment",
+      "title": "Write the x402 criteria",
+      "commands": [
+        [
+          "python3",
+          "tools/agent_surface.py",
+          "--fragment",
+          "--paid-url",
+          "<PAID_URL>",
+          "--local-paid-url",
+          "<LOCAL_PAID_URL>",
+          "--start",
+          "<START_COMMAND>",
+          "--project",
+          "<PROJECT_NAME>",
+          "--task",
+          "<TASK_ID>",
+          "--scope",
+          "<SCOPE_PATH>",
+          "--out",
+          "x402-selfcheck.json"
+        ]
+      ],
+      "writes": [
+        "x402-selfcheck.json"
+      ],
+      "note": "Every argument is shell-quoted; the paid URL and the start command never reach the shell raw."
+    },
+    {
+      "id": "merge",
+      "title": "Add the task to the project's contract",
+      "commands": [
+        [
+          "proofline",
+          "contract",
+          "merge",
+          "x402-selfcheck.json"
+        ]
+      ],
+      "writes": [
+        "proofline.json"
+      ],
+      "consent": "the project's owner approves the contract change",
+      "note": "The agent never approves or signs with a key it does not own."
+    },
+    {
+      "id": "verify",
+      "title": "Let the external validator run every claim",
+      "commands": [
+        [
+          "proofline",
+          "verify",
+          "<TASK_ID>"
+        ]
+      ],
+      "writes": [
+        ".proofline/"
+      ],
+      "note": "Each criterion runs its x402-conformance command; a failure is fixed in the server, never in the contract."
+    },
+    {
+      "id": "receipt",
+      "title": "Record the evidence",
+      "commands": [
+        [
+          "proofline",
+          "receipt",
+          "<TASK_ID>",
+          "--out",
+          "x402-receipt.json"
+        ],
+        [
+          "proofline",
+          "verify-receipt",
+          "x402-receipt.json"
+        ]
+      ],
+      "writes": [
+        "x402-receipt.json"
+      ],
+      "artifacts": [
+        "x402-receipt.json",
+        "resource-402.json",
+        "resource-server.json"
+      ]
+    },
+    {
+      "id": "publish",
+      "title": "Publish the receipt with the conformance results",
+      "commands": [
+        [
+          "git",
+          "add",
+          "x402-receipt.json",
+          "resource-402.json",
+          "resource-server.json"
+        ],
+        [
+          "git",
+          "commit",
+          "-m",
+          "security: x402 self-verification receipt"
+        ],
+        [
+          "git",
+          "push"
+        ]
+      ],
+      "writes": [],
+      "note": "Anyone can rerun proofline verify-receipt on the published file."
+    }
+  ],
+  "rules": [
+    "x402-conformance owns the verdict. The agent never marks a criterion passed by hand.",
+    "A failing criterion is fixed in the server, never by weakening a check, a tolerance or the contract.",
+    "The agent never signs or approves with the owner's key; if the contract needs the owner, the owner approves.",
+    "The receipt records what ran. It is not a certification: a pass is evidence about one property."
+  ]
+}

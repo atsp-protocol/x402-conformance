@@ -1,0 +1,118 @@
+{
+  "id": "<TASK_ID>",
+  "title": "x402 security self-verification: <PROJECT_NAME>",
+  "phase": "verify",
+  "requirements": [
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "P7",
+    "R0",
+    "R1",
+    "R10",
+    "R12",
+    "R14",
+    "R16",
+    "R17",
+    "R18",
+    "R2",
+    "R20",
+    "R23",
+    "R27",
+    "R28",
+    "R3",
+    "R30",
+    "R4",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9"
+  ],
+  "description": "The agent's own security claims, validated by x402-conformance as an external validator and recorded by Proofline. One criterion per property family; the verifier is the suite.",
+  "scope": {
+    "allow": [
+      "<SCOPE_PATH>"
+    ]
+  },
+  "criteria": [
+    {
+      "id": "<TASK_ID>-AC01",
+      "mandatory": true,
+      "statement": "the 402 answer is a valid x402 offer with a decodable, well-formed PAYMENT-REQUIRED header (P1-P7): resource-402.json is written and every check it ran passed",
+      "verifier": {
+        "type": "command",
+        "cmd": "npx -y x402-conformance-svm resource --url '<PAID_URL>' --out resource-402.json",
+        "expect_exit": 0,
+        "timeout_s": 900
+      }
+    },
+    {
+      "id": "<TASK_ID>-AC02",
+      "mandatory": true,
+      "statement": "the server never serves content before a final, first-time settlement (R0-R10): resource-server.json is written and every check it ran passed",
+      "verifier": {
+        "type": "command",
+        "cmd": "npx -y x402-conformance-svm probe --resource '<LOCAL_PAID_URL>' --start '<START_COMMAND>' --out resource-server.json",
+        "expect_exit": 0,
+        "timeout_s": 1800
+      }
+    },
+    {
+      "id": "<TASK_ID>-AC03",
+      "mandatory": true,
+      "statement": "payment, delivery and concurrency stay bound to one another (R12, R16-R18, R23, R27, R28, R30): resource-server-full.json is written and every check it ran passed",
+      "verifier": {
+        "type": "command",
+        "cmd": "npx -y x402-conformance-svm probe --resource '<LOCAL_PAID_URL>' --start '<START_COMMAND>' --full --out resource-server-full.json",
+        "expect_exit": 0,
+        "timeout_s": 1800
+      }
+    },
+    {
+      "id": "<TASK_ID>-AC04",
+      "mandatory": true,
+      "statement": "a retry after a timeout never charges one request twice (R20): resource-server-retry.json is written and every check it ran passed",
+      "verifier": {
+        "type": "command",
+        "cmd": "npx -y x402-conformance-svm probe --resource '<LOCAL_PAID_URL>' --start '<START_COMMAND>' --retry --out resource-server-retry.json",
+        "expect_exit": 0,
+        "timeout_s": 1800
+      }
+    },
+    {
+      "id": "<TASK_ID>-AC05",
+      "mandatory": true,
+      "statement": "a crash between a successful settle and the response never settles again (R14): resource-server-crash.json is written and every check it ran passed",
+      "verifier": {
+        "type": "command",
+        "cmd": "npx -y x402-conformance-svm probe --resource '<LOCAL_PAID_URL>' --start '<START_COMMAND>' --crash --out resource-server-crash.json",
+        "expect_exit": 0,
+        "timeout_s": 1800
+      }
+    },
+    {
+      "id": "<TASK_ID>-AC06",
+      "mandatory": true,
+      "statement": "Changes stay in scope",
+      "verifier": {
+        "type": "scope"
+      }
+    },
+    {
+      "id": "<TASK_ID>-AC07",
+      "mandatory": true,
+      "statement": "Committed and pushed to main",
+      "verifier": {
+        "type": "pushed"
+      }
+    }
+  ],
+  "stop_rules": [
+    "If a criterion cannot pass without weakening a check, widening a bypass list or signing with a key that is not the owner's: STOP and report.",
+    "If the environment a criterion needs is missing: report BLOCKED with the exact missing item."
+  ]
+}
