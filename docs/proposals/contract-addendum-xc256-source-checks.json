@@ -1,5 +1,5 @@
 {
- "about": "PROPOSED, UNSIGNED. A new task XC-256: source checks, a static step a project runs on its OWN source in its OWN CI (the reusable workflow's input 'source: true', the CLI 'x402conf source'). Static and local: regular files inside the checkout only, no request, none of the project's code run, the result in the caller's job summary only, never a listing input. Hits are warnings with fix links by default; a check may fail a build only after a later signed amendment records its measured false-positive rate. A committed baseline names accepted hits. The public check set starts EMPTY; each check is added later by its own signed amendment once it passes the disclosure gate. The checks are worded from the x402 spec, each with its spec section.",
+ "about": "PROPOSED, UNSIGNED. A new task XC-256: source checks, a static step a project runs on its OWN source in its OWN CI (the reusable workflow's input 'source: true', the CLI 'x402conf source'). Static and local: regular files inside the checkout only, no request, none of the project's code run, the result in the caller's job summary only, never a listing input. Hits are warnings with fix links by default; a check may fail a build only after a later signed amendment records its measured false-positive rate. A committed baseline names accepted hits. The public check set starts EMPTY; each check is added later by its own signed amendment once it passes the disclosure gate. The checks are worded from the x402 spec, each with its spec section. Re-cut 18 Dec onto main 6f4403f4: XC-256-AC06 first added its own workflow step behind an if:, which signed XC-168-AC05 forbids (no step has an if:; only maintainer_run names project). Now the input reaches the existing maintainer_run step as X402_SOURCE and tools/maintainer_run.py (added to scope) runs the source checks; the workflow's shape is unchanged.",
  "schema": "proofline/1",
  "status": "proposed",
  "proposed_by": "mgillr",
@@ -49,6 +49,7 @@
      "src/x402conf/cli.py",
      "tests/test_source_checks.py",
      ".github/workflows/conformance.yml",
+     "tools/maintainer_run.py",
      "docs/SOURCE.md",
      "docs/INTERDEPENDENCY.md",
      "docs/RUN-IT-YOURSELF.md",
@@ -126,7 +127,7 @@
     {
      "id": "XC-256-AC06",
      "mandatory": true,
-     "statement": "The reusable workflow's input 'source' (default false) runs x402conf source on the caller's checkout and writes to GITHUB_STEP_SUMMARY only: the step has no upload, no curl, no gh and no network permission beyond the checkout",
+     "statement": "The reusable workflow's input 'source' (boolean, default false) reaches the one maintainer_run step only as env X402_SOURCE: ${{ inputs.source }}; when it is true, tools/maintainer_run.py runs x402conf source on the caller's checkout and writes the result to GITHUB_STEP_SUMMARY only. The workflow gains no step and no if:, no upload, curl or gh, and no permission; XC-168-AC05 and XC-168's other signed criteria still pass exactly as signed (the source step is not a new run: line: XC-168-AC05 allows only the suite's tools, only maintainer_run naming project, and no if: on any step)",
      "verifier": {
       "type": "command",
       "cmd": "PYTHONPATH=src python3 -m unittest -v tests.test_source_checks.Workflow",
