@@ -1,0 +1,40 @@
+{
+ "schema": "x402-conformance.matrix-row/1",
+ "slug": "epochrail",
+ "project": "EpochRail",
+ "type": "merchant-paid-api",
+ "repo": "https://github.com/ademcakal63-hue/agent-pit-data-hub-mcp",
+ "site": "https://epochrail.com",
+ "languages": [
+  "TypeScript"
+ ],
+ "chains": [
+  "EVM"
+ ],
+ "networks": [
+  "eip155:84532",
+  "eip155:8453"
+ ],
+ "environments": [
+  "testnet"
+ ],
+ "testnet_endpoint": "https://api.epochrail.com/x402-testnet/v1/trials/diffs?limit=10",
+ "version": "1.1.0",
+ "contact": "@ademcakal63-hue",
+ "consent": {
+  "listing": true,
+  "data_license": true,
+  "testnet_only": true,
+  "badge": true,
+  "hook": true,
+  "unpaid_head": false,
+  "reruns": true,
+  "maintainer_run": false
+ },
+ "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/329",
+ "evidence": null,
+ "tier": null,
+ "attestation": null,
+ "program_start": "2026-12-17",
+ "program_end": "2027-06-17"
+}
