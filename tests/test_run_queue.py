@@ -112,6 +112,29 @@ class RunQueue(unittest.TestCase):
         self.assertIn("nothing to run", self.tool("next", "--queue", self.queue, "--now", "2026-10-27T00:00:00Z")[1])
         self.assertEqual(self.entry()["status"], "sealed")
 
+    def test_initial_runs_follow_the_row_order(self) -> None:
+        """The order `next` applies to initial runs: rows in file order (equal request times keep it), one run per call,
+        the others left queued, and a picked row is not queued again. Two more fixture rows sort around example-pay; the
+        real rows that would compete were removed in setUp, so the order tested is the fixture's own."""
+        for slug in ("aaa-first", "zzz-second"):
+            r = json.load(open(os.path.join(self.root, "matrix", "rows", "example-pay.json")))
+            r.update({"slug": slug, "project": slug, "repo": f"https://github.com/example/{slug}",
+                      "testnet_endpoint": f"https://{slug}.example.com/paid"})
+            json.dump(r, open(os.path.join(self.root, "matrix", "rows", f"{slug}.json"), "w"))
+        out = os.path.join(self.root, "out")
+        self.tool("next", "--queue", self.queue, "--now", NOW, "--github-output", out)
+        got = dict(line.split("=", 1) for line in open(out).read().splitlines())
+        self.assertEqual(got["slug"], "aaa-first")
+        qdir = os.path.join(self.queue, "matrix", "queue")
+        status = {n[:-5]: json.load(open(os.path.join(qdir, n)))["status"] for n in sorted(os.listdir(qdir)) if n.endswith(".json")}
+        self.assertEqual(status, {"aaa-first": "running", "example-pay": "queued", "zzz-second": "queued"})
+        self.tool("finish", "--queue", self.queue, "--slug", "aaa-first", "--now", NOW, "--result", "ok", "--run-id", "7")
+        os.remove(out)
+        self.tool("next", "--queue", self.queue, "--now", "2026-10-27T00:00:00Z", "--github-output", out)
+        got = dict(line.split("=", 1) for line in open(out).read().splitlines())
+        self.assertEqual(got["slug"], "example-pay")
+        self.assertEqual(json.load(open(os.path.join(qdir, "aaa-first.json")))["status"], "sealed")
+
     def test_only_a_maintainer_publishes_a_sealed_run(self) -> None:
         self.tool("next", "--queue", self.queue, "--now", NOW)
         self.tool("finish", "--queue", self.queue, "--slug", "example-pay", "--now", NOW, "--result", "ok", "--run-id", "42")
