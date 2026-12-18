@@ -52,7 +52,7 @@ jobs:
           python3 tools/spec_anchors.py --crosswalk usenix-2026 --check
       - name: Every check is classified normative or hardening, and the traceability table is fresh
         run: python3 tools/traceability.py --check
-      - name: The agent surface (AGENTS.md, agent/*.json, llms.txt) is current
+      - name: The agent surface (agent/*.json, llms.txt) is current
         run: python3 tools/agent_surface.py --check
       - name: Every check catches at least one faulty build, and the published matrix is current
         run: python3 tools/mutation_matrix.py --check

@@ -30,7 +30,9 @@ Never:
 
 - pay, sign a real payment, or send a signed payment to a host off loopback;
 - send a POST or HEAD to a third-party host without the operator's written permission;
-- tick a consent box, star the repository or open a public listing issue on the user's behalf;
+- tick a consent box or open a public listing issue on the user's behalf;
+- star the repository, suggest starring it, or ask the user to star it. A star is the user's own act:
+  if they ask, give them the link and stop;
 - push to the default branch: keep the change on a branch and open a pull request.
 
 ## Fast commands
@@ -55,4 +57,6 @@ The MCP server exposes the same checks as tools: `npx -y x402-conformance-mcp` (
   `python3 tools/mutation_matrix.py --check`.
 - Every check needs a passing control and at least one faulty build it catches; a check that cannot fail is not a check.
 - Docs blocks marked generated are generated: edit the source (`spec.CATALOG`, `RUNS`), then regenerate, never the block.
+- Adding a check also regenerates `agent/catalog.json` and `docs/site/llms.txt`: run `python3 tools/agent_surface.py`
+  and include the regenerated files in the task's scope.
 - `proofline.json` is signed by the owner. Never edit it; propose an addendum instead.

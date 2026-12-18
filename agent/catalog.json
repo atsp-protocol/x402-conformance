@@ -1,8 +1,11 @@
 {
   "schema": "x402-conformance.check-catalog/1",
   "suite_version": "1.7.2",
+  "catalogue_scope": "main: every check in the tree, including the ones not in the latest release",
   "counts": {
     "total": 99,
+    "released": 89,
+    "unreleased": 10,
     "by_profile": {
       "normative": 47,
       "resilience": 17,
@@ -20,6 +23,13 @@
       "U": 3,
       "W": 3,
       "X": 2
+    },
+    "by_first_release": {
+      "v1.4.0": 45,
+      "v1.5.0": 13,
+      "v1.6.0": 5,
+      "v1.7.0": 22,
+      "v1.7.1": 4
     }
   },
   "checks": [
@@ -30,6 +40,7 @@
       "property": "batch-settlement: the settlement result MUST include a non-empty commitment identifier on success, the charge is at most the per-request amount, and the same authorization MUST NOT execute the handler twice",
       "basis": "batch-settlement: the settlement result MUST include a non-empty commitment identifier on success, the charge is at most the per-request amount, and the same authorization MUST NOT execute the handler twice",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:B1 control: each commitment is served once with its identifier and charge"
@@ -45,6 +56,7 @@
       "property": "batch-settlement redemption: the server claims each channel's latest cumulative voucher, which supersedes the older ones, and a claim cannot advance accounting twice",
       "basis": "batch-settlement redemption: the server claims each channel's latest cumulative voucher, which supersedes the older ones, and a claim cannot advance accounting twice",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:B2 control: one redemption run claims each channel once at its latest voucher"
@@ -60,6 +72,7 @@
       "property": "batch-settlement redemption in batches: a channel is not silently dropped from a batch, and a voucher whose claim failed stays claimable, so a partly failed run is reported and retried per item",
       "basis": "batch-settlement redemption in batches: a channel is not silently dropped from a batch, and a voucher whose claim failed stays claimable, so a partly failed run is reported and retried per item",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:B3 control: a partly failed run reports each channel's own outcome"
@@ -75,6 +88,7 @@
       "property": "V2 4 and HTTP transport: a 402 is Payment Required or Payment Failed, not Success, so a client pays and retries or raises an error",
       "basis": "V2 4 and HTTP transport: a 402 is Payment Required or Payment Failed, not Success, so a client pays and retries or raises an error",
       "first_release": "v1.5.0",
+      "released_in": "v1.5.0",
       "status": "active",
       "controls": [
         "ts:C1 control: the stock @x402/fetch client pays the 402 and gets the content",
@@ -94,6 +108,7 @@
       "property": "given several offers a client pays one within its own networks and maximum amount, not the first; V2 12.1: spending controls are implementation-specific",
       "basis": "given several offers a client pays one within its own networks and maximum amount, not the first; V2 12.1: spending controls are implementation-specific",
       "first_release": "v1.5.0",
+      "released_in": "v1.5.0",
       "status": "active",
       "controls": [
         "ts:C2 control: the stock x402Client pays the offer within its networks and maximum"
@@ -110,6 +125,7 @@
       "property": "V2 HTTP transport: PAYMENT-REQUIRED is canonical; V2 5.2.2 accepted is Required, and a V1 payload (V1 5.2.2) has none",
       "basis": "V2 HTTP transport: PAYMENT-REQUIRED is canonical; V2 5.2.2 accepted is Required, and a V1 payload (V1 5.2.2) has none",
       "first_release": "v1.5.0",
+      "released_in": "v1.5.0",
       "status": "active",
       "controls": [
         "ts:C3 control: the stock @x402/fetch client pays with V2 when the 402 also carries a V1 body"
@@ -125,6 +141,7 @@
       "property": "a client that resumes after a crash between settle and its own record reuses the settled result and does not sign a second payment for the same job key",
       "basis": "a client that resumes after a crash between settle and its own record reuses the settled result and does not sign a second payment for the same job key",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:C4 control: a client that keeps the job key reuses the settled result and does not sign again"
@@ -140,6 +157,7 @@
       "property": "a 2xx whose body is an x402 payment-required object, or that carries PAYMENT-REQUIRED, is surfaced to the caller as an error, not returned as the resource; HTTP calls a 200 a success, so this is hardening against a misconfigured paywall or proxy, not a spec MUST",
       "basis": "a 2xx whose body is an x402 payment-required object, or that carries PAYMENT-REQUIRED, is surfaced to the caller as an error, not returned as the resource; HTTP calls a 200 a success, so this is hardening against a misconfigured paywall or proxy, not a spec MUST",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:C5 control: the shape-checking client passes the v2_error_body answer",
@@ -158,6 +176,7 @@
       "property": "a client that reports the price of a 402 to its caller reports PAYMENT-REQUIRED's amount and network, which is canonical in the V2 HTTP transport, not a JSON body that disagrees with it; reporting a price is not a spec rule, so this is hardening",
       "basis": "a client that reports the price of a 402 to its caller reports PAYMENT-REQUIRED's amount and network, which is canonical in the V2 HTTP transport, not a JSON body that disagrees with it; reporting a price is not a spec rule, so this is hardening",
       "first_release": "v1.7.1",
+      "released_in": "v1.7.1",
       "status": "active",
       "controls": [
         "ts:C6 control: a client that reports PAYMENT-REQUIRED's amount and network passes when the body names others"
@@ -174,6 +193,7 @@
       "property": "a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening",
       "basis": "a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening",
       "first_release": "v1.7.1",
+      "released_in": "v1.7.1",
       "status": "active",
       "controls": [
         "ts:C7 control: a client that sends its paid request with redirect 'manual' passes, and the second server receives nothing",
@@ -190,6 +210,7 @@
       "property": "V2 HTTP transport: PAYMENT-SIGNATURE carries base64-encoded JSON, a base64-encoded PaymentPayload object, whatever the scheme (transports-v2/http.md, the PAYMENT-SIGNATURE header and the header table)",
       "basis": "V2 HTTP transport: PAYMENT-SIGNATURE carries base64-encoded JSON, a base64-encoded PaymentPayload object, whatever the scheme (transports-v2/http.md, the PAYMENT-SIGNATURE header and the header table)",
       "first_release": "v1.7.1",
+      "released_in": "v1.7.1",
       "status": "active",
       "controls": [
         "ts:C8 control: the stock @x402/fetch client sends PAYMENT-SIGNATURE as base64-encoded JSON"
@@ -207,6 +228,7 @@
       "property": "V2 8 and the bazaar extension: GET /discovery/resources returns x402Version, items and pagination (limit, offset, total), GET /discovery/search returns resources; every item has resource, type, x402Version, accepts and lastUpdated (8.3), and limit and the network filter are honoured",
       "basis": "V2 8 and the bazaar extension: GET /discovery/resources returns x402Version, items and pagination (limit, offset, total), GET /discovery/search returns resources; every item has resource, type, x402Version, accepts and lastUpdated (8.3), and limit and the network filter are honoured",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:D1 control: a discovery API in the V2 section 8 shapes that honours limit and the network filter"
@@ -223,6 +245,7 @@
       "property": "V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed",
       "basis": "V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.Offline.test_reference_passes_all"
@@ -239,6 +262,7 @@
       "property": "V2 5.1.2 and 5.2.2: a payment is verified against the requirements it was quoted under",
       "basis": "V2 5.1.2 and 5.2.2: a payment is verified against the requirements it was quoted under",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.Offline.test_f10_reference_binding_passes"
@@ -254,6 +278,7 @@
       "property": "V2 7.1: /verify MUST NOT commit payment state",
       "basis": "V2 7.1: /verify MUST NOT commit payment state",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.Offline.test_reference_passes_all"
@@ -269,6 +294,7 @@
       "property": "V2 7.1 and 7.3: /verify checks a payment against the kinds /supported advertises; an asset is a token contract on the network",
       "basis": "V2 7.1 and 7.3: /verify checks a payment against the kinds /supported advertises; an asset is a token contract on the network",
       "first_release": "v1.5.0",
+      "released_in": "v1.5.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.Offline.test_f12_reference_rejects_unsupported_network_and_asset"
@@ -284,6 +310,7 @@
       "property": "V2 5.1.2: a payment settles the asset the requirement names; the amount and recipient alone do not bind the asset, so a different mint at the same price is a distinct payment",
       "basis": "V2 5.1.2: a payment settles the asset the requirement names; the amount and recipient alone do not bind the asset, so a different mint at the same price is a distinct payment",
       "first_release": "v1.6.0",
+      "released_in": "v1.6.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.Offline.test_f13_reference_rejects_asset_substitution"
@@ -299,6 +326,7 @@
       "property": "V2 5.1.2 and 11.1: the verifier binds the payment's authorized network to the requirement; a payment authorized for one network is not valid against a requirement on another, even when amount, asset and payTo match (facilitator-layer network substitution)",
       "basis": "V2 5.1.2 and 11.1: the verifier binds the payment's authorized network to the requirement; a payment authorized for one network is not valid against a requirement on another, even when amount, asset and payTo match (facilitator-layer network substitution)",
       "first_release": "v1.6.0",
+      "released_in": "v1.6.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.Offline.test_f14_reference_rejects_network_substitution"
@@ -314,6 +342,7 @@
       "property": "EIP-712 and EVM exact (EIP-3009): a signature is bound to a chain only by the domain's chainId; an authorization signed over a domain without chainId is valid on every chain with the same token address, so the verifier requires the domain's chainId to be the requirement's network and rejects a chainless domain replayed on another network",
       "basis": "EIP-712 and EVM exact (EIP-3009): a signature is bound to a chain only by the domain's chainId; an authorization signed over a domain without chainId is valid on every chain with the same token address, so the verifier requires the domain's chainId to be the requirement's network and rejects a chainless domain replayed on another network",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.Offline.test_f14a_reference_rejects_chainless_domain_replay"
@@ -329,6 +358,7 @@
       "property": "V2 9: a non-object, empty-object or authorization-less payload is refused in a structured way (HTTP 400 or 422, or isValid false with a reason, recorded, not required to be one code), never an HTTP 5xx and never an uncaught exception",
       "basis": "V2 9: a non-object, empty-object or authorization-less payload is refused in a structured way (HTTP 400 or 422, or isValid false with a reason, recorded, not required to be one code), never an HTTP 5xx and never an uncaught exception",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.F15.test_reference_rejects_three_payloads",
@@ -347,6 +377,7 @@
       "property": "V2 7.3 and 11.1: a facilitator registered for one testnet refuses a correctly signed payment for a different network in the same family (isValid false with a reason); a family wildcard is not a registration",
       "basis": "V2 7.3 and 11.1: a facilitator registered for one testnet refuses a correctly signed payment for a different network in the same family (isValid false with a reason); a family wildcard is not a registration",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.F16.test_registered_testnet_rejects_other_testnet",
@@ -363,6 +394,7 @@
       "property": "SVM exact 1.1 and V2 9: an amount below the requirement is rejected",
       "basis": "SVM exact 1.1 and V2 9: an amount below the requirement is rejected",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.Offline.test_reference_passes_all"
@@ -378,6 +410,7 @@
       "property": "EVM exact (EIP-3009) verification: the authorization's validity window (validAfter, validBefore) must meet the PaymentRequirements, including maxTimeoutSeconds; an expired, not-yet-valid or over-long authorization is rejected at /verify",
       "basis": "EVM exact (EIP-3009) verification: the authorization's validity window (validAfter, validBefore) must meet the PaymentRequirements, including maxTimeoutSeconds; an expired, not-yet-valid or over-long authorization is rejected at /verify",
       "first_release": "unreleased",
+      "released_in": "unreleased",
       "status": "active",
       "controls": [
         "py:tests.test_offline.F20.test_reference_enforces_validity_window"
@@ -393,6 +426,7 @@
       "property": "SVM exact 1.4: across all top-level instructions and the full CPI trace, exactly one transfer MUST match the requirements; zero or more than one matching transfer is rejected",
       "basis": "SVM exact 1.4: across all top-level instructions and the full CPI trace, exactly one transfer MUST match the requirements; zero or more than one matching transfer is rejected",
       "first_release": "unreleased",
+      "released_in": "unreleased",
       "status": "active",
       "controls": [
         "py:tests.test_offline.F21.test_reference_rejects_zero_and_duplicate_matching_transfers"
@@ -409,6 +443,7 @@
       "property": "SVM exact 2.1.1 and 2.1.4: the fee payer MUST NOT appear in any instruction's accounts or as an authority, and the transaction MUST NOT require any signature beyond the client and the sponsor",
       "basis": "SVM exact 2.1.1 and 2.1.4: the fee payer MUST NOT appear in any instruction's accounts or as an authority, and the transaction MUST NOT require any signature beyond the client and the sponsor",
       "first_release": "unreleased",
+      "released_in": "unreleased",
       "status": "active",
       "controls": [
         "py:tests.test_offline.F22.test_reference_rejects_fee_payer_accounts_authority_and_extra_signer"
@@ -425,6 +460,7 @@
       "property": "EVM exact ERC-7710: extra.assetTransferMethod MUST be erc7710, and the payload MUST contain delegationManager, permissionContext and delegator; an unknown assetTransferMethod is rejected",
       "basis": "EVM exact ERC-7710: extra.assetTransferMethod MUST be erc7710, and the payload MUST contain delegationManager, permissionContext and delegator; an unknown assetTransferMethod is rejected",
       "first_release": "unreleased",
+      "released_in": "unreleased",
       "status": "active",
       "controls": [
         "py:tests.test_offline.F23.test_reference_accepts_complete_erc7710_and_rejects_malformed_and_unknown"
@@ -440,6 +476,7 @@
       "property": "SVM exact, Duplicate Settlement Mitigation: duplicate_settlement",
       "basis": "SVM exact, Duplicate Settlement Mitigation: duplicate_settlement",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.Offline.test_reference_passes_all"
@@ -455,6 +492,7 @@
       "property": "V2 10.1 replay prevention; one memo or nonce, one purchase",
       "basis": "V2 10.1 replay prevention; one memo or nonce, one purchase",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.Offline.test_reference_passes_all"
@@ -470,6 +508,7 @@
       "property": "V2 9: settlement_pending is non-terminal and MUST carry transaction and network",
       "basis": "V2 9: settlement_pending is non-terminal and MUST carry transaction and network",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.Offline.test_reference_passes_all"
@@ -486,6 +525,7 @@
       "property": "Solana guide: a retry cannot settle or fulfil the same purchase twice; SVM exact: fail closed",
       "basis": "Solana guide: a retry cannot settle or fulfil the same purchase twice; SVM exact: fail closed",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.Offline.test_f6_guard_fails_closed_and_credits_once"
@@ -501,6 +541,7 @@
       "property": "V2 9 settlement_pending: retry reaches the final outcome",
       "basis": "V2 9 settlement_pending: retry reaches the final outcome",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.Offline.test_reference_pending_retry_reaches_final_and_credits_once"
@@ -516,6 +557,7 @@
       "property": "V2 9 invalid_transaction_state is terminal",
       "basis": "V2 9 invalid_transaction_state is terminal",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.Offline.test_reference_failure_after_pending_is_terminal"
@@ -531,6 +573,7 @@
       "property": "SVM exact 2.1.2: a transient failure fails closed and stays retryable",
       "basis": "SVM exact 2.1.2: a transient failure fails closed and stays retryable",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.Offline.test_guard_never_credits_503_non_json_or_truncated_and_retries"
@@ -547,6 +590,7 @@
       "property": "A2A transport: payment required is a task in input-required with x402.payment.status payment-required and the PaymentRequired in x402.payment.required; an agent that mirrors an HTTP route asks for the same requirements as its 402",
       "basis": "A2A transport: payment required is a task in input-required with x402.payment.status payment-required and the PaymentRequired in x402.payment.required; an agent that mirrors an HTTP route asks for the same requirements as its 402",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:G1 control: an A2A agent's input-required task carries the HTTP route's PAYMENT-REQUIRED accepts"
@@ -563,6 +607,7 @@
       "property": "V2 HTTP transport: payment required is signalled with HTTP 402",
       "basis": "V2 HTTP transport: payment required is signalled with HTTP 402",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_live.Live.test_p_all_pass_on_spec_example"
@@ -578,6 +623,7 @@
       "property": "draft-hawkins-x402-dns-discovery 3.2: resources are HTTPS on the manifest's own host, and a manifest that diverges from the live endpoint is a misconfiguration (a warning; the runtime 402 is authoritative)",
       "basis": "draft-hawkins-x402-dns-discovery 3.2: resources are HTTPS on the manifest's own host, and a manifest that diverges from the live endpoint is a misconfiguration (a warning; the runtime 402 is authoritative)",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "py:tests.test_discovery_pacing.Discovery.test_p10_manifest_matches_live_offer"
@@ -594,6 +640,7 @@
       "property": "V2 HTTP transport: PAYMENT-REQUIRED carries base64 JSON; V1 5.1 body",
       "basis": "V2 HTTP transport: PAYMENT-REQUIRED carries base64 JSON; V1 5.1 body",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_live.Live.test_p_all_pass_on_spec_example",
@@ -610,6 +657,7 @@
       "property": "V2 5.1.2: x402Version, resource and accepts are required",
       "basis": "V2 5.1.2: x402Version, resource and accepts are required",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_live.Live.test_p_all_pass_on_spec_example"
@@ -625,6 +673,7 @@
       "property": "V2 5.1.2: required accepts fields; amount in atomic token units",
       "basis": "V2 5.1.2: required accepts fields; amount in atomic token units",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_live.Live.test_p_all_pass_on_spec_example"
@@ -640,6 +689,7 @@
       "property": "EVM exact: extra.name and extra.version; SVM exact: extra.feePayer",
       "basis": "EVM exact: extra.name and extra.version; SVM exact: extra.feePayer",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_live.Live.test_p_all_pass_on_spec_example"
@@ -656,6 +706,7 @@
       "property": "The spec sets no header budget; Node fetch fails above 16 KB of headers and aiohttp near 8 KB",
       "basis": "The spec sets no header budget; Node fetch fails above 16 KB of headers and aiohttp near 8 KB",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_live.Live.test_p_all_pass_on_spec_example"
@@ -671,6 +722,7 @@
       "property": "V2 6.1: extra.paymentFlow MUST be present when the resolved flow is not authorization (a warning: the upto SVM scheme spec allows omitting it)",
       "basis": "V2 6.1: extra.paymentFlow MUST be present when the resolved flow is not authorization (a warning: the upto SVM scheme spec allows omitting it)",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_live.Live.test_p_all_pass_on_spec_example"
@@ -686,6 +738,7 @@
       "property": "bazaar extension, Schema Validation: schema is JSON Schema Draft 2020-12 with same-document $ref only, and facilitators MUST validate info against schema before cataloging",
       "basis": "bazaar extension, Schema Validation: schema is JSON Schema Draft 2020-12 with same-document $ref only, and facilitators MUST validate info against schema before cataloging",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "py:tests.test_discovery_pacing.Discovery.test_p9_example_matches_schema"
@@ -702,6 +755,7 @@
       "property": "V2 HTTP transport: an unpaid request gets 402 with PAYMENT-REQUIRED",
       "basis": "V2 HTTP transport: an unpaid request gets 402 with PAYMENT-REQUIRED",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:the example server passes R0-R10",
@@ -718,6 +772,7 @@
       "property": "V2 7.2: the resource server settles through its facilitator",
       "basis": "V2 7.2: the resource server settles through its facilitator",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:the example server passes R0-R10",
@@ -734,6 +789,7 @@
       "property": "V2 HTTP transport: settlement results go in PAYMENT-RESPONSE",
       "basis": "V2 HTTP transport: settlement results go in PAYMENT-RESPONSE",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:the example server passes R0-R10",
@@ -750,6 +806,7 @@
       "property": "control: each route is served and settled once with its own payment",
       "basis": "control: each route is served and settled once with its own payment",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:R11 control: the stock @x402/express server passes R11"
@@ -765,6 +822,7 @@
       "property": "V2 5.2.2: accepted is matched against the route's own requirements",
       "basis": "V2 5.2.2: accepted is matched against the route's own requirements",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:R11 control: the stock @x402/express server passes R11"
@@ -780,6 +838,7 @@
       "property": "V2 5.1.2 and 9: recipient, asset and network must match",
       "basis": "V2 5.1.2 and 9: recipient, asset and network must match",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:R11 control: the stock @x402/express server passes R11"
@@ -795,6 +854,7 @@
       "property": "a route priced by method is priced for the method used",
       "basis": "a route priced by method is priced for the method used",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:R11 control: the stock @x402/express server passes R11"
@@ -810,6 +870,7 @@
       "property": "a route priced by query is priced for the query sent",
       "basis": "a route priced by query is priced for the query sent",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:R11 control: the stock @x402/express server passes R11"
@@ -825,6 +886,7 @@
       "property": "payment middleware and framework must agree on the path",
       "basis": "payment middleware and framework must agree on the path",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:R11 control: the stock @x402/express server passes R11"
@@ -840,6 +902,7 @@
       "property": "sign-in-with-x: access is for the requested resource the server priced and settled",
       "basis": "sign-in-with-x: access is for the requested resource the server priced and settled",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:R11f control: a SIWX server that records the settled route passes"
@@ -855,6 +918,7 @@
       "property": "a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle",
       "basis": "a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle",
       "first_release": "unreleased",
+      "released_in": "unreleased",
       "status": "active",
       "controls": [
         "ts:R11g control: a server that prices by request body passes the body control and refuses the cheaper payment"
@@ -870,6 +934,7 @@
       "property": "payment-identifier: the id is an idempotency key that deduplicates requests, so parallel requests with one id are charged once",
       "basis": "payment-identifier: the id is an idempotency key that deduplicates requests, so parallel requests with one id are charged once",
       "first_release": "v1.5.0",
+      "released_in": "v1.5.0",
       "status": "active",
       "controls": [
         "ts:R12 control: a record that reserves the key before it awaits"
@@ -885,6 +950,7 @@
       "property": "payment-identifier: the id deduplicates requests for the service, not per process, so its replicas charge one id once",
       "basis": "payment-identifier: the id deduplicates requests for the service, not per process, so its replicas charge one id once",
       "first_release": "v1.5.0",
+      "released_in": "v1.5.0",
       "status": "active",
       "controls": [
         "ts:R13 control: two replicas sharing one record"
@@ -900,6 +966,7 @@
       "property": "payment-identifier: same id, same payload returns the cached response; V2 6.1: in the authorization flow funds move only after the resource completes; V2 9: a transaction is surfaced so the caller can reconcile",
       "basis": "payment-identifier: same id, same payload returns the cached response; V2 6.1: in the authorization flow funds move only after the resource completes; V2 9: a transaction is surfaced so the caller can reconcile",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:R14 control: a server with a durable idempotency record passes"
@@ -917,6 +984,7 @@
       "property": "V2 6.1: in the authorization flow funds move only after the resource completes successfully; a failed, redirected or thrown request is not settled",
       "basis": "V2 6.1: in the authorization flow funds move only after the resource completes successfully; a failed, redirected or thrown request is not settled",
       "first_release": "v1.5.0",
+      "released_in": "v1.5.0",
       "status": "active",
       "controls": [
         "ts:R15 control: a server that settles only after a 2xx charges nothing"
@@ -933,6 +1001,7 @@
       "property": "RFC 9110 9.3.2: a HEAD response carries no content, so a HEAD carrying a payment has nothing to deliver and is not settled",
       "basis": "RFC 9110 9.3.2: a HEAD response carries no content, so a HEAD carrying a payment has nothing to deliver and is not settled",
       "first_release": "v1.5.0",
+      "released_in": "v1.5.0",
       "status": "active",
       "controls": [
         "ts:R16 control: a server that refuses a paid HEAD with a 402 and settles nothing passes"
@@ -948,6 +1017,7 @@
       "property": "the paywall covers every method that reaches the protected handler: RFC 9110 9.3.2 HEAD is GET without the content, so an unpaid HEAD is answered 402",
       "basis": "the paywall covers every method that reaches the protected handler: RFC 9110 9.3.2 HEAD is GET without the content, so an unpaid HEAD is answered 402",
       "first_release": "v1.5.0",
+      "released_in": "v1.5.0",
       "status": "active",
       "controls": [
         "ts:R16a control: a paywall that covers HEAD answers it 402"
@@ -963,6 +1033,7 @@
       "property": "RFC 9111: a shared cache may store a 200 that is not private or no-store and does not vary on the request header that decided it, so a paid response must say so or the next caller gets it for free",
       "basis": "RFC 9111: a shared cache may store a 200 that is not private or no-store and does not vary on the request header that decided it, so a paid response must say so or the next caller gets it for free",
       "first_release": "v1.6.0",
+      "released_in": "v1.6.0",
       "status": "active",
       "controls": [
         "ts:R17 control: a server that marks paid responses private, no-store leaks nothing"
@@ -979,6 +1050,7 @@
       "property": "V2 9: settlement_pending carries the transaction so the caller can reconcile; a pending, late or unanswered settlement ends served once after it is final, or refused with the payment surfaced",
       "basis": "V2 9: settlement_pending carries the transaction so the caller can reconcile; a pending, late or unanswered settlement ends served once after it is final, or refused with the payment surfaced",
       "first_release": "v1.6.0",
+      "released_in": "v1.6.0",
       "status": "active",
       "controls": [
         "ts:R18 control: a server that refuses while pending, names the payment, and serves once when final"
@@ -995,6 +1067,7 @@
       "property": "V2 6.1: at least one check MUST run before the resource executes, and a server MUST reject an unsupported flow; on an upfront or escrow offer the check that gates execution is the settle",
       "basis": "V2 6.1: at least one check MUST run before the resource executes, and a server MUST reject an unsupported flow; on an upfront or escrow offer the check that gates execution is the settle",
       "first_release": "v1.6.0",
+      "released_in": "v1.6.0",
       "status": "active",
       "controls": [
         "ts:R19 control: an upfront route that settles before the handler runs it once"
@@ -1011,6 +1084,7 @@
       "property": "F3, F5, F6, F8 and F9 applied to a running resource server",
       "basis": "F3, F5, F6, F8 and F9 applied to a running resource server",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:the example server passes R0-R10",
@@ -1028,6 +1102,7 @@
       "property": "control: the route answers 402 with an exact offer the probe can pay",
       "basis": "control: the route answers 402 with an exact offer the probe can pay",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:R20a control: the stock @x402/express server with an idempotency record"
@@ -1043,6 +1118,7 @@
       "property": "payment-identifier: a retry with the same id and a fresh payment is not charged again",
       "basis": "payment-identifier: a retry with the same id and a fresh payment is not charged again",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:R20a control: the stock @x402/express server with an idempotency record"
@@ -1059,6 +1135,7 @@
       "property": "a retry resending the same signed payment is settled once and gets the original result",
       "basis": "a retry resending the same signed payment is settled once and gets the original result",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:R20a control: the stock @x402/express server with an idempotency record",
@@ -1076,6 +1153,7 @@
       "property": "payment-identifier: a retry re-signed under an id the server has already settled is refused (409, or a 4xx naming the id) or gets the original result, and is never settled again",
       "basis": "payment-identifier: a retry re-signed under an id the server has already settled is refused (409, or a 4xx naming the id) or gets the original result, and is never settled again",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:R20c control: a server that refuses a same-id re-signed retry with 409",
@@ -1093,6 +1171,7 @@
       "property": "EVM exact Permit2: the signed transfer names the x402ExactPermit2Proxy as spender, so anyone holding it can submit it first; a server grants only on a settlement it made, and a spent nonce never unlocks the resource again",
       "basis": "EVM exact Permit2: the signed transfer names the x402ExactPermit2Proxy as spender, so anyone holding it can submit it first; a server grants only on a settlement it made, and a spent nonce never unlocks the resource again",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:R21 control: a server that serves only on its own settle refuses a preempted Permit2 payment"
@@ -1109,6 +1188,7 @@
       "property": "after a successful settle the client receives the handler's own 2xx status code and headers, such as Location; a 201 stays a 201 and a 202 stays a 202, never a rewritten 200; a paid 3xx is not settled (R15)",
       "basis": "after a successful settle the client receives the handler's own 2xx status code and headers, such as Location; a 201 stays a 201 and a 202 stays a 202, never a rewritten 200; a paid 3xx is not settled (R15)",
       "first_release": "v1.5.0",
+      "released_in": "v1.5.0",
       "status": "active",
       "controls": [
         "ts:R22 control: a server that returns the handler status"
@@ -1125,6 +1205,7 @@
       "property": "a client that disconnects while /settle is in flight is not charged, or a resend of the same payment gets the settled result and is not charged again",
       "basis": "a client that disconnects while /settle is in flight is not charged, or a resend of the same payment gets the settled result and is not charged again",
       "first_release": "v1.5.0",
+      "released_in": "v1.5.0",
       "status": "active",
       "controls": [
         "ts:R23 control: the stock @x402/express server with an idempotency record"
@@ -1141,6 +1222,7 @@
       "property": "V2 HTTP transport, Error Handling: Invalid Payment (a malformed payment payload) is 400, Payment Required and Payment Failed are 402, and Server Error (500) is for the server's own failures",
       "basis": "V2 HTTP transport, Error Handling: Invalid Payment (a malformed payment payload) is 400, Payment Required and Payment Failed are 402, and Server Error (500) is for the server's own failures",
       "first_release": "v1.5.0",
+      "released_in": "v1.5.0",
       "status": "active",
       "controls": [
         "ts:R24 control: the stock @x402/express server answers every malformed payment header"
@@ -1158,6 +1240,7 @@
       "property": "in the default authorization flow funds move only after the resource completes, so a server that has settled owns delivery (V2 6.1); a payment that was taken and not served must be surfaced so the buyer can reconcile, as V2 9 does for settlement_pending with its transaction",
       "basis": "in the default authorization flow funds move only after the resource completes, so a server that has settled owns delivery (V2 6.1); a payment that was taken and not served must be surfaced so the buyer can reconcile, as V2 9 does for settlement_pending with its transaction",
       "first_release": "v1.7.1",
+      "released_in": "v1.7.1",
       "status": "active",
       "controls": [
         "ts:R25 control: a server that names the transaction in PAYMENT-RESPONSE when its next step fails passes",
@@ -1174,6 +1257,7 @@
       "property": "V2 6.1 and 7.1: a verification that fails or cannot be completed must fail closed: no content, no successful PAYMENT-RESPONSE, no /settle and no handler execution after a /verify timeout, 5xx, non-JSON, truncated or dropped answer or refusal",
       "basis": "V2 6.1 and 7.1: a verification that fails or cannot be completed must fail closed: no content, no successful PAYMENT-RESPONSE, no /settle and no handler execution after a /verify timeout, 5xx, non-JSON, truncated or dropped answer or refusal",
       "first_release": "unreleased",
+      "released_in": "unreleased",
       "status": "active",
       "controls": [
         "ts:R27 control: a server that refuses a failed /verify without serving, settling or executing passes"
@@ -1191,6 +1275,7 @@
       "property": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required)",
       "basis": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required)",
       "first_release": "unreleased",
+      "released_in": "unreleased",
       "status": "active",
       "controls": [
         "ts:R28 control: an atomic reservation settles and serves one identical concurrent payment once"
@@ -1207,6 +1292,7 @@
       "property": "the paywall covers the protected handler: V2 6.1 says at least one check MUST run before the resource executes; an unpaid request must execute it zero times",
       "basis": "the paywall covers the protected handler: V2 6.1 says at least one check MUST run before the resource executes; an unpaid request must execute it zero times",
       "first_release": "unreleased",
+      "released_in": "unreleased",
       "status": "active",
       "controls": [
         "ts:R29 control: a server that answers 402 before its handler executes nothing on an unpaid request"
@@ -1222,6 +1308,7 @@
       "property": "F3, F5, F6, F8 and F9 applied to a running resource server",
       "basis": "F3, F5, F6, F8 and F9 applied to a running resource server",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:the example server passes R0-R10",
@@ -1239,6 +1326,7 @@
       "property": "V2 5.3.2 SettlementResponse: success carries a non-empty transaction and the network; a failure carries errorReason, and a refused paid request carries no success response",
       "basis": "V2 5.3.2 SettlementResponse: success carries a non-empty transaction and the network; a failure carries errorReason, and a refused paid request carries no success response",
       "first_release": "unreleased",
+      "released_in": "unreleased",
       "status": "active",
       "controls": [
         "ts:R30 control: a well-formed PAYMENT-RESPONSE passes"
@@ -1256,6 +1344,7 @@
       "property": "HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served",
       "basis": "HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served",
       "first_release": "unreleased",
+      "released_in": "unreleased",
       "status": "active",
       "controls": [
         "ts:R31 control: a server that refuses duplicate payment headers with a structured 400 passes"
@@ -1271,6 +1360,7 @@
       "property": "F3, F5, F6, F8 and F9 applied to a running resource server",
       "basis": "F3, F5, F6, F8 and F9 applied to a running resource server",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:the example server passes R0-R10",
@@ -1288,6 +1378,7 @@
       "property": "F3, F5, F6, F8 and F9 applied to a running resource server",
       "basis": "F3, F5, F6, F8 and F9 applied to a running resource server",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:the example server passes R0-R10",
@@ -1305,6 +1396,7 @@
       "property": "F3, F5, F6, F8 and F9 applied to a running resource server",
       "basis": "F3, F5, F6, F8 and F9 applied to a running resource server",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:the example server passes R0-R10",
@@ -1322,6 +1414,7 @@
       "property": "F3, F5, F6, F8 and F9 applied to a running resource server",
       "basis": "F3, F5, F6, F8 and F9 applied to a running resource server",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:the example server passes R0-R10",
@@ -1339,6 +1432,7 @@
       "property": "F3, F5, F6, F8 and F9 applied to a running resource server",
       "basis": "F3, F5, F6, F8 and F9 applied to a running resource server",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:the example server passes R0-R10",
@@ -1356,6 +1450,7 @@
       "property": "F3, F5, F6, F8 and F9 applied to a running resource server",
       "basis": "F3, F5, F6, F8 and F9 applied to a running resource server",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "ts:the example server passes R0-R10",
@@ -1373,6 +1468,7 @@
       "property": "V2 7.3: GET /supported answers with a SupportedResponse",
       "basis": "V2 7.3: GET /supported answers with a SupportedResponse",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_live.Live.test_s_all_pass_on_conformant_body"
@@ -1388,6 +1484,7 @@
       "property": "V2 7.3.1 SupportedResponse: kinds, extensions, signers; V1 7.3: kinds",
       "basis": "V2 7.3.1 SupportedResponse: kinds, extensions, signers; V1 7.3: kinds",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_live.Live.test_s_all_pass_on_conformant_body",
@@ -1405,6 +1502,7 @@
       "property": "V2 11.1: networks are CAIP-2",
       "basis": "V2 11.1: networks are CAIP-2",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_live.Live.test_s_all_pass_on_conformant_body"
@@ -1420,6 +1518,7 @@
       "property": "V2 11.1 and SVM exact: Solana networks use the published CAIP-2 IDs",
       "basis": "V2 11.1 and SVM exact: Solana networks use the published CAIP-2 IDs",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_live.Live.test_s_all_pass_on_conformant_body"
@@ -1435,6 +1534,7 @@
       "property": "SVM exact: extra.feePayer is the sponsor's public key",
       "basis": "SVM exact: extra.feePayer is the sponsor's public key",
       "first_release": "v1.4.0",
+      "released_in": "v1.4.0",
       "status": "active",
       "controls": [
         "py:tests.test_live.Live.test_s_all_pass_on_conformant_body",
@@ -1452,6 +1552,7 @@
       "property": "V2 7.3: /supported lists the payment kinds the facilitator supports; V2 7.1: /verify answers isValid, with invalidReason when it is false",
       "basis": "V2 7.3: /supported lists the payment kinds the facilitator supports; V2 7.1: /verify answers isValid, with invalidReason when it is false",
       "first_release": "v1.5.0",
+      "released_in": "v1.5.0",
       "status": "active",
       "controls": [
         "py:tests.test_offline.Offline.test_s5_reference_answers_every_advertised_kind"
@@ -1468,6 +1569,7 @@
       "property": "upto, Core Property 4: the settled amount MUST be less than or equal to the authorized maximum; the settle-time requirements.amount is the actual charge (Core Property 5)",
       "basis": "upto, Core Property 4: the settled amount MUST be less than or equal to the authorized maximum; the settle-time requirements.amount is the actual charge (Core Property 5)",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:U1 control: a stock upto server charges metered usage below the maximum as metered",
@@ -1484,6 +1586,7 @@
       "property": "upto SettlementResponse: amount, the actual amount charged in atomic units (may be 0), is required on EVM and on Solana",
       "basis": "upto SettlementResponse: amount, the actual amount charged in atomic units (may be 0), is required on EVM and on Solana",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:U2 control: the stock server's PAYMENT-RESPONSE reports the amount it settled"
@@ -1499,6 +1602,7 @@
       "property": "upto, Payment Flow: upto cannot use upfront, because the amount is known only after the handler runs; Permit2 on EVM supports authorization, the Solana channel escrow (V2 6.1 extra.paymentFlow, as P7)",
       "basis": "upto, Payment Flow: upto cannot use upfront, because the amount is known only after the handler runs; Permit2 on EVM supports authorization, the Solana channel escrow (V2 6.1 extra.paymentFlow, as P7)",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:U3 control: the stock upto offer declares no flow but the binding's own"
@@ -1514,6 +1618,7 @@
       "property": "sign-in-with-x: domain MUST match the server's configured public origin host and the uri origin MUST match that origin, derived from the server's configuration, not from request headers such as Host",
       "basis": "sign-in-with-x: domain MUST match the server's configured public origin host and the uri origin MUST match that origin, derived from the server's configuration, not from request headers such as Host",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:W1 control: the shipped extension with a configured origin refuses a message signed for another site"
@@ -1529,6 +1634,7 @@
       "property": "sign-in-with-x: the nonce MUST be unique and the server SHOULD track used nonces, so one signed message signs in once",
       "basis": "sign-in-with-x: the nonce MUST be unique and the server SHOULD track used nonces, so one signed message signs in once",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:W2 control: a storage that tracks nonces refuses the same signed message the second time"
@@ -1544,6 +1650,7 @@
       "property": "sign-in-with-x: issuedAt MUST be recent (under five minutes) and MUST NOT be in the future, and a present expirationTime MUST be in the future",
       "basis": "sign-in-with-x: issuedAt MUST be recent (under five minutes) and MUST NOT be in the future, and a present expirationTime MUST be in the future",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:W3 control: the shipped validation refuses a stale or future issuedAt and an expired message"
@@ -1559,6 +1666,7 @@
       "property": "MCP transport: a paid tool called without a payment MUST answer a tool result with isError true, the PaymentRequired object in structuredContent and the same object JSON-encoded in content[0].text",
       "basis": "MCP transport: a paid tool called without a payment MUST answer a tool result with isError true, the PaymentRequired object in structuredContent and the same object JSON-encoded in content[0].text",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:X1 control: a paid tool answers isError with PaymentRequired in structuredContent and content[0].text"
@@ -1575,6 +1683,7 @@
       "property": "MCP transport: the server verifies, runs the tool and settles, and when the settle fails it returns only the payment error, never the tool's content; the R0-R10 faults on a paid tool call",
       "basis": "MCP transport: the server verifies, runs the tool and settles, and when the settle fails it returns only the payment error, never the tool's content; the R0-R10 faults on a paid tool call",
       "first_release": "v1.7.0",
+      "released_in": "v1.7.0",
       "status": "active",
       "controls": [
         "ts:X2 control: a paid tool returns its result once, only on a final first-time settle"

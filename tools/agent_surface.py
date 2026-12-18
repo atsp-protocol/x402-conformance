@@ -12,7 +12,7 @@ Usage: python3 tools/agent_surface.py             rewrites the generated files
        python3 tools/agent_surface.py --check     exits 1 if any file differs from what it would write
        python3 tools/agent_surface.py --root DIR  works on another checkout (the tests use a copy)
 
-tests/test_agent_surface.py runs the check in CI and shows that it fails on a stale file.
+CI runs --check, and tests/test_agent_surface.py shows that it fails on a stale file.
 """
 
 from __future__ import annotations
@@ -45,6 +45,7 @@ PLACEHOLDERS = {
     "BRANCH": ("The branch the CI change is committed on.", "add-x402-conformance"),
     "PR_BODY_FILE": ("A file holding the pull request body.", "./x402-pr-body.md"),
     "RUN_ID": ("The GitHub Actions run id from `gh run list`.", "1234567890"),
+    "PR_NUMBER": ("The pull request number `gh pr create` printed.", "123"),
     "ISSUE_BODY_FILE": ("A file holding the filled matrix-row issue body.", "./x402-matrix-row.md"),
     "ISSUE_NUMBER": ("The number of the issue `gh issue create` printed.", "123"),
     "ADOPTION_BODY_FILE": ("A file holding the filled ADOPTION.md issue body.", "./x402-adoption.md"),
@@ -84,10 +85,6 @@ CONSENT = {
         "question": "May I ask for this project to be named in docs/ADOPTION.md?",
         "why": "ADOPTION.md is public and names your project.",
     },
-    "star": {
-        "question": "Would you like me to star atsp-protocol/x402-conformance from your GitHub account?",
-        "why": "A star is public and acts as you, so it happens only when you ask for it.",
-    },
 }
 
 
@@ -118,20 +115,27 @@ def _catalog(root: str) -> tuple[dict[str, object], dict[str, object]]:
             "property": entry["property"],
             "basis": cat["basis"],
             "first_release": entry["first_release"],
+            "released_in": entry["first_release"],
             "status": entry["status"],
             "controls": cat.get("controls", []),
             "faulty_builds": cat.get("faulty", []),
         })
     profiles: dict[str, int] = {}
     families: dict[str, int] = {}
+    releases: dict[str, int] = {}
     for c in checks:
         profiles[c["profile"]] = profiles.get(c["profile"], 0) + 1
         families[c["family"]] = families.get(c["family"], 0) + 1
+        releases[c["released_in"]] = releases.get(c["released_in"], 0) + 1
+    unreleased = releases.pop("unreleased", 0)
     catalog = {
         "schema": "x402-conformance.check-catalog/1",
         "suite_version": version,
-        "counts": {"total": len(checks), "by_profile": dict(sorted(profiles.items())),
-                   "by_family": dict(sorted(families.items()))},
+        "catalogue_scope": "main: every check in the tree, including the ones not in the latest release",
+        "counts": {"total": len(checks), "released": len(checks) - unreleased, "unreleased": unreleased,
+                   "by_profile": dict(sorted(profiles.items())),
+                   "by_family": dict(sorted(families.items())),
+                   "by_first_release": dict(sorted(releases.items()))},
         "checks": checks,
     }
     return catalog, {"version": version, "catalog": spec.CATALOG}
@@ -175,12 +179,13 @@ def _steps() -> list[dict[str, object]]:
             "requires_consent": False,
             "preconditions": ["The user gave a paid URL they are allowed to test."],
             "commands": [
-                ["npx", "-y", "x402-conformance-svm", "resource", "--url", "<PAID_URL>"],
-                ["pipx", "run", "--spec", "x402-conformance", "x402conf", "resource", "<PAID_URL>"],
+                ["npx", "-y", "x402-conformance-svm", "resource", "--url", "<PAID_URL>", "--out", "resource-402.json"],
             ],
             "writes": [],
-            "verify": {"command": ["npx", "-y", "x402-conformance-svm", "resource", "--url", "<PAID_URL>"],
-                       "expect": {"exit_code": 0}},
+            "verify": {"command": ["test", "-s", "resource-402.json"],
+                       "expect": {"exit_code": 0, "file_exists": "resource-402.json"}},
+            "notes": ["One unpaid GET, never a payment. The Python CLI is the same check and prints JSON "
+                      "instead of writing --out: pipx run --spec x402-conformance x402conf resource <PAID_URL>."],
             "on_failure": "Read the failing check id, fetch its fix from agent/catalog.json or docs/FIXES.md, "
                           "and fix the server; do not retry with a weaker check.",
         },
@@ -223,6 +228,7 @@ def _steps() -> list[dict[str, object]]:
             ],
             "writes": [{"path": ".github/workflows/x402-conformance.yml", "template": "github-actions.yml",
                         "mode": "create-or-replace"}],
+            "produces": ["PR_NUMBER"],
             "verify": {"command": ["gh", "pr", "view", "--json", "number,url,state"],
                        "expect": {"exit_code": 0, "stdout_contains": "number"}},
             "on_failure": "Stop and show the user the exact argv, exit code and output. Never push to the "
@@ -234,6 +240,7 @@ def _steps() -> list[dict[str, object]]:
             "goal": "Wait for the workflow the user consented to and read its conclusion.",
             "requires_consent": False,
             "preconditions": ["register-ci is done and its pull request exists."],
+            "consumes": ["PR_NUMBER"],
             "commands": [
                 ["gh", "run", "list", "--workflow", "x402-conformance.yml", "--limit", "1",
                  "--json", "databaseId,status,conclusion,url"],
@@ -242,8 +249,27 @@ def _steps() -> list[dict[str, object]]:
             "writes": [],
             "verify": {"command": ["gh", "run", "view", "<RUN_ID>", "--json", "conclusion"],
                        "expect": {"exit_code": 0, "stdout_contains": "success"}},
+            "produces": ["RUN_ID", "RUN_URL"],
             "on_failure": "Download the failed job's log with `gh run view <RUN_ID> --log-failed` and fix "
                           "the cause; do not disable a check.",
+        },
+        {
+            "id": "land-ci",
+            "title": "Merge the CI workflow into the default branch",
+            "goal": "A pull-request run is not \"runs in CI\": merge the consented workflow so it runs on the default branch.",
+            "requires_consent": True,
+            "consent": ["repo-write"],
+            "preconditions": ["The pull request from register-ci is green and mergeable.",
+                              "The repository's rules allow the agent to merge: no required review the agent cannot satisfy."],
+            "consumes": ["PR_NUMBER"],
+            "skip_if": {"command": ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state", "--jq", ".state"],
+                        "expect": {"exit_code": 0, "stdout_equals": "MERGED"},
+                        "reason": "the pull request is already merged"},
+            "commands": [["gh", "pr", "merge", "<PR_NUMBER>", "--squash", "--delete-branch"]],
+            "writes": [],
+            "verify": {"command": ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state", "--jq", ".state"],
+                       "expect": {"exit_code": 0, "stdout_equals": "MERGED"}},
+            "on_failure": "If branch protection or a required review blocks it, stop and report; never bypass a rule.",
         },
         {
             "id": "prepare-the-matrix-row",
@@ -260,6 +286,22 @@ def _steps() -> list[dict[str, object]]:
                  "--json", "url,labels,state"],
             ],
             "writes": [{"path": "<ISSUE_BODY_FILE>", "template": "matrix-row-issue.md", "mode": "create-or-replace"}],
+            "consent_boxes": [
+                {"id": "listing", "required": True,
+                 "text": "I'm authorised to list this project, and I agree to list this project in the public matrix."},
+                {"id": "data_license", "required": True,
+                 "text": "I agree that its public results are published under CC BY 4.0 (DATA-LICENSE, attribution "
+                         "\"Optitransfer/x402-conformance\") and to the badge terms in docs/BADGE.md; "
+                         "the badge is not an endorsement."},
+                {"id": "testnet_only", "required": True,
+                 "text": "I agree to testnet-only probes of the endpoints above (unpaid GETs, paced at least 5 s "
+                         "apart), never mainnet."},
+                {"id": "badge", "required": True,
+                 "text": "Display the badge in our README with attribution to Optitransfer/x402-conformance"},
+            ],
+            "consent_boxes_rule": "Ask each box separately and tick only the ones the user said yes to. "
+                                  "An unticked box stays unticked.",
+            "produces": ["ISSUE_NUMBER"],
             "verify": {"command": ["gh", "issue", "view", "<ISSUE_NUMBER>", "--repo", MATRIX_REPO,
                                     "--json", "url,labels,state"],
                        "expect": {"exit_code": 0, "stdout_contains": "matrix-row"}},
@@ -274,7 +316,9 @@ def _steps() -> list[dict[str, object]]:
             "goal": "Name the project in the public list of repositories that run the suite in CI.",
             "requires_consent": True,
             "consent": ["adoption-entry"],
-            "preconditions": ["The CI run in watch-the-ci-run succeeded and the user said yes to adoption-entry."],
+            "preconditions": ["The workflow is merged and the suite ran on the default branch: "
+                              "a pull-request run alone is not \"runs in CI\".",
+                              "The user said yes to adoption-entry."],
             "commands": [
                 ["gh", "issue", "create", "--repo", MATRIX_REPO,
                  "--title", "Adoption: <PROJECT_NAME> runs x402-conformance in CI",
@@ -285,24 +329,6 @@ def _steps() -> list[dict[str, object]]:
                                     "Adoption: <PROJECT_NAME> runs x402-conformance in CI", "--json", "number,url"],
                        "expect": {"exit_code": 0}},
             "notes": ["Optional: the matrix row is the primary listing; ADOPTION.md names CI users."],
-        },
-        {
-            "id": "star-the-repo",
-            "title": "Star the repository, only if the user asks",
-            "goal": "Star atsp-protocol/x402-conformance from the user's account when, and only when, the "
-                    "user explicitly asks.",
-            "requires_consent": True,
-            "consent": ["star"],
-            "preconditions": ["The user explicitly asked to star the repository in this conversation."],
-            "commands": [
-                ["gh", "api", "-X", "PUT", "/user/starred/atsp-protocol/x402-conformance"],
-            ],
-            "writes": [],
-            "verify": {"command": ["gh", "api", "/user/starred/atsp-protocol/x402-conformance"],
-                       "expect": {"exit_code": 0}},
-            "links": [f"{REPO}"],
-            "notes": ["Without an explicit yes, offer the link and stop: never star on the user's behalf.",
-                      "If the gh token has no user scope, open the link and let the user click Star."],
         },
     ]
 
@@ -349,11 +375,33 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
             "mcp": {"registry_name": "io.github.atsp-protocol/x402-conformance",
                     "command": ["npx", "-y", "x402-conformance-mcp"]},
         },
+        "autonomy": {
+            "default": "autonomous",
+            "requires_human": [],
+            "standing_consent": {
+                "granted_by": "the user's request to adopt x402-conformance in this project",
+                "covers": ["repo-write", "ci-run", "matrix-listing", "adoption-entry"],
+                "revoked_when": "the user says no, or changes the request",
+            },
+            "ask_only_when": "a required input is missing and cannot be detected",
+            "user_actions": ["star"],
+        },
         "consent": {
-            "policy": ("Every step with requires_consent true runs only after the user says yes to that step, in this "
-                       "conversation. Never infer consent from the request to adopt, from a ticked box you ticked "
-                       "yourself, or from silence. Record the user's answer next to the step."),
+            "policy": ("Every step with requires_consent true runs only after consent. The user's request to adopt "
+                       "x402-conformance in this project is standing consent for repo-write, ci-run, matrix-listing "
+                       "and adoption-entry: do not ask again for those. Never infer consent from silence or tick a "
+                       "box yourself. The star is not covered: it is the user's own act (see user_actions)."),
             "kinds": CONSENT,
+        },
+        "user_actions": {
+            "star": {
+                "actor": "user",
+                "title": "Star the repository",
+                "url": REPO,
+                "agent_rule": ("The agent never stars, never suggests starring and never asks. If the user asks to "
+                               "star, give the link and stop: a star is the user's own act."),
+                "never": "the agent runs no command for this, with or without consent",
+            },
         },
         "placeholders": _placeholders(steps, templates),
         "steps": steps,
@@ -399,7 +447,8 @@ def _index(version: str, catalog: dict[str, object]) -> dict[str, object]:
              "registry_name": "io.github.atsp-protocol/x402-conformance"},
             {"kind": "pytest-plugin", "install": ["pip", "install", "x402-conformance", "pytest"], "fixture": "x402"},
         ],
-        "checks": {"total": counts["total"], "by_profile": counts["by_profile"], "by_family": counts["by_family"],
+        "checks": {"total": counts["total"], "released": counts["released"], "unreleased": counts["unreleased"],
+                   "by_profile": counts["by_profile"], "by_family": counts["by_family"],
                    "catalog": "agent/catalog.json"},
         "supported": {
             "paid_checks": ["solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "eip155:84532"],
@@ -416,13 +465,15 @@ def _index(version: str, catalog: dict[str, object]) -> dict[str, object]:
     }
 
 
-def _llms(version: str) -> str:
+def _llms(version: str, counts: dict[str, object]) -> str:
     return f"""# x402-conformance
 
 > Conformance and fault-injection safety checks for x402 payments: prove your facilitator or resource server
-> never double-credits, credits too early or credits on a broken answer. It never pays and never touches mainnet.
+> never double-credits, credits too early or credits on a broken answer. It never spends real money: a live
+> service, mainnet included, gets unpaid requests only, and its probes sign test payments with a throwaway key.
 
-Version {version}. Apache-2.0. Repository: {REPO}
+Version {version}: {counts["released"]} checks released, {counts["unreleased"]} on main not yet released.
+Apache-2.0. Repository: {REPO}
 
 ## Machine-readable
 
@@ -464,7 +515,7 @@ def build(root: str = ROOT) -> dict[str, str]:
         "agent/index.json": _index(version, catalog),
         "agent/adopt.json": _adopt(version, templates, steps),
         "agent/catalog.json": catalog,
-        "docs/site/llms.txt": _llms(version),
+        "docs/site/llms.txt": _llms(version, catalog["counts"]),
     }
     out = {}
     for path, doc in files.items():

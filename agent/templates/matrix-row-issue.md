@@ -44,3 +44,13 @@ _No response_
 - [ ] Install the notify hook so each new release joins the x402-conformance run queue (free for six months; needs the testnet endpoint above)
 - [ ] Optional: also allow one unpaid HEAD request per tier-1 run (R16a, is HEAD paywalled like GET). Without it R16a is left to the self-hosted run
 - [ ] Optional reruns: rerun the same checks on each new release of my project and of the suite during the free period
+
+### url mode (a service that runs only in production)
+- [ ] unpaid_live: my CI may send unpaid GET requests to my own URL (needed for a url-mode row)
+- [ ] unpaid_post: my CI may send one unpaid POST, with the body my /.well-known/x402 declares, to my own URL
+
+### Maintainer run
+- [ ] Optitransfer may run the suite against the endpoint or package named here, by arrangement
+
+### Facilitator operator
+- [ ] I operate this facilitator and give Optitransfer written permission for the unpaid facilitator run

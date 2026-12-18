@@ -73,6 +73,8 @@
   ],
   "checks": {
     "total": 99,
+    "released": 89,
+    "unreleased": 10,
     "by_profile": {
       "normative": 47,
       "resilience": 17,

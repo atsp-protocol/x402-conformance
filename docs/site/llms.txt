@@ -1,9 +1,11 @@
 # x402-conformance
 
 > Conformance and fault-injection safety checks for x402 payments: prove your facilitator or resource server
-> never double-credits, credits too early or credits on a broken answer. It never pays and never touches mainnet.
+> never double-credits, credits too early or credits on a broken answer. It never spends real money: a live
+> service, mainnet included, gets unpaid requests only, and its probes sign test payments with a throwaway key.
 
-Version 1.7.2. Apache-2.0. Repository: https://github.com/atsp-protocol/x402-conformance
+Version 1.7.2: 89 checks released, 10 on main not yet released.
+Apache-2.0. Repository: https://github.com/atsp-protocol/x402-conformance
 
 ## Machine-readable
 

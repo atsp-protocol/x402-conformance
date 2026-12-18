@@ -84,12 +84,31 @@ class AgentSurface(unittest.TestCase):
             self.assertLessEqual(set(s["consent"]), kinds, s["id"])
         self.assertGreaterEqual(gated, 3)
 
-    def test_starring_needs_an_explicit_yes(self) -> None:
-        star = self.steps["star-the-repo"]
-        self.assertTrue(star["requires_consent"])
-        self.assertEqual(star["consent"], ["star"])
-        self.assertIn("explicitly asked", star["preconditions"][0])
-        self.assertTrue(any("never star" in n.lower() for n in star["notes"]))
+    def test_starring_is_the_users_own_act(self) -> None:
+        self.assertNotIn("star-the-repo", self.steps)
+        star = self.adopt["user_actions"]["star"]
+        self.assertEqual(star["actor"], "user")
+        self.assertIn("never stars", star["agent_rule"])
+        self.assertNotIn("star", self.adopt["consent"]["kinds"])
+        for step, cmd in self._commands():
+            self.assertNotIn("starred", " ".join(cmd), step)
+
+    def test_skip_predicates_and_produced_values_are_well_formed(self) -> None:
+        produced = set()
+        for s in self.adopt["steps"]:
+            produced |= set(s.get("produces", []))
+        for s in self.adopt["steps"]:
+            for name in s.get("consumes", []):
+                self.assertIn(name, produced, s["id"])
+            skip = s.get("skip_if")
+            if skip:
+                self.assertIsInstance(skip["command"], list)
+                self.assertTrue(skip["reason"], s["id"])
+                self.assertTrue(set(skip["expect"]) <= {"exit_code", "stdout_equals", "stdout_not_equals",
+                                                        "stdout_contains", "stdout_not_contains", "file_exists"})
+            expect = s["verify"]["expect"]
+            self.assertTrue(set(expect) <= {"exit_code", "stdout_equals", "stdout_not_equals", "stdout_contains",
+                                            "stdout_not_contains", "file_exists"})
 
     def test_commands_are_argv_arrays_and_never_shell_strings(self) -> None:
         for step, cmd in self._commands():
@@ -134,6 +153,27 @@ class AgentSurface(unittest.TestCase):
                 continue
             self.assertIn(label, sections, key)
         self.assertIn("Consent", sections)
+
+    def test_matrix_consent_boxes_are_the_forms_required_boxes(self) -> None:
+        step = self.steps["prepare-the-matrix-row"]
+        boxes = step["consent_boxes"]
+        with open(os.path.join(ROOT, ".github", "ISSUE_TEMPLATE", "matrix-row.yml"), encoding="utf-8") as f:
+            form = yaml.safe_load(f)
+        required = []
+        for item in form["body"]:
+            if item["type"] == "checkboxes":
+                required += [o["label"] for o in item["attributes"]["options"] if o.get("required")]
+        self.assertEqual(required, [b["text"] for b in boxes if b["required"]])
+        body = self.adopt["templates"]["matrix-row-issue.md"]["content"]
+        for b in boxes:
+            self.assertIn(f"- [ ] {b['text']}", body)
+
+    def test_the_release_counts_are_labelled(self) -> None:
+        counts = self.catalog["counts"]
+        self.assertEqual(counts["released"] + counts["unreleased"], counts["total"])
+        self.assertEqual(counts["released"], sum(counts["by_first_release"].values()))
+        self.assertEqual(self.index["checks"]["released"], counts["released"])
+        self.assertEqual(self.index["checks"]["unreleased"], counts["unreleased"])
 
     def test_the_catalogue_matches_the_suite(self) -> None:
         ids = {c["id"] for c in self.catalog["checks"]}

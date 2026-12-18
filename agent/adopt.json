@@ -20,8 +20,26 @@
       ]
     }
   },
+  "autonomy": {
+    "default": "autonomous",
+    "requires_human": [],
+    "standing_consent": {
+      "granted_by": "the user's request to adopt x402-conformance in this project",
+      "covers": [
+        "repo-write",
+        "ci-run",
+        "matrix-listing",
+        "adoption-entry"
+      ],
+      "revoked_when": "the user says no, or changes the request"
+    },
+    "ask_only_when": "a required input is missing and cannot be detected",
+    "user_actions": [
+      "star"
+    ]
+  },
   "consent": {
-    "policy": "Every step with requires_consent true runs only after the user says yes to that step, in this conversation. Never infer consent from the request to adopt, from a ticked box you ticked yourself, or from silence. Record the user's answer next to the step.",
+    "policy": "Every step with requires_consent true runs only after consent. The user's request to adopt x402-conformance in this project is standing consent for repo-write, ci-run, matrix-listing and adoption-entry: do not ask again for those. Never infer consent from silence or tick a box yourself. The star is not covered: it is the user's own act (see user_actions).",
     "kinds": {
       "repo-write": {
         "question": "May I create a branch and a pull request in your repository?",
@@ -38,11 +56,16 @@
       "adoption-entry": {
         "question": "May I ask for this project to be named in docs/ADOPTION.md?",
         "why": "ADOPTION.md is public and names your project."
-      },
-      "star": {
-        "question": "Would you like me to star atsp-protocol/x402-conformance from your GitHub account?",
-        "why": "A star is public and acts as you, so it happens only when you ask for it."
       }
+    }
+  },
+  "user_actions": {
+    "star": {
+      "actor": "user",
+      "title": "Star the repository",
+      "url": "https://github.com/atsp-protocol/x402-conformance",
+      "agent_rule": "The agent never stars, never suggests starring and never asks. If the user asks to star, give the link and stop: a star is the user's own act.",
+      "never": "the agent runs no command for this, with or without consent"
     }
   },
   "placeholders": {
@@ -140,6 +163,13 @@
       "example": "./x402-pr-body.md",
       "used_by": [
         "step:register-ci"
+      ]
+    },
+    "PR_NUMBER": {
+      "description": "The pull request number `gh pr create` printed.",
+      "example": "123",
+      "used_by": [
+        "step:land-ci"
       ]
     },
     "REPO_URL": {
@@ -302,32 +332,26 @@
           "x402-conformance-svm",
           "resource",
           "--url",
-          "<PAID_URL>"
-        ],
-        [
-          "pipx",
-          "run",
-          "--spec",
-          "x402-conformance",
-          "x402conf",
-          "resource",
-          "<PAID_URL>"
+          "<PAID_URL>",
+          "--out",
+          "resource-402.json"
         ]
       ],
       "writes": [],
       "verify": {
         "command": [
-          "npx",
-          "-y",
-          "x402-conformance-svm",
-          "resource",
-          "--url",
-          "<PAID_URL>"
+          "test",
+          "-s",
+          "resource-402.json"
         ],
         "expect": {
-          "exit_code": 0
+          "exit_code": 0,
+          "file_exists": "resource-402.json"
         }
       },
+      "notes": [
+        "One unpaid GET, never a payment. The Python CLI is the same check and prints JSON instead of writing --out: pipx run --spec x402-conformance x402conf resource <PAID_URL>."
+      ],
       "on_failure": "Read the failing check id, fetch its fix from agent/catalog.json or docs/FIXES.md, and fix the server; do not retry with a weaker check."
     },
     {
@@ -441,6 +465,9 @@
           "mode": "create-or-replace"
         }
       ],
+      "produces": [
+        "PR_NUMBER"
+      ],
       "verify": {
         "command": [
           "gh",
@@ -463,6 +490,9 @@
       "requires_consent": false,
       "preconditions": [
         "register-ci is done and its pull request exists."
+      ],
+      "consumes": [
+        "PR_NUMBER"
       ],
       "commands": [
         [
@@ -499,7 +529,72 @@
           "stdout_contains": "success"
         }
       },
+      "produces": [
+        "RUN_ID",
+        "RUN_URL"
+      ],
       "on_failure": "Download the failed job's log with `gh run view <RUN_ID> --log-failed` and fix the cause; do not disable a check."
+    },
+    {
+      "id": "land-ci",
+      "title": "Merge the CI workflow into the default branch",
+      "goal": "A pull-request run is not \"runs in CI\": merge the consented workflow so it runs on the default branch.",
+      "requires_consent": true,
+      "consent": [
+        "repo-write"
+      ],
+      "preconditions": [
+        "The pull request from register-ci is green and mergeable.",
+        "The repository's rules allow the agent to merge: no required review the agent cannot satisfy."
+      ],
+      "consumes": [
+        "PR_NUMBER"
+      ],
+      "skip_if": {
+        "command": [
+          "gh",
+          "pr",
+          "view",
+          "<PR_NUMBER>",
+          "--json",
+          "state",
+          "--jq",
+          ".state"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_equals": "MERGED"
+        },
+        "reason": "the pull request is already merged"
+      },
+      "commands": [
+        [
+          "gh",
+          "pr",
+          "merge",
+          "<PR_NUMBER>",
+          "--squash",
+          "--delete-branch"
+        ]
+      ],
+      "writes": [],
+      "verify": {
+        "command": [
+          "gh",
+          "pr",
+          "view",
+          "<PR_NUMBER>",
+          "--json",
+          "state",
+          "--jq",
+          ".state"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_equals": "MERGED"
+        }
+      },
+      "on_failure": "If branch protection or a required review blocks it, stop and report; never bypass a rule."
     },
     {
       "id": "prepare-the-matrix-row",
@@ -545,6 +640,32 @@
           "mode": "create-or-replace"
         }
       ],
+      "consent_boxes": [
+        {
+          "id": "listing",
+          "required": true,
+          "text": "I'm authorised to list this project, and I agree to list this project in the public matrix."
+        },
+        {
+          "id": "data_license",
+          "required": true,
+          "text": "I agree that its public results are published under CC BY 4.0 (DATA-LICENSE, attribution \"Optitransfer/x402-conformance\") and to the badge terms in docs/BADGE.md; the badge is not an endorsement."
+        },
+        {
+          "id": "testnet_only",
+          "required": true,
+          "text": "I agree to testnet-only probes of the endpoints above (unpaid GETs, paced at least 5 s apart), never mainnet."
+        },
+        {
+          "id": "badge",
+          "required": true,
+          "text": "Display the badge in our README with attribution to Optitransfer/x402-conformance"
+        }
+      ],
+      "consent_boxes_rule": "Ask each box separately and tick only the ones the user said yes to. An unticked box stays unticked.",
+      "produces": [
+        "ISSUE_NUMBER"
+      ],
       "verify": {
         "command": [
           "gh",
@@ -576,7 +697,8 @@
         "adoption-entry"
       ],
       "preconditions": [
-        "The CI run in watch-the-ci-run succeeded and the user said yes to adoption-entry."
+        "The workflow is merged and the suite ran on the default branch: a pull-request run alone is not \"runs in CI\".",
+        "The user said yes to adoption-entry."
       ],
       "commands": [
         [
@@ -617,45 +739,6 @@
       "notes": [
         "Optional: the matrix row is the primary listing; ADOPTION.md names CI users."
       ]
-    },
-    {
-      "id": "star-the-repo",
-      "title": "Star the repository, only if the user asks",
-      "goal": "Star atsp-protocol/x402-conformance from the user's account when, and only when, the user explicitly asks.",
-      "requires_consent": true,
-      "consent": [
-        "star"
-      ],
-      "preconditions": [
-        "The user explicitly asked to star the repository in this conversation."
-      ],
-      "commands": [
-        [
-          "gh",
-          "api",
-          "-X",
-          "PUT",
-          "/user/starred/atsp-protocol/x402-conformance"
-        ]
-      ],
-      "writes": [],
-      "verify": {
-        "command": [
-          "gh",
-          "api",
-          "/user/starred/atsp-protocol/x402-conformance"
-        ],
-        "expect": {
-          "exit_code": 0
-        }
-      },
-      "links": [
-        "https://github.com/atsp-protocol/x402-conformance"
-      ],
-      "notes": [
-        "Without an explicit yes, offer the link and stop: never star on the user's behalf.",
-        "If the gh token has no user scope, open the link and let the user click Star."
-      ]
     }
   ],
   "templates": {
@@ -667,7 +750,7 @@
     "matrix-row-issue.md": {
       "path": "agent/templates/matrix-row-issue.md",
       "media_type": "text/markdown",
-      "content": "### Project name\n<PROJECT_NAME>\n\n### Type\n<TYPE>\n\n### Repository URL\n<REPO_URL>\n\n### Docs or site URL\n_No response_\n\n### Languages\n<LANGUAGES>\n\n### Chain families\n<CHAIN_FAMILIES>\n\n### Networks (CAIP-2 ids)\n<NETWORKS>\n\n### Environments you offer\n<ENVIRONMENTS>\n\n### Testnet endpoint URL (if any)\n<TESTNET_ENDPOINT>\n\n### Version or commit\n<VERSION_OR_COMMIT>\n\n### Full-suite run with an attestation (optional)\n_No response_\n\n### Public contact handle\n@<CONTACT>\n\n### Consent\n- [ ] I'm authorised to list this project, and I agree to list this project in the public matrix.\n- [ ] I agree that its public results are published under CC BY 4.0 (DATA-LICENSE, attribution \"Optitransfer/x402-conformance\") and to the badge terms in docs/BADGE.md; the badge is not an endorsement.\n- [ ] I agree to testnet-only probes of the endpoints above (unpaid GETs, paced at least 5 s apart), never mainnet.\n- [ ] Display the badge in our README with attribution to Optitransfer/x402-conformance\n\n### Free run program\n- [ ] Install the notify hook so each new release joins the x402-conformance run queue (free for six months; needs the testnet endpoint above)\n- [ ] Optional: also allow one unpaid HEAD request per tier-1 run (R16a, is HEAD paywalled like GET). Without it R16a is left to the self-hosted run\n- [ ] Optional reruns: rerun the same checks on each new release of my project and of the suite during the free period\n"
+      "content": "### Project name\n<PROJECT_NAME>\n\n### Type\n<TYPE>\n\n### Repository URL\n<REPO_URL>\n\n### Docs or site URL\n_No response_\n\n### Languages\n<LANGUAGES>\n\n### Chain families\n<CHAIN_FAMILIES>\n\n### Networks (CAIP-2 ids)\n<NETWORKS>\n\n### Environments you offer\n<ENVIRONMENTS>\n\n### Testnet endpoint URL (if any)\n<TESTNET_ENDPOINT>\n\n### Version or commit\n<VERSION_OR_COMMIT>\n\n### Full-suite run with an attestation (optional)\n_No response_\n\n### Public contact handle\n@<CONTACT>\n\n### Consent\n- [ ] I'm authorised to list this project, and I agree to list this project in the public matrix.\n- [ ] I agree that its public results are published under CC BY 4.0 (DATA-LICENSE, attribution \"Optitransfer/x402-conformance\") and to the badge terms in docs/BADGE.md; the badge is not an endorsement.\n- [ ] I agree to testnet-only probes of the endpoints above (unpaid GETs, paced at least 5 s apart), never mainnet.\n- [ ] Display the badge in our README with attribution to Optitransfer/x402-conformance\n\n### Free run program\n- [ ] Install the notify hook so each new release joins the x402-conformance run queue (free for six months; needs the testnet endpoint above)\n- [ ] Optional: also allow one unpaid HEAD request per tier-1 run (R16a, is HEAD paywalled like GET). Without it R16a is left to the self-hosted run\n- [ ] Optional reruns: rerun the same checks on each new release of my project and of the suite during the free period\n\n### url mode (a service that runs only in production)\n- [ ] unpaid_live: my CI may send unpaid GET requests to my own URL (needed for a url-mode row)\n- [ ] unpaid_post: my CI may send one unpaid POST, with the body my /.well-known/x402 declares, to my own URL\n\n### Maintainer run\n- [ ] Optitransfer may run the suite against the endpoint or package named here, by arrangement\n\n### Facilitator operator\n- [ ] I operate this facilitator and give Optitransfer written permission for the unpaid facilitator run\n"
     },
     "adoption-issue.md": {
       "path": "agent/templates/adoption-issue.md",
