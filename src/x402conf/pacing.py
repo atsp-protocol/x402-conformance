@@ -34,9 +34,23 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _NO_REDIRECT = urllib.request.build_opener(_NoRedirect)
 
 
+class SchemeRefused(ValueError):
+    """The URL's scheme is not http or https; nothing was opened."""
+
+
+def require_http(url: Any) -> None:
+    """Only http and https URLs are ever fetched. urllib also opens file:, ftp: and data: URLs, so a caller's string is
+    checked before any opener sees it: the default one and one the caller passes."""
+    scheme = urllib.parse.urlsplit(str(getattr(url, "full_url", url))).scheme.lower()
+    if scheme not in ("http", "https"):
+        raise SchemeRefused(f"only http and https URLs are fetched; this one's scheme is {scheme or 'missing'!r}, "
+                            "so nothing was sent")
+
+
 def urlopen_no_redirect(req: Any, *a: Any, **kw: Any) -> Any:
-    """urllib.request.urlopen's signature, never following a redirect (XC-142). Every path of the suite that sends a
-    request without an opener of its own uses this one."""
+    """urllib.request.urlopen's signature, never following a redirect (XC-142) and never opening a URL that is not http
+    or https. Every path of the suite that sends a request without an opener of its own uses this one."""
+    require_http(req)
     return _NO_REDIRECT.open(req, *a, **kw)
 
 

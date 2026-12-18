@@ -470,10 +470,14 @@ def badge(rows: list[dict[str, Any]], result: str | None = None) -> dict[str, An
 
 
 def _gh(method: str, url: str, token: str, body: Any = None) -> Any:
+    """One GitHub API call. The token goes only where it was addressed: over https (http on loopback, for tests), and
+    never on to a redirect target: a 3xx is raised as the answer, as everywhere else in the suite (XC-142)."""
+    if urllib.parse.urlsplit(url).scheme.lower() != "https" and not PG.is_loopback(url):
+        raise ValueError("the GitHub API URL is not https, so the token was not sent")
     req = urllib.request.Request(url, method=method, data=None if body is None else json.dumps(body).encode(),
                                  headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
                                           "Content-Type": "application/json", "User-Agent": "x402-conformance"})
-    with urllib.request.urlopen(req, timeout=20) as r:
+    with PG.urlopen_no_redirect(req, timeout=20) as r:
         return json.loads(r.read() or b"null")
 
 
