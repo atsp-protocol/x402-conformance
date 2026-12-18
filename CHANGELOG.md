@@ -78,6 +78,23 @@
   its run in a form the suite does not write. A file without the fields is judged as before only when it names a
   release that did not write them (1.7.2 or earlier); a file of a later release must carry them. A run outside a
   workflow (no run id in the environment) writes no partial block.
+- The footer printed after a run said "All checks passed. Add the badge to your README" whenever no check failed. That
+  included a run that checked nothing, and every integration printed it: the Python CLI and pytest plugin, the TS CLI
+  and testing helper, and the MCP tool.
+
+  It now shows the badge line only for a completed run in which at least one check passed and none failed or was
+  unsupported. Otherwise it says why there is no badge: the run did not complete, no check ran, no check passed (with
+  the unsupported and not-applicable counts), or some checks were unsupported.
+
+  Released 1.7.2 prints the false line in both ports. Run once on loopback:
+  - `npx x402-conformance-svm@1.7.2 probe` with a `--start` server that exits at once exits 2, prints "All checks
+    passed", then "your server (--start) exited with code 7 before it answered";
+  - the Python package's footer prints it for a report with zero checks, all unsupported, or all not applicable.
+
+  The Action's summary now also fails a requested results file (`live.json`, `resource-402.json`,
+  `resource-server.json`) that holds no check, instead of passing it with nothing run.
+
+  Exit codes are unchanged.
 
 ## 1.7.2 (2026-12-16)
 - The contract: XC-240, Release 1.7.2, carries everything merged since 1.7.1. It adds no check id: the catalogue

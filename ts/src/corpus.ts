@@ -83,10 +83,26 @@ export function shareUrl(c: CorpusCase): string | null {
   return `${REPO}/issues/new?${q.toString()}`;
 }
 
+/** Why a run with no failure still earns no badge, or null when it does: the badge needs a completed run in which at
+ * least one check passed and none failed or was unsupported. A run that checked nothing passed nothing. */
+export function whyNoBadge(report: Report): string | null {
+  const rs = report.results ?? [];
+  const passed = rs.filter((r) => r.pass && r.status === "pass").length;
+  const unsupported = rs.filter((r) => r.status === "unsupported").length;
+  const na = rs.filter((r) => r.status === "not_applicable").length;
+  if (report.error) return `the run did not complete (${report.error})`;
+  if (!rs.length) return "no check ran";
+  if (!passed) return `no check passed (${unsupported} unsupported, ${na} not applicable)`;
+  if (unsupported) return `${unsupported} check(s) unsupported, so the run is not a full pass`;
+  return null;
+}
+
 /** The footer every integration prints after a run: the corpus, how to contribute, and the badge. */
 export function funnelFooter(report: Report): string {
   const lines = [`x402-conformance ${report.version} via ${report.via}. Corpus of known x402 failures: ${LINKS.corpus}`];
+  const noBadge = whyNoBadge(report);
   if (report.summary.failed) lines.push(`Share this failure as an anonymised corpus case (opt-in, reviewed by you first): re-run with --share, or ${LINKS.contribute}`);
+  else if (noBadge) lines.push(`No badge: ${noBadge}.`);
   else lines.push(`All checks passed. Add the badge to your README: ${LINKS.badge}`);
   lines.push(`Using it from other stacks: ${LINKS.using}`);
   return lines.join("\n");
