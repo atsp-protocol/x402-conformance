@@ -3,8 +3,9 @@
 - R8 corrects a false failure: a 202 that acknowledges a pending settlement may carry the SettleResponse's own `amount`
   (a digit string, atomic units) and `extensions` (an object; its contents are protocol data and are not read as
   content) beside the pending state, as the V2 specification's SettleResponse lists them. Before, either field made the
-  body count as content. An `amount` or `extensions` of another type, and any other top-level field, still count as
-  content, so a resource returned beside the pending state still fails R8.
+  body count as content. An `amount` or `extensions` of another type, an `extensions` larger than 1024 bytes of JSON (its
+  contents are not read, so the bound keeps a resource from riding inside it; R8's detail names the size), and any other
+  top-level field still count as content, so a resource returned beside the pending state still fails R8.
 - A rerun of a listed row moves the row's version with its new evidence: `tools/row_from_evidence.py --update` replaces
   the evidence folder and sets `matrix/rows/<slug>.json`'s version to the version the run recorded (only after the
   passing gate: a run that does not pass refreshes nothing); `--version` only asserts what the run recorded;

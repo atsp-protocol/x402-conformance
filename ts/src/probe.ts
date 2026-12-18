@@ -119,6 +119,16 @@ const PENDING_KEYS = new Set(["status", "success", "errorReason", "errorMessage"
   "message", "error", "retryAfter", "amount", "extensions"]);
 /** `amount` as the spec gives it: a string of digits (atomic units; at most 78 digits, the length of 2^256). */
 const AMOUNT_RE = /^[0-9]{1,78}$/;
+/** The largest `extensions` object (its JSON, in UTF-8 bytes) a pending acknowledgement may carry. Its contents are not
+ * read, so the bound is what keeps a resource from riding inside it: a larger one counts as content (a false fail, never
+ * a false pass). */
+export const EXTENSIONS_MAX = 1024;
+/** The UTF-8 byte size of a body's `extensions` JSON when it is over EXTENSIONS_MAX, else null. */
+export function extensionsOverBound(body: any): number | null {
+  if (!body || typeof body !== "object" || body.extensions === undefined) return null;
+  const n = Buffer.byteLength(JSON.stringify(body.extensions), "utf8");
+  return n > EXTENSIONS_MAX ? n : null;
+}
 /** The free-text pending fields, and the longest note they may carry before it counts as content. */
 const TEXT_KEYS = ["message", "error", "errorMessage"] as const;
 const TEXT_MAX = 200;
@@ -150,6 +160,7 @@ export function pendingAck(r: { status: number; body: string; headers: Record<st
     if (body.amount !== undefined && !(typeof body.amount === "string" && AMOUNT_RE.test(body.amount))) return false;
     if (body.extensions !== undefined
       && !(body.extensions !== null && typeof body.extensions === "object" && !Array.isArray(body.extensions))) return false;
+    if (extensionsOverBound(body) !== null) return false;
     // Free-text fields may carry a short note, never the resource: a value longer than TEXT_MAX, or not a string or
     // number, counts as content.
     for (const k of TEXT_KEYS) {
@@ -272,7 +283,13 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
     // not grade it, and it is not a pass (XC-140).
     // R8: a 202 that only acknowledges the pending settlement is not served (pendingAck); every other 2xx is.
     const pendingOnly = mode === "settle_pending" && pendingAck(r, accepted.network);
-    if (served(r) && !pendingOnly) out.push(res(check, false, detail));
+    if (served(r) && !pendingOnly) {
+      // Say why a 202 with the pending state was not taken as an acknowledgement when its extensions were too large.
+      let big: number | null = null;
+      if (mode === "settle_pending" && r.status === 202) { try { big = extensionsOverBound(JSON.parse(r.body)); } catch { big = null; } }
+      out.push(res(check, false, big === null ? detail
+        : { ...detail, reason: `extensions is ${big} bytes, over the ${EXTENSIONS_MAX}-byte bound: read as content` }));
+    }
     else if (pendingOnly) out.push(res(check, true, { ...detail, pending_acknowledged: true }));
     else if (r.facilitator_calls.settle === 0) out.push(res(check, false, { ...detail, reason: NEVER_REACHED }, "unsupported"));
     else out.push(res(check, true, detail));
