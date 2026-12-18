@@ -237,7 +237,7 @@
      "raise to the owner"
     ]
    },
-   "description": "S5 passes a facilitator that answers every advertised kind isValid false with a reason, by design: it grades that each answer is structured, and the payload it sends is not a valid payment for each kind (reproduced on main 77c63488 by running _s5 on a double that answers every kind isValid false with a reason: pass; read at src/x402conf/harness.py lines 1050 to 1085). This task says so in S5's text and in docs/COVERAGE.md. Whether an advertised kind accepts a valid payment becomes a separate named check (per-family signed vectors) or stays out: the owner chooses; this task covers the wording only.",
+   "description": "S5 passes a facilitator that answers every advertised kind isValid false with a reason, by design: it grades that each answer is structured, and the payload it sends is not a valid payment for each kind (reproduced on main 77c63488 by running _s5 on a double that answers every kind isValid false with a reason: pass; read at src/x402conf/harness.py lines 1050 to 1085). This task says so in S5's text and in docs/COVERAGE.md. Whether an advertised kind accepts a valid payment becomes a separate named check (per-family signed vectors) or stays out: the owner chooses; this task covers the wording only. The owner's choice was: A named check that an advertised kind accepts a correctly signed payment: add it as a new task, or leave it out. Option taken for this fold: wording only; no new check (a named check that an advertised kind accepts a correctly signed payment can come as a task of its own).",
    "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
    "scope": {
     "allow": [
@@ -291,7 +291,6 @@
      }
     }
    ],
-   "owner_choice": "A named check that an advertised kind accepts a correctly signed payment: add it as a new task, or leave it out.",
    "stop_rules": [
     "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
    ]
@@ -757,7 +756,7 @@
      "raise to the owner"
     ]
    },
-   "description": "extensions.py holds six normative checks (EIP-2612, ERC-20 approval, offer, receipt, builder code, HTTP message signatures) that return lists of problems, are called only by tests, and have no catalogue id, so they are outside the 89-check count and traceability (read on main 77c63488: src/x402conf/extensions.py lines 93 to 185; no caller outside tests/test_offline.py; no id in docs/check-ids.json). The owner chooses: (A) give each a catalogue id with its anchor, in both ports where they run, and regenerate the count everywhere; or (B) label them in COVERAGE and ARCHITECTURE as test fixtures for the extension specs, outside the catalogue. The criteria below are for (B); (A) replaces them with catalogue criteria in the form of XC-238-AC01.",
+   "description": "extensions.py holds six normative checks (EIP-2612, ERC-20 approval, offer, receipt, builder code, HTTP message signatures) that return lists of problems, are called only by tests, and have no catalogue id, so they are outside the 89-check count and traceability (read on main 77c63488: src/x402conf/extensions.py lines 93 to 185; no caller outside tests/test_offline.py; no id in docs/check-ids.json). The owner chooses: (A) give each a catalogue id with its anchor, in both ports where they run, and regenerate the count everywhere; or (B) label them in COVERAGE and ARCHITECTURE as test fixtures for the extension specs, outside the catalogue. The criteria below are for (B); (A) replaces them with catalogue criteria in the form of XC-238-AC01. The owner's choice was: (A) six catalogue ids, the published count changes; or (B) labelled as test fixtures, no count change. Option taken for this fold: (B), the six are labelled as test fixtures outside the catalogue; the published count does not change.",
    "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
    "scope": {
     "allow": [
@@ -809,7 +808,6 @@
      }
     }
    ],
-   "owner_choice": "(A) six catalogue ids, the published count changes; or (B) labelled as test fixtures, no count change.",
    "stop_rules": [
     "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
    ]
@@ -898,7 +896,7 @@
   },
   {
    "id": "XC-267",
-   "title": "The official actions in the owner-bound workflows are pinned by commit, not by tag",
+   "title": "The official actions in six owner-bound workflow files are pinned by commit, not by tag",
    "phase": "implement",
    "owner": "mgillr",
    "team": "engineering",
@@ -925,7 +923,7 @@
      "raise to the owner"
     ]
    },
-   "description": "Every other workflow pins its actions by full commit SHA with the tag in a comment. The seven files named in scope.allow still use tags (actions/checkout@v4, setup-python@v5, upload-artifact@v4, download-artifact@v4, attest-build-provenance@v2: 23 references, read on main 856ad718), because six signed criteria require a tag: XC-98-AC02 greps 'actions/attest-build-provenance@v' in action.yml, and XC-166-AC08, XC-168-AC05, XC-168-AC06, XC-168-AC11 and XC-169-AC02 fullmatch each step's uses against 'actions/(...)@v[0-9]+'. A tag can be moved to other code by the action's owner; a commit cannot. This task pins those 23 references as '@<40-hex commit> # vX.Y.Z', the commit being the one the full tag names, and the changes below make the six criteria require that form instead of a tag. The set of allowed actions in each criterion is unchanged; only the reference form changes, from a movable tag to an immutable commit, so no criterion is weakened. The reusable call to this repository's own conformance.yml at the pinned release tag (XC-169-AC02) is not touched.",
+   "description": "Every other workflow pins its actions by full commit SHA with the tag in a comment. The six files named in scope.allow still use tags (actions/checkout@v4, setup-python@v5, upload-artifact@v4, download-artifact@v4, attest-build-provenance@v2: 21 references in six of them, read on main 856ad718), because six signed criteria require a tag: XC-98-AC02 greps 'actions/attest-build-provenance@v' in action.yml, and XC-166-AC08, XC-168-AC05, XC-168-AC06, XC-168-AC11 and XC-169-AC02 fullmatch each step's uses against 'actions/(...)@v[0-9]+'. A tag can be moved to other code by the action's owner; a commit cannot. This task pins those 21 references in six of them as '@<40-hex commit> # vX.Y.Z', the commit being the one the full tag names, and the changes below make the six criteria require that form instead of a tag. The set of allowed actions in each criterion is unchanged; only the reference form changes, from a movable tag to an immutable commit, so no criterion is weakened. The reusable call to this repository's own conformance.yml at the pinned release tag (XC-169-AC02) is not touched. Left out: .github/workflows/matrix-row.yml, because signed XC-168-AC16 compares its steps exactly with two embedded copies that use tags; pinning it needs that criterion amended first. The six criteria named below are changed to accept a tag or a 40-hex commit; AC01 here is what requires the commit form, so signing changes nothing that is green today.",
    "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
    "stop_rules": [
     "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
@@ -936,7 +934,6 @@
      ".github/workflows/conformance.yml",
      ".github/workflows/matrix-auto-merge.yml",
      ".github/workflows/e2e-listing.yml",
-     ".github/workflows/matrix-row.yml",
      ".github/workflows/maintainer-run.yml",
      ".github/workflows/acceptance-listing.yml",
      "tests/test_action_pins.py",
@@ -952,7 +949,7 @@
      "statement": "Every 'uses: actions/' line in the seven files is '@' a 40-character lowercase hex commit followed by '# v' and a version, and no such line uses a tag",
      "verifier": {
       "type": "command",
-      "cmd": "! grep -hE '^\\s*(- )?uses: actions/' action.yml .github/workflows/conformance.yml .github/workflows/matrix-auto-merge.yml .github/workflows/e2e-listing.yml .github/workflows/matrix-row.yml .github/workflows/maintainer-run.yml .github/workflows/acceptance-listing.yml | grep -vE '@[0-9a-f]{40} # v[0-9]+(\\.[0-9]+)*\\s*$'",
+      "cmd": "! grep -hE '^\\s*(- )?uses: actions/' action.yml .github/workflows/conformance.yml .github/workflows/matrix-auto-merge.yml .github/workflows/e2e-listing.yml .github/workflows/maintainer-run.yml .github/workflows/acceptance-listing.yml | grep -vE '@[0-9a-f]{40} # v[0-9]+(\\.[0-9]+)*\\s*$'",
       "expect_exit": 0,
       "timeout_s": 60
      }
@@ -1205,25 +1202,25 @@
      "raise to the owner"
     ]
    },
-   "description": "The owner asked for 'the machine readable e2e for adoption by agents' in the 1.8.0 release (18 Dec 2026, 21:29Z). AGENTS.md and agent/ (index, adopt workflow, generated catalogue, schema, templates) and docs/site/llms.txt let an agent run the checks and adopt the suite in a user's project. The rules the surface states hold in every file of it: standing consent covers at most a branch, a pull request and the CI workflow file (repo-write, ci-run); merging into the user's default branch, opening the public matrix listing and asking for an ADOPTION.md entry each need the user's own yes in that conversation, with the body and the link prepared by the agent; the matrix issue template carries the issue form's required consent boxes one for one, and the agent ticks only those the user gave; a star is only the user's own act, and no step stars, suggests or asks for one; llms.txt and the counts in the catalogue say what the release holds. The self-verification workflow is not part of this task.",
+   "description": "The owner asked for 'the machine readable e2e for adoption by agents' in the 1.8.0 release (18 Dec 2026, 21:29Z). AGENTS.md and agent/ (index, adopt workflow, generated catalogue, schema, templates) and docs/site/llms.txt let an agent run the checks and adopt the suite in a user's project. The rules the surface states hold in every file of it: the request to adopt covers the branch, the workflow file and the pull request (repo-write, ci-run) and nothing else; the user's own merge of that pull request is the single yes to the public listing (owner, 18 Dec 2026, 21:34Z): the workflow file carries the consent line and the pull-request description names, at its top, what merging does (a public matrix row and a line in docs/ADOPTION.md, results under CC BY 4.0, unpaid testnet probes, the badge terms) and the opt-out (delete the consent line before merging); the agent never merges, never enables auto-merge and opens no issue in this repository; after the merge it adds the repository topic only when the default branch still carries the consent line and a person, not a bot, made the merge, and it stops and says so when the token cannot add a topic; a star is only the user's own act, and no step stars, suggests or asks for one; llms.txt and the counts in the catalogue say what the release holds. The self-verification workflow is not part of this task.",
    "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
    "scope": {
     "allow": [
+     ".github/workflows/ci.yml",
      "AGENTS.md",
+     "CHANGELOG.md",
      "README.md",
-     "agent/index.json",
      "agent/adopt.json",
      "agent/catalog.json",
+     "agent/index.json",
      "agent/schemas/adopt.schema.json",
      "agent/templates/**",
-     "docs/site/llms.txt",
-     "tools/agent_surface.py",
-     "tests/test_agent_surface.py",
-     ".github/workflows/ci.yml",
      "docs/ARCHITECTURE.md",
      "docs/INTERDEPENDENCY.md",
-     "tools/interdeps.py",
-     "CHANGELOG.md"
+     "docs/site/llms.txt",
+     "tests/test_agent_surface.py",
+     "tools/agent_surface.py",
+     "tools/interdeps.py"
     ]
    },
    "stop_rules": [
@@ -1255,10 +1252,10 @@
     {
      "id": "XC-269-AC03",
      "mandatory": true,
-     "statement": "No step that merges a pull request or opens an issue runs on standing consent, standing consent covers nothing beyond repo-write and ci-run, and no step stars the repository",
+     "statement": "No step merges a pull request in any form or opens an issue; the workflow template's consent line comes only with the pull-request description template naming the four consents and the opt-out; the step that adds the repository topic comes after a step that reads the default branch's workflow file and a step that reads who merged the pull request",
      "verifier": {
       "type": "command",
-      "cmd": "python3 -c \"import json,sys;d=json.load(open(\\\"agent/adopt.json\\\"));st=set(d.get(\\\"autonomy\\\",{}).get(\\\"standing_consent\\\",{}).get(\\\"covers\\\",[]));bad=[s[\\\"id\\\"] for s in d[\\\"steps\\\"] if any(c[:3]==[\\\"gh\\\",\\\"pr\\\",\\\"merge\\\"] or c[:3]==[\\\"gh\\\",\\\"issue\\\",\\\"create\\\"] for c in s.get(\\\"commands\\\",[])) and (not s.get(\\\"requires_consent\\\") or set(s.get(\\\"consent\\\",[]))<=st)];star=[s[\\\"id\\\"] for s in d[\\\"steps\\\"] if any(\\\"starred\\\" in \\\" \\\".join(c) for c in s.get(\\\"commands\\\",[]))];print(bad,star);sys.exit(1 if bad or star or (st-{\\\"repo-write\\\",\\\"ci-run\\\"}) else 0)\"",
+      "cmd": "python3 -c \"import json,sys;d=json.load(open('agent/adopt.json'));steps=d['steps'];cmds=[(s['id'],' '.join(c)) for s in steps for c in s.get('commands',[])];bad=[i for i,c in cmds if 'gh pr merge' in c or 'gh issue create' in c or '/user/starred' in c];ids=[s['id'] for s in steps];topic=[i for i,c in cmds if 'add-topic' in c or 'topics' in c];pre=lambda w:any(w in ' '.join(' '.join(c) for c in steps[k].get('commands',[])) for k in range(ids.index(topic[0])) ) if topic else False;tpl=open('agent/templates/github-actions.yml').read();desc=open('agent/templates/pull-request.md').read() if __import__('os').path.exists('agent/templates/pull-request.md') else '';four=all(w in desc for w in ('listing','CC BY 4.0','testnet','badge')) and 'delete the consent line' in desc;line=('consent:' in tpl);probs=[];probs+=['merges or opens an issue or stars: '+','.join(bad)] if bad else [];probs+=['consent line without the description template naming the four consents and the opt-out'] if line and not four else [];probs+=['topic step without a default-branch read and a mergedBy read before it'] if topic and not (pre('workflows') and pre('mergedBy')) else [];print(probs or 'ok');sys.exit(1 if probs else 0)\"",
       "expect_exit": 0,
       "timeout_s": 60
      }
@@ -1269,7 +1266,7 @@
      "statement": "docs/site/llms.txt does not mention a star, and says how many checks the release holds",
      "verifier": {
       "type": "command",
-      "cmd": "! grep -qi 'star' docs/site/llms.txt && grep -qE '[0-9]+ checks' docs/site/llms.txt",
+      "cmd": "python3 -c \"import re,sys;t=open('docs/site/llms.txt').read();s=[l for l in t.splitlines() if re.search(r'(?i)\\\\bstar',l)];c=re.search(r'[0-9]+ checks',t);print('star lines:',s,'| count:',bool(c));sys.exit(1 if s or not c else 0)\"",
       "expect_exit": 0,
       "timeout_s": 30
      }
@@ -1310,60 +1307,60 @@
    "field": "criteria[XC-98-AC02].verifier.cmd",
    "replace": {
     "from": "grep -q 'actions/attest-build-provenance@v' action.yml",
-    "to": "grep -Eq 'actions/attest-build-provenance@[0-9a-f]{40} # v[0-9]' action.yml"
+    "to": "grep -Eq 'actions/attest-build-provenance@(v[0-9]+|[0-9a-f]{40})' action.yml"
    },
    "applies_with": "XC-267",
-   "why": "The same allowed actions, referenced by an immutable commit instead of a movable tag (XC-267). The from text occurs once in this verifier (read on main 856ad718); nothing else in the criterion changes."
+   "why": "The same allowed actions, referenced by a release tag OR by a 40-hex commit, so that nothing signed turns red when the fold is signed (the files still use tags on main) and nothing turns red when XC-267 pins them. XC-267-AC01 is what requires the commit form. The from text occurs once in this verifier (read on main 742916b6)."
   },
   {
    "task": "XC-166",
    "field": "criteria[XC-166-AC08].verifier.cmd",
    "replace": {
     "from": "actions/(checkout|setup-python|upload-artifact|download-artifact|attest-build-provenance)@v[0-9]+",
-    "to": "actions/(checkout|setup-python|upload-artifact|download-artifact|attest-build-provenance)@[0-9a-f]{40}"
+    "to": "actions/(checkout|setup-python|upload-artifact|download-artifact|attest-build-provenance)@(v[0-9]+|[0-9a-f]{40})"
    },
    "applies_with": "XC-267",
-   "why": "The same allowed actions, referenced by an immutable commit instead of a movable tag (XC-267). The from text occurs once in this verifier (read on main 856ad718); nothing else in the criterion changes."
+   "why": "The same allowed actions, referenced by a release tag OR by a 40-hex commit, so that nothing signed turns red when the fold is signed (the files still use tags on main) and nothing turns red when XC-267 pins them. XC-267-AC01 is what requires the commit form. The from text occurs once in this verifier (read on main 742916b6)."
   },
   {
    "task": "XC-168",
    "field": "criteria[XC-168-AC05].verifier.cmd",
    "replace": {
     "from": "actions/(checkout|setup-python|upload-artifact|attest-build-provenance)@v[0-9]+",
-    "to": "actions/(checkout|setup-python|upload-artifact|attest-build-provenance)@[0-9a-f]{40}"
+    "to": "actions/(checkout|setup-python|upload-artifact|attest-build-provenance)@(v[0-9]+|[0-9a-f]{40})"
    },
    "applies_with": "XC-267",
-   "why": "The same allowed actions, referenced by an immutable commit instead of a movable tag (XC-267). The from text occurs once in this verifier (read on main 856ad718); nothing else in the criterion changes."
+   "why": "The same allowed actions, referenced by a release tag OR by a 40-hex commit, so that nothing signed turns red when the fold is signed (the files still use tags on main) and nothing turns red when XC-267 pins them. XC-267-AC01 is what requires the commit form. The from text occurs once in this verifier (read on main 742916b6)."
   },
   {
    "task": "XC-168",
    "field": "criteria[XC-168-AC06].verifier.cmd",
    "replace": {
     "from": "actions/(checkout|setup-python)@v[0-9]+",
-    "to": "actions/(checkout|setup-python)@[0-9a-f]{40}"
+    "to": "actions/(checkout|setup-python)@(v[0-9]+|[0-9a-f]{40})"
    },
    "applies_with": "XC-267",
-   "why": "The same allowed actions, referenced by an immutable commit instead of a movable tag (XC-267). The from text occurs once in this verifier (read on main 856ad718); nothing else in the criterion changes."
+   "why": "The same allowed actions, referenced by a release tag OR by a 40-hex commit, so that nothing signed turns red when the fold is signed (the files still use tags on main) and nothing turns red when XC-267 pins them. XC-267-AC01 is what requires the commit form. The from text occurs once in this verifier (read on main 742916b6)."
   },
   {
    "task": "XC-168",
    "field": "criteria[XC-168-AC11].verifier.cmd",
    "replace": {
     "from": "actions/(checkout|setup-python|download-artifact)@v[0-9]+",
-    "to": "actions/(checkout|setup-python|download-artifact)@[0-9a-f]{40}"
+    "to": "actions/(checkout|setup-python|download-artifact)@(v[0-9]+|[0-9a-f]{40})"
    },
    "applies_with": "XC-267",
-   "why": "The same allowed actions, referenced by an immutable commit instead of a movable tag (XC-267). The from text occurs once in this verifier (read on main 856ad718); nothing else in the criterion changes."
+   "why": "The same allowed actions, referenced by a release tag OR by a 40-hex commit, so that nothing signed turns red when the fold is signed (the files still use tags on main) and nothing turns red when XC-267 pins them. XC-267-AC01 is what requires the commit form. The from text occurs once in this verifier (read on main 742916b6)."
   },
   {
    "task": "XC-169",
    "field": "criteria[XC-169-AC02].verifier.cmd",
    "replace": {
     "from": "actions/(checkout|setup-python|download-artifact)@v[0-9]+",
-    "to": "actions/(checkout|setup-python|download-artifact)@[0-9a-f]{40}"
+    "to": "actions/(checkout|setup-python|download-artifact)@(v[0-9]+|[0-9a-f]{40})"
    },
    "applies_with": "XC-267",
-   "why": "The same allowed actions, referenced by an immutable commit instead of a movable tag (XC-267). The from text occurs once in this verifier (read on main 856ad718); nothing else in the criterion changes."
+   "why": "The same allowed actions, referenced by a release tag OR by a 40-hex commit, so that nothing signed turns red when the fold is signed (the files still use tags on main) and nothing turns red when XC-267 pins them. XC-267-AC01 is what requires the commit form. The from text occurs once in this verifier (read on main 742916b6)."
   }
  ]
 }
