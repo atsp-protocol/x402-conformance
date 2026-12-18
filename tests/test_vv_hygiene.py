@@ -96,5 +96,46 @@ class HygieneAuthors(unittest.TestCase):
         self.assertEqual(len(self.authors_hits()), 1)
 
 
+class HygieneOneCommit(unittest.TestCase):
+    """The owner's ruling of 18 Dec 2026: ONE commit (77c63488, the squash merge of #330) is exempt from the author rule,
+    by its full sha and its author together. Any other bot-authored commit still fails, and so does that sha with any
+    other author."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = self.tmp.name
+        git(self.repo, "init", "-q", "-b", "main")
+        commit(self.repo, "base.txt")
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def authors_hits(self, exempt: tuple[str, str] | None = None) -> list[dict]:
+        with mock.patch.object(vv, "ROOT", self.repo), \
+                mock.patch.object(vv, "HYGIENE_ONE_COMMIT", exempt or vv.HYGIENE_ONE_COMMIT):
+            return [h for h in vv.hygiene() if "authors other than the owner" in h["kind"]]
+
+    def test_the_named_commit_is_the_one_the_owner_ruled(self) -> None:
+        self.assertEqual(vv.HYGIENE_ONE_COMMIT, ("77c63488f76bb142bc400a175fc5987581efc491", "github-actions[bot]"))
+
+    def test_any_other_bot_commit_still_fails(self) -> None:
+        commit(self.repo, "bot.txt", author=BOT)   # a second bot commit: not the named sha
+        hits = self.authors_hits()
+        self.assertEqual(len(hits), 1, hits)
+        self.assertIn("github-actions[bot]", hits[0]["kind"])
+
+    def test_the_exemption_matches_exactly_its_sha_and_author(self) -> None:
+        sha = commit(self.repo, "bot.txt", author=BOT)
+        self.assertEqual(self.authors_hits((sha, BOT[0])), [])                       # that sha, that author: skipped
+        self.assertEqual(len(self.authors_hits((sha, "someone-else"))), 1)           # that sha, another author: fails
+        self.assertEqual(len(self.authors_hits(("0" * 40, BOT[0]))), 1)              # that author, another sha: fails
+
+    def test_an_owner_commit_with_the_named_sha_shape_changes_nothing(self) -> None:
+        sha = commit(self.repo, "owner.txt")
+        self.assertEqual(self.authors_hits((sha, BOT[0])), [])   # the owner's own commit was never a hit
+        commit(self.repo, "bot.txt", author=BOT)
+        self.assertEqual(len(self.authors_hits((sha, BOT[0]))), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
