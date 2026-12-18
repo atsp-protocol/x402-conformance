@@ -150,11 +150,33 @@ def share_url(case: dict[str, Any]) -> str | None:
     return f"{REPO}/issues/new?" + urllib.parse.urlencode(q)
 
 
+def why_no_badge(report: dict[str, Any]) -> str | None:
+    """Why a run with no failure still earns no badge, or None when it does: the badge needs a completed run in which at
+    least one check passed and none failed or was unsupported. A run that checked nothing passed nothing. The same rule
+    as whyNoBadge() in ts/src/corpus.ts."""
+    rs = report.get("results") or []
+    passed = sum(1 for r in rs if r.get("pass") and r.get("status", "pass") == "pass")
+    unsupported = sum(1 for r in rs if r.get("status") == "unsupported")
+    na = sum(1 for r in rs if r.get("status") == "not_applicable")
+    if report.get("error"):
+        return f"the run did not complete ({report['error']})"
+    if not rs:
+        return "no check ran"
+    if not passed:
+        return f"no check passed ({unsupported} unsupported, {na} not applicable)"
+    if unsupported:
+        return f"{unsupported} check(s) unsupported, so the run is not a full pass"
+    return None
+
+
 def funnel_footer(report: dict[str, Any]) -> str:
     lines = [f"x402-conformance {report['version']} via {report['via']}. Corpus of known x402 failures: {LINKS['corpus']}"]
+    no_badge = why_no_badge(report)
     if report["summary"]["failed"]:
         lines.append("Share this failure as an anonymised corpus case (opt-in, reviewed by you first): re-run with "
                      f"--share, or {LINKS['contribute']}")
+    elif no_badge:
+        lines.append(f"No badge: {no_badge}.")
     else:
         lines.append(f"All checks passed. Add the badge to your README: {LINKS['badge']}")
     lines.append(f"Using it from other stacks: {LINKS['using']}")
@@ -649,6 +671,17 @@ def action_summary(env: dict[str, str] | None = None) -> int:
             bad.append(f"{r['target']}: the probe did not complete: {r['detail'].get('error')}")
         else:
             bad.append(f"{r['target']}: {r['check']}")
+    # A results file the caller asked for that holds no check passed nothing: it is a failure, not a vacuous pass
+    # (resource-server.json with a resource is named below, with how many checks it ran).
+    stopped_named: set[str] = set()
+    for name, wanted in want.items():
+        if not wanted or not os.path.exists(os.path.join(d, name)) or any(r["source"] == name for r in rows) \
+                or any(m == name for m, _ in malformed):  # a broken file is named above, by why it is broken
+            continue
+        if name == "resource-server.json":
+            stopped_named.add(name)
+            continue
+        bad.append(f"{name}: no check ran, so nothing passed; see the step log")
     rsv = os.path.join(d, "resource-server.json")
     if want["resource-server.json"] and os.path.exists(rsv) and not build_failed:
         with open(rsv) as f:
@@ -657,6 +690,8 @@ def action_summary(env: dict[str, str] | None = None) -> int:
         n = len(core)
         if doc.get("resource") and not doc.get("error") and not unsupported and n < 11 and all(c["pass"] for c in core):
             bad.append(f"{doc.get('resource')}: the probe stopped after {n} checks")
+        elif "resource-server.json" in stopped_named and not doc.get("error"):
+            bad.append("resource-server.json: no check ran, so nothing passed; see the step log")
     if not any(want.values()):
         bad.append("nothing to check: set facilitators, resources, resource-url or offline")
     result = "pass" if not bad else ("unsupported" if unsupported and len(bad) == 1 else "fail")

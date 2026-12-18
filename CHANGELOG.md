@@ -86,6 +86,23 @@
   counts it as a failure that `fail-on-error` decides and still writes the summary, the pull-request comment and the
   badge. `pr-comment` no longer fails the job when its comment file is missing; files the summary, the evidence bundle
   and the tier reader opened are closed; a result that was not graded has a typed `status`.
+- The footer printed after a run said "All checks passed. Add the badge to your README" whenever no check failed. That
+  included a run that checked nothing, and every integration printed it: the Python CLI and pytest plugin, the TS CLI
+  and testing helper, and the MCP tool.
+
+  It now shows the badge line only for a completed run in which at least one check passed and none failed or was
+  unsupported. Otherwise it says why there is no badge: the run did not complete, no check ran, no check passed (with
+  the unsupported and not-applicable counts), or some checks were unsupported.
+
+  Released 1.7.2 prints the false line in both ports. Run once on loopback:
+  - `npx x402-conformance-svm@1.7.2 probe` with a `--start` server that exits at once exits 2, prints "All checks
+    passed", then "your server (--start) exited with code 7 before it answered";
+  - the Python package's footer prints it for a report with zero checks, all unsupported, or all not applicable.
+
+  The Action's summary now also fails a requested results file (`live.json`, `resource-402.json`,
+  `resource-server.json`) that holds no check, instead of passing it with nothing run.
+
+  Exit codes are unchanged.
 - A failed probe build could be summarised from the previous run's `resource-server.json`, as a pass if that run
   passed (rc 0, `result=pass`). This happens only where the results directory survives between runs: a self-hosted
   runner, or a workspace restored from a cache. A fresh GitHub-hosted runner starts empty.
