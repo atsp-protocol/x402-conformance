@@ -115,8 +115,17 @@ def pending_release(root: str, tags: list[str]) -> str | None:
         m = re.search(r'^version = "(\d+\.\d+\.\d+)"', f.read(), re.M)
     if not m:
         return None
+    if not tags:
+        # a clone without tags (shallow, a tarball) would name every id for this version: refuse, never guess
+        raise SystemExit("check_ids: no release tags in this clone: fetch the tags (git fetch --tags) and run again")
     tag = "v" + m.group(1)
-    return None if tag in tags else tag
+
+    def key(t: str) -> tuple[int, ...]:
+        return tuple(int(p) for p in t[1:].split("."))
+
+    if tag in tags or key(tag) < key(tags[-1]):
+        return None  # a tagged version, or one older than the newest release: nothing is in preparation
+    return tag
 
 
 def first_releases(root: str, current: dict[str, dict[str, Any]]) -> dict[str, str]:

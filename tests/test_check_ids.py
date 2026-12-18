@@ -120,5 +120,15 @@ class PendingRelease(unittest.TestCase):
         self.assertEqual(self.run_ids("--check"), 0)
 
 
+    def test_a_clone_without_tags_is_refused_not_guessed(self) -> None:
+        bare = os.path.join(self.tmp, "notags")
+        self.sp.run(["git", "clone", "-q", "--no-local", "--no-tags", ROOT, bare], check=True)
+        self.assertEqual(self.sp.run(["git", "-C", bare, "tag", "-l"], capture_output=True, text=True).stdout.strip(), "")
+        r = self.sp.run([sys.executable, os.path.join(ROOT, "tools", "check_ids.py"), "--root", bare, "--check"],
+                        capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no release tags in this clone", r.stdout + r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
