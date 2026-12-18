@@ -169,6 +169,11 @@ HYGIENE = [
     (r"(?:/home/|/Users/)[A-Za-z0-9._-]+/", "absolute home path"),
 ]
 HYGIENE_SKIP = {"tools/vv.py", "CODE_OF_CONDUCT.md", "LICENSE"}
+# The owner's ruling of 18 Dec 2026: ONE commit is exempt from the author rule, by its full sha AND its author together.
+# 77c63488 is the squash merge of #330 (Matrix row: epochrail), which the operator merged without setting the author, so
+# GitHub took the author of the bot-opened pull request. Main cannot be rewritten (no force push), and the owner list is
+# NOT widened: any other commit by github-actions[bot], or this sha with any other author, still fails.
+HYGIENE_ONE_COMMIT = ("77c63488f76bb142bc400a175fc5987581efc491", "github-actions[bot]")
 
 
 def _synthetic_pr_merge() -> bool:
@@ -205,11 +210,17 @@ def hygiene() -> list[dict[str, Any]]:
     # pull request, so a workflow-opened one is authored by the bot. Exactly that commit is left out: HEAD only, with two
     # parents (base and head), the message 'Merge <head> into <base>' and GitHub as committer. Nothing else is skipped,
     # and the owner list is not widened.
-    log_args = ["git", "log", "--format=%an"]
+    log_args = ["git", "log", "--format=%H %an"]
     if _synthetic_pr_merge():
         log_args += ["HEAD^1", "HEAD^2"]
     names = subprocess.run(log_args, cwd=ROOT, capture_output=True, text=True).stdout
-    authors = {a.strip() for a in names.splitlines() if a.strip()}
+    authors = set()
+    for line in names.splitlines():
+        sha, _, name = line.strip().partition(" ")
+        if (sha, name.strip()) == HYGIENE_ONE_COMMIT:
+            continue
+        if name.strip():
+            authors.add(name.strip())
     if authors - owner:
         hits.append({"file": "(git log)", "line": 0, "kind": f"authors other than the owner: {sorted(authors - owner)}"})
     return hits
