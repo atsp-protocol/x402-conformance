@@ -18,7 +18,8 @@ signed tag `mcp-v1.6.1` (the `v1.6.0` commit plus the publish scripts), with its
 
 | release | published | tag commit | PyPI `x402-conformance` | npm `x402-conformance-svm` | npm `x402-conformance-mcp` | GHCR image |
 |---|---|---|---|---|---|---|
-| [1.7.2](#172) | 2026-12-16 | the `v1.7.2` tag | 1.7.2 | 1.7.2 | 1.7.2 | `1.7.2`, `1`, `latest` |
+| [1.8.0](#180) | 2026-12-18 | the `v1.8.0` tag | 1.8.0 | 1.8.0 | 1.8.0 | `1.8.0`, `1`, `latest` |
+| [1.7.2](#172) | 2026-12-16 | the `v1.7.2` tag | 1.7.2 | 1.7.2 | 1.7.2 | `1.7.2` |
 | [1.7.1](#171) | 2026-12-15 | the `v1.7.1` tag | 1.7.1 | 1.7.1 | 1.7.1 | `1.7.1` |
 | [1.7.0](#170) | 2026-12-12 | the `v1.7.0` tag | 1.7.0 | 1.7.0 | 1.7.0 | `1.7.0` |
 | [1.6.0](#160) | 2026-10-24 | the `v1.6.0` tag | 1.6.0 | 1.6.0 | 1.6.1 (1.6.0 deprecated) | `1.6.0` |
@@ -37,6 +38,30 @@ Releases before 1.2.1 were GitHub releases only; 1.2.1 was the first on PyPI and
 package and the container image. The GitHub Action is listed on the Marketplace as
 [x402 Conformance](https://github.com/marketplace/actions/x402-conformance); `uses: atsp-protocol/x402-conformance@v1`
 runs the latest 1.x release.
+
+## 1.8.0
+
+Published 2026-12-18. A minor release: ten new checks (F20 to F23, R11g, R27 to R31), so the catalogue holds 99 ids, and a
+project can be listed from its own CI without a form. It closes the release task XC-218.
+
+- Listing without a form (XC-211): a project adds the repository topic `x402-conformance` and runs the reusable
+  workflow with every consent. The discovery bot finds it hourly, verifies its newest completed run on the default
+  branch, and proposes the row by a pull request under the 24-hour hold. Freshness reads the same runs.
+  [GET-LISTED.md](GET-LISTED.md) shows the three steps (XC-215); the matrix page has tabs, counts, drawers, search and
+  filters (XC-214); a listed row's [ADOPTION.md](ADOPTION.md) entry is generated from the same signed run (XC-221).
+- Never shamed: the README and the site home show no graded result for a project that is not listed (XC-220). A
+  failing run's job summary names each failed check with its fix link, in the project's own repository only (XC-222).
+- The agent adoption surface: [AGENTS.md](../AGENTS.md) and `agent/` describe, for an agent, how to run the checks and
+  open a pull request that adds the CI workflow. The user's merge of that pull request is the one yes to a listing,
+  and the agent never merges.
+- Fixes:
+  - url mode tries IPv4 before IPv6 and records a failed connect on the first request;
+  - the badge line needs at least one check that passed;
+  - the probe's results are never taken from an earlier run's `resource-server.json`;
+  - a broken results file is named instead of ending in a traceback.
+- Also: the system map (XC-223), the audit's code fixes (XC-224), refreshed lock files (XC-226), a compatibility test
+  that keeps the 1.7.0 surface (XC-227), and reruns on each new release during the six free months (XC-228). The
+  changes of note are in [CHANGELOG.md](../CHANGELOG.md#180-2026-12-18).
 
 ## 1.7.2
 
