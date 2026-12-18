@@ -70,6 +70,11 @@
   its run in a form the suite does not write. A file without the fields is judged as before only when it names a
   release that did not write them (1.7.2 or earlier); a file of a later release must carry them. A run outside a
   workflow (no run id in the environment) writes no partial block.
+- A results file the run left broken (not JSON, a truncated write, or JSON of the wrong shape) no longer crashes
+  `x402conf report` or the Action's Summary step with a traceback. `report` names each such file and exits 2; the Summary
+  counts it as a failure that `fail-on-error` decides and still writes the summary, the pull-request comment and the
+  badge. `pr-comment` no longer fails the job when its comment file is missing; files the summary, the evidence bundle
+  and the tier reader opened are closed; a result that was not graded has a typed `status`.
 
 ## 1.7.2 (2026-12-16)
 - The contract: XC-240, Release 1.7.2, carries everything merged since 1.7.1. It adds no check id: the catalogue
