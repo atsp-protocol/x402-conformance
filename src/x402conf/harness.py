@@ -89,6 +89,7 @@ def _redact(text: str, env: Mapping[str, str] | None = None) -> str:
 def fetch_supported(base: str, timeout: float = 10, opener: Opener | None = None,
                     env: Mapping[str, str] | None = None) -> Json:
     url = base.rstrip("/") + "/supported"
+    pacing.require_http(url)
     headers = {"accept": "application/json", "user-agent": user_agent(env), **auth_header(url, env)}
     req = urllib.request.Request(url, method="GET", headers=headers)
     t0 = time.time()
@@ -265,6 +266,7 @@ def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None, metho
     other than GET goes to a host off loopback only with operator_permission (the owner rule); without it, UsageError
     is raised before anything is sent, so a library caller meets the same gate as the CLI."""
     method = method.upper()
+    pacing.require_http(url)
     if body is not None and method in ("GET", "HEAD"):
         raise UsageError(f"a request body needs a method other than GET or HEAD (got {method})")
     if method != "GET" and not pacing.is_loopback(url) and not (operator_permission or "").strip():
