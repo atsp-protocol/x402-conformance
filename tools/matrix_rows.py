@@ -234,6 +234,24 @@ def problems(row: object, root: str) -> list[str]:
     return bad
 
 
+def evidence_version_problems(r: dict[str, object], root: str) -> list[str]:
+    """A row's version equals the version its evidence ran, when the evidence's run.json records one (a maintainer run):
+    a row and its evidence move together (tools/row_from_evidence.py --update), so the page never shows one version
+    beside another version's run."""
+    ev = str(r.get("evidence") or "")
+    rj = os.path.join(root, ev, "run.json")
+    if not ev or not os.path.isfile(rj):
+        return []
+    try:
+        ran = json.load(open(rj, encoding="utf-8")).get("version")
+    except (ValueError, AttributeError):
+        return [f"{ev}/run.json: not JSON"]
+    if ran is None or norm(ran) == norm(r.get("version")):
+        return []
+    return [f"version {r.get('version')} but its evidence ran version {ran}: a row and its evidence move together "
+            "(tools/row_from_evidence.py --update)"]
+
+
 def load_rows(root: str) -> tuple[list[dict[str, object]], list[str]]:
     d = os.path.join(root, ROWS)
     out, bad = [], []
@@ -248,6 +266,8 @@ def load_rows(root: str) -> tuple[list[dict[str, object]], list[str]]:
         bad += [f"{ROWS}/{name}: {p}" for p in problems(r, root)]
         if isinstance(r, dict) and r.get("slug") != name[:-5]:
             bad.append(f"{ROWS}/{name}: slug {r.get('slug')!r} does not match the file name")
+        if isinstance(r, dict):
+            bad += [f"{ROWS}/{name}: {p}" for p in evidence_version_problems(r, root)]
         out.append(r)
     return out, bad
 
@@ -477,7 +497,7 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
         tier = str(r.get("tier")) if r.get("tier") in T.MAINTAINER_TIERS else T.TIER1
         p = os.path.join(root, str(run["run"]))
         doc = json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else {}
-        if tier == T.TIER_MFACILITATOR:  # S0-S4, F15, F16 graded; the rest needs the self-hosted run (XC-171)
+        if tier == T.TIER_MFACILITATOR:  # S0-S4, F15 graded; the rest needs the self-hosted run (XC-171, XC-255)
             nr = doc.get("not_run") if isinstance(doc, dict) else None
             res = T.facilitator_results(T.results_from_run(p), nr if isinstance(nr, dict) else {}) \
                 if os.path.isfile(p) else {}

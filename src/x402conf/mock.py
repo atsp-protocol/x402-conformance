@@ -495,6 +495,17 @@ FAULTS: dict[str, Callable[[], Reference]] = {
 }
 
 
+class VersionFirst(Reference):
+    """XC-255: the order the reference SDKs follow (evidence/parity, the payload vectors): a payload with no
+    x402Version 2 of its own is refused on the version before any other check; anything else is the Reference's.
+    mock.Reference is left as it is: its vectors carry no x402Version, so every other offline check keeps its double."""
+
+    def verify(self, p: Any, req: Json) -> Json:
+        if not (isinstance(p, dict) and p.get("x402Version") == 2):
+            return {"isValid": False, "invalidReason": "invalid_x402_version"}
+        return super().verify(p, req)
+
+
 class RegisteredNetwork:
     """Registered for one exact network. A different network, including the same family, is invalid_network.
 

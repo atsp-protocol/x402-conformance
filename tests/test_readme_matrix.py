@@ -31,8 +31,10 @@ class ReadmeBlock(unittest.TestCase):
     def test_an_edited_block_fails_the_check(self) -> None:
         root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, root, True)
-        for d in ("matrix", os.path.join("evidence", "impl-matrix"), "docs"):
-            shutil.copytree(os.path.join(ROOT, d), os.path.join(root, d))
+        # evidence/owner-add holds the evidence of an owner-added row (XC-217); without it such a row has no counts.
+        for d in ("matrix", os.path.join("evidence", "impl-matrix"), os.path.join("evidence", "owner-add"), "docs"):
+            if os.path.isdir(os.path.join(ROOT, d)):
+                shutil.copytree(os.path.join(ROOT, d), os.path.join(root, d))
         shutil.copy2(os.path.join(ROOT, "README.md"), os.path.join(root, "README.md"))
         r = subprocess.run([sys.executable, TOOL, "--check", "--root", root], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout)
