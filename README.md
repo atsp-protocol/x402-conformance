@@ -18,9 +18,6 @@ resource servers. It checks the properties a seller's money depends on. It never
 mainnet included, gets unpaid requests only, and its probes sign test payments with a throwaway key that holds
 nothing. It complements x402 and its facilitators and doesn't replace them.
 
-**Experimental.** Passing a check is evidence about one property. It doesn't certify conformance to x402.
-— Ryan Gillespie, Optitransfer
-
 ## Security research and confidential assessments
 
 The public checks are the part of this work that can be published today. Behind them is a research pipeline that runs
