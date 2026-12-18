@@ -61,5 +61,26 @@ class Run(unittest.TestCase):
                 self.assertTrue(os.path.isfile(os.path.join(ev, name)))
 
 
+    def test_no_password_or_query_value_reaches_the_evidence_folder(self) -> None:
+        # the index maps names back to URLs; it must not carry a URL's userinfo or query values (the name hashes the
+        # full URL, so two URLs still never share a file)
+        target = "https://user:secretpw@fac.example/supported?api_key=SECRETKEY#frag"
+        with tempfile.TemporaryDirectory() as d:
+            names = C.write_supported_evidence(d, [{"target": target, "raw": b"{}"}])
+            files = os.listdir(d)
+            for fn in files:
+                self.assertNotIn("secretpw", fn)
+                self.assertNotIn("SECRETKEY", fn)
+                with open(os.path.join(d, fn), encoding="utf-8", errors="replace") as f:
+                    body = f.read()
+                self.assertNotIn("secretpw", body, fn)
+                self.assertNotIn("SECRETKEY", body, fn)
+            with open(os.path.join(d, C.SUPPORTED_INDEX), encoding="utf-8") as f:
+                index = json.load(f)
+        self.assertEqual(list(index.values()), ["https://fac.example/supported?<query elided>"])
+        self.assertEqual(names[target], C.supported_evidence_name(target))
+        self.assertNotEqual(C.supported_evidence_name(target), C.supported_evidence_name("https://fac.example/supported"))
+
+
 if __name__ == "__main__":
     unittest.main()

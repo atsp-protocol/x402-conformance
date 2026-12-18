@@ -293,6 +293,15 @@ def supported_evidence_name(target: str) -> str:
     return f"supported-{safe}-{hashlib.sha256(target.encode()).hexdigest()[:16]}.json"
 
 
+def index_url(target: str) -> str:
+    """A URL as supported-index.json records it: no userinfo, no fragment, and a query shown only as '?<query elided>',
+    so no password or key value reaches the evidence folder. The file name still hashes the full URL."""
+    u = urllib.parse.urlsplit(target)
+    host = u.hostname or ""
+    netloc = (f"[{host}]" if ":" in host else host) + (f":{u.port}" if u.port else "")
+    return urllib.parse.urlunsplit((u.scheme, netloc, u.path, "", "")) + ("?<query elided>" if u.query else "")
+
+
 def write_supported_evidence(evidence: str | None, runs: list[dict[str, Any]]) -> dict[str, str]:
     """Take each run's raw /supported body (it never stays in the results), record its sha256 and, with an evidence
     folder, write it under supported_evidence_name() and the index of names. Returns {target: file name}."""
@@ -310,7 +319,7 @@ def write_supported_evidence(evidence: str | None, runs: list[dict[str, Any]]) -
             names[r["target"]] = name
     if evidence and names:
         with open(os.path.join(evidence, SUPPORTED_INDEX), "w") as f:
-            json.dump({n: t for t, n in sorted(names.items())}, f, indent=1, sort_keys=True)
+            json.dump({n: index_url(t) for t, n in sorted(names.items())}, f, indent=1, sort_keys=True)
             f.write("\n")
     return names
 
