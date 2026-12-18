@@ -33,6 +33,7 @@ For some projects the suite checks did not apply yet; those runs used my own cas
 
 | project | release tested | date of the run |
 |---|---|---|
+| @degenscan/intel | intel.degenscan.io (/v1/pulse, six more priced routes, /.well-known/x402) | 10 December 2026 |
 | a2a-live-node | 1.8.0 (its Base Sepolia mirror) | 15 Dec 2026 |
 | TBS Digital | x402.tbs-digital.com, production (no release named) | 14 Dec 2026 |
 | Sui Facilitator (UIG Studios) | sui-facilitator.onrender.com (/supported, /verify, /settle) and github.com/DrVelvetFog/sui-x402-facilitator | 10 December 2026 |
