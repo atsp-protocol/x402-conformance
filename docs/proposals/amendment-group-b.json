@@ -1,11 +1,12 @@
 {
- "about": "PROPOSED, UNSIGNED. Group B of the deep analysis of 18 December 2026: changes to what a check asserts, to a signed task, or to the published count, so they need the owner's signature. Thirteen new tasks, XC-257 to XC-269 (XC-268 the release 1.8.0, XC-269 the agent adoption surface it carries), and six verifier changes that go with XC-267, each from an item of that review verified against main 77c63488 (run or read, as each description says). No signed criterion is weakened: the earlier tasks named in depends_on keep every criterion, and each new task adds its own. Two tasks carry an owner choice (XC-259 a new check or wording only; XC-265 catalogue ids or a label). XC-257 extends the parity work of XC-57, whose own amendment is unsigned in fold 7: sign them together. Verifier commands name tests the build creates; a task whose test file is absent fails, by design.",
+ "about": "PROPOSED, UNSIGNED. Group B of the deep analysis of 18 December 2026: changes to what a check asserts, to a signed task, or to the published count, so they need the owner's signature. Thirteen new tasks, XC-257 to XC-268 (XC-268 the release 1.8.0, XC-268 the agent adoption surface it carries), and six verifier changes that go with XC-267, each from an item of that review verified against main 77c63488 (run or read, as each description says). No signed criterion is weakened: the earlier tasks named in depends_on keep every criterion, and each new task adds its own. Two tasks carry an owner choice (XC-259 a new check or wording only; XC-265 catalogue ids or a label). XC-257 extends the parity work of XC-57, whose own amendment is unsigned in fold 7: sign them together. Verifier commands name tests the build creates; a task whose test file is absent fails, by design.",
  "schema": "proofline/1",
  "status": "proposed, unsigned",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks (new: XC-257 to XC-266)",
  "applies_after": [
-  "XC-57"
+  "XC-57",
+  "XC-218"
  ],
  "tasks": [
   {
@@ -1007,177 +1008,6 @@
   },
   {
    "id": "XC-268",
-   "title": "Release 1.8.0: everything since 1.7.2, with the url-mode IPv4 fix, the two false-pass fixes and the agent adoption surface",
-   "phase": "release",
-   "owner": "mgillr",
-   "team": "engineering",
-   "agent": "code agent",
-   "depends_on": [
-    "XC-240",
-    "XC-269"
-   ],
-   "requirements": [
-    "R-RELEASE"
-   ],
-   "deadline": {
-    "from": "signed into proofline.json and every depends_on task done",
-    "days": 4
-   },
-   "lease": {
-    "hours": 24,
-    "heartbeat_hours": 2,
-    "on_lapse": [
-     "retry by the same agent",
-     "reassign to the next free agent",
-     "raise to the owner"
-    ]
-   },
-   "description": "As XC-240, for 1.8.0: versions, changelog and the Marketplace tag v1. It carries everything merged on main since 1.7.2 (161 commits at main 742916b6), above all three fixes users are waiting for: url mode tries IPv4 before IPv6 and records connect failures on the first request (commit f00bdc8, asked for by a project running the suite in CI, issue 295); a run that checked nothing no longer prints 'All checks passed' or the badge line, in both ports (#355); and a failed probe build is never summarised from a previous run's results in a reused results directory (#358; #358, #359 and the adoption surface #356 merge before the tag). Unlike 1.7.2 it adds check ids: the catalogue of main holds the 89 ids of 1.7.2 and ten more (F20, F21, F22, F23, R11g, R27, R28, R29, R30, R31), which is why the version is a minor one; The owner chose 1.8.0 from main (18 Dec 2026, 21:29Z). It also carries the machine-readable adoption surface for agents (XC-269). Before v1 is moved, the tag kept-v1-at-1.7.2 is pushed, pointing at the v1 tag object as it stands (7a58873b5dc6cbb39db053a1722ca87af81ccb21, read with git ls-remote on 18 Dec 2026), so that a run signed through @v1 before the move stays among the accepted ones for the promised window. Publishing (the signed tag, PyPI, npm svm and mcp, GHCR, the GitHub release with its signed RELEASE-SUMS, the keeping tag, moving v1) stays with the owner; nobody but the owner tags or publishes.",
-   "evidence_required": "The merged PR, the CI run on main where every criterion passes, and the committed evidence named in the criteria. No link, no done.",
-   "scope": {
-    "allow": [
-     "pyproject.toml",
-     "src/x402conf/__init__.py",
-     "ts/package.json",
-     "ts/package-lock.json",
-     "ts/mcp/package.json",
-     "ts/mcp/package-lock.json",
-     "ts/mcp/server.json",
-     "src/x402conf/devnet/node/package.json",
-     "src/x402conf/devnet/node/package-lock.json",
-     "CHANGELOG.md",
-     "README.md",
-     "docs/**",
-     "RELEASES.md",
-     "CITATION.cff",
-     "tools/build_coverage.py",
-     "tests/test_coverage_doc.py",
-     "vv/claims.json"
-    ]
-   },
-   "stop_rules": [
-    "If a criterion cannot pass, STOP and report what blocks it, what was tried and what is needed. Never weaken a criterion, skip a test or raise a timeout to make it pass."
-   ],
-   "criteria": [
-    {
-     "id": "XC-268-AC01",
-     "mandatory": true,
-     "statement": "Every version string is 1.8.0 in the tree of tag v1.8.0",
-     "verifier": {
-      "type": "command",
-      "cmd": "python3 tools/interdeps.py --versions 1.8.0 --at v1.8.0",
-      "expect_exit": 0,
-      "timeout_s": 60
-     }
-    },
-    {
-     "id": "XC-268-AC02",
-     "mandatory": true,
-     "statement": "CHANGELOG has a 1.8.0 section",
-     "verifier": {
-      "type": "grep",
-      "file": "CHANGELOG.md",
-      "pattern": "^## 1\\.8\\.0 ",
-      "must": "present"
-     }
-    },
-    {
-     "id": "XC-268-AC03",
-     "mandatory": true,
-     "statement": "Tag v1.8.0 is on origin (pushed by the owner)",
-     "verifier": {
-      "type": "command",
-      "cmd": "git ls-remote --exit-code --tags origin refs/tags/v1.8.0 | test $(wc -l) -eq 1",
-      "expect_exit": 0,
-      "timeout_s": 60
-     }
-    },
-    {
-     "id": "XC-268-AC04",
-     "mandatory": true,
-     "statement": "The Marketplace tag v1 points at the commit of v1.8.0 or of a later release (moved by the owner)",
-     "verifier": {
-      "type": "command",
-      "cmd": "git ls-remote origin 'refs/tags/v1^{}' 'refs/tags/v1.*^{}' | awk -F'\\t' '$2==\"refs/tags/v1^{}\"{v=$1} $2==\"refs/tags/v1.8.0^{}\"{r=1} $2~/^refs\\/tags\\/v1\\.[0-9]+\\.[0-9]+\\^\\{\\}$/{split($2,p,/[.^]/); if (p[2]+0>8 || (p[2]+0==8 && p[3]+0>=0)) ok[$1]=1} END{exit !(r && v!=\"\" && (v in ok))}'",
-      "expect_exit": 0,
-      "timeout_s": 60
-     }
-    },
-    {
-     "id": "XC-268-AC05",
-     "mandatory": true,
-     "statement": "The release carries the three fixes: in the tree of tag v1.8.0, unpacked into an empty folder, the url-mode, badge-line, malformed-results and network-safety tests run and the last line of the run is exactly OK",
-     "verifier": {
-      "type": "command",
-      "cmd": "d=$(mktemp -d) && git archive v1.8.0 | tar -x -C \"$d\" && cd \"$d\" && { PYTHONPATH=src python3 -m unittest tests.test_live tests.test_badge_line tests.test_report_robust tests.test_net_safety > fixes.out 2>&1; test \"$(tail -n 1 fixes.out)\" = OK && test \"$(grep -c '^Ran [1-9][0-9]* tests' fixes.out)\" = 1; }",
-      "expect_exit": 0,
-      "timeout_s": 900
-     }
-    },
-    {
-     "id": "XC-268-AC06",
-     "mandatory": true,
-     "statement": "The tag kept-v1-at-1.7.2 is on origin and is the v1 tag object that pointed at 1.7.2 (pushed by the owner before v1 moved)",
-     "verifier": {
-      "type": "command",
-      "cmd": "test \"$(git ls-remote origin refs/tags/kept-v1-at-1.7.2 | cut -f1)\" = 7a58873b5dc6cbb39db053a1722ca87af81ccb21",
-      "expect_exit": 0,
-      "timeout_s": 60
-     }
-    },
-    {
-     "id": "XC-268-AC07",
-     "mandatory": true,
-     "statement": "The check-id registry in the tree of tag v1.8.0 lists the 89 check ids of tag v1.7.2 and exactly the ten added since (F20, F21, F22, F23, R11g, R27, R28, R29, R30, R31): none missing, no other id",
-     "verifier": {
-      "type": "command",
-      "cmd": "python3 -c \"import json,subprocess,sys;f=lambda t:{x['id'] for x in json.loads(subprocess.run(['git','show',t+':docs/check-ids.json'],capture_output=True,text=True,check=True).stdout)['ids']};a=f('v1.7.2');b=f('v1.8.0');new={'F20','F21','F22','F23','R11g','R27','R28','R29','R30','R31'};print(len(a),len(b),sorted(b-a));sys.exit(0 if len(a)==89 and b==a|new else 1)\"",
-      "expect_exit": 0,
-      "timeout_s": 60
-     }
-    },
-    {
-     "id": "XC-268-AC08",
-     "mandatory": true,
-     "statement": "The tree of tag v1.8.0 carries the agent adoption surface (AGENTS.md, agent/index.json, agent/adopt.json, agent/catalog.json, docs/site/llms.txt) and its generated files are current there",
-     "verifier": {
-      "type": "command",
-      "cmd": "d=$(mktemp -d) && git archive v1.8.0 | tar -x -C \"$d\" && cd \"$d\" && test -f AGENTS.md && test -f agent/index.json && test -f agent/adopt.json && test -f agent/catalog.json && test -f docs/site/llms.txt && python3 tools/agent_surface.py --check",
-      "expect_exit": 0,
-      "timeout_s": 300
-     }
-    },
-    {
-     "id": "XC-268-AC09",
-     "mandatory": true,
-     "statement": "Every changed file is inside this task's scope",
-     "verifier": {
-      "type": "scope"
-     }
-    },
-    {
-     "id": "XC-268-AC10",
-     "mandatory": true,
-     "statement": "Committed and pushed to main",
-     "verifier": {
-      "type": "pushed"
-     }
-    },
-    {
-     "id": "XC-268-AC11",
-     "mandatory": true,
-     "statement": "The interdependency map is current and the docs match the code",
-     "verifier": {
-      "type": "command",
-      "cmd": "python3 tools/interdeps.py --check && python3 tools/interdeps.py --drift",
-      "expect_exit": 0,
-      "timeout_s": 120
-     }
-    }
-   ]
-  },
-  {
-   "id": "XC-269",
    "title": "A machine-readable adoption surface for agents, whose consent steps match the rules the repository states",
    "phase": "implement",
    "owner": "mgillr",
@@ -1228,7 +1058,7 @@
    ],
    "criteria": [
     {
-     "id": "XC-269-AC01",
+     "id": "XC-268-AC01",
      "mandatory": true,
      "statement": "The generated agent files are current: tools/agent_surface.py --check exits 0, and the CI runs it",
      "verifier": {
@@ -1239,7 +1069,7 @@
      }
     },
     {
-     "id": "XC-269-AC02",
+     "id": "XC-268-AC02",
      "mandatory": true,
      "statement": "The surface's tests pass, including a stale-file case and the matrix template mirroring the issue form's required consent boxes",
      "verifier": {
@@ -1250,7 +1080,7 @@
      }
     },
     {
-     "id": "XC-269-AC03",
+     "id": "XC-268-AC03",
      "mandatory": true,
      "statement": "No step merges a pull request in any form or opens an issue; the workflow template's consent line comes only with the pull-request description template naming the four consents and the opt-out; the step that adds the repository topic comes after a step that reads the default branch's workflow file and a step that reads who merged the pull request",
      "verifier": {
@@ -1261,7 +1091,7 @@
      }
     },
     {
-     "id": "XC-269-AC04",
+     "id": "XC-268-AC04",
      "mandatory": true,
      "statement": "docs/site/llms.txt does not mention a star, and says how many checks the release holds",
      "verifier": {
@@ -1272,7 +1102,7 @@
      }
     },
     {
-     "id": "XC-269-AC05",
+     "id": "XC-268-AC05",
      "mandatory": true,
      "statement": "Every changed file is inside this task's scope",
      "verifier": {
@@ -1280,7 +1110,7 @@
      }
     },
     {
-     "id": "XC-269-AC06",
+     "id": "XC-268-AC06",
      "mandatory": true,
      "statement": "Committed and pushed to main",
      "verifier": {
@@ -1288,7 +1118,7 @@
      }
     },
     {
-     "id": "XC-269-AC07",
+     "id": "XC-268-AC07",
      "mandatory": true,
      "statement": "The interdependency map is current and the docs match the code",
      "verifier": {
@@ -1302,6 +1132,114 @@
   }
  ],
  "changes": [
+  {
+   "task": "XC-218",
+   "field": "title",
+   "from": "Release 1.8.0: discovery, the matrix page, onboarding and the client tier; v1 moved; the pin follows",
+   "to": "Release 1.8.0: discovery, the matrix page, onboarding, the client tier, the url-mode and false-pass fixes and the agent adoption surface; v1 moved; the pin follows",
+   "why": "The owner chose 1.8.0 from main and asked that it carry the agent adoption surface (18 Dec 2026, 21:29Z); this signed release task is the one for that tag, so it is amended rather than a second task added."
+  },
+  {
+   "task": "XC-218",
+   "field": "description",
+   "from": "Owner, 14 Dec 2026: 'the matrix isnt supposed to be a mass listing of all participants, but if clients add to their CI then they should be fed into the matrix on passing conformity, that was the design that should be implemented'; 'we need o ensure that only conforming projects are listed, never shamed'; 'we need a way to ensure that reruns are automatic on each new release'; 'this entire system needs to be optimal for onboarding , best matrix, easy to find and see'. A new mode and discovery are a minor version. The owner tags v1.8.0, publishes, and moves the plain tag v1 to it (XC-209 (4): v1 has no release). Then one pull request runs python3 tools/pin_suite.py --tag v1.8.0 --today <date>, which moves the 1.7 pin to the accepted previous entry for 30 days (XC-210). XC-219's acceptance runs on that pin; no project is invited before it is green.",
+   "to": "Owner, 14 Dec 2026: 'the matrix isnt supposed to be a mass listing of all participants, but if clients add to their CI then they should be fed into the matrix on passing conformity, that was the design that should be implemented'; 'we need o ensure that only conforming projects are listed, never shamed'; 'we need a way to ensure that reruns are automatic on each new release'; 'this entire system needs to be optimal for onboarding , best matrix, easy to find and see'. A new mode and discovery are a minor version. The owner tags v1.8.0, publishes, and moves the plain tag v1 to it (XC-209 (4): v1 has no release). Then one pull request runs python3 tools/pin_suite.py --tag v1.8.0 --today <date>, which moves the 1.7 pin to the accepted previous entry for 30 days (XC-210). XC-219's acceptance runs on that pin; no project is invited before it is green. Amended in fold 7 (owner, 18 Dec 2026, 21:29Z: 'yes 1.8.0 from main' and 'include the machine readable e2e for adoption by agents'): 1.8.0 also carries everything merged since 1.7.2, above all three fixes users wait for: url mode tries IPv4 before IPv6 and records connect failures on the first request (asked for in issue 295); a run that checked nothing no longer prints 'All checks passed' or the badge line, in both ports; and a failed probe build is never summarised from an earlier run's results in a reused results directory. It also carries the agent adoption surface (XC-268), and ten check ids beyond 1.7.2's 89 (F20, F21, F22, F23, R11g, R27, R28, R29, R30, R31). Before v1 is moved, the tag kept-v1-at-1.7.2 is pushed, pointing at the v1 tag object as it stands (7a58873b5dc6cbb39db053a1722ca87af81ccb21, read with git ls-remote on 18 Dec 2026). Nobody but the owner tags or publishes.",
+   "why": "Text-preserving: the signed description is kept whole and the release's new content appended."
+  },
+  {
+   "task": "XC-218",
+   "field": "depends_on",
+   "from": [
+    "XC-211",
+    "XC-214",
+    "XC-215",
+    "XC-220",
+    "XC-221",
+    "XC-222",
+    "XC-223",
+    "XC-224",
+    "XC-226",
+    "XC-227",
+    "XC-228"
+   ],
+   "to": [
+    "XC-211",
+    "XC-214",
+    "XC-215",
+    "XC-220",
+    "XC-221",
+    "XC-222",
+    "XC-223",
+    "XC-224",
+    "XC-226",
+    "XC-227",
+    "XC-228",
+    "XC-268"
+   ],
+   "why": "The release carries the agent adoption surface."
+  },
+  {
+   "task": "XC-218",
+   "field": "criteria (append)",
+   "to": [
+    {
+     "id": "XC-218-AC09",
+     "mandatory": true,
+     "statement": "The release carries the three fixes: in the tree of tag v1.8.0, unpacked into an empty folder, the url-mode, badge-line, malformed-results and network-safety tests run and the last line of the run is exactly OK",
+     "verifier": {
+      "type": "command",
+      "cmd": "d=$(mktemp -d) && git archive v1.8.0 | tar -x -C \"$d\" && cd \"$d\" && { PYTHONPATH=src python3 -m unittest tests.test_live tests.test_badge_line tests.test_report_robust tests.test_net_safety > fixes.out 2>&1; test \"$(tail -n 1 fixes.out)\" = OK && test \"$(grep -c '^Ran [1-9][0-9]* tests' fixes.out)\" = 1; }",
+      "expect_exit": 0,
+      "timeout_s": 900
+     }
+    },
+    {
+     "id": "XC-218-AC10",
+     "mandatory": true,
+     "statement": "The tag kept-v1-at-1.7.2 is on origin and is the v1 tag object that pointed at 1.7.2 (pushed by the owner before v1 moved)",
+     "verifier": {
+      "type": "command",
+      "cmd": "test \"$(git ls-remote origin refs/tags/kept-v1-at-1.7.2 | cut -f1)\" = 7a58873b5dc6cbb39db053a1722ca87af81ccb21",
+      "expect_exit": 0,
+      "timeout_s": 60
+     }
+    },
+    {
+     "id": "XC-218-AC11",
+     "mandatory": true,
+     "statement": "The check-id registry in the tree of tag v1.8.0 lists the 89 check ids of tag v1.7.2 and exactly the ten added since (F20, F21, F22, F23, R11g, R27, R28, R29, R30, R31): none missing, no other id",
+     "verifier": {
+      "type": "command",
+      "cmd": "python3 -c \"import json,subprocess,sys;f=lambda t:{x['id'] for x in json.loads(subprocess.run(['git','show',t+':docs/check-ids.json'],capture_output=True,text=True,check=True).stdout)['ids']};a=f('v1.7.2');b=f('v1.8.0');new={'F20','F21','F22','F23','R11g','R27','R28','R29','R30','R31'};print(len(a),len(b),sorted(b-a));sys.exit(0 if len(a)==89 and b==a|new else 1)\"",
+      "expect_exit": 0,
+      "timeout_s": 60
+     }
+    },
+    {
+     "id": "XC-218-AC12",
+     "mandatory": true,
+     "statement": "The tree of tag v1.8.0 carries the agent adoption surface (AGENTS.md, agent/index.json, agent/adopt.json, agent/catalog.json, docs/site/llms.txt) and its generated files are current there",
+     "verifier": {
+      "type": "command",
+      "cmd": "d=$(mktemp -d) && git archive v1.8.0 | tar -x -C \"$d\" && cd \"$d\" && test -f AGENTS.md && test -f agent/index.json && test -f agent/adopt.json && test -f agent/catalog.json && test -f docs/site/llms.txt && python3 tools/agent_surface.py --check",
+      "expect_exit": 0,
+      "timeout_s": 300
+     }
+    },
+    {
+     "id": "XC-218-AC13",
+     "mandatory": true,
+     "statement": "The CHANGELOG's 1.8.0 section names the url-mode IPv4 fix, the badge line that needs a passing check, the probe results never taken from an earlier run, and the agent adoption surface",
+     "verifier": {
+      "type": "command",
+      "cmd": "python3 -c \"import re,sys;t=open('CHANGELOG.md').read();m=re.search(r'^## 1\\\\.8\\\\.0 .*?(?=^## |\\\\Z)',t,re.S|re.M);s=m.group(0) if m else '';need=['IPv4','badge','probe','AGENTS.md'];miss=[w for w in need if w not in s];print('missing:',miss);sys.exit(1 if not m or miss else 0)\"",
+      "expect_exit": 0,
+      "timeout_s": 30
+     }
+    }
+   ],
+   "why": "Added criteria only: no signed criterion of XC-218 changes. The fixes' tests in the tag's tree, the keep-tag, the registry = 1.7.2's 89 + exactly the ten, the surface at the tag, and the CHANGELOG naming the fixes."
+  },
   {
    "task": "XC-98",
    "field": "criteria[XC-98-AC02].verifier.cmd",
