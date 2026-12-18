@@ -126,7 +126,8 @@ class RunQueue(unittest.TestCase):
         got = dict(line.split("=", 1) for line in open(out).read().splitlines())
         self.assertEqual(got["slug"], "aaa-first")
         qdir = os.path.join(self.queue, "matrix", "queue")
-        status = {n[:-5]: json.load(open(os.path.join(qdir, n)))["status"] for n in sorted(os.listdir(qdir)) if n.endswith(".json")}
+        status = {n[:-5]: json.load(open(os.path.join(qdir, n)))["status"]
+                  for n in sorted(os.listdir(qdir)) if n.endswith(".json")}
         self.assertEqual(status, {"aaa-first": "running", "example-pay": "queued", "zzz-second": "queued"})
         self.tool("finish", "--queue", self.queue, "--slug", "aaa-first", "--now", NOW, "--result", "ok", "--run-id", "7")
         os.remove(out)
