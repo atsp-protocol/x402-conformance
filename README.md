@@ -18,16 +18,7 @@ resource servers. It checks the properties a seller's money depends on. It never
 mainnet included, gets unpaid requests only, and its probes sign test payments with a throwaway key that holds
 nothing. It complements x402 and its facilitators and doesn't replace them.
 
-**Experimental.** Passing a check is evidence about one property. It doesn't certify conformance to x402.
-— Ryan Gillespie, Optitransfer
-
-Project page with the checks and the latest results: https://atsp-protocol.github.io/x402-conformance/
-Release map: [RELEASES.md](https://github.com/atsp-protocol/x402-conformance/blob/main/RELEASES.md). What the suite covers, check by check: [docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md).
-How the project is run: [GOVERNANCE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/GOVERNANCE.md).
-
-<!-- docs-aligned:counts -->
-The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 201 tasks and 1321 acceptance criteria; 152 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
-<!-- /docs-aligned:counts -->
+**Contents:** [60-second quickstart](#60-second-quickstart) · [Security research and confidential assessments](#security-research-and-confidential-assessments) · [Who should use this](#who-should-use-this) · [What it catches](#what-it-catches) · [Install](#install) · [CLI](#cli) · [GitHub Action](#github-action) · [Results](#results) · [Conformance matrix](#conformance-matrix) · [Roadmap](#roadmap) · [How this repo is verified](#how-this-repo-is-verified) · [Add the badge](#add-the-badge) · [Who uses it](#who-uses-it) · [Safety](#safety) · [Security](#security) · [Contributing](#contributing) · [Licence](#licence)
 
 ## 60-second quickstart
 
@@ -67,6 +58,40 @@ jobs:
 Express, pytest (FastAPI, Flask), MCP clients (Claude, Cursor), the Vercel AI SDK, LangChain, Docker and GitLab CI, with the same checks and
 report everywhere. Failures you choose to share build the public
 [corpus](corpus) of real x402 failures.
+
+## Security research and confidential assessments
+
+**Find out whether an x402 issue affects you before it is public.**
+
+Behind the public checks is a security research pipeline run through coordinated disclosure. Findings across the core
+SDKs (TypeScript, Python, Go), third-party SDKs and open-source facilitators go to their maintainers privately first,
+through GitHub's private vulnerability reporting where the project has it. Each one becomes a public check here once it is
+published and its fix has shipped. Nothing unpublished is described in this repository or shipped in the suite.
+
+**Confidential assessments.** With your written permission, I run the relevant private checks against your server,
+client, facilitator or integration:
+
+- only checks validated against real vulnerable code and a working fix;
+- on your own code, locally, or against the endpoints and limits you set;
+- findings sent to you privately, with reproduction steps, a suggested fix and a rerun once you have fixed them;
+- under an agreed confidentiality and disclosure embargo.
+
+**Custom private runs and advisory work.** Runs built around your stack (your scheme, chains, facilitator and
+deployment), and advisory work on x402 integration and hardening, as capacity allows.
+
+The basic conformance run stays free. **To ask:** open an issue titled "Assessment request" with no technical detail,
+and I'll reply privately. Please keep vulnerability details out of public issues; see
+[SECURITY.md](https://github.com/atsp-protocol/x402-conformance/blob/main/SECURITY.md).
+
+*Whether a finding applies to your implementation is established during the assessment.*
+
+Project page with the checks and the latest results: https://atsp-protocol.github.io/x402-conformance/
+Release map: [RELEASES.md](https://github.com/atsp-protocol/x402-conformance/blob/main/RELEASES.md). What the suite covers, check by check: [docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md).
+How the project is run: [GOVERNANCE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/GOVERNANCE.md).
+
+<!-- docs-aligned:counts -->
+The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 201 tasks and 1321 acceptance criteria; 152 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
+<!-- /docs-aligned:counts -->
 
 ## Who should use this
 
