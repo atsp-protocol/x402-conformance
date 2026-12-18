@@ -766,8 +766,8 @@ def action_evidence(env: dict[str, str] | None = None) -> int:
     environment = "devnet" if local else ("live" if mainnet else "testnet")
     out = os.path.join(d, "evidence-bundle", row)
     os.makedirs(out, exist_ok=True)
-    with open(os.path.join(out, "run.json"), "wb") as f:
-        f.write(raw)
+    with open(os.path.join(out, "run.json"), "wb") as fw:
+        fw.write(raw)
     summary = doc.get("summary") if isinstance(doc.get("summary"), dict) else {}
     readme = [f"# {row}: a row of the x402-conformance matrix", "",
               f"- Environment: {environment}"
@@ -780,17 +780,17 @@ def action_evidence(env: dict[str, str] | None = None) -> int:
               "Check the files with `shasum -a 256 -c SHA256SUMS` from this directory. To list this row, open the",
               f"'Add or update my row' form ({REPO}/issues/new?template=matrix-row.yml) or a PR that adds this",
               "directory as evidence/impl-matrix/<row>/ (docs/MATRIX.md, Rerun or get listed).", ""]
-    with open(os.path.join(out, "README.md"), "w") as f:
-        f.write("\n".join(readme))
+    with open(os.path.join(out, "README.md"), "w") as fm:
+        fm.write("\n".join(readme))
     def _sha(n: str) -> str:
         with open(os.path.join(out, n), "rb") as fh:
             return hashlib.sha256(fh.read()).hexdigest()
     sums = "".join(f"{_sha(n)}  {n}\n" for n in ("README.md", "run.json"))
-    with open(os.path.join(out, "SHA256SUMS"), "w") as f:
-        f.write(sums)
+    with open(os.path.join(out, "SHA256SUMS"), "w") as fs:
+        fs.write(sums)
     if e.get("GITHUB_OUTPUT"):
-        with open(e["GITHUB_OUTPUT"], "a") as f:
-            f.write(f"evidence-dir={out}\nenvironment={environment}\n")
+        with open(e["GITHUB_OUTPUT"], "a") as fo:
+            fo.write(f"evidence-dir={out}\nenvironment={environment}\n")
     print(f"x402 Conformance: evidence for row {row} ({environment}) in {out}")
     return 0
 
