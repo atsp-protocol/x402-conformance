@@ -29,12 +29,12 @@ the chance to fix it.
 
 **Where that pipeline stands** (18 December 2026):
 
-- **20** advisories filed with the x402 Foundation through GitHub's private vulnerability reporting: 3 published,
-  17 in maintainer triage (7 high, 9 medium, 4 low).
+- **17** advisories filed with the x402 Foundation through GitHub's private vulnerability reporting, all in
+  maintainer triage (5 high, 8 medium, 4 low).
 - A larger corpus of further findings across the core SDKs (TypeScript, Python, Go), third-party SDKs and open-source
   facilitators, each either validated against real code or still in validation, waiting for its turn in coordinated
   disclosure.
-- Every published advisory becomes a public check once its fix has shipped. Nothing unpublished is described here or
+- Each advisory becomes a public check once it is published and its fix has shipped. Nothing unpublished is described here or
   shipped in the suite, and no affected project is named before its maintainers have had the chance to fix it.
 
 ### Confidential assessments
