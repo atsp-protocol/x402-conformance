@@ -8,6 +8,8 @@
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  // The suite version in every edge-cache key (XC-290); tests/test_edge_cache.py holds it equal to ts/mcp/package.json.
+  "vars": { "SUITE_VERSION": "1.8.0" },
   "containers": [{ "class_name": "McpContainer", "image": "../../../ts/docker/Dockerfile.http",
     "image_build_context": "../../..", "max_instances": 2 }],
   "durable_objects": { "bindings": [{ "name": "MCP", "class_name": "McpContainer" }] },
