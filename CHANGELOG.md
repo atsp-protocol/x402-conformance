@@ -1,5 +1,8 @@
 # Changelog
 ## Unreleased
+- XC-276: the MCP server has x402_adopt, which returns the adoption plan only once the user has asked to adopt:
+  with no request recorded it asks through MCP elicitation, never asks again for repo-write or ci-run, never
+  takes the answer as listing consent, and gives a client without elicitation the request text and no steps.
 - The two check-ids tests for a release in preparation add their own new id, so they still hold once every id
   is in a release tag; from the v1.8.0 tag on they failed on main.
 

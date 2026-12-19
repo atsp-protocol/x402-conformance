@@ -44,7 +44,7 @@ describe("MCP server over stdio", () => {
 
   test("lists the seven tools with annotations", async () => {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ALL_TOOLS.map((t) => t.name).sort());
+    assert.deepEqual(tools.map((t) => t.name).sort(), [...ALL_TOOLS.map((t) => t.name), "x402_adopt"].sort());
     const check = tools.find((t) => t.name === "x402_check_payment_required")!;
     assert.equal(check.annotations?.readOnlyHint, true);
     assert.ok((check.inputSchema as any).properties.url);
