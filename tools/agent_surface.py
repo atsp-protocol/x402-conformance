@@ -501,12 +501,12 @@ Apache-2.0. Repository: {REPO}
 
 ## Machine-readable
 
-- [agent/index.json]({REPO}/blob/main/agent/index.json): everything an agent needs, in one file.
-- [agent/adopt.json]({REPO}/blob/main/agent/adopt.json): the adoption workflow: a pull request
+- [agent/index.json]({SITE}/agent/index.json): everything an agent needs, in one file.
+- [agent/adopt.json]({SITE}/agent/adopt.json): the adoption workflow: a pull request
   that adds CI; listing only when the user merges it, as its description says.
-- [agent/catalog.json]({REPO}/blob/main/agent/catalog.json): every check, its profile, spec basis and where it runs.
-- [agent/schemas/adopt.schema.json]({REPO}/blob/main/agent/schemas/adopt.schema.json): the workflow's JSON Schema.
-- [AGENTS.md]({REPO}/blob/main/AGENTS.md): how an agent should work in this repository.
+- [agent/catalog.json]({SITE}/agent/catalog.json): every check, its profile, spec basis and where it runs.
+- [agent/schemas/adopt.schema.json]({SITE}/agent/schemas/adopt.schema.json): the workflow's JSON Schema.
+- [AGENTS.md]({SITE}/agent/AGENTS.md): how an agent should work in this repository.
 
 ## Docs
 

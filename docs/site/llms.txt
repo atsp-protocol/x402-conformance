@@ -9,12 +9,12 @@ Apache-2.0. Repository: https://github.com/atsp-protocol/x402-conformance
 
 ## Machine-readable
 
-- [agent/index.json](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/index.json): everything an agent needs, in one file.
-- [agent/adopt.json](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/adopt.json): the adoption workflow: a pull request
+- [agent/index.json](https://atsp-protocol.github.io/x402-conformance/agent/index.json): everything an agent needs, in one file.
+- [agent/adopt.json](https://atsp-protocol.github.io/x402-conformance/agent/adopt.json): the adoption workflow: a pull request
   that adds CI; listing only when the user merges it, as its description says.
-- [agent/catalog.json](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/catalog.json): every check, its profile, spec basis and where it runs.
-- [agent/schemas/adopt.schema.json](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/schemas/adopt.schema.json): the workflow's JSON Schema.
-- [AGENTS.md](https://github.com/atsp-protocol/x402-conformance/blob/main/AGENTS.md): how an agent should work in this repository.
+- [agent/catalog.json](https://atsp-protocol.github.io/x402-conformance/agent/catalog.json): every check, its profile, spec basis and where it runs.
+- [agent/schemas/adopt.schema.json](https://atsp-protocol.github.io/x402-conformance/agent/schemas/adopt.schema.json): the workflow's JSON Schema.
+- [AGENTS.md](https://atsp-protocol.github.io/x402-conformance/agent/AGENTS.md): how an agent should work in this repository.
 
 ## Docs
 
