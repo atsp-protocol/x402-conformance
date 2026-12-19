@@ -1,0 +1,25 @@
+# x402-conformance in CI, generated from agent/adopt.json.
+# Merging this file is the project owner's yes to the four consents its pull request's description names first.
+# To run in CI without a listing, delete the consent line below before you merge.
+name: x402-conformance
+on:
+  push:
+    branches: [<DEFAULT_BRANCH>]
+  release:
+    types: [published]
+  schedule:
+    - cron: "41 4 * * 2"
+  workflow_dispatch:
+jobs:
+  x402:
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1
+    with:
+      row: <ROW_SLUG>
+      consent: listing,data_license,testnet_only,badge
+      path: <SERVER_PATH>
+      type: server
+      runtime: <RUNTIME>
+      start: <START_COMMAND>
+      port: "<PORT>"
+      route: <ROUTE>
+      mode: container

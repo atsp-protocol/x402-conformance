@@ -1,0 +1,113 @@
+{
+  "schema": "x402-conformance.agent-index/1",
+  "name": "x402-conformance",
+  "version": "1.7.2",
+  "summary": "Conformance and fault-injection safety checks for x402 facilitators, resource servers, clients and paid MCP tools: never double-credit, credit too early or credit on a broken answer.",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/atsp-protocol/x402-conformance",
+  "site": "https://atsp-protocol.github.io/x402-conformance",
+  "machine_readable": {
+    "adoption_workflow": "agent/adopt.json",
+    "check_catalog": "agent/catalog.json",
+    "schemas": {
+      "adoption": "agent/schemas/adopt.schema.json"
+    },
+    "templates": {
+      "github-actions.yml": "agent/templates/github-actions.yml",
+      "matrix-row-issue.md": "agent/templates/matrix-row-issue.md",
+      "pull-request.md": "agent/templates/pull-request.md"
+    },
+    "llms_txt": "docs/site/llms.txt",
+    "agents_md": "AGENTS.md"
+  },
+  "entry_points": [
+    {
+      "kind": "cli",
+      "package": "x402-conformance",
+      "install": [
+        "pipx",
+        "run",
+        "--spec",
+        "x402-conformance",
+        "x402conf"
+      ],
+      "command": [
+        "x402conf",
+        "--help"
+      ]
+    },
+    {
+      "kind": "npm",
+      "package": "x402-conformance-svm",
+      "command": [
+        "npx",
+        "-y",
+        "x402-conformance-svm",
+        "--help"
+      ]
+    },
+    {
+      "kind": "github-action",
+      "uses": "atsp-protocol/x402-conformance@v1"
+    },
+    {
+      "kind": "mcp",
+      "package": "x402-conformance-mcp",
+      "command": [
+        "npx",
+        "-y",
+        "x402-conformance-mcp"
+      ],
+      "registry_name": "io.github.atsp-protocol/x402-conformance"
+    },
+    {
+      "kind": "pytest-plugin",
+      "install": [
+        "pip",
+        "install",
+        "x402-conformance",
+        "pytest"
+      ],
+      "fixture": "x402"
+    }
+  ],
+  "checks": {
+    "total": 99,
+    "released": 89,
+    "unreleased": 10,
+    "by_profile": {
+      "normative": 47,
+      "resilience": 17,
+      "security-profile": 35
+    },
+    "by_family": {
+      "B": 3,
+      "C": 8,
+      "D": 1,
+      "F": 21,
+      "G": 1,
+      "P": 9,
+      "R": 42,
+      "S": 6,
+      "U": 3,
+      "W": 3,
+      "X": 2
+    },
+    "catalog": "agent/catalog.json"
+  },
+  "supported": {
+    "paid_checks": [
+      "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "eip155:84532"
+    ],
+    "read_only_checks": "any x402 network",
+    "facilitator_checks": "GET /supported only"
+  },
+  "safety": {
+    "pays": false,
+    "mainnet": "unpaid GET requests only",
+    "keys": "a throwaway key per run, made in memory and never written",
+    "telemetry": false
+  },
+  "consent": "agent/adopt.json#consent"
+}

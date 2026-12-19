@@ -1,0 +1,36 @@
+# x402-conformance
+
+> Conformance and fault-injection safety checks for x402 payments: prove your facilitator or resource server
+> never double-credits, credits too early or credits on a broken answer. It never spends real money: a live
+> service, mainnet included, gets unpaid requests only, and its probes sign test payments with a throwaway key.
+
+Version 1.7.2: 89 checks released, 10 on main not yet released.
+Apache-2.0. Repository: https://github.com/atsp-protocol/x402-conformance
+
+## Machine-readable
+
+- [agent/index.json](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/index.json): everything an agent needs, in one file.
+- [agent/adopt.json](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/adopt.json): the adoption workflow: a pull request
+  that adds CI; listing only when the user merges it, as its description says.
+- [agent/catalog.json](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/catalog.json): every check, its profile, spec basis and where it runs.
+- [agent/schemas/adopt.schema.json](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/schemas/adopt.schema.json): the workflow's JSON Schema.
+- [AGENTS.md](https://github.com/atsp-protocol/x402-conformance/blob/main/AGENTS.md): how an agent should work in this repository.
+
+## Docs
+
+- [README](https://github.com/atsp-protocol/x402-conformance#readme): what it checks and how to install it.
+- [Using it from your stack](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md): the CLI, the Action, the MCP server, pytest,
+  vitest, jest, Docker, GitLab CI.
+- [What to do when a check fails](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md): one section per check id.
+- [The spec text behind each check](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md): quotes and anchors.
+- [Conformance matrix](https://atsp-protocol.github.io/x402-conformance/matrix/): projects listed with their consent.
+- [Get listed](https://atsp-protocol.github.io/x402-conformance/get-listed/): the listing workflow.
+- [Run it yourself](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/RUN-IT-YOURSELF.md): the full-suite route.
+
+## Entry points
+
+- Python CLI: `pipx run --spec x402-conformance x402conf --help`
+- Node probe: `npx -y x402-conformance-svm --help`
+- GitHub Action: `uses: atsp-protocol/x402-conformance@v1`
+- MCP server: `npx -y x402-conformance-mcp` (registry name io.github.atsp-protocol/x402-conformance)
+- pytest plugin: `pip install x402-conformance pytest`
