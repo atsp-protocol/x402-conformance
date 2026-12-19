@@ -91,6 +91,21 @@ class PendingRelease(unittest.TestCase):
         with open(p, "w", encoding="utf-8") as f:
             f.write(re.sub(r'^version = "[^"]+"', f'version = "{v}"', t, count=1, flags=re.M))
 
+    def add_new_id(self) -> None:
+        # one id in no release tag, as a check merged after a release is: right after a release every real id is in
+        # a tag, so without this the cases below would have nothing new to name and could not hold on main
+        p = os.path.join(self.repo, "src", "x402conf", "spec.py")
+        with open(p, encoding="utf-8") as f:
+            t = f.read()
+        anchor = "CATALOG: Final[dict[str, dict[str, object]]] = {\n"
+        self.assertEqual(t.count(anchor), 1, "the catalogue entry this case copies has moved")
+        new = ('    "Z99": {"profile": "security-profile",\n'
+               '            "basis": "a throwaway id that is in no release tag",\n'
+               '            "controls": ["ts:Z99 control"],\n'
+               '            "faulty": ["ts:Z99 catches a fault"]},\n')
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(t.replace(anchor, anchor + new))
+
     def test_a_tagged_version_leaves_new_ids_unreleased(self) -> None:
         # pyproject set to the newest release tag in the clone itself, whatever version this checkout carries (on a
         # release branch it is the next version, which has no tag yet)
@@ -99,21 +114,25 @@ class PendingRelease(unittest.TestCase):
                                        text=True).stdout.split() if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
         newest = max(tags, key=lambda t: tuple(int(p) for p in t[1:].split(".")))
         self.set_version(newest[1:])
+        self.add_new_id()
         with open(os.path.join(self.repo, "pyproject.toml"), encoding="utf-8") as f:
             v = re.search(r'^version = "([^"]+)"', f.read(), re.M).group(1)  # type: ignore[union-attr]
         self.assertIn("v" + v, tags, "this case needs pyproject at a tagged version")
         self.assertEqual(self.run_ids(), 0)
         reg = self.registry()
         self.assertIn("unreleased", reg.values())
+        self.assertEqual(reg.get("Z99"), "unreleased")
         self.assertEqual(self.run_ids("--check"), 0)
 
     def test_a_release_in_preparation_names_its_ids_and_the_tag_keeps_the_bytes(self) -> None:
         self.set_version("9.9.9")
+        self.add_new_id()
         self.assertEqual(self.run_ids(), 0)
         before = open(os.path.join(self.repo, "docs", "check-ids.json"), "rb").read()
         reg = self.registry()
         self.assertNotIn("unreleased", reg.values())
         self.assertIn("v9.9.9", reg.values())
+        self.assertEqual(reg.get("Z99"), "v9.9.9")
         self.assertEqual(self.run_ids("--check"), 0)
         # tag that tree as the owner would, then regenerate: the same bytes, and --check still green
         for cmd in (["add", "-A"], ["-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "9.9.9"],
