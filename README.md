@@ -319,7 +319,7 @@ an error-severity check fails; without it they exit 0 so existing scripts keep w
 `devnet` runs against a self-hosted reference facilitator on loopback with throwaway keys from `--keys`, and refuses any
 other facilitator (`--facilitator URL`) unless you pass `--operator-permission` with the operator's written permission.
 `--rpc` picks the devnet RPC (default `https://api.devnet.solana.com`). It needs Node 20+ and a funded devnet fee payer;
-[evidence/devnet](https://github.com/atsp-protocol/x402-conformance/tree/main/evidence/devnet) shows a full run. `live --evidence DIR` and `devnet --evidence DIR` also write the raw
+[evidence/devnet](https://github.com/atsp-protocol/x402-conformance/tree/main/evidence/devnet) shows a full run (x402-conformance 1.1.0). `live --evidence DIR` and `devnet --evidence DIR` also write the raw
 bodies, `run.json` and `SHA256SUMS` to `DIR`.
 
 **Facilitators that need credentials** (Coinbase CDP, for example): put the full `Authorization` header value in
@@ -436,7 +436,7 @@ then against fault-injected builds of it.
 F4 fails because the reference facilitator deduplicates by transaction but not by memo, so two different
 transactions with the same memo both settled. The payer paid twice, so the seller lost nothing, but a resource server
 that ties one purchase to one memo has to enforce that itself. Every fault-injected build was caught by the check
-it targets. Transaction links, the full `run.json` and its hash are in [evidence/devnet](https://github.com/atsp-protocol/x402-conformance/tree/main/evidence/devnet). Results for
+it targets. Transaction links, the full `run.json` and its hash are in [evidence/devnet](https://github.com/atsp-protocol/x402-conformance/tree/main/evidence/devnet) (x402-conformance 1.1.0). Results for
 other facilitators go in the [matrix](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/MATRIX.md), which is opt-in: a project is listed only after it accepts, and I
 run the suite against a third party only with the operator's permission. A project that can use neither tier can
 consent on the form to a maintainer run, by arrangement ([docs/MATRIX.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/MATRIX.md#maintainer-runs-by-arrangement)). Verify-only F checks against open-source

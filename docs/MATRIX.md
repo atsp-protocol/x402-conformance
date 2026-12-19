@@ -216,7 +216,7 @@ A row shows the latest version whose run passed every check it ran; only such a 
 
 The suite's own runs against the protocol's reference code, to keep the checks honest. These are not listings and
 carry no badge. The reference facilitator (@x402/core + @x402/svm 2.28.0, my own devnet instance) passed 5 of 6 F
-checks with 1 failed on 2026-10-20 ([evidence/devnet](../evidence/devnet)).
+checks with 1 failed on 2026-10-20 (x402-conformance 1.1.0, [evidence/devnet](../evidence/devnet)).
 
 <!-- compat-matrix:start -->
 
