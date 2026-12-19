@@ -281,6 +281,49 @@ def collect_checked(d: str) -> tuple[list[dict[str, Any]], list[tuple[str, str]]
     return rows, problems
 
 
+SUPPORTED_INDEX = "supported-index.json"
+
+
+def supported_evidence_name(target: str) -> str:
+    """The file a facilitator's saved /supported body is written to: the host's safe characters plus
+    the first 16 hex of the URL's sha256, so two URLs never share a file and nothing of the path, a query or userinfo
+    reaches the name. supported-index.json maps each name back to its URL."""
+    host = (urllib.parse.urlsplit(target).hostname or "").lower()
+    safe = re.sub(r"[^a-z0-9.-]", "-", host)[:64] or "facilitator"
+    return f"supported-{safe}-{hashlib.sha256(target.encode()).hexdigest()[:16]}.json"
+
+
+def index_url(target: str) -> str:
+    """A URL as supported-index.json records it: no userinfo, no fragment, and a query shown only as '?<query elided>',
+    so no password or key value reaches the evidence folder. The file name still hashes the full URL."""
+    u = urllib.parse.urlsplit(target)
+    host = u.hostname or ""
+    netloc = (f"[{host}]" if ":" in host else host) + (f":{u.port}" if u.port else "")
+    return urllib.parse.urlunsplit((u.scheme, netloc, u.path, "", "")) + ("?<query elided>" if u.query else "")
+
+
+def write_supported_evidence(evidence: str | None, runs: list[dict[str, Any]]) -> dict[str, str]:
+    """Take each run's raw /supported body (it never stays in the results), record its sha256 and, with an evidence
+    folder, write it under supported_evidence_name() and the index of names. Returns {target: file name}."""
+    names: dict[str, str] = {}
+    for r in runs:
+        raw = r.pop("raw", None)
+        if raw is None:
+            continue
+        r["body_sha256"] = hashlib.sha256(raw).hexdigest()
+        if evidence:
+            os.makedirs(evidence, exist_ok=True)
+            name = supported_evidence_name(r["target"])
+            with open(os.path.join(evidence, name), "wb") as fb:
+                fb.write(raw)
+            names[r["target"]] = name
+    if evidence and names:
+        with open(os.path.join(evidence, SUPPORTED_INDEX), "w") as f:
+            json.dump({n: index_url(t) for t, n in sorted(names.items())}, f, indent=1, sort_keys=True)
+            f.write("\n")
+    return names
+
+
 def anchor(check_id: str) -> str:
     return DOCS + "FIXES.md#" + check_id.lower()
 
@@ -930,16 +973,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"x402conf live: {e}", file=sys.stderr)
             return 2
         sums = []
+        names = write_supported_evidence(a.evidence, runs)
         for r in runs:
-            raw = r.pop("raw", None)
-            if raw is not None:
-                r["body_sha256"] = hashlib.sha256(raw).hexdigest()
-                if a.evidence:
-                    os.makedirs(a.evidence, exist_ok=True)
-                    name = "supported-" + r["target"].split("//", 1)[-1].replace("/", "_") + ".json"
-                    with open(os.path.join(a.evidence, name), "wb") as fb:
-                        fb.write(raw)
-                    sums.append(f"{r['body_sha256']}  {name}")
+            if a.evidence and r["target"] in names:
+                sums.append(f"{r['body_sha256']}  {names[r['target']]}")
+        if a.evidence and names:
+            with open(os.path.join(a.evidence, SUPPORTED_INDEX), "rb") as fh:
+                sums.append(f"{hashlib.sha256(fh.read()).hexdigest()}  {SUPPORTED_INDEX}")
         out = {"tool": f"x402-conformance {__version__}", **_evidence(), "run_at": stamp, "mode": "live-GET-only",
                "results": runs, "pacing": pacer.summary()}
         text = json.dumps(out, indent=1, sort_keys=True)
