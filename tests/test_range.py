@@ -54,6 +54,45 @@ class Range(unittest.TestCase):
         _, raw = self.get("/range/S2")
         self.assertEqual(json.loads(raw)["supported"], f"{self.base}/range/S2/supported")
 
+    def test_the_live_path_the_index_advertises(self) -> None:
+        """For each S case, the command the index advertises ('x402conf live <base>/range/<id>') reaches the broken
+        /supported and its check fails: run_live is what 'x402conf live' runs."""
+        _, raw = self.get("/range")
+        for c in json.loads(raw)["cases"]:
+            if c["command"][1] != "live":
+                continue
+            run = H.run_live(c["command"][2])
+            got = {x["check"].split()[0]: x for x in run["checks"]}
+            self.assertIn(c["id"], got, c["id"])
+            self.assertFalse(got[c["id"]]["pass"], f"{c['id']} should fail through the live path: {got[c['id']]}")
+
+    def test_a_fixed_base_ignores_the_host_header(self) -> None:
+        srv = RG.server(0, base="https://range.example")
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            port = srv.server_address[1]
+            req = urllib.request.Request(f"http://127.0.0.1:{port}/range",
+                                         headers={"Host": "evil.example", "X-Forwarded-Proto": "gopher"})
+            doc = json.loads(urllib.request.urlopen(req, timeout=10).read())
+            self.assertEqual(doc["base"], "https://range.example")
+            self.assertTrue(all(c["url"].startswith("https://range.example/range/") for c in doc["cases"]))
+            req = urllib.request.Request(f"http://127.0.0.1:{port}/range/P4", headers={"Host": "evil.example"})
+            try:
+                urllib.request.urlopen(req, timeout=10)
+            except urllib.error.HTTPError as e:
+                raw = e.read() + str(e.headers).encode()
+            self.assertNotIn(b"evil.example", raw)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_binds_loopback_by_default(self) -> None:
+        srv = RG.server(0)
+        try:
+            self.assertEqual(srv.server_address[0], "127.0.0.1")
+        finally:
+            srv.server_close()
+
     def test_an_unknown_case_is_404_and_a_p_case_has_no_supported(self) -> None:
         with self.assertRaises(urllib.error.HTTPError) as e:
             self.get("/range/Z9")

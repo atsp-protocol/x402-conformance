@@ -34,7 +34,7 @@ DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
 BASE_SEPOLIA = "eip155:84532"
 USDC_DEVNET = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
 USDC_SEPOLIA = "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
-PAY_TO_SVM = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin"
+PAY_TO_SVM = "11111111111111111111111111111111"  # the null key: no one can receive at it
 PAY_TO_EVM = "0x000000000000000000000000000000000000dEaD"
 FEE_PAYER = "11111111111111111111111111111111"
 
@@ -117,7 +117,7 @@ def index(base: str) -> dict[str, Any]:
                       for c in CASES]}
 
 
-def handler_class() -> type[http.server.BaseHTTPRequestHandler]:
+def handler_class(fixed_base: str) -> type[http.server.BaseHTTPRequestHandler]:
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, *_: Any) -> None:
             pass
@@ -131,8 +131,9 @@ def handler_class() -> type[http.server.BaseHTTPRequestHandler]:
             self.wfile.write(raw)
 
         def _base(self) -> str:
-            proto = self.headers.get("X-Forwarded-Proto", "http").split(",")[0].strip()
-            return f"{proto}://{self.headers.get('Host', '127.0.0.1')}"
+            # Every URL comes from the base fixed at start, never from the client's Host or X-Forwarded-Proto: a
+            # forged header behind a shared cache would otherwise reach what other callers see.
+            return fixed_base
 
         def do_GET(self) -> None:  # noqa: N802
             path = self.path.split("?", 1)[0]
@@ -157,16 +158,25 @@ def handler_class() -> type[http.server.BaseHTTPRequestHandler]:
     return Handler
 
 
-def server(port: int = 0) -> http.server.ThreadingHTTPServer:
-    return http.server.ThreadingHTTPServer(("0.0.0.0", port), handler_class())
+def server(port: int = 0, host: str = "127.0.0.1", base: str | None = None) -> http.server.ThreadingHTTPServer:
+    """The Range on host:port (loopback unless told otherwise). base is the public URL every answer is built from;
+    by default the server's own loopback address."""
+    srv = http.server.ThreadingHTTPServer((host, port), handler_class(""))
+    fixed = (base or f"http://{host}:{srv.server_address[1]}").rstrip("/")
+    srv.RequestHandlerClass = handler_class(fixed)
+    return srv
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="The x402 Range: deliberately broken answers, one per check.")
     ap.add_argument("--port", type=int, default=4021)
+    ap.add_argument("--host", default="127.0.0.1", help="address to bind; 0.0.0.0 only inside a container")
+    ap.add_argument("--base", help="the public URL every answer is built from (required when hosted)")
     a = ap.parse_args(argv)
-    srv = server(a.port)
-    print(f"x402 Range on http://127.0.0.1:{srv.server_address[1]}/range ({len(CASES)} cases)", file=sys.stderr)
+    srv = server(a.port, a.host, a.base)
+    shown = (a.base or f"http://{a.host}:{srv.server_address[1]}").rstrip("/")
+    print(f"x402 Range on {a.host}:{srv.server_address[1]}, answering as {shown}/range ({len(CASES)} cases)",
+          file=sys.stderr)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
