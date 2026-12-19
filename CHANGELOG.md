@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- XC-275: the Range (src/x402conf/range.py): deliberately broken x402 answers, one per read-only check (P1-P7, S1-S4) at /range/<id>, from a base fixed at start (Host is never reflected), bound to 127.0.0.1 unless told otherwise; static, no signing, no payment, no outbound call.
 - The two check-ids tests for a release in preparation add their own new id, so they still hold once every id
   is in a release tag; from the v1.8.0 tag on they failed on main.
 
