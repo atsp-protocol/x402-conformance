@@ -12,6 +12,9 @@ Grades:
   B     a check failed, and every failure is a warning
   C     at least one check of error severity failed
   none  nothing in the run could be graded
+
+A check the probe could not grade (status unsupported: a network or scheme it cannot pay on) is listed apart, like a
+check that does not apply, and never counts as a failure: the run says nothing about it either way.
 """
 from __future__ import annotations
 
@@ -43,15 +46,18 @@ def index(results_dir: str, target: str | None = None) -> dict[str, Any]:
             raise NotTheCallersRun(f"{target!r} is not a target of this run (its targets: {targets}); the index grades "
                                    "only what the caller ran")
         rows = [r for r in rows if r["target"] == target]
-    graded, not_applicable = [], []
+    graded, not_applicable, unsupported = [], [], []
     for r in rows:
         entry = {"id": r["id"], "check": r["check"], "target": r["target"],
                  "evidence": {"file": r["source"], "check": r["id"]}}
         if r.get("status") == "not_applicable":
             not_applicable.append(entry)
             continue
+        if _unsupported(r):
+            unsupported.append(entry)
+            continue
         graded.append({**entry, "pass": r["pass"], "severity": r["severity"]})
-    ran = {g["id"] for g in graded} | {n["id"] for n in not_applicable}
+    ran = {g["id"] for g in graded} | {n["id"] for n in not_applicable} | {u["id"] for u in unsupported}
     not_run = [i for i in T.pinned_checks() if i not in ran]
     failed = [g for g in graded if not g["pass"]]
     if not graded:
@@ -72,12 +78,20 @@ def index(results_dir: str, target: str | None = None) -> dict[str, Any]:
         "failed": [{"id": g["id"], "evidence": g["evidence"]} for g in failed],
         "checks": graded,
         "not_applicable": not_applicable,
+        "unsupported": unsupported,
         "not_run": not_run,
         "unreadable": [{"file": name, "why": why} for name, why in problems],
         "published": False,
         "note": "This index is for the caller only. It is never written to the matrix or the site, and it grades "
                 "nothing but the run it was given.",
     }
+
+
+def _unsupported(r: dict[str, Any]) -> bool:
+    """A row the probe could not grade: collect_checked keeps it as pass False with the status in its detail (as the
+    Action summary reads it, cli.py), or a row may carry the status itself."""
+    d = r.get("detail")
+    return r.get("status") == "unsupported" or (isinstance(d, dict) and d.get("status") == "unsupported")
 
 
 def main(argv: list[str] | None = None) -> int:

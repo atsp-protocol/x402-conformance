@@ -124,6 +124,26 @@ class SafetyIndex(unittest.TestCase):
         self.assertEqual([tree_digest(w) for w in watched], before)
         self.assertEqual(tree_digest(self.run), before_run)
 
+    def test_an_unsupported_check_is_never_graded_down(self) -> None:
+        # the probe's own report shape: R3 could not be graded on this network; nothing else failed
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "resource-server.json"), "w") as f:
+                json.dump({"resource": "http://127.0.0.1:4020/paid", "results": [
+                    {"check": "R1 a valid payment is accepted", "pass": True},
+                    {"check": "R3 a replayed payment is refused", "pass": False, "status": "unsupported"}]}, f)
+            doc = SI.index(d)
+        self.assertEqual(doc["grade"], "A")
+        self.assertEqual(doc["failed"], [])
+        self.assertEqual([u["id"] for u in doc["unsupported"]], ["R3"])
+        self.assertNotIn("R3", {c["id"] for c in doc["checks"]})
+        self.assertNotIn("R3", doc["not_run"])
+        # only unsupported: nothing could be graded
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "resource-server.json"), "w") as f:
+                json.dump({"resource": "http://127.0.0.1:4020/paid", "results": [
+                    {"check": "R3 a replayed payment is refused", "pass": False, "status": "unsupported"}]}, f)
+            self.assertEqual(SI.index(d)["grade"], "none")
+
 
 if __name__ == "__main__":
     unittest.main()
