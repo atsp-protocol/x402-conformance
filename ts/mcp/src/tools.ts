@@ -14,6 +14,8 @@ export interface ToolDef<S extends z.ZodRawShape = z.ZodRawShape> {
   title: string;
   description: string;
   input: S;
+  /** The shape of ToolOutput.data, advertised to the client as the tool's outputSchema. */
+  output: z.ZodRawShape;
   readOnly: boolean;
   run: (args: z.infer<z.ZodObject<S>>, via: Via) => Promise<ToolOutput>;
 }
@@ -27,10 +29,19 @@ function out(report: Report): ToolOutput {
   return { text: `${explain(report)}\n\n${funnelFooter(report)}\n\n${JSON.stringify(report, null, 1)}`, data: report };
 }
 
+const reportOutput: z.ZodRawShape = {
+  schema: z.string().describe("x402-conformance.report/1"),
+  tool: z.string(), version: z.string(), via: z.string(), kind: z.string(), run_at: z.string(), target: z.string(),
+  summary: z.object({ checks: z.number(), failed: z.number(), failed_ids: z.array(z.string()), unsupported: z.boolean() })
+    .passthrough(),
+  results: z.array(z.record(z.string(), z.unknown())),
+  provenance: z.unknown().optional(), links: z.unknown().optional(), error: z.string().optional(),
+};
+
 let double: Double | null = null;
 
 const fixesPath = new URL("../FIXES.md", import.meta.url);
-function fixSection(id: string): string | null {
+export function fixSection(id: string): string | null {
   let md: string;
   try { md = readFileSync(fixesPath, "utf8"); } catch { return null; }
   const re = new RegExp(`^## ${id.replace(/[^A-Za-z0-9]/g, "")}\\s*$([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, "mi");
@@ -46,6 +57,7 @@ export const checkPaymentRequiredTool: ToolDef<{ url: z.ZodString }> = {
     "atomic units, CAIP-2 networks, and scheme fields (EVM name/version, Solana feePayer). Never pays or signs. Use " +
     "it before paying an unfamiliar x402 endpoint, or to check your own route.",
   input: { url: z.string().describe("The paid URL, http or https") },
+  output: reportOutput,
   readOnly: true,
   async run({ url }, via) {
     if (!isHttp(url)) throw new Error("url must be an http or https URL");
@@ -60,6 +72,7 @@ export const startDoubleTool: ToolDef<{ port: z.ZodOptional<z.ZodNumber> }> = {
     "this URL as its facilitator (for example X402_FACILITATOR_URL) and offering Solana devnet or Base Sepolia, then " +
     "call x402_probe_resource_server. The double never touches a chain, key or network beyond loopback.",
   input: { port: z.number().int().min(0).max(65535).optional().describe("Loopback port; 0 or omitted picks a free one") },
+  output: { url: z.string() },
   readOnly: false,
   async run({ port }) {
     if (double) return { text: `The facilitator double is already running at ${double.url}`, data: { url: double.url } };
@@ -80,6 +93,7 @@ export const probeTool: ToolDef<{ resource_url: z.ZodString; network: z.ZodOptio
     resource_url: z.string().describe("Your paid route on loopback, e.g. http://127.0.0.1:4020/paid"),
     network: z.enum(["auto", ...NETWORKS] as [string, ...string[]]).optional().describe("Network to pay on; default auto"),
   },
+  output: reportOutput,
   readOnly: false,
   async run({ resource_url, network }, via) {
     if (!isLoopback(resource_url)) throw new Error("resource_url must be on loopback (127.0.0.1 or localhost): the probe only grades a server you run against the double");
@@ -94,6 +108,7 @@ export const stopDoubleTool: ToolDef<{}> = {
   title: "Stop the facilitator double",
   description: "Stops the facilitator double started by x402_start_facilitator_double.",
   input: {},
+  output: { stopped: z.boolean() },
   readOnly: false,
   async run() {
     if (!double) return { text: "No facilitator double is running.", data: { stopped: false } };
@@ -109,6 +124,7 @@ export const demoTool: ToolDef<{ fault: z.ZodOptional<z.ZodEnum<any>> }> = {
   description: "Runs P1-P7 and R0-R10 against a built-in demo x402 server on loopback, with no wallet, no keys and no " +
     "network. fault=serve_on_any_settle shows what a failing server looks like. Use it to see what the suite checks.",
   input: { fault: z.enum(["none", "serve_on_any_settle"]).optional().describe("none (default) or serve_on_any_settle") },
+  output: reportOutput,
   readOnly: true,
   async run({ fault }, via) {
     const d = await startDouble(0);
@@ -131,6 +147,7 @@ export const explainTool: ToolDef<{ id: z.ZodString }> = {
   description: "Returns what any check in the catalogue (for example S1, P5, F14a, R11a or W2) tests, why it matters for the seller's money, and " +
     "how to fix a failure, from the suite's FIXES.md.",
   input: { id: z.string().regex(/^[A-Za-z]{1,2}[0-9X]{0,2}[a-z]?$/).describe("Check id, e.g. R3 or P5") },
+  output: { id: z.string(), text: z.string() },
   readOnly: true,
   async run({ id }) {
     const s = fixSection(id);
@@ -150,6 +167,7 @@ export const shareTool: ToolDef<{ report: typeof reportShape; framework: z.ZodOp
   input: { report: reportShape.describe("A report returned by another x402 tool"),
     framework: z.string().max(80).optional(), sdk: z.string().max(80).optional(), sdk_version: z.string().max(40).optional(),
     network: z.string().max(80).optional() },
+  output: { case: z.unknown(), share_url: z.unknown() },
   readOnly: true,
   async run({ report, framework, sdk, sdk_version, network }) {
     const c = anonymise(report as unknown as Report, { framework, sdk, sdk_version, network });
