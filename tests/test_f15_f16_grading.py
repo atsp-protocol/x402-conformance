@@ -99,10 +99,52 @@ class ReferenceReplay(unittest.TestCase):
             self.assertEqual(self.replay(x), "pass" if structured else "fail", (x["vector"], x["sdk"]))
 
     def test_f16_recorded_answers(self) -> None:
+        """A structured answer passes F16 only with a network-class reason (XC-255-AC11): go's no_facilitator_for_network
+        passes; python's asset_not_deployed_contract, a structured answer that never shows a network check, fails and is
+        recorded as that SDK's divergence; ts threw and fails."""
         for x in self.results(self.F16_VECTORS):
             structured = not x.get("threw") and x.get("isValid") is False and bool(x.get("invalidReason"))
+            want = structured and H.network_reason(x.get("invalidReason"))
             self.assertEqual(H.f16_answer_ok({"isValid": x.get("isValid"), "invalidReason": x.get("invalidReason")})
-                             if not x.get("threw") else False, structured, (x["vector"], x["sdk"]))
+                             if not x.get("threw") else False, want, (x["vector"], x["sdk"]))
+        got = {x["sdk"]: H.f16_answer_ok({"isValid": x.get("isValid"), "invalidReason": x.get("invalidReason")})
+               if not x.get("threw") else False for x in self.results(self.F16_VECTORS)}
+        self.assertEqual(got, {"go": True, "python": False, "ts": False})
+
+
+class F16NetworkReason(unittest.TestCase):
+    """XC-255-AC11 (review finding 4969859191): F16 passes only a refusal whose reason concerns the network, so a
+    facilitator that never checks network registration, and refuses for a deployment or signature reason, fails it."""
+
+    def ok(self, reason: object) -> bool:
+        return H.f16_answer_ok({"isValid": False, "invalidReason": reason})
+
+    def test_network_reasons_pass(self) -> None:
+        for reason in ("invalid_network", "unsupported_scheme", "no_facilitator_for_network", "unsupported_network"):
+            self.assertTrue(self.ok(reason), reason)
+
+    def test_other_reasons_fail(self) -> None:
+        for reason in ("asset_not_deployed_contract", "invalid_signature", "invalid_exact_evm_payload_signature",
+                       "insufficient_funds", "unexpected_error"):
+            self.assertFalse(self.ok(reason), reason)
+
+    def test_no_refusal_fails(self) -> None:
+        self.assertFalse(H.f16_answer_ok({"isValid": True, "invalidReason": "invalid_network"}))
+        for reason in (None, "", "   ", 7):
+            self.assertFalse(self.ok(reason), reason)
+
+    def test_the_signed_vector_through_a_double(self) -> None:
+        """The signed F16 payment, sent to doubles that registered only eip155:84532: one refuses on the network and
+        passes, one refuses for a deployment reason and fails."""
+        class Double:
+            def __init__(self, reason: str) -> None:
+                self.reason = reason
+
+            def verify(self, payload: Any, req: Any) -> Any:
+                return {"isValid": False, "invalidReason": self.reason}
+
+        self.assertTrue(H.f16_rejects_unregistered(Double("invalid_network"))[0])  # type: ignore[arg-type]
+        self.assertFalse(H.f16_rejects_unregistered(Double("asset_not_deployed_contract"))[0])  # type: ignore[arg-type]
 
 
 class StillCaught(unittest.TestCase):
