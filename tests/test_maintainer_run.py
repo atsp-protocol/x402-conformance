@@ -292,6 +292,27 @@ class Package(unittest.TestCase):
         self.assertIn("tier maintainer-package", r.stdout)
         self.assertTrue((repo / "evidence" / "impl-matrix" / "demo-pkg" / "run.json").is_file())
 
+    # XC-166-AC02: a version other than the row's runs only as a candidate, newer and published, recorded in the plan.
+    CANDIDATE_ROW = {"version": "1.2.3", "maintainer": {"kind": "package", "package": {
+        "registry": "npm", "name": "demo-pkg", "start": ["node", "server.js"], "port": 4021, "path": "/"}}}
+
+    def plan_for(self, version: str, published: bool) -> dict:
+        return M.package_plan(self.CANDIDATE_ROW, version, Path("."), None, fetch=lambda url: 200 if published else 404)
+
+    def test_a_newer_published_version_runs_as_a_candidate(self) -> None:
+        plan = self.plan_for("1.3.0", published=True)
+        self.assertEqual(plan["candidate"], {"row_version": "1.2.3"})
+        self.assertNotIn("candidate", self.plan_for("1.2.3", published=True))
+
+    def test_a_newer_unpublished_version_is_refused(self) -> None:
+        with self.assertRaisesRegex(M.Refused, "not a published npm release"):
+            self.plan_for("1.3.0", published=False)
+
+    def test_an_older_or_prerelease_version_is_refused(self) -> None:
+        for v in ("1.2.2", "1.0.0", "1.3.0-beta.1", "2"):
+            with self.assertRaisesRegex(M.Refused, "only a newer published release may run"):
+                self.plan_for(v, published=True)
+
     def test_version_mismatch_refused(self) -> None:
         self.t.close()
         self.t = Tree(pkg_version="1.2.2")
