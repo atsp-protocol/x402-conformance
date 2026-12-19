@@ -12,7 +12,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: [docs/site/**, .github/workflows/pages.yml]
+    paths: [docs/site/**, agent/**, AGENTS.md, .github/workflows/pages.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,6 +31,11 @@ jobs:
       - uses: actions/checkout@v4
       - id: name
         run: echo "bundle=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Serve the agent surface at /agent/
+        run: |
+          mkdir -p docs/site/agent
+          cp -r agent/. docs/site/agent/
+          cp AGENTS.md docs/site/agent/AGENTS.md
       - uses: actions/upload-pages-artifact@v3
         with:
           name: ${{ steps.name.outputs.bundle }}
