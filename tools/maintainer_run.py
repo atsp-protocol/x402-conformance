@@ -233,6 +233,15 @@ def local_version(path: Path) -> str:
     return ""
 
 
+SEMVER = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+
+
+def newer(version: str, than: str) -> bool:
+    """version is a plain release (x.y.z) above `than`; a pre-release or any other form is never newer."""
+    a, b = SEMVER.fullmatch(version), SEMVER.fullmatch(than)
+    return bool(a and b) and tuple(map(int, a.groups())) > tuple(map(int, b.groups()))  # type: ignore[union-attr]
+
+
 def package_plan(row: dict[str, Any], version: str, root: Path, rel: Path | None,
                  fetch: Callable[[str], int] | None = None) -> dict[str, Any]:
     m = maintainer(row, "package")
@@ -250,8 +259,13 @@ def package_plan(row: dict[str, Any], version: str, root: Path, rel: Path | None
     path = str(p.get("path") or "/")
     if not path.startswith("/") or not TOKEN.fullmatch(path):
         raise Refused("the row's package.path must be a plain URL path")
-    if str(row.get("version") or "") != version:
-        raise Refused(f"version {version} is not the row's version")
+    row_version = str(row.get("version") or "")
+    # XC-166-AC02: a version other than the row's runs only as a candidate: newer than the row's and published on the
+    # registry (never from a local path); the bundle records it, and row_from_evidence --update moves the row to it.
+    candidate = row_version != version
+    if candidate and (rel is not None or not newer(version, row_version)):
+        raise Refused(f"version {version} is not the row's version ({row_version}); only a newer published release "
+                      "may run, as a candidate")
     if rel is not None:
         d = root / rel
         if not d.is_dir():
@@ -260,7 +274,8 @@ def package_plan(row: dict[str, Any], version: str, root: Path, rel: Path | None
             raise Refused(f"the package under {rel} is not version {version}")
     elif not published(registry, name, version, fetch):
         raise Refused(f"{name} {version} is not a published {registry} release")
-    return {"registry": registry, "name": name, "start": start, "port": port, "path": path, "dir": rel}
+    return {"registry": registry, "name": name, "start": start, "port": port, "path": path, "dir": rel,
+            **({"candidate": {"row_version": row_version}} if candidate else {})}
 
 
 def docker_cmd(image: str, port: int, start: list[str]) -> list[str]:
@@ -1087,7 +1102,8 @@ def main(argv: list[str] | None = None, env: dict[str, str] | None = None,
             doc = run_package(plan, args.version, root, private)
         passed = doc is not None and (facilitator_passed(doc) if fac is not None else all_passed(doc))
         if passed and doc is not None:
-            doc.update({"slug": args.slug, "version": args.version, "run_by": "maintainer"})
+            doc.update({"slug": args.slug, "version": args.version, "run_by": "maintainer",
+                        **({"candidate": plan["candidate"]} if plan and plan.get("candidate") else {})})
             write_bundle(out, doc, row, str(doc["tier"]), args.version)
     except Exception:  # noqa: BLE001 - a failure publishes nothing and says nothing
         passed = False
