@@ -1,5 +1,8 @@
 # Changelog
 ## Unreleased
+- XC-282: the Safety Index (`python3 -m x402conf.safety_index <results dir> [--target T]`) grades the run the
+  caller made, links every grade to its evidence, lists what did not run without grading it, and writes nothing
+  (never to matrix/ or docs/site/).
 - The two check-ids tests for a release in preparation add their own new id, so they still hold once every id
   is in a release tag; from the v1.8.0 tag on they failed on main.
 
