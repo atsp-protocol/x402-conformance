@@ -125,7 +125,8 @@ class F16NetworkReason(unittest.TestCase):
 
     def test_other_reasons_fail(self) -> None:
         for reason in ("asset_not_deployed_contract", "invalid_signature", "invalid_exact_evm_payload_signature",
-                       "insufficient_funds", "unexpected_error"):
+                       "insufficient_funds", "unexpected_error", "network_error", "network_timeout",
+                       "rpc_network_unreachable"):
             self.assertFalse(self.ok(reason), reason)
 
     def test_no_refusal_fails(self) -> None:

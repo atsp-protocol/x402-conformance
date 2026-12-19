@@ -1031,11 +1031,18 @@ F16_SIGNED_REQUIREMENTS: Json = {
 }
 
 
+# A refusal on the network: the reasons V2 9 names for this case, and the network-registration reasons the reference
+# SDKs and common facilitators answer. An explicit list, never a substring: network_error or a timeout is a transport
+# failure, not a refusal on the network.
+F16_NETWORK_REASONS = F16_REASONS | frozenset({"unsupported_network", "no_facilitator_for_network", "network_mismatch",
+                                               "unregistered_network", "network_not_supported"})
+
+
 def network_reason(reason: object) -> bool:
-    """A refusal reason that concerns the network (XC-255-AC11, review finding 4969859191): one V2 9 names for this
-    case (invalid_network, unsupported_scheme) or one that names the network. A deployment or signature reason does not:
-    a facilitator that never checks network registration refuses the signed F16 payment for those reasons too."""
-    return isinstance(reason, str) and (reason.strip() in F16_REASONS or "network" in reason.lower())
+    """A refusal reason that concerns the network (XC-255-AC11, review finding 4969859191): one of F16_NETWORK_REASONS.
+    A deployment, signature or transport reason does not: a facilitator that never checks network registration refuses
+    the signed F16 payment for those reasons too."""
+    return isinstance(reason, str) and reason.strip() in F16_NETWORK_REASONS
 
 
 def f16_answer_ok(v: Any) -> bool:
