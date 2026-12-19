@@ -8,7 +8,7 @@
 [![npm](https://img.shields.io/npm/v/x402-conformance-svm?label=npm&cacheSeconds=3600)](https://www.npmjs.com/package/x402-conformance-svm)
 [![GitHub Marketplace](https://img.shields.io/badge/Marketplace-x402%20Conformance-blue?logo=github)](https://github.com/marketplace/actions/x402-conformance)
 [![x402 Conformance MCP on mcprush](https://mcprush.com/badge/x402-conformance-mcp/score.svg)](https://mcprush.com/to/x402-conformance-mcp?ref=badge)
-[![licence](https://img.shields.io/github/license/atsp-protocol/x402-conformance)](LICENSE)
+[![licence](https://img.shields.io/github/license/atsp-protocol/x402-conformance)](https://github.com/atsp-protocol/x402-conformance/blob/main/LICENSE)
 [![Tested with x402-conformance](https://img.shields.io/badge/tested%20with-x402--conformance-2ea44f)](https://github.com/atsp-protocol/x402-conformance)
 
 **[Conformance matrix](https://atsp-protocol.github.io/x402-conformance/matrix/)** · **[Get listed](https://atsp-protocol.github.io/x402-conformance/get-listed/)** · **[Who uses it](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ADOPTION.md)**
@@ -57,7 +57,7 @@ jobs:
 **From your test suite, agent or CI system:** [docs/USING.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md) covers vitest, jest, node:test, Hono,
 Express, pytest (FastAPI, Flask), MCP clients (Claude, Cursor), the Vercel AI SDK, LangChain, Docker and GitLab CI, with the same checks and
 report everywhere. Failures you choose to share build the public
-[corpus](corpus) of real x402 failures.
+[corpus](https://github.com/atsp-protocol/x402-conformance/tree/main/corpus) of real x402 failures.
 
 ## Security research and confidential assessments
 
@@ -90,7 +90,7 @@ Release map: [RELEASES.md](https://github.com/atsp-protocol/x402-conformance/blo
 How the project is run: [GOVERNANCE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/GOVERNANCE.md).
 
 <!-- docs-aligned:counts -->
-The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 201 tasks and 1321 acceptance criteria; 152 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
+The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 214 tasks and 1396 acceptance criteria; 152 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
 <!-- /docs-aligned:counts -->
 
 **For agents:** [AGENTS.md](AGENTS.md) and the machine-readable [`agent/`](agent) surface give an agent the whole adoption workflow in one file, [`agent/adopt.json`](agent/adopt.json): run the checks, register the CI workflow, get on the matrix and [ADOPTION.md](docs/ADOPTION.md). Start at [`agent/index.json`](agent/index.json); [`llms.txt`](docs/site/llms.txt) indexes the docs for LLMs.
@@ -321,7 +321,7 @@ an error-severity check fails; without it they exit 0 so existing scripts keep w
 `devnet` runs against a self-hosted reference facilitator on loopback with throwaway keys from `--keys`, and refuses any
 other facilitator (`--facilitator URL`) unless you pass `--operator-permission` with the operator's written permission.
 `--rpc` picks the devnet RPC (default `https://api.devnet.solana.com`). It needs Node 20+ and a funded devnet fee payer;
-[evidence/devnet](evidence/devnet) shows a full run. `live --evidence DIR` and `devnet --evidence DIR` also write the raw
+[evidence/devnet](https://github.com/atsp-protocol/x402-conformance/tree/main/evidence/devnet) shows a full run. `live --evidence DIR` and `devnet --evidence DIR` also write the raw
 bodies, `run.json` and `SHA256SUMS` to `DIR`.
 
 **Facilitators that need credentials** (Coinbase CDP, for example): put the full `Authorization` header value in
@@ -438,7 +438,7 @@ then against fault-injected builds of it.
 F4 fails because the reference facilitator deduplicates by transaction but not by memo, so two different
 transactions with the same memo both settled. The payer paid twice, so the seller lost nothing, but a resource server
 that ties one purchase to one memo has to enforce that itself. Every fault-injected build was caught by the check
-it targets. Transaction links, the full `run.json` and its hash are in [evidence/devnet](evidence/devnet). Results for
+it targets. Transaction links, the full `run.json` and its hash are in [evidence/devnet](https://github.com/atsp-protocol/x402-conformance/tree/main/evidence/devnet). Results for
 other facilitators go in the [matrix](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/MATRIX.md), which is opt-in: a project is listed only after it accepts, and I
 run the suite against a third party only with the operator's permission. A project that can use neither tier can
 consent on the form to a maintainer run, by arrangement ([docs/MATRIX.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/MATRIX.md#maintainer-runs-by-arrangement)). Verify-only F checks against open-source
@@ -491,9 +491,9 @@ passing control and a faulty build it catches. The plan and the release gate for
 
 ## How this repo is verified
 
-Scope and acceptance criteria live in [`proofline.json`](proofline.json), a [Proofline](https://github.com/Optitransfer/proofline)
+Scope and acceptance criteria live in [`proofline.json`](https://github.com/atsp-protocol/x402-conformance/blob/main/proofline.json), a [Proofline](https://github.com/Optitransfer/proofline)
 contract. It's signed with my owner key: the signature is in `proofline.json.sig` and the public key is pinned in
-[`guard/owner.pub`](guard/owner.pub). On every push to `main` and on every pull request, CI checks that signature and then runs `tools/vv.py`, which checks
+[`guard/owner.pub`](https://github.com/atsp-protocol/x402-conformance/blob/main/guard/owner.pub). On every push to `main` and on every pull request, CI checks that signature and then runs `tools/vv.py`, which checks
 every acceptance criterion and uploads a receipt ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)). Any change to the contract has to be
 re-signed before CI passes again. You can check the signature yourself from a clone:
 
@@ -502,7 +502,7 @@ node tools/verify-sig.mjs                                       # no dependencie
 npx -y @optitransfer/proofline@next contract verify-sig         # the Proofline CLI (Node 22+), same check
 ```
 
-The Lean 4 models in [`lean/`](lean) cover the credit rule, nonces, timeouts, `settlement_pending` reconciliation and
+The Lean 4 models in [`lean/`](https://github.com/atsp-protocol/x402-conformance/tree/main/lean) cover the credit rule, nonces, timeouts, `settlement_pending` reconciliation and
 concurrent settles. They use only standard axioms and contain no `sorry`. They model the rule the suite checks, not any
 facilitator's code.
 
@@ -581,4 +581,4 @@ part follows the [Code of Conduct](https://github.com/atsp-protocol/x402-conform
 
 ## Licence
 
-Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE) (Ryan Gillespie / Optitransfer).
+Apache-2.0. See [LICENSE](https://github.com/atsp-protocol/x402-conformance/blob/main/LICENSE) and [NOTICE](https://github.com/atsp-protocol/x402-conformance/blob/main/NOTICE) (Ryan Gillespie / Optitransfer).

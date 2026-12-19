@@ -2,7 +2,8 @@
 
 The catalogue in src/x402conf/spec.py is the source. This writes the ids list in
 docs/check-ids.json, one object per id: profile, one-line property, spec basis, first
-release and status. Other top-level keys, including checks, are left in place.
+release and status. Other top-level keys, including checks, are left in place. An id that no release tag holds
+is 'unreleased', or 'v<version>' while pyproject.toml's version has no tag yet (a release in preparation).
 An id is never reused or removed. A change of meaning needs a new id. A deprecation
 keeps the original property and is listed in CHANGELOG.md.
 
@@ -106,13 +107,36 @@ def release_tags(root: str) -> list[str]:
     return sorted(set(tags), key=key)
 
 
+def pending_release(root: str, tags: list[str]) -> str | None:
+    """The release in preparation: 'v<version>' when pyproject.toml's version has no tag yet, else None. The release
+    pull request sets that version before the owner tags it, so the tag's own tree names its new ids as released in it,
+    and regenerating after the tag gives the same value."""
+    with open(os.path.join(root, "pyproject.toml"), encoding="utf-8") as f:
+        m = re.search(r'^version = "(\d+\.\d+\.\d+)"', f.read(), re.M)
+    if not m:
+        return None
+    if not tags:
+        # a clone without tags (shallow, a tarball) would name every id for this version: refuse, never guess
+        raise SystemExit("check_ids: no release tags in this clone: fetch the tags (git fetch --tags) and run again")
+    tag = "v" + m.group(1)
+
+    def key(t: str) -> tuple[int, ...]:
+        return tuple(int(p) for p in t[1:].split("."))
+
+    if tag in tags or key(tag) < key(tags[-1]):
+        return None  # a tagged version, or one older than the newest release: nothing is in preparation
+    return tag
+
+
 def first_releases(root: str, current: dict[str, dict[str, Any]]) -> dict[str, str]:
     found: dict[str, str] = {}
-    for tag in release_tags(root):
+    tags = release_tags(root)
+    for tag in tags:
         for cid in catalog_at(root, tag):
             found.setdefault(cid, tag)
+    pending = pending_release(root, tags)
     for cid in current:
-        found.setdefault(cid, "unreleased")
+        found.setdefault(cid, pending or "unreleased")
     return found
 
 

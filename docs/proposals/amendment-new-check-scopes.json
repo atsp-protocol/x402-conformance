@@ -1,7 +1,7 @@
 {
  "about": "PROPOSED, UNSIGNED. One scope amendment for four new-check tasks (XC-238 R26, XC-239 C10, XC-237 P11, XC-59 F17-F19), found while building XC-238 locally before any merge. Adding a check to the catalogue regenerates files outside each task's scope.allow, so each task's AC 'every changed file is inside this task's scope' would fail although the change is the task's own. Measured on XC-238's local build: the catalogue goes from 99 to 100 checks, and docs/MATRIX.md, docs/site/matrix/index.html, docs/site/matrix/rows.json and docs/traceability.json change with it, and interdeps --docs requires docs/ARCHITECTURE.md to name ts/src/verify-refused.ts. Every change below WIDENS a scope; no criterion, statement or verifier changes. One amendment so the owner signs once.",
  "schema": "proofline/1",
- "status": "proposed, unsigned",
+ "status": "merged into proofline.json (signed)",
  "proposed_by": "mgillr",
  "target": "proofline.json tasks[XC-238, XC-239, XC-237, XC-59]",
  "applies_after": [
