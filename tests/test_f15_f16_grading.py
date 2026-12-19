@@ -120,7 +120,11 @@ class F16NetworkReason(unittest.TestCase):
         return H.f16_answer_ok({"isValid": False, "invalidReason": reason})
 
     def test_network_reasons_pass(self) -> None:
-        for reason in ("invalid_network", "unsupported_scheme", "no_facilitator_for_network", "unsupported_network"):
+        self.assertEqual(H.F16_NETWORK_REASONS, frozenset({
+            "invalid_network", "unsupported_scheme", "unsupported_network", "no_facilitator_for_network",
+            "network_mismatch", "unregistered_network", "network_not_supported"}), "the list XC-255-AC11 signs")
+        for reason in ("invalid_network", "unsupported_scheme", "unsupported_network", "no_facilitator_for_network",
+                       "network_mismatch", "unregistered_network", "network_not_supported"):
             self.assertTrue(self.ok(reason), reason)
 
     def test_other_reasons_fail(self) -> None:
