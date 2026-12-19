@@ -110,15 +110,20 @@ export interface PaidTier {
   extensions: Record<string, unknown>;
 }
 
-const DISCOVERY = declareDiscoveryExtension({
-  method: "GET",
-  inputSchema: { type: "object", properties: {
-    url: { type: "string", description: "The paid URL to run every read-only check on" },
-    facilitator: { type: "string", description: "A facilitator base URL, to check its discovery endpoints" },
-    operator_permission: { type: "string", description: "A reference to the target operator's written permission" },
-  }, required: ["url"] },
-  output: { example: { schema: "x402-conformance.report/1" } },
-} as any) as Record<string, unknown>;
+/** The paid route's bazaar discovery extension. Its example input is a real URL: the route's own address, since a full
+ * run of the paid route itself is a meaningful run (P9 validates the example against the schema). */
+function discovery(publicBase: string): Record<string, unknown> {
+  return declareDiscoveryExtension({
+    method: "GET",
+    input: { url: `${publicBase}/full-run` },
+    inputSchema: { type: "object", properties: {
+      url: { type: "string", description: "The paid URL to run every read-only check on" },
+      facilitator: { type: "string", description: "A facilitator base URL, to check its discovery endpoints" },
+      operator_permission: { type: "string", description: "A reference to the target operator's written permission" },
+    }, required: ["url"] },
+    output: { example: { schema: "x402-conformance.report/1" } },
+  } as any) as Record<string, unknown>;
+}
 
 /** Ready the tier: the facilitator's /supported is read once and the offer is built once, at start. */
 export async function createPaidTier(config: PaidConfig): Promise<PaidTier> {
@@ -139,7 +144,7 @@ export async function createPaidTier(config: PaidConfig): Promise<PaidTier> {
   return { config, facilitatorOrigin: new URL(config.facilitator).origin, server, requirements,
     trustedOrigins: [new URL(config.facilitator).origin, new URL(config.freeRunRecord).origin],
     httpResource: { url: `${config.publicBase}/full-run`, description: "A full read-only x402 conformance run on one URL",
-      mimeType: "application/json" }, extensions: DISCOVERY };
+      mimeType: "application/json" }, extensions: discovery(config.publicBase) };
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
