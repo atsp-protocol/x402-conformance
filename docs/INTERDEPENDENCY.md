@@ -1413,7 +1413,7 @@ graph LR
 | mcp-tests | test | `ts/mcp/test/**` | the MCP tests |
 | mcp | code | `ts/mcp/**` | the MCP server and the AI SDK and LangChain tools |
 | action | code | `action.yml` | the GitHub Action |
-| distribution | deploy | `ts/docker/**`; `ts/ci/**`; `.github/workflows/mcp-registry.yml`; `.github/workflows/pages.yml` | the Docker image, the GitLab CI component, the MCP Registry and Pages publishing |
+| distribution | deploy | `ts/docker/**`; `ts/ci/**`; `.github/workflows/mcp-registry.yml`; `.github/workflows/pages.yml`; `fly.toml` | the Docker image, the GitLab CI component, the MCP Registry and Pages publishing |
 | mutation-matrix | test | `tools/mutation_matrix.py`; `docs/site/mutation-matrix.json` | the mutation matrix: which faulty build each check is proven to catch, built from the catalogue, on the site |
 | site | doc | `docs/site/**` | the project site |
 | lean | code | `lean/**`; `tools/lean_axioms.py` | the Lean models and the axiom check |
