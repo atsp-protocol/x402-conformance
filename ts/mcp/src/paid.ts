@@ -10,9 +10,16 @@
 //   X402_PAID_PAY_TO_EVM    the operator's Base Sepolia address (needed when eip155:84532 is offered)
 //   X402_PAID_PAY_TO_SVM    the operator's Solana devnet address (needed when Solana devnet is offered)
 //   X402_PAID_AMOUNT        the price of one full run, in USDC atomic units (6 decimals)
+//   X402_PAID_PUBLIC_BASE   the hosted surface's public https URL: the paid HTTP route's resource URL is built from
+//                           it, never from a request's Host header
+// The same full run is sold two ways behind one gate: the MCP tool x402_full_run, and GET /full-run?url=... over x402's
+// HTTP transport (402 with PAYMENT-REQUIRED, PAYMENT-SIGNATURE, PAYMENT-RESPONSE), whose 402 carries extensions.bazaar.
 // With X402_PAID_FACILITATOR unset there is no paid tier and the free tools answer exactly as before. With it set and
 // anything else missing or outside the allowlist, the process refuses to start.
+import type { IncomingMessage, ServerResponse } from "node:http";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { decodePaymentSignatureHeader, encodePaymentRequiredHeader, encodePaymentResponseHeader } from "@x402/core/http";
+import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { ExactSvmScheme } from "@x402/svm/exact/server";
@@ -38,22 +45,29 @@ export interface PaidConfig {
   networks: string[];
   payTo: Record<string, string>;
   amount: string;
+  publicBase: string;
 }
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 /** The paid tier's settings from the environment; null when X402_PAID_FACILITATOR is unset (no paid tier). Throws on
  * anything else that is missing, malformed or outside the testnet allowlist: a misconfigured tier never starts. */
+/** https, or plain http on this machine only (the tests), never across a network; no credentials. */
+function httpsUrl(name: string, value: string): string {
+  let u: URL;
+  try { u = new URL(value); } catch { throw new Error(`${name} is not a URL`); }
+  if (!(u.protocol === "https:" || (u.protocol === "http:" && LOOPBACK.has(u.hostname)))) {
+    throw new Error(`${name} must be an https URL`);
+  }
+  if (u.username || u.password) throw new Error(`${name} must not carry credentials`);
+  return value;
+}
+
 export function paidConfigFromEnv(env: Record<string, string | undefined>): PaidConfig | null {
   const facilitator = (env.X402_PAID_FACILITATOR ?? "").trim().replace(/\/+$/, "");
   if (!facilitator) return null;
-  let u: URL;
-  try { u = new URL(facilitator); } catch { throw new Error("X402_PAID_FACILITATOR is not a URL"); }
-  // https only; plain http is allowed for a facilitator on this machine (the tests' double), never across a network.
-  if (!(u.protocol === "https:" || (u.protocol === "http:" && LOOPBACK.has(u.hostname)))) {
-    throw new Error("X402_PAID_FACILITATOR must be an https URL");
-  }
-  if (u.username || u.password) throw new Error("X402_PAID_FACILITATOR must not carry credentials");
+  httpsUrl("X402_PAID_FACILITATOR", facilitator);
+  const publicBase = httpsUrl("X402_PAID_PUBLIC_BASE", (env.X402_PAID_PUBLIC_BASE ?? "").trim().replace(/\/+$/, ""));
   const networks = (env.X402_PAID_NETWORKS ?? PAID_NETWORKS.join(",")).split(",").map((s) => s.trim()).filter(Boolean);
   if (!networks.length) throw new Error("X402_PAID_NETWORKS names no network");
   for (const n of networks) {
@@ -70,7 +84,7 @@ export function paidConfigFromEnv(env: Record<string, string | undefined>): Paid
   }
   const amount = (env.X402_PAID_AMOUNT ?? "").trim();
   if (!/^[1-9][0-9]{0,17}$/.test(amount)) throw new Error("X402_PAID_AMOUNT must be a positive whole number of atomic units");
-  return { facilitator, networks, payTo, amount };
+  return { facilitator, networks, payTo, amount, publicBase };
 }
 
 export interface PaidTier {
@@ -80,7 +94,20 @@ export interface PaidTier {
   facilitatorOrigin: string;
   server: x402ResourceServer;
   requirements: any[];
+  /** The paid HTTP route's resource and its bazaar discovery extension (P9 grades it). */
+  httpResource: { url: string; description: string; mimeType: string };
+  extensions: Record<string, unknown>;
 }
+
+const DISCOVERY = declareDiscoveryExtension({
+  method: "GET",
+  inputSchema: { type: "object", properties: {
+    url: { type: "string", description: "The paid URL to run every read-only check on" },
+    facilitator: { type: "string", description: "A facilitator base URL, to check its discovery endpoints" },
+    operator_permission: { type: "string", description: "A reference to the target operator's written permission" },
+  }, required: ["url"] },
+  output: { example: { schema: "x402-conformance.report/1" } },
+} as any) as Record<string, unknown>;
 
 /** Ready the tier: the facilitator's /supported is read once and the offer is built once, at start. */
 export async function createPaidTier(config: PaidConfig): Promise<PaidTier> {
@@ -98,7 +125,9 @@ export async function createPaidTier(config: PaidConfig): Promise<PaidTier> {
   for (const r of requirements) {
     if (!PAID_NETWORKS.includes(r.network)) throw new Error(`refused network ${r.network} in the built offer`);
   }
-  return { config, facilitatorOrigin: new URL(config.facilitator).origin, server, requirements };
+  return { config, facilitatorOrigin: new URL(config.facilitator).origin, server, requirements,
+    httpResource: { url: `${config.publicBase}/full-run`, description: "A full read-only x402 conformance run on one URL",
+      mimeType: "application/json" }, extensions: DISCOVERY };
 }
 
 const isHttp = (u: string) => { try { return ["http:", "https:"].includes(new URL(u).protocol); } catch { return false; } };
@@ -168,4 +197,40 @@ export function registerPaidTool(mcp: McpServer, tier: PaidTier): void {
       _meta: { "x402/payment-response": { success: true, transaction: settled.transaction, network: settled.network,
         payer: settled.payer } } };
   });
+}
+
+/** GET /full-run?url=...: the same full run, sold over x402's HTTP transport behind the same gate. */
+export async function handleFullRun(req: IncomingMessage, res: ServerResponse, tier: PaidTier): Promise<void> {
+  const rs = tier.server;
+  const send = (status: number, body: unknown, headers: Record<string, string> = {}) => {
+    res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", ...headers });
+    res.end(JSON.stringify(body));
+  };
+  const required = async (error: string) => {
+    const pr = await rs.createPaymentRequiredResponse(tier.requirements, tier.httpResource, error, tier.extensions);
+    send(402, {}, { "PAYMENT-REQUIRED": encodePaymentRequiredHeader(pr) });
+  };
+  const q = new URL(req.url ?? "/", "http://route.invalid").searchParams;
+  const args = { url: q.get("url") ?? "", facilitator: q.get("facilitator") ?? undefined,
+    operator_permission: q.get("operator_permission") ?? undefined };
+  const header = req.headers["payment-signature"];
+  if (typeof header !== "string" || !header) return required("Payment required to access this resource");
+  let payment: any;
+  try { payment = decodePaymentSignatureHeader(header); } catch { return required("The PAYMENT-SIGNATURE header does not decode"); }
+  if (!PAID_NETWORKS.includes(payment?.accepted?.network)) {
+    return required(`Payment refused: ${String(payment?.accepted?.network)} is not a testnet this tier accepts`);
+  }
+  const reqs = rs.findMatchingRequirements(tier.requirements, payment);
+  if (!reqs) return required("The payment does not match an offered requirement");
+  let verified: any;
+  try { verified = await rs.verifyPayment(payment, reqs); } catch (e) { verified = { isValid: false, invalidReason: String(e) }; }
+  if (!verified?.isValid) return required(`Payment invalid: ${verified?.invalidReason ?? "unknown"}`);
+  let run: { data: unknown };
+  try { run = await fullRun(args, "mcp"); } catch (e) {
+    return send(400, { error: `not charged: ${e instanceof Error ? e.message : String(e)}` });
+  }
+  let settled: any = null;
+  try { settled = await rs.settlePayment(payment, reqs); } catch { settled = null; }
+  if (!settled?.success) return required(`Settlement failed${settled?.errorReason ? `: ${settled.errorReason}` : ""}`);
+  send(200, run.data, { "PAYMENT-RESPONSE": encodePaymentResponseHeader(settled) });
 }

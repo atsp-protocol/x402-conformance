@@ -14,7 +14,7 @@ import { createServer } from "./server.js";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { AGENT_TOOLS } from "./tools.js";
-import { createPaidTier, paidConfigFromEnv, registerPaidTool, type PaidConfig, type PaidTier } from "./paid.js";
+import { createPaidTier, handleFullRun, paidConfigFromEnv, registerPaidTool, type PaidConfig, type PaidTier } from "./paid.js";
 
 // The hosted set: the read-only agent tools except x402_demo, which starts a server on loopback that this process
 // would then have to reach, and the outbound guard refuses every loopback address (a hosted demo is not a live run).
@@ -200,6 +200,14 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
   if (!allowed(ip)) {
     res.writeHead(429, { "content-type": "application/json", "retry-after": "60" });
     res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "rate limited: 30 requests a minute" }, id: null }));
+    return;
+  }
+  if (paidTier && req.method === "GET" && (req.url ?? "").split("?")[0] === "/full-run") {
+    const tier = paidTier;
+    void handleFullRun(req, res, tier).catch((e: unknown) => {
+      if (!res.headersSent) res.writeHead(500, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: String(e instanceof Error ? e.message : e) }));
+    });
     return;
   }
   void (async () => {

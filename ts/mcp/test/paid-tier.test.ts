@@ -2,11 +2,12 @@
 // own x402 answers pass the suite's X1 and X2, through the real hosted path (the handler, with the outbound guard on).
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
+import { spawn } from "node:child_process";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { checkMcpPaymentRequired, probeMcpTransport, startDouble } from "x402-conformance-svm";
+import { checkMcpPaymentRequired, checkPaymentRequired, probe, probeMcpTransport, startDouble } from "x402-conformance-svm";
 import { HOSTED_TOOLS, handler, installGuard, loadPaidTier, setPaidTier } from "../src/http.js";
 import { BASE_SEPOLIA, PAID_NETWORKS, PAID_TOOL, SOLANA_DEVNET, createPaidTier, paidConfigFromEnv } from "../src/paid.js";
 
@@ -14,7 +15,8 @@ import { BASE_SEPOLIA, PAID_NETWORKS, PAID_TOOL, SOLANA_DEVNET, createPaidTier, 
 const EVM_TO = "0x209693Bc6afc0C5328bA36FaF03C514EF312287C";
 const SVM_TO = "11111111111111111111111111111112";
 const env = (o: Record<string, string>) => ({ X402_PAID_FACILITATOR: "https://x402.org/facilitator",
-  X402_PAID_PAY_TO_EVM: EVM_TO, X402_PAID_PAY_TO_SVM: SVM_TO, X402_PAID_AMOUNT: "10000", ...o });
+  X402_PAID_PAY_TO_EVM: EVM_TO, X402_PAID_PAY_TO_SVM: SVM_TO, X402_PAID_AMOUNT: "10000",
+  X402_PAID_PUBLIC_BASE: "https://mcp.x402-conformance.invalid", ...o });
 
 // The client side of these tests, captured before the hosted guard replaces the process's fetch.
 const clientFetch = globalThis.fetch;
@@ -26,6 +28,7 @@ async function hosted(): Promise<string> {
   await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
   return `http://127.0.0.1:${(s.address() as AddressInfo).port}/mcp`;
 }
+const baseOf = (mcpUrl: string) => mcpUrl.replace(/\/mcp$/, "");
 async function rpc(url: string, method: string, params: unknown = {}): Promise<any> {
   const r = await clientFetch(url, { method: "POST", headers: { "content-type": "application/json",
     accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
@@ -61,7 +64,8 @@ test("the paid tier refuses every mainnet network", () => {
 test("the paid tier holds no key in the repository", () => {
   // no default: unset, there is no tier; set, every address and the price come from the operator's environment
   assert.equal(paidConfigFromEnv({}), null);
-  assert.throws(() => paidConfigFromEnv({ X402_PAID_FACILITATOR: "https://x402.org/facilitator", X402_PAID_AMOUNT: "1" }),
+  assert.throws(() => paidConfigFromEnv({ X402_PAID_FACILITATOR: "https://x402.org/facilitator", X402_PAID_AMOUNT: "1",
+    X402_PAID_PUBLIC_BASE: "https://mcp.x402-conformance.invalid" }),
     /PAY_TO/);
   assert.throws(() => paidConfigFromEnv(env({ X402_PAID_FACILITATOR: "http://x402.org/facilitator" })), /https/);
   // no private key, mnemonic or secret in the package's source or manifest: 32-byte hex, 64-byte base58, seed words
@@ -112,5 +116,50 @@ test("XC-281 self-check: the paid tool's own answers pass X1 and X2 through the 
       const [x2] = await probeMcpTransport(target, d, { network, fetch: clientFetch });
       assert.equal(x2.pass, true, `${network} X2: ${JSON.stringify(x2, null, 1)}`);
     } finally { setPaidTier(null); await d.close(); }
+  }
+});
+
+// The hosted entry as deployed: its own process (node dist/src/http.js), guard installed by start(), the paid tier
+// loaded from its environment before it listens. The suite probes it from this process.
+async function freePort(): Promise<number> {
+  const s = createServer();
+  await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+  const port = (s.address() as AddressInfo).port;
+  await new Promise((ok) => s.close(() => ok(null)));
+  return port;
+}
+async function hostedProcess(extra: Record<string, string>): Promise<{ base: string; stop(): Promise<void> }> {
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  const child = spawn(process.execPath, [new URL("../src/http.js", import.meta.url).pathname],
+    { env: { ...process.env, PORT: String(port), ...env({ X402_PAID_PUBLIC_BASE: base, ...extra }) }, stdio: "ignore" });
+  for (let i = 0; i < 100; i++) {
+    try { if ((await clientFetch(`${base}/healthz`)).ok) break; } catch { /* not listening yet */ }
+    await new Promise((ok) => setTimeout(ok, 100));
+  }
+  return { base, stop: () => new Promise((ok) => { child.once("exit", () => ok()); child.kill(); }) };
+}
+
+test("XC-281 self-check: GET /full-run passes P1-P7 and the paid-route checks against the hosted process", async () => {
+  globalThis.fetch = clientFetch;  // this process is only the client here
+  for (const network of [SOLANA_DEVNET, BASE_SEPOLIA]) {
+    const d = await startDouble(0);
+    const h = await hostedProcess({ X402_PAID_FACILITATOR: d.url, X402_PAID_NETWORKS: network });
+    try {
+      const route = `${h.base}/full-run?url=${encodeURIComponent("http://127.0.0.1:9/paid")}`;
+      const p = await checkPaymentRequired(route);
+      const pFailed = p.results.filter((r: any) => !r.pass && r.status !== "unsupported" && r.status !== "not_applicable");
+      assert.deepEqual(pFailed.map((r: any) => r.check), [], `${network} P1-P7: ${JSON.stringify(p.results, null, 1)}`);
+      const unpaid = await clientFetch(route);
+      assert.equal(unpaid.status, 402);
+      const pr = JSON.parse(Buffer.from(unpaid.headers.get("payment-required") ?? "", "base64").toString("utf8"));
+      assert.equal(pr.resource.url, `${h.base}/full-run`, "the resource URL comes from the fixed public base");
+      assert.ok(pr.extensions?.bazaar?.info && pr.extensions?.bazaar?.schema, "the 402 carries extensions.bazaar");
+      assert.ok(pr.accepts.every((a: any) => PAID_NETWORKS.includes(a.network)), "only allowlisted networks offered");
+      const rs = await probe(route, d, { deadlineMs: 15_000 });
+      const rFailed = rs.filter((r: any) => !r.pass && r.status !== "unsupported" && r.status !== "not_applicable");
+      assert.deepEqual(rFailed.map((r: any) => r.check), [], `${network} probe: ${JSON.stringify(rFailed, null, 1)}`);
+      assert.ok(rs.some((r: any) => r.pass && r.status === "pass"), `${network}: the probe graded nothing`);
+    } finally { await h.stop(); await d.close(); }
   }
 });
