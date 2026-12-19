@@ -120,6 +120,10 @@
   release tag's own tree called its new checks unreleased (in llms.txt, the agent catalogue and the count lines) until
   a pull request after the tag. Regenerating after the tag gives the same bytes. Between the release pull request's
   merge and the tag, main already names that version, as every version string there does.
+- `x402conf live --evidence` names each saved `/supported` body from the host's safe characters plus a hash of the full
+  URL, and writes `supported-index.json` mapping each name to its URL: two URLs whose paths differed only by `/` and `_`
+  wrote the same file, and a backslash reached the name. Earlier committed runs keep their names. A doc line that links
+  a dated evidence run now names the suite version that made it, and a test holds every such link to its `run.json`.
 
 ## 1.7.2 (2026-12-16)
 - The contract: XC-240, Release 1.7.2, carries everything merged since 1.7.1. It adds no check id: the catalogue

@@ -88,10 +88,13 @@ class Live(unittest.TestCase):
         self.assertTrue(runs)
         for run in runs:
             d = json.load(open(run))
+            # runs since the index was added name each body through supported-index.json; earlier committed runs by the old rule
+            index_path = os.path.join(os.path.dirname(run), C.SUPPORTED_INDEX)
+            by_target = {u: n for n, u in json.load(open(index_path)).items()} if os.path.exists(index_path) else {}
             for r in d["results"]:
                 if "body_sha256" not in r:
                     continue
-                name = "supported-" + r["target"].split("//", 1)[-1].replace("/", "_") + ".json"
+                name = by_target.get(r["target"]) or "supported-" + r["target"].split("//", 1)[-1].replace("/", "_") + ".json"
                 body = json.load(open(os.path.join(os.path.dirname(run), name)))
                 self.assertEqual([c["pass"] for c in H.check_supported(body)], [c["pass"] for c in r["checks"]])
 
