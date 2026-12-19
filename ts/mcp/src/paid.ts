@@ -28,6 +28,7 @@ import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { ExactSvmScheme } from "@x402/svm/exact/server";
 import { z } from "zod";
+import { BusyError, queueFromEnv, type RunQueue } from "./queue.js";
 import {
   checkDiscovery, checkPaymentRequired, explain, funnelFooter, makeReport, probeMalformedHeader, probeUnpaidHead,
   type Result, type Via,
@@ -195,6 +196,13 @@ export async function freeRunProject(target: string, record: string, now = Date.
   return null;
 }
 
+let queue: RunQueue = queueFromEnv(process.env);
+/** Replace the full-run queue (the tests set a small cap). */
+export function setRunQueue(q: RunQueue): void { queue = q; }
+/** Every full run, free or paid, MCP or HTTP, waits its turn here (XC-291). */
+const queuedRun = (args: any) => queue.run(() => fullRun(args, "mcp"));
+const busy = (e: unknown) => e instanceof BusyError;
+
 const isHttp = (u: string) => { try { return ["http:", "https:"].includes(new URL(u).protocol); } catch { return false; } };
 
 /** Every read-only check the hosted process can run on one URL: P1-P7 from one unpaid GET, R16a (an unpaid HEAD, off
@@ -246,7 +254,7 @@ export function registerPaidTool(mcp: McpServer, tier: PaidTier): void {
       const project = await freeRunProject(args.url, tier.config.freeRunRecord);
       if (project) {
         try {
-          const run = await fullRun(args, "mcp");
+          const run = await queuedRun(args);
           return { content: [{ type: "text" as const, text: run.text }], _meta: { "x402-conformance/free-run": project } };
         } catch (e) {
           return { isError: true, content: [{ type: "text" as const, text: e instanceof Error ? e.message : String(e) }] };
@@ -263,7 +271,7 @@ export function registerPaidTool(mcp: McpServer, tier: PaidTier): void {
     try { verified = await rs.verifyPayment(payment, req); } catch (e) { verified = { isValid: false, invalidReason: String(e) }; }
     if (!verified?.isValid) return paymentError(`Payment invalid: ${verified?.invalidReason ?? "unknown"}`);
     let run: { text: string };
-    try { run = await fullRun(args, "mcp"); } catch (e) {
+    try { run = await queuedRun(args); } catch (e) {
       return { isError: true, content: [{ type: "text" as const, text: `not charged: ${e instanceof Error ? e.message : String(e)}` }] };
     }
     let settled: any = null;
@@ -294,9 +302,10 @@ export async function handleFullRun(req: IncomingMessage, res: ServerResponse, t
     const project = await freeRunProject(args.url, tier.config.freeRunRecord);
     if (project) {
       try {
-        const run = await fullRun(args, "mcp");
+        const run = await queuedRun(args);
         return send(200, run.data, { "X402-CONFORMANCE-FREE-RUN": project });
       } catch (e) {
+        if (busy(e)) return send(503, { error: (e as Error).message }, { "retry-after": "30" });
         return send(400, { error: e instanceof Error ? e.message : String(e) });
       }
     }
@@ -313,7 +322,8 @@ export async function handleFullRun(req: IncomingMessage, res: ServerResponse, t
   try { verified = await rs.verifyPayment(payment, reqs); } catch (e) { verified = { isValid: false, invalidReason: String(e) }; }
   if (!verified?.isValid) return required(`Payment invalid: ${verified?.invalidReason ?? "unknown"}`);
   let run: { data: unknown };
-  try { run = await fullRun(args, "mcp"); } catch (e) {
+  try { run = await queuedRun(args); } catch (e) {
+    if (busy(e)) return send(503, { error: `not charged: ${(e as Error).message}` }, { "retry-after": "30" });
     return send(400, { error: `not charged: ${e instanceof Error ? e.message : String(e)}` });
   }
   let settled: any = null;
