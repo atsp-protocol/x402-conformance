@@ -1,5 +1,29 @@
 # Changelog
 ## Unreleased
+
+## 1.8.0 (2026-12-19)
+- The contract: XC-218, Release 1.8.0, carries everything merged since 1.7.2. The catalogue is the 89 check ids of
+  1.7.2 and ten more (F20 to F23, R11g, R27 to R31). It ships:
+  - listing without a form (XC-211): a project with the topic x402-conformance whose own CI runs the reusable workflow
+    with every consent is found hourly, verified, and proposed by a bot pull request under the 24-hour hold;
+  - the rebuilt matrix page, with tabs, counts, drawers, search and filters (XC-214), and Get listed in three steps
+    (XC-215);
+  - nothing graded on the front pages for a project that is not listed (XC-220);
+  - a listed row's docs/ADOPTION.md entry, generated from the same signed run (XC-221);
+  - a failing run's job summary in the project's own repository (XC-222);
+  - the system map (XC-223), and the audit's code fixes (XC-224);
+  - the shipped lock files refreshed so they carry no high or critical advisory (XC-226; its build criterion is being
+    amended);
+  - the 1.7.0 surface kept by a compatibility test (XC-227);
+  - reruns on each new release during the six free months (XC-228).
+
+  The release also carries:
+  - the url-mode fix that tries IPv4 before IPv6 and records a failed connect on the first request;
+  - the badge line, which now needs at least one check that passed;
+  - probe results that are never taken from an earlier run's `resource-server.json`;
+  - a broken results file named instead of a traceback;
+  - the agent adoption surface: AGENTS.md, agent/index.json, agent/adopt.json and agent/catalog.json, in which the
+    user's merge of the agent's pull request is the one yes to a listing.
 - README links are absolute (GitHub URLs on main). PyPI renders README.md without the repository, so the relative links to corpus, evidence/devnet, guard/owner.pub, lean, LICENSE, NOTICE and proofline.json were dead on the package page. tests/test_readme_links.py fails on any relative link target.
 - Only http and https URLs are fetched. The Python package refused nothing else before: a `file:`, `ftp:` or `data:` URL
   from a library caller reached urllib's handler for it. `fetch_supported`, `fetch_402`, `fetch_well_known` and the
