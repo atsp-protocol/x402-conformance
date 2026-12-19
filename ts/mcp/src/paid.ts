@@ -12,6 +12,10 @@
 //   X402_PAID_AMOUNT        the price of one full run, in USDC atomic units (6 decimals)
 //   X402_PAID_PUBLIC_BASE   the hosted surface's public https URL: the paid HTTP route's resource URL is built from
 //                           it, never from a request's Host header
+//   X402_FREE_RUN_RECORD    where XC-97's free-run record is published; defaults to the project site's
+//                           matrix/rows.json. A run whose target belongs to a project inside its six-month free-run
+//                           window (program_start..program_end in that record) is free; outside it the gate applies
+//                           (the owner, 19 Dec 2026: 'the same as the main offering').
 // The same full run is sold two ways behind one gate: the MCP tool x402_full_run, and GET /full-run?url=... over x402's
 // HTTP transport (402 with PAYMENT-REQUIRED, PAYMENT-SIGNATURE, PAYMENT-RESPONSE), whose 402 carries extensions.bazaar.
 // With X402_PAID_FACILITATOR unset there is no paid tier and the free tools answer exactly as before. With it set and
@@ -46,7 +50,11 @@ export interface PaidConfig {
   payTo: Record<string, string>;
   amount: string;
   publicBase: string;
+  freeRunRecord: string;
 }
+
+/** XC-97's free-run record as the project site publishes it. */
+export const FREE_RUN_RECORD = "https://atsp-protocol.github.io/x402-conformance/matrix/rows.json";
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
@@ -84,7 +92,8 @@ export function paidConfigFromEnv(env: Record<string, string | undefined>): Paid
   }
   const amount = (env.X402_PAID_AMOUNT ?? "").trim();
   if (!/^[1-9][0-9]{0,17}$/.test(amount)) throw new Error("X402_PAID_AMOUNT must be a positive whole number of atomic units");
-  return { facilitator, networks, payTo, amount, publicBase };
+  const freeRunRecord = httpsUrl("X402_FREE_RUN_RECORD", (env.X402_FREE_RUN_RECORD ?? FREE_RUN_RECORD).trim());
+  return { facilitator, networks, payTo, amount, publicBase, freeRunRecord };
 }
 
 export interface PaidTier {
@@ -94,6 +103,8 @@ export interface PaidTier {
   facilitatorOrigin: string;
   server: x402ResourceServer;
   requirements: any[];
+  /** The origins fixed at start that the outbound guard lets through: the facilitator and the free-run record. */
+  trustedOrigins: string[];
   /** The paid HTTP route's resource and its bazaar discovery extension (P9 grades it). */
   httpResource: { url: string; description: string; mimeType: string };
   extensions: Record<string, unknown>;
@@ -126,8 +137,57 @@ export async function createPaidTier(config: PaidConfig): Promise<PaidTier> {
     if (!PAID_NETWORKS.includes(r.network)) throw new Error(`refused network ${r.network} in the built offer`);
   }
   return { config, facilitatorOrigin: new URL(config.facilitator).origin, server, requirements,
+    trustedOrigins: [new URL(config.facilitator).origin, new URL(config.freeRunRecord).origin],
     httpResource: { url: `${config.publicBase}/full-run`, description: "A full read-only x402 conformance run on one URL",
       mimeType: "application/json" }, extensions: DISCOVERY };
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** A real calendar date in YYYY-MM-DD: 2099-13-45 matches the pattern but is no date, and frees nothing. */
+const isDay = (s: unknown): s is string =>
+  typeof s === "string" && DAY.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`))
+  && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+let recordCache: { url: string; at: number; rows: any[] } | null = null;
+
+/** The rows of the published free-run record, read at most every five minutes. Null when it cannot be read. */
+async function freeRunRows(record: string, now: number): Promise<any[] | null> {
+  if (recordCache && recordCache.url === record && now - recordCache.at < 300_000) return recordCache.rows;
+  try {
+    const r = await fetch(record, { headers: { accept: "application/json" }, redirect: "manual",
+      signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) return null;
+    const doc: any = await r.json();
+    const rows = Array.isArray(doc) ? doc : Array.isArray(doc?.rows) ? doc.rows : null;
+    if (!rows) return null;
+    recordCache = { url: record, at: now, rows };
+    return rows;
+  } catch { return null; }
+}
+
+/** Tests only: forget the cached record. */
+export function clearFreeRunCache(): void { recordCache = null; }
+
+const originOf = (u: unknown) => { try { return typeof u === "string" ? new URL(u).origin : null; } catch { return null; } };
+
+/** The project whose free-run window covers a run on `target` today, or null. The project is the row whose
+ * testnet_endpoint or site has the target's origin: the target decides, never anything the caller asserts, and the
+ * window is the record's program_start..program_end (UTC dates, both ends included). An unreadable record frees
+ * nothing. */
+export async function freeRunProject(target: string, record: string, now = Date.now()): Promise<string | null> {
+  const origin = originOf(target);
+  if (!origin) return null;
+  const rows = await freeRunRows(record, now);
+  if (!rows) return null;
+  const today = new Date(now).toISOString().slice(0, 10);
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    if (originOf(row.testnet_endpoint) !== origin && originOf(row.site) !== origin) continue;
+    const end = row.program_end, start = row.program_start;
+    if (!isDay(end) || today > end) continue;
+    if (start !== null && start !== undefined && (!isDay(start) || today < start)) continue;
+    return typeof row.slug === "string" ? row.slug : "unnamed";
+  }
+  return null;
 }
 
 const isHttp = (u: string) => { try { return ["http:", "https:"].includes(new URL(u).protocol); } catch { return false; } };
@@ -177,6 +237,17 @@ export function registerPaidTool(mcp: McpServer, tier: PaidTier): void {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, async (args: any, extra: any) => {
     const payment = extra?._meta?.["x402/payment"];
+    if (!payment && typeof args?.url === "string") {
+      const project = await freeRunProject(args.url, tier.config.freeRunRecord);
+      if (project) {
+        try {
+          const run = await fullRun(args, "mcp");
+          return { content: [{ type: "text" as const, text: run.text }], _meta: { "x402-conformance/free-run": project } };
+        } catch (e) {
+          return { isError: true, content: [{ type: "text" as const, text: e instanceof Error ? e.message : String(e) }] };
+        }
+      }
+    }
     if (!payment) return paymentError("Payment required to access this resource");
     if (!PAID_NETWORKS.includes(payment?.accepted?.network)) {
       return paymentError(`Payment refused: ${String(payment?.accepted?.network)} is not a testnet this tier accepts`);
@@ -214,6 +285,17 @@ export async function handleFullRun(req: IncomingMessage, res: ServerResponse, t
   const args = { url: q.get("url") ?? "", facilitator: q.get("facilitator") ?? undefined,
     operator_permission: q.get("operator_permission") ?? undefined };
   const header = req.headers["payment-signature"];
+  if ((typeof header !== "string" || !header) && args.url) {
+    const project = await freeRunProject(args.url, tier.config.freeRunRecord);
+    if (project) {
+      try {
+        const run = await fullRun(args, "mcp");
+        return send(200, run.data, { "X402-CONFORMANCE-FREE-RUN": project });
+      } catch (e) {
+        return send(400, { error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+  }
   if (typeof header !== "string" || !header) return required("Payment required to access this resource");
   let payment: any;
   try { payment = decodePaymentSignatureHeader(header); } catch { return required("The PAYMENT-SIGNATURE header does not decode"); }

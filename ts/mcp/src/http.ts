@@ -131,7 +131,7 @@ let paidTier: PaidTier | null = null;
 export function setPaidTier(t: PaidTier | null): void {
   trusted.clear();
   paidTier = t;
-  if (t) trusted.add(t.facilitatorOrigin);
+  if (t) for (const o of t.trustedOrigins) trusted.add(o);
 }
 
 /** Build the paid tier from its settings and serve it. The facilitator's origin is trusted first, so reading its
@@ -140,6 +140,7 @@ export async function loadPaidTier(cfg: PaidConfig | null): Promise<void> {
   setPaidTier(null);
   if (!cfg) return;
   trusted.add(new URL(cfg.facilitator).origin);
+  trusted.add(new URL(cfg.freeRunRecord).origin);
   try {
     setPaidTier(await createPaidTier(cfg));
   } catch (e) {
