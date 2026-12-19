@@ -82,6 +82,7 @@ For some projects the suite checks did not apply yet; those runs used my own cas
 | zaptoll.com | GET https://zaptoll.com/x402/token-verdict | 17 December 2026 |
 | provecart.com | 3 x402 routes on api.provecart.com (/x402/verify, /x402/verify-booking, /x402/verify-reservation) | 17 December 2026 |
 | ASIN-HHC | 3 routes on asin-hhc.org | 17 December 2026 |
+| grid402.online | the 34 paid routes listed at https://grid402.online/.well-known/x402, unpaid | 15 and 18 December 2026 |
 
 ## Listed matrix projects
 
