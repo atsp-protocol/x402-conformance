@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+- The two check-ids tests for a release in preparation add their own new id, so they still hold once every id
+  is in a release tag; from the v1.8.0 tag on they failed on main.
 
 ## 1.8.0 (2026-12-19)
 - The contract: XC-218, Release 1.8.0, carries everything merged since 1.7.2. The catalogue is the 89 check ids of
