@@ -1031,11 +1031,10 @@ F16_SIGNED_REQUIREMENTS: Json = {
 }
 
 
-# A refusal on the network: the reasons V2 9 names for this case, and the network-registration reasons the reference
-# SDKs and common facilitators answer. An explicit list, never a substring: network_error or a timeout is a transport
-# failure, not a refusal on the network.
-F16_NETWORK_REASONS = F16_REASONS | frozenset({"unsupported_network", "no_facilitator_for_network", "network_mismatch",
-                                               "unregistered_network", "network_not_supported"})
+# A refusal on the network, each reason with its source: V2 9 (invalid_network, unsupported_scheme), docs/SPEC.md
+# (unsupported_network), the recorded go SDK answer (no_facilitator_for_network). An explicit list, never a substring:
+# network_error or a timeout is a transport failure, and network_mismatch is F14's case (a payment for another network).
+F16_NETWORK_REASONS = F16_REASONS | frozenset({"unsupported_network", "no_facilitator_for_network"})
 
 
 def network_reason(reason: object) -> bool:
