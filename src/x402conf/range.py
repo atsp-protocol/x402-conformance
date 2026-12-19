@@ -34,8 +34,10 @@ DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
 BASE_SEPOLIA = "eip155:84532"
 USDC_DEVNET = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
 USDC_SEPOLIA = "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
-PAY_TO_SVM = "11111111111111111111111111111111"  # the null key: no one can receive at it
-PAY_TO_EVM = "0x000000000000000000000000000000000000dEaD"
+# Deliberately unspendable pay-to addresses, on purpose and not placeholders: the Range's answers are broken by design
+# and are never meant to be paid, so a client that pays one anyway sends to an address no one controls.
+PAY_TO_SVM = "11111111111111111111111111111111"  # the System Program id: it holds no key
+PAY_TO_EVM = "0x000000000000000000000000000000000000dEaD"  # the conventional burn address
 FEE_PAYER = "11111111111111111111111111111111"
 
 
