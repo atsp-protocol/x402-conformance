@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- README links are absolute (GitHub URLs on main). PyPI renders README.md without the repository, so the relative links to corpus, evidence/devnet, guard/owner.pub, lean, LICENSE, NOTICE and proofline.json were dead on the package page. tests/test_readme_links.py fails on any relative link target.
 - Only http and https URLs are fetched. The Python package refused nothing else before: a `file:`, `ftp:` or `data:` URL
   from a library caller reached urllib's handler for it. `fetch_supported`, `fetch_402`, `fetch_well_known` and the
   external checks now raise `pacing.SchemeRefused` (a `ValueError`) before any opener is called, the default one or one
