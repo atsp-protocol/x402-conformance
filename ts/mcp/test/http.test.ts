@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, test } from "node:test";
-import { allowed, guardedFetch, handler, isPrivateAddress } from "../src/http.js";
+import { HOSTED_TOOLS, allowed, clientAddress, guardedFetch, handler, installGuard, isPrivateAddress, pinnedLookup,
+  setResolveForTests, setSendForTests } from "../src/http.js";
 import { AGENT_TOOLS } from "../src/tools.js";
 
 describe("the outbound guard", () => {
@@ -25,6 +26,48 @@ describe("the outbound guard", () => {
     await assert.rejects(guardedFetch("http://169.254.169.254/latest/meta-data/"), /private or local/);
     await assert.rejects(guardedFetch("http://[::1]:1/"), /private or local/);
     await assert.rejects(guardedFetch("http://localhost:1/"), /private or local/);
+  });
+});
+
+describe("the guard's fix", () => {
+  test("fetches through the installed guard without re-entering it", async () => {
+    const realFetch = globalThis.fetch;
+    let sent = 0, resolved = 0;
+    setResolveForTests(async () => { resolved++; return ["93.184.216.34"]; });
+    setSendForTests(async () => { sent++; return new Response("ok", { status: 200 }); });
+    try {
+      installGuard();
+      const r = await globalThis.fetch("https://example.test/paid");
+      assert.equal(await r.text(), "ok");
+      assert.equal(sent, 1, "one request sent");
+      assert.equal(resolved, 1, "the guard ran once, not again for its own request");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+  test("connects to the address it checked", async () => {
+    let answers = 0, used: any = null;
+    // a name that answers public first and loopback on any later lookup: the request must use the first, checked one
+    setResolveForTests(async () => (answers++ === 0 ? ["93.184.216.34"] : ["127.0.0.1"]));
+    setSendForTests(async (_u, init) => { used = init.lookup; return new Response("ok"); });
+    await guardedFetch("https://rebind.test/");
+    assert.equal(answers, 1);
+    const got: any[] = await new Promise((ok) => used("rebind.test", { all: true }, (_e: any, a: any) => ok(a)));
+    assert.deepEqual(got, [{ address: "93.184.216.34", family: 4 }]);
+    const one: any[] = await new Promise((ok) => pinnedLookup("93.184.216.34")("x", {}, (...a: any[]) => ok(a)));
+    assert.deepEqual(one.slice(1), ["93.184.216.34", 4]);
+  });
+  test("limits by the client address the proxy reports", () => {
+    const req = (cf: string | undefined, peer: string) =>
+      ({ headers: cf ? { "cf-connecting-ip": cf } : {}, socket: { remoteAddress: peer } }) as any;
+    assert.equal(clientAddress(req("198.51.100.7", "10.0.0.1"), "cloudflare"), "198.51.100.7");
+    assert.equal(clientAddress(req("198.51.100.7", "10.0.0.1"), undefined), "10.0.0.1", "the header is not trusted unless set");
+    assert.equal(clientAddress(req("not-an-ip", "10.0.0.1"), "cloudflare"), "10.0.0.1");
+    // two callers behind the same proxy address get their own buckets
+    const t = 5_000_000;
+    for (let i = 0; i < 30; i++) assert.equal(allowed(clientAddress(req("198.51.100.8", "10.0.0.1"), "cloudflare"), t + i), true);
+    assert.equal(allowed(clientAddress(req("198.51.100.8", "10.0.0.1"), "cloudflare"), t + 30), false);
+    assert.equal(allowed(clientAddress(req("198.51.100.9", "10.0.0.1"), "cloudflare"), t + 31), true);
   });
 });
 
@@ -64,7 +107,9 @@ describe("the hosted MCP surface", () => {
     await rpc({ jsonrpc: "2.0", method: "notifications/initialized" });
     const listed = await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" });
     const names = (listed.body as any).result.tools.map((t: any) => t.name).sort();
-    assert.deepEqual(names, AGENT_TOOLS.map((t) => t.name).sort());
+    assert.deepEqual(names, HOSTED_TOOLS.map((t) => t.name).sort());
+    assert.ok(!names.includes("x402_demo"), "the demo needs a loopback server the guard refuses");
+    assert.equal(HOSTED_TOOLS.length, AGENT_TOOLS.length - 1);
     for (const n of ["x402_probe_resource_server", "x402_start_facilitator_double"]) assert.ok(!names.includes(n));
   });
   test("refuses a malformed body with a JSON-RPC error, never a crash", async () => {

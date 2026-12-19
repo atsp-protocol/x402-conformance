@@ -11,7 +11,55 @@ import { createServer as createHttpServer, type IncomingMessage, type ServerResp
 import { isIP } from "node:net";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createServer } from "./server.js";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 import { AGENT_TOOLS } from "./tools.js";
+
+// The hosted set: the read-only agent tools except x402_demo, which starts a server on loopback that this process
+// would then have to reach, and the outbound guard refuses every loopback address (a hosted demo is not a live run).
+export const HOSTED_TOOLS = AGENT_TOOLS.filter((t) => t.name !== "x402_demo");
+
+// The real fetch, captured here: installGuard replaces the global, so the guard must never call the global itself.
+let send: (url: URL, init: any) => Promise<Response> = nodeSend;
+/** Tests only: replace what actually sends a request. */
+export function setSendForTests(fn: typeof send): void { send = fn; }
+let resolveHost: (host: string) => Promise<string[]> = async (host) => (await lookup(host, { all: true })).map((a) => a.address);
+/** Tests only: replace name resolution. */
+export function setResolveForTests(fn: typeof resolveHost): void { resolveHost = fn; }
+
+/** Send one request with node:http(s), never following a redirect, connecting through the given lookup; the answer
+ * comes back as a fetch Response. Used instead of the global fetch, which installGuard replaces. */
+function nodeSend(url: URL, init: any): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const req = (url.protocol === "https:" ? httpsRequest : httpRequest)(url, {
+      method: init.method ?? "GET", headers: init.headers ? Object.fromEntries(new Headers(init.headers)) : {},
+      lookup: init.lookup, servername: url.hostname, signal: init.signal,
+    }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on("data", (c: Buffer) => chunks.push(c));
+      res.on("end", () => {
+        const headers = new Headers();
+        for (const [k, v] of Object.entries(res.headers)) {
+          if (Array.isArray(v)) v.forEach((x) => headers.append(k, x)); else if (v !== undefined) headers.set(k, String(v));
+        }
+        const status = res.statusCode ?? 0;
+        const body = status === 204 || status === 304 ? null : Buffer.concat(chunks);
+        resolve(new Response(body, { status, statusText: res.statusMessage, headers }));
+      });
+      res.on("error", reject);
+    });
+    req.on("error", reject);
+    if (init.body !== undefined && init.body !== null) req.write(init.body);
+    req.end();
+  });
+}
+
+/** A connection lookup that always returns the address the guard checked, so a second DNS answer cannot redirect it. */
+export function pinnedLookup(address: string) {
+  const family = isIP(address);
+  return (_host: string, opts: any, cb: (...a: any[]) => void) =>
+    opts && opts.all ? cb(null, [{ address, family }]) : cb(null, address, family);
+}
 
 const MAX_BODY = 1 << 20;
 const WINDOW_MS = 60_000;
@@ -44,10 +92,11 @@ export async function guardedFetch(input: string | URL | Request, init: RequestI
   if (!["http:", "https:"].includes(url.protocol)) throw new Error(`refused ${url.protocol}: http or https only`);
   if (url.username || url.password) throw new Error("refused a URL carrying credentials");
   const host = url.hostname.replace(/^\[|\]$/g, "");
-  const addresses = isIP(host) ? [host] : (await lookup(host, { all: true })).map((a) => a.address);
+  const addresses = isIP(host) ? [host] : await resolveHost(host);
   if (!addresses.length) throw new Error(`refused ${host}: it resolves to nothing`);
   for (const a of addresses) if (isPrivateAddress(a)) throw new Error(`refused ${host}: it resolves to a private or local address`);
-  return fetch(url, { ...init, redirect: "manual" });
+  // connect to the address just checked (not to a fresh DNS answer), with the original host for TLS and Host
+  return send(url, { ...init, redirect: "manual", lookup: pinnedLookup(addresses[0]) });
 }
 
 /** Make guardedFetch the process's fetch. The remote entry is dedicated to this server, so nothing else is affected. */
@@ -86,18 +135,26 @@ function cors(res: ServerResponse): void {
   res.setHeader("access-control-expose-headers", "mcp-session-id, mcp-protocol-version");
 }
 
+/** The caller's address for the rate limit. Behind Cloudflare (TRUST_PROXY=cloudflare), the address Cloudflare reports
+ * in CF-Connecting-IP; otherwise the socket's peer. The header is never trusted unless the operator says so. */
+export function clientAddress(req: IncomingMessage, trust = process.env.TRUST_PROXY): string {
+  const h = req.headers["cf-connecting-ip"];
+  if (trust === "cloudflare" && typeof h === "string" && isIP(h.trim())) return h.trim();
+  return req.socket.remoteAddress ?? "unknown";
+}
+
 export function handler(req: IncomingMessage, res: ServerResponse): void {
   cors(res);
   if (req.method === "OPTIONS") { res.writeHead(204).end(); return; }
   if (req.method === "GET" && (req.url ?? "/") === "/healthz") { res.writeHead(200, { "content-type": "text/plain" }).end("ok"); return; }
-  const ip = req.socket.remoteAddress ?? "unknown";
+  const ip = clientAddress(req);
   if (!allowed(ip)) {
     res.writeHead(429, { "content-type": "application/json", "retry-after": "60" });
     res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "rate limited: 30 requests a minute" }, id: null }));
     return;
   }
   void (async () => {
-    const server = createServer(AGENT_TOOLS);
+    const server = createServer(HOSTED_TOOLS);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on("close", () => { void transport.close(); void server.close(); });
     await server.connect(transport);
