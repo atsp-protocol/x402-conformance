@@ -59,11 +59,12 @@
   "files": [
     "dist/src",
     "dist/FIXES.md",
+    "dist/agent",
     "README.md",
     "server.json"
   ],
   "scripts": {
-    "build": "tsc -p . && node -e \"require('fs').copyFileSync('../../docs/FIXES.md','dist/FIXES.md')\"",
+    "build": "tsc -p . && node -e \"const fs=require('fs');fs.copyFileSync('../../docs/FIXES.md','dist/FIXES.md');fs.cpSync('../../agent','dist/agent',{recursive:true})\"",
     "test": "npm run build && node --test --test-reporter=spec dist/test/*.test.js",
     "prepack": "npm run build",
     "prepublishOnly": "node scripts/manifest.mjs",
