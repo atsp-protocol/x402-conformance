@@ -63,6 +63,36 @@ import threading  # noqa: E402
 from typing import Any  # noqa: E402
 
 CALLS = {"reads": 0, "writes": 0}
+STUB = {"asset": "", "chain": 0}  # the stub asset and chain of the config in use
+
+
+def set_stub(cfg: dict[str, Any]) -> None:
+    STUB["asset"] = cfg["asset"]
+    STUB["chain"] = int(cfg["network"].split(":")[1])
+
+
+def _transfer_with_authorization(args: tuple[Any, ...]) -> bool:
+    """The one simulation the verify path needs: the EIP-712 signature must recover to from (USDC v2, the configured chain)."""
+    from eth_account import Account
+    from eth_account.messages import encode_typed_data
+
+    frm, to, value, valid_after, valid_before, nonce = args[:6]
+    if len(args) == 9:
+        v, r, s = args[6:]
+        sig = bytes(r) + bytes(s) + bytes([int(v)])
+    else:
+        sig = bytes(args[6])
+    message = encode_typed_data(
+        domain_data={"name": "USDC", "version": "2", "chainId": STUB["chain"], "verifyingContract": STUB["asset"]},
+        message_types={"TransferWithAuthorization": [
+            {"name": "from", "type": "address"}, {"name": "to", "type": "address"}, {"name": "value", "type": "uint256"},
+            {"name": "validAfter", "type": "uint256"}, {"name": "validBefore", "type": "uint256"}, {"name": "nonce", "type": "bytes32"}]},
+        message_data={"from": frm, "to": to, "value": int(value), "validAfter": int(valid_after),
+                      "validBefore": int(valid_before), "nonce": nonce},
+    )
+    if Account.recover_message(message, signature=sig).lower() != str(frm).lower():
+        raise RuntimeError("parity stub asset: signature does not recover to from")
+    return True
 
 
 class StubSigner:
@@ -74,13 +104,21 @@ class StubSigner:
 
     def get_code(self, address: str) -> bytes:
         CALLS["reads"] += 1
+        if str(address).lower() == STUB["asset"].lower():
+            return b"\x60\x80"  # the stub asset is deployed
         return b""
 
     def _read(self, *a: Any, **k: Any) -> Any:
         CALLS["reads"] += 1
         raise RuntimeError("parity stub signer: no chain")
 
-    read_contract = verify_typed_data = get_balance = get_chain_id = _read
+    def read_contract(self, address: str, abi: Any, function_name: str, *args: Any) -> Any:
+        CALLS["reads"] += 1
+        if function_name == "transferWithAuthorization" and str(address).lower() == STUB["asset"].lower():
+            return _transfer_with_authorization(args)
+        raise RuntimeError("parity stub signer: no chain")
+
+    verify_typed_data = get_balance = get_chain_id = _read
 
     def _write(self, *a: Any, **k: Any) -> Any:
         CALLS["writes"] += 1
@@ -104,6 +142,7 @@ def facilitator_for(cfg: dict[str, Any]) -> Any:
 def verify(fac: Any, v: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any]:
     from x402 import PaymentRequirements, parse_payment_payload
 
+    set_stub(cfg)
     out = blank()
     try:
         payload = parse_payment_payload(json.dumps(v["input"]["payload"]).encode())
@@ -119,6 +158,49 @@ def verify(fac: Any, v: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def start_facilitator(cfg: dict[str, Any]) -> tuple[str, Any]:
+    """The route's facilitator, hosted on loopback. Verify is the SDK's own facilitator (the same EIP-3009 double the
+    verify vectors use). Settle performs no write: success with a deterministic test id (keccak256 of the signature)."""
+    from eth_utils import keccak
+    from flask import Flask, jsonify, request
+    from werkzeug.serving import make_server
+    from x402 import PaymentRequirements, parse_payment_payload
+
+    fac = facilitator_for(cfg)
+    app = Flask("parity-facilitator")
+
+    def check(body: dict[str, Any]) -> dict[str, Any]:
+        set_stub(cfg)
+        payload = parse_payment_payload(json.dumps(body["paymentPayload"]).encode())
+        req = PaymentRequirements.model_validate(body["paymentRequirements"])
+        return fac.verify(payload, req).model_dump(by_alias=True, exclude_none=True)
+
+    @app.get("/supported")
+    def supported() -> Any:
+        return jsonify(kinds=[{"x402Version": 2, "scheme": "exact", "network": cfg["network"]}], extensions=[],
+                       signers={"eip155:*": [cfg["payTo"]]})
+
+    @app.post("/verify")
+    def verify_route() -> Any:
+        return jsonify(check(request.get_json()))
+
+    @app.post("/settle")
+    def settle_route() -> Any:
+        body = request.get_json()
+        r = check(body)
+        payer = r.get("payer")
+        if not r.get("isValid"):
+            return jsonify(success=False, errorReason=r.get("invalidReason"), transaction="", network=cfg["network"],
+                           payer=payer)
+        signature = str(body["paymentPayload"]["payload"]["signature"])
+        return jsonify(success=True, transaction="0x" + keccak(hexstr=signature).hex(), network=cfg["network"],
+                       payer=payer)
+
+    srv = make_server("127.0.0.1", 0, app, threaded=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{srv.server_port}", srv
+
+
 def start_route(cfg: dict[str, Any]) -> tuple[str, Any]:
     from flask import Flask, jsonify
     from werkzeug.serving import make_server
@@ -128,11 +210,12 @@ def start_route(cfg: dict[str, Any]) -> tuple[str, Any]:
     from x402.mechanisms.evm.exact import ExactEvmServerScheme
     from x402.server import x402ResourceServerSync
 
+    fac_url, fac_srv = start_facilitator(cfg)
     app = Flask("parity")
-    server = x402ResourceServerSync(HTTPFacilitatorClientSync(FacilitatorConfig(url=cfg["facilitator_url"])))
+    server = x402ResourceServerSync(HTTPFacilitatorClientSync(FacilitatorConfig(url=fac_url)))
     server.register(cfg["network"], ExactEvmServerScheme())
     routes = {"GET /paid": RouteConfig(accepts=[PaymentOption(scheme="exact", pay_to=cfg["payTo"], price="$0.001",
-                                                               network=cfg["network"])],
+                                                               network=cfg["network"], max_timeout_seconds=60)],
                                        mime_type="application/json", description="parity")}
     payment_middleware(app, routes=routes, server=server)
 
@@ -142,10 +225,17 @@ def start_route(cfg: dict[str, Any]) -> tuple[str, Any]:
 
     srv = make_server("127.0.0.1", 0, app, threaded=True)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    return f"127.0.0.1:{srv.server_port}", srv
+
+    class Both:
+        def shutdown(self) -> None:
+            srv.shutdown()
+            fac_srv.shutdown()
+
+    return f"127.0.0.1:{srv.server_port}", Both()
 
 
 def paid_route(hostport: str, v: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any]:
+    set_stub(cfg)
     out = blank()
     try:
         c = http.client.HTTPConnection(hostport, timeout=15)

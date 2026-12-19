@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import express from "express";
+import { keccak256, recoverTypedDataAddress } from "viem";
 import { x402Facilitator } from "@x402/core/facilitator";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { ExactEvmScheme as ExactEvmFacilitatorScheme } from "@x402/evm/exact/facilitator";
@@ -34,10 +35,39 @@ const calls = { reads: 0, writes: 0, unhandled: 0 };
 process.on("unhandledRejection", () => { calls.unhandled++; });
 
 const refuse = (what: string) => async () => { calls.writes++; throw new Error(`parity stub signer: ${what} refused`); };
+let stubAsset = "";
+let stubChainId = 0;
+function setStub(cfg: Config): void {
+  stubAsset = cfg.asset;
+  stubChainId = Number(cfg.network.split(":")[1]);
+}
 const signer = {
   getAddresses: () => { calls.reads++; return ["0x209693Bc6afc0C5328bA36FaF03C514EF312287C"]; },
-  getCode: async () => { calls.reads++; return "0x"; },
-  readContract: async () => { calls.reads++; throw new Error("parity stub signer: no chain"); },
+  getCode: async (args: { address?: string } = {}) => { calls.reads++;
+    // the stub asset is deployed (non-empty code) at the configured asset; every other account has no code
+    return args.address && args.address.toLowerCase() === stubAsset.toLowerCase() ? "0x6080" : "0x"; },
+  readContract: async (p: { address?: string; functionName?: string; args?: readonly unknown[] }) => { calls.reads++;
+    // The one simulation the verify path needs: transferWithAuthorization on the stub asset succeeds only when the
+    // EIP-712 signature recovers to `from` under the generator's domain (USDC, version 2, the configured chain).
+    if (p.functionName === "transferWithAuthorization" && p.address && p.address.toLowerCase() === stubAsset.toLowerCase()) {
+      const [from, to, value, validAfter, validBefore, nonce, ...sigParts] = p.args as [string, string, bigint, bigint, bigint, string, ...unknown[]];
+      const signature = (sigParts.length === 3
+        ? `0x${(sigParts[1] as string).slice(2)}${(sigParts[2] as string).slice(2)}${Number(sigParts[0]).toString(16).padStart(2, "0")}`
+        : sigParts[0]) as `0x${string}`;
+      const recovered = await recoverTypedDataAddress({
+        domain: { name: "USDC", version: "2", chainId: stubChainId, verifyingContract: stubAsset as `0x${string}` },
+        types: { TransferWithAuthorization: [
+          { name: "from", type: "address" }, { name: "to", type: "address" }, { name: "value", type: "uint256" },
+          { name: "validAfter", type: "uint256" }, { name: "validBefore", type: "uint256" }, { name: "nonce", type: "bytes32" }] },
+        primaryType: "TransferWithAuthorization",
+        message: { from, to, value, validAfter, validBefore, nonce } as never,
+        signature,
+      });
+      if (recovered.toLowerCase() !== String(from).toLowerCase()) throw new Error("parity stub asset: signature does not recover to from");
+      return true;
+    }
+    throw new Error("parity stub signer: no chain");
+  },
   verifyTypedData: async () => { calls.reads++; throw new Error("parity stub signer: no chain"); },
   writeContract: refuse("writeContract"),
   sendTransaction: refuse("sendTransaction"),
@@ -54,6 +84,7 @@ function facilitatorFor(cfg: Config) {
 }
 
 async function verify(fac: ReturnType<typeof facilitatorFor>, v: Vector, cfg: Config): Promise<Outcome> {
+  setStub(cfg);
   const out = blank();
   try {
     const r = await fac.verify(v.input.payload as never, v.input.requirements as never);
@@ -67,20 +98,52 @@ async function verify(fac: ReturnType<typeof facilitatorFor>, v: Vector, cfg: Co
   return out;
 }
 
-async function startRoute(cfg: Config): Promise<{ url: string; server: Server }> {
-  const rs = new x402ResourceServer(new HTTPFacilitatorClient({ url: cfg.facilitator_url }))
+// The route's facilitator is hosted by this harness on loopback and answers verify with the SDK's own facilitator
+// (the same EIP-3009 double the verify vectors use). Settle performs no write: it answers success with a deterministic
+// test transaction id (keccak256 of the signature), labelled as a test value in the parity run.
+async function startFacilitator(cfg: Config): Promise<{ url: string; server: Server }> {
+  const fac = facilitatorFor(cfg);
+  const app = express();
+  app.use(express.json({ limit: "1mb" }));
+  app.get("/supported", (_req, res) => {
+    res.json({ kinds: [{ x402Version: 2, scheme: "exact", network: cfg.network }], extensions: [],
+      signers: { "eip155:*": [cfg.payTo] } });
+  });
+  app.post("/verify", async (req, res) => {
+    setStub(cfg);
+    const r = await fac.verify(req.body.paymentPayload, req.body.paymentRequirements);
+    res.json(r);
+  });
+  app.post("/settle", async (req, res) => {
+    setStub(cfg);
+    const r = await fac.verify(req.body.paymentPayload, req.body.paymentRequirements);
+    if (!r.isValid) {
+      res.json({ success: false, errorReason: r.invalidReason, transaction: "", network: cfg.network, payer: r.payer });
+      return;
+    }
+    const signature = String(req.body.paymentPayload?.payload?.signature ?? "");
+    res.json({ success: true, transaction: keccak256(signature as `0x${string}`), network: cfg.network, payer: r.payer });
+  });
+  const server = await new Promise<Server>((ok) => { const s = app.listen(0, "127.0.0.1", () => ok(s)); });
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, server };
+}
+
+async function startRoute(cfg: Config): Promise<{ url: string; server: Server; facilitator: Server }> {
+  const fac = await startFacilitator(cfg);
+  const rs = new x402ResourceServer(new HTTPFacilitatorClient({ url: fac.url }))
     .register(cfg.network as `${string}:${string}`, new ExactEvmServerScheme());
   const app = express();
   app.use(paymentMiddleware({
     "GET /paid": { accepts: [{ scheme: "exact", price: "$0.001", network: cfg.network as `${string}:${string}`,
-      payTo: cfg.payTo }], description: "parity", mimeType: "application/json" },
+      payTo: cfg.payTo, maxTimeoutSeconds: 60 }], description: "parity", mimeType: "application/json" },
   }, rs));
   app.get("/paid", (_req, res) => { res.json({ content: "paid content" }); });
   const server = await new Promise<Server>((ok) => { const s = app.listen(0, "127.0.0.1", () => ok(s)); });
-  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/paid`, server };
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/paid`, server, facilitator: fac.server };
 }
 
 async function paidRoute(url: string, v: Vector, cfg: Config): Promise<Outcome> {
+  stubAsset = cfg.asset;
   const out = blank();
   try {
     const r = await fetch(url, { headers: { "PAYMENT-SIGNATURE": String(v.input.header) },
@@ -114,6 +177,7 @@ async function main() {
     process.stdout.write(JSON.stringify({ vector: v.id, ...out }) + "\n");
   }
   if (route) await new Promise<void>((ok) => { route.server.closeAllConnections(); route.server.close(() => ok()); });
+  if (route) await new Promise<void>((ok) => { route.facilitator.closeAllConnections(); route.facilitator.close(() => ok()); });
   await new Promise((ok) => setTimeout(ok, 50)); // let a background asset check settle before counting
   const here = dirname(fileURLToPath(import.meta.url));
   const version = (JSON.parse(readFileSync(join(here, "..", "..", "node_modules", "@x402", "core", "package.json"),
