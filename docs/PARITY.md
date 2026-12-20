@@ -62,7 +62,12 @@ recorded as `threw`.
   other read fails; every write (a transaction) is refused and counted. A run in which the signer was asked to write
   is invalid.
 - No network. The facilitator the payment middleware needs is a recording double on loopback, started by the
-  runner, which never approves anything. Each harness refuses and counts any connection to an address other than
+  runner, which never approves anything. The one exception is the route positive control: the route's facilitator is
+  hosted by each harness on loopback, and its verify is that SDK's own facilitator running the same EIP-3009 double the
+  verify vectors use (the signature must recover to `from`, on the configured chain, under USDC version 2). It approves
+  only what that double verifies. Its settle performs no write and answers success with a deterministic test
+  transaction id (keccak256 of the signature). Every other route vector is a malformed payload that the middleware
+  refuses before any facilitator call, so each keeps its own refusal. Each harness refuses and counts any connection to an address other than
   loopback: a preloaded guard on `net` sockets and DNS for Node, on `socket` for Python, and on the default HTTP
   transport, the facilitator client and the resolver for Go. Go has no process-wide socket hook, so a library that
   builds its own transport is outside the Go guard. A run with any refused attempt is invalid.
@@ -87,3 +92,6 @@ for every SDK, that it changes only the vectors on its path, and that a harness 
 `tools/parity_report.py --evidence evidence/parity parity.json` writes `evidence/parity/<pin>/run.json`, with every
 divergence, and its `SHA256SUMS`. `--check evidence/parity` verifies the hashes and that the recorded divergences are
 the ones the vector set gives.
+`--validate` passes a run on exactly the divergences recorded at the pin: a divergence that is not recorded fails it,
+and so does a recorded one that no longer appears. A positive control that any library refuses, or that the libraries
+disagree on, fails it too.

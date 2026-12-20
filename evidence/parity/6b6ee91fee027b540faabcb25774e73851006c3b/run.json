@@ -1004,7 +1004,7 @@
    ],
    "field": "invalidReason",
    "kind": "expected",
-   "observed": "asset_not_deployed_contract",
+   "observed": "invalid_exact_evm_transaction_simulation_failed",
    "sdk": "python",
    "vector": "verify-unregistered-network"
   },
@@ -1066,7 +1066,7 @@
    "kind": "cross-sdk",
    "observed": {
     "go": "no_facilitator_for_network",
-    "python": "asset_not_deployed_contract",
+    "python": "invalid_exact_evm_transaction_simulation_failed",
     "ts": null
    },
    "vector": "verify-unregistered-network"
@@ -1782,11 +1782,9 @@
  ],
  "fault": null,
  "network": {
-  "facilitator_double_calls": {
-   "/supported": 3
-  },
+  "facilitator_double_calls": {},
   "outbound_connections": 0,
-  "signer_reads": 23,
+  "signer_reads": 49,
   "signer_writes": 0
  },
  "offline": true,
@@ -2094,6 +2092,26 @@
   },
   {
    "content_type": null,
+   "error": null,
+   "invalidReason": null,
+   "isValid": true,
+   "sdk": "ts",
+   "status": null,
+   "threw": false,
+   "vector": "verify-positive-control"
+  },
+  {
+   "content_type": "application/json; charset=utf-8",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "ts",
+   "status": 200,
+   "threw": false,
+   "vector": "route-positive-control"
+  },
+  {
+   "content_type": null,
    "error": "AttributeError: 'list' object has no attribute 'get'",
    "invalidReason": null,
    "isValid": null,
@@ -2195,7 +2213,7 @@
   {
    "content_type": null,
    "error": null,
-   "invalidReason": "asset_not_deployed_contract",
+   "invalidReason": "invalid_exact_evm_transaction_simulation_failed",
    "isValid": false,
    "sdk": "python",
    "status": null,
@@ -2391,6 +2409,26 @@
    "status": 402,
    "threw": false,
    "vector": "route-no-accepted"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": null,
+   "isValid": true,
+   "sdk": "python",
+   "status": null,
+   "threw": false,
+   "vector": "verify-positive-control"
+  },
+  {
+   "content_type": "application/json",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "python",
+   "status": 200,
+   "threw": false,
+   "vector": "route-positive-control"
   },
   {
    "content_type": null,
@@ -2691,6 +2729,26 @@
    "status": 402,
    "threw": false,
    "vector": "route-no-accepted"
+  },
+  {
+   "content_type": null,
+   "error": null,
+   "invalidReason": null,
+   "isValid": true,
+   "sdk": "go",
+   "status": null,
+   "threw": false,
+   "vector": "verify-positive-control"
+  },
+  {
+   "content_type": "application/json",
+   "error": null,
+   "invalidReason": null,
+   "isValid": null,
+   "sdk": "go",
+   "status": 200,
+   "threw": false,
+   "vector": "route-positive-control"
   }
  ],
  "schema": "x402conf.parity-run/1",
@@ -2698,24 +2756,24 @@
   "go": {
    "outbound_attempts": 0,
    "package": "github.com/x402-foundation/x402/go/v2",
-   "signer_reads": 2,
+   "signer_reads": 9,
    "signer_writes": 0,
    "version": "v2.28.0"
   },
   "python": {
    "outbound_attempts": 0,
    "package": "x402",
-   "signer_reads": 3,
+   "signer_reads": 12,
    "signer_writes": 0,
    "version": "2.25.0"
   },
   "ts": {
    "outbound_attempts": 0,
    "package": "@x402/core",
-   "signer_reads": 18,
+   "signer_reads": 28,
    "signer_writes": 0,
    "version": "2.28.0"
   }
  },
- "vectors_sha256": "2249a9ab1f548da09bebdc49c33c279b3266c4d269440a7a0ec5d338c062e356"
+ "vectors_sha256": "fd54ba40005d771dbfa73f71e571f31ccfd228908259ac4c651bf51c868421ba"
 }

@@ -2,7 +2,10 @@ module x402-conformance-parity-go
 
 go 1.26.0
 
-require github.com/x402-foundation/x402/go/v2 v2.28.0
+require (
+	github.com/ethereum/go-ethereum v1.17.2
+	github.com/x402-foundation/x402/go/v2 v2.28.0
+)
 
 require (
 	github.com/Microsoft/go-winio v0.6.2 // indirect
@@ -15,7 +18,6 @@ require (
 	github.com/deckarep/golang-set/v2 v2.6.0 // indirect
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.1.0 // indirect
 	github.com/ethereum/c-kzg-4844/v2 v2.1.6 // indirect
-	github.com/ethereum/go-ethereum v1.17.2 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
