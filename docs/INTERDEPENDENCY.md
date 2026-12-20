@@ -238,6 +238,10 @@ graph LR
   XC_289["XC-289<br/>One-grant agentic adoption: one up-front grant i..."]
   XC_290["XC-290<br/>Edge caching: answers that are the same for ever..."]
   XC_291["XC-291<br/>Queued full runs: a surge waits its turn and eve..."]
+  XC_292["XC-292<br/>A lean README: what it is, a 60-second quickstar..."]
+  XC_293["XC-293<br/>SDK adoption kits: a prepared CI workflow and RE..."]
+  XC_294["XC-294<br/>First-run friction: a prebuilt Action, unsupport..."]
+  XC_295["XC-295<br/>The launch write-up, built only from consented,..."]
   XC_M1["XC-M1<br/>M1 Devnet runner: F1-F6 over real x402 V2 /verif..."]
   XC_M2["XC-M2<br/>M2 Facilitator matrix: >= 3 devnet facilitator r..."]
   XC_M3["XC-M3<br/>M3 Lean models: timeouts, settlement_pending rec..."]
@@ -733,6 +737,7 @@ graph LR
   XC_275 --> XC_290
   XC_279 --> XC_290
   XC_281 --> XC_291
+  XC_292 --> XC_294
   XC_05 --> XC_M1
   XC_05 --> XC_M2
   XC_05 --> XC_M3
@@ -1131,6 +1136,10 @@ Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
 | XC-289 One-grant agentic adoption: one up-front grant in the user's own request lets the agent finish adoption, merge included, with no further human step | implement | signed | XC-276, XC-287 | - | R-DELIV | 5 (command 4, scope 1) | `AGENTS.md`; `CHANGELOG.md`; `agent/**`; `docs/ARCHITECTURE.md`; `docs/INTERDEPENDENCY.md`; `tests/test_agent_surface.py`; `tests/test_one_grant.py`; `tools/agent_surface.py`; `tools/interdeps.py`; `ts/mcp/src/adopt.ts`; `ts/mcp/src/server.ts`; `ts/mcp/test/one-grant.test.ts` |
 | XC-290 Edge caching: answers that are the same for every caller come from the edge; nothing failing, caller-specific or paid is ever cached | implement | signed | XC-275, XC-279 | - | R-DELIV | 4 (command 3, scope 1) | `CHANGELOG.md`; `deploy/cloudflare/**`; `docs/ARCHITECTURE.md`; `docs/INTERDEPENDENCY.md`; `tests/test_edge_cache.py`; `tests/test_range_worker.py`; `tools/interdeps.py` |
 | XC-291 Queued full runs: a surge waits its turn and every run is answered, never more than the cap at once | implement | signed | XC-281 | - | R-DELIV | 3 (command 2, scope 1) | `CHANGELOG.md`; `docs/ARCHITECTURE.md`; `docs/INTERDEPENDENCY.md`; `tools/interdeps.py`; `ts/mcp/src/paid.ts`; `ts/mcp/src/queue.ts`; `ts/mcp/test/run-queue.test.ts` |
+| XC-292 A lean README: what it is, a 60-second quickstart, the agent path, what it checks and how to get listed, with every other section moved to a linked page | implement | signed | - | XC-294 | R-DELIV | 4 (command 3, scope 1) | `CHANGELOG.md`; `README.md`; `docs/**`; `docs/ARCHITECTURE.md`; `docs/INTERDEPENDENCY.md`; `tests/test_front_pages.py`; `tests/test_interdeps.py`; `tests/test_readme_front_page.py`; `tools/interdeps.py`; `ts/test/cli.test.ts` |
+| XC-293 SDK adoption kits: a prepared CI workflow and README badge pull request for each x402 SDK, tested offline against its own example app; nothing is opened upstream without the owner's yes | implement | signed | - | - | R-DELIV | 4 (command 3, scope 1) | `CHANGELOG.md`; `agent/templates/github-actions-probe.yml`; `docs/ADOPTION-KITS.md`; `docs/ARCHITECTURE.md`; `docs/INTERDEPENDENCY.md`; `kits/**`; `tests/test_adoption_kits.py`; `tools/adoption_kits.py`; `tools/agent_surface.py`; `tools/interdeps.py` |
+| XC-294 First-run friction: a prebuilt Action, unsupported graded neutral by default, one CLI convention and a glossary | implement | signed | XC-292 | - | R-DELIV | 7 (command 6, scope 1) | `.github/workflows/impl-matrix.yml`; `CHANGELOG.md`; `README.md`; `action-dist/**`; `action.yml`; `docs/**`; `docs/ARCHITECTURE.md`; `docs/GLOSSARY.md`; `docs/INTERDEPENDENCY.md`; `src/x402conf/cli.py`; `src/x402conf/devnet/runner.py`; `src/x402conf/parity/runner.py`; `src/x402conf/pytest_plugin.py`; `tests/test_first_run.py`; `tests/test_live.py`; `tools/build_action.py`; `tools/interdeps.py`; `tools/quickstart.sh`; `ts/README.md`; `ts/docker/x402-conformance.sh`; `ts/src/cli.ts`; `ts/src/report.ts`; `ts/test/first-run.test.ts`; `ts/test/probe.test.ts`; `ts/test/signer.test.ts` |
+| XC-295 The launch write-up, built only from consented, published matrix rows and the Range | implement | signed | - | - | R-DELIV | 4 (command 3, scope 1) | `CHANGELOG.md`; `docs/ARCHITECTURE.md`; `docs/INTERDEPENDENCY.md`; `docs/LAUNCH.md`; `tests/test_launch_page.py`; `tools/interdeps.py`; `tools/launch_page.py` |
 | XC-M1 M1 Devnet runner: F1-F6 over real x402 V2 /verify and /settle on Solana devnet | implement | done | XC-05 | XC-51 | R-GRANT | 5 (command 1, file_exists 1, grep 1, pushed 1, scope 1) | `src/x402conf/devnet/**`; `tests/test_devnet.py`; `evidence/devnet/**` |
 | XC-M2 M2 Facilitator matrix: >= 3 devnet facilitator reports, with operator permission | verify | signed | XC-05 | - | R-GRANT | 4 (command 1, grep 1, pushed 1, scope 1) | `evidence/matrix/**`; `docs/MATRIX.md` |
 | XC-M3 M3 Lean models: timeouts, settlement_pending reconciliation, concurrent settles | verify | done | XC-05 | XC-24 | R-GRANT | 4 (file_exists 1, grep 1, pushed 1, scope 1) | `lean/X402Conformance/Pending.lean` |
