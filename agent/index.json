@@ -18,7 +18,8 @@
       "pull-request.md": "agent/templates/pull-request.md"
     },
     "llms_txt": "docs/site/llms.txt",
-    "agents_md": "AGENTS.md"
+    "agents_md": "AGENTS.md",
+    "skill": "skills/x402-conformance/SKILL.md"
   },
   "entry_points": [
     {
