@@ -93,6 +93,7 @@ flowchart LR
 | `tools/build_coverage.py` | Generates the check table in `docs/COVERAGE.md` from `CATALOG` |
 | `tools/release_gate.py` | The release gate's evidence check (XC-285): every ticked item in `docs/ROADMAP.md` links evidence that exists, and an item still needed says so |
 | `tools/agent_surface.py` | Generates the machine-readable agent surface in `agent/` (the adoption workflow, the check catalogue and its templates) and `docs/site/llms.txt` from `CATALOG` and `docs/check-ids.json`; `--check` fails on a stale file, and CI runs it |
+| `tools/adoption_kits.py` | Generates one adoption kit per x402 SDK under `kits/` (the CI workflow for that repository, the README badge line and the pull request text) from `agent/templates`; `--check` fails on a stale kit; it opens nothing anywhere |
 | `tools/coverage_ledger.py`, `tools/evidence_guard.py` | Checks `docs/coverage-ledger.json`: every facilitator, chain, language, scheme, transport and extension has evidence, a task or a stated reason; and the shared guard refuses mainnet ids, non-loopback facilitator URLs and `/settle` unless a task allows it |
 | `tools/traceability.py` | Writes `docs/traceability.json` and `docs/TRACEABILITY.md`: every check classified as normative (with its spec anchor from `docs/check-ids.json`) or hardening (with the reason); `--check` fails on an incomplete, unsound or stale table |
 | `tools/mutation_matrix.py` | Builds `docs/site/mutation-matrix.json`: which faulty build each check is proven to catch |
