@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import express from "express";
+import rateLimit from "express-rate-limit";
 import { keccak256, recoverTypedDataAddress } from "viem";
 import { x402Facilitator } from "@x402/core/facilitator";
 import { HTTPFacilitatorClient } from "@x402/core/server";
@@ -109,12 +110,14 @@ async function startFacilitator(cfg: Config): Promise<{ url: string; server: Ser
     res.json({ kinds: [{ x402Version: 2, scheme: "exact", network: cfg.network }], extensions: [],
       signers: { "eip155:*": [cfg.payTo] } });
   });
-  app.post("/verify", async (req, res) => {
+  // The route's facilitator is a loopback double; a limit keeps a runaway client from flooding it (CodeQL js/missing-rate-limiting).
+  const limiter = rateLimit({ windowMs: 60_000, limit: 2_000, standardHeaders: false, legacyHeaders: false });
+  app.post("/verify", limiter, async (req, res) => {
     setStub(cfg);
     const r = await fac.verify(req.body.paymentPayload, req.body.paymentRequirements);
     res.json(r);
   });
-  app.post("/settle", async (req, res) => {
+  app.post("/settle", limiter, async (req, res) => {
     setStub(cfg);
     const r = await fac.verify(req.body.paymentPayload, req.body.paymentRequirements);
     if (!r.isValid) {
