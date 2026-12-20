@@ -2,6 +2,17 @@
 ## Unreleased
 
 ## 2.0.0 (2026-12-20)
+- XC-277: the hosted MCP surface answers /.well-known/agent.json (an A2A agent card), /.well-known/x402 (the paid
+  full run's terms) and /llms.txt, each built per request from the deploy's settings; in free mode none of them names
+  the full run. ts/mcp/server.json lists the hosted Streamable HTTP remote.
+- XC-290: answers that are the same for every caller come from Cloudflare's edge: the Range's answers (keyed by the
+  answer table's digest) and read-only MCP results (explain, check; keyed by the suite version). Nothing failing,
+  caller-specific or paid is cached. The front passes the container every paid-tier setting, and a cold or failed
+  container is a 503 with Retry-After, never an error page.
+- XC-291: hosted full runs wait in one queue with a concurrency cap; a surge waits and every run is answered, and a run
+  that waited past the limit is answered busy and never charged.
+- XC-172 and XC-274: the stdio and the hosted Docker images carry the agent surface, the check-id registry and the
+  corpus, as the npm package does, so x402_explain_check can name a check's corpus cases and spec anchor there too.
 - Changed, a grading change: F16 now passes only a refusal for a network reason (XC-255): `invalid_network` or
   `unsupported_scheme` (V2 9), `unsupported_network` (docs/SPEC.md) or `no_facilitator_for_network` (the go SDK's
   answer), an explicit list, never a substring. Before, any non-empty refusal reason passed, so a facilitator that never
