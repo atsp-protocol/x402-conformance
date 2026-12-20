@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+- XC-301 follow-up: the live agent walk sends the suite's own User-Agent (x402-conformance/<version>), as the CLI and
+  the probe do; with Python's default one, Cloudflare's browser check refused it (error 1010).
 - XC-297: every snippet an adopter copies names the major tag of the version the tree states, derived in one place
   (`tools/agent_surface.py` `major_tag()`), so the 2.0.0 bump moves them all to `@v2` together; pinned refs are kept.
 - Breaking: a run in which nothing failed but a check could not be graded (unsupported) now exits 0 and names each such check in a warning; `--fail-on-unsupported` (both CLIs) and the Action input `fail-on-unsupported` restore exit 3 and the failing job exactly. The result, the summary, SARIF and JUnit read `incomplete`, never `pass`, and no badge is given. This is the reason the next release is 2.0.0 (XC-294).

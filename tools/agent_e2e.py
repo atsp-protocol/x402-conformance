@@ -264,6 +264,13 @@ class OffHost(Exception):
     """A live request to a host that is not one of our own deployed hosts: the walk fails."""
 
 
+def live_user_agent() -> str:
+    """The suite's own User-Agent (x402-conformance/<version> (+repo; via=...)), as the CLI and the probe send it."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from x402conf import harness as H
+    return H.user_agent()
+
+
 class HostGuard:
     """Every live URL goes through check(): it is recorded, and a host not in the allowed set raises OffHost before
     anything is sent."""
@@ -307,7 +314,9 @@ class Live:
         self.guard.check(url)
         self._pace()
         data = json.dumps(body).encode() if body is not None else None
-        headers = {"accept": "application/json, text/event-stream"}
+        # The walk names itself like every other entry point (harness.user_agent): an anonymous library User-Agent is
+        # what an edge's bot filter refuses (Cloudflare 1010 on Python-urllib), and the walk must see what agents see.
+        headers = {"accept": "application/json, text/event-stream", "user-agent": live_user_agent()}
         if data is not None:
             headers["content-type"] = "application/json"
         req = urllib.request.Request(url, data=data, method=method, headers=headers)
