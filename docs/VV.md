@@ -16,7 +16,7 @@ verifies `proofline.json.sig` against `guard/owner.pub`. Anyone can repeat that 
 `node tools/verify-sig.mjs` or `npx -y @optitransfer/proofline@next contract verify-sig`.
 
 <!-- docs-aligned:summary -->
-**At a glance** (generated from `proofline.json` and `vv/claims.json`): 272 tasks and 1626 acceptance criteria, 1625 of them mandatory, one row each below. 180 tasks are claimed done. 92 signed tasks are open: XC-32, XC-51, XC-52, XC-57, XC-59 to XC-74, XC-76 to XC-81, XC-84, XC-91, XC-126, XC-174, XC-207, XC-219, XC-226, XC-231 to XC-239, XC-241, XC-242, XC-254, XC-256, XC-258 to XC-267, XC-269, XC-275, XC-278, XC-280, XC-288, XC-293, XC-296, XC-299, XC-301, XC-304 to XC-315, XC-317 to XC-328, XC-M2, XC-M5, XC-M6.
+**At a glance** (generated from `proofline.json` and `vv/claims.json`): 272 tasks and 1627 acceptance criteria, 1626 of them mandatory, one row each below. 180 tasks are claimed done. 92 signed tasks are open: XC-32, XC-51, XC-52, XC-57, XC-59 to XC-74, XC-76 to XC-81, XC-84, XC-91, XC-126, XC-174, XC-207, XC-219, XC-226, XC-231 to XC-239, XC-241, XC-242, XC-254, XC-256, XC-258 to XC-267, XC-269, XC-275, XC-278, XC-280, XC-288, XC-293, XC-296, XC-299, XC-301, XC-304 to XC-315, XC-317 to XC-328, XC-M2, XC-M5, XC-M6.
 <!-- /docs-aligned:summary -->
 
 How a row is written. The criterion and artefact cells are written from `proofline.json` by one rule, and
@@ -63,7 +63,8 @@ backslash in a statement, so the rendered page shows both cells character for ch
 | XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC06: F6 the resource-server guard fails closed and credits once | `PYTHONPATH=src python3 -m unittest -v tests.test_offline.Offline.test_f6_guard_fails_closed_and_credits_once` | CI `test` + `vv` |
 | XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC07: The reference double passes every F check | `PYTHONPATH=src python3 -m unittest -v tests.test_offline.Offline.test_reference_passes_all` | CI `test` + `vv` |
 | XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC08: Fixtures target Solana devnet (CAIP-2) | `PYTHONPATH=src python3 -m unittest -v tests.test_offline.Offline.test_devnet_fixture_targets_devnet` | CI `test` + `vv` |
-| XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC09: Suite part 1 green (tests/test\_\[a-l]\*.py): >= 15 tests, none skipped | `PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_[a-l]*.py'` | CI `test` + `vv` |
+| XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC09: Suite part 1 green (tests/test\_\[a-f]\*.py): >= 15 tests, none skipped | `PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_[a-f]*.py'` | CI `test` + `vv` |
+| XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC09b: Suite part 2 green (tests/test\_\[a-f]\*.py): >= 15 tests, none skipped | `PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_[a-f]*.py'` | CI `test` + `vv` |
 | XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC10: Every changed file is inside this task's scope | changed files ⊆ scope.allow | CI `vv` receipt |
 | XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC11: Committed and pushed to main | HEAD on origin/main | CI `vv` receipt |
 | XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC12: Suite part 2 green (tests/test\_maintainer\_\*.py): >= 15 tests, none skipped | `PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_maintainer_*.py'` | CI `vv` receipt (proposed; binds once signed) |
