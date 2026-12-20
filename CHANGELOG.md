@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- XC-166-AC02 built: a maintainer package run may name a version newer than the row's if that version is published on its registry, as a candidate run recorded in run.json (candidate.row_version); row_from_evidence --update then moves the row to it. An older, pre-release or unpublished version, or any other version from a local path, is refused.
 - XC-282: the Safety Index (`python3 -m x402conf.safety_index <results dir> [--target T]`) grades the run the
   caller made, links every grade to its evidence, lists what did not run without grading it, and writes nothing
   (never to matrix/ or docs/site/).
