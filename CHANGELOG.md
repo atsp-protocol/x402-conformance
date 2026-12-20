@@ -1,6 +1,6 @@
 # Changelog
 ## Unreleased
-- XC-295: docs/LAUNCH.md is written by tools/launch_page.py only from the published matrix rows that carry a listing consent record, and from the Range (not yet on main). `--check` fails when the page is stale.
+- XC-295: docs/LAUNCH.md is written by tools/launch_page.py only from the published matrix rows that carry a listing consent record, and, when the Range module is on the tree, a Range section described from that module. `--check` fails when the page is stale.
 - XC-166-AC02 built: a maintainer package run may name a version newer than the row's if that version is published on its registry, as a candidate run recorded in run.json (candidate.row_version); row_from_evidence --update then moves the row to it. An older, pre-release or unpublished version, or any other version from a local path, is refused.
 - The two check-ids tests for a release in preparation add their own new id, so they still hold once every id
   is in a release tag; from the v1.8.0 tag on they failed on main.

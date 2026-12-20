@@ -18,8 +18,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
-RANGE_NOTE = ("The Range (the hosted check service) is not part of this page until its signed source is on main. "
-              "When it is, this page links it.")
+RANGE_SOURCE = Path("src") / "x402conf" / "range.py"
 
 
 def load(path: Path) -> Any:
@@ -46,7 +45,24 @@ def published_rows(root: Path) -> list[dict[str, Any]]:
     return sorted(out, key=lambda r: str(r.get("slug")))
 
 
-def render(rows: list[dict[str, Any]]) -> str:
+def range_section(root: Path) -> str | None:
+    """The Range's section, described from its own module docstring; None while the module is not on the tree."""
+    path = root / RANGE_SOURCE
+    if not path.is_file():
+        return None
+    import ast
+
+    doc = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8"))) or ""
+    paragraph = doc.strip().split("\n\n")[0].replace("\n", " ").strip()
+    return "\n".join(["## The Range", "", paragraph, "", f"Source: [{RANGE_SOURCE.as_posix()}]({RANGE_SOURCE.as_posix()})", ""])
+
+
+def cell(value: Any) -> str:
+    """A table cell: a missing value is an empty cell, never the word None."""
+    return "" if value is None else str(value)
+
+
+def render(rows: list[dict[str, Any]], range_text: str | None) -> str:
     lines = [
         "# x402 conformance: launch page",
         "",
@@ -59,16 +75,17 @@ def render(rows: list[dict[str, Any]]) -> str:
         lines += ["| Project | Type | Networks | Tier | Site |", "|---|---|---|---|---|"]
         for r in rows:
             networks = ", ".join(r.get("networks") or [])
-            lines.append(f"| {r.get('project', r['slug'])} | {r.get('type', '')} | {networks} | "
-                         f"{r.get('tier', '')} | {r.get('site', '')} |")
+            lines.append(f"| {cell(r.get('project', r['slug']))} | {cell(r.get('type'))} | {networks} | "
+                         f"{cell(r.get('tier'))} | {cell(r.get('site'))} |")
     else:
         lines.append("No project is listed yet.")
-    lines += ["", "## The Range", "", RANGE_NOTE, ""]
-    return "\n".join(lines)
+    if range_text:
+        lines += ["", range_text]
+    return "\n".join(lines).rstrip("\n") + "\n"
 
 
 def page(root: Path) -> str:
-    return render(published_rows(root))
+    return render(published_rows(root), range_section(root))
 
 
 def main(argv: list[str] | None = None) -> int:

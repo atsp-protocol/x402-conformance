@@ -32,7 +32,9 @@ class LaunchPage(unittest.TestCase):
             self.assertIn(r["slug"], published)
             self.assertIs(r["consent"]["listing"], True)
         text = launch_page.page(ROOT)
-        self.assertIn("## The Range", text)
+        has_range = (ROOT / launch_page.RANGE_SOURCE).is_file()
+        self.assertEqual("## The Range" in text, has_range)
+        self.assertNotIn("not part of this page", text)
         for r in rows:
             self.assertIn(r.get("project", r["slug"]), text)
 
@@ -55,6 +57,40 @@ class LaunchPage(unittest.TestCase):
             text = launch_page.page(root)
             self.assertNotIn(target.get("project", target["slug"]), text)
             self.assertNotIn(target["slug"], [r["slug"] for r in launch_page.published_rows(root)])
+
+    def test_a_row_without_a_consent_file_is_not_named(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            copy_matrix(root)
+            target = next(iter(launch_page.published_rows(root)))
+            (root / "matrix" / "rows" / f"{target['slug']}.json").unlink()
+            self.assertNotIn(target["slug"], [r["slug"] for r in launch_page.published_rows(root)])
+            self.assertNotIn(target.get("project", target["slug"]), launch_page.page(root))
+
+    def test_a_null_tier_is_an_empty_cell_never_the_word_none(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            copy_matrix(root)
+            path = root / "matrix" / "rows" / "epochrail.json"
+            record = json.loads(path.read_text(encoding="utf-8"))
+            record["tier"] = None
+            path.write_text(json.dumps(record), encoding="utf-8")
+            text = launch_page.page(root)
+            row = next(line for line in text.splitlines() if line.startswith("| EpochRail"))
+            self.assertNotIn("None", text)
+            self.assertEqual(row.split("|")[4].strip(), "")
+
+    def test_the_range_section_is_derived_from_range_py_when_it_exists(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            copy_matrix(root)
+            (root / "src" / "x402conf").mkdir(parents=True)
+            (root / "src" / "x402conf" / "range.py").write_text('"""A hosted catalogue of broken answers.\n\nMore."""\n',
+                                                                encoding="utf-8")
+            text = launch_page.page(root)
+            self.assertIn("## The Range", text)
+            self.assertIn("A hosted catalogue of broken answers.", text)
+            self.assertIn("src/x402conf/range.py", text)
 
     def test_the_page_is_current(self) -> None:
         self.assertEqual(launch_page.main(["--check"]), 0)
