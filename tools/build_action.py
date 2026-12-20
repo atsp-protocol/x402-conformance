@@ -84,6 +84,13 @@ def main(argv: list[str]) -> int:
                      or open(os.path.join(OUT, f), "rb").read() != open(os.path.join(d, f), "rb").read()]
         for f in stale:
             print(f"build_action: action-dist/{f} is not what the pinned build makes: run python3 tools/build_action.py")
+        # The Action runs the COMMITTED bundle: a file that is right on disk but left out of git (.gitignore's dist/ rule
+        # did this once) is as bad as a stale one.
+        untracked = [f for f in FILES if subprocess.run(["git", "-C", ROOT, "ls-files", "--error-unmatch",
+                                                         f"action-dist/{f}"], capture_output=True).returncode != 0]
+        for f in untracked:
+            print(f"build_action: action-dist/{f} is not tracked by git: git add -f action-dist/{f}")
+        stale += untracked
         if not stale:
             print(f"build_action: action-dist/ is byte for byte the pinned build ({len(FILES)} files)")
         return 1 if stale else 0
