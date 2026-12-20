@@ -83,6 +83,8 @@ For some projects the suite checks did not apply yet; those runs used my own cas
 | provecart.com | 3 x402 routes on api.provecart.com (/x402/verify, /x402/verify-booking, /x402/verify-reservation) | 17 December 2026 |
 | ASIN-HHC | 3 routes on asin-hhc.org | 17 December 2026 |
 | grid402.online | the 34 paid routes listed at https://grid402.online/.well-known/x402, unpaid | 15 and 18 December 2026 |
+| @fairseal/mcp-server | api.fairseal.io and x402.fairseal.io (/.well-known/x402, /v1/rng/latest, /v2/anchor); @fairseal/mcp-server 0.2.5 | 10 December 2026 |
+| safetocall.xyz | safetocall.xyz (the five routes in its /.well-known/x402) | 13 December 2026 |
 
 ## Listed matrix projects
 
