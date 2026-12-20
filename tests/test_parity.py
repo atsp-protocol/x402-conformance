@@ -8,10 +8,12 @@ Report checks tools/parity_report.py on small hand-made runs: a complete run val
 incomplete, off the pin, online or tampered with is refused. NoNetwork and FaultsCaught run the real harnesses
 against the pinned SDK libraries.
 """
+import base64
 import copy
 import functools
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -336,3 +338,37 @@ class FaultsCaught(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TamperedRoute(unittest.TestCase):
+    """XC-257: the route control's approval is not a blanket yes. With one signature byte changed, every library
+    must refuse the payment (402), so the approval comes from the signature check and nothing else."""
+
+    def test_a_tampered_route_signature_gets_402_from_every_library(self) -> None:
+        with open(os.path.join(ROOT, "docs", "parity", "pin"), encoding="utf-8") as f:
+            pin = f.read().strip()
+        with open(os.path.join(ROOT, "docs", "parity", "vectors.json"), encoding="utf-8") as f:
+            vectors = json.load(f)
+        for v in vectors["vectors"]:
+            if v["id"] == "route-positive-control":
+                payload = json.loads(base64.b64decode(v["input"]["header"]))
+                sig = payload["payload"]["signature"]
+                payload["payload"]["signature"] = sig[:10] + ("1" if sig[10] != "1" else "2") + sig[11:]
+                v["input"]["header"] = base64.b64encode(json.dumps(payload).encode()).decode()
+        tmp = tempfile.mkdtemp()
+        os.makedirs(os.path.join(tmp, "docs", "parity"))
+        for name in ("pin", "pins.json"):
+            shutil.copy(os.path.join(ROOT, "docs", "parity", name), os.path.join(tmp, "docs", "parity", name))
+        with open(os.path.join(tmp, "docs", "parity", "vectors.json"), "w", encoding="utf-8") as f:
+            json.dump(vectors, f)
+        for d in ("ts", "examples"):  # the harnesses, linked in: the vectors are the only thing that changes
+            os.symlink(os.path.join(ROOT, d), os.path.join(tmp, d))
+        out = os.path.join(tmp, "run.json")
+        env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"))
+        p = subprocess.run([sys.executable, "-m", "x402conf", "parity", "--root", tmp, "--sdk", ",".join(SDKS),
+                            "--upstream-pin", pin, "--offline", "--out", out],
+                           cwd=ROOT, env=env, capture_output=True, text=True, timeout=900)
+        self.assertEqual(p.returncode, 0, p.stderr[-1500:])
+        run = load_run(out)
+        statuses = {r["sdk"]: r["status"] for r in run["results"] if r["vector"] == "route-positive-control"}
+        self.assertEqual(statuses, {sdk: 402 for sdk in SDKS}, statuses)

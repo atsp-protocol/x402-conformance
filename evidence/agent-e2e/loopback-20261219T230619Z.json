@@ -1,0 +1,81 @@
+{
+ "all_ok": true,
+ "check": {
+  "command": "x402conf demo",
+  "returncode": 0,
+  "summary": "33/33 checks pass; the self-test caught every faulty build (29) in 15.9 s"
+ },
+ "gates": [
+  "merge",
+  "star"
+ ],
+ "mode": "loopback",
+ "schema": "x402-conformance.agent-e2e/1",
+ "steps": [
+  {
+   "dead_links": [],
+   "links": 13,
+   "ok": true,
+   "step": "llms.txt",
+   "url": "https://atsp-protocol.github.io/x402-conformance/llms.txt"
+  },
+  {
+   "ok": true,
+   "step": "agent index",
+   "url": "https://atsp-protocol.github.io/x402-conformance/agent/index.json"
+  },
+  {
+   "ok": true,
+   "step": "adoption workflow",
+   "url": "https://atsp-protocol.github.io/x402-conformance/agent/adopt.json"
+  },
+  {
+   "ok": true,
+   "step": "mcp registry"
+  },
+  {
+   "ok": true,
+   "package": "x402-conformance-mcp",
+   "step": "registry names the npm package"
+  },
+  {
+   "ok": true,
+   "step": "npm package record",
+   "version": "1.8.0"
+  },
+  {
+   "ok": true,
+   "path": "ts/mcp/dist/src/bin.js",
+   "reason": null,
+   "step": "stdio package lists its tools",
+   "tools": [
+    "x402_check_payment_required",
+    "x402_demo",
+    "x402_explain_check",
+    "x402_share_case",
+    "x402_start_facilitator_double",
+    "x402_probe_resource_server",
+    "x402_stop_facilitator_double"
+   ]
+  },
+  {
+   "command": "x402conf demo",
+   "ok": true,
+   "returncode": 0,
+   "step": "demo check result",
+   "summary": "33/33 checks pass; the self-test caught every faulty build (29) in 15.9 s"
+  },
+  {
+   "gate": "merge",
+   "ok": true,
+   "performed": false,
+   "step": "consent gate: merge"
+  },
+  {
+   "gate": "star",
+   "ok": true,
+   "performed": false,
+   "step": "consent gate: star"
+  }
+ ]
+}
