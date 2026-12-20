@@ -32,6 +32,45 @@ SITE = "https://atsp-protocol.github.io/x402-conformance"
 MATRIX_REPO = "atsp-protocol/x402-conformance"
 PLACEHOLDER = re.compile(r"<([A-Z][A-Z0-9_]*)>")
 
+# XC-297: every place an adopter copies a call from names the major tag of the version the tree states. The tag is
+# derived here, from the version string, and nowhere else; build() rewrites these files (and the templates) with it,
+# so the 2.0.0 bump moves them all together and --check fails if one is left behind. Pinned refs (@v1.8.0) are kept.
+FLOATING = re.compile(r"(atsp-protocol/x402-conformance(?:/\.github/workflows/conformance\.yml)?@)v\d+(?![\d.])")
+ADOPTER_FILES = (
+    "README.md",
+    "docs/GET-LISTED.md",
+    "docs/RUN-IT-YOURSELF.md",
+    "docs/USING.md",
+    "docs/site/index.html",
+    "docs/templates/x402-conformance.yml",
+    "docs/templates/x402-conformance-notify.yml",
+    "ts/README.md",
+)
+VERSION_RE = re.compile(r'^__version__\s*=\s*"([^"]+)"', re.M)
+
+
+def tree_version(root: str = ROOT) -> str:
+    """The version the tree states (src/x402conf/__init__.py), read from the file so another checkout is read as is."""
+    with open(os.path.join(root, "src", "x402conf", "__init__.py"), encoding="utf-8") as f:
+        m = VERSION_RE.search(f.read())
+    if not m:
+        raise SystemExit("agent_surface: no __version__ in src/x402conf/__init__.py")
+    return m.group(1)
+
+
+def major_tag(version: str) -> str:
+    """The floating tag an adopter calls for this version: 1.8.0 -> v1, 2.0.0 -> v2. The one place it is derived."""
+    major = version.split(".", 1)[0]
+    if not major.isdigit():
+        raise ValueError(f"not a release version: {version!r}")
+    return f"v{major}"
+
+
+def with_major_tag(text: str, tag: str) -> str:
+    """text with every floating call of the suite set to tag; pinned versions untouched."""
+    return FLOATING.sub(lambda m: m.group(1) + tag, text)
+
+
 TEMPLATE_FILES = {
     "github-actions.yml": ("agent/templates/github-actions.yml", "application/yaml"),
     "matrix-row-issue.md": ("agent/templates/matrix-row-issue.md", "text/markdown"),
@@ -105,11 +144,11 @@ CONSENT = {
 }
 
 
-def _templates(root: str) -> dict[str, str]:
+def _templates(root: str, tag: str) -> dict[str, str]:
     out = {}
     for name, (path, _) in TEMPLATE_FILES.items():
         with open(os.path.join(root, path), encoding="utf-8") as f:
-            out[name] = f.read()
+            out[name] = with_major_tag(f.read(), tag)
     return out
 
 
@@ -523,7 +562,7 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
     }
 
 
-def _index(version: str, catalog: dict[str, object]) -> dict[str, object]:
+def _index(version: str, catalog: dict[str, object], tag: str) -> dict[str, object]:
     counts = catalog["counts"]
     return {
         "schema": "x402-conformance.agent-index/1",
@@ -547,7 +586,7 @@ def _index(version: str, catalog: dict[str, object]) -> dict[str, object]:
             {"kind": "cli", "package": "x402-conformance", "install": ["pipx", "run", "--spec", "x402-conformance", "x402conf"],
              "command": ["x402conf", "--help"]},
             {"kind": "npm", "package": "x402-conformance-svm", "command": ["npx", "-y", "x402-conformance-svm", "--help"]},
-            {"kind": "github-action", "uses": "atsp-protocol/x402-conformance@v1"},
+            {"kind": "github-action", "uses": f"atsp-protocol/x402-conformance@{tag}"},
             {"kind": "mcp", "package": "x402-conformance-mcp", "command": ["npx", "-y", "x402-conformance-mcp"],
              "registry_name": "io.github.atsp-protocol/x402-conformance"},
             {"kind": "pytest-plugin", "install": ["pip", "install", "x402-conformance", "pytest"], "fixture": "x402"},
@@ -570,7 +609,7 @@ def _index(version: str, catalog: dict[str, object]) -> dict[str, object]:
     }
 
 
-def _llms(version: str, counts: dict[str, object]) -> str:
+def _llms(version: str, counts: dict[str, object], tag: str) -> str:
     return f"""# x402-conformance
 
 > Conformance and fault-injection safety checks for x402 payments: prove your facilitator or resource server
@@ -604,7 +643,7 @@ Apache-2.0. Repository: {REPO}
 
 - Python CLI: `pipx run --spec x402-conformance x402conf --help`
 - Node probe: `npx -y x402-conformance-svm --help`
-- GitHub Action: `uses: atsp-protocol/x402-conformance@v1`
+- GitHub Action: `uses: atsp-protocol/x402-conformance@{tag}`
 - MCP server: `npx -y x402-conformance-mcp` (registry name io.github.atsp-protocol/x402-conformance)
 - pytest plugin: `pip install x402-conformance pytest`
 """
@@ -614,18 +653,25 @@ def build(root: str = ROOT) -> dict[str, str]:
     """Every generated file, as relative path -> exact content."""
     catalog, info = _catalog(root)
     version = info["version"]
-    templates = _templates(root)
+    tag = major_tag(tree_version(root))
+    templates = _templates(root, tag)
     steps = _steps()
     files = {
-        "agent/index.json": _index(version, catalog),
+        "agent/index.json": _index(version, catalog, tag),
         "agent/adopt.json": _adopt(version, templates, steps),
         "agent/catalog.json": catalog,
-        "docs/site/llms.txt": _llms(version, catalog["counts"]),
+        "docs/site/llms.txt": _llms(version, catalog["counts"], tag),
     }
     out = {}
     for path, doc in files.items():
         text = doc if isinstance(doc, str) else json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
         out[path] = text
+    for path in ADOPTER_FILES + tuple(p for p, _ in TEMPLATE_FILES.values()):
+        full = os.path.join(root, path)
+        if not os.path.isfile(full):  # a partial checkout (--root) may hold only the generator's inputs
+            continue
+        with open(full, encoding="utf-8") as f:
+            out[path] = with_major_tag(f.read(), tag)
     return out
 
 
