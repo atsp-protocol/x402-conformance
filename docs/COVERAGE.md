@@ -204,6 +204,4 @@ not anyone's code.
 
 - The implementation matrix with Flask, Next and Go rows, framework quickstarts, docs examples run by CI, the
   compatibility matrix and the mutation matrix with the false-positive register: XC-48 (XC-19, XC-26 to XC-29).
-- The MCP transport, settlement preemption (Permit2), A2A and discovery, and SIWX normative checks: signed tasks
-  XC-33, XC-34, XC-36 and XC-37, not started.
 - Certification: a pass is evidence about one property on one day. The badge says "tested with".
