@@ -17,20 +17,47 @@ from x402conf import spec as S
 from x402conf.types import Json
 
 # XC-174: three tests read the output of one plain `x402conf demo --dir` run (provenance, the badge, the job summary).
-# It runs once per module (about 4 s); each test gets its own copy of the directory and writes only in its copy. The
-# demo's own test (test_demo_passes_in_under_60_seconds_with_no_wallet) still makes and times its own run.
-_PLAIN_DEMO: list[str] = []
+# It runs once per module; each test gets its own copy of the directory and writes only in its copy. The demo's own test
+# (test_demo_passes_in_under_60_seconds_with_no_wallet) asserts on that run's own measured seconds.
+_DEMOS: dict[Any, tuple[int, str, float, str]] = {}
+_SAFETY: dict[tuple[str, str], Any] = {}
+
+
+def demo_run(fault: str | None = None) -> tuple[int, str, float, str]:
+    """One real `demo` run per fault for this module: (exit code, stdout, seconds, results dir).
+
+    Each demo repeats the whole offline self-test, so the tests that read a demo share one run instead of starting
+    their own (XC-02-AC14 keeps suite part 3 under 300 s). The seconds are the run's own wall time, measured when it
+    ran. Callers copy the results dir before writing into it."""
+    if fault not in _DEMOS:
+        d = tempfile.mkdtemp()
+        out = io.StringIO()
+        t0 = time.monotonic()
+        with contextlib.redirect_stdout(out):
+            rc = cli.main(["demo", "--dir", d] + (["--fault", fault] if fault else []))
+        _DEMOS[fault] = (rc, out.getvalue(), time.monotonic() - t0, d)
+    return _DEMOS[fault]
+
+
+def safety(kind: str, name: str = "") -> Any:
+    """check_safety on one double, run once per module and handed out as a copy: kind is reference, fault or guard."""
+    import copy
+    if (kind, name) not in _SAFETY:
+        if kind == "fault":
+            r = H.check_safety(M.FAULTS[name](), M.vectors())
+        elif kind == "guard":
+            r = H.check_safety(M.Reference(), M.vectors(), guard=H.GUARD_FAULTS[name])
+        else:
+            r = H.check_safety(M.Reference(), M.vectors())
+        _SAFETY[(kind, name)] = r
+    return copy.deepcopy(_SAFETY[(kind, name)])
 
 
 def plain_demo_into(d: str) -> None:
     import shutil
-    if not _PLAIN_DEMO:
-        src = tempfile.mkdtemp()
-        with contextlib.redirect_stdout(io.StringIO()):
-            rc = cli.main(["demo", "--dir", src])
-        assert rc == 0, f"the plain demo exited {rc}"
-        _PLAIN_DEMO.append(src)
-    shutil.copytree(_PLAIN_DEMO[0], d, dirs_exist_ok=True)
+    rc, _, _, src = demo_run()
+    assert rc == 0, f"the plain demo exited {rc}"
+    shutil.copytree(src, d, dirs_exist_ok=True)
 
 
 def fails(results):
@@ -414,7 +441,7 @@ class Offline(unittest.TestCase):
         import importlib
         import pathlib
         ts = "".join(p.read_text("utf-8") for p in (pathlib.Path(__file__).parent.parent / "ts" / "test").glob("*.ts"))
-        emitted = {r["check"].split()[0] for r in H.check_safety(M.Reference(), M.vectors())}
+        emitted = {r["check"].split()[0] for r in safety("reference")}
         emitted |= {"S0", "S1", "S2", "S3", "S4", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P9", "P10"}
         emitted |= {f"R{i}" for i in range(11)} | {"R11", "R11a", "R11b", "R11c", "R11d", "R11e", "R11f", "R14"}
         emitted |= {"R20", "R20a", "R20b", "R20c"}
@@ -450,10 +477,9 @@ class Offline(unittest.TestCase):
                     elif kind == "ts":
                         self.assertIn(name, ts, ref)
                     elif kind == "fault":
-                        self.assertIn(cid, fails(H.check_safety(M.FAULTS[name](), M.vectors())), ref)
+                        self.assertIn(cid, fails(safety("fault", name)), ref)
                     elif kind == "guard":
-                        self.assertIn(cid, fails(H.check_safety(M.Reference(), M.vectors(), guard=H.GUARD_FAULTS[name])),
-                                      ref)
+                        self.assertIn(cid, fails(safety("guard", name)), ref)
                     else:
                         self.fail(f"unknown reference {ref}")
         # and nothing is left out of the matrix the other way round
@@ -463,7 +489,7 @@ class Offline(unittest.TestCase):
 
     def test_results_carry_profile_and_versions(self):
         """XC-16-AC02: evidence v2. Each result is labelled with its profile and spec basis, and runs name the format."""
-        for r in H.check_safety(M.Reference(), M.vectors()):
+        for r in safety("reference"):
             self.assertIn(r["profile"], S.PROFILES)
             self.assertTrue(r["basis"])
         buf = io.StringIO()
@@ -483,10 +509,10 @@ class Offline(unittest.TestCase):
         kind, _, name = str(reg["faulty"]).partition(":")
         if kind == "fault":
             if reg["control"] == "reference":
-                self.assertEqual(fails(H.check_safety(M.Reference(), M.vectors())) & expect, set(), "control fails")
-            self.assertTrue(expect <= fails(H.check_safety(M.FAULTS[name](), M.vectors())), "not caught")
+                self.assertEqual(fails(safety("reference")) & expect, set(), "control fails")
+            self.assertTrue(expect <= fails(safety("fault", name)), "not caught")
         elif kind == "guard":
-            self.assertTrue(expect <= fails(H.check_safety(M.Reference(), M.vectors(), guard=H.GUARD_FAULTS[name])),
+            self.assertTrue(expect <= fails(safety("guard", name)),
                             "not caught")
         elif kind == "answer":
             with open(root / "corpus" / "answers" / name) as f:
@@ -513,7 +539,7 @@ class Offline(unittest.TestCase):
         # build or check, is refused. Without this an empty corpus would pass on nothing.
         good = {"schema": "x402-conformance.case/1", "failed_ids": ["F11"],
                 "regression": {"control": "reference", "faulty": "fault:verify_commits", "expect_failed": ["F11"]}}
-        name = next(k for k, f in M.FAULTS.items() if "F11" in fails(H.check_safety(f(), M.vectors())))
+        name = next(k for k in M.FAULTS if "F11" in fails(safety("fault", k)))
         good["regression"]["faulty"] = f"fault:{name}"
         self._corpus_case_holds(good, root, ts)
         for bad in ({"faulty": "fault:reference"}, {"faulty": "nope:x"}, {"expect_failed": []},
@@ -605,23 +631,21 @@ class Report(unittest.TestCase):
         self.assertIn(f'EVIDENCE_FORMAT = "{S.EVIDENCE_FORMAT}"', src)
 
     def test_demo_passes_in_under_60_seconds_with_no_wallet(self):
+        import shutil
+        code, out, secs, src = demo_run()
         d = tempfile.mkdtemp()
-        out = io.StringIO()
-        t0 = time.monotonic()
-        with contextlib.redirect_stdout(out):
-            code = cli.main(["demo", "--dir", d])
-        self.assertEqual(code, 0, out.getvalue())
-        self.assertLess(time.monotonic() - t0, 60)
-        self.assertRegex(out.getvalue(), r"(\d+)/\1 checks pass")
+        shutil.copytree(src, d, dirs_exist_ok=True)
+        self.assertEqual(code, 0, out)
+        self.assertLess(secs, 60)
+        self.assertRegex(out, r"(\d+)/\1 checks pass")
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(cli.main(["report", "--dir", d, "--fail-on-error"]), 0)
 
     def test_demo_faults_fail_with_a_fix_link_under_every_failure(self):
         for fault in cli.DEMO_FAULTS:
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                self.assertEqual(cli.main(["demo", "--fault", fault]), 1, fault)
-            lines = out.getvalue().splitlines()
+            code, out, _, _ = demo_run(fault)
+            self.assertEqual(code, 1, fault)
+            lines = out.splitlines()
             fails = [x for x in lines if x.strip().startswith("FAIL")]
             fixes = [x for x in lines if x.strip().startswith("fix: https://")]
             self.assertTrue(fails, fault)
@@ -641,9 +665,10 @@ class Report(unittest.TestCase):
         self.assertEqual(json.load(open(os.path.join(d, "b.json")))["color"], "brightgreen")
 
     def test_action_summary_writes_the_sticky_comment_and_badge(self):
+        import shutil
         d = tempfile.mkdtemp()
+        shutil.copytree(demo_run("no_402")[3], d, dirs_exist_ok=True)
         with contextlib.redirect_stdout(io.StringIO()):
-            cli.main(["demo", "--fault", "no_402", "--dir", d])
             cli.action_summary({"X402C_DIR": d, "X402C_WANT_402": "true", "X402C_FAIL": "false"})
         body = open(os.path.join(d, "pr-comment.md")).read()
         self.assertTrue(body.startswith(cli.COMMENT_MARKER))
