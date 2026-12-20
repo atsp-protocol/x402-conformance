@@ -138,7 +138,7 @@ class FirstRun(unittest.TestCase):
         for build in ("npm ci", "npm install", "npx tsc", "tsc -p", "yarn ", "pnpm "):
             self.assertNotIn(build, action, f"the Action builds on the user's runner: {build!r}")
         self.assertIn("action-dist/", action)
-        self.assertTrue(os.path.exists(os.path.join(ROOT, "action-dist", "probe.mjs")))
+        self.assertTrue(os.path.exists(os.path.join(ROOT, "action-dist", "dist", "src", "probe.mjs")))
         self.assertTrue(os.path.exists(os.path.join(ROOT, "action-dist", "THIRD-PARTY-LICENSES")))
 
     def test_the_glossary_defines_every_front_page_term(self) -> None:

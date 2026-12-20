@@ -347,7 +347,8 @@ class Live(unittest.TestCase):
             action = f.read()
         clear = 'rm -f "$X402C_DIR/probe-build-failed" "$X402C_DIR/resource-server.json"'
         self.assertIn(clear, action)
-        self.assertLess(action.index(clear), action.index('npm ci --ignore-scripts'))
+        # XC-294: the probe ships prebuilt; the marker is cleared before the step looks for it
+        self.assertLess(action.index(clear), action.index('probe="$GITHUB_ACTION_PATH/action-dist/dist/src/probe.mjs"'))
 
     def test_the_action_marks_a_failed_build_and_warns_on_a_failed_report(self):
         with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "action.yml")) as f:

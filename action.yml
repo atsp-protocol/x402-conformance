@@ -284,11 +284,11 @@ runs:
         # A results directory can be reused: last run's marker or probe results must never read as this run's.
         rm -f "$X402C_DIR/probe-build-failed" "$X402C_DIR/resource-server.json"
         node_dir="$RUNNER_TEMP/x402c-node"
-        # PATH is changed for npm's own processes in this subshell only. npm ci installs exactly ts/package-lock.json, and
-        # --ignore-scripts runs no package's install script in the caller's job (the build is tsc and needs none).
-        (cd "$GITHUB_ACTION_PATH/ts" && PATH="$node_dir/bin:$PATH" npm ci --ignore-scripts --no-audit --no-fund --silent \
-          && PATH="$node_dir/bin:$PATH" npm run --silent build) \
-          || { touch "$X402C_DIR/probe-build-failed"; echo "::error title=x402 Conformance::building the probe failed"; exit 0; }
+        # The probe ships prebuilt (action-dist/, built by tools/build_action.py in a pinned image and checked in CI):
+        # nothing is installed or compiled on this runner, and no package's install script runs in the caller's job.
+        probe="$GITHUB_ACTION_PATH/action-dist/dist/src/probe.mjs"
+        [ -f "$probe" ] \
+          || { touch "$X402C_DIR/probe-build-failed"; echo "::error title=x402 Conformance::the prebuilt probe is missing"; exit 0; }
         args=(probe --port "$X402C_PORT" --network "$X402C_NETWORK" --out "$X402C_DIR/resource-server.json")
         if [ -n "$X402C_RESOURCE" ]; then args+=(--resource "$X402C_RESOURCE"); fi
         if [ -n "$X402C_B_CHEAP" ]; then args+=(--cheap "$X402C_B_CHEAP" --expensive "$X402C_B_DEAR"); fi
@@ -303,7 +303,7 @@ runs:
         if [ -n "$X402C_CRASH_KILL" ]; then args+=(--crash-kill "$X402C_CRASH_KILL"); fi
         if [ -n "$X402C_CRASH_RESTART" ]; then args+=(--crash-restart "$X402C_CRASH_RESTART"); fi
         # The exit code is read from the results file by the summary step; a missing file is a failure there.
-        "$node_dir/bin/node" "$GITHUB_ACTION_PATH/ts/dist/src/cli.js" "${args[@]}" > /dev/null || true
+        "$node_dir/bin/node" "$probe" "${args[@]}" > /dev/null || true
     - name: Offline self-test F1-F23, F14a and S5
       if: inputs.offline == 'true'
       shell: bash
