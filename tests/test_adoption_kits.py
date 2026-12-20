@@ -39,17 +39,31 @@ class AdoptionKits(unittest.TestCase):
             self.assertIn("kits/express/ci.yml", r.stderr)
 
     def test_every_kit_is_generated_from_the_agent_templates(self) -> None:
-        ci = AK._read("agent/templates/github-actions.yml")
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import yaml  # noqa: PLC0415
+
+        import agent_surface  # noqa: PLC0415
+        path = agent_surface.KIT_TEMPLATE_FILES["github-actions-probe.yml"][0]
+        ci = AK._read(path)
+        tag = agent_surface.major_tag()
         for slug in AK.KITS:
             files = AK.kit_files(slug)
-            self.assertEqual(files[f"kits/{slug}/ci.yml"].splitlines()[0], ci.splitlines()[0], slug)
-            self.assertIn("atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1",
-                          files[f"kits/{slug}/ci.yml"])
-            self.assertIn("Merging this pull request is your yes to four things",
-                          files[f"kits/{slug}/PULL-REQUEST.md"])
-            self.assertEqual(files[f"kits/{slug}/PULL-REQUEST.md"].count("<"), 0, slug)
-            self.assertEqual(files[f"kits/{slug}/ci.yml"].count("<"), 0, slug)
-            self.assertIn("Merging this file is the project owner's yes", ci)
+            kit = files[f"kits/{slug}/ci.yml"]
+            pr = files[f"kits/{slug}/PULL-REQUEST.md"]
+            self.assertEqual(kit.splitlines()[0], ci.splitlines()[0], slug)
+            self.assertEqual(kit.count("<"), 0, slug)
+            self.assertEqual(pr.count("<"), 0, slug)
+            steps = yaml.safe_load(kit)["jobs"]["x402"]["steps"]
+            probe = [s for s in steps if str(s.get("uses", "")).startswith("atsp-protocol/x402-conformance@")]
+            self.assertEqual(len(probe), 1, slug)
+            self.assertEqual(probe[0]["uses"], f"atsp-protocol/x402-conformance@{tag}", "the kit calls the tree's major")
+            start = probe[0]["with"]["start"]
+            self.assertIn("FACILITATOR_URL=$X402_FACILITATOR_URL", start, slug)
+            self.assertNotRegex(kit, r"https?://(?!127[.]0[.]0[.]1|github[.]com/atsp-protocol)", slug)
+            self.assertNotIn("consent", kit, "probe mode lists nothing")
+            self.assertIn("It lists nothing", pr)
+            self.assertIn("docs/GET-LISTED.md", pr)
+            self.assertNotIn("Merging this pull request is your yes", pr)
         r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "adoption_kits.py"), "--check"],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)

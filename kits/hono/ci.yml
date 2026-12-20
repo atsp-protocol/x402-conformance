@@ -1,6 +1,5 @@
-# x402-conformance in CI, generated from agent/adopt.json.
-# Merging this file is the project owner's yes to the four consents its pull request's description names first.
-# To run in CI without a listing, delete the consent line below before you merge.
+# x402-conformance in CI, probe mode: the suite's Action starts your example server against its facilitator double on
+# loopback and checks it (R0-R10 and the 402 answer). It lists nothing, pays nothing, uses no key and reads no secret.
 name: x402-conformance
 on:
   push:
@@ -10,18 +9,22 @@ on:
   schedule:
     - cron: "41 4 * * 2"
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   x402:
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1
-    with:
-      row: hono-example
-      consent: listing,data_license,testnet_only,badge
-      path: examples/typescript/servers/hono
-      type: server
-      runtime: node
-      # The pay-to addresses are unspendable on purpose: package mode sends only unpaid requests, so nothing is
-      # ever paid here. Put your own testnet address there if you prefer.
-      start: EVM_ADDRESS=0x000000000000000000000000000000000000dEaD SVM_ADDRESS=11111111111111111111111111111111 FACILITATOR_URL=https://x402.org/facilitator npm run dev
-      port: "4021"
-      route: /weather
-      mode: container
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the example
+        run: corepack enable && corepack prepare pnpm@11.1.1 --activate && cd examples/typescript && pnpm install --frozen-lockfile --filter "@x402/hono-server-example..." && pnpm --filter "@x402/hono-server-example^..." run build
+      - uses: atsp-protocol/x402-conformance@v1
+        with:
+          # The pay-to addresses are unspendable on purpose: the probe pays only the suite's own double, on loopback, so
+          # nothing is ever paid. Put your own testnet address there if you prefer.
+          start: cd examples/typescript/servers/hono && EVM_ADDRESS=0x000000000000000000000000000000000000dEaD SVM_ADDRESS=11111111111111111111111111111111 FACILITATOR_URL=$X402_FACILITATOR_URL npm run dev
+          resource-url: http://127.0.0.1:4021/weather
+          offline: "false"

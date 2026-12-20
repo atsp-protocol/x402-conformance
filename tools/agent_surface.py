@@ -37,6 +37,24 @@ TEMPLATE_FILES = {
     "pull-request.md": ("agent/templates/pull-request.md", "text/markdown"),
 }
 
+# Templates the SDK adoption kits use (XC-293, tools/adoption_kits.py). Registered here beside the agent's templates so
+# one table names every template file, but not served in agent/adopt.json: a kit is opened by the owner, never by an
+# agent. tests/test_adoption_kits.py checks that every placeholder in them is filled.
+KIT_TEMPLATE_FILES = {
+    "github-actions-probe.yml": ("agent/templates/github-actions-probe.yml", "application/yaml"),
+}
+VERSION_FILE = "src/x402conf/__init__.py"
+
+
+def major_tag(root: str = ROOT) -> str:
+    """The floating tag adopters call: 'v' and the major of the version the tree states (v1 for 1.8.0, v2 for
+    2.0.0). The one place it is derived, so a version bump moves every snippet with it."""
+    with open(os.path.join(root, VERSION_FILE), encoding="utf-8") as f:
+        m = re.search(r'^__version__ = "(\d+)\.\d+\.\d+', f.read(), re.M)
+    if not m:
+        raise SystemExit(f"agent_surface: no __version__ in {VERSION_FILE}")
+    return f"v{m.group(1)}"
+
 PLACEHOLDERS = {
     "PAID_URL": ("The paid route the probe drives. On loopback when the probe starts the server.",
                  "http://127.0.0.1:4020/paid"),

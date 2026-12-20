@@ -25,23 +25,20 @@ from x402conf.range import PAY_TO_EVM, PAY_TO_SVM  # noqa: E402  (one place for 
 BADGE = ("[![Tested with x402-conformance](https://img.shields.io/badge/tested%20with%20x402--conformance-2ea44f)]"
          "(https://github.com/atsp-protocol/x402-conformance)")
 
-# One entry per SDK. `pending` names the SDKs the signed XC-293 description lists that are not built here yet, so a
-# missing one is visible instead of silent. c owns the rest of XC-293; this slice is the Express kit.
-# The example servers read their pay-to addresses and facilitator from the environment and refuse to start without the
-# addresses, and package mode passes the container no environment, so each start command carries all three. The suite
-# sends only UNPAID requests in package mode, so the pay-to is never paid: the values are the Range's deliberately
-# unspendable addresses (imported above, one place), not stand-ins. The facilitator is the public testnet one the Python
-# examples already default to.
-ENV = f"EVM_ADDRESS={PAY_TO_EVM} SVM_ADDRESS={PAY_TO_SVM} FACILITATOR_URL=https://x402.org/facilitator"
-NOTE = ("      # The pay-to addresses are unspendable on purpose: package mode sends only unpaid requests, so nothing is\n"
-        "      # ever paid here. Put your own testnet address there if you prefer.\n")
+# The kits run in probe mode (Sheet C.1): the suite's Action starts the example against its facilitator double on
+# loopback and hands the server that double's address as X402_FACILITATOR_URL; the examples read FACILITATOR_URL, so the
+# start line maps one to the other, and nothing reaches an outside facilitator. The examples also refuse to start
+# without pay-to addresses: the probe pays only the double, so these are the Range's deliberately unspendable
+# addresses (imported above, one place), never paid, not stand-ins.
+ENV = f"EVM_ADDRESS={PAY_TO_EVM} SVM_ADDRESS={PAY_TO_SVM} FACILITATOR_URL=$X402_FACILITATOR_URL"
 REPO = "https://github.com/x402-foundation/x402"
 COMMIT = "5a7491165101cfeb52125fed3e7dd364978ed236"
 
 
 def _kit(sdk: str, project: str, example: str, runtime: str, start: str, row: str) -> dict[str, str]:
     return {"sdk": sdk, "project": project, "repo": REPO, "commit": COMMIT, "example": example, "default_branch": "main",
-            "row": row, "runtime": runtime, "start": f"{ENV} {start}", "port": "4021", "route": "/weather"}
+            "row": row, "runtime": runtime, "start": f"cd {example} && {ENV} {start}", "port": "4021",
+            "route": "/weather"}
 
 
 # One entry per SDK the signed XC-293 names, each an example server in the SDK's own repository at the pinned commit.
@@ -53,9 +50,9 @@ KITS: dict[str, dict[str, str]] = {
     "core": _kit("@x402/core", "x402 core example (a custom server on @x402/core)", "examples/typescript/servers/custom",
                  "node", "npm run dev", "core-custom-example"),
     "python": _kit("x402 (Python SDK)", "x402 Python Flask example", "examples/python/servers/flask", "python",
-                   "python3 main.py", "python-flask-example"),
+                   ".venv/bin/python main.py", "python-flask-example"),
     "fastapi": _kit("x402 FastAPI example", "x402 FastAPI example", "examples/python/servers/fastapi", "python",
-                    "python3 main.py", "fastapi-example"),
+                    ".venv/bin/python main.py", "fastapi-example"),
 }
 # One image per kit: the SDK's own example app at the pinned commit, unchanged, built so the kit test can run it with
 # the network off. The owner builds and pushes them (private, ghcr.io/atsp-protocol/x402c-kit-<slug>); kits/images.json
@@ -152,23 +149,58 @@ def _fill(text: str, values: dict[str, str]) -> str:
     return text
 
 
+SETUP = {"node": ("actions/setup-node@v4", "node-version", "22"),
+         "python": ("actions/setup-python@v5", "python-version", "3.12")}
+
+
+def install_command(slug: str) -> str:
+    """The example's own install, as its repository pins it (pnpm in the TypeScript workspace, uv for Python)."""
+    i = IMAGES[slug]
+    if i["kind"] == "node":
+        return (f"corepack enable && corepack prepare pnpm@{PNPM} --activate && cd examples/typescript && "
+                f'pnpm install --frozen-lockfile --filter "{i["package"]}..." && '
+                f'pnpm --filter "{i["package"]}^..." run build')
+    return f"pip install uv=={UV} && cd {i['example']} && uv sync --frozen --no-dev"
+
+
+def pull_request_text(k: dict[str, str], tag: str) -> str:
+    return "\n".join([
+        f"Adds `.github/workflows/x402-conformance.yml`, which checks {k['project']} with x402-conformance in this "
+        "repository's own CI: on each commit to " + k["default_branch"] + ", on each release, weekly and on demand.",
+        "",
+        "## What it does",
+        "",
+        f"It installs the example as this repository does, then runs the suite's Action "
+        f"(`atsp-protocol/x402-conformance@{tag}`) in probe mode: the Action starts the example against its own "
+        "facilitator double on loopback and checks its paid route (R0-R10 and the 402 answer). The example's start line "
+        "points it at that double, so nothing reaches an outside facilitator. It never pays: the pay-to addresses are "
+        "unspendable on purpose and only the double is paid. It uses no key and reads no secret.",
+        "",
+        "## What it does not do",
+        "",
+        "It lists nothing: no row in the x402-conformance matrix, no public result. The results stay in this "
+        "repository's CI. To be listed later, see "
+        "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GET-LISTED.md.",
+        "",
+        "Nothing else in your repository changes.",
+        ""])
+
+
 def kit_files(slug: str, root: str = ROOT) -> dict[str, str]:
     k = KITS[slug]
-    ci = _fill(_read("agent/templates/github-actions.yml", root), {
-        "DEFAULT_BRANCH": k["default_branch"], "ROW_SLUG": k["row"], "SERVER_PATH": k["example"],
-        "RUNTIME": k["runtime"], "START_COMMAND": k["start"], "PORT": k["port"], "ROUTE": k["route"]})
-    assert ci.count("\n      start: ") == 1, slug
-    ci = ci.replace("\n      start: ", "\n" + NOTE + "      start: ")
-    pr = _fill(_read("agent/templates/pull-request.md", root),
-               {"PROJECT_NAME": k["project"], "DEFAULT_BRANCH": k["default_branch"]})
-    # The kit's start line points the example at the public testnet facilitator, so the server itself makes that one
-    # outside call: the outward text says so (the template's sentence is about the suite's own requests).
-    said = "It runs your server in the suite's container on loopback with testnet ids: it never pays"
-    assert pr.count(said) == 1, slug
-    pr = pr.replace(said, "It runs your server in the suite's container on loopback with testnet ids (your server itself "
-                    "reaches the public testnet facilitator its start line names, as it does in development): it never "
-                    "pays")
-    return {f"kits/{slug}/ci.yml": ci, f"kits/{slug}/README-badge.md": BADGE + "\n", f"kits/{slug}/PULL-REQUEST.md": pr}
+    # agent_surface and the version come from this tool's own checkout; --root only changes where the templates and
+    # kits are read and written (the tests point it at a copy).
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import agent_surface  # noqa: PLC0415  (the one place the major tag and the kit templates are named)
+    path = agent_surface.KIT_TEMPLATE_FILES["github-actions-probe.yml"][0]
+    tag = agent_surface.major_tag(ROOT)
+    action, key, version = SETUP[k["runtime"]]
+    ci = _fill(_read(path, root), {
+        "DEFAULT_BRANCH": k["default_branch"], "SETUP_ACTION": action, "SETUP_KEY": key, "SETUP_VERSION": version,
+        "INSTALL_COMMAND": install_command(slug), "MAJOR_TAG": tag, "START_COMMAND": k["start"], "PORT": k["port"],
+        "ROUTE": k["route"]})
+    return {f"kits/{slug}/ci.yml": ci, f"kits/{slug}/README-badge.md": BADGE + "\n",
+            f"kits/{slug}/PULL-REQUEST.md": pull_request_text(k, tag)}
 
 
 def build(root: str = ROOT) -> dict[str, str]:
