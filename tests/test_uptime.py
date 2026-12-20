@@ -181,7 +181,11 @@ class Uptime(unittest.TestCase):
     def test_the_site_reads_the_status_from_the_latest_run_and_commits_nothing(self) -> None:
         html = (ROOT / "docs" / "site" / "index.html").read_text("utf-8")
         self.assertIn('id="uptime-status"', html)
-        self.assertIn("/actions/workflows/uptime.yml/runs?per_page=1", html)
+        # the site loads nothing from another origin (test_matrix_page.NoThirdParty): the status line links to the
+        # monitor's latest run, which the visitor opens at view time; no status file is committed or fetched
+        status = html[html.index('id="uptime-status"'):html.index("</p>", html.index('id="uptime-status"'))]
+        self.assertIn('href="https://github.com/atsp-protocol/x402-conformance/actions/workflows/uptime.yml"', status)
+        self.assertNotIn("api.github.com", html)
         wf = (ROOT / ".github" / "workflows" / "uptime.yml").read_text("utf-8")
         for word in ("git commit", "git push", "contents: write", "pages: write", "peter-evans/create-pull-request"):
             self.assertNotIn(word, wf)
