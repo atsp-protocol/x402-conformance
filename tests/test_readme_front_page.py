@@ -10,6 +10,10 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+from agent_surface import major_tag, tree_version  # noqa: E402
+
 REPO = "https://github.com/atsp-protocol/x402-conformance"
 
 # The headings of README.md at main 7f31e2d, when XC-292 was signed: fixed here, never read from git at run time.
@@ -75,7 +79,9 @@ class ReadmeFrontPage(unittest.TestCase):
         readme = read("README.md")
         for part in ("## 60-second quickstart", "## For agents", "## What it checks", "## Get listed", "## Install"):
             self.assertIn(part, readme)
-        for agent in ("AGENTS.md", "llms.txt", "x402-conformance-mcp", "uses: atsp-protocol/x402-conformance@v1"):
+        # The Action's major tag follows the tree's version (XC-297): @v1 on 1.x, @v2 from 2.0.0.
+        uses = f"uses: atsp-protocol/x402-conformance@{major_tag(tree_version(ROOT))}"
+        for agent in ("AGENTS.md", "llms.txt", "x402-conformance-mcp", uses):
             self.assertIn(agent, readme)
         self.assertIn("<!-- matrix:start -->", readme)
         self.assertIn("https://atsp-protocol.github.io/x402-conformance/get-listed/", readme)
