@@ -328,7 +328,8 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("distribution", "deploy",
      ("ts/docker/**", "ts/ci/**", ".github/workflows/mcp-registry.yml", ".github/workflows/pages.yml",
       "deploy/cloudflare/**", "tools/range_worker.py"),
-     "the Docker image, the GitLab CI component, the MCP Registry and Pages publishing, and the Cloudflare deploy kit"),
+     "the Docker image, the GitLab CI component, the MCP Registry and Pages publishing, and the Cloudflare deploy kit "
+     "(the hosted discovery files included)"),
     ("mutation-matrix", "test", ("tools/mutation_matrix.py", "docs/site/mutation-matrix.json"),
      "the mutation matrix: which faulty build each check is proven to catch, built from the catalogue, on the site"),
     ("site", "doc", ("docs/site/**",), "the project site"),
