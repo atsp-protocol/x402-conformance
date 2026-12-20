@@ -28,7 +28,27 @@ The same server runs from the Docker image, which starts it on stdio when given 
 | `x402_explain_check` | `id`, for example `R3`, `P5` or `R11a` | what a check tests and how to fix a failure, from docs/FIXES.md |
 | `x402_share_case` | `report` from another x402 tool; optional `framework`, `sdk`, `sdk_version`, `network` | an anonymised corpus case and a pre-filled issue link; nothing is sent, the user decides |
 | `x402_adopt` | `grant`, optional: only the user's own words granting merge and listing in one go, verbatim | the adoption plan (agent/adopt.json) once the user has asked to adopt; with no recorded request it asks the user through the client (MCP elicitation) first. It never lists a project: the listing is the user's own merge |
-| `x402_full_run` | `url`, http or https; `facilitator` and `operator_permission`, optional | hosted surface only, when its paid tier is on: every read-only check the hosted suite can run on one paid URL (P1-P7, R16a, R24's malformed payment headers, and a facilitator's discovery endpoints); paid through x402 on testnets only, free inside a project's free-run window; it never pays the target |
+| `x402_full_run` | `url`, http or https; `facilitator` and `operator_permission`, optional | hosted surface only, when its paid tier is on: P1-P7 from one unpaid GET on one paid URL, plus one GET per origin for its permission record; R16a (an unpaid HEAD), R24 (malformed payment headers) and a facilitator's discovery endpoints only with a [permission record](#hosted-permission-record), `operator_permission` text unlocks nothing; paid through x402 on testnets only, free inside a project's free-run window; it never pays the target |
+
+### Hosted permission record
+
+The hosted service sends a target only unpaid GETs: one to the paid URL and one for the file below, which its operator
+will see in the logs whether or not the file exists. To let it also run R16a, R24 or D1, the target's operator serves
+this file at `https://<your-origin>/.well-known/x402-conformance-permission.json` (for D1, on the facilitator's origin):
+
+```json
+{
+ "origin": "https://api.example.com",
+ "checks": { "R16a": ["HEAD"], "R24": ["GET"], "D1": ["GET"] },
+ "purpose": "x402 conformance assessment",
+ "expires": "2027-01-31T00:00:00Z",
+ "authorised_by": "Example Ltd, operations"
+}
+```
+
+Name only the checks you allow. A record for another origin, an expired one, or one naming another method unlocks
+nothing, and the check is reported as not run with the reason. The report carries the record's URL and SHA-256 for
+every check it unlocked.
 
 Try asking: "Run the x402 demo", "Check the 402 answer at http://127.0.0.1:4020/paid", or "Start the facilitator
 double, I'll point my server at it, then probe http://127.0.0.1:4020/paid".

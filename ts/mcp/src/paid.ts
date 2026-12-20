@@ -29,9 +29,10 @@ import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { ExactSvmScheme } from "@x402/svm/exact/server";
 import { z } from "zod";
 import { BusyError, queueFromEnv, type RunQueue } from "./queue.js";
+import { GATED, R24_LABEL, fetchPermission, notAllowed, type Permission } from "./permission.js";
 import {
-  checkDiscovery, checkPaymentRequired, explain, funnelFooter, makeReport, probeMalformedHeader, probeUnpaidHead,
-  type Result, type Via,
+  checkDiscovery, checkPaymentRequired, D1, explain, funnelFooter, makeReport, probeMalformedHeader, probeUnpaidHead,
+  R16A, type Result, type Via,
 } from "x402-conformance-svm";
 
 export const BASE_SEPOLIA = "eip155:84532";
@@ -120,7 +121,7 @@ function discovery(publicBase: string): Record<string, unknown> {
     inputSchema: { type: "object", properties: {
       url: { type: "string", description: "The paid URL to run every read-only check on" },
       facilitator: { type: "string", description: "A facilitator base URL, to check its discovery endpoints" },
-      operator_permission: { type: "string", description: "A reference to the target operator's written permission" },
+      operator_permission: { type: "string", description: "Ignored by the hosted service: R16a, R24 and D1 run only when the target origin serves a permission record at /.well-known/x402-conformance-permission.json" },
     }, required: ["url"] },
     output: { example: { schema: "x402-conformance.report/1" } },
   } as any) as Record<string, unknown>;
@@ -206,22 +207,36 @@ const busy = (e: unknown) => e instanceof BusyError;
 
 const isHttp = (u: string) => { try { return ["http:", "https:"].includes(new URL(u).protocol); } catch { return false; } };
 
-/** Every read-only check the hosted process can run on one URL: P1-P7 from one unpaid GET, R16a (an unpaid HEAD, off
- * loopback only with the operator's written permission, else skipped), R24 (malformed payment headers, GETs) and,
- * when a facilitator base is given, its discovery endpoints (D1). It never pays or signs anything. */
+/** Every read-only check the hosted process can run on one URL: P1-P7 from one unpaid GET, plus one GET per origin
+ * for its permission record; R16a (an unpaid HEAD), R24 (malformed payment headers) and, with a facilitator base, its
+ * discovery endpoints (D1) only when the origin they reach serves a permission record that allows them (XC-318):
+ * without one they are not run, with the reason. Free text in operator_permission unlocks nothing. It never pays or signs anything. */
 export async function fullRun(args: { url: string; facilitator?: string; operator_permission?: string }, via: Via) {
   if (!isHttp(args.url)) throw new Error("url must be an http or https URL");
   if (args.facilitator !== undefined && !isHttp(args.facilitator)) throw new Error("facilitator must be an http or https URL");
-  const permission = args.operator_permission?.trim() || undefined;
   const p = await checkPaymentRequired(args.url, { via });
   const results: Result[] = [...(p.results as Result[])];
   const errors: string[] = p.error ? [`P1-P7: ${p.error}`] : [];
-  const step = async (name: string, f: () => Promise<Result[]>) => {
-    try { results.push(...await f()); } catch (e) { errors.push(`${name}: ${e instanceof Error ? e.message : String(e)}`); }
+  // A check the record does not allow is not run: no request is sent, and the result says why. The TS report schema
+  // has no not_run status, so it is "unsupported" (nothing was graded) with not_run: true and the reason.
+  const notRun = (label: string, check: string, reason: string): Result =>
+    ({ check: label, pass: false, status: "unsupported", detail: { not_run: true, method: GATED[check], reason } });
+  const gated = async (check: string, label: string, perm: Permission, f: (ref: string) => Promise<Result[]>) => {
+    const why = notAllowed(perm, check);
+    if (why || !perm.ok) { results.push(notRun(label, check, why ?? "no permission record")); return; }
+    const record = { url: perm.url, sha256: perm.sha256 };
+    try {
+      const got = await f(`permission record ${perm.url} sha256 ${perm.sha256}`);
+      results.push(...got.map((r) => ({ ...r, detail: { ...(r.detail as object), permission_record: record } })));
+    } catch (err) { errors.push(`${check}: ${err instanceof Error ? err.message : String(err)}`); }
   };
-  await step("R16a", () => probeUnpaidHead(args.url, { operatorPermission: permission } as any));
-  await step("R24", () => probeMalformedHeader(args.url, { calls: [] }, { operatorPermission: permission }));
-  if (args.facilitator) await step("D1", () => checkDiscovery(args.facilitator as string, { operatorPermission: permission }));
+  const target = await fetchPermission(args.url);
+  await gated("R16a", R16A, target, (ref) => probeUnpaidHead(args.url, { operatorPermission: ref } as any));
+  await gated("R24", R24_LABEL, target, (ref) => probeMalformedHeader(args.url, { calls: [] }, { operatorPermission: ref }));
+  if (args.facilitator) {
+    const fac = await fetchPermission(args.facilitator);
+    await gated("D1", D1, fac, (ref) => checkDiscovery(args.facilitator as string, { operatorPermission: ref }));
+  }
   const report = makeReport("resource-402", args.url, results as any, via, errors.length ? errors.join("; ") : undefined);
   return { text: `${explain(report)}\n\n${funnelFooter(report)}\n\n${JSON.stringify(report, null, 1)}`, data: report };
 }
@@ -240,13 +255,15 @@ export function registerPaidTool(mcp: McpServer, tier: PaidTier): void {
   };
   mcp.registerTool(PAID_TOOL, {
     title: "Full x402 run (paid, testnet)",
-    description: "Runs every read-only check the hosted suite can run on one paid URL: P1-P7, R16a (unpaid HEAD, with " +
-      "operator_permission off loopback), R24 (malformed payment headers) and, with a facilitator base, its discovery " +
+    description: "Runs every read-only check the hosted suite can run on one paid URL: P1-P7 from one unpaid GET " +
+      "(one more GET per origin reads its permission record); R16a (unpaid HEAD) and R24 (malformed payment " +
+      "headers) only when the URL's origin serves a permission record at " +
+      "/.well-known/x402-conformance-permission.json, and, with a facilitator base and its record, its discovery " +
       `endpoints. Paid through x402 on ${tier.config.networks.join(" or ")} (testnet USDC only); it never pays the target.`,
     inputSchema: {
       url: z.string().describe("The paid URL, http or https"),
       facilitator: z.string().optional().describe("A facilitator base URL, to check its discovery endpoints"),
-      operator_permission: z.string().optional().describe("A reference to the target operator's written permission"),
+      operator_permission: z.string().optional().describe("Ignored by the hosted service: R16a, R24 and D1 run only when the target origin serves a permission record at /.well-known/x402-conformance-permission.json"),
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, async (args: any, extra: any) => {
