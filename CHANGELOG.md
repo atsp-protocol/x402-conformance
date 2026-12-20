@@ -8,6 +8,7 @@
 - XC-288: an agent with no clone walks the entry points (llms.txt, the agent index, the adoption workflow, the MCP
   registry, the npm record, the stdio package), runs the demo check, and stops at each consent gate. It runs on loopback
   doubles that serve the repository files; tools/agent_e2e.py writes a transcript to evidence/agent-e2e/.
+- XC-275: the Range (src/x402conf/range.py): deliberately broken x402 answers, one per read-only check (P1-P7, S1-S4) at /range/<id>, from a base fixed at start (Host is never reflected), bound to 127.0.0.1 unless told otherwise; static, no signing, no payment, no outbound call.
 - The two check-ids tests for a release in preparation add their own new id, so they still hold once every id
   is in a release tag; from the v1.8.0 tag on they failed on main.
 
