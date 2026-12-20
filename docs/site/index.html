@@ -50,21 +50,9 @@
 <main>
 <h1>x402 Conformance</h1>
 <p class="lede">Prove your x402 payments can't double-credit, credit too early or credit on a broken answer, in one CI step.</p>
-<p id="uptime-status" class="status">Hosted surfaces: checking the latest monitor run</p>
-<script>
-// XC-314: the status of the hosted surfaces, read when the page is viewed from the latest run of the uptime
-// workflow (it checks healthz, an MCP initialize and the Range every 5 minutes). Nothing is committed for it.
-fetch("https://api.github.com/repos/atsp-protocol/x402-conformance/actions/workflows/uptime.yml/runs?per_page=1&status=completed")
-  .then(function (r) { return r.json(); })
-  .then(function (d) {
-    var run = (d.workflow_runs || [])[0], el = document.getElementById("uptime-status");
-    if (!run) { el.textContent = "Hosted surfaces: no monitor run yet"; return; }
-    var up = run.conclusion === "success";
-    el.textContent = "Hosted surfaces: " + (up ? "up" : "a check is failing") + " (checked " +
-      run.updated_at.replace("T", " ").replace("Z", " UTC") + ")";
-  })
-  .catch(function () { document.getElementById("uptime-status").textContent = "Hosted surfaces: status unavailable"; });
-</script>
+<p id="uptime-status" class="status">Hosted surfaces: checked every 5 minutes by the uptime monitor; see
+<a href="https://github.com/atsp-protocol/x402-conformance/actions/workflows/uptime.yml">its latest run</a>
+(a failure opens an issue labelled <code>uptime</code>).</p>
 <p class="links">
   <a href="./matrix/"><strong>See who conforms</strong></a>
   <a href="./get-listed/">Get listed</a>
