@@ -90,7 +90,8 @@
           "required": [
             "repo-write",
             "ci-run",
-            "listing-by-merge"
+            "listing-by-merge",
+            "star"
           ],
           "properties": {
             "repo-write": {
@@ -100,6 +101,9 @@
               "$ref": "#/$defs/consent_kind"
             },
             "listing-by-merge": {
+              "$ref": "#/$defs/consent_kind"
+            },
+            "star": {
               "$ref": "#/$defs/consent_kind"
             }
           }
@@ -313,7 +317,8 @@
             "enum": [
               "repo-write",
               "ci-run",
-              "listing-by-merge"
+              "listing-by-merge",
+              "star"
             ]
           }
         },
