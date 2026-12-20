@@ -1,7 +1,7 @@
 // The tools, defined once and shared by the MCP server, the Vercel AI SDK adapter and the LangChain adapter. Each one
 // is a thin call into x402-conformance-svm: the same checks, the same report, the same corpus. None of them pays,
 // signs, or sends anything anywhere except the requests the tool's description names.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { z } from "zod";
 import {
   anonymise, checkPaymentRequired, explain, funnelFooter, LINKS, makeReport, probe, shareUrl, startDouble,
@@ -41,6 +41,33 @@ const reportOutput: z.ZodRawShape = {
 let double: Double | null = null;
 
 const fixesPath = new URL("../FIXES.md", import.meta.url);
+const checkIdsPath = new URL("../check-ids.json", import.meta.url);
+const corpusDir = new URL("../corpus/", import.meta.url);
+
+/** The check's spec anchor from docs/check-ids.json (copied into dist at build), or null when it has none. */
+function specAnchor(id: string): { spec_file: string; line_start: number; line_end: number; upstream_commit: string } | null {
+  try {
+    const d = JSON.parse(readFileSync(checkIdsPath, "utf8"));
+    const c = (d.checks ?? []).find((x: any) => x.id === id);
+    const a = c?.anchor;
+    return a && typeof a === "object" ? { spec_file: a.spec_file, line_start: a.line_start, line_end: a.line_end,
+      upstream_commit: a.upstream_commit } : null;
+  } catch { return null; }
+}
+
+/** The corpus cases (corpus/cases, copied into dist at build) whose failed ids include this check. */
+function corpusCases(id: string): { file: string; stack: unknown }[] {
+  let names: string[];
+  try { names = readdirSync(corpusDir).filter((n) => n.endsWith(".json")).sort(); } catch { return []; }
+  const out: { file: string; stack: unknown }[] = [];
+  for (const n of names) {
+    try {
+      const c = JSON.parse(readFileSync(new URL(n, corpusDir), "utf8"));
+      if (Array.isArray(c.failed_ids) && c.failed_ids.includes(id)) out.push({ file: n, stack: c.stack ?? null });
+    } catch { /* a case that does not parse is skipped, never thrown */ }
+  }
+  return out;
+}
 export function fixSection(id: string): string | null {
   let md: string;
   try { md = readFileSync(fixesPath, "utf8"); } catch { return null; }
@@ -145,14 +172,24 @@ export const explainTool: ToolDef<{ id: z.ZodString }> = {
   name: "x402_explain_check",
   title: "Explain a check and how to fix it",
   description: "Returns what any check in the catalogue (for example S1, P5, F14a, R11a or W2) tests, why it matters for the seller's money, and " +
-    "how to fix a failure, from the suite's FIXES.md.",
+    "how to fix a failure, from the suite's FIXES.md, with the public corpus cases that failed it and its spec anchor.",
   input: { id: z.string().regex(/^[A-Za-z]{1,2}[0-9X]{0,2}[a-z]?$/).describe("Check id, e.g. R3 or P5") },
-  output: { id: z.string(), text: z.string() },
+  output: {
+    id: z.string(), text: z.string(), fix: z.string(),
+    corpus_cases: z.array(z.object({ file: z.string(), stack: z.unknown() })),
+    anchor: z.object({ spec_file: z.string(), line_start: z.number(), line_end: z.number(), upstream_commit: z.string() }).nullable(),
+  },
   readOnly: true,
   async run({ id }) {
     const s = fixSection(id);
     if (!s) throw new Error(`no check ${id}; see ${LINKS.fixes}`);
-    return { text: `${s}\n\nFull text: ${LINKS.fixes}#${id.toLowerCase()}`, data: { id, text: s } };
+    const cases = corpusCases(id);
+    const anchor = specAnchor(id);
+    const lines = [s, "", `Full text: ${LINKS.fixes}#${id.toLowerCase()}`,
+      cases.length ? `Corpus cases: ${cases.map((c) => c.file).join(", ")}` : "Corpus cases: none yet",
+      anchor ? `Spec anchor: ${anchor.spec_file} lines ${anchor.line_start}-${anchor.line_end} at upstream ` +
+        `${anchor.upstream_commit.slice(0, 12)}` : "Spec anchor: none recorded for this check"];
+    return { text: lines.join("\n"), data: { id, text: s, fix: s, corpus_cases: cases, anchor } };
   },
 };
 

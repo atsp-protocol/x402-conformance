@@ -16,6 +16,7 @@ import { AGENT_TOOLS, ALL_TOOLS } from "../src/tools.js";
 
 const BIN = new URL("../src/bin.js", import.meta.url).pathname;
 const text = (r: any) => r.content.map((c: any) => c.text).join("\n");
+const explainCheck = (id: string) => ALL_TOOLS.find((t) => t.name === "x402_explain_check")!.run({ id }, "mcp");
 
 // A loopback route that answers like the demo server and records the User-Agent.
 let route = "", lastUA = "";
@@ -44,7 +45,7 @@ describe("MCP server over stdio", () => {
 
   test("lists the seven tools with annotations", async () => {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ALL_TOOLS.map((t) => t.name).sort());
+    assert.deepEqual(tools.map((t) => t.name).sort(), [...ALL_TOOLS.map((t) => t.name), "x402_adopt"].sort());
     const check = tools.find((t) => t.name === "x402_check_payment_required")!;
     assert.equal(check.annotations?.readOnlyHint, true);
     assert.ok((check.inputSchema as any).properties.url);
@@ -117,6 +118,27 @@ describe("MCP server over stdio", () => {
     const b: any = await client.callTool({ name: "x402_probe_resource_server", arguments: { resource_url: "http://127.0.0.1:1/paid" } });
     assert.equal(b.isError, true);
   });
+  test("explain returns the fix text for a check", async () => {
+    const r: any = await explainCheck("R14");
+    assert.match(r.text, /^## R14/);
+    assert.match(String(r.data.fix), /^## R14/);
+  });
+
+  test("explain returns the corpus cases for a check", async () => {
+    const r: any = await explainCheck("R14");
+    assert.ok(r.data.corpus_cases.some((c: any) => c.file === "2026-10-22-R14-x402-core.json"), JSON.stringify(r.data));
+    assert.match(r.text, /Corpus cases/);
+    assert.deepEqual((await explainCheck("S1") as any).data.corpus_cases, []);
+  });
+
+  test("explain returns the spec anchor for a check", async () => {
+    const r: any = await explainCheck("S0");
+    assert.equal(r.data.anchor?.spec_file, "specs/x402-specification-v2.md");
+    assert.equal(r.data.anchor?.line_start, 439);
+    assert.match(r.text, /Spec anchor: specs\/x402-specification-v2\.md lines 439-441/);
+    assert.equal((await explainCheck("R14") as any).data.anchor, null);
+  });
+
   test("x402_explain_check returns the FIXES.md section", async () => {
     const t = text(await client.callTool({ name: "x402_explain_check", arguments: { id: "R3" } }));
     assert.match(t, /^## R3/);
