@@ -1,0 +1,15 @@
+// The hosted MCP surface (XC-274) on Cloudflare Containers, behind a minimal Worker. The owner deploys it from his
+// own shell (see ../DEPLOY.md); no token lives in any file. Built from the image ts/docker/Dockerfile.http (#379).
+// NOT RUN from a seat: Containers needs local Docker and a Workers Paid plan at deploy time.
+// image_build_context is the repository root: the Dockerfile copies ts/ and docs/ from there (wrangler's default
+// context is the Dockerfile's own folder, read from wrangler 4.176.0's config schema).
+{
+  "name": "x402conf-mcp",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "containers": [{ "class_name": "McpContainer", "image": "../../../ts/docker/Dockerfile.http",
+    "image_build_context": "../../..", "max_instances": 2 }],
+  "durable_objects": { "bindings": [{ "name": "MCP", "class_name": "McpContainer" }] },
+  "exports": { "McpContainer": { "type": "durable-object", "storage": "sqlite" } }
+}
