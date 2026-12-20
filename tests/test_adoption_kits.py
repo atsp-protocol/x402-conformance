@@ -95,60 +95,79 @@ class AdoptionKits(unittest.TestCase):
         # the suite's facilitator double: container A runs the probe (which starts the double on loopback and waits
         # for the resource) with --network none; the pinned image joins A's network namespace, so the two share only
         # loopback. The probe must grade the example, and a connection to an outside address must fail from inside.
-        # Docker, the built suite (ts/dist) and a pull of each pinned image are needed: a missing one fails, never skips.
+        # The probe is the Action's prebuilt bundle (action-dist, XC-294), the same CLI the kits' CI runs, so nothing
+        # is built here. The kits run side by side (each pair has its own network namespace), to fit the CI job.
+        # Docker and a pull of each pinned image are needed: a missing one fails, never skips.
         import shutil  # noqa: PLC0415
         import subprocess  # noqa: PLC0415
         import time  # noqa: PLC0415
+        from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415
         docker = shutil.which("docker")
         self.assertTrue(docker, "docker is needed to run the kit images: a missing tool fails, never skips")
-        cli = os.path.join(ROOT, "ts", "dist", "src", "cli.js")
-        self.assertTrue(os.path.exists(cli), "build the suite first (cd ts && npm ci && npm run build)")
+        bundle = os.path.join(ROOT, "action-dist")
+        self.assertTrue(os.path.isfile(os.path.join(bundle, "dist", "src", "probe.mjs")),
+                        "action-dist/dist/src/probe.mjs is missing: python3 tools/build_action.py")
         images = json.load(open(os.path.join(ROOT, "kits", "images.json"), encoding="utf-8"))
         sys.path.insert(0, os.path.join(ROOT, "src"))
         from x402conf.range import PAY_TO_EVM, PAY_TO_SVM  # noqa: PLC0415
         node = "node:22-bookworm-slim@" + AK.NODE_BASE.split("@")[1]
         run = lambda *a, **k: subprocess.run([docker, *a], capture_output=True, text=True, **k)  # noqa: E731
-        for slug, k in AK.KITS.items():
-            with self.subTest(kit=slug):
-                pinned = images[slug]
-                ref = f"{pinned['image']}@{pinned['digest']}"
-                pulled = run("pull", "--platform", pinned.get("platform", "linux/amd64"), ref, timeout=900)
-                self.assertEqual(pulled.returncode, 0, f"cannot pull {ref}: {pulled.stderr[-300:]}")
-                a, b = f"x402c-kit-{slug}-probe", f"x402c-kit-{slug}-app"
-                run("rm", "-f", a, b)
-                try:
-                    started = run("run", "-d", "--name", a, "--network", "none", "-v", f"{os.path.join(ROOT, 'ts')}:/suite:ro",
-                                  node, "node", "/suite/dist/src/cli.js", "probe", "--resource",
-                                  f"http://127.0.0.1:{k['port']}{k['route']}", "--port", "4402")
-                    self.assertEqual(started.returncode, 0, started.stderr)
-                    time.sleep(3)
-                    app = run("run", "-d", "--name", b, "--network", f"container:{a}", "--platform",
-                              pinned.get("platform", "linux/amd64"), "-e", f"EVM_ADDRESS={PAY_TO_EVM}",
-                              "-e", f"SVM_ADDRESS={PAY_TO_SVM}", "-e", "FACILITATOR_URL=http://127.0.0.1:4402", ref)
-                    self.assertEqual(app.returncode, 0, app.stderr)
-                    run("wait", a, timeout=300)
-                    logs = run("logs", a).stdout
-                    doc = json.loads(logs[logs.index("{"):])
-                    summary = doc.get("summary") or {}
-                    self.assertIn("R0", json.dumps(doc), f"{slug}: no R0 result")
-                    if slug in OFFERS_NOTHING:
-                        # The example's own defect, found by the probe: R0 sees an empty offer and grades nothing.
-                        # Should upstream fix it, this fails and the kit moves to the graded set.
-                        r0 = next(r for r in doc["results"] if r["check"].startswith("R0"))
-                        self.assertEqual((r0.get("status"), r0["detail"].get("accepts")), ("unsupported", []),
-                                         f"{slug}: {OFFERS_NOTHING[slug]}; the probe now sees: {r0}")
-                        self.assertEqual(summary.get("passed", 0) + summary.get("failed", 0), 0, slug)
-                    else:
-                        self.assertGreater(summary.get("passed", 0) + summary.get("failed", 0), 0,
-                                           f"{slug}: the probe graded nothing: {logs[-400:]}")
-                    probe_net = run("run", "--rm", "--network", f"container:{b}", node, "node", "-e",
+
+        def one(slug: str) -> dict:
+            k, pinned = AK.KITS[slug], images[slug]
+            ref = f"{pinned['image']}@{pinned['digest']}"
+            out: dict = {"ref": ref}
+            pulled = run("pull", "--platform", pinned.get("platform", "linux/amd64"), ref, timeout=900)
+            if pulled.returncode:
+                out["error"] = f"cannot pull {ref}: {pulled.stderr[-300:]}"
+                return out
+            a, b = f"x402c-kit-{slug}-probe", f"x402c-kit-{slug}-app"
+            run("rm", "-f", a, b)
+            try:
+                started = run("run", "-d", "--name", a, "--network", "none", "-v", f"{bundle}:/suite:ro", node, "node",
+                              "/suite/dist/src/probe.mjs", "probe", "--resource",
+                              f"http://127.0.0.1:{k['port']}{k['route']}", "--port", "4402")
+                if started.returncode:
+                    out["error"] = f"the probe did not start: {started.stderr[-300:]}"
+                    return out
+                time.sleep(3)
+                app = run("run", "-d", "--name", b, "--network", f"container:{a}", "--platform",
+                          pinned.get("platform", "linux/amd64"), "-e", f"EVM_ADDRESS={PAY_TO_EVM}",
+                          "-e", f"SVM_ADDRESS={PAY_TO_SVM}", "-e", "FACILITATOR_URL=http://127.0.0.1:4402", ref)
+                if app.returncode:
+                    out["error"] = f"the example did not start: {app.stderr[-300:]}"
+                    return out
+                run("wait", a, timeout=300)
+                out["logs"] = run("logs", a).stdout
+                out["net_rc"] = run("run", "--rm", "--network", f"container:{b}", node, "node", "-e",
                                     "const s=require('net').connect({host:'1.1.1.1',port:443,timeout:3000});"
                                     "s.on('connect',()=>{console.log('reached');process.exit(1)});"
-                                    "s.on('error',()=>process.exit(0));s.on('timeout',()=>process.exit(0))", timeout=60)
-                    self.assertEqual(probe_net.returncode, 0, f"{slug}: an outside address was reachable")
-                finally:
-                    run("rm", "-f", a, b)
+                                    "s.on('error',()=>process.exit(0));s.on('timeout',()=>process.exit(0))",
+                                    timeout=60).returncode
+                return out
+            finally:
+                run("rm", "-f", a, b)
 
+        with ThreadPoolExecutor(max_workers=len(AK.KITS)) as pool:
+            ran = dict(zip(AK.KITS, pool.map(one, AK.KITS), strict=False))
+        for slug, out in ran.items():
+            with self.subTest(kit=slug):
+                self.assertNotIn("error", out, f"{slug}: {out.get('error')}")
+                logs = out["logs"]
+                doc = json.loads(logs[logs.index("{"):])
+                summary = doc.get("summary") or {}
+                self.assertIn("R0", json.dumps(doc), f"{slug}: no R0 result")
+                if slug in OFFERS_NOTHING:
+                    # The example's own defect, found by the probe: R0 sees an empty offer and grades nothing.
+                    # Should upstream fix it, this fails and the kit moves to the graded set.
+                    r0 = next(r for r in doc["results"] if r["check"].startswith("R0"))
+                    self.assertEqual((r0.get("status"), r0["detail"].get("accepts")), ("unsupported", []),
+                                     f"{slug}: {OFFERS_NOTHING[slug]}; the probe now sees: {r0}")
+                    self.assertEqual(summary.get("passed", 0) + summary.get("failed", 0), 0, slug)
+                else:
+                    self.assertGreater(summary.get("passed", 0) + summary.get("failed", 0), 0,
+                                       f"{slug}: the probe graded nothing: {logs[-400:]}")
+                self.assertEqual(out["net_rc"], 0, f"{slug}: an outside address was reachable")
 
     def test_every_kit_image_is_pinned_labelled_and_carries_its_licence(self) -> None:
         import re
