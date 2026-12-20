@@ -26,6 +26,7 @@
   caller made, links every grade to its evidence, lists what did not run without grading it, and writes nothing
   (never to matrix/ or docs/site/).
 - XC-283: one metadata source for every directory entry: registry/metadata.json; tools/registry_metadata.py writes smithery.yaml, registry/directories.json (the entries for PulseMCP, mcp.so, Cursor and Composio) and the shared fields of ts/mcp/server.json, and --check fails when any differs. Nothing is submitted to a directory without the owner's word.
+- XC-281: the hosted MCP surface's paid tier, testnet only: one paid tool, x402_full_run (P1-P7, R16a, R24 and a facilitator's discovery on one URL), sold through x402 over MCP on Base Sepolia or Solana devnet only, settled by a public testnet facilitator the operator fixes at start; every other network, mainnets first, is refused, no key or pay-to address is in the repository (all from the operator's environment), and with no paid settings the free tools answer exactly as before. Its own answers pass the suite's X1 and X2.
 - The two check-ids tests for a release in preparation add their own new id, so they still hold once every id
   is in a release tag; from the v1.8.0 tag on they failed on main.
 
