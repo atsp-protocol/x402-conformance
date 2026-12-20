@@ -45,10 +45,17 @@ class MajorTag(unittest.TestCase):
         self.assertEqual(AS.main(["--check"]), 0)
 
     def test_a_tree_bumped_to_2_0_0_names_v2_wherever_an_adopter_copies_from(self) -> None:
-        skip = shutil.ignore_patterns(".git", "node_modules", "dist", ".venv", "__pycache__", "*.pyc")
+        skip = shutil.ignore_patterns("node_modules", "dist", "__pycache__", "*.pyc")
         with tempfile.TemporaryDirectory() as tmp:
             tree = os.path.join(tmp, "tree")
-            shutil.copytree(ROOT, tree, ignore=skip)
+            # only what agent_surface.build() and the get-listed page read, not the whole checkout (keeps this fast)
+            for rel in ("src", "agent", "docs", "ts/README.md") + AS.ADOPTER_FILES:
+                src, dst = os.path.join(ROOT, rel), os.path.join(tree, rel)
+                if os.path.isdir(src):
+                    shutil.copytree(src, dst, ignore=skip, dirs_exist_ok=True)
+                elif os.path.isfile(src):
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    shutil.copy2(src, dst)
             init = os.path.join(tree, "src", "x402conf", "__init__.py")
             with open(init, encoding="utf-8") as f:
                 text = f.read()
