@@ -11,11 +11,14 @@ describe("the outbound guard", () => {
   test("refuses loopback, private, link-local, metadata, multicast and IPv6 local addresses", () => {
     for (const a of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254",
       "100.64.0.1", "0.0.0.0", "224.0.0.1", "::1", "fe80::1", "fd00::1", "fc00::1", "::ffff:127.0.0.1",
-      "64:ff9b::7f00:1", "2001:db8::1", "not-an-address"])
+      "64:ff9b::7f00:1", "2001:db8::1", "not-an-address",
+      // IPv6 forms that embed or tunnel an IPv4 address, or are not routable (second read of #379)
+      "::7f00:1", "::a00:1", "2002:7f00:1::1", "2002:a9fe:a9fe::1", "64:ff9b:1::7f00:1", "100::1",
+      "2001:0:4136:e378:8000:63bf:3fff:fdd2", "::ffff:7f00:1", "0:0:0:0:0:0:0:1", "::127.0.0.1", "3fff::1"])
       assert.equal(isPrivateAddress(a), true, a);
   });
   test("allows public addresses", () => {
-    for (const a of ["8.8.8.8", "1.1.1.1", "2606:4700:4700::1111"])
+    for (const a of ["8.8.8.8", "1.1.1.1", "2606:4700:4700::1111", "2a00:1450:4009:81f::200e", "2001:4860:4860::8888"])
       assert.equal(isPrivateAddress(a), false, a);
   });
   test("guardedFetch refuses a non-http scheme, credentials and local hosts before sending", async () => {

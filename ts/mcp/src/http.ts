@@ -75,15 +75,38 @@ export function isPrivateAddress(address: string): boolean {
       (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)) || a >= 224;
   }
   if (family !== 6) return true;  // not an address: refuse
-  const v6 = address.toLowerCase();
-  if (v6 === "::" || v6 === "::1") return true;
-  if (/^f[cd]/.test(v6)) return true;                      // fc00::/7 unique local
-  if (/^fe[89ab]/.test(v6)) return true;                   // fe80::/10 link local
-  if (/^ff/.test(v6)) return true;                         // multicast
-  if (v6.startsWith("::ffff:")) return true;               // IPv4-mapped: refused whole, v4 has no business here
-  if (v6.startsWith("64:ff9b::")) return true;             // NAT64
-  if (v6.startsWith("2001:db8")) return true;              // documentation
+  // IPv6 by ALLOW-list: only global unicast 2000::/3 may be reached, and inside it not the ranges that embed or tunnel
+  // an IPv4 address or are not routable. Everything else is refused: ::/96 and ::ffff:0:0/96 (IPv4-compatible and
+  // -mapped), 64:ff9b::/96 and 64:ff9b:1::/48 (NAT64), 100::/64 (discard), fc00::/7, fe80::/10, ff00::/8, ::, ::1.
+  const h = hextets(address);
+  if (!h || (h[0] & 0xe000) !== 0x2000) return true;
+  if (h[0] === 0x2002) return true;                                  // 6to4: embeds an IPv4 address
+  if (h[0] === 0x2001 && h[1] === 0) return true;                    // Teredo 2001::/32: embeds an IPv4 address
+  if (h[0] === 0x2001 && h[1] === 0x0db8) return true;               // documentation 2001:db8::/32
+  if (h[0] === 0x2001 && (h[1] & 0xfff0) === 0x0010) return true;    // ORCHID 2001:10::/28
+  if (h[0] === 0x2001 && (h[1] & 0xfff0) === 0x0020) return true;    // ORCHIDv2 2001:20::/28
+  if (h[0] === 0x3fff && (h[1] & 0xf000) === 0) return true;         // documentation 3fff::/20
   return false;
+}
+
+/** The eight 16-bit groups of an IPv6 address (with "::" expanded and a dotted IPv4 tail folded in), or null. */
+export function hextets(address: string): number[] | null {
+  let s = address.toLowerCase().split("%")[0];
+  const v4 = s.match(/(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (v4) {
+    const n = v4.slice(1).map(Number);
+    if (n.some((x) => x > 255)) return null;
+    s = s.slice(0, v4.index) + ((n[0] << 8) | n[1]).toString(16) + ":" + ((n[2] << 8) | n[3]).toString(16);
+  }
+  const halves = s.split("::");
+  if (halves.length > 2) return null;
+  const part = (x: string) => (x ? x.split(":") : []);
+  const head = part(halves[0]), tail = halves.length === 2 ? part(halves[1]) : [];
+  const fill = halves.length === 2 ? 8 - head.length - tail.length : 0;
+  if (fill < 0 || (halves.length === 1 && head.length !== 8)) return null;
+  const all = [...head, ...Array(fill).fill("0"), ...tail];
+  if (all.length !== 8 || all.some((x) => !/^[0-9a-f]{1,4}$/.test(x))) return null;
+  return all.map((x) => parseInt(x, 16));
 }
 
 /** fetch with a host policy: http(s) only, no credentials, no redirects, and every resolved address public. */
