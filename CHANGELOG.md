@@ -13,6 +13,7 @@
 - XC-276: the MCP server has x402_adopt, which returns the adoption plan only once the user has asked to adopt:
   with no request recorded it asks through MCP elicitation, never asks again for repo-write or ci-run, never
   takes the answer as listing consent, and gives a client without elicitation the request text and no steps.
+- XC-281: the hosted MCP surface's paid tier, testnet only: one paid tool, x402_full_run (P1-P7, R16a, R24 and a facilitator's discovery on one URL), sold through x402 over MCP on Base Sepolia or Solana devnet only, settled by a public testnet facilitator the operator fixes at start; every other network, mainnets first, is refused, no key or pay-to address is in the repository (all from the operator's environment), and with no paid settings the free tools answer exactly as before. Its own answers pass the suite's X1 and X2.
 - The two check-ids tests for a release in preparation add their own new id, so they still hold once every id
   is in a release tag; from the v1.8.0 tag on they failed on main.
 
