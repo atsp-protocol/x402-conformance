@@ -1,5 +1,8 @@
 # Changelog
 ## Unreleased
+- XC-304: tools/agent_load.py runs 100 simulated agents once on our hosted surfaces (llms.txt, initialize,
+  tools/list, one explain, one check of a Range case each), held under the 30-a-minute limit; it stops on another
+  host, more than 5% 5xx or 1000 requests, never calls a full run, and waits out 429/503 as busy.
 - The hosted MCP front Worker answers `/healthz` itself and turns a cold, slow or failed container into a `503` with `Retry-After` instead of an uncaught throw (Cloudflare error 1101); a Node test covers the cold and failed container.
 - XC-287: an authorised star. agent/adopt.json gains a star consent and one optional last step, offer-star: the
   agent offers once and stars (with the user's own gh login) only on the user's explicit yes or a star consent in
