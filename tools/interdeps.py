@@ -645,10 +645,18 @@ def action_params(root: str) -> list[str]:
     return o
 
 
+
+def _major_tag() -> str:
+    """The Action's floating tag, from the one place it is derived (agent_surface.major_tag, XC-297)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import agent_surface
+    return agent_surface.major_tag(agent_surface.tree_version())
+
+
 ENTRY_POINTS = [
     ("CLI x402conf (PyPI)", "src/x402conf/cli.py", "pip install x402-conformance"),
     ("CLI x402-conformance-svm (npm)", "ts/src/cli.ts", "npx x402-conformance-svm"),
-    ("GitHub Action", "action.yml", "uses: atsp-protocol/x402-conformance@v1"),
+    ("GitHub Action", "action.yml", f"uses: atsp-protocol/x402-conformance@{_major_tag()}"),
     ("TypeScript library and matchers", "ts/src/testing.ts", "import from x402-conformance-svm"),
     ("MCP server", "ts/mcp/src/server.ts", "npx x402-conformance-mcp"),
     ("Vercel AI SDK tools", "ts/mcp/src/ai-sdk.ts", "x402-conformance-mcp/ai-sdk"),

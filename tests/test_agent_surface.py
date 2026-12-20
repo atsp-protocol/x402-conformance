@@ -146,7 +146,8 @@ class AgentSurface(unittest.TestCase):
         # it calls the reusable workflow with the consent line, and passes only inputs conformance.yml declares
         doc = yaml.safe_load(self.adopt["templates"]["github-actions.yml"]["content"])
         job = doc["jobs"]["x402"]
-        self.assertEqual(job["uses"], "atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1")
+        tag = agent_surface.major_tag(agent_surface.tree_version())  # XC-297
+        self.assertEqual(job["uses"], f"atsp-protocol/x402-conformance/.github/workflows/conformance.yml@{tag}")
         self.assertEqual(job["with"]["consent"], "listing,data_license,testnet_only,badge")
         with open(os.path.join(ROOT, ".github", "workflows", "conformance.yml"), encoding="utf-8") as f:
             wf = yaml.safe_load(f)

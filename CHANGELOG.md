@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+- XC-297: every snippet an adopter copies names the major tag of the version the tree states, derived in one place
+  (`tools/agent_surface.py` `major_tag()`), so the 2.0.0 bump moves them all to `@v2` together; pinned refs are kept.
 - XC-287: an authorised star. agent/adopt.json gains a star consent and one optional last step, offer-star: the
   agent offers once and stars (with the user's own gh login) only on the user's explicit yes or a star consent in
   the request; never on its own, never twice.
