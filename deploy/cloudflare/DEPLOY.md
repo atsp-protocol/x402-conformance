@@ -46,6 +46,24 @@ from here. The paid path verifies a payment before the run waits, so the longest
 under the offer's maxTimeoutSeconds (300 s, the @x402/core default), or the settlement can fail after the work is done:
 keep that in mind before raising the wait.
 
+Sign-in (XC-309) is off unless you set its settings; anonymous read-only access is the default either way. Some
+remote stores need sign-in. To turn it on, create a GitHub OAuth app (GitHub, Settings, Developer settings, OAuth
+Apps, New): homepage the project site, Authorization callback URL `<mcp_base>/oauth/callback`, no scopes needed.
+Then set its id and secret, a signing key and the two variables (each command asks for the value):
+
+    npx wrangler secret put OAUTH_GITHUB_CLIENT_ID      # the OAuth app's client id
+    npx wrangler secret put OAUTH_GITHUB_CLIENT_SECRET  # the OAuth app's client secret
+    npx wrangler secret put OAUTH_SIGNING_KEY           # 32 random bytes or more, e.g. openssl rand -base64 48
+    npx wrangler secret put OAUTH_ISSUER                # the public base, hosts.json mcp_base
+    npx wrangler secret put OAUTH_REDIRECT_ALLOW        # the exact redirect URIs the stores give, space-separated
+
+The surface then answers `/.well-known/oauth-authorization-server` (RFC 8414) and
+`/.well-known/oauth-protected-resource` (RFC 9728), registers clients at `/register` (RFC 7591, public clients only,
+redirect URIs from the allow-list, exact match), and signs in at `/authorize` with PKCE S256 only, scope `read`.
+Nothing is stored: client ids, codes and tokens are signed with OAUTH_SIGNING_KEY and expire (codes in 60 s, tokens
+in an hour); the GitHub token is used once to read the login and id and dropped. Changing the signing key signs every
+client out. Setting some of the five but not all makes the container refuse to start.
+
 Then:
 
     npx wrangler deploy

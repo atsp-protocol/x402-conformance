@@ -17,11 +17,16 @@ import { containerFetch, handleFetch, unavailable } from "./front.mjs";
 // choose (X402_PAID_NETWORKS defaults to both testnets and then demands a Solana address).
 const PAID = ["X402_PAID_FACILITATOR", "X402_PAID_PUBLIC_BASE", "X402_PAID_NETWORKS", "X402_PAID_PAY_TO_EVM",
   "X402_PAID_PAY_TO_SVM", "X402_PAID_AMOUNT", "X402_FREE_RUN_RECORD"];
+// XC-309: OAuth sign-in (ts/mcp/src/oauth.ts). The GitHub OAuth app's id and secret and the signing key are Worker
+// secrets the owner sets with wrangler, and so are the issuer and the redirect allow-list (DEPLOY.md). None is in
+// this repository. Without them the surface is anonymous only, as before.
+const OAUTH = ["OAUTH_ISSUER", "OAUTH_GITHUB_CLIENT_ID", "OAUTH_GITHUB_CLIENT_SECRET", "OAUTH_SIGNING_KEY",
+  "OAUTH_REDIRECT_ALLOW"];
 
 export class McpContainer extends DurableObject {
   async fetch(request) {
     const env = {};
-    for (const k of PAID) if (typeof this.env[k] === "string" && this.env[k]) env[k] = this.env[k];
+    for (const k of [...PAID, ...OAUTH]) if (typeof this.env[k] === "string" && this.env[k]) env[k] = this.env[k];
     return containerFetch(request, this.ctx.container, { env });
   }
 }

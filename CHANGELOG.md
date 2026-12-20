@@ -1,5 +1,8 @@
 # Changelog
 ## Unreleased
+- XC-309: optional sign-in on the hosted MCP surface, for stores that require it: OAuth 2.1 with PKCE S256, dynamic
+  client registration, both metadata documents, GitHub as the identity provider, one read-only scope. Anonymous
+  read-only access stays the default; nothing is stored or logged; redirect URIs are an exact allow-list.
 - XC-297: every snippet an adopter copies names the major tag of the version the tree states, derived in one place
   (`tools/agent_surface.py` `major_tag()`), so the 2.0.0 bump moves them all to `@v2` together; pinned refs are kept.
 - Breaking: a run in which nothing failed but a check could not be graded (unsupported) now exits 0 and names each such check in a warning; `--fail-on-unsupported` (both CLIs) and the Action input `fail-on-unsupported` restore exit 3 and the failing job exactly. The result, the summary, SARIF and JUnit read `incomplete`, never `pass`, and no badge is given. This is the reason the next release is 2.0.0 (XC-294).

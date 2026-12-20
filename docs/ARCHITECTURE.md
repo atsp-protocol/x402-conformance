@@ -128,6 +128,7 @@ flowchart LR
 | `ts/src/mock-server.ts` | The bundled mock resource server behind `x402conf-svm demo` |
 | `ts/src/corpus.ts` | Opt-in `--share`: an anonymised corpus case and a pre-filled issue link; nothing is sent |
 | `ts/mcp/` | The MCP server and the Vercel AI SDK and LangChain tools, thin entry points into the same checks |
+| `ts/mcp/src/oauth.ts` | XC-309: OAuth 2.1 sign-in beside anonymous access on the hosted surface: PKCE S256, dynamic registration (RFC 7591), metadata (RFC 8414, RFC 9728), GitHub as the identity provider, one read-only scope; client ids, codes and tokens are signed and expire, nothing is stored or logged. Off unless configured (deploy/cloudflare/DEPLOY.md) |
 | `ts/docker/`, `ts/ci/gitlab/` | The Docker image (Python CLI, Node probe, MCP server) and the GitLab CI template |
 | `corpus/` | The regression corpus: the case and report schemas, the case template, accepted cases in `corpus/cases/` and the shared anonymisation fixture in `corpus/fixtures/` |
 | `evidence/` | Dated live results with raw bodies and hashes, and the devnet run in `evidence/devnet` |
