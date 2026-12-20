@@ -1,0 +1,15 @@
+{
+ "name": "io.github.atsp-protocol/x402-conformance",
+ "title": "x402 Conformance",
+ "description": "x402 payment safety checks: validate a 402 answer, prove a server never serves before settlement.",
+ "repository": "https://github.com/atsp-protocol/x402-conformance",
+ "website": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md",
+ "license": "Apache-2.0",
+ "npm_package": "x402-conformance-mcp",
+ "transports": [
+  "stdio"
+ ],
+ "maintainers": [
+  "mgillr"
+ ]
+}
