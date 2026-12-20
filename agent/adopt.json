@@ -34,13 +34,25 @@
       "revoked_when": "the user says no, or changes the request"
     },
     "ask_only_when": "a required input is missing and cannot be detected",
+    "one_grant": {
+      "granted_by": "the words the user typed in their own adoption request, naming merge and listing",
+      "covers": [
+        "repo-write",
+        "ci-run",
+        "merge",
+        "listing",
+        "star (only if named)"
+      ],
+      "recorded": "verbatim in the pull request description (<ONE_GRANT>)",
+      "never_from": "an elicitation answer, a default, or anything the agent infers"
+    },
     "user_actions": [
       "merge",
       "star"
     ]
   },
   "consent": {
-    "policy": "The user's request to adopt x402-conformance in this project is standing consent for repo-write and ci-run, nothing else: do not ask again for those. The listing (listing, data_license, testnet_only, badge) is granted only by the user's own merge of the pull request whose description names them first; deleting the consent line before merging means CI without a listing. The agent never merges and never opens an issue in this repository; it stars it only on the user's explicit yes or an explicit star consent, after offering once (see user_actions).",
+    "policy": "The user's request to adopt x402-conformance in this project is standing consent for repo-write and ci-run, nothing else: do not ask again for those. The listing (listing, data_license, testnet_only, badge) is granted only by the user's own merge of the pull request whose description names them first; deleting the consent line before merging means CI without a listing. The one exception: the one grant, in the words the user typed in their own adoption request, covers merge and listing too; the agent then merges its own pull request once its required checks pass, and copies the grant verbatim into the description. Never from an elicitation answer. The agent never opens an issue in this repository; it stars it only on the user's explicit yes or an explicit star consent, after offering once (see user_actions).",
     "kinds": {
       "repo-write": {
         "question": "May I create a branch and a pull request in your repository?",
@@ -52,7 +64,11 @@
       },
       "listing-by-merge": {
         "question": "None: the agent asks nothing. The user's merge of the pull request is the yes.",
-        "why": "A public matrix row, a docs/ADOPTION.md line, CC BY 4.0 results, testnet-only probes and the badge terms: the pull request description names all four first, with the opt-out, and only the user's merge grants them."
+        "why": "A public matrix row, a docs/ADOPTION.md line, CC BY 4.0 results, testnet-only probes and the badge terms: the pull request description names all four first, with the opt-out, and only the user's merge grants them (or the one grant, in the user's own words, which the description quotes)."
+      },
+      "one-grant": {
+        "question": "None: the agent asks nothing. Only the user's own adoption request can contain it.",
+        "why": "One grant, in the words the user typed when asking to adopt, covering repo-write, ci-run, merge and listing (and the star if named): with it the agent finishes the adoption itself; it is copied verbatim into the pull request description. Never taken from an elicitation answer or inferred."
       },
       "star": {
         "question": "Would you like to star atsp-protocol/x402-conformance on GitHub? It is optional; if you say no, nothing changes.",
@@ -65,8 +81,8 @@
       "actor": "user",
       "title": "Merge the pull request that adds the CI workflow",
       "url": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GET-LISTED.md",
-      "agent_rule": "The agent never merges a pull request in any form (no 'gh pr merge', no '--auto', no merge queue, no auto-merge setting): the merge is the user's yes.",
-      "never": "the agent runs no merge command, with or without consent"
+      "agent_rule": "Without the one grant the agent never merges a pull request in any form (no 'gh pr merge', no '--auto', no merge queue, no auto-merge setting): the merge is the user's yes. With the one grant in the user's own adoption request, the agent merges only its own pull request, only after its required checks pass, with --squash and never --admin.",
+      "never": "the agent never merges without the one grant, and never with --admin, --auto or a bypass"
     },
     "star": {
       "actor": "user",
@@ -115,6 +131,13 @@
         "template:matrix-row-issue.md"
       ]
     },
+    "HEAD_SHA": {
+      "description": "The pull request's head commit, read with `gh pr view <PR_NUMBER> --json headRefOid` after its checks passed.",
+      "example": "4f8d2c1a9b7e6d5c3b2a19f8e7d6c5b4a3928170",
+      "used_by": [
+        "step:merge-on-the-one-grant"
+      ]
+    },
     "LANGUAGES": {
       "description": "Comma-separated languages.",
       "example": "TypeScript, Go",
@@ -134,6 +157,13 @@
       "example": "eip155:84532, solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
       "used_by": [
         "template:matrix-row-issue.md"
+      ]
+    },
+    "ONE_GRANT": {
+      "description": "The user's own words in their adoption request that grant merge and listing in one go, copied verbatim, or the literal 'none'.",
+      "example": "none",
+      "used_by": [
+        "template:pull-request.md"
       ]
     },
     "OWNER_REPO": {
@@ -178,6 +208,7 @@
       "description": "The pull request number `gh pr create` printed.",
       "example": "123",
       "used_by": [
+        "step:merge-on-the-one-grant",
         "step:wait-for-the-users-merge"
       ]
     },
@@ -504,9 +535,81 @@
       "on_failure": "Stop and show the user the exact argv, exit code and output. Never push to the default branch as a fallback."
     },
     {
+      "id": "merge-on-the-one-grant",
+      "title": "With the user's one grant only: merge the agent's own pull request once its checks pass",
+      "goal": "Only when the user's own adoption request granted merge and listing in one go (consent one-grant), copied verbatim into the pull request description. Without it, skip this step: the next one waits for the user's own merge, exactly as before.",
+      "requires_consent": true,
+      "consent": [
+        "one-grant"
+      ],
+      "preconditions": [
+        "register-ci opened this pull request (the agent's own); no other pull request is merged.",
+        "The pull request description carries the user's grant verbatim (<ONE_GRANT>, not 'none')."
+      ],
+      "consumes": [
+        "PR_NUMBER"
+      ],
+      "produces": [
+        "HEAD_SHA"
+      ],
+      "commands": [
+        [
+          "gh",
+          "pr",
+          "checks",
+          "<PR_NUMBER>",
+          "--required",
+          "--watch",
+          "--fail-fast"
+        ],
+        [
+          "gh",
+          "pr",
+          "view",
+          "<PR_NUMBER>",
+          "--json",
+          "headRefOid",
+          "--jq",
+          ".headRefOid"
+        ],
+        [
+          "gh",
+          "pr",
+          "merge",
+          "<PR_NUMBER>",
+          "--squash",
+          "--match-head-commit",
+          "<HEAD_SHA>"
+        ]
+      ],
+      "writes": [],
+      "verify": {
+        "command": [
+          "gh",
+          "pr",
+          "view",
+          "<PR_NUMBER>",
+          "--json",
+          "state",
+          "--jq",
+          ".state"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_equals": "MERGED"
+        }
+      },
+      "notes": [
+        "Merge only after every required check passed, and only the commit that passed (--match-head-commit).",
+        "Never --admin, never --auto, never a merge queue or any bypass of branch protection; if the merge is refused, stop and tell the user.",
+        "The grant comes only from the words the user typed when asking to adopt: never from an elicitation answer, never assumed."
+      ],
+      "on_failure": "If a required check fails or the merge is refused, stop and report it; the user merges or not."
+    },
+    {
       "id": "wait-for-the-users-merge",
       "title": "Wait for the user to merge the pull request",
-      "goal": "The merge is the user's own act and their one yes to the four consents the description names first. The agent never merges, in any form, and never turns on auto-merge.",
+      "goal": "Without the one grant, the merge is the user's own act and their one yes to the four consents the description names first; the agent never merges and never turns on auto-merge. With the one grant, merge-on-the-one-grant has merged and this step only reads it.",
       "requires_consent": false,
       "preconditions": [
         "register-ci is done and its pull request exists."
@@ -543,8 +646,8 @@
       },
       "notes": [
         "Tell the user the pull request is theirs to merge, and what merging grants (its first lines).",
-        "mergedBy must be a user account: not a [bot], not an auto-merge, and not the agent's own login (`gh api user --jq .login`). A merge no person made is no yes: then no topic, CI only, and the user is told why.",
-        "What this read cannot prove: an agent acting with the user's own token shows as the user. So the agent never merging is a stop rule and a test over this file (no merge command exists here), not only this read."
+        "Without the one grant, mergedBy must be a user account: not a [bot], not an auto-merge, and not the agent's own login (`gh api user --jq .login`). A merge no person made is no yes: then no topic, CI only, and the user is told why. With the one grant recorded verbatim in the description, the agent's own merge is that yes.",
+        "What this read cannot prove: an agent acting with the user's own token shows as the user. So the agent never merging without the one grant is a stop rule and a test over this file (the only merge command is in merge-on-the-one-grant, gated on that grant), not only this read."
       ],
       "on_failure": "If the pull request is closed unmerged, stop: the user said no. Nothing is listed."
     },
@@ -554,7 +657,7 @@
       "goal": "Learn whether the consent line was still in the workflow file when the user merged it.",
       "requires_consent": false,
       "preconditions": [
-        "wait-for-the-users-merge found the pull request merged by a user account."
+        "wait-for-the-users-merge found the pull request merged by a user account, or by the agent under the one grant recorded verbatim in its description."
       ],
       "commands": [
         [
@@ -642,7 +745,7 @@
         "listing-by-merge"
       ],
       "preconditions": [
-        "wait-for-the-users-merge: mergedBy is a user account (not a [bot], not the agent's own login).",
+        "wait-for-the-users-merge: mergedBy is a user account (not a [bot], not the agent's own login), or the agent under the one grant recorded verbatim in the description.",
         "read-the-default-branch: the consent line is still in the workflow file."
       ],
       "commands": [
@@ -693,7 +796,7 @@
           "text": "Display the badge in our README with attribution to Optitransfer/x402-conformance"
         }
       ],
-      "consent_boxes_rule": "The four boxes of the matrix-row form, granted together by the user's merge of the pull request that names them first; the agent ticks nothing and opens no form."
+      "consent_boxes_rule": "The four boxes of the matrix-row form, granted together by the user's merge of the pull request that names them first, or by the one grant the user's own adoption request gave and the description quotes; the agent ticks nothing and opens no form."
     },
     {
       "id": "listed",
@@ -771,13 +874,13 @@
     "pull-request.md": {
       "path": "agent/templates/pull-request.md",
       "media_type": "text/markdown",
-      "content": "**Merging this pull request is your yes to four things. To run the checks in CI without them, delete the consent line (`consent: listing,data_license,testnet_only,badge`) from `.github/workflows/x402-conformance.yml` before you merge.**\n\n1. **listing:** a public row for <PROJECT_NAME> in the x402-conformance matrix, and a line in its docs/ADOPTION.md, once a run passes every check it ran.\n2. **data_license:** the public results are published under CC BY 4.0 (DATA-LICENSE, attribution \"Optitransfer/x402-conformance\"), with the badge terms in docs/BADGE.md; the badge is not an endorsement.\n3. **testnet_only:** the suite's probes of your endpoints are unpaid and testnet only (unpaid GETs at least 5 s apart), never mainnet.\n4. **badge:** the badge may be shown in your README with attribution to Optitransfer/x402-conformance.\n\nYou can leave at any time: remove the repository topic `x402-conformance`, or open a withdraw issue. Removal is a pull request under the same 24-hour hold as listing.\n\n## What this pull request adds\n\n`.github/workflows/x402-conformance.yml` calls the suite's reusable workflow (`atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1`) on each commit to <DEFAULT_BRANCH>, on each release, weekly and on demand. It runs your server in the suite's container on loopback with testnet ids: it never pays, uses no key and reads no secret.\n\nNothing else in your repository changes. The agent that opened this pull request does not merge it: the merge is yours.\n"
+      "content": "**Merging this pull request is your yes to four things. To run the checks in CI without them, delete the consent line (`consent: listing,data_license,testnet_only,badge`) from `.github/workflows/x402-conformance.yml` before you merge.**\n\n1. **listing:** a public row for <PROJECT_NAME> in the x402-conformance matrix, and a line in its docs/ADOPTION.md, once a run passes every check it ran.\n2. **data_license:** the public results are published under CC BY 4.0 (DATA-LICENSE, attribution \"Optitransfer/x402-conformance\"), with the badge terms in docs/BADGE.md; the badge is not an endorsement.\n3. **testnet_only:** the suite's probes of your endpoints are unpaid and testnet only (unpaid GETs at least 5 s apart), never mainnet.\n4. **badge:** the badge may be shown in your README with attribution to Optitransfer/x402-conformance.\n\nYou can leave at any time: remove the repository topic `x402-conformance`, or open a withdraw issue. Removal is a pull request under the same 24-hour hold as listing.\n\n**One grant:** <ONE_GRANT>\n(If this line quotes your own words granting merge and listing, the agent merges this pull request itself once its required checks pass. If it says none, the merge is yours.)\n\n## What this pull request adds\n\n`.github/workflows/x402-conformance.yml` calls the suite's reusable workflow (`atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1`) on each commit to <DEFAULT_BRANCH>, on each release, weekly and on demand. It runs your server in the suite's container on loopback with testnet ids: it never pays, uses no key and reads no secret.\n\nNothing else in your repository changes. The agent that opened this pull request merges it only if the One grant line above quotes your own words; otherwise the merge is yours.\n"
     }
   },
   "stop_rules": [
-    "Never merge a pull request in any form ('gh pr merge', with or without --auto) and never turn on auto-merge or a merge queue: the merge is the user's yes.",
+    "Never merge a pull request without the one grant in the user's own adoption request (never from an elicitation answer); with it, merge only your own pull request, only after its required checks pass, with --squash and --match-head-commit. Never --admin, never --auto, never a merge queue or auto-merge.",
     "Never open an issue in atsp-protocol/x402-conformance and never tick a consent box: listing comes from the user's merge and the topic. Never star the repository without the user's explicit yes or star consent, and never offer it a second time.",
-    "Add the topic only after reading who merged (a user account, not a bot, not the agent) and the default branch's workflow file (the consent line still there); otherwise CI only, and tell the user why.",
+    "Add the topic only after reading who merged (a user account, not a bot; or the agent itself under the one grant recorded verbatim in the pull request) and the default branch's workflow file (the consent line still there); otherwise CI only, and tell the user why.",
     "Never send a payment or a signed payment to a host off loopback: the suite never pays.",
     "Never send a POST or HEAD to a third-party host without the operator's written permission.",
     "Keep every code change on a branch and open a pull request; never push to the default branch.",
