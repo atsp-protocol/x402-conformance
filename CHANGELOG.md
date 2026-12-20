@@ -18,6 +18,7 @@
 - XC-287: an authorised star. agent/adopt.json gains a star consent and one optional last step, offer-star: the
   agent offers once and stars (with the user's own gh login) only on the user's explicit yes or a star consent in
   the request; never on its own, never twice.
+- XC-292: a lean README: what it is, a 60-second quickstart, install, the agent path, every check by family, how to get listed, and the research and safety lines, in under 120 lines. Nothing was deleted: every earlier section moved, unchanged, to docs/GUIDE.md, one link away.
 - XC-166-AC02 built: a maintainer package run may name a version newer than the row's if that version is published on its registry, as a candidate run recorded in run.json (candidate.row_version); row_from_evidence --update then moves the row to it. An older, pre-release or unpublished version, or any other version from a local path, is refused.
 - XC-286: x402_explain_check returns, beside the FIXES.md entry, the public corpus cases that failed the check (or none yet) and the check's spec anchor from docs/check-ids.json (or none recorded); the MCP package ships both with its build.
 - XC-288: an agent with no clone walks the entry points (llms.txt, the agent index, the adoption workflow, the MCP

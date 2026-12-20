@@ -928,17 +928,17 @@ def align_problems(root: str) -> list[str]:
         if f"`{f}`" not in arch and not any(f"`{d}`" in arch for d in parents[1:]) and \
                 not (f.endswith(".lean") and f"`{os.path.basename(f)}`" in arch):
             p.append(f"docs/ARCHITECTURE.md: the components table doesn't name `{f}`")
-    # the README's Action tables name every input and output
-    readme = read(root, "README.md")
+    # the Action tables name every input and output: on the README front page or in the full guide it links (XC-292)
+    readme = read(root, "README.md") + "\n" + read(root, "docs/GUIDE.md")
     act = read(root, "action.yml")
     outs = re.findall(r"^  ([a-z][a-z0-9-]*):$", act.split("\noutputs:", 1)[1].split("\nruns:", 1)[0], re.M) \
         if "\noutputs:" in act else []
     for i in action_inputs(root):
         if not re.search(rf"(?m)^\| [^|]*`{re.escape(i)}`[^|]*\|", readme):
-            p.append(f"README.md: the Action inputs table has no row for `{i}`")
+            p.append(f"README.md / docs/GUIDE.md: the Action inputs table has no row for `{i}`")
     for o in outs:
         if not re.search(rf"(?m)^\| `{re.escape(o)}` \|", readme):
-            p.append(f"README.md: the Action outputs table has no row for `{o}`")
+            p.append(f"README.md / docs/GUIDE.md: the Action outputs table has no row for `{o}`")
     # current-state docs and shipped text: an F range is the devnet F1 to F6 or the offline run's F1 to its last check
     fmax = offline_fmax(root)
     for path in CURRENT + RANGE_TEXTS:
