@@ -23,6 +23,10 @@
   tools/list, one explain, one check of a Range case each), held under the 30-a-minute limit; it stops on another
   host, more than 5% 5xx or 1000 requests, never calls a full run, and waits out 429/503 as busy.
 - The hosted MCP front Worker answers `/healthz` itself and turns a cold, slow or failed container into a `503` with `Retry-After` instead of an uncaught throw (Cloudflare error 1101); a Node test covers the cold and failed container.
+- XC-301: the agent walk runs against the deployed surfaces once a night (tools/agent_e2e.py --live): our hosted
+  llms.txt, the Range (every case trips its check), the hosted MCP (initialize, tools, explain, a check on our Range),
+  and, with the paid tier on, the agent card, the x402 manifest (P9, P10) and the 402 refusal of an unpaid full run.
+  Every live request stays on our two hosts or the walk fails; the free-window and one-grant legs run on loopback only.
 - XC-289: one-grant agentic adoption. With one grant in the words the user typed in their own adoption request
   (merge and listing, copied verbatim into the pull request), the agent merges its own pull request once its
   required checks pass (--squash, --match-head-commit, never --admin or --auto) and adds the topic; without it
