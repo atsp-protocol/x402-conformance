@@ -40,6 +40,12 @@ run in USDC atomic units (6 decimals: 100000 is 0.10 USDC). Each command asks fo
 Without X402_PAID_PUBLIC_BASE the container refuses to start; without X402_PAID_NETWORKS it defaults to both testnets
 and refuses to start for want of a Solana address. To leave the paid tier off, set none of them.
 
+Full runs wait in one queue (XC-291) at its defaults, 4 at once and 120 s at most before a caller is answered busy
+(not charged); the Worker does not pass X402_FULL_RUN_CONCURRENCY or X402_FULL_RUN_MAX_WAIT_MS, so these are not set
+from here. The paid path verifies a payment before the run waits, so the longest wait plus the longest run must stay
+under the offer's maxTimeoutSeconds (300 s, the @x402/core default), or the settlement can fail after the work is done:
+keep that in mind before raising the wait.
+
 Then:
 
     npx wrangler deploy
