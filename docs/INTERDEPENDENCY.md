@@ -944,9 +944,6 @@ graph LR
   class XC_253 done
   class XC_255 done
   class XC_257 done
-  class XC_259 done
-  class XC_262 done
-  class XC_263 done
   class XC_268 done
   class XC_270 done
   class XC_271 done
@@ -1182,11 +1179,11 @@ Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
 | XC-256 Source checks: a static, no-network step that reads a project's own source in its own CI, warnings by default, with a committed baseline; the public check set starts empty | implement | signed | XC-253 | - | R-SAFE-GET, R-MATRIX | 10 (command 8, pushed 1, scope 1) | `src/x402conf/source.py`; `src/x402conf/source_checks.json`; `src/x402conf/cli.py`; `tests/test_source_checks.py`; `.github/workflows/conformance.yml`; `tools/maintainer_run.py`; `docs/SOURCE.md`; `docs/INTERDEPENDENCY.md`; `docs/RUN-IT-YOURSELF.md`; `README.md`; `CHANGELOG.md`; `tools/interdeps.py` |
 | XC-257 Parity has positive controls and fails on a divergence | implement | done | XC-56, XC-57 | - | R-DELIV | 7 (command 5, pushed 1, scope 1) | `ts/parity-harness/**`; `examples/python/parity_harness.py`; `examples/go/parity/**`; `src/x402conf/parity/**`; `tools/parity_report.py`; `tests/test_parity.py`; `tests/test_parity_report.py`; `docs/parity/**`; `evidence/parity/**`; `CHANGELOG.md`; `docs/**`; `tools/interdeps.py` |
 | XC-258 S1 fails on an empty or malformed /supported kind | implement | signed | XC-01 | - | R-DELIV | 4 (command 2, pushed 1, scope 1) | `src/x402conf/harness.py`; `tests/test_supported_kinds.py`; `CHANGELOG.md`; `docs/**`; `tools/interdeps.py` |
-| XC-259 S5 says what it grades | implement | done | XC-47 | - | R-DELIV | 4 (command 2, pushed 1, scope 1) | `src/x402conf/harness.py`; `src/x402conf/spec.py`; `ts/src/catalog.ts`; `tools/build_coverage.py`; `docs/check-ids.json`; `CHANGELOG.md`; `docs/**`; `tools/interdeps.py` |
+| XC-259 S5 says what it grades | implement | signed | XC-47 | - | R-DELIV | 4 (command 2, pushed 1, scope 1) | `src/x402conf/harness.py`; `src/x402conf/spec.py`; `ts/src/catalog.ts`; `tools/build_coverage.py`; `docs/check-ids.json`; `CHANGELOG.md`; `docs/**`; `tools/interdeps.py` |
 | XC-260 The spec snapshot is a commit on upstream main, and drift is watched | implement | signed | XC-55 | - | R-DELIV | 6 (command 4, pushed 1, scope 1) | `docs/spec-snapshots/**`; `src/x402conf/spec.py`; `src/x402conf/extensions.py`; `docs/check-ids.json`; `tools/spec_anchors.py`; `.github/workflows/spec-drift.yml`; `tests/test_spec_anchors.py`; `CHANGELOG.md`; `docs/**`; `tools/interdeps.py` |
 | XC-261 S3 accepts the Solana testnet id | implement | signed | XC-01 | - | R-DELIV | 4 (command 2, pushed 1, scope 1) | `src/x402conf/spec.py`; `src/x402conf/harness.py`; `tools/maintainer_run.py`; `tests/test_supported_kinds.py`; `CHANGELOG.md`; `docs/**`; `tools/interdeps.py` |
-| XC-262 A manifest fetch that fails gives a P10 row, not silence | implement | done | XC-85 | - | R-DELIV | 4 (command 2, pushed 1, scope 1) | `src/x402conf/harness.py`; `src/x402conf/discovery.py`; `tests/test_well_known.py`; `CHANGELOG.md`; `docs/**`; `tools/interdeps.py` |
-| XC-263 F7 to F9 are not applicable without a simulated chain | implement | done | - | - | R-DELIV | 4 (command 2, pushed 1, scope 1) | `src/x402conf/harness.py`; `tests/test_offline.py`; `CHANGELOG.md`; `docs/**`; `tools/interdeps.py` |
+| XC-262 A manifest fetch that fails gives a P10 row, not silence | implement | signed | XC-85 | - | R-DELIV | 4 (command 2, pushed 1, scope 1) | `src/x402conf/harness.py`; `src/x402conf/discovery.py`; `tests/test_well_known.py`; `CHANGELOG.md`; `docs/**`; `tools/interdeps.py` |
+| XC-263 F7 to F9 are not applicable without a simulated chain | implement | signed | - | - | R-DELIV | 4 (command 2, pushed 1, scope 1) | `src/x402conf/harness.py`; `tests/test_offline.py`; `CHANGELOG.md`; `docs/**`; `tools/interdeps.py` |
 | XC-264 P4 flags a leading zero in an amount, in both ports | implement | signed | XC-206 | - | R-DELIV | 4 (command 2, pushed 1, scope 1) | `src/x402conf/harness.py`; `ts/src/resource.ts`; `tests/test_resource_amount.py`; `ts/test/resource-amount.test.ts`; `CHANGELOG.md`; `docs/**`; `tools/interdeps.py` |
 | XC-265 The six extension checks are counted or labelled | implement | signed | XC-75 | - | R-DELIV | 4 (command 2, pushed 1, scope 1) | `src/x402conf/extensions.py`; `docs/COVERAGE.md`; `docs/ARCHITECTURE.md`; `CHANGELOG.md`; `docs/**`; `tools/interdeps.py` |
 | XC-266 The Action runs the probe built for its release, without a build on every run | implement | signed | XC-94 | - | R-DELIV | 4 (command 2, pushed 1, scope 1) | `action.yml`; `.github/workflows/**`; `tests/test_action.py`; `CHANGELOG.md`; `docs/**`; `tools/interdeps.py` |

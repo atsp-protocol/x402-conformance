@@ -10,11 +10,9 @@
   read-only access stays the default; nothing is stored or logged; redirect URIs are an exact allow-list.
 
 ## 2.0.0 (2026-12-20)
-- Also claimed in this release (their criteria pass on main): S5 says what it grades (XC-259); a manifest fetch that
-  fails gives a P10 row, not silence (XC-262); F7 to F9 are not applicable without a simulated chain (XC-263); the
-  agent adoption surface whose consent steps match the repository's rules (XC-268); the Glama maintainer manifest
-  (XC-271); MCP resources and typed tool output (XC-272); the agent skill, SKILL.md (XC-273); and the 1.8.0 release
-  task itself (XC-218).
+- Also claimed in this release (their criteria pass on main): the agent adoption surface whose consent steps match
+  the repository's rules (XC-268); the Glama maintainer manifest (XC-271); MCP resources and typed tool output
+  (XC-272); the agent skill, SKILL.md (XC-273); and the 1.8.0 release task itself (XC-218).
 - XC-277: the hosted MCP surface answers /.well-known/agent.json (an A2A agent card), /.well-known/x402 (the paid
   full run's terms) and /llms.txt, each built per request from the deploy's settings; in free mode none of them names
   the full run. ts/mcp/server.json lists the hosted Streamable HTTP remote.
