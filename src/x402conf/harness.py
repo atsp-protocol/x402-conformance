@@ -1031,11 +1031,24 @@ F16_SIGNED_REQUIREMENTS: Json = {
 }
 
 
+# A refusal on the network, each reason with its source: V2 9 (invalid_network, unsupported_scheme), docs/SPEC.md
+# (unsupported_network), the recorded go SDK answer (no_facilitator_for_network). An explicit list, never a substring:
+# network_error or a timeout is a transport failure, and network_mismatch is F14's case (a payment for another network).
+F16_NETWORK_REASONS = F16_REASONS | frozenset({"unsupported_network", "no_facilitator_for_network"})
+
+
+def network_reason(reason: object) -> bool:
+    """A refusal reason that concerns the network (XC-255-AC11, review finding 4969859191): one of F16_NETWORK_REASONS.
+    A deployment, signature or transport reason does not: a facilitator that never checks network registration refuses
+    the signed F16 payment for those reasons too."""
+    return isinstance(reason, str) and reason.strip() in F16_NETWORK_REASONS
+
+
 def f16_answer_ok(v: Any) -> bool:
-    """isValid false with a non-empty string reason (recorded; V2 9 names invalid_network and unsupported_scheme, a
-    reference SDK may answer another). isValid true, a missing reason or anything else is not a refusal."""
+    """isValid false with a network-class reason (network_reason). isValid true, a missing reason, or a refusal for any
+    other reason (asset_not_deployed_contract, a signature reason) is not a refusal on the network, so F16 fails."""
     reason = v.get("invalidReason") if isinstance(v, dict) else None
-    return isinstance(v, dict) and v.get("isValid") is False and isinstance(reason, str) and bool(reason.strip())
+    return isinstance(v, dict) and v.get("isValid") is False and network_reason(reason)
 
 
 def f16_rejects_unregistered(fac: Facilitator, network: str = F16_OTHER) -> tuple[bool, Any]:
