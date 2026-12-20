@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+- XC-283 follow-up: registry/metadata.json names the project site as the website, as the registry entry does since the
+  icon change, so every generated directory entry and server.json agree again (main was red on test_registry_metadata).
 - XC-302: the Safety Index says when a run was partial: complete is false when any check could not be graded, and
   grade_covers says the grade covers only the checks that were graded.
 - The hosted MCP front Worker answers `/healthz` itself and turns a cold, slow or failed container into a `503` with `Retry-After` instead of an uncaught throw (Cloudflare error 1101); a Node test covers the cold and failed container.
