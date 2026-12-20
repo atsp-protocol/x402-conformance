@@ -314,14 +314,22 @@ v1.4 and v1.5 ship as soon as their own criteria pass, still marked experimental
 and I describe the suite as a dependable x402 safety gate, only when all six of these hold:
 
 - [x] **Resource binding.** A real protected route rejects resource, amount, recipient and method substitution (R11, 1.4.0).
+  Evidence: `ts/test/binding.test.ts`, `ts/test/post-route.test.ts`.
 - [x] **Concurrency.** Parallel replay, multi-replica and retry tests can't double-grant or double-charge (R12, R13, R20; 1.5.0).
+  Evidence: `ts/test/concurrency.test.ts`, `ts/test/retry.test.ts`.
 - [x] **Delivery recovery.** Timeout, late settlement, failed response, redirect, `HEAD` and retry scenarios have
   explicit, tested outcomes (R14 to R18; 1.6.0).
+  Evidence: `ts/test/delivery.test.ts`, `ts/test/head.test.ts`, `ts/test/pending.test.ts`.
 - [x] **Test credibility.** Every check catches at least one faulty build and passes a legitimate control, and CI
   enforces it.
+  Evidence: `tools/mutation_matrix.py`, `docs/site/mutation-matrix.json`.
 - [ ] **Safe, reproducible evidence.** Pinned versions, clear scope, raw results, hashes and documented
   false-positive handling.
+  In place: `docs/FALSE-POSITIVES.md`.
+  Still needed: one page per release that links its pinned versions, its scope, its raw results and their hashes, and
+  the false-positive process, so a reader can check each part for that release.
 - [ ] **Public validation.** At least three independent teams have run it and published results or actionable issues.
+  Still needed: a link to each of three independent teams' published results or actionable issues.
 
 Before that point the test definitions are frozen for one release, run against independent implementations, and the
 evidence is published.
