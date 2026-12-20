@@ -164,6 +164,16 @@ def fetch(url: str) -> bytes:
         return r.read()
 
 
+def ensure_stdio_built() -> None:
+    """Build the stdio package in CI's order (ts, then ts/mcp) when its entry point is missing, as the parity runner
+    does for its harnesses (XC-174). It never skips: without node or npm the build raises and the test fails."""
+    if (ROOT / "ts" / "mcp" / "dist" / "src" / "bin.js").is_file():
+        return
+    for folder in (ROOT / "ts", ROOT / "ts" / "mcp"):
+        for cmd in (["npm", "ci", "--no-audit", "--no-fund"], ["npm", "run", "build"]):
+            subprocess.run(cmd, cwd=folder, check=True, timeout=900)
+
+
 def walk(doubles: Doubles) -> dict[str, Any]:
     """The agent's walk. Each step records its url, its outcome and what it found."""
     steps: list[dict[str, Any]] = []
@@ -204,7 +214,8 @@ def walk(doubles: Doubles) -> dict[str, Any]:
     if pkg_id:
         npm = json.loads(fetch(doubles.origin + f"/npm/{pkg_id}"))
         npm_ok = step("npm package record", npm.get("version") == server.get("version"), version=npm.get("version"))
-    # 5b. The stdio package: start it and ask it for its tools over MCP (initialize, then tools/list).
+    # 5b. The stdio package: build it if missing, start it and ask it for its tools over MCP (initialize, tools/list).
+    ensure_stdio_built()
     stdio = ROOT / "ts" / "mcp" / "dist" / "src" / "bin.js"
     tools = stdio_tools(stdio) if stdio.is_file() else None
     step("stdio package lists its tools", npm_ok and bool(tools), path="ts/mcp/dist/src/bin.js", tools=tools,
