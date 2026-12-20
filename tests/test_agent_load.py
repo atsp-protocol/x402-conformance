@@ -17,6 +17,12 @@ agent_load = importlib.util.module_from_spec(_spec)  # type: ignore[arg-type]
 _spec.loader.exec_module(agent_load)  # type: ignore[union-attr]
 
 
+class _Server(ThreadingHTTPServer):
+    # 100 agents connect at once: the default accept queue (5) resets connections under that burst on some Pythons
+    request_queue_size = 256
+    daemon_threads = True
+
+
 class McpDouble:
     """The hosted MCP surface on loopback: llms.txt and the four MCP calls of the agent path."""
 
@@ -75,7 +81,7 @@ class McpDouble:
                     return self._send(400, {"error": "unknown"})
                 self._send(200, {"jsonrpc": "2.0", "id": msg.get("id"), "result": result})
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.server = _Server(("127.0.0.1", 0), H)
         self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
