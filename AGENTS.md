@@ -38,8 +38,8 @@ Never:
 - open an issue in this repository, or tick a consent box, on the user's behalf;
 - pay, sign a real payment, or send a signed payment to a host off loopback;
 - send a POST or HEAD to a third-party host without the operator's written permission;
-- star the repository, suggest starring it, or ask the user to star it. A star is the user's own act:
-  if they ask, give them the link and stop;
+- star the repository without the user's explicit yes (or an explicit star consent in the request), or offer it
+  more than once: the offer is one optional line at the end of the adoption (step `offer-star`), never pressed;
 - write to the default branch directly: keep the change on a branch and open a pull request.
 
 ## Fast commands
