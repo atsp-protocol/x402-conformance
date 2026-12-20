@@ -19,28 +19,50 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from x402conf.range import PAY_TO_EVM, PAY_TO_SVM  # noqa: E402  (one place for the unspendable pay-to values)
+
 BADGE = ("[![Tested with x402-conformance](https://img.shields.io/badge/tested%20with%20x402--conformance-2ea44f)]"
          "(https://github.com/atsp-protocol/x402-conformance)")
 
 # One entry per SDK. `pending` names the SDKs the signed XC-293 description lists that are not built here yet, so a
 # missing one is visible instead of silent. c owns the rest of XC-293; this slice is the Express kit.
+# The example servers read their pay-to addresses and facilitator from the environment and refuse to start without the
+# addresses, and package mode passes the container no environment, so each start command carries all three. The suite
+# sends only UNPAID requests in package mode, so the pay-to is never paid: the values are the Range's deliberately
+# unspendable addresses (imported above, one place), not stand-ins. The facilitator is the public testnet one the Python
+# examples already default to.
+ENV = f"EVM_ADDRESS={PAY_TO_EVM} SVM_ADDRESS={PAY_TO_SVM} FACILITATOR_URL=https://x402.org/facilitator"
+NOTE = ("      # The pay-to addresses are unspendable on purpose: package mode sends only unpaid requests, so nothing is\n"
+        "      # ever paid here. Put your own testnet address there if you prefer.\n")
+REPO = "https://github.com/x402-foundation/x402"
+COMMIT = "5a7491165101cfeb52125fed3e7dd364978ed236"
+
+
+def _kit(sdk: str, project: str, example: str, runtime: str, start: str, row: str) -> dict[str, str]:
+    return {"sdk": sdk, "project": project, "repo": REPO, "commit": COMMIT, "example": example, "default_branch": "main",
+            "row": row, "runtime": runtime, "start": f"{ENV} {start}", "port": "4021", "route": "/weather"}
+
+
+# One entry per SDK the signed XC-293 names, each an example server in the SDK's own repository at the pinned commit.
 KITS: dict[str, dict[str, str]] = {
-    "express": {
-        "sdk": "@x402/express",
-        "project": "x402 Express example",
-        "repo": "https://github.com/x402-foundation/x402",
-        "commit": "5a7491165101cfeb52125fed3e7dd364978ed236",
-        "example": "examples/typescript/servers/express",
-        "default_branch": "main",
-        "row": "express-example",
-        "runtime": "node",
-        "start": "npm run dev",
-        "port": "4021",
-        "route": "/weather",
-    },
+    "express": _kit("@x402/express", "x402 Express example", "examples/typescript/servers/express", "node", "npm run dev",
+                    "express-example"),
+    "hono": _kit("@x402/hono", "x402 Hono example", "examples/typescript/servers/hono", "node", "npm run dev",
+                 "hono-example"),
+    "core": _kit("@x402/core", "x402 core example (a custom server on @x402/core)", "examples/typescript/servers/custom",
+                 "node", "npm run dev", "core-custom-example"),
+    "python": _kit("x402 (Python SDK)", "x402 Python Flask example", "examples/python/servers/flask", "python",
+                   "python3 main.py", "python-flask-example"),
+    "fastapi": _kit("x402 FastAPI example", "x402 FastAPI example", "examples/python/servers/fastapi", "python",
+                    "python3 main.py", "fastapi-example"),
 }
-PENDING: tuple[str, ...] = ("@x402/hono", "@x402/core", "@x402/fetch", "x402 (Python SDK)", "x402 FastAPI example")
-NAMED_SDKS: tuple[str, ...] = ("@x402/express",) + PENDING
+# @x402/fetch is a client library: the package-mode workflow grades servers and facilitators only, so its kit waits for a
+# client mode and is named here so it is never silently missing.
+PENDING: tuple[str, ...] = ("@x402/fetch",)
+# The six SDKs the signed XC-293 description names, in its order.
+NAMED_SDKS: tuple[str, ...] = ("@x402/express", "@x402/hono", "@x402/core", "@x402/fetch", "x402 (Python SDK)",
+                               "x402 FastAPI example")
 
 # The gates for text that leaves this repository. Internal terms would leak the machinery; an AI attribution would
 # follow the kit into someone else's commits, which the owner forbids.
@@ -76,6 +98,8 @@ def kit_files(slug: str, root: str = ROOT) -> dict[str, str]:
     ci = _fill(_read("agent/templates/github-actions.yml", root), {
         "DEFAULT_BRANCH": k["default_branch"], "ROW_SLUG": k["row"], "SERVER_PATH": k["example"],
         "RUNTIME": k["runtime"], "START_COMMAND": k["start"], "PORT": k["port"], "ROUTE": k["route"]})
+    assert ci.count("\n      start: ") == 1, slug
+    ci = ci.replace("\n      start: ", "\n" + NOTE + "      start: ")
     pr = _fill(_read("agent/templates/pull-request.md", root),
                {"PROJECT_NAME": k["project"], "DEFAULT_BRANCH": k["default_branch"]})
     return {f"kits/{slug}/ci.yml": ci, f"kits/{slug}/README-badge.md": BADGE + "\n", f"kits/{slug}/PULL-REQUEST.md": pr}

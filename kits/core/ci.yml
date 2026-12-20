@@ -1,0 +1,27 @@
+# x402-conformance in CI, generated from agent/adopt.json.
+# Merging this file is the project owner's yes to the four consents its pull request's description names first.
+# To run in CI without a listing, delete the consent line below before you merge.
+name: x402-conformance
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  schedule:
+    - cron: "41 4 * * 2"
+  workflow_dispatch:
+jobs:
+  x402:
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1
+    with:
+      row: core-custom-example
+      consent: listing,data_license,testnet_only,badge
+      path: examples/typescript/servers/custom
+      type: server
+      runtime: node
+      # The pay-to addresses are unspendable on purpose: package mode sends only unpaid requests, so nothing is
+      # ever paid here. Put your own testnet address there if you prefer.
+      start: EVM_ADDRESS=0x000000000000000000000000000000000000dEaD SVM_ADDRESS=11111111111111111111111111111111 FACILITATOR_URL=https://x402.org/facilitator npm run dev
+      port: "4021"
+      route: /weather
+      mode: container

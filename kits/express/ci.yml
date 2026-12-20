@@ -19,7 +19,9 @@ jobs:
       path: examples/typescript/servers/express
       type: server
       runtime: node
-      start: npm run dev
+      # The pay-to addresses are unspendable on purpose: package mode sends only unpaid requests, so nothing is
+      # ever paid here. Put your own testnet address there if you prefer.
+      start: EVM_ADDRESS=0x000000000000000000000000000000000000dEaD SVM_ADDRESS=11111111111111111111111111111111 FACILITATOR_URL=https://x402.org/facilitator npm run dev
       port: "4021"
       route: /weather
       mode: container
