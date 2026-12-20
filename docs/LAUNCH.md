@@ -13,3 +13,9 @@
 | sipiteno | merchant-paid-api | eip155:8453 | external-verified | https://sipiteno.com/x402-mcp-server |
 | sitesy | merchant-paid-api | eip155:8453 | maintainer-live |  |
 | With Silex | merchant-paid-api | nano:mainnet | external-verified | https://withsilex.com/x402 |
+
+## The Range
+
+The Range: deliberately broken x402 answers, one case per check, at a stable permalink.
+
+Source: [src/x402conf/range.py](https://github.com/atsp-protocol/x402-conformance/blob/main/src/x402conf/range.py)
