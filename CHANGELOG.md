@@ -1,5 +1,23 @@
 # Changelog
 ## Unreleased
+- Changed, a grading change: F16 now passes only a refusal for a network reason (XC-255): `invalid_network` or
+  `unsupported_scheme` (V2 9), `unsupported_network` (docs/SPEC.md) or `no_facilitator_for_network` (the go SDK's
+  answer), an explicit list, never a substring. Before, any non-empty refusal reason passed, so a facilitator that never
+  checks network registration and refused the signed payment for a deployment or signature reason passed F16; such a
+  facilitator now fails F16. Transport failures (`network_error`, a timeout) and `network_mismatch` (F14's case) do not
+  count.
+- The cross-SDK parity run has positive controls that pass for real (XC-257): a valid verify vector is accepted and a
+  paid route is served (200) in the TypeScript, Python and Go harnesses, each against a facilitator double on loopback.
+- The MCP server has a Streamable HTTP entry, `x402-conformance-mcp-http`, for hosted MCP directories: it serves only
+  three read-only tools (check, explain, share; the demo and the probe stay on stdio), refuses outbound requests to
+  non-public addresses, URLs with credentials and redirects, limits each address to 30 requests a minute, and answers
+  `/healthz`.
+- docs/COVERAGE.md's transport rows are generated from the check registry (XC-285): the MCP row names X1 and X2, graded
+  over Streamable HTTP since 1.7.0; stdio is not graded.
+- The project site serves the agent surface: /agent/index.json, agent/adopt.json, agent/catalog.json and AGENTS.md are
+  on the site, llms.txt links the hosted copies, and the home page links the agent index (XC-270).
+- docs/ADOPTION.md lists grid402.online under Runs by arrangement: its 34 paid routes, unpaid, on 15 and 18 December
+  2026.
 - XC-297: every snippet an adopter copies names the major tag of the version the tree states, derived in one place
   (`tools/agent_surface.py` `major_tag()`), so the 2.0.0 bump moves them all to `@v2` together; pinned refs are kept.
 - Breaking: a run in which nothing failed but a check could not be graded (unsupported) now exits 0 and names each such check in a warning; `--fail-on-unsupported` (both CLIs) and the Action input `fail-on-unsupported` restore exit 3 and the failing job exactly. The result, the summary, SARIF and JUnit read `incomplete`, never `pass`, and no badge is given. This is the reason the next release is 2.0.0 (XC-294).
