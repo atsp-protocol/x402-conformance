@@ -102,6 +102,13 @@ def kit_files(slug: str, root: str = ROOT) -> dict[str, str]:
     ci = ci.replace("\n      start: ", "\n" + NOTE + "      start: ")
     pr = _fill(_read("agent/templates/pull-request.md", root),
                {"PROJECT_NAME": k["project"], "DEFAULT_BRANCH": k["default_branch"]})
+    # The kit's start line points the example at the public testnet facilitator, so the server itself makes that one
+    # outside call: the outward text says so (the template's sentence is about the suite's own requests).
+    said = "It runs your server in the suite's container on loopback with testnet ids: it never pays"
+    assert pr.count(said) == 1, slug
+    pr = pr.replace(said, "It runs your server in the suite's container on loopback with testnet ids (your server itself "
+                    "reaches the public testnet facilitator its start line names, as it does in development): it never "
+                    "pays")
     return {f"kits/{slug}/ci.yml": ci, f"kits/{slug}/README-badge.md": BADGE + "\n", f"kits/{slug}/PULL-REQUEST.md": pr}
 
 
