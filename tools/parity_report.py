@@ -38,6 +38,7 @@ RUN_SCHEMA = "x402conf.parity-run/1"
 VECTOR_SCHEMA = "x402conf.parity-vectors/1"
 SHA = re.compile(r"^[0-9a-f]{40}$")
 TARGETS = ("verify", "paid-route")
+POSITIVE = "positive-control"  # a valid payment every library must accept (XC-257)
 FIELDS = ("status", "content_type", "isValid", "invalidReason", "threw")
 
 
@@ -82,6 +83,57 @@ def vector_problems(doc: Any) -> list[str]:
         if not isinstance(exp, dict) or not exp or set(exp) - set(FIELDS):
             out.append(f"{vid}: expect must name some of {', '.join(FIELDS)} and nothing else")
     return out
+
+
+def positive_control_problems(doc: Any) -> list[str]:
+    """A vector set must carry a positive control for each target: a valid payment every library must accept."""
+    vs = [v for v in doc.get("vectors", []) if isinstance(v, dict)]
+    return [f"no {POSITIVE} vector for target {t}" for t in TARGETS
+            if not any(POSITIVE in v.get("tags", []) and v.get("target") == t for v in vs)]
+
+
+def control_problems(run: dict[str, Any], doc: dict[str, Any]) -> list[str]:
+    """Each library must accept every positive control, and the libraries must agree on it."""
+    rows: dict[str, dict[str, dict[str, Any]]] = {}
+    for r in run.get("results", []):
+        if isinstance(r, dict):
+            rows.setdefault(str(r.get("vector")), {})[str(r.get("sdk"))] = r
+    out = []
+    for v in doc["vectors"]:
+        if POSITIVE not in v.get("tags", []):
+            continue
+        got = rows.get(v["id"], {})
+        for sdk, r in sorted(got.items()):
+            for field, want in v["expect"].items():
+                if not _matches(field, want, r.get(field)):
+                    out.append(f"{v['id']} {sdk}: refuses a positive control ({field} {r.get(field)!r}, expected {want!r})")
+        for field in v["expect"]:
+            if len({json.dumps(r.get(field), sort_keys=True) for r in got.values()}) > 1:
+                out.append(f"{v['id']}: the libraries disagree on {field}")
+    return out
+
+
+def recorded_divergences(root: str, pin: str) -> list[dict[str, Any]] | None:
+    """The divergences recorded in the pinned evidence (evidence/parity/<pin>/run.json), or None if there is none."""
+    path = os.path.join(root, "evidence", "parity", pin, "run.json")
+    if not os.path.isfile(path):
+        return None
+    return list(load(path).get("divergences", []))
+
+
+def divergence_problems(run: dict[str, Any], doc: dict[str, Any], recorded: list[dict[str, Any]] | None) -> list[str]:
+    """A run passes on exactly the divergences recorded at the pin: a new one fails it, and so does a recorded one
+    that no longer appears (the record would be stale)."""
+    if recorded is None:
+        return ["no recorded divergences at the pin: write them with --evidence first"]
+
+    def key(d: dict[str, Any]) -> str:
+        return json.dumps(d, sort_keys=True)
+
+    now = {key(d) for d in divergences(run, doc)}
+    rec = {key(d) for d in recorded}
+    return ([f"unrecorded divergence: {k}" for k in sorted(now - rec)]
+            + [f"recorded divergence no longer seen: {k}" for k in sorted(rec - now)])
 
 
 def coverage_problems(doc: Any, required: list[str]) -> list[str]:
@@ -142,6 +194,11 @@ def run_problems(run: Any, doc: dict[str, Any], pin: str, pins: dict[str, Any] |
     """A complete, offline run at the pin: every vector answered once by every SDK, nothing sent off the box."""
     if not isinstance(run, dict) or run.get("schema") != RUN_SCHEMA:
         return [f"not a {RUN_SCHEMA} document"]
+    out = _run_problems(run, doc, pin, pins)
+    return out + control_problems(run, doc)
+
+
+def _run_problems(run: dict[str, Any], doc: dict[str, Any], pin: str, pins: dict[str, Any] | None) -> list[str]:
     out = []
     if run.get("pin") != pin:
         out.append(f"run pin {run.get('pin')!r} is not docs/parity/pin {pin!r}")
@@ -252,19 +309,24 @@ def main(argv: list[str] | None = None) -> int:
     problems: list[str] = []
     if a.coverage:
         doc = vectors(a.coverage)
-        problems += vector_problems(doc) + coverage_problems(doc, [t for t in a.require.split(",") if t])
+        required = [t for t in a.require.split(",") if t]
+        problems += vector_problems(doc) + positive_control_problems(doc) + coverage_problems(doc, required)
     elif a.anchors:
         doc = vectors(a.anchors)
-        problems += vector_problems(doc) + anchor_problems(doc, load(os.path.join(root, REGISTRY))["checks"])
+        checks = load(os.path.join(root, REGISTRY))["checks"]
+        problems += vector_problems(doc) + positive_control_problems(doc) + anchor_problems(doc, checks)
     elif a.validate:
         doc = vectors()
-        problems += vector_problems(doc) + run_problems(load(a.validate), doc, read_pin(root), pins)
+        pin = read_pin(root)
+        run = load(a.validate)
+        problems += vector_problems(doc) + positive_control_problems(doc) + run_problems(run, doc, pin, pins)
+        problems += divergence_problems(run, doc, recorded_divergences(root, pin))
     elif a.check:
         doc = vectors()
-        problems += vector_problems(doc) + evidence_problems(a.check, doc, pins)
+        problems += vector_problems(doc) + positive_control_problems(doc) + evidence_problems(a.check, doc, pins)
     elif a.evidence and a.run:
         doc, run = vectors(), load(a.run)
-        problems += vector_problems(doc) + run_problems(run, doc, read_pin(root), pins)
+        problems += vector_problems(doc) + positive_control_problems(doc) + run_problems(run, doc, read_pin(root), pins)
         if not problems:
             print(f"wrote {write_evidence(run, doc, a.evidence)}")
     elif a.divergences:

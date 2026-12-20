@@ -1390,6 +1390,82 @@
     "content_type": "application/json",
     "threw": false
    }
+  },
+  {
+   "id": "verify-positive-control",
+   "target": "verify",
+   "tags": [
+    "positive-control"
+   ],
+   "anchor": "S5",
+   "profile": "normative",
+   "note": "a valid signed payment is accepted (positive control)",
+   "input": {
+    "payload": {
+     "x402Version": 2,
+     "resource": {
+      "url": "http://127.0.0.1/paid"
+     },
+     "accepted": {
+      "scheme": "exact",
+      "network": "eip155:84532",
+      "amount": "1000",
+      "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+      "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+      "maxTimeoutSeconds": 60,
+      "extra": {
+       "name": "USDC",
+       "version": "2"
+      }
+     },
+     "payload": {
+      "signature": "0xf632d9684071568f663673b09a0cf7d7289a9f0abc805cf60b65e646c745c4cd54dcd620d305870b2de1b5c9b31f486fa8233029d4f96762e0c7e60d7c32f60c1b",
+      "authorization": {
+       "from": "0x434A1eC8460a05811466a5D0664e2eC4E1F9f31a",
+       "to": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+       "value": "1000",
+       "validAfter": "0",
+       "validBefore": "4102444800",
+       "nonce": "0xa9f50690018bf79347e0653d11d6c54afea9f9f5d1a95257a8c8f93a274adfb7"
+      }
+     }
+    },
+    "requirements": {
+     "scheme": "exact",
+     "network": "eip155:84532",
+     "amount": "1000",
+     "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+     "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+     "maxTimeoutSeconds": 60,
+     "extra": {
+      "name": "USDC",
+      "version": "2"
+     }
+    }
+   },
+   "expect": {
+    "isValid": true,
+    "threw": false
+   }
+  },
+  {
+   "id": "route-positive-control",
+   "target": "paid-route",
+   "tags": [
+    "positive-control"
+   ],
+   "anchor": "R22",
+   "profile": "normative",
+   "note": "a valid signed payment is served after verify and settle (positive control)",
+   "input": {
+    "header": "eyJ4NDAyVmVyc2lvbiI6MiwicmVzb3VyY2UiOnsidXJsIjoiaHR0cDovLzEyNy4wLjAuMS9wYWlkIn0sImFjY2VwdGVkIjp7InNjaGVtZSI6ImV4YWN0IiwibmV0d29yayI6ImVpcDE1NTo4NDUzMiIsImFtb3VudCI6IjEwMDAiLCJhc3NldCI6IjB4MDM2Q2JENTM4NDJjNTQyNjYzNGU3OTI5NTQxZUMyMzE4ZjNkQ0Y3ZSIsInBheVRvIjoiMHgyMDk2OTNCYzZhZmMwQzUzMjhiQTM2RmFGMDNDNTE0RUYzMTIyODdDIiwibWF4VGltZW91dFNlY29uZHMiOjYwLCJleHRyYSI6eyJuYW1lIjoiVVNEQyIsInZlcnNpb24iOiIyIn19LCJwYXlsb2FkIjp7InNpZ25hdHVyZSI6IjB4ZjYzMmQ5Njg0MDcxNTY4ZjY2MzY3M2IwOWEwY2Y3ZDcyODlhOWYwYWJjODA1Y2Y2MGI2NWU2NDZjNzQ1YzRjZDU0ZGNkNjIwZDMwNTg3MGIyZGUxYjVjOWIzMWY0ODZmYTgyMzMwMjlkNGY5Njc2MmUwYzdlNjBkN2MzMmY2MGMxYiIsImF1dGhvcml6YXRpb24iOnsiZnJvbSI6IjB4NDM0QTFlQzg0NjBhMDU4MTE0NjZhNUQwNjY0ZTJlQzRFMUY5ZjMxYSIsInRvIjoiMHgyMDk2OTNCYzZhZmMwQzUzMjhiQTM2RmFGMDNDNTE0RUYzMTIyODdDIiwidmFsdWUiOiIxMDAwIiwidmFsaWRBZnRlciI6IjAiLCJ2YWxpZEJlZm9yZSI6IjQxMDI0NDQ4MDAiLCJub25jZSI6IjB4YTlmNTA2OTAwMThiZjc5MzQ3ZTA2NTNkMTFkNmM1NGFmZWE5ZjlmNWQxYTk1MjU3YThjOGY5M2EyNzRhZGZiNyJ9fX0="
+   },
+   "expect": {
+    "status": [
+     200
+    ],
+    "threw": false
+   }
   }
  ]
 }
