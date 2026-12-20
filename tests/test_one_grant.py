@@ -40,8 +40,9 @@ class OneGrant(unittest.TestCase):
     def test_merge_only_after_required_checks_and_never_admin(self) -> None:
         m = self.step["merge-on-the-one-grant"]
         lines = [" ".join(c) for c in m["commands"]]
-        checks = next(i for i, l in enumerate(lines) if l.startswith("gh pr checks") and "--required" in l and "--watch" in l)
-        merge = next(i for i, l in enumerate(lines) if l.startswith("gh pr merge"))
+        checks = next(i for i, line in enumerate(lines)
+                      if line.startswith("gh pr checks") and "--required" in line and "--watch" in line)
+        merge = next(i for i, line in enumerate(lines) if line.startswith("gh pr merge"))
         self.assertLess(checks, merge)
         self.assertIn("--squash", lines[merge])
         self.assertIn("--match-head-commit <HEAD_SHA>", lines[merge])
