@@ -8,6 +8,11 @@
   by the client run, with no network, the suite's seller and facilitator doubles on loopback and a throwaway key made
   in the container; its run command comes from `start`. The caller passes no key and no network, and a client run
   lists nothing.
+- XC-300: the adoption workflow's CI start command names the server's own facilitator. The suite's container passes
+  the server no environment, so the old instruction to read X402_FACILITATOR_URL could never hold there; the CI
+  template now takes `<CI_START_COMMAND>`, which sets the server's facilitator variable to a public testnet
+  facilitator, and the pull request text says the server reaches it. The local probe's `<START_COMMAND>` keeps the
+  facilitator double it is given.
 - XC-283 follow-up: registry/metadata.json names the project site as the website, as the registry entry does since the
   icon change, so every generated directory entry and server.json agree again (main was red on test_registry_metadata).
 - XC-302: the Safety Index says when a run was partial: complete is false when any check could not be graded, and
