@@ -92,6 +92,7 @@ test("the free tier answers as before", async () => {
   const url = await hosted();
   const free = await rpc(url, "tools/list");
   assert.deepEqual(free.result.tools.map((t: any) => t.name).sort(), HOSTED_TOOLS.map((t) => t.name).sort());
+  const freeCall = await rpc(url, "tools/call", { name: "x402_explain_check", arguments: { id: "P1" } });
   const d = await startDouble(0);
   try {
     setPaidTier(await createPaidTier(paidConfigFromEnv(env({ X402_PAID_FACILITATOR: d.url }))!));
@@ -101,7 +102,8 @@ test("the free tier answers as before", async () => {
     for (const t of free.result.tools) assert.deepEqual(both.result.tools.find((x: any) => x.name === t.name), t);
     const call = await rpc(url, "tools/call", { name: "x402_explain_check", arguments: { id: "P1" } });
     assert.notEqual(call.result.isError, true);
-    assert.equal(call.result.structuredContent, undefined);
+    // the same answer as with the paid tier off, structured content included (XC-272 types every tool's output)
+    assert.deepEqual(call.result, freeCall.result);
   } finally { setPaidTier(null); await d.close(); }
 });
 

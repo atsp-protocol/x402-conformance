@@ -60,14 +60,14 @@
   "files": [
     "dist/src",
     "dist/FIXES.md",
-    "dist/agent/adopt.json",
+    "dist/agent",
     "dist/check-ids.json",
     "dist/corpus",
     "README.md",
     "server.json"
   ],
   "scripts": {
-    "build": "tsc -p . && node -e \"const fs=require('fs');fs.copyFileSync('../../docs/FIXES.md','dist/FIXES.md');fs.mkdirSync('dist/agent',{recursive:true});fs.copyFileSync('../../agent/adopt.json','dist/agent/adopt.json');fs.copyFileSync('../../docs/check-ids.json','dist/check-ids.json');fs.rmSync('dist/corpus',{recursive:true,force:true});fs.mkdirSync('dist/corpus',{recursive:true});for(const n of fs.readdirSync('../../corpus/cases'))if(n.endsWith('.json'))fs.copyFileSync('../../corpus/cases/'+n,'dist/corpus/'+n)\"",
+    "build": "tsc -p . && node -e \"const fs=require('fs');fs.copyFileSync('../../docs/FIXES.md','dist/FIXES.md');fs.cpSync('../../agent','dist/agent',{recursive:true});fs.copyFileSync('../../docs/check-ids.json','dist/check-ids.json');fs.rmSync('dist/corpus',{recursive:true,force:true});fs.mkdirSync('dist/corpus',{recursive:true});for(const n of fs.readdirSync('../../corpus/cases'))if(n.endsWith('.json'))fs.copyFileSync('../../corpus/cases/'+n,'dist/corpus/'+n)\"",
     "test": "npm run build && node --test --test-reporter=spec dist/test/*.test.js",
     "prepack": "npm run build",
     "prepublishOnly": "node scripts/manifest.mjs",
