@@ -19,6 +19,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 RANGE_SOURCE = Path("src") / "x402conf" / "range.py"
+REPO_URL = "https://github.com/atsp-protocol/x402-conformance"
 
 
 def load(path: Path) -> Any:
@@ -54,7 +55,8 @@ def range_section(root: Path) -> str | None:
 
     doc = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8"))) or ""
     paragraph = doc.strip().split("\n\n")[0].replace("\n", " ").strip()
-    return "\n".join(["## The Range", "", paragraph, "", f"Source: [{RANGE_SOURCE.as_posix()}]({RANGE_SOURCE.as_posix()})", ""])
+    link = f"{REPO_URL}/blob/main/{RANGE_SOURCE.as_posix()}"  # absolute: this page sits in docs/, a relative path breaks
+    return "\n".join(["## The Range", "", paragraph, "", f"Source: [{RANGE_SOURCE.as_posix()}]({link})", ""])
 
 
 def cell(value: Any) -> str:

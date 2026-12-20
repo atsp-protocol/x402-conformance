@@ -90,7 +90,8 @@ class LaunchPage(unittest.TestCase):
             text = launch_page.page(root)
             self.assertIn("## The Range", text)
             self.assertIn("A hosted catalogue of broken answers.", text)
-            self.assertIn("src/x402conf/range.py", text)
+            self.assertIn("https://github.com/atsp-protocol/x402-conformance/blob/main/src/x402conf/range.py", text)
+            self.assertNotIn("](src/", text)  # a relative link from docs/ resolves to nothing
 
     def test_the_page_is_current(self) -> None:
         self.assertEqual(launch_page.main(["--check"]), 0)
