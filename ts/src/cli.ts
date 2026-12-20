@@ -409,8 +409,8 @@ async function demo(argv: string[]): Promise<number> {
   const o: Record<string, string> = {};
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
-    if (["--json", "--list-checks", "--fail-on-unsupported"].includes(k)) { o[k.slice(2)] = "1"; continue; }
-    if (!["--fault", "--out", "--timeout"].includes(k) || argv[i + 1] === undefined || argv[i + 1].startsWith("--")) {
+    if (["--json", "--list-checks", "--fail-on-unsupported"].includes(argv[i])) { o[k.slice(2)] = "1"; continue; }
+    if (!["--fault", "--out", "--timeout"].includes(argv[i]) || argv[i + 1] === undefined || argv[i + 1].startsWith("--")) {
       console.error(`x402conf-svm: unknown or incomplete option ${k}\n\n${USAGE}`);
       return 2;
     }

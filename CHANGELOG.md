@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+- Breaking: a run in which nothing failed but a check could not be graded (unsupported) now exits 0 and names each such check in a warning; `--fail-on-unsupported` (both CLIs) and the Action input `fail-on-unsupported` restore exit 3 and the failing job exactly. The result, the summary, SARIF and JUnit read `incomplete`, never `pass`, and no badge is given. This is the reason the next release is 2.0.0 (XC-294).
+- XC-294: every subcommand of both CLIs takes `--json`, `--list-checks` (the checks it can run, nothing sent) and `--timeout`; every flag that worked before still works. The Action's `result` output reads `incomplete` where it read `unsupported`.
 - XC-287: an authorised star. agent/adopt.json gains a star consent and one optional last step, offer-star: the
   agent offers once and stars (with the user's own gh login) only on the user's explicit yes or a star consent in
   the request; never on its own, never twice.

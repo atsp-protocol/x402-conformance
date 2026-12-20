@@ -280,7 +280,7 @@ against a domain taken from the payload as given.
 ## R0
 **What failed.** An unpaid request to your paid route didn't get a 402 with a decodable `PAYMENT-REQUIRED` header.
 If the header decoded but offered no `exact` payment on Solana devnet or Base Sepolia, the result is **unsupported**
-(exit code 3), not failed: nothing was graded.
+(exit code 3 with `--fail-on-unsupported`; by default exit 0 and a warning naming it), not failed: nothing was graded.
 **How to fix it.** Make sure the probe reaches the paid route and the middleware sets the header. For an unsupported
 result, offer `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` or `eip155:84532` on a test build of the route. Fix this
 first: the other results depend on it.
@@ -314,7 +314,7 @@ example a rate limit after the first paid request, or a refusal right after `/ve
 it is `unsupported` with the reason `the fault was never reached (no /settle call)`, never a pass. This differs from
 R19's and R21's `unsupported`, where the offer does not declare what they test. Content served is still a failure,
 whatever the server asked the facilitator. The CLI exits 1 if any check failed, and 3 only when nothing failed but a
-check is unsupported.
+check is unsupported and `--fail-on-unsupported` is set; by default it exits 0 and names the check in a warning.
 **How to fix it.** Let each paid request of a probe run reach `/settle`: lift a per-client limit or a payer block for the
 probe's run, and settle every payment that `/verify` accepts.
 

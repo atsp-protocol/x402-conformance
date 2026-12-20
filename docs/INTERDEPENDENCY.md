@@ -1628,9 +1628,9 @@ Every entry point is a thin wrapper over the same suite and corpus.
 | surface | names |
 |---|---|
 | pytest | `--x402-report-dir`, `--x402-share` |
-| x402conf | `--badge`, `--body`, `--cache`, `--dir`, `--evidence`, `--facilitator`, `--fail-on-error`, `--fault`, `--faults`, `--help`, `--junit`, `--keys`, `--malformed-header`, `--max-requests`, `--method`, `--min-interval`, `--offline`, `--operator-permission`, `--out`, `--probe-outbound`, `--root`, `--rpc`, `--sarif`, `--sdk`, `--share`, `--unpaid-head`, `--upstream-pin`, `--version`, `--well-known` |
-| x402conf-svm | `--arguments`, `--body`, `--by-method`, `--by-query`, `--cheap`, `--crash`, `--crash-kill`, `--crash-restart`, `--expensive`, `--fault`, `--full`, `--help`, `--max-requests`, `--method`, `--min-interval`, `--network`, `--no-initialize`, `--operator-permission`, `--out`, `--param`, `--port`, `--resource`, `--retry`, `--share`, `--siwx-cheap`, `--siwx-expensive`, `--start`, `--tool`, `--url`, `--version` |
-| action.yml inputs | `attest`, `binding-cheap-url`, `binding-expensive-url`, `binding-method-url`, `binding-param-url`, `binding-query-urls`, `binding-siwx-urls`, `crash`, `crash-kill`, `crash-restart`, `evidence`, `evidence-upload`, `facilitator-auth-host`, `facilitators`, `fail-on-error`, `full`, `github-token`, `network`, `not-applicable`, `offline`, `port`, `pr-comment`, `resource-url`, `resources`, `results-dir`, `retry`, `row`, `start` |
+| x402conf | `--badge`, `--body`, `--cache`, `--dir`, `--evidence`, `--facilitator`, `--fail-on-error`, `--fail-on-unsupported`, `--fault`, `--faults`, `--help`, `--json`, `--junit`, `--keys`, `--list-checks`, `--malformed-header`, `--max-requests`, `--method`, `--min-interval`, `--offline`, `--operator-permission`, `--out`, `--probe-outbound`, `--root`, `--rpc`, `--sarif`, `--sdk`, `--share`, `--timeout`, `--unpaid-head`, `--upstream-pin`, `--version`, `--well-known` |
+| x402conf-svm | `--arguments`, `--body`, `--by-method`, `--by-query`, `--cheap`, `--crash`, `--crash-kill`, `--crash-restart`, `--expensive`, `--fail-on-unsupported`, `--fault`, `--full`, `--help`, `--json`, `--list-checks`, `--max-requests`, `--method`, `--min-interval`, `--network`, `--no-initialize`, `--operator-permission`, `--out`, `--param`, `--port`, `--resource`, `--retry`, `--share`, `--siwx-cheap`, `--siwx-expensive`, `--start`, `--timeout`, `--tool`, `--url`, `--version` |
+| action.yml inputs | `attest`, `binding-cheap-url`, `binding-expensive-url`, `binding-method-url`, `binding-param-url`, `binding-query-urls`, `binding-siwx-urls`, `crash`, `crash-kill`, `crash-restart`, `evidence`, `evidence-upload`, `facilitator-auth-host`, `facilitators`, `fail-on-error`, `fail-on-unsupported`, `full`, `github-token`, `network`, `not-applicable`, `offline`, `port`, `pr-comment`, `resource-url`, `resources`, `results-dir`, `retry`, `row`, `start` |
 
 ## Action parameters: upstream and downstream
 
@@ -1646,7 +1646,7 @@ Read from `action.yml`: each step, the check ids its name gives, the inputs it c
 | Resource-server checks R0-R11, R14 and R20 (facilitator double on loopback) | R0, R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R14, R20 | `binding-cheap-url`, `binding-expensive-url`, `binding-method-url`, `binding-param-url`, `binding-query-urls`, `binding-siwx-urls`, `crash`, `crash-kill`, `crash-restart`, `full`, `network`, `port`, `resource-url`, `results-dir`, `retry`, `start` | `probe-build-failed`, `resource-server.json` | - |
 | Offline self-test F1-F23, F14a and S5 | S5, F1, F14a | `offline`, `results-dir` | `offline.json` | - |
 | SARIF and JUnit reports | - | `results-dir` | `junit.xml`, `x402-conformance.sarif` | - |
-| Summary | - | `binding-cheap-url`, `binding-method-url`, `binding-param-url`, `binding-query-urls`, `binding-siwx-urls`, `facilitators`, `fail-on-error`, `offline`, `resource-url`, `resources`, `results-dir` | - | - |
+| Summary | - | `binding-cheap-url`, `binding-method-url`, `binding-param-url`, `binding-query-urls`, `binding-siwx-urls`, `facilitators`, `fail-on-error`, `fail-on-unsupported`, `offline`, `resource-url`, `resources`, `results-dir` | - | - |
 | Evidence bundle for the matrix row (opt-in) | - | `evidence`, `network`, `results-dir`, `row` | - | - |
 | Upload the evidence bundle | - | `evidence`, `evidence-upload`, `row` | - | - |
 | Attestation for tier 2, Full suite (self-hosted) (opt-in) | - | `attest`, `network`, `not-applicable`, `results-dir`, `row` | - | - |
@@ -1671,6 +1671,7 @@ Read from `action.yml`: each step, the check ids its name gives, the inputs it c
 | `facilitator-auth-host` | Live checks S0-S4 (GET /supported only) |
 | `facilitators` | Live checks S0-S4 (GET /supported only); Summary |
 | `fail-on-error` | Summary |
+| `fail-on-unsupported` | Summary |
 | `full` | Resource-server checks R0-R11, R14 and R20 (facilitator double on loopback) |
 | `github-token` | Sticky pull request comment (opt-in) |
 | `network` | Evidence mode, before any request (testnet and devnet only); Resource-server checks R0-R11, R14 and R20 (facilitator double on loopback); Evidence bundle for the matrix row (opt-in); Attestation for tier 2, Full suite (self-hosted) (opt-in) |
