@@ -527,8 +527,8 @@ def badge(rows: list[dict[str, Any]], result: str | None = None) -> dict[str, An
     res = result or ("pass" if rows and not failed else "fail")
     if res == "pass":
         msg, color = f"pass {len(graded)}/{len(graded)}", "brightgreen"
-    elif res == "unsupported":
-        msg, color = "unsupported", "lightgrey"
+    elif res in ("unsupported", "incomplete"):
+        msg, color = res, "lightgrey"
     else:
         msg, color = (f"{failed} failing" if failed else "fail"), "red"
     return {"schemaVersion": 1, "label": "x402 conformance", "message": msg, "color": color}
@@ -704,12 +704,16 @@ def action_summary(env: dict[str, str] | None = None) -> int:
     for name, why in malformed:
         bad.append(f"{name}: {why}; see the step log")
     unsupported = False
+    # XC-294: a check that could not be graded is named in a warning, and the run reads incomplete, never pass; it fails
+    # the job only with fail-on-unsupported (X402C_FAIL_ON_UNSUPPORTED=true).
+    not_graded: list[str] = []
     for r in rows:
         if r["pass"] or r["severity"] != "error":
             continue
         if isinstance(r["detail"], dict) and r["detail"].get("status") == "unsupported":
             unsupported = True
-            bad.append(f"{r['target']}: unsupported, the probe can grade only Solana devnet or Base Sepolia exact routes")
+            not_graded.append(f"{r['target']}: {r['id']} unsupported, not graded (the probe can grade only Solana devnet "
+                              "or Base Sepolia exact routes)")
         elif r["id"] == "RX" and isinstance(r["detail"], dict):
             bad.append(f"{r['target']}: the probe did not complete: {r['detail'].get('error')}")
         else:
@@ -737,7 +741,8 @@ def action_summary(env: dict[str, str] | None = None) -> int:
             bad.append("resource-server.json: no check ran, so nothing passed; see the step log")
     if not any(want.values()):
         bad.append("nothing to check: set facilitators, resources, resource-url or offline")
-    result = "pass" if not bad else ("unsupported" if unsupported and len(bad) == 1 else "fail")
+    fail_unsupported = e.get("X402C_FAIL_ON_UNSUPPORTED", "false") == "true"
+    result = "fail" if bad else ("incomplete" if not_graded else "pass")
     out = [f"## x402 Conformance: {result}", "", "| target | check | result |", "|---|---|---|"]
     for r in rows:
         mark = "pass" if r["pass"] else ("FAIL" if r["severity"] == "error" else r["severity"])
@@ -772,7 +777,10 @@ def action_summary(env: dict[str, str] | None = None) -> int:
             f.write(f"result={result}\n")
     for b in bad:
         print(f"::error title=x402 Conformance::{b}")
-    return 1 if bad and e.get("X402C_FAIL", "true") == "true" else 0
+    for b in not_graded:
+        print(f"::{'error' if fail_unsupported else 'warning'} title=x402 Conformance::{b}")
+    failing = bool(bad) or (bool(not_graded) and fail_unsupported)
+    return 1 if failing and e.get("X402C_FAIL", "true") == "true" else 0
 
 
 def provenance() -> dict[str, str]:

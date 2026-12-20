@@ -114,10 +114,16 @@ inputs:
     default: x402-conformance
   fail-on-error:
     description: >-
-      Fail the job when any error-severity check fails, a requested run produced no results, or the probe found
-      nothing it could grade.
+      Fail the job when any error-severity check fails or a requested run produced no results. A check the probe could
+      not grade fails the job only with fail-on-unsupported.
     required: false
     default: "true"
+  fail-on-unsupported:
+    description: >-
+      Fail the job when nothing failed but a check could not be graded (unsupported). Off by default: the run then
+      reads incomplete, never pass, earns no badge, and each such check is named in a warning.
+    required: false
+    default: "false"
   pr-comment:
     description: >-
       "true" posts the result as one sticky pull request comment, updated in place on every run, with a fix link for
@@ -166,7 +172,7 @@ inputs:
     default: ""
 outputs:
   result:
-    description: '"pass" when every requested check passed, "unsupported" when the probe found nothing it could grade, otherwise "fail".'
+    description: '"pass" when every requested check passed, "incomplete" when nothing failed but a check could not be graded, otherwise "fail".'
     value: ${{ steps.summary.outputs.result }}
   results-dir:
     description: Directory holding live.json, resource-402.json, resource-server.json and offline.json.
@@ -324,6 +330,7 @@ runs:
         PYTHONPATH: ${{ github.action_path }}/src
         X402C_DIR: ${{ inputs.results-dir }}
         X402C_FAIL: ${{ inputs.fail-on-error }}
+        X402C_FAIL_ON_UNSUPPORTED: ${{ inputs.fail-on-unsupported }}
         X402C_WANT_LIVE: ${{ inputs.facilitators != '' }}
         X402C_WANT_402: ${{ inputs.resources != '' }}
         X402C_WANT_PROBE: ${{ inputs.resource-url != '' || inputs.binding-cheap-url != '' || inputs.binding-method-url != '' || inputs.binding-query-urls != '' || inputs.binding-param-url != '' || inputs.binding-siwx-urls != '' }}

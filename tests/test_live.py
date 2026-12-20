@@ -361,7 +361,10 @@ class Live(unittest.TestCase):
             with open(os.path.join(d, "resource-server.json"), "w") as f:
                 json.dump({"resource": "http://x/paid", "results": [
                     {"check": "R0 unpaid", "pass": False, "status": "unsupported", "detail": {}}]}, f)
-            self.assertEqual(self._summary(d, X402C_WANT_PROBE=1), (1, "result=unsupported"))
+            # XC-294 (recorded exception, Sheet C): incomplete, never pass; the job fails only with fail-on-unsupported.
+            self.assertEqual(self._summary(d, X402C_WANT_PROBE=1), (0, "result=incomplete"))
+            os.remove(os.path.join(d, "out"))
+            self.assertEqual(self._summary(d, X402C_WANT_PROBE=1, X402C_FAIL_ON_UNSUPPORTED=1), (1, "result=incomplete"))
 
     def test_action_summary_passes_complete_results(self):
         with tempfile.TemporaryDirectory() as d:
