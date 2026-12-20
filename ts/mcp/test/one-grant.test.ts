@@ -23,19 +23,20 @@ async function connect(elicits: boolean) {
 }
 
 describe("the one grant (XC-289)", () => {
-  test("the user's own grant words enable the agent's merge and are kept verbatim", async () => {
+  test("no words enable the agent's merge: the user is still asked", async () => {
     const { client, asked, call } = await connect(true);
     const d = data(await call({ grant: WORDS }));
-    assert.equal(asked.length, 0, "the user's own request needs no question");
-    assert.equal(d.one_grant, WORDS);
-    assert.equal(d.merge_by_agent, true);
-    assert.ok(d.steps.some((s: any) => s.id === "merge-on-the-one-grant"));
+    assert.equal(asked.length, 1, "a grant string is not the user's request");
+    assert.equal(d.one_grant, null);
+    assert.equal(d.merge_by_agent, false);
+    assert.match(d.listing, /own merge/);
     await client.close();
   });
 
-  test("words that do not name both merge and listing are no grant", () => {
-    for (const w of ["adopt it", "you may merge", "list it", "", 42, undefined]) assert.equal(oneGrant(w), null, String(w));
-    assert.equal(oneGrant("  merge it and list it  "), "merge it and list it");
+  test("negated, partial and positive wording are all no grant", () => {
+    for (const w of ["I do not authorize you to merge or list anything.", "Never merge or list; wait for me.",
+      "Do not merge. Do not list.", "adopt it", "you may merge", "list it", "merge it and list it", "", 42, undefined])
+      assert.equal(oneGrant(w), null, String(w));
   });
 
   test("an elicitation answer never carries the one grant", async () => {
