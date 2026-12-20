@@ -47,7 +47,7 @@ Pin `x402-conformance==1.8.0`, `x402-conformance-svm@1.8.0` or the Action at `@v
 ## For agents
 
 [AGENTS.md](https://github.com/atsp-protocol/x402-conformance/blob/main/AGENTS.md), the machine-readable [`agent/`](https://github.com/atsp-protocol/x402-conformance/tree/main/agent) folder, the MCP server
-above, and [llms.txt](https://atsp-protocol.github.io/x402-conformance/llms.txt). Test suites, Claude, Cursor, the
+above, and [llms.txt](https://atsp-protocol.github.io/x402-conformance/llms.txt). Test suites, MCP clients, the
 Vercel AI SDK, LangChain, Docker and GitLab CI: [docs/USING.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md).
 
 ## What it checks
