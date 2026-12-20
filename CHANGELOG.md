@@ -2,6 +2,8 @@
 ## Unreleased
 - XC-297: every snippet an adopter copies names the major tag of the version the tree states, derived in one place
   (`tools/agent_surface.py` `major_tag()`), so the 2.0.0 bump moves them all to `@v2` together; pinned refs are kept.
+- Breaking: a run in which nothing failed but a check could not be graded (unsupported) now exits 0 and names each such check in a warning; `--fail-on-unsupported` (both CLIs) and the Action input `fail-on-unsupported` restore exit 3 and the failing job exactly. The result, the summary, SARIF and JUnit read `incomplete`, never `pass`, and no badge is given. This is the reason the next release is 2.0.0 (XC-294).
+- XC-294: every subcommand of both CLIs takes `--json`, `--list-checks` (the checks it can run, nothing sent) and `--timeout`; every flag that worked before still works. The Action's `result` output reads `incomplete` where it read `unsupported`.
 - XC-283 follow-up: registry/metadata.json names the project site as the website, as the registry entry does since the
   icon change, so every generated directory entry and server.json agree again (main was red on test_registry_metadata).
 - XC-302: the Safety Index says when a run was partial: complete is false when any check could not be graded, and

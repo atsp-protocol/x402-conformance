@@ -313,12 +313,16 @@ a host is a usage error. CDP uses short-lived JWTs, so mint one just before the 
 
 | command | 0 | 1 | 2 | 3 |
 |---|---|---|---|---|
-| `x402conf live`, `x402conf resource` | done (with `--fail-on-error`: no error-severity check failed) | with `--fail-on-error`, an error-severity check failed, S0 included | usage or configuration error | – |
-| `x402conf offline` | the reference passes every check and every fault-injected double is caught | otherwise | usage error | – |
-| `x402conf report` | reports written (with `--fail-on-error`: and nothing failed) | with `--fail-on-error`, an error-severity check failed | usage error, or no results JSON in the directory | – |
+| `x402conf live`, `x402conf resource` | done (with `--fail-on-error`: no error-severity check failed) | with `--fail-on-error`, an error-severity check failed, S0 included | usage or configuration error | with `--fail-on-unsupported`, nothing failed but a check is unsupported |
+| `x402conf offline` | the reference passes every check and every fault-injected double is caught | otherwise | usage error | with `--fail-on-unsupported`, nothing failed but a check is unsupported |
+| `x402conf report` | reports written (with `--fail-on-error`: and nothing failed); an unsupported row is not a failure, and the summary reads `incomplete` | with `--fail-on-error`, an error-severity check failed | usage error, or no results JSON in the directory | with `--fail-on-unsupported`, nothing failed but a check is unsupported |
 | `x402conf devnet` | the facilitator under test passes, and with `--faults` every fault-injected build is caught | otherwise (the current reference exits `1` on F4, see [Results](#results)) | usage error | – |
-| `x402conf-svm probe` | every requested check (R0-R10, R11, R14, R20) passes | a check failed | usage error, or the run couldn't complete: a port in use, your `--start` server exited or never answered | nothing failed, but a check is unsupported: your server offers no network the probe grades, or R3-R9 never reached their fault (no `/settle` call), or the route answered a redirect, which no probe follows |
+| `x402conf-svm probe` | nothing failed (each check that could not be graded is named in a warning) | a check failed | usage error, or the run couldn't complete: a port in use, your `--start` server exited or never answered | nothing failed, but a check is unsupported, with `--fail-on-unsupported`: your server offers no network the probe grades, or R3-R9 never reached their fault (no `/settle` call), or the route answered a redirect, which no probe follows |
 | `x402conf --help`, `--version`, `x402conf-svm --help`, `--version` | always | – | – | – |
+
+Every subcommand of both CLIs also takes `--json` (print the run as JSON), `--list-checks` (print the checks it can
+run, as JSON, and exit; nothing is sent), `--timeout SECONDS` (the longest any one request may take) and
+`--fail-on-unsupported`. Before 2.0.0 a run with an unsupported check and nothing failed exited 3 by default.
 
 With `--out`, the probe writes its results file on every outcome, errors included.
 
@@ -346,7 +350,8 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 | `port` | `4402` | Loopback port for the facilitator double |
 | `offline` | `true` | Also run the F1-F23, F14a and S5 self-test of the suite (it tests the suite, not your code; set `false` to skip) |
 | `results-dir` | `x402-conformance` | Where `live.json`, `resource-402.json`, `resource-server.json` and `offline.json` are written |
-| `fail-on-error` | `true` | Fail the job when a check fails, a requested run left no results, or the probe found nothing to grade |
+| `fail-on-error` | `true` | Fail the job when a check fails or a requested run left no results |
+| `fail-on-unsupported` | `false` | Also fail the job when nothing failed but a check could not be graded; without it the run reads `incomplete` and each such check is named in a warning |
 | `pr-comment` | `false` | `true` posts one sticky pull request comment with the result and a fix link per failed check (needs `permissions: { pull-requests: write }`) |
 | `github-token` | the job token | Token used for `pr-comment`; the default job token is enough |
 | `evidence` | `false` | `true` writes the run as one matrix row's evidence bundle (`run.json`, a README and `SHA256SUMS`) in `<results-dir>/evidence-bundle/<row>` and uploads it as an artifact; testnet and devnet only, a mainnet network is refused before any request ([docs/RUN-IT-YOURSELF.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/RUN-IT-YOURSELF.md)) |
@@ -357,7 +362,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 
 | output | value |
 |---|---|
-| `result` | `pass` when every requested check passed, `unsupported` when the probe found nothing it could grade, otherwise `fail` |
+| `result` | `pass` when every requested check passed, `incomplete` when nothing failed but a check could not be graded, otherwise `fail` |
 | `results-dir` | the directory holding the results JSON |
 | `badge` | `<results-dir>/badge.json`, a shields.io endpoint badge |
 | `pr-comment` | `<results-dir>/pr-comment.md`, the sticky comment body |

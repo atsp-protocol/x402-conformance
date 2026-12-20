@@ -265,6 +265,11 @@ def requirements(state: Json, fee_payer: str) -> Json:
 
 
 def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if "--list-checks" in args:  # XC-294: answered before anything else; nothing is sent
+        from .. import cli as C
+        print(C.list_checks("devnet"))
+        return 0
     ap = argparse.ArgumentParser(prog="x402conf devnet")
     ap.add_argument("--facilitator", help="base URL; default: start the self-hosted reference on loopback")
     ap.add_argument("--operator-permission", help="reference to the operator's written permission (required off loopback)")
@@ -272,7 +277,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--keys", default=os.environ.get("X402C_KEYS"), help="throwaway devnet keypair directory, outside the repo")
     ap.add_argument("--faults", action="store_true", help="also run each fault-injected build of the reference")
     ap.add_argument("--evidence", help="directory for run.json and SHA256SUMS")
-    a = ap.parse_args(argv)
+    ap.add_argument("--json", action="store_true", help="print the run as JSON (the default)")
+    ap.add_argument("--list-checks", action="store_true", help="print the checks this runs, as JSON, and exit")
+    ap.add_argument("--timeout", type=float, metavar="SECONDS",
+                    help="the longest one /verify or /settle may take (default 90)")
+    ap.add_argument("--fail-on-unsupported", action="store_true",
+                    help="exit 3 when nothing failed but a check could not be graded")
+    a = ap.parse_args(args)
+    if a.timeout is not None and not a.timeout > 0:
+        ap.error("--timeout must be more than 0 seconds")
     if not a.keys:
         ap.error("--keys or X402C_KEYS is required")
     chain = RpcChain(a.rpc)
@@ -287,7 +300,7 @@ def main(argv: list[str] | None = None) -> int:
             procs.append(_spawn(env, 4021))
             targets = {"reference": "http://127.0.0.1:4021"}
         for name, url in targets.items():
-            fac = HttpFacilitator(url, permission=a.operator_permission)
+            fac = HttpFacilitator(url, timeout=a.timeout or 90, permission=a.operator_permission)
             sup = fac.supported()
             fp = next(k["extra"]["feePayer"] for k in sup["kinds"]
                       if k.get("x402Version") == 2 and k.get("network") == S.SOLANA_DEVNET and k.get("scheme") == "exact")

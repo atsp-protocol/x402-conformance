@@ -261,12 +261,21 @@ describe("CLI", () => {
     assert.equal((await cli(["demo", "--fault", "nope"])).code, 2);
   });
   // XC-140: R3-R9 can now be unsupported in a run where another check failed; the failure decides the exit code.
-  for (const [fault, code] of [["refuse_before_settle", 1], ["refuse_after_first", 3]] as const) {
-    test(`CLI exit ${code} on ${fault}: a run with a fail exits 1, whatever else is unsupported`, async () => {
+  // XC-294 (recorded exception, Sheet C): with nothing failed, unsupported exits 0 by default and names each unsupported
+  // check in a warning; --fail-on-unsupported restores exit 3 exactly.
+  for (const [fault, code, flags, how] of [
+    ["refuse_before_settle", 1, [], ""],
+    ["refuse_after_first", 3, ["--fail-on-unsupported"], " with --fail-on-unsupported"],
+    ["refuse_after_first", 0, [], " by default"],
+  ] as const) {
+    test(`CLI exit ${code} on ${fault}${how}: a run with a fail exits 1, whatever else is unsupported`, async () => {
       const ex = join(new URL("../example/server.js", import.meta.url).pathname);
       const r = await withPorts(1, ([port]) => cli(["probe", "--resource", `http://127.0.0.1:${port}/paid`, "--port", "0",
-        "--start", `PORT=${port} EXAMPLE_FAULT=${fault} node ${ex}`]));
+        "--start", `PORT=${port} EXAMPLE_FAULT=${fault} node ${ex}`, ...flags]));
       assert.equal(r.code, code, r.err + r.out);
+      if (fault === "refuse_after_first") {
+        assert.match(r.err, /warning: unsupported, not graded: R3, R4, R5, R6, R7, R8, R9/, r.err);
+      }
       const doc = lastDoc(r.out);
       const st = Object.fromEntries(doc.results.map((x: any) => [x.check.split(" ")[0], x.status]));
       for (const id of ["R3", "R4", "R5", "R6", "R7", "R8", "R9"]) assert.equal(st[id], "unsupported", JSON.stringify(st));

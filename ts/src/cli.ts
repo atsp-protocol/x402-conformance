@@ -32,7 +32,7 @@ import { probeAbort } from "./abort.js";
 import { probeVerifyFaults } from "./verify-faults.js";
 import { probeIdenticalPayment } from "./same-payment.js";
 import { probeSettlementResponse } from "./settlement-response.js";
-import { EVIDENCE_FORMAT, label } from "./catalog.js";
+import { CATALOG, EVIDENCE_FORMAT, checkId, label } from "./catalog.js";
 import { provenance } from "./provenance.js";
 import { MOCK_FAULTS, startMockResource } from "./mock-server.js";
 import { commandControl, probeCrash, SpawnedServer, type ServerControl } from "./crash.js";
@@ -107,15 +107,55 @@ usage:
 
 Every run's JSON has the same check IDs and report fields as the Python CLI, the Action, the test matchers, the MCP
 server and the Docker image. X402CONF_VIA names the entry point in the report and User-Agent (no telemetry).
-exit codes: 0 all pass, 1 a check failed, 2 usage error or the run could not complete,
-            3 nothing failed but a check could not be graded (unsupported: the server offers no network the probe
-              grades, or R3-R9 never reached the fault they test); any failed check exits 1`;
+every subcommand also takes:
+  --json      print the run as JSON (the default for probe, resource, live and mcp; demo prints a table without it)
+  --list-checks  print the checks this subcommand can run, as JSON, and exit; nothing is sent
+  --timeout   the longest any one request may take, in seconds
+  --fail-on-unsupported  exit 3 when nothing failed but a check could not be graded (the default exits 0 and prints
+              a warning naming each one)
+
+exit codes: 0 nothing failed (a check that could not be graded is reported unsupported, with a warning, unless
+              --fail-on-unsupported), 1 a check failed, 2 usage error or the run could not complete,
+            3 nothing failed, but a check is unsupported, with --fail-on-unsupported (the server offers no network the
+              probe grades, or R3-R9 never reached the fault they test); any failed check exits 1`;
 
 const BINDING = ["cheap", "expensive", "by-method", "by-query", "param", "siwx-cheap", "siwx-expensive"];
 const FLAGS = new Set(["--resource", "--port", "--start", "--out", "--network", "--url", "--crash-kill", "--crash-restart",
   "--min-interval", "--max-requests", "--tool", "--arguments", "--operator-permission", "--method", "--body",
   ...BINDING.map((b) => `--${b}`)]);
-const BOOL = new Set(["--share", "--crash", "--retry", "--full", "--no-initialize"]);
+const BOOL = new Set(["--share", "--crash", "--retry", "--full", "--no-initialize", "--json", "--list-checks",
+  "--fail-on-unsupported"]);
+FLAGS.add("--timeout");
+
+/** The checks each subcommand can run, from the catalogue (XC-294): what --list-checks prints. */
+const RUNS: Record<string, (id: string) => boolean> = {
+  probe: (id) => /^R\d/.test(id),
+  resource: (id) => /^P\d/.test(id),
+  live: (id) => /^P\d/.test(id) || id === "R16a" || id === "R24",
+  mcp: (id) => id === "X1" || ["P3", "P4", "P5", "P7"].includes(id),
+  demo: (id) => /^R(10|[0-9])$/.test(id),
+};
+
+export function listChecks(cmd: string): string {
+  const checks = Object.entries(CATALOG).filter(([id]) => RUNS[cmd](id))
+    .map(([id, c]) => ({ id, profile: c.profile, basis: c.basis }));
+  return JSON.stringify({ command: cmd, checks }, null, 1);
+}
+
+/** The exit code for a run with no error: 1 when a check failed; otherwise 0, or 3 with --fail-on-unsupported when a
+ * check could not be graded. Each unsupported check is named on stderr either way (XC-294). */
+export function exitFor(results: { check: string; pass: boolean; status?: string; severity?: string }[],
+    failOnUnsupported: boolean, failed: boolean): number {
+  const unsupported = results.filter((r) => r.status === "unsupported").map((r) => checkId(r.check));
+  if (unsupported.length) {
+    console.error(`x402conf-svm: warning: unsupported, not graded: ${unsupported.join(", ")}` +
+      (failOnUnsupported ? "" : " (exit 0; --fail-on-unsupported makes this exit 3)"));
+  }
+  if (failed) return 1;
+  return unsupported.length && failOnUnsupported ? 3 : 0;
+}
+
+const timeoutMs = (o: Record<string, string>, d: number) => (o.timeout !== undefined ? Number(o.timeout) * 1000 : d);
 
 function bindingTargets(o: Record<string, string>): BindingTargets | string | null {
   if (!BINDING.some((b) => o[b])) return null;
@@ -135,6 +175,7 @@ function parse(argv: string[]): Record<string, string> | number {
   if (argv.includes("--help") || argv.includes("-h")) { console.log(USAGE); return 0; }
   if (argv.includes("--version") || argv.includes("-V")) { console.log(VERSION); return 0; }
   if (!["probe", "resource", "live", "mcp"].includes(argv[0])) { console.error(USAGE); return 2; }
+  if (argv.includes("--list-checks")) { console.log(listChecks(argv[0])); return 0; }
   const o: Record<string, string> = { cmd: argv[0] };
   for (let i = 1; i < argv.length; i += 2) {
     const k = argv[i], v = argv[i + 1];
@@ -150,6 +191,9 @@ function parse(argv: string[]): Record<string, string> | number {
   }
   if (o["max-requests"] !== undefined && !/^[1-9]\d*$/.test(o["max-requests"])) {
     console.error("x402conf-svm: --max-requests must be a whole number, at least 1"); return 2;
+  }
+  if (o.timeout !== undefined && !(Number(o.timeout) > 0)) {
+    console.error("x402conf-svm: --timeout must be more than 0 seconds"); return 2;
   }
   if (o.full && o.cmd !== "probe") { console.error(`x402conf-svm: --full goes with probe\n\n${USAGE}`); return 2; }
   if (o.full && !o.resource) { console.error(`x402conf-svm: --full needs --resource\n\n${USAGE}`); return 2; }
@@ -282,13 +326,14 @@ async function resourceMain(o: Record<string, string>): Promise<number> {
       console.error(`x402conf-svm: --body ${o.body} could not be read: ${e instanceof Error ? e.message : String(e)}`); return 2;
     }
   }
-  const report = await checkPaymentRequired(o.url, { via: via(), fetch: f, method, body, operatorPermission: o["operator-permission"] });
+  const report = await checkPaymentRequired(o.url, { via: via(), fetch: f, method, body, operatorPermission: o["operator-permission"],
+    timeoutMs: timeoutMs(o, 15_000) });
   const doc: Record<string, unknown> = { tool: `x402-conformance-svm ${VERSION}`, run_at: report.run_at, target: o.url,
     // A non-GET run is "resource-unpaid", the mode the matrix tools already read beside "resource-GET-only".
     mode: method === "GET" ? "resource-GET-only" : "resource-unpaid", checks: report.results, pacing: pacing(o, f),
     ...(method !== "GET" ? { method, operator_permission: o["operator-permission"] ?? null } : {}) };
   finish(o, "resource-402", o.url, report.results, doc);
-  return report.summary.failed ? 1 : 0;
+  return exitFor(report.results as any, !!o["fail-on-unsupported"], report.summary.failed > 0);
 }
 
 /** live: P1-P7 from one unpaid GET, then R16a (one HEAD, on loopback or with --operator-permission) and R24 (its own
@@ -303,7 +348,7 @@ async function liveMain(o: Record<string, string>): Promise<number> {
   const skipped: string[] = [];
   const head = !headNeedsPermission(o.url, o["operator-permission"]);
   try {
-    const answer = await fetch402(o.url, { via: via(), fetch: f });
+    const answer = await fetch402(o.url, { via: via(), fetch: f, timeoutMs: timeoutMs(o, 15_000) });
     results = check402(answer) as Result[];
     if (answer.status === 402) {
       if (head) {
@@ -323,7 +368,8 @@ async function liveMain(o: Record<string, string>): Promise<number> {
   doc.pacing = pacing(o, f);
   if (skipped.length) doc.skipped = skipped;
   finish(o, "resource-402", o.url, results, doc);
-  return results.some((r) => !r.pass && r.status === "fail" && (r as any).severity !== "warning") ? 1 : 0;
+  return exitFor(results, !!o["fail-on-unsupported"],
+    results.some((r) => !r.pass && r.status === "fail" && (r as any).severity !== "warning"));
 }
 
 /** mcp: one unpaid tools/call (after initialize unless --no-initialize), paced and logged; X1, then P3-P5 and P7 on
@@ -337,7 +383,8 @@ async function mcpMain(o: Record<string, string>): Promise<number> {
   const skipped: string[] = [];
   try {
     results = await checkMcpSeller({ url: o.url, tool: o.tool, arguments: JSON.parse(o.arguments ?? "{}") },
-      { fetch: f as typeof fetch, initialize: !o["no-initialize"], operatorPermission: o["operator-permission"], via: via() });
+      { fetch: f as typeof fetch, initialize: !o["no-initialize"], operatorPermission: o["operator-permission"], via: via(),
+        timeoutMs: timeoutMs(o, 15_000) });
   } catch (e) {
     if (!(e instanceof RequestBudgetExceeded)) throw e;
     skipped.push(e.message);
@@ -346,7 +393,8 @@ async function mcpMain(o: Record<string, string>): Promise<number> {
   doc.pacing = pacing(o, f);
   if (skipped.length) doc.skipped = skipped;
   finish(o, "resource-402", o.url, results, doc);
-  return results.some((r) => !r.pass && r.status === "fail" && (r as any).severity !== "warning") ? 1 : 0;
+  return exitFor(results, !!o["fail-on-unsupported"],
+    results.some((r) => !r.pass && r.status === "fail" && (r as any).severity !== "warning"));
 }
 
 /** One line per check, a fix link under each failure. */
@@ -359,12 +407,18 @@ export function table(results: Labelled[]): string {
 
 async function demo(argv: string[]): Promise<number> {
   const o: Record<string, string> = {};
-  for (let i = 0; i < argv.length; i += 2) {
-    if (!["--fault", "--out"].includes(argv[i]) || argv[i + 1] === undefined) {
-      console.error(`x402conf-svm: unknown or incomplete option ${argv[i]}\n\n${USAGE}`);
+  for (let i = 0; i < argv.length; i++) {
+    const k = argv[i];
+    if (["--json", "--list-checks", "--fail-on-unsupported"].includes(argv[i])) { o[k.slice(2)] = "1"; continue; }
+    if (!["--fault", "--out", "--timeout"].includes(argv[i]) || argv[i + 1] === undefined || argv[i + 1].startsWith("--")) {
+      console.error(`x402conf-svm: unknown or incomplete option ${k}\n\n${USAGE}`);
       return 2;
     }
-    o[argv[i].slice(2)] = argv[i + 1];
+    o[k.slice(2)] = argv[++i];
+  }
+  if (o["list-checks"]) { console.log(listChecks("demo")); return 0; }
+  if (o.timeout !== undefined && !(Number(o.timeout) > 0)) {
+    console.error("x402conf-svm: --timeout must be more than 0 seconds"); return 2;
   }
   if (o.fault && !(MOCK_FAULTS as readonly string[]).includes(o.fault)) {
     console.error(`x402conf-svm: --fault must be one of ${MOCK_FAULTS.join(", ")}`);
@@ -375,7 +429,7 @@ async function demo(argv: string[]): Promise<number> {
   const mock = await startMockResource(double.url, o.fault ?? "");
   let results: Labelled[];
   try {
-    results = (await probe(mock.url, double, { network: "auto", deadlineMs: 10_000 })).map(label);
+    results = (await probe(mock.url, double, { network: "auto", deadlineMs: timeoutMs(o, 10_000) })).map(label);
   } finally {
     await mock.close();
     await double.close();
@@ -387,12 +441,16 @@ async function demo(argv: string[]): Promise<number> {
       resource: "demo://bundled-mock" + (o.fault ? `?fault=${o.fault}` : ""), demo: true, seconds: Number(secs),
       results }, null, 1) + "\n");
   }
+  if (o.json) {
+    console.log(JSON.stringify({ tool: `x402-conformance-svm ${VERSION}`, demo: true, seconds: Number(secs), results }, null, 1));
+    return exitFor(results, !!o["fail-on-unsupported"], results.some((r) => !r.pass && r.status !== "unsupported"));
+  }
   console.log(`x402conf-svm ${VERSION} demo: a bundled mock resource server${o.fault ? ` (fault: ${o.fault})` : ""} ` +
     "behind a facilitator double on loopback. No wallet, no chain.\n");
   console.log(table(results) + ` in ${secs} s\n`);
   console.log("Next, point it at your own server (it gets X402_FACILITATOR_URL and must use it):\n" +
     "  npx x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start \"node server.js\"");
-  return results.every((r) => r.pass) ? 0 : 1;
+  return exitFor(results, !!o["fail-on-unsupported"], results.some((r) => !r.pass && r.status !== "unsupported"));
 }
 
 async function main(): Promise<number> {
@@ -440,7 +498,8 @@ async function main(): Promise<number> {
     if (exited()) throw new RunError(`${exited()} before it answered at ${resource}`);
     if (!up) throw new RunError(`no answer from ${resource} within 60 s`);
     const net = o.network as Network | "auto" | undefined;
-    if (o.resource) results = await probe(o.resource, double, { network: net, via: via(), operatorPermission });
+    if (o.resource) results = await probe(o.resource, double, { network: net, via: via(), operatorPermission,
+      ...(o.timeout !== undefined ? { deadlineMs: timeoutMs(o, 60_000) } : {}) });
     if (binding) {
       const offered = results.find((r) => r.check.startsWith("R0"))?.detail as any;
       const bnet = (o.network && o.network !== "auto" ? o.network : offered?.network) as string | undefined;
@@ -481,9 +540,9 @@ async function main(): Promise<number> {
   finish(o, "resource-server", resource, doc.results as Labelled[], doc);
   if (doc.error) { console.error(`x402conf-svm: ${doc.error}`); return 2; }
   // A failure outranks "unsupported": a run in which any check failed exits 1, whatever else could not be graded (XC-140).
-  if (results.some((r) => !r.pass && r.status === "fail")) return 1;
-  if (results.some((r) => r.status === "unsupported")) return 3;
-  return results.every((r) => r.pass) ? 0 : 1;
+  // With nothing failed, an unsupported check exits 3 only with --fail-on-unsupported (XC-294).
+  return exitFor(results, !!o["fail-on-unsupported"],
+    results.some((r) => !r.pass && r.status !== "unsupported" && r.status !== "not_applicable"));
 }
 
 // Exit only once stdout and stderr have flushed. On macOS a pipe is written asynchronously, and process.exit() drops

@@ -1,11 +1,9 @@
-"""The Action installs only from its lockfile and runs no dependency's install script in a caller's job.
+"""The Action installs nothing in a caller's job: it runs a prebuilt probe that is committed to this repository.
 
-action.yml builds the TypeScript probe inside the CALLER's job (`npm ci` then `npm run build` in the Action's ts/). An
-install script of any package in ts/package-lock.json would run there with the caller's token and environment.
-`npm ci` installs exactly the lockfile (it fails when package.json and the lock disagree); `--ignore-scripts` stops
-preinstall/install/postinstall scripts. The build itself is `tsc -p .`, which needs no install script.
-Dev dependencies stay installed: the build needs typescript and @types/node, and the probe imports viem/accounts and
-@x402/extensions/sign-in-with-x at run time for the SIWX checks (src/siwx.ts, src/binding.ts).
+action.yml once built the TypeScript probe inside the CALLER's job (`npm ci` then `npm run build`), so an install script
+of any package in the lockfile would have run there with the caller's token and environment. Since XC-294 the probe is
+built once, here, by tools/build_action.py in a pinned image (action-dist/, its --check byte for byte and tracked by
+git), and action.yml runs that file: no npm command runs in the caller's job at all.
 """
 import re
 import unittest
@@ -26,14 +24,16 @@ class ActionInstall(unittest.TestCase):
         self.text = (ROOT / "action.yml").read_text(encoding="utf-8")
         self.cmds = npm_commands(self.text)
 
-    def test_the_action_has_an_npm_step(self):
-        self.assertTrue(any(c.startswith("npm ci") for c in self.cmds), self.cmds)
+    def test_the_action_installs_nothing_in_the_callers_job(self):
+        installs = [c for c in self.cmds if re.match(r"npm\s+(i|install|add|ci|run|exec)\b", c)]
+        self.assertEqual(installs, [], "the Action runs the prebuilt probe; no npm install or build in the caller's job")
 
-    def test_every_install_is_npm_ci_from_the_lockfile(self):
-        installs = [c for c in self.cmds if re.match(r"npm\s+(i|install|add|ci)\b", c)]
-        self.assertTrue(installs, self.cmds)
-        for c in installs:
-            self.assertTrue(c.startswith("npm ci"), f"not a lockfile install: {c}")
+    def test_the_action_runs_the_committed_prebuilt_probe(self):
+        import subprocess
+        self.assertIn("action-dist/dist/src/probe.mjs", self.text)
+        r = subprocess.run(["git", "-C", str(ROOT), "ls-files", "--error-unmatch", "action-dist/dist/src/probe.mjs"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, "the prebuilt probe must be tracked by git, not only present on disk")
 
     def test_no_install_script_runs_in_the_callers_job(self):
         for c in self.cmds:
