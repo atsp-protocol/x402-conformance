@@ -1,0 +1,7 @@
+// The x402 Range Worker. The owner deploys it from his own shell (see ../DEPLOY.md); no token lives in any file.
+{
+  "name": "x402conf-range",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true
+}

@@ -8,6 +8,9 @@
   agent offers once and stars (with the user's own gh login) only on the user's explicit yes or a star consent in
   the request; never on its own, never twice.
 - XC-166-AC02 built: a maintainer package run may name a version newer than the row's if that version is published on its registry, as a candidate run recorded in run.json (candidate.row_version); row_from_evidence --update then moves the row to it. An older, pre-release or unpublished version, or any other version from a local path, is refused.
+- XC-286: x402_explain_check returns, beside the FIXES.md entry, the public corpus cases that failed the check (or none yet) and the check's spec anchor from docs/check-ids.json (or none recorded); the MCP package ships both with its build.
+- XC-279: the Cloudflare deploy kit (deploy/cloudflare): the Range as a Worker serving, byte for byte, the answers tools/range_worker.py records from src/x402conf/range.py on the owner's workers.dev host; the hosted MCP surface's container config (built from the repository root, TRUST_PROXY=cloudflare, internet on, the paid tier's settings from Worker secrets); verify.sh for a deployed Range. No seat deploys; no token is in any file.
+- XC-275: the Range (src/x402conf/range.py): deliberately broken x402 answers, one per read-only check (P1-P7, S1-S4) at /range/<id>, from a base fixed at start (Host is never reflected), bound to 127.0.0.1 unless told otherwise; static, no signing, no payment, no outbound call.
 - XC-276: the MCP server has x402_adopt, which returns the adoption plan only once the user has asked to adopt:
   with no request recorded it asks through MCP elicitation, never asks again for repo-write or ci-run, never
   takes the answer as listing consent, and gives a client without elicitation the request text and no steps.
