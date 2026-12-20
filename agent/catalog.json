@@ -1,6 +1,6 @@
 {
   "schema": "x402-conformance.check-catalog/1",
-  "suite_version": "1.8.0",
+  "suite_version": "2.0.0",
   "catalogue_scope": "main: every check in the tree, including the ones not in the latest release",
   "counts": {
     "total": 99,

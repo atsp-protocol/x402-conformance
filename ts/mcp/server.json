@@ -18,20 +18,20 @@
     }
   ],
   "websiteUrl": "https://atsp-protocol.github.io/x402-conformance/",
-  "version": "1.8.0",
+  "version": "2.0.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "x402-conformance-mcp",
-      "version": "1.8.0",
+      "version": "2.0.0",
       "transport": {
         "type": "stdio"
       }
     },
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/atsp-protocol/x402-conformance:1.8.0",
+      "identifier": "ghcr.io/atsp-protocol/x402-conformance:2.0.0",
       "transport": {
         "type": "stdio"
       }
@@ -40,7 +40,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://x402conf-mcp.ledgerguard-global.workers.dev/mcp"
+      "url": "https://mcp.x402conformance.dev/mcp"
     }
   ]
 }
