@@ -29,7 +29,7 @@ npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start 
 
 In CI: `uses: atsp-protocol/x402-conformance@v1` with `resource-url` and `start` ([the Action](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#github-action)).
 Exit codes: `0` nothing failed; `1` a check failed; `2` usage or run error; `3` nothing failed, but a check is unsupported
-(only with `--fail-on-unsupported`; by default it exits 0 and a warning names it; [all of them](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#cli)).
+(only with `--fail-on-unsupported`; by default the run reads incomplete, exits 0 and a warning names it; [all of them](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#cli)).
 
 ## Install
 
@@ -113,6 +113,7 @@ A client run installs the project's published client release in a container with
 [Results](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#results) · [Roadmap](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ROADMAP.md) · [How this repo is verified](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#how-this-repo-is-verified) ·
 [Add the badge](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#add-the-badge) · [Who uses it](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#who-uses-it) · [Who should use this](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#who-should-use-this) ·
 [Security](https://github.com/atsp-protocol/x402-conformance/blob/main/SECURITY.md) · [Contributing](https://github.com/atsp-protocol/x402-conformance/blob/main/CONTRIBUTING.md) ·
-[Governance](https://github.com/atsp-protocol/x402-conformance/blob/main/GOVERNANCE.md) · [Changelog](https://github.com/atsp-protocol/x402-conformance/blob/main/CHANGELOG.md)
+[Governance](https://github.com/atsp-protocol/x402-conformance/blob/main/GOVERNANCE.md) · [Changelog](https://github.com/atsp-protocol/x402-conformance/blob/main/CHANGELOG.md) ·
+[Glossary](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GLOSSARY.md)
 
 Apache-2.0. See [LICENSE](https://github.com/atsp-protocol/x402-conformance/blob/main/LICENSE) and [NOTICE](https://github.com/atsp-protocol/x402-conformance/blob/main/NOTICE).
