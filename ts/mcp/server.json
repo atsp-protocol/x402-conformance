@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.atsp-protocol/x402-conformance",
   "title": "x402 Conformance",
-  "description": "x402 payment safety checks: validate a 402 answer, prove a server never serves before settlement.",
+  "description": "x402 conformance: validate a 402 answer, prove a server never serves before settlement.",
   "repository": {
     "url": "https://github.com/atsp-protocol/x402-conformance",
     "source": "github",
