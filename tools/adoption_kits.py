@@ -104,11 +104,14 @@ def dockerfile(slug: str) -> str:
                 "WORKDIR /src/examples/typescript",
                 f'RUN pnpm install --frozen-lockfile --filter "{i["package"]}..." && '
                 f'pnpm --filter "{i["package"]}^..." run build',
-                f"WORKDIR /src/{i['example']}"]
+                f"WORKDIR /src/{i['example']}",
+                "USER node"]
     else:
         body = [f"RUN pip install --no-cache-dir uv=={UV}", *src, f"WORKDIR /src/{i['example']}",
                 "RUN uv sync --frozen --no-dev",
-                f'ENV PATH="/src/{i["example"]}/.venv/bin:$PATH"']
+                f'ENV PATH="/src/{i["example"]}/.venv/bin:$PATH"',
+                "RUN useradd --system --no-create-home --shell /usr/sbin/nologin kit",
+                "USER kit"]
     tail = (["EXPOSE 4021"] if "/servers/" in i["example"] else []) + [f"CMD {i['cmd']}"]
     return "\n".join(head + body + tail) + "\n"
 

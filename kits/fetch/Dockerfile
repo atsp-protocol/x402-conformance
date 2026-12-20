@@ -14,4 +14,5 @@ RUN mkdir -p /licenses && cp /src/LICENSE /licenses/x402-LICENSE
 WORKDIR /src/examples/typescript
 RUN pnpm install --frozen-lockfile --filter "@x402/fetch-client-example..." && pnpm --filter "@x402/fetch-client-example^..." run build
 WORKDIR /src/examples/typescript/clients/fetch
+USER node
 CMD ["npm", "start"]

@@ -97,6 +97,11 @@ class AdoptionKits(unittest.TestCase):
             self.assertIn("cp /src/LICENSE /licenses/x402-LICENSE", d)
             self.assertNotRegex(d, r"(?i)latest|:main\b", slug)
             self.assertEqual(len(re.findall(r"(?m)^FROM ", d)), 1, slug)
+            users = re.findall(r"(?m)^USER (\S+)$", d)
+            self.assertEqual(len(users), 1, (slug, "one USER line"))
+            self.assertNotIn(users[0], ("root", "0"), slug)
+            last_step = max(d.rfind("RUN "), d.rfind("ADD "))
+            self.assertGreater(d.index("USER "), last_step, (slug, "USER after the last build step"))
 
 
 if __name__ == "__main__":

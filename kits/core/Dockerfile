@@ -14,5 +14,6 @@ RUN mkdir -p /licenses && cp /src/LICENSE /licenses/x402-LICENSE
 WORKDIR /src/examples/typescript
 RUN pnpm install --frozen-lockfile --filter "@x402/custom-server-example..." && pnpm --filter "@x402/custom-server-example^..." run build
 WORKDIR /src/examples/typescript/servers/custom
+USER node
 EXPOSE 4021
 CMD ["npm", "run", "dev"]

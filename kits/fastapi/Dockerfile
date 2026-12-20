@@ -14,5 +14,7 @@ RUN mkdir -p /licenses && cp /src/LICENSE /licenses/x402-LICENSE
 WORKDIR /src/examples/python/servers/fastapi
 RUN uv sync --frozen --no-dev
 ENV PATH="/src/examples/python/servers/fastapi/.venv/bin:$PATH"
+RUN useradd --system --no-create-home --shell /usr/sbin/nologin kit
+USER kit
 EXPOSE 4021
 CMD ["python3", "main.py"]
