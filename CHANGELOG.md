@@ -17,6 +17,7 @@
   GET /full-run reports via http; the MCP tool still reports via mcp.
 - XC-276: x402_adopt declares an output schema, and each of its answers (the plan, the request text for a client that
   cannot be asked, a declined request) carries structured content that matches it.
+- XC-295: docs/LAUNCH.md is written by tools/launch_page.py only from the published matrix rows that carry a listing consent record, and, when the Range module is on the tree, a Range section described from that module. `--check` fails when the page is stale.
 - XC-287: an authorised star. agent/adopt.json gains a star consent and one optional last step, offer-star: the
   agent offers once and stars (with the user's own gh login) only on the user's explicit yes or a star consent in
   the request; never on its own, never twice.
