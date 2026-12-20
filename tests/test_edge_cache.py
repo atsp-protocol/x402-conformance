@@ -119,7 +119,7 @@ PAID_JS = os.path.join(ROOT, "ts", "mcp", "dist", "src", "paid.js")
 # The owner's paid-tier settings as DEPLOY.md gives them (Base Sepolia only, no Solana address); the pay-to is a
 # well-formed test address that receives nothing.
 OWNER_PAID = {"X402_PAID_FACILITATOR": "https://x402.org/facilitator",
-              "X402_PAID_PUBLIC_BASE": "https://x402conf-mcp.ledgerguard-global.workers.dev",
+              "X402_PAID_PUBLIC_BASE": "https://mcp.x402conformance.dev",
               "X402_PAID_NETWORKS": "eip155:84532",
               "X402_PAID_PAY_TO_EVM": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
               "X402_PAID_AMOUNT": "100000"}

@@ -10,8 +10,10 @@
   "workers_dev": true,
   // The suite version in every edge-cache key (XC-290); tests/test_edge_cache.py holds it equal to ts/mcp/package.json.
   // MCP_BASE and RANGE_BASE build the discovery files (XC-277); the same test holds them equal to ../hosts.json.
-  "vars": { "SUITE_VERSION": "1.8.0", "MCP_BASE": "https://x402conf-mcp.ledgerguard-global.workers.dev",
-    "RANGE_BASE": "https://x402conf-range.ledgerguard-global.workers.dev" },
+  "vars": { "SUITE_VERSION": "2.0.0", "MCP_BASE": "https://mcp.x402conformance.dev",
+    "RANGE_BASE": "https://range.x402conformance.dev" },
+  // the custom domain (hosts.json mcp_base); workers.dev stays as a fallback
+  "routes": [{ "pattern": "mcp.x402conformance.dev", "custom_domain": true }],
   "containers": [{ "class_name": "McpContainer", "image": "../../../ts/docker/Dockerfile.http",
     "image_build_context": "../../..", "max_instances": 2 }],
   "durable_objects": { "bindings": [{ "name": "MCP", "class_name": "McpContainer" }] },

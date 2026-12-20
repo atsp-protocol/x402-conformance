@@ -3,6 +3,42 @@
 - XC-314: an uptime monitor on both hosted surfaces. Every 5 minutes, tools/uptime.py checks healthz, an MCP
   initialize and the Range's P1 on the hosts.json hosts; a failure opens one issue, a recovery closes it; the site
   shows the status of the latest run, read when the page is viewed. Nothing is committed by the monitor.
+
+## 2.0.0 (2026-12-20)
+- Also claimed in this release (their criteria pass on main): S5 says what it grades (XC-259); a manifest fetch that
+  fails gives a P10 row, not silence (XC-262); F7 to F9 are not applicable without a simulated chain (XC-263); the
+  agent adoption surface whose consent steps match the repository's rules (XC-268); the Glama maintainer manifest
+  (XC-271); MCP resources and typed tool output (XC-272); the agent skill, SKILL.md (XC-273); and the 1.8.0 release
+  task itself (XC-218).
+- XC-277: the hosted MCP surface answers /.well-known/agent.json (an A2A agent card), /.well-known/x402 (the paid
+  full run's terms) and /llms.txt, each built per request from the deploy's settings; in free mode none of them names
+  the full run. ts/mcp/server.json lists the hosted Streamable HTTP remote.
+- XC-290: answers that are the same for every caller come from Cloudflare's edge: the Range's answers (keyed by the
+  answer table's digest) and read-only MCP results (explain, check; keyed by the suite version). Nothing failing,
+  caller-specific or paid is cached. The front passes the container every paid-tier setting, and a cold or failed
+  container is a 503 with Retry-After, never an error page.
+- XC-291: hosted full runs wait in one queue with a concurrency cap; a surge waits and every run is answered, and a run
+  that waited past the limit is answered busy and never charged.
+- XC-172 and XC-274: the stdio and the hosted Docker images carry the agent surface, the check-id registry and the
+  corpus, as the npm package does, so x402_explain_check can name a check's corpus cases and spec anchor there too.
+- Changed, a grading change: F16 now passes only a refusal for a network reason (XC-255): `invalid_network` or
+  `unsupported_scheme` (V2 9), `unsupported_network` (docs/SPEC.md) or `no_facilitator_for_network` (the go SDK's
+  answer), an explicit list, never a substring. Before, any non-empty refusal reason passed, so a facilitator that never
+  checks network registration and refused the signed payment for a deployment or signature reason passed F16; such a
+  facilitator now fails F16. Transport failures (`network_error`, a timeout) and `network_mismatch` (F14's case) do not
+  count.
+- The cross-SDK parity run has positive controls that pass for real (XC-257): a valid verify vector is accepted and a
+  paid route is served (200) in the TypeScript, Python and Go harnesses, each against a facilitator double on loopback.
+- The MCP server has a Streamable HTTP entry, `x402-conformance-mcp-http`, for hosted MCP directories: it serves only
+  three read-only tools (check, explain, share; the demo and the probe stay on stdio), refuses outbound requests to
+  non-public addresses, URLs with credentials and redirects, limits each address to 30 requests a minute, and answers
+  `/healthz`.
+- docs/COVERAGE.md's transport rows are generated from the check registry (XC-285): the MCP row names X1 and X2, graded
+  over Streamable HTTP since 1.7.0; stdio is not graded.
+- The project site serves the agent surface: /agent/index.json, agent/adopt.json, agent/catalog.json and AGENTS.md are
+  on the site, llms.txt links the hosted copies, and the home page links the agent index (XC-270).
+- docs/ADOPTION.md lists grid402.online under Runs by arrangement: its 34 paid routes, unpaid, on 15 and 18 December
+  2026.
 - XC-297: every snippet an adopter copies names the major tag of the version the tree states, derived in one place
   (`tools/agent_surface.py` `major_tag()`), so the 2.0.0 bump moves them all to `@v2` together; pinned refs are kept.
 - Breaking: a run in which nothing failed but a check could not be graded (unsupported) now exits 0 and names each such check in a warning; `--fail-on-unsupported` (both CLIs) and the Action input `fail-on-unsupported` restore exit 3 and the failing job exactly. The result, the summary, SARIF and JUnit read `incomplete`, never `pass`, and no badge is given. This is the reason the next release is 2.0.0 (XC-294).

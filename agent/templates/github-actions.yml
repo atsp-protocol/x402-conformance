@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 jobs:
   x402:
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
     with:
       row: <ROW_SLUG>
       consent: listing,data_license,testnet_only,badge

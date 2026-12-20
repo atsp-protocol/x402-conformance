@@ -169,7 +169,7 @@ nothing failed exits 0 and a warning names each check that could not be graded. 
 In GitHub Actions use the action at the repository root:
 
 ```yaml
-- uses: atsp-protocol/x402-conformance@v1
+- uses: atsp-protocol/x402-conformance@v2
   with:
     resource-url: http://127.0.0.1:4020/paid
     start: node server.js

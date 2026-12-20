@@ -56,6 +56,10 @@ class MajorTag(unittest.TestCase):
                 elif os.path.isfile(src):
                     os.makedirs(os.path.dirname(dst), exist_ok=True)
                     shutil.copy2(src, dst)
+            pinned_re = re.compile(r"@v\d+\.\d+\.\d+")
+            with open(os.path.join(tree, "README.md"), encoding="utf-8") as f:
+                pinned = sorted(pinned_re.findall(f.read()))
+            self.assertTrue(pinned, "the README names at least one pinned ref (@vX.Y.Z), or this check would be vacuous")
             init = os.path.join(tree, "src", "x402conf", "__init__.py")
             with open(init, encoding="utf-8") as f:
                 text = f.read()
@@ -73,7 +77,8 @@ class MajorTag(unittest.TestCase):
                 self.assertEqual(tags, {"v2"}, rel)
             self.assertEqual(AS.main(["--check", "--root", tree]), 0)
             with open(os.path.join(tree, "README.md"), encoding="utf-8") as f:
-                self.assertIn("@v1.8.0", f.read())  # a pinned ref is left as written
+                # the floating rewrite never touches a pinned ref: exactly the pins the README had before the bump
+                self.assertEqual(sorted(pinned_re.findall(f.read())), pinned)
 
     def test_the_major_tag_is_derived_from_the_version_string_in_one_place(self) -> None:
         self.assertEqual(AS.major_tag("1.8.0"), "v1")

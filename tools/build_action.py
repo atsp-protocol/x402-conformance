@@ -59,6 +59,7 @@ const ts = JSON.parse(fs.readFileSync("package.json", "utf8"));
 fs.writeFileSync("/out/package.json", JSON.stringify({{ name: ts.name, version: ts.version, private: true }}, null, 1) + "\\n");
 '
 rm /out/meta.json
+chown -R OWNER /out
 """
 
 
@@ -67,7 +68,10 @@ def build(out: str) -> None:
         raise SystemExit("build_action: Docker is needed: the probe bundles third-party code and is built only in "
                          "the pinned image")
     os.makedirs(out, exist_ok=True)
-    script = SCRIPT.replace("cp -r /src/ts /work", "cp -r /src/ts/. /work")
+    # The container runs as root; on Linux the files it writes into /out would then be root's, and the caller (a CI
+    # runner's user) could not delete its own scratch folder. The last step hands /out back to the caller.
+    script = SCRIPT.replace("cp -r /src/ts /work", "cp -r /src/ts/. /work").replace(
+        "chown -R OWNER /out", f"chown -R {os.getuid()}:{os.getgid()} /out")
     cmd = ["docker", "run", "--rm", "--platform", "linux/amd64", "-v", f"{ROOT}:/src:ro", "-v", f"{out}:/out",
            "--tmpfs", "/work:exec", "-w", "/", IMAGE, "sh", "-c", script]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
