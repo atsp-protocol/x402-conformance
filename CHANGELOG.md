@@ -14,6 +14,9 @@
 - XC-276: the MCP server has x402_adopt, which returns the adoption plan only once the user has asked to adopt:
   with no request recorded it asks through MCP elicitation, never asks again for repo-write or ci-run, never
   takes the answer as listing consent, and gives a client without elicitation the request text and no steps.
+- XC-282: the Safety Index (`python3 -m x402conf.safety_index <results dir> [--target T]`) grades the run the
+  caller made, links every grade to its evidence, lists what did not run without grading it, and writes nothing
+  (never to matrix/ or docs/site/).
 - The two check-ids tests for a release in preparation add their own new id, so they still hold once every id
   is in a release tag; from the v1.8.0 tag on they failed on main.
 
