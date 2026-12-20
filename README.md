@@ -11,7 +11,7 @@
 [![licence](https://img.shields.io/github/license/atsp-protocol/x402-conformance)](https://github.com/atsp-protocol/x402-conformance/blob/main/LICENSE)
 [![Tested with x402-conformance](https://img.shields.io/badge/tested%20with-x402--conformance-2ea44f)](https://github.com/atsp-protocol/x402-conformance)
 
-**[Conformance matrix](https://atsp-protocol.github.io/x402-conformance/matrix/)** · **[Get listed](https://atsp-protocol.github.io/x402-conformance/get-listed/)** · **[Who uses it](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ADOPTION.md)**
+**[Conformance matrix](https://atsp-protocol.github.io/x402-conformance/matrix/)** · **[Get listed](https://atsp-protocol.github.io/x402-conformance/get-listed/)** · **[Who uses it](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ADOPTION.md)** · **[Add it to your CI](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md)** · **[Live test Range](https://range.x402conformance.dev/range)** · **[Hosted MCP](https://mcp.x402conformance.dev/mcp)**
 
 
 Open conformance and safety checks for [x402](https://github.com/x402-foundation/x402) facilitators and resource
