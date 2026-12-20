@@ -4,13 +4,32 @@
   by the client run, with no network, the suite's seller and facilitator doubles on loopback and a throwaway key made
   in the container; its run command comes from `start`. The caller passes no key and no network, and a client run
   lists nothing.
+- XC-283 follow-up: registry/metadata.json names the project site as the website, as the registry entry does since the
+  icon change, so every generated directory entry and server.json agree again (main was red on test_registry_metadata).
+- XC-302: the Safety Index says when a run was partial: complete is false when any check could not be graded, and
+  grade_covers says the grade covers only the checks that were graded.
+- The hosted MCP front Worker answers `/healthz` itself and turns a cold, slow or failed container into a `503` with `Retry-After` instead of an uncaught throw (Cloudflare error 1101); a Node test covers the cold and failed container.
+- XC-289: one-grant agentic adoption. With one grant in the words the user typed in their own adoption request
+  (merge and listing, copied verbatim into the pull request), the agent merges its own pull request once its
+  required checks pass (--squash, --match-head-commit, never --admin or --auto) and adds the topic; without it
+  nothing changes. Never from an elicitation answer. x402_adopt takes the grant only as the user's words.
 - XC-287: an authorised star. agent/adopt.json gains a star consent and one optional last step, offer-star: the
   agent offers once and stars (with the user's own gh login) only on the user's explicit yes or a star consent in
   the request; never on its own, never twice.
 - XC-166-AC02 built: a maintainer package run may name a version newer than the row's if that version is published on its registry, as a candidate run recorded in run.json (candidate.row_version); row_from_evidence --update then moves the row to it. An older, pre-release or unpublished version, or any other version from a local path, is refused.
 - XC-286: x402_explain_check returns, beside the FIXES.md entry, the public corpus cases that failed the check (or none yet) and the check's spec anchor from docs/check-ids.json (or none recorded); the MCP package ships both with its build.
+- XC-288: an agent with no clone walks the entry points (llms.txt, the agent index, the adoption workflow, the MCP
+  registry, the npm record, the stdio package), runs the demo check, and stops at each consent gate. It runs on loopback
+  doubles that serve the repository files; tools/agent_e2e.py writes a transcript to evidence/agent-e2e/.
 - XC-279: the Cloudflare deploy kit (deploy/cloudflare): the Range as a Worker serving, byte for byte, the answers tools/range_worker.py records from src/x402conf/range.py on the owner's workers.dev host; the hosted MCP surface's container config (built from the repository root, TRUST_PROXY=cloudflare, internet on, the paid tier's settings from Worker secrets); verify.sh for a deployed Range. No seat deploys; no token is in any file.
 - XC-275: the Range (src/x402conf/range.py): deliberately broken x402 answers, one per read-only check (P1-P7, S1-S4) at /range/<id>, from a base fixed at start (Host is never reflected), bound to 127.0.0.1 unless told otherwise; static, no signing, no payment, no outbound call.
+- XC-276: the MCP server has x402_adopt, which returns the adoption plan only once the user has asked to adopt:
+  with no request recorded it asks through MCP elicitation, never asks again for repo-write or ci-run, never
+  takes the answer as listing consent, and gives a client without elicitation the request text and no steps.
+- XC-282: the Safety Index (`python3 -m x402conf.safety_index <results dir> [--target T]`) grades the run the
+  caller made, links every grade to its evidence, lists what did not run without grading it, and writes nothing
+  (never to matrix/ or docs/site/).
+- XC-283: one metadata source for every directory entry: registry/metadata.json; tools/registry_metadata.py writes smithery.yaml, registry/directories.json (the entries for PulseMCP, mcp.so, Cursor and Composio) and the shared fields of ts/mcp/server.json, and --check fails when any differs. Nothing is submitted to a directory without the owner's word.
 - The two check-ids tests for a release in preparation add their own new id, so they still hold once every id
   is in a release tag; from the v1.8.0 tag on they failed on main.
 
