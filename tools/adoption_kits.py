@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -45,14 +46,18 @@ NAMED_SDKS: tuple[str, ...] = ("@x402/express",) + PENDING
 # follow the kit into someone else's commits, which the owner forbids.
 OUTWARD = ("proofline", "xc-", "oc-7", "seat", "hivevault", "owner key", "internal", "todo", "placeholder",
            "example.com", "lorem ipsum")
-ATTRIBUTION = ("generated with", "made with ai", "ai-generated", "co-authored-by", "chatgpt", "claude", "copilot",
-               "anthropic", "openai")
+# The repository's own attribution pattern, imported from tools/vv.py (its HYGIENE rule "attribution"), not copied: one
+# definition, and no product names in this file.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vv as _vv  # noqa: E402
+
+ATTRIBUTION = tuple(p for p, what in _vv.HYGIENE if what == "attribution")
 
 
 def gate(text: str) -> list[str]:
     """Every forbidden term in text, lowercased and sorted. Empty means it may go outward."""
     low = text.lower()
-    return sorted({t for t in OUTWARD + ATTRIBUTION if t in low})
+    return sorted({t for t in OUTWARD if t in low} | {p for p in ATTRIBUTION if re.search(p, low)})
 
 
 def _read(rel: str, root: str = ROOT) -> str:
