@@ -55,6 +55,7 @@ def node_eval(js: str) -> dict:
 
 
 ENV = {"MCP_BASE": "https://mcp.x402-conformance.test", "RANGE_BASE": "https://range.x402-conformance.test",
+       "X402_PAID_FACILITATOR": "https://x402.org/facilitator",
        "X402_PAID_PAY_TO_EVM": EVM_TO, "X402_PAID_PAY_TO_SVM": SVM_TO, "X402_PAID_AMOUNT": "10000", "SUITE_VERSION": "1.8.0"}
 
 SERVER = """
@@ -74,7 +75,8 @@ const srv = https.createServer({ cert, key }, async (req, res) => {
 });
 await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
 const base = `https://127.0.0.1:${srv.address().port}`;
-const paid = { X402_PAID_PAY_TO_EVM: EVM_TO, X402_PAID_PAY_TO_SVM: SVM_TO, X402_PAID_AMOUNT: "10000" };
+const paid = { X402_PAID_FACILITATOR: d.url, X402_PAID_PAY_TO_EVM: EVM_TO, X402_PAID_PAY_TO_SVM: SVM_TO,
+  X402_PAID_AMOUNT: "10000" };
 env = { MCP_BASE: base, RANGE_BASE: base, SUITE_VERSION: "1.8.0", ...paid };
 await loadPaidTier({ facilitator: d.url, networks: [BASE_SEPOLIA, SOLANA_DEVNET],
   payTo: { [BASE_SEPOLIA]: EVM_TO, [SOLANA_DEVNET]: SVM_TO }, amount: "10000", publicBase: base,
@@ -163,6 +165,19 @@ class WellKnown(unittest.TestCase):
                 proc.kill()
                 proc.wait(timeout=30)
             shutil.rmtree(d, ignore_errors=True)
+
+
+    def test_free_mode_names_no_full_run(self) -> None:
+        free = {k: v for k, v in ENV.items() if not k.startswith("X402_PAID_")}
+        out = node_eval(f"const env = {json.dumps(free)};\n"
+                        "console.log(JSON.stringify({ card: W.agentCard(env), t: W.llmsTxt(env), "
+                        "m: W.wellKnown('/.well-known/x402', env).status }));")
+        self.assertNotIn("x402_full_run", [s["id"] for s in out["card"]["skills"]])
+        self.assertEqual([s["id"] for s in out["card"]["skills"]], ["x402_check_payment_required", "x402_explain_check"])
+        self.assertNotIn("/full-run", out["t"])
+        self.assertNotIn("/.well-known/x402", out["t"])
+        self.assertIn("https://mcp.x402-conformance.test/mcp", out["t"])
+        self.assertEqual(out["m"], 404, "free mode: no x402 manifest")
 
 
 if __name__ == "__main__":

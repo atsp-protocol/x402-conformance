@@ -3,6 +3,7 @@
 // listing the paid full run with the terms its 402 offers) and /llms.txt. A setting that is missing means the file is
 // not served (404), never served with a made-up value.
 //   MCP_BASE, RANGE_BASE                  the public https addresses of the MCP surface and of the Range
+//   X402_PAID_FACILITATOR                 set only when the paid tier is on (paid.ts registers it only then)
 //   X402_PAID_NETWORKS                    the paid tier's networks (default both testnets)
 //   X402_PAID_PAY_TO_EVM, _SVM, _AMOUNT   the paid tier's pay-to addresses and price (as the container has them)
 //   SUITE_VERSION                         the suite version
@@ -13,6 +14,8 @@ export const SOLANA_DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 const USDC = { [BASE_SEPOLIA]: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
   [SOLANA_DEVNET]: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU" };
 const REPO = "https://github.com/atsp-protocol/x402-conformance";
+// The project's one-line description, as registry/metadata.json gives it.
+const DESCRIPTION = "x402 payment safety checks: validate a 402 answer, prove a server never serves before settlement.";
 
 const https = (v) => { try { return new URL(v).protocol === "https:" ? String(v).replace(/\/+$/, "") : null; } catch { return null; } };
 
@@ -29,13 +32,17 @@ function terms(env) {
   return out.length ? out : null;
 }
 
+// The paid tier is on only when its facilitator is set and its terms are whole (ts/mcp/src/paid.ts registers the
+// x402_full_run tool and serves /full-run only then). In free mode nothing here names the full run.
+const paidOn = (env) => Boolean(String(env.X402_PAID_FACILITATOR ?? "").trim()) && terms(env) !== null;
+
 export function agentCard(env) {
   const mcp = https(env.MCP_BASE);
   if (!mcp || !env.SUITE_VERSION) return null;
   return {
     protocolVersion: "0.3.0",
     name: "x402 Conformance",
-    description: "x402 payment safety checks: validate a 402 answer, prove a server never serves before settlement.",
+    description: DESCRIPTION,
     url: `${mcp}/mcp`,
     preferredTransport: "JSONRPC",
     version: String(env.SUITE_VERSION),
@@ -49,9 +56,10 @@ export function agentCard(env) {
         description: "One unpaid GET to a paid URL; its 402 answer graded against the x402 spec (P1-P7). Free." },
       { id: "x402_explain_check", name: "Explain a check", tags: ["x402", "conformance"],
         description: "What a check tests, how to fix a failure, the corpus cases that show it and its spec anchor. Free." },
-      { id: "x402_full_run", name: "Full read-only run", tags: ["x402", "conformance", "paid"],
-        description: "Every read-only check the hosted suite can run on one URL; paid on testnets through x402, free " +
-          "inside a project's free-run window. Also GET /full-run." },
+      ...(paidOn(env) ? [{ id: "x402_full_run", name: "Full read-only run", tags: ["x402", "conformance", "paid"],
+        description: "Every read-only check the hosted suite can run on one URL: it sends that URL unpaid requests, " +
+          "R24's included, which carry malformed payment headers (GET only). Paid on testnets through x402, free " +
+          "inside a project's free-run window. Also GET /full-run." }] : []),
     ],
   };
 }
@@ -59,7 +67,7 @@ export function agentCard(env) {
 export function manifest(env) {
   const mcp = https(env.MCP_BASE);
   const t = terms(env);
-  if (!mcp || !t) return null;
+  if (!mcp || !t || !paidOn(env)) return null;
   return { x402Version: 2, resources: [{ url: `${mcp}/full-run`, description: "A full read-only x402 conformance run on one URL",
     mimeType: "application/json", accepts: t }] };
 }
@@ -68,12 +76,14 @@ export function llmsTxt(env) {
   const mcp = https(env.MCP_BASE), range = https(env.RANGE_BASE);
   if (!mcp || !range) return null;
   return ["# x402 Conformance", "",
-    "> x402 payment safety checks: validate a 402 answer, prove a server never serves before settlement.", "",
+    `> ${DESCRIPTION}`, "",
     "## Hosted", "",
     `- MCP (Streamable HTTP): ${mcp}/mcp`,
-    `- Full run (x402, testnet only; free inside a project's free-run window): ${mcp}/full-run?url=<paid URL>`,
+    ...(paidOn(env)
+      ? [`- Full run (x402, testnet only; free inside a project's free-run window): ${mcp}/full-run?url=<paid URL>`] : []),
     `- The Range, deliberately broken answers to test a client against: ${range}/range`,
-    `- Agent card: ${mcp}/.well-known/agent.json`, `- x402 manifest: ${mcp}/.well-known/x402`, "",
+    `- Agent card: ${mcp}/.well-known/agent.json`,
+    ...(paidOn(env) ? [`- x402 manifest: ${mcp}/.well-known/x402`] : []), "",
     "## Run it yourself", "", `- ${REPO}`, `- ${REPO}/blob/main/docs/USING.md`, ""].join("\n");
 }
 

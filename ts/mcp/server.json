@@ -31,7 +31,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://x402conf-mcp.ledgerguard-global.workers.dev"
+      "url": "https://x402conf-mcp.ledgerguard-global.workers.dev/mcp"
     }
   ]
 }
