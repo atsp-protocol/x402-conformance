@@ -10,15 +10,19 @@ marked NOT RUN have not been run by anyone yet.
    (`python3 tools/range_worker.py --check` exits 0).
 3. The MCP container needs a Workers Paid plan and Docker running locally at deploy time.
 
-## 0. Once: log in, in your own shell (NOT RUN)
+## 0. Once: log in, in your own shell (run by the owner, 20 Dec 2026)
     npx wrangler login
 
-## 1. The Range (a plain Worker, static answers) (NOT RUN)
+## 1. The Range (a plain Worker, static answers) (run by the owner, 20 Dec 2026)
     cd deploy/cloudflare/range-worker && npx wrangler deploy
     ../verify.sh "$(python3 -c "import json;print(json.load(open('../hosts.json'))['range_base'])")"
 
 Expect `verify: 11/11 cases trip their named check`. P6 sends a header of about 27 KB: if the edge refuses it,
 verify.sh shows P6 not tripped; then P6 is marked local-only before the Range is announced.
+
+Run on 20 Dec 2026 from main af3351b1: Worker version 6eab2427-a51b-4d1c-af7d-479944ea394e at
+https://x402conf-range.ledgerguard-global.workers.dev; `GET /range` 200; verify.sh against it: 11/11, P6's large header
+included, so no case is local-only.
 
 ## 2. The hosted MCP surface (Containers) (NOT RUN)
 The paid tier (XC-281) is off unless you set its settings on the Worker; the Worker passes each one to the container
