@@ -132,6 +132,13 @@ async function main(out: string) {
   route("route-empty-object", b64("{}"), "base64 of an empty object");
   route("route-no-accepted", b64(JSON.stringify({ x402Version: 2 })), "x402Version 2 and nothing else");
 
+  // XC-257: positive controls, so the parity run can fail on a divergence (a verifier or route that refuses a good payment)
+  verify("verify-positive-control", ["positive-control"], "S5", "normative", payload(R, good), R,
+    { isValid: true, threw: false }, "a valid signed payment is accepted (positive control)");
+  vectors.push({ id: "route-positive-control", target: "paid-route", tags: ["positive-control"], anchor: "R22",
+    profile: "normative", note: "a valid signed payment is served after verify and settle (positive control)",
+    input: { header: b64(JSON.stringify(payload(R, good))) }, expect: { status: [200], threw: false } });
+
   const doc = { schema: "x402conf.parity-vectors/1",
     about: "Shared parity vectors (XC-56). verify vectors go to the library's facilitator verify, registered for the exact "
       + "scheme on eip155:84532 with a stub signer; paid-route vectors go to the library's payment middleware on loopback "
