@@ -48,9 +48,10 @@ test("R24 help count: no README gives R24 another count of malformed values than
     "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
   const v2 = liveRequestCount({ head: true, v1: false, v2: true }), both = liveRequestCount({ head: true, v1: true, v2: true });
   const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
-  const ts = read("../../README.md"), root = read("../../../README.md");
+  // XC-292: the README front page links the full guide, which holds the sections that give these counts.
+  const ts = read("../../README.md"), root = read("../../../README.md") + "\n" + read("../../../docs/GUIDE.md");
   let counted = 0;
-  for (const [name, text] of [["ts/README.md", ts], ["README.md", root]]) {
+  for (const [name, text] of [["ts/README.md", ts], ["README.md + docs/GUIDE.md", root]]) {
     for (const m of text.matchAll(/\b(\w+)\s+malformed\b/gi)) {
       const w = m[1].toLowerCase(), n = /^\d+$/.test(w) ? Number(w) : WORDS.indexOf(w);
       if (n < 0) continue;                                   // "five" is a number word; "the", "and", "R24's" are not
@@ -63,6 +64,6 @@ test("R24 help count: no README gives R24 another count of malformed values than
   assert.ok(t, "ts/README.md gives live's request totals");
   assert.deepEqual([Number(t![1]), Number(t![2])], [v2, both], "ts/README.md's totals");
   const r = root.match(/in (\d+) requests \((\d+) when the route advertises both V1 and V2\)/);
-  assert.ok(r, "README.md gives live's request totals");
-  assert.deepEqual([Number(r![1]), Number(r![2])], [v2, both], "README.md's totals");
+  assert.ok(r, "README.md or docs/GUIDE.md gives live's request totals");
+  assert.deepEqual([Number(r![1]), Number(r![2])], [v2, both], "README.md / docs/GUIDE.md totals");
 });

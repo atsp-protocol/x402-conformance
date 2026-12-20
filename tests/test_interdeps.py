@@ -558,7 +558,8 @@ class Interdeps(unittest.TestCase):
         self.assertIn("doesn't name `ts/src/brand-new.ts`", out)
 
     def test_an_action_input_missing_from_the_readme_table_fails(self) -> None:
-        edit(self.copy, "README.md", "| `row` | empty |", "| row | empty |")
+        # the Action tables moved, unchanged, from README.md to the full guide it links (XC-292)
+        edit(self.copy, "docs/GUIDE.md", "| `row` | empty |", "| row | empty |")
         rc, out = run("--docs", root=self.copy)
         self.assertEqual(rc, 1, out)
         self.assertIn("Action inputs table has no row for `row`", out)
