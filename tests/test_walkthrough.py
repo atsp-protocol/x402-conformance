@@ -30,7 +30,7 @@ class Walkthrough(unittest.TestCase):
         cues = [line for line in record.vtt(self.script).split("\n") if " --> " in line]
         self.assertEqual(len(cues), len(self.script["steps"]))
         texts = [t for t in record.vtt(self.script).split("\n\n")[1:]]
-        for s, block in zip(self.script["steps"], texts):
+        for s, block in zip(self.script["steps"], texts, strict=True):
             self.assertIn(s["caption"], block)
         committed = (ROOT / "docs" / "site" / "walkthrough" / "captions.vtt").read_text(encoding="utf-8")
         self.assertEqual(committed, record.vtt(self.script))
