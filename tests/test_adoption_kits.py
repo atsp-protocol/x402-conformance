@@ -128,7 +128,7 @@ class AdoptionKits(unittest.TestCase):
         job = yaml.safe_load(files["kits/fetch/ci.yml"])["jobs"]["x402"]
         want = f"atsp-protocol/x402-conformance/.github/workflows/conformance.yml@{agent_surface.major_tag()}"
         self.assertEqual(job["uses"], want)
-        self.assertEqual((job["with"]["type"], job["with"]["start"]), ("client", "node run.mjs"))
+        self.assertEqual((job["with"]["type"], job["with"]["start"]), ("client", AK.CLIENT_BIN))
         self.assertNotIn("consent", job["with"], "a client kit lists nothing")
         run = files["kits/fetch/run.mjs"]
         for want in ('from "@x402/fetch"', "wrapFetchWithPayment", "process.env.X402_CLIENT_KEY",
@@ -137,6 +137,8 @@ class AdoptionKits(unittest.TestCase):
         self.assertNotRegex(run, r"https?://", "the run command names no host: the harness gives the URL")
         pkg = json.loads(files["kits/fetch/package.json"])
         self.assertEqual(pkg["dependencies"]["@x402/fetch"], AK.CLIENT_KITS["fetch"]["version"])
+        self.assertEqual(pkg["bin"], {AK.CLIENT_BIN: "run.mjs"}, "the run installs the package; its command is a bin")
+        self.assertTrue(run.startswith("#!/usr/bin/env node\n"))
         self.assertIn("docs/GET-LISTED.md", files["kits/fetch/PULL-REQUEST.md"])
         import shutil  # noqa: PLC0415
         import tempfile  # noqa: PLC0415

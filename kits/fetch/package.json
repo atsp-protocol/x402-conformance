@@ -3,6 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "bin": {
+    "x402-conformance-fetch-client": "run.mjs"
+  },
   "dependencies": {
     "@x402/fetch": "2.34.0",
     "@x402/evm": "2.34.0",

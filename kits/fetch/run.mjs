@@ -1,7 +1,8 @@
+#!/usr/bin/env node
 // The x402-conformance client run contract (docs/MATRIX.md, 'Client run contract'): the URL to fetch
 // is the last argument, the throwaway key is X402_CLIENT_KEY and its network X402_CLIENT_NETWORK, and the answer is
 // one JSON line on stdout. The SDK is used as examples/typescript/clients/fetch uses it.
-import { x402Client, wrapFetchWithPayment } from "@x402/fetch";
+import { x402Client, wrapFetchWithPayment, x402HTTPClient } from "@x402/fetch";
 import { ExactEvmScheme } from "@x402/evm/exact/client";
 import { ExactSvmScheme } from "@x402/svm/exact/client";
 import { privateKeyToAccount } from "viem/accounts";
@@ -19,5 +20,7 @@ if (network.startsWith("eip155:")) {
   client.register("solana:*", new ExactSvmScheme(await createKeyPairSignerFromBytes(base58.decode(key))));
 }
 const response = await wrapFetchWithPayment(fetch, client)(url, { method: "GET" });
+// as the example does: the HTTP client reads the answer, and refuses one it must not deliver (an error exits non-zero)
+await new x402HTTPClient(client).processResponse(response.clone());
 const headers = Object.fromEntries(response.headers);
 console.log(JSON.stringify({ response: { status: response.status, headers, body: await response.text() } }));

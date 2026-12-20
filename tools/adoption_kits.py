@@ -213,10 +213,14 @@ CLIENT_KITS: dict[str, dict[str, str]] = {
     "fetch": {"sdk": "@x402/fetch", "project": "the x402 fetch client", "default_branch": "main",
               "row": "fetch-client", "path": "examples/typescript/clients/x402-conformance", "version": "2.34.0"},
 }
-CLIENT_RUN = """// The x402-conformance client run contract (docs/MATRIX.md, 'Client run contract'): the URL to fetch
+CLIENT_BIN = "x402-conformance-fetch-client"
+# The client run installs the package as a dependency (into node_modules) and runs its words with node_modules/.bin on
+# PATH, so the package names its run command as a bin, and the kit starts it by that name.
+CLIENT_RUN = """#!/usr/bin/env node
+// The x402-conformance client run contract (docs/MATRIX.md, 'Client run contract'): the URL to fetch
 // is the last argument, the throwaway key is X402_CLIENT_KEY and its network X402_CLIENT_NETWORK, and the answer is
 // one JSON line on stdout. The SDK is used as examples/typescript/clients/fetch uses it.
-import { x402Client, wrapFetchWithPayment } from "@x402/fetch";
+import { x402Client, wrapFetchWithPayment, x402HTTPClient } from "@x402/fetch";
 import { ExactEvmScheme } from "@x402/evm/exact/client";
 import { ExactSvmScheme } from "@x402/svm/exact/client";
 import { privateKeyToAccount } from "viem/accounts";
@@ -234,6 +238,8 @@ if (network.startsWith("eip155:")) {
   client.register("solana:*", new ExactSvmScheme(await createKeyPairSignerFromBytes(base58.decode(key))));
 }
 const response = await wrapFetchWithPayment(fetch, client)(url, { method: "GET" });
+// as the example does: the HTTP client reads the answer, and refuses one it must not deliver (an error exits non-zero)
+await new x402HTTPClient(client).processResponse(response.clone());
 const headers = Object.fromEntries(response.headers);
 console.log(JSON.stringify({ response: { status: response.status, headers, body: await response.text() } }));
 """
@@ -245,7 +251,7 @@ def client_kit_files(slug: str) -> dict[str, str]:
     import agent_surface  # noqa: PLC0415
     tag = agent_surface.major_tag(ROOT)
     v = k["version"]
-    pkg = {"name": "x402-conformance-fetch-client", "private": True, "version": "1.0.0", "type": "module",
+    pkg = {"name": CLIENT_BIN, "private": True, "version": "1.0.0", "type": "module", "bin": {CLIENT_BIN: "run.mjs"},
            "dependencies": {"@x402/fetch": v, "@x402/evm": v, "@x402/svm": v, "@scure/base": "^1.2.6",
                             "@solana/kit": "^8.5.0", "viem": "^2.48.11"}}
     ci = "\n".join([
@@ -255,7 +261,7 @@ def client_kit_files(slug: str) -> dict[str, str]:
         "    types: [published]", "  schedule:", '    - cron: "41 4 * * 2"', "  workflow_dispatch:", "jobs:", "  x402:",
         f"    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@{tag}", "    with:",
         f"      row: {k['row']}", f"      path: {k['path']}", "      type: client", "      runtime: node",
-        "      start: node run.mjs", '      port: "4020"', "      route: /paid", ""])
+        f"      start: {CLIENT_BIN}", '      port: "4020"', "      route: /paid", ""])
     pr = "\n".join([
         f"Adds a client-mode check of {k['project']}: `.github/workflows/x402-conformance.yml` and a small package in "
         f"`{k['path']}/` (`run.mjs`, `package.json`).",

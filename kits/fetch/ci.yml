@@ -17,6 +17,6 @@ jobs:
       path: examples/typescript/clients/x402-conformance
       type: client
       runtime: node
-      start: node run.mjs
+      start: x402-conformance-fetch-client
       port: "4020"
       route: /paid
