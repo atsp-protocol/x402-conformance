@@ -1,6 +1,6 @@
 {
   "name": "x402-conformance-mcp",
-  "version": "1.8.0",
+  "version": "2.0.0",
   "description": "x402 conformance and safety checks as MCP tools, Vercel AI SDK tools and LangChain tools: check a paid route's 402 answer, prove your server never serves before settlement, explain a failure and share it to the public corpus. Never pays or touches mainnet.",
   "mcpName": "io.github.atsp-protocol/x402-conformance",
   "license": "Apache-2.0",
@@ -60,13 +60,14 @@
   "files": [
     "dist/src",
     "dist/FIXES.md",
+    "dist/agent",
     "dist/check-ids.json",
     "dist/corpus",
     "README.md",
     "server.json"
   ],
   "scripts": {
-    "build": "tsc -p . && node -e \"const fs=require('fs');fs.copyFileSync('../../docs/FIXES.md','dist/FIXES.md');fs.copyFileSync('../../docs/check-ids.json','dist/check-ids.json');fs.rmSync('dist/corpus',{recursive:true,force:true});fs.mkdirSync('dist/corpus',{recursive:true});for(const n of fs.readdirSync('../../corpus/cases'))if(n.endsWith('.json'))fs.copyFileSync('../../corpus/cases/'+n,'dist/corpus/'+n)\"",
+    "build": "tsc -p . && node -e \"const fs=require('fs');fs.copyFileSync('../../docs/FIXES.md','dist/FIXES.md');fs.cpSync('../../agent','dist/agent',{recursive:true});fs.copyFileSync('../../docs/check-ids.json','dist/check-ids.json');fs.rmSync('dist/corpus',{recursive:true,force:true});fs.mkdirSync('dist/corpus',{recursive:true});for(const n of fs.readdirSync('../../corpus/cases'))if(n.endsWith('.json'))fs.copyFileSync('../../corpus/cases/'+n,'dist/corpus/'+n)\"",
     "test": "npm run build && node --test --test-reporter=spec dist/test/*.test.js",
     "prepack": "npm run build",
     "prepublishOnly": "node scripts/manifest.mjs",
@@ -74,6 +75,10 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.1",
+    "@x402/core": "2.28.0",
+    "@x402/evm": "2.28.0",
+    "@x402/extensions": "2.28.0",
+    "@x402/svm": "2.28.0",
     "x402-conformance-svm": "file:..",
     "zod": "4.6.6"
   },

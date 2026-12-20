@@ -21,7 +21,7 @@ jobs:
           node-version: "22"
       - name: Install the example
         run: corepack enable && corepack prepare pnpm@11.1.1 --activate && cd examples/typescript && pnpm install --frozen-lockfile --filter "@x402/hono-server-example..." && pnpm --filter "@x402/hono-server-example^..." run build
-      - uses: atsp-protocol/x402-conformance@v1
+      - uses: atsp-protocol/x402-conformance@v2
         with:
           # The pay-to addresses are unspendable on purpose: the probe pays only the suite's own double, on loopback, so
           # nothing is ever paid. Put your own testnet address there if you prefer.

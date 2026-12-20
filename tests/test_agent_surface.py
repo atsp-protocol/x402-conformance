@@ -146,7 +146,8 @@ class AgentSurface(unittest.TestCase):
         # it calls the reusable workflow with the consent line, and passes only inputs conformance.yml declares
         doc = yaml.safe_load(self.adopt["templates"]["github-actions.yml"]["content"])
         job = doc["jobs"]["x402"]
-        self.assertEqual(job["uses"], "atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1")
+        tag = agent_surface.major_tag(agent_surface.tree_version())  # XC-297
+        self.assertEqual(job["uses"], f"atsp-protocol/x402-conformance/.github/workflows/conformance.yml@{tag}")
         self.assertEqual(job["with"]["consent"], "listing,data_license,testnet_only,badge")
         with open(os.path.join(ROOT, ".github", "workflows", "conformance.yml"), encoding="utf-8") as f:
             wf = yaml.safe_load(f)
@@ -184,6 +185,22 @@ class AgentSurface(unittest.TestCase):
         self.assertEqual(self.index["checks"]["released"], counts["released"])
         self.assertEqual(self.index["checks"]["unreleased"], counts["unreleased"])
 
+    def test_the_skill_is_loadable_and_names_real_tools(self) -> None:
+        with open(os.path.join(ROOT, "skills", "x402-conformance", "SKILL.md"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertTrue(text.startswith("---\n"))
+        front = yaml.safe_load(text.split("---", 2)[1])
+        self.assertEqual(front.get("name"), "x402-conformance")
+        self.assertTrue(front.get("description"))
+        real: set[str] = set()
+        with open(os.path.join(ROOT, "ts", "mcp", "src", "tools.ts"), encoding="utf-8") as f:
+            real |= set(re.findall(r'name: "(x402_[a-z_]+)"', f.read()))
+        # x402_adopt is registered from adopt.ts (ADOPT_TOOL), not from tools.ts
+        with open(os.path.join(ROOT, "ts", "mcp", "src", "adopt.ts"), encoding="utf-8") as f:
+            real |= set(re.findall(r'ADOPT_TOOL = "(x402_[a-z_]+)"', f.read()))
+        self.assertLessEqual(set(re.findall(r"x402_[a-z_]+", text)), real)
+        self.assertIn("Never pay", text)
+
     def test_the_catalogue_matches_the_suite(self) -> None:
         ids = {c["id"] for c in self.catalog["checks"]}
         self.assertEqual(ids, set(spec.CATALOG))
@@ -212,7 +229,8 @@ class AgentSurface(unittest.TestCase):
         text = json.dumps(self.adopt)
         for step, cmd in self._commands():
             line = " ".join(cmd)
-            self.assertNotIn("pr merge", line, step)
+            if step != "merge-on-the-one-grant":   # item 10 (Sheet B.1): the one step that may merge, on the one grant
+                self.assertNotIn("pr merge", line, step)
             self.assertNotIn("issue create", line, step)
             if step != "offer-star":   # XC-287: the one step that may star, gated on the star consent (Sheet B.1)
                 self.assertNotIn("starred", line, step)
@@ -223,7 +241,8 @@ class AgentSurface(unittest.TestCase):
         self.assertEqual(self.adopt["user_actions"]["merge"]["actor"], "user")
         self.assertEqual(self.adopt["autonomy"]["standing_consent"]["covers"], ["repo-write", "ci-run"])
         self.assertIn("merge", self.adopt["autonomy"]["requires_human"])
-        self.assertIn("Never merge a pull request in any form", text)
+        self.assertIn("Never merge a pull request without the one grant", text)   # item 10 (Sheet B.1): consented form
+        self.assertIn("never --admin", text.replace("Never --admin", "never --admin"))
 
     def test_the_pull_request_description_names_the_four_consents_and_the_opt_out_first(self) -> None:
         body = self.adopt["templates"]["pull-request.md"]["content"]
@@ -246,6 +265,35 @@ class AgentSurface(unittest.TestCase):
             llms = f.read()
         self.assertEqual([ln for ln in llms.splitlines() if re.search(r"(?i)\bstar", ln)], [])
         self.assertRegex(llms, r"[0-9]+ checks released")
+
+
+class AdoptFacilitator(unittest.TestCase):
+    """XC-300: the CI template runs the server in the suite's container, which passes it no environment, so the
+    adoption's start command names the server's own facilitator; the local probe's start command keeps its double."""
+
+    def setUp(self) -> None:
+        self.adopt = json.load(open(os.path.join(ROOT, "agent", "adopt.json"), encoding="utf-8"))
+        self.ci = open(os.path.join(ROOT, "agent", "templates", "github-actions.yml"), encoding="utf-8").read()
+
+    def test_the_start_command_gives_the_server_its_own_facilitator(self) -> None:
+        start = yaml.safe_load(self.ci)["jobs"]["x402"]["with"]["start"]
+        self.assertEqual(start, "<CI_START_COMMAND>", "the CI template has its own start placeholder")
+        desc, example = agent_surface.PLACEHOLDERS["CI_START_COMMAND"]
+        self.assertIn("passes it no environment", desc)
+        self.assertIn("public testnet facilitator", desc)
+        self.assertRegex(example, r"^FACILITATOR_URL=https://\S+ \S")
+        self.assertIn("CI_START_COMMAND", json.dumps(self.adopt["placeholders"]))
+
+    def test_no_text_says_the_container_passes_x402_facilitator_url(self) -> None:
+        self.assertNotIn("START_COMMAND>", self.ci.replace("<CI_START_COMMAND>", ""))
+        self.assertNotIn("X402_FACILITATOR_URL", agent_surface.PLACEHOLDERS["CI_START_COMMAND"][0])
+        self.assertNotIn("must read X402_FACILITATOR_URL", json.dumps(self.adopt))
+        # the local probe does pass the double's address, and says so
+        self.assertIn("X402_FACILITATOR_URL", agent_surface.PLACEHOLDERS["START_COMMAND"][0])
+
+    def test_the_pull_request_text_names_the_servers_call_to_its_facilitator(self) -> None:
+        pr = open(os.path.join(ROOT, "agent", "templates", "pull-request.md"), encoding="utf-8").read()
+        self.assertIn("your server itself reaches the public testnet facilitator its start command names", pr)
 
 if __name__ == "__main__":
     unittest.main()

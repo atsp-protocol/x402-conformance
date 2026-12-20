@@ -6,7 +6,7 @@ checks: a result from the CLI, the Action, vitest, jest or node:test means the s
 gets unpaid requests only, and the probes sign their test payments with a throwaway key that holds nothing), and none
 of them sends anything anywhere unless you ask it to.
 
-- **What the checks are:** [README](../README.md#what-it-catches), with the spec text behind each in [SPEC.md](SPEC.md).
+- **What the checks are:** [the guide](GUIDE.md#what-it-catches), with the spec text behind each in [SPEC.md](SPEC.md).
 - **What to do when one fails:** [FIXES.md](FIXES.md). Every failure message links to its section.
 - **The corpus:** [corpus](../corpus). Failures real stacks have shown, each one a regression case.
 - **Contribute a case:** add `--share` (or `share: true`). You get an anonymised case file and a link to a pre-filled
@@ -23,7 +23,7 @@ ecosystem. `runConformance` without `via` reports `testing`.
 | entry point | `via` | install |
 |---|---|---|
 | [Command line](#command-line) | `cli-py`, `cli-ts` | `pipx run --spec x402-conformance x402conf`, `npx -y x402-conformance-svm` |
-| [GitHub Actions](#github-actions) | `action` | `uses: atsp-protocol/x402-conformance@v1` |
+| [GitHub Actions](#github-actions) | `action` | `uses: atsp-protocol/x402-conformance@v2` |
 | [vitest](#vitest) | `vitest` | `npm i -D x402-conformance-svm` |
 | [jest](#jest) | `jest` | `npm i -D x402-conformance-svm` |
 | [node:test and other runners](#nodetest-and-other-runners) | `node-test` | `npm i -D x402-conformance-svm` |
@@ -123,7 +123,7 @@ without `--out`), and prints the issue link when a check failed.
 
 ## GitHub Actions
 
-See [the README](../README.md#github-action). The Action writes the same reports, plus SARIF for code scanning and
+See [the guide](GUIDE.md#github-action). The Action writes the same reports, plus SARIF for code scanning and
 JUnit for test summaries.
 
 ## Offline CI job: no wallet, no funds, no secrets
@@ -156,7 +156,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Install the suite (pinned)
-        run: python -m pip install x402-conformance==1.8.0
+        run: python -m pip install x402-conformance==2.0.0
       # exits 1 unless the reference double passes every check and every faulty double is caught
       - name: Offline checks against the bundled doubles
         run: x402conf offline > x402-conformance-offline.json
@@ -249,7 +249,7 @@ argument `{ signsPayments: false }` for a client with no payment path by design:
 `not_applicable` (the report lists it in `summary.not_applicable` and `passed()` ignores it); if it signs anyway, it is
 graded as usual. `probeUnpaidHead` and `probeMalformedHeader` take `{ fetch, unpaidGetStatus }`, so a paced fetch from
 `createPacedFetch({ minIntervalMs, maxRequests })` and one shared unpaid `GET` can drive them against a live server. The
-[README](../README.md#what-it-catches) says what each one checks.
+[the guide](GUIDE.md#what-it-catches) says what each one checks.
 
 ## Hono, Express and other servers
 

@@ -1,0 +1,63 @@
+# Deploying the hosted Range and MCP surface on Cloudflare (owner only)
+
+No seat logs in, deploys or holds a Cloudflare token. The owner runs every command below in his own shell. Commands
+marked NOT RUN have not been run by anyone yet.
+
+## Preconditions
+1. The Range (XC-275) and the hosted MCP surface (XC-274) are merged, each with its second read and CI green.
+2. deploy/cloudflare/hosts.json holds the public addresses, custom domains on x402conformance.dev (the workers.dev
+   names stay as a fallback), and deploy/cloudflare/range-worker/answers.json was generated for them
+   (`python3 tools/range_worker.py --check` exits 0).
+3. The MCP container needs a Workers Paid plan and Docker running locally at deploy time.
+
+## 0. Once: log in, in your own shell (run by the owner, 20 Dec 2026)
+    npx wrangler login
+
+## 1. The Range (a plain Worker, static answers) (run by the owner, 20 Dec 2026)
+    cd deploy/cloudflare/range-worker && npx wrangler deploy
+    ../verify.sh "$(python3 -c "import json;print(json.load(open('../hosts.json'))['range_base'])")"
+
+Expect `verify: 11/11 cases trip their named check`. P6 sends a header of about 27 KB: if the edge refuses it,
+verify.sh shows P6 not tripped; then P6 is marked local-only before the Range is announced.
+
+Run on 20 Dec 2026 from main af3351b1: Worker version 6eab2427-a51b-4d1c-af7d-479944ea394e at
+https://x402conf-range.ledgerguard-global.workers.dev; `GET /range` 200; verify.sh against it: 11/11, P6's large header
+included, so no case is local-only.
+
+## 2. The hosted MCP surface (Containers) (NOT RUN)
+The paid tier (XC-281) is off unless you set its settings on the Worker; the Worker passes each one to the container
+at start (mcp-container/src/index.js, PAID). Your settings, never committed: Base Sepolia only (Solana devnet stays
+off until you give a devnet address, so no SVM line), the public address from hosts.json, and the price of one full
+run in USDC atomic units (6 decimals: 100000 is 0.10 USDC). Each command asks for the value:
+
+    cd deploy/cloudflare/mcp-container
+    npx wrangler secret put X402_PAID_FACILITATOR    # https://x402.org/facilitator
+    npx wrangler secret put X402_PAID_PUBLIC_BASE    # https://mcp.x402conformance.dev (hosts.json mcp_base)
+    npx wrangler secret put X402_PAID_NETWORKS       # eip155:84532
+    npx wrangler secret put X402_PAID_PAY_TO_EVM     # your Base Sepolia address
+    npx wrangler secret put X402_PAID_AMOUNT         # 100000
+
+Without X402_PAID_PUBLIC_BASE the container refuses to start; without X402_PAID_NETWORKS it defaults to both testnets
+and refuses to start for want of a Solana address. To leave the paid tier off, set none of them.
+
+Full runs wait in one queue (XC-291) at its defaults, 4 at once and 120 s at most before a caller is answered busy
+(not charged); the Worker does not pass X402_FULL_RUN_CONCURRENCY or X402_FULL_RUN_MAX_WAIT_MS, so these are not set
+from here. The paid path verifies a payment before the run waits, so the longest wait plus the longest run must stay
+under the offer's maxTimeoutSeconds (300 s, the @x402/core default), or the settlement can fail after the work is done:
+keep that in mind before raising the wait.
+
+Then:
+
+    npx wrangler deploy
+    npx wrangler containers list
+    curl -fsS "$(python3 -c "import json;print(json.load(open('../hosts.json'))['mcp_base'])")/healthz"
+
+`/healthz` is answered by the front Worker itself, without waiting for the container, so it stays a
+`200 ok` even while the container is cold or failed; `/mcp` is the one that needs the container, and answers
+`503` with `Retry-After` when it cannot start in time.
+
+Cloudflare says to wait several minutes after the first deploy before container requests succeed.
+
+## Undo
+    npx wrangler delete --name x402conf-range
+    npx wrangler delete --name x402conf-mcp

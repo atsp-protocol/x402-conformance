@@ -9,7 +9,7 @@
     "schema": { "const": "x402-conformance.report/1" },
     "tool": { "type": "string" },
     "version": { "type": "string" },
-    "via": { "enum": ["cli-ts", "cli-py", "action", "testing", "vitest", "jest", "node-test", "mcp", "ai-sdk", "langchain", "pytest", "docker", "gitlab", "library"] },
+    "via": { "enum": ["cli-ts", "cli-py", "action", "testing", "vitest", "jest", "node-test", "mcp", "ai-sdk", "langchain", "pytest", "docker", "gitlab", "library", "http"] },
     "kind": { "enum": ["resource-402", "resource-server", "facilitator-supported", "self-test"] },
     "run_at": { "type": "string" },
     "target": { "type": "string" },

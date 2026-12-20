@@ -45,10 +45,38 @@ describe("MCP server over stdio", () => {
 
   test("lists the seven tools with annotations", async () => {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ALL_TOOLS.map((t) => t.name).sort());
+    assert.deepEqual(tools.map((t) => t.name).sort(), [...ALL_TOOLS.map((t) => t.name), "x402_adopt"].sort());
     const check = tools.find((t) => t.name === "x402_check_payment_required")!;
     assert.equal(check.annotations?.readOnlyHint, true);
     assert.ok((check.inputSchema as any).properties.url);
+  });
+  test("every tool advertises an output schema, and a call returns matching structured content", async () => {
+    const { tools } = await client.listTools();
+    for (const t of tools) assert.ok(t.outputSchema, `${t.name} has an outputSchema`);
+    const r: any = await client.callTool({ name: "x402_demo", arguments: {} });
+    assert.equal(r.structuredContent.schema, "x402-conformance.report/1");
+    assert.equal(typeof r.structuredContent.summary.checks, "number");
+    assert.equal(r.structuredContent.summary.failed, 0);
+  });
+  test("serves the agent surface as resources, and the catalogue", async () => {
+    const { resources } = await client.listResources();
+    const uris = resources.map((r) => r.uri);
+    for (const u of ["x402://agent/index", "x402://agent/adopt", "x402://agent/catalog"])
+      assert.ok(uris.includes(u), u);
+    const idx = JSON.parse(String(((await client.readResource({ uri: "x402://agent/index" })).contents[0] as any).text));
+    assert.equal(idx.schema, "x402-conformance.agent-index/1");
+    const cat = JSON.parse(String(((await client.readResource({ uri: "x402://agent/catalog" })).contents[0] as any).text));
+    assert.ok(cat.counts.total > 0);
+  });
+  test("serves one check and one fix by id through the resource templates", async () => {
+    const { resourceTemplates } = await client.listResourceTemplates();
+    const names = resourceTemplates.map((t) => t.name);
+    assert.ok(names.includes("check") && names.includes("fix"), names.join(","));
+    const c = JSON.parse(String(((await client.readResource({ uri: "x402://checks/R3" })).contents[0] as any).text));
+    assert.equal(c.id, "R3");
+    const f = String(((await client.readResource({ uri: "x402://fixes/R3" })).contents[0] as any).text);
+    assert.match(f, /^## R3/);
+    await assert.rejects(client.readResource({ uri: "x402://checks/Z9" }));
   });
   test("x402_demo passes on the reference demo server, and funnels to the badge", async () => {
     const r = await client.callTool({ name: "x402_demo", arguments: {} });

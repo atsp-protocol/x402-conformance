@@ -1,0 +1,53 @@
+{
+ "generated_from": "registry/metadata.json",
+ "entries": {
+  "pulsemcp": {
+   "name": "x402 Conformance",
+   "id": "io.github.atsp-protocol/x402-conformance",
+   "description": "x402 payment safety checks: validate a 402 answer, prove a server never serves before settlement.",
+   "repository": "https://github.com/atsp-protocol/x402-conformance",
+   "website": "https://atsp-protocol.github.io/x402-conformance/",
+   "license": "Apache-2.0",
+   "transports": [
+    "stdio"
+   ],
+   "install": "npx -y x402-conformance-mcp"
+  },
+  "mcp.so": {
+   "name": "x402 Conformance",
+   "id": "io.github.atsp-protocol/x402-conformance",
+   "description": "x402 payment safety checks: validate a 402 answer, prove a server never serves before settlement.",
+   "repository": "https://github.com/atsp-protocol/x402-conformance",
+   "website": "https://atsp-protocol.github.io/x402-conformance/",
+   "license": "Apache-2.0",
+   "transports": [
+    "stdio"
+   ],
+   "install": "npx -y x402-conformance-mcp"
+  },
+  "cursor": {
+   "name": "x402 Conformance",
+   "id": "io.github.atsp-protocol/x402-conformance",
+   "description": "x402 payment safety checks: validate a 402 answer, prove a server never serves before settlement.",
+   "repository": "https://github.com/atsp-protocol/x402-conformance",
+   "website": "https://atsp-protocol.github.io/x402-conformance/",
+   "license": "Apache-2.0",
+   "transports": [
+    "stdio"
+   ],
+   "install": "npx -y x402-conformance-mcp"
+  },
+  "composio": {
+   "name": "x402 Conformance",
+   "id": "io.github.atsp-protocol/x402-conformance",
+   "description": "x402 payment safety checks: validate a 402 answer, prove a server never serves before settlement.",
+   "repository": "https://github.com/atsp-protocol/x402-conformance",
+   "website": "https://atsp-protocol.github.io/x402-conformance/",
+   "license": "Apache-2.0",
+   "transports": [
+    "stdio"
+   ],
+   "install": "npx -y x402-conformance-mcp"
+  }
+ }
+}

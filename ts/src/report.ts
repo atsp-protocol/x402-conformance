@@ -23,9 +23,10 @@ export const REPORT_SCHEMA = "x402-conformance.report/1";
  * counted per ecosystem.
  */
 export type Via = "cli-ts" | "cli-py" | "action" | "testing" | "vitest" | "jest" | "node-test" | "mcp" | "ai-sdk"
-  | "langchain" | "pytest" | "docker" | "gitlab" | "library";
+  | "langchain" | "pytest" | "docker" | "gitlab" | "library" | "http";
+// "http": a run sold over x402's HTTP transport by the hosted surface (GET /full-run, XC-303).
 export const VIAS: readonly Via[] = ["cli-ts", "cli-py", "action", "testing", "vitest", "jest", "node-test", "mcp",
-  "ai-sdk", "langchain", "pytest", "docker", "gitlab", "library"];
+  "ai-sdk", "langchain", "pytest", "docker", "gitlab", "library", "http"];
 
 export function userAgent(via: Via = "library"): string {
   return `x402-conformance/${VERSION} (+${REPO}; via=${via})`;

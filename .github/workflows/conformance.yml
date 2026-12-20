@@ -30,7 +30,9 @@ on:
         type: string
         default: "."
       type:
-        description: server (a resource server) or facilitator.
+        description: >-
+          server (a resource server), facilitator, or client (a client library: its run command, from start, graded
+          with no network against the suite's doubles; a client run lists nothing).
         required: false
         type: string
         default: server

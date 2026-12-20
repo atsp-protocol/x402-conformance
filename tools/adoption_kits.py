@@ -194,7 +194,7 @@ def kit_files(slug: str, root: str = ROOT) -> dict[str, str]:
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import agent_surface  # noqa: PLC0415  (the one place the major tag and the kit templates are named)
     path = agent_surface.KIT_TEMPLATE_FILES["github-actions-probe.yml"][0]
-    tag = agent_surface.major_tag(ROOT)
+    tag = agent_surface.major_tag(agent_surface.tree_version(ROOT))
     action, key, version = SETUP[k["runtime"]]
     ci = _fill(_read(path, root), {
         "DEFAULT_BRANCH": k["default_branch"], "SETUP_ACTION": action, "SETUP_KEY": key, "SETUP_VERSION": version,
@@ -249,7 +249,7 @@ def client_kit_files(slug: str) -> dict[str, str]:
     k = CLIENT_KITS[slug]
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import agent_surface  # noqa: PLC0415
-    tag = agent_surface.major_tag(ROOT)
+    tag = agent_surface.major_tag(agent_surface.tree_version(ROOT))
     v = k["version"]
     pkg = {"name": CLIENT_BIN, "private": True, "version": "1.0.0", "type": "module", "bin": {CLIENT_BIN: "run.mjs"},
            "dependencies": {"@x402/fetch": v, "@x402/evm": v, "@x402/svm": v, "@scure/base": "^1.2.6",

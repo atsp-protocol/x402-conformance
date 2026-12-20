@@ -21,7 +21,7 @@ jobs:
           python-version: "3.12"
       - name: Install the example
         run: pip install uv==0.14.0 && cd examples/python/servers/fastapi && uv sync --frozen --no-dev
-      - uses: atsp-protocol/x402-conformance@v1
+      - uses: atsp-protocol/x402-conformance@v2
         with:
           # The pay-to addresses are unspendable on purpose: the probe pays only the suite's own double, on loopback, so
           # nothing is ever paid. Put your own testnet address there if you prefer.

@@ -14,7 +14,9 @@ def read(rel: str) -> str:
 
 class ResultsPointer(unittest.TestCase):
     def test_readme_results_section_links_matrix_and_run_it_yourself(self):
-        text = read("README.md")
+        # The Results section moved, unchanged, from README.md to the full guide it links (XC-292); README links it.
+        self.assertIn("docs/GUIDE.md#results", read("README.md"))
+        text = read("docs/GUIDE.md")
         start = text.index("\n## Results\n")
         end = text.index("\n## ", start + 1)
         sec = text[start:end]

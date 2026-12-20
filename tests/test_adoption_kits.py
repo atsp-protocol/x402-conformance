@@ -13,6 +13,13 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import adoption_kits as AK  # noqa: E402
 
+# Kits whose upstream example, at the pinned commit, offers nothing the probe can grade, and why (read in the pinned
+# image, 20 Dec 2026). The offline test requires exactly that finding for them, and a graded run for every other kit.
+OFFERS_NOTHING = {
+    "core": ("examples/typescript/servers/custom/index.ts line 118 calls createPaymentRequiredResponse, which is async in "
+             "@x402/core, without await, so the PAYMENT-REQUIRED header is base64 of {} and the 402 offers nothing"),
+}
+
 
 class AdoptionKits(unittest.TestCase):
     def test_one_kit_for_each_named_sdk(self) -> None:
@@ -46,7 +53,7 @@ class AdoptionKits(unittest.TestCase):
         import agent_surface  # noqa: PLC0415
         path = agent_surface.KIT_TEMPLATE_FILES["github-actions-probe.yml"][0]
         ci = AK._read(path)
-        tag = agent_surface.major_tag()
+        tag = agent_surface.major_tag(agent_surface.tree_version())
         for slug in AK.KITS:
             files = AK.kit_files(slug)
             kit = files[f"kits/{slug}/ci.yml"]
@@ -123,9 +130,17 @@ class AdoptionKits(unittest.TestCase):
                     logs = run("logs", a).stdout
                     doc = json.loads(logs[logs.index("{"):])
                     summary = doc.get("summary") or {}
-                    self.assertGreater(summary.get("passed", 0) + summary.get("failed", 0), 0,
-                                       f"{slug}: the probe graded nothing: {logs[-400:]}")
                     self.assertIn("R0", json.dumps(doc), f"{slug}: no R0 result")
+                    if slug in OFFERS_NOTHING:
+                        # The example's own defect, found by the probe: R0 sees an empty offer and grades nothing.
+                        # Should upstream fix it, this fails and the kit moves to the graded set.
+                        r0 = next(r for r in doc["results"] if r["check"].startswith("R0"))
+                        self.assertEqual((r0.get("status"), r0["detail"].get("accepts")), ("unsupported", []),
+                                         f"{slug}: {OFFERS_NOTHING[slug]}; the probe now sees: {r0}")
+                        self.assertEqual(summary.get("passed", 0) + summary.get("failed", 0), 0, slug)
+                    else:
+                        self.assertGreater(summary.get("passed", 0) + summary.get("failed", 0), 0,
+                                           f"{slug}: the probe graded nothing: {logs[-400:]}")
                     probe_net = run("run", "--rm", "--network", f"container:{b}", node, "node", "-e",
                                     "const s=require('net').connect({host:'1.1.1.1',port:443,timeout:3000});"
                                     "s.on('connect',()=>{console.log('reached');process.exit(1)});"
@@ -165,7 +180,8 @@ class AdoptionKits(unittest.TestCase):
         import agent_surface  # noqa: PLC0415
         files = AK.client_kit_files("fetch")
         job = yaml.safe_load(files["kits/fetch/ci.yml"])["jobs"]["x402"]
-        want = f"atsp-protocol/x402-conformance/.github/workflows/conformance.yml@{agent_surface.major_tag()}"
+        tag = agent_surface.major_tag(agent_surface.tree_version())
+        want = f"atsp-protocol/x402-conformance/.github/workflows/conformance.yml@{tag}"
         self.assertEqual(job["uses"], want)
         self.assertEqual((job["with"]["type"], job["with"]["start"]), ("client", AK.CLIENT_BIN))
         self.assertNotIn("consent", job["with"], "a client kit lists nothing")

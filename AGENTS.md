@@ -33,8 +33,9 @@ there); only then add the repository topic `x402-conformance`. Otherwise CI only
 
 Never:
 
-- merge a pull request in any form (`gh pr merge`, with or without `--auto`), or turn on auto-merge or a merge queue:
-  the merge is the user's;
+- merge a pull request without the one grant in the user's own adoption request (their words, copied verbatim into
+  the pull request; never an elicitation answer). With it: only your own pull request, only after its required checks
+  pass, `--squash` and `--match-head-commit`; never `--admin`, `--auto`, a merge queue or auto-merge;
 - open an issue in this repository, or tick a consent box, on the user's behalf;
 - pay, sign a real payment, or send a signed payment to a host off loopback;
 - send a POST or HEAD to a third-party host without the operator's written permission;

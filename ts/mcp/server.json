@@ -8,24 +8,39 @@
     "source": "github",
     "subfolder": "ts/mcp"
   },
-  "websiteUrl": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md",
-  "version": "1.8.0",
+  "icons": [
+    {
+      "src": "https://atsp-protocol.github.io/x402-conformance/og.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "1280x640"
+      ]
+    }
+  ],
+  "websiteUrl": "https://atsp-protocol.github.io/x402-conformance/",
+  "version": "2.0.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "x402-conformance-mcp",
-      "version": "1.8.0",
+      "version": "2.0.0",
       "transport": {
         "type": "stdio"
       }
     },
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/atsp-protocol/x402-conformance:1.8.0",
+      "identifier": "ghcr.io/atsp-protocol/x402-conformance:2.0.0",
       "transport": {
         "type": "stdio"
       }
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.x402conformance.dev/mcp"
     }
   ]
 }

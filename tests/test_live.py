@@ -347,7 +347,8 @@ class Live(unittest.TestCase):
             action = f.read()
         clear = 'rm -f "$X402C_DIR/probe-build-failed" "$X402C_DIR/resource-server.json"'
         self.assertIn(clear, action)
-        self.assertLess(action.index(clear), action.index('npm ci --ignore-scripts'))
+        # XC-294: the probe ships prebuilt; the marker is cleared before the step looks for it
+        self.assertLess(action.index(clear), action.index('probe="$GITHUB_ACTION_PATH/action-dist/dist/src/probe.mjs"'))
 
     def test_the_action_marks_a_failed_build_and_warns_on_a_failed_report(self):
         with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "action.yml")) as f:
@@ -361,7 +362,10 @@ class Live(unittest.TestCase):
             with open(os.path.join(d, "resource-server.json"), "w") as f:
                 json.dump({"resource": "http://x/paid", "results": [
                     {"check": "R0 unpaid", "pass": False, "status": "unsupported", "detail": {}}]}, f)
-            self.assertEqual(self._summary(d, X402C_WANT_PROBE=1), (1, "result=unsupported"))
+            # XC-294 (recorded exception, Sheet C): incomplete, never pass; the job fails only with fail-on-unsupported.
+            self.assertEqual(self._summary(d, X402C_WANT_PROBE=1), (0, "result=incomplete"))
+            os.remove(os.path.join(d, "out"))
+            self.assertEqual(self._summary(d, X402C_WANT_PROBE=1, X402C_FAIL_ON_UNSUPPORTED=1), (1, "result=incomplete"))
 
     def test_action_summary_passes_complete_results(self):
         with tempfile.TemporaryDirectory() as d:

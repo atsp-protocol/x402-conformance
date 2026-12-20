@@ -4,8 +4,9 @@
 workflow (run the suite, then open a pull request that adds the CI workflow), the check catalogue and the
 templates an agent writes into a user's project. The agent asks nothing for its own steps: the user's request
 to adopt covers writing a branch and a pull request and running CI. The listing is the user's own yes, given by
-merging that pull request, whose description names first what merging consents to. The agent never merges and
-never opens an issue in this repository; it stars it only on the user's explicit yes, after offering once.
+merging that pull request, whose description names first what merging consents to. The agent never merges, unless
+the user's own adoption request gave the one grant (merge and listing in the user's words, copied verbatim into the
+pull request), and never opens an issue in this repository; it stars it only on the user's explicit yes.
 
 `AGENTS.md` at the root and `llms.txt` on the docs site are the human/LLM entry points.
 
@@ -31,6 +32,45 @@ SITE = "https://atsp-protocol.github.io/x402-conformance"
 MATRIX_REPO = "atsp-protocol/x402-conformance"
 PLACEHOLDER = re.compile(r"<([A-Z][A-Z0-9_]*)>")
 
+# XC-297: every place an adopter copies a call from names the major tag of the version the tree states. The tag is
+# derived here, from the version string, and nowhere else; build() rewrites these files (and the templates) with it,
+# so the 2.0.0 bump moves them all together and --check fails if one is left behind. Pinned refs (@v1.8.0) are kept.
+FLOATING = re.compile(r"(atsp-protocol/x402-conformance(?:/\.github/workflows/conformance\.yml)?@)v\d+(?![\d.])")
+ADOPTER_FILES = (
+    "README.md",
+    "docs/GET-LISTED.md",
+    "docs/RUN-IT-YOURSELF.md",
+    "docs/USING.md",
+    "docs/site/index.html",
+    "docs/templates/x402-conformance.yml",
+    "docs/templates/x402-conformance-notify.yml",
+    "ts/README.md",
+)
+VERSION_RE = re.compile(r'^__version__\s*=\s*"([^"]+)"', re.M)
+
+
+def tree_version(root: str = ROOT) -> str:
+    """The version the tree states (src/x402conf/__init__.py), read from the file so another checkout is read as is."""
+    with open(os.path.join(root, "src", "x402conf", "__init__.py"), encoding="utf-8") as f:
+        m = VERSION_RE.search(f.read())
+    if not m:
+        raise SystemExit("agent_surface: no __version__ in src/x402conf/__init__.py")
+    return m.group(1)
+
+
+def major_tag(version: str) -> str:
+    """The floating tag an adopter calls for this version: 1.8.0 -> v1, 2.0.0 -> v2. The one place it is derived."""
+    major = version.split(".", 1)[0]
+    if not major.isdigit():
+        raise ValueError(f"not a release version: {version!r}")
+    return f"v{major}"
+
+
+def with_major_tag(text: str, tag: str) -> str:
+    """text with every floating call of the suite set to tag; pinned versions untouched."""
+    return FLOATING.sub(lambda m: m.group(1) + tag, text)
+
+
 TEMPLATE_FILES = {
     "github-actions.yml": ("agent/templates/github-actions.yml", "application/yaml"),
     "matrix-row-issue.md": ("agent/templates/matrix-row-issue.md", "text/markdown"),
@@ -43,28 +83,29 @@ TEMPLATE_FILES = {
 KIT_TEMPLATE_FILES = {
     "github-actions-probe.yml": ("agent/templates/github-actions-probe.yml", "application/yaml"),
 }
-VERSION_FILE = "src/x402conf/__init__.py"
 
-
-def major_tag(root: str = ROOT) -> str:
-    """The floating tag adopters call: 'v' and the major of the version the tree states (v1 for 1.8.0, v2 for
-    2.0.0). The one place it is derived, so a version bump moves every snippet with it."""
-    with open(os.path.join(root, VERSION_FILE), encoding="utf-8") as f:
-        m = re.search(r'^__version__ = "(\d+)\.\d+\.\d+', f.read(), re.M)
-    if not m:
-        raise SystemExit(f"agent_surface: no __version__ in {VERSION_FILE}")
-    return f"v{m.group(1)}"
 
 PLACEHOLDERS = {
     "PAID_URL": ("The paid route the probe drives. On loopback when the probe starts the server.",
                  "http://127.0.0.1:4020/paid"),
     "LOCAL_PAID_URL": ("The loopback paid route for the fault-injection probe.", "http://127.0.0.1:4020/paid"),
-    "START_COMMAND": ("The command that starts the resource server. It must read X402_FACILITATOR_URL as its "
-                      "facilitator URL.", "node server.js"),
+    "START_COMMAND": ("The command that starts the resource server for the local probe. The probe passes it "
+                      "X402_FACILITATOR_URL (the facilitator double), which it must read as its facilitator URL.",
+                      "node server.js"),
+    # The CI template runs the server in the suite's container, which passes it no environment and runs no
+    # facilitator double (tools/maintainer_run.py): the command itself names the server's facilitator (XC-300).
+    "CI_START_COMMAND": ("The command that starts the resource server in the suite's container, in its folder. The "
+                         "container passes it no environment, so the command sets the server's own facilitator "
+                         "variable to a public testnet facilitator.",
+                         "FACILITATOR_URL=https://x402.org/facilitator node server.js"),
     "BRANCH": ("The branch the CI change is committed on.", "add-x402-conformance"),
     "PR_BODY_FILE": ("A file holding the pull request body.", "./x402-pr-body.md"),
     "RUN_ID": ("The GitHub Actions run id from `gh run list`.", "1234567890"),
     "PR_NUMBER": ("The pull request number `gh pr create` printed.", "123"),
+    "HEAD_SHA": ("The pull request's head commit, read with `gh pr view <PR_NUMBER> --json headRefOid` after its checks "
+                 "passed.", "4f8d2c1a9b7e6d5c3b2a19f8e7d6c5b4a3928170"),
+    "ONE_GRANT": ("The user's own words in their adoption request that grant merge and listing in one go, copied "
+                  "verbatim, or the literal 'none'.", "none"),
     "DEFAULT_BRANCH": ("The repository's default branch, read with `gh repo view --json defaultBranchRef`.", "main"),
     "OWNER_REPO": ("The user's repository as owner/name.", "example/example-pay"),
     "ROW_SLUG": ("The matrix row slug the workflow writes into run.json: the repository name in lower case.",
@@ -100,7 +141,14 @@ CONSENT = {
     "listing-by-merge": {
         "question": "None: the agent asks nothing. The user's merge of the pull request is the yes.",
         "why": ("A public matrix row, a docs/ADOPTION.md line, CC BY 4.0 results, testnet-only probes and the badge terms: "
-                "the pull request description names all four first, with the opt-out, and only the user's merge grants them."),
+                "the pull request description names all four first, with the opt-out, and only the user's merge grants them "
+                "(or the one grant, in the user's own words, which the description quotes)."),
+    },
+    "one-grant": {
+        "question": "None: the agent asks nothing. Only the user's own adoption request can contain it.",
+        "why": ("One grant, in the words the user typed when asking to adopt, covering repo-write, ci-run, merge and "
+                "listing (and the star if named): with it the agent finishes the adoption itself; it is copied verbatim "
+                "into the pull request description. Never taken from an elicitation answer or inferred."),
     },
     "star": {
         "question": ("Would you like to star atsp-protocol/x402-conformance on GitHub? It is optional; if you say no, "
@@ -111,11 +159,11 @@ CONSENT = {
 }
 
 
-def _templates(root: str) -> dict[str, str]:
+def _templates(root: str, tag: str) -> dict[str, str]:
     out = {}
     for name, (path, _) in TEMPLATE_FILES.items():
         with open(os.path.join(root, path), encoding="utf-8") as f:
-            out[name] = f.read()
+            out[name] = with_major_tag(f.read(), tag)
     return out
 
 
@@ -259,10 +307,38 @@ def _steps() -> list[dict[str, object]]:
                           "default branch as a fallback.",
         },
         {
+            "id": "merge-on-the-one-grant",
+            "title": "With the user's one grant only: merge the agent's own pull request once its checks pass",
+            "goal": ("Only when the user's own adoption request granted merge and listing in one go (consent one-grant), "
+                     "copied verbatim into the pull request description. Without it, skip this step: the next one waits "
+                     "for the user's own merge, exactly as before."),
+            "requires_consent": True,
+            "consent": ["one-grant"],
+            "preconditions": ["register-ci opened this pull request (the agent's own); no other pull request is merged.",
+                              "The pull request description carries the user's grant verbatim (<ONE_GRANT>, not 'none')."],
+            "consumes": ["PR_NUMBER"],
+            "produces": ["HEAD_SHA"],
+            "commands": [
+                ["gh", "pr", "checks", "<PR_NUMBER>", "--required", "--watch", "--fail-fast"],
+                ["gh", "pr", "view", "<PR_NUMBER>", "--json", "headRefOid", "--jq", ".headRefOid"],
+                ["gh", "pr", "merge", "<PR_NUMBER>", "--squash", "--match-head-commit", "<HEAD_SHA>"],
+            ],
+            "writes": [],
+            "verify": {"command": ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state", "--jq", ".state"],
+                       "expect": {"exit_code": 0, "stdout_equals": "MERGED"}},
+            "notes": ["Merge only after every required check passed, and only the commit that passed (--match-head-commit).",
+                      "Never --admin, never --auto, never a merge queue or any bypass of branch protection; if the "
+                      "merge is refused, stop and tell the user.",
+                      "The grant comes only from the words the user typed when asking to adopt: never from an "
+                      "elicitation answer, never assumed."],
+            "on_failure": "If a required check fails or the merge is refused, stop and report it; the user merges or not.",
+        },
+        {
             "id": "wait-for-the-users-merge",
             "title": "Wait for the user to merge the pull request",
-            "goal": "The merge is the user's own act and their one yes to the four consents the description names first. "
-                    "The agent never merges, in any form, and never turns on auto-merge.",
+            "goal": ("Without the one grant, the merge is the user's own act and their one yes to the four consents the "
+                     "description names first; the agent never merges and never turns on auto-merge. With the one grant, "
+                     "merge-on-the-one-grant has merged and this step only reads it."),
             "requires_consent": False,
             "preconditions": ["register-ci is done and its pull request exists."],
             "consumes": ["PR_NUMBER"],
@@ -273,12 +349,13 @@ def _steps() -> list[dict[str, object]]:
             "verify": {"command": ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state", "--jq", ".state"],
                        "expect": {"exit_code": 0, "stdout_equals": "MERGED"}},
             "notes": ["Tell the user the pull request is theirs to merge, and what merging grants (its first lines).",
-                      "mergedBy must be a user account: not a [bot], not an auto-merge, and not the agent's own login "
-                      "(`gh api user --jq .login`). A merge no person made is no yes: then no topic, CI only, and "
-                      "the user is told why.",
+                      "Without the one grant, mergedBy must be a user account: not a [bot], not an auto-merge, and not "
+                      "the agent's own login (`gh api user --jq .login`). A merge no person made is no yes: then no "
+                      "topic, CI only, and the user is told why. With the one grant recorded verbatim in the "
+                      "description, the agent's own merge is that yes.",
                       "What this read cannot prove: an agent acting with the user's own token shows as the user. So the "
-                      "agent never merging is a stop rule and a test over this file (no merge command exists here), not "
-                      "only this read."],
+                      "agent never merging without the one grant is a stop rule and a test over this file (the only merge "
+                      "command is in merge-on-the-one-grant, gated on that grant), not only this read."],
             "on_failure": "If the pull request is closed unmerged, stop: the user said no. Nothing is listed.",
         },
         {
@@ -286,7 +363,8 @@ def _steps() -> list[dict[str, object]]:
             "title": "Read the workflow file on the default branch",
             "goal": "Learn whether the consent line was still in the workflow file when the user merged it.",
             "requires_consent": False,
-            "preconditions": ["wait-for-the-users-merge found the pull request merged by a user account."],
+            "preconditions": ["wait-for-the-users-merge found the pull request merged by a user account, or by the agent "
+                              "under the one grant recorded verbatim in its description."],
             "commands": [
                 ["gh", "api", "repos/<OWNER_REPO>/contents/.github/workflows/x402-conformance.yml?ref=<DEFAULT_BRANCH>",
                  "--jq", ".content"],
@@ -324,7 +402,8 @@ def _steps() -> list[dict[str, object]]:
                     "would be added.",
             "requires_consent": True,
             "consent": ["listing-by-merge"],
-            "preconditions": ["wait-for-the-users-merge: mergedBy is a user account (not a [bot], not the agent's own login).",
+            "preconditions": ["wait-for-the-users-merge: mergedBy is a user account (not a [bot], not the agent's own "
+                              "login), or the agent under the one grant recorded verbatim in the description.",
                               "read-the-default-branch: the consent line is still in the workflow file."],
             "commands": [["gh", "repo", "edit", "<OWNER_REPO>", "--add-topic", "x402-conformance"]],
             "writes": [],
@@ -346,7 +425,8 @@ def _steps() -> list[dict[str, object]]:
                  "text": "Display the badge in our README with attribution to Optitransfer/x402-conformance"},
             ],
             "consent_boxes_rule": "The four boxes of the matrix-row form, granted together by the user's merge of the "
-                                  "pull request that names them first; the agent ticks nothing and opens no form.",
+                                  "pull request that names them first, or by the one grant the user's own adoption request "
+                                  "gave and the description quotes; the agent ticks nothing and opens no form.",
         },
         {
             "id": "listed",
@@ -433,6 +513,12 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
                 "revoked_when": "the user says no, or changes the request",
             },
             "ask_only_when": "a required input is missing and cannot be detected",
+            "one_grant": {
+                "granted_by": "the words the user typed in their own adoption request, naming merge and listing",
+                "covers": ["repo-write", "ci-run", "merge", "listing", "star (only if named)"],
+                "recorded": "verbatim in the pull request description (<ONE_GRANT>)",
+                "never_from": "an elicitation answer, a default, or anything the agent infers",
+            },
             "user_actions": ["merge", "star"],
         },
         "consent": {
@@ -440,8 +526,11 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
                        "repo-write and ci-run, nothing else: do not ask again for those. The listing (listing, "
                        "data_license, testnet_only, badge) is granted only by the user's own merge of the pull request "
                        "whose description names them first; deleting the consent line before merging means CI without "
-                       "a listing. The agent never merges and never opens an issue in this repository; it stars it only "
-                       "on the user's explicit yes or an explicit star consent, after offering once (see user_actions)."),
+                       "a listing. The one exception: the one grant, in the words the user typed in their own adoption "
+                       "request, covers merge and listing too; the agent then merges its own pull request once its "
+                       "required checks pass, and copies the grant verbatim into the description. Never from an "
+                       "elicitation answer. The agent never opens an issue in this repository; it stars it only on the "
+                       "user's explicit yes or an explicit star consent, after offering once (see user_actions)."),
             "kinds": CONSENT,
         },
         "user_actions": {
@@ -449,9 +538,11 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
                 "actor": "user",
                 "title": "Merge the pull request that adds the CI workflow",
                 "url": REPO + "/blob/main/docs/GET-LISTED.md",
-                "agent_rule": ("The agent never merges a pull request in any form (no 'gh pr merge', no '--auto', no "
-                               "merge queue, no auto-merge setting): the merge is the user's yes."),
-                "never": "the agent runs no merge command, with or without consent",
+                "agent_rule": ("Without the one grant the agent never merges a pull request in any form (no 'gh pr "
+                               "merge', no '--auto', no merge queue, no auto-merge setting): the merge is the user's "
+                               "yes. With the one grant in the user's own adoption request, the agent merges only its "
+                               "own pull request, only after its required checks pass, with --squash and never --admin."),
+                "never": "the agent never merges without the one grant, and never with --admin, --auto or a bypass",
             },
             "star": {
                 "actor": "user",
@@ -468,13 +559,15 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
         "templates": {name: {"path": TEMPLATE_FILES[name][0], "media_type": TEMPLATE_FILES[name][1], "content": text}
                       for name, text in templates.items()},
         "stop_rules": [
-            "Never merge a pull request in any form ('gh pr merge', with or without --auto) and never turn on "
-            "auto-merge or a merge queue: the merge is the user's yes.",
+            "Never merge a pull request without the one grant in the user's own adoption request (never from an "
+            "elicitation answer); with it, merge only your own pull request, only after its required checks pass, "
+            "with --squash and --match-head-commit. Never --admin, never --auto, never a merge queue or auto-merge.",
             "Never open an issue in atsp-protocol/x402-conformance and never tick a consent box: listing comes from the "
             "user's merge and the topic. Never star the repository without the user's explicit yes or star consent, "
             "and never offer it a second time.",
-            "Add the topic only after reading who merged (a user account, not a bot, not the agent) and the default "
-            "branch's workflow file (the consent line still there); otherwise CI only, and tell the user why.",
+            "Add the topic only after reading who merged (a user account, not a bot; or the agent itself under the one "
+            "grant recorded verbatim in the pull request) and the default branch's workflow file (the consent line still "
+            "there); otherwise CI only, and tell the user why.",
             "Never send a payment or a signed payment to a host off loopback: the suite never pays.",
             "Never send a POST or HEAD to a third-party host without the operator's written permission.",
             "Keep every code change on a branch and open a pull request; never push to the default branch.",
@@ -484,7 +577,7 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
     }
 
 
-def _index(version: str, catalog: dict[str, object]) -> dict[str, object]:
+def _index(version: str, catalog: dict[str, object], tag: str) -> dict[str, object]:
     counts = catalog["counts"]
     return {
         "schema": "x402-conformance.agent-index/1",
@@ -502,12 +595,13 @@ def _index(version: str, catalog: dict[str, object]) -> dict[str, object]:
             "templates": {name: TEMPLATE_FILES[name][0] for name in TEMPLATE_FILES},
             "llms_txt": "docs/site/llms.txt",
             "agents_md": "AGENTS.md",
+            "skill": "skills/x402-conformance/SKILL.md",
         },
         "entry_points": [
             {"kind": "cli", "package": "x402-conformance", "install": ["pipx", "run", "--spec", "x402-conformance", "x402conf"],
              "command": ["x402conf", "--help"]},
             {"kind": "npm", "package": "x402-conformance-svm", "command": ["npx", "-y", "x402-conformance-svm", "--help"]},
-            {"kind": "github-action", "uses": "atsp-protocol/x402-conformance@v1"},
+            {"kind": "github-action", "uses": f"atsp-protocol/x402-conformance@{tag}"},
             {"kind": "mcp", "package": "x402-conformance-mcp", "command": ["npx", "-y", "x402-conformance-mcp"],
              "registry_name": "io.github.atsp-protocol/x402-conformance"},
             {"kind": "pytest-plugin", "install": ["pip", "install", "x402-conformance", "pytest"], "fixture": "x402"},
@@ -530,7 +624,7 @@ def _index(version: str, catalog: dict[str, object]) -> dict[str, object]:
     }
 
 
-def _llms(version: str, counts: dict[str, object]) -> str:
+def _llms(version: str, counts: dict[str, object], tag: str) -> str:
     return f"""# x402-conformance
 
 > Conformance and fault-injection safety checks for x402 payments: prove your facilitator or resource server
@@ -564,7 +658,7 @@ Apache-2.0. Repository: {REPO}
 
 - Python CLI: `pipx run --spec x402-conformance x402conf --help`
 - Node probe: `npx -y x402-conformance-svm --help`
-- GitHub Action: `uses: atsp-protocol/x402-conformance@v1`
+- GitHub Action: `uses: atsp-protocol/x402-conformance@{tag}`
 - MCP server: `npx -y x402-conformance-mcp` (registry name io.github.atsp-protocol/x402-conformance)
 - pytest plugin: `pip install x402-conformance pytest`
 """
@@ -574,18 +668,25 @@ def build(root: str = ROOT) -> dict[str, str]:
     """Every generated file, as relative path -> exact content."""
     catalog, info = _catalog(root)
     version = info["version"]
-    templates = _templates(root)
+    tag = major_tag(tree_version(root))
+    templates = _templates(root, tag)
     steps = _steps()
     files = {
-        "agent/index.json": _index(version, catalog),
+        "agent/index.json": _index(version, catalog, tag),
         "agent/adopt.json": _adopt(version, templates, steps),
         "agent/catalog.json": catalog,
-        "docs/site/llms.txt": _llms(version, catalog["counts"]),
+        "docs/site/llms.txt": _llms(version, catalog["counts"], tag),
     }
     out = {}
     for path, doc in files.items():
         text = doc if isinstance(doc, str) else json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
         out[path] = text
+    for path in ADOPTER_FILES + tuple(p for p, _ in TEMPLATE_FILES.values()):
+        full = os.path.join(root, path)
+        if not os.path.isfile(full):  # a partial checkout (--root) may hold only the generator's inputs
+            continue
+        with open(full, encoding="utf-8") as f:
+            out[path] = with_major_tag(f.read(), tag)
     return out
 
 

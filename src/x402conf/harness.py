@@ -38,7 +38,7 @@ UA = f"x402-conformance/{__version__} (+https://github.com/atsp-protocol/x402-co
 # nowhere else: no machine or user id, no telemetry. Unknown values fall back to "cli-py".
 VIA_ENV = "X402CONF_VIA"
 VIAS = ("cli-ts", "cli-py", "action", "testing", "vitest", "jest", "node-test", "mcp", "ai-sdk", "langchain", "pytest",
-        "docker", "gitlab", "library")
+        "docker", "gitlab", "library", "http")
 
 
 def via(env: Mapping[str, str] | None = None) -> str:
