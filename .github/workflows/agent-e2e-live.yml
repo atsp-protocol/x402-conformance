@@ -1,0 +1,30 @@
+# XC-301: the agent walk against the deployed surfaces (the Range and the hosted MCP named in
+# deploy/cloudflare/hosts.json), once a night and on demand. It reads only; every live request goes to one of those
+# two hosts or the walk fails; the free-window and one-grant legs run on loopback only. Its transcript is uploaded as
+# an artifact (this job cannot push: contents read).
+name: agent-e2e-live
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml==6.0.2 jsonschema
+      - name: Walk the deployed surfaces
+        run: python3 tools/agent_e2e.py --live --out evidence/agent-e2e
+      - name: Keep the transcript
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-e2e-live
+          path: evidence/agent-e2e/live-nightly-*.json
+          if-no-files-found: error
