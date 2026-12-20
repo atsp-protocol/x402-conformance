@@ -1,0 +1,36 @@
+{
+  "schema": "x402-conformance.walkthrough/1",
+  "title": "The agent path, in five steps",
+  "steps": [
+    {
+      "id": "llms",
+      "host": "mcp_base",
+      "what_runs": "GET /llms.txt on the hosted MCP surface",
+      "caption": "An agent starts where the suite starts: the hosted llms.txt names every entry point."
+    },
+    {
+      "id": "agent-card",
+      "host": "mcp_base",
+      "what_runs": "GET /.well-known/agent.json on the hosted MCP surface",
+      "caption": "The agent card says what this server offers, in one file."
+    },
+    {
+      "id": "tools",
+      "host": "mcp_base",
+      "what_runs": "MCP tools/list on the hosted MCP surface",
+      "caption": "Asking the server for its tools returns the read-only checks."
+    },
+    {
+      "id": "range",
+      "host": "range_base",
+      "what_runs": "GET /range on the hosted Range",
+      "caption": "The Range is a catalogue of deliberately broken x402 answers, each one tripping a named check."
+    },
+    {
+      "id": "check",
+      "host": "range_base",
+      "what_runs": "one unpaid GET of a Range case, graded by the suite",
+      "caption": "One unpaid request to a broken answer, and the suite names what is wrong with it."
+    }
+  ]
+}

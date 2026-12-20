@@ -1,0 +1,9 @@
+{
+  "captions": "docs/site/walkthrough/captions.vtt",
+  "captions_sha256": "59d4e84b7030eeba1f36fddbd7da58ab9a1fedac8f952137c91ff27e059215eb",
+  "schema": "x402-conformance.walkthrough-manifest/1",
+  "script": "tools/walkthrough/script.json",
+  "script_sha256": "a7d0be43d1d89df338ae1d2c0c9edec4f9baa625a10f6b63ada4905ec115fa17",
+  "video": null,
+  "video_status": "not built: the terminal and headless-browser recording needs ffmpeg and a browser"
+}
