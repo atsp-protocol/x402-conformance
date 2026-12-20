@@ -92,3 +92,6 @@ for every SDK, that it changes only the vectors on its path, and that a harness 
 `tools/parity_report.py --evidence evidence/parity parity.json` writes `evidence/parity/<pin>/run.json`, with every
 divergence, and its `SHA256SUMS`. `--check evidence/parity` verifies the hashes and that the recorded divergences are
 the ones the vector set gives.
+`--validate` passes a run on exactly the divergences recorded at the pin: a divergence that is not recorded fails it,
+and so does a recorded one that no longer appears. A positive control that any library refuses, or that the libraries
+disagree on, fails it too.

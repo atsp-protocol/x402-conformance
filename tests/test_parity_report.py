@@ -28,6 +28,7 @@ def exit_code(vectors: dict, run: dict) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copytree(ROOT / "docs" / "parity", Path(tmp) / "docs" / "parity",
                         ignore=shutil.ignore_patterns("vectors.json"))
+        shutil.copytree(ROOT / "evidence" / "parity", Path(tmp) / "evidence" / "parity")  # the recorded divergences
         (Path(tmp) / "docs" / "parity" / "vectors.json").write_text(json.dumps(vectors), encoding="utf-8")
         run_path = Path(tmp) / "run.json"
         run_path.write_text(json.dumps(run), encoding="utf-8")
@@ -60,6 +61,24 @@ class ParityReport(unittest.TestCase):
         self.assertEqual(exit_code(self.vectors, run), 1)
         self.assertTrue(any("python" in p and "refuses a positive control" in p
                             for p in parity_report.control_problems(run, self.vectors)))
+
+    def test_a_new_unrecorded_divergence_on_a_non_control_vector_fails_the_run(self) -> None:
+        run = copy.deepcopy(self.committed)
+        # route-json-null: every library answers 400 or 402 now; ts answering 500 is a divergence nobody recorded
+        next(r for r in run["results"] if r["vector"] == "route-json-null" and r["sdk"] == "ts")["status"] = 500
+        self.assertEqual(exit_code(self.vectors, run), 1)
+        problems = parity_report.divergence_problems(run, self.vectors,
+                                                     parity_report.recorded_divergences(str(ROOT), PIN))
+        self.assertTrue(any(p.startswith("unrecorded divergence") and "route-json-null" in p for p in problems), problems)
+
+    def test_a_recorded_divergence_that_no_longer_appears_fails_the_run(self) -> None:
+        run = copy.deepcopy(self.committed)
+        # verify-unregistered-network: go's recorded refusal reason disappears when go gives the expected reason
+        next(r for r in run["results"] if r["vector"] == "verify-unregistered-network" and r["sdk"] == "go")["invalidReason"] = "invalid_network"
+        self.assertEqual(exit_code(self.vectors, run), 1)
+        problems = parity_report.divergence_problems(run, self.vectors,
+                                                     parity_report.recorded_divergences(str(ROOT), PIN))
+        self.assertTrue(any(p.startswith("recorded divergence no longer seen") for p in problems), problems)
 
     def test_libraries_that_disagree_on_a_positive_control_fail_the_run(self) -> None:
         run = copy.deepcopy(self.committed)

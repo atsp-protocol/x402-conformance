@@ -113,6 +113,29 @@ def control_problems(run: dict[str, Any], doc: dict[str, Any]) -> list[str]:
     return out
 
 
+def recorded_divergences(root: str, pin: str) -> list[dict[str, Any]] | None:
+    """The divergences recorded in the pinned evidence (evidence/parity/<pin>/run.json), or None if there is none."""
+    path = os.path.join(root, "evidence", "parity", pin, "run.json")
+    if not os.path.isfile(path):
+        return None
+    return list(load(path).get("divergences", []))
+
+
+def divergence_problems(run: dict[str, Any], doc: dict[str, Any], recorded: list[dict[str, Any]] | None) -> list[str]:
+    """A run passes on exactly the divergences recorded at the pin: a new one fails it, and so does a recorded one
+    that no longer appears (the record would be stale)."""
+    if recorded is None:
+        return ["no recorded divergences at the pin: write them with --evidence first"]
+
+    def key(d: dict[str, Any]) -> str:
+        return json.dumps(d, sort_keys=True)
+
+    now = {key(d) for d in divergences(run, doc)}
+    rec = {key(d) for d in recorded}
+    return ([f"unrecorded divergence: {k}" for k in sorted(now - rec)]
+            + [f"recorded divergence no longer seen: {k}" for k in sorted(rec - now)])
+
+
 def coverage_problems(doc: Any, required: list[str]) -> list[str]:
     tags = {t for v in doc.get("vectors", []) if isinstance(v, dict) for t in v.get("tags", [])}
     return [f"no vector is tagged {t}" for t in required if t not in tags]
@@ -292,7 +315,10 @@ def main(argv: list[str] | None = None) -> int:
         problems += vector_problems(doc) + positive_control_problems(doc) + anchor_problems(doc, load(os.path.join(root, REGISTRY))["checks"])
     elif a.validate:
         doc = vectors()
-        problems += vector_problems(doc) + positive_control_problems(doc) + run_problems(load(a.validate), doc, read_pin(root), pins)
+        pin = read_pin(root)
+        run = load(a.validate)
+        problems += vector_problems(doc) + positive_control_problems(doc) + run_problems(run, doc, pin, pins)
+        problems += divergence_problems(run, doc, recorded_divergences(root, pin))
     elif a.check:
         doc = vectors()
         problems += vector_problems(doc) + positive_control_problems(doc) + evidence_problems(a.check, doc, pins)
