@@ -69,5 +69,16 @@ class ClientMode(unittest.TestCase):
         self.assertEqual(self.plans, [], "nothing ran")
 
 
+    def test_a_self_run_reports_a_failing_check_where_a_maintainer_run_lists_nothing(self) -> None:
+        out = {"results": [{"check": "C1 pays", "status": "pass", "pass": True},
+                           {"check": "C3 v2", "status": "pass", "pass": True},
+                           {"check": "C5 no offer as content", "status": "fail", "pass": False}]}
+        plan = {"returns_response": False, "max_amount_atomic": None}
+        private = Path(self.root)
+        self.assertIsNone(MR.client_results(out, plan, private), "a maintainer run lists only a passing client")
+        got = MR.client_results(out, plan, private, require_listable=False)
+        self.assertEqual([(r["check"], r["pass"]) for r in got], [("C1", True), ("C3", True), ("C5", False)])
+
+
 if __name__ == "__main__":
     unittest.main()
