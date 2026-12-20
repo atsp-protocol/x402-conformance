@@ -17,11 +17,14 @@ import range_worker as W  # noqa: E402
 WORKER = os.path.join(ROOT, "deploy", "cloudflare", "range-worker", "src", "index.js")
 TABLE = os.path.join(ROOT, "deploy", "cloudflare", "range-worker", "answers.json")
 HARNESS = """
+const store = new Map();
+globalThis.caches = { default: { async match(r) { const e = store.get(r.url); return e && new Response(e.b, e.i); },
+  async put(r, res) { store.set(r.url, { b: await res.text(), i: { status: res.status, headers: [...res.headers] } }); } } };
 import { pathToFileURL } from "node:url";
 const mod = await import(pathToFileURL(process.argv[2]).href);
 const out = {};
 for (const p of JSON.parse(process.argv[3])) {
-  const r = await mod.default.fetch(new Request("https://worker.invalid" + p));
+  const r = await mod.default.fetch(new Request("https://worker.invalid" + p), {}, {});
   out[p] = { status: r.status, headers: [...r.headers.entries()], body: await r.text() };
 }
 console.log(JSON.stringify(out));
@@ -29,15 +32,21 @@ console.log(JSON.stringify(out));
 
 
 def worker_answers(paths: list[str]) -> dict:
-    """Run the Worker in node with its table inlined (as wrangler bundles it) and ask it for each path."""
-    src = open(WORKER, encoding="utf-8").read()
-    table = open(TABLE, encoding="utf-8").read()
-    src = src.replace('import table from "../answers.json";', "const table = " + table + ";", 1)
+    """Run the Worker in node with its table inlined (as wrangler bundles it) and an in-memory caches.default, from a
+    scratch copy of the kit so its imports resolve, and ask it for each path."""
+    import shutil  # noqa: PLC0415
     with tempfile.TemporaryDirectory() as d:
-        mod = os.path.join(d, "worker.mjs")
-        open(mod, "w", encoding="utf-8").write(src)
-        h = os.path.join(d, "h.mjs")
-        open(h, "w", encoding="utf-8").write(HARNESS)
+        kit = os.path.join(d, "cloudflare")
+        shutil.copytree(os.path.dirname(os.path.dirname(os.path.dirname(WORKER))), kit)
+        mod = os.path.join(kit, "range-worker", "src", "index.js")
+        table = open(TABLE, encoding="utf-8").read()
+        with open(mod, encoding="utf-8") as f:
+            src = f.read().replace('import table from "../answers.json";', "const table = " + table + ";", 1)
+        with open(mod, "w", encoding="utf-8") as f:
+            f.write(src)
+        h = os.path.join(kit, "h.mjs")
+        with open(h, "w", encoding="utf-8") as f:
+            f.write(HARNESS)
         out = subprocess.run(["node", h, mod, json.dumps(paths)], capture_output=True, text=True, timeout=60)
         if out.returncode:
             raise AssertionError(out.stderr)

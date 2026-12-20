@@ -61,6 +61,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import functools
 import hashlib
 import json
 import os
@@ -569,7 +570,8 @@ def client_context(plan: dict[str, Any], version: str, private: Path) -> Path:
     return ctx
 
 
-def client_results(out: Any, plan: dict[str, Any], private: Path) -> list[dict[str, Any]] | None:
+def client_results(out: Any, plan: dict[str, Any], private: Path,
+                   require_listable: bool = True) -> list[dict[str, Any]] | None:
     """The public results of a client run, or None when nothing may be listed. Only what the check graded goes into
     them: the check id (never text from the container), pass, status and, for C5 not applicable, the one reason.
     Every detail, and C5's warning, stays in the private output."""
@@ -596,9 +598,11 @@ def client_results(out: Any, plan: dict[str, Any], private: Path) -> list[dict[s
                 with open(private / "client-warnings.txt", "a", encoding="utf-8") as f:
                     f.write(f"{cid}: {detail['warning']}\n")
         got[cid] = e
-    if client_listable({k: {"status": v["status"], "reason": v.get("reason")} for k, v in got.items()},
-                       returns_response=plan["returns_response"],
-                       has_max=plan["max_amount_atomic"] is not None):
+    # A maintainer run lists only a passing client; a self-run in the project's own CI (XC-298) reports every graded
+    # check, a failing one included, and lists nothing.
+    if require_listable and client_listable({k: {"status": v["status"], "reason": v.get("reason")} for k, v in got.items()},
+                                            returns_response=plan["returns_response"],
+                                            has_max=plan["max_amount_atomic"] is not None):
         return None
     return [got[c] for c in CLIENT_ORDER if c in got]
 
@@ -607,7 +611,8 @@ def suite_version() -> str:
     return str(json.loads((SUITE_TS / "package.json").read_text(encoding="utf-8")).get("version") or "")
 
 
-def run_client(plan: dict[str, Any], version: str, private: Path) -> dict[str, Any] | None:
+def run_client(plan: dict[str, Any], version: str, private: Path,
+               require_listable: bool = True) -> dict[str, Any] | None:
     """Builds the image and runs it once with no network: the only two docker calls (the runner is thrown away after
     the job, so nothing is cleaned up with a third). Everything the build and the run print goes to the private
     output; the run.json it returns holds no detail."""
@@ -627,7 +632,7 @@ def run_client(plan: dict[str, Any], version: str, private: Path) -> dict[str, A
         out = json.loads(raw[0])
     except ValueError:
         return None
-    results = client_results(out, plan, private)
+    results = client_results(out, plan, private, require_listable)
     if results is None:
         return None
     return {"tier": TIER_PACKAGE, "kind": "client", "results": results, "network": plan["network"],
@@ -847,7 +852,8 @@ def url_mode_run(url: str, *, consent: set[str], repository: str) -> dict[str, A
 
 def self_run(argv: list[str], env: dict[str, str],
              grade: Callable[[dict[str, Any], Path], tuple[dict[str, Any], dict[str, Any]] | None] | None = None,
-             url_runner: Callable[..., dict[str, Any]] | None = None, clock: Callable[[], float] = time.time) -> int:
+             url_runner: Callable[..., dict[str, Any]] | None = None, clock: Callable[[], float] = time.time,
+             client_runner: Callable[[dict[str, Any], str, Path], dict[str, Any] | None] | None = None) -> int:
     started = clock()
     ap = argparse.ArgumentParser(prog="maintainer_run.py package --row", allow_abbrev=False)
     ap.add_argument("kind", choices=("package",))
@@ -886,8 +892,8 @@ def self_run(argv: list[str], env: dict[str, str],
         d = (base / args.path).resolve()
         if not d.is_dir() or (d != base and base not in d.parents):
             raise Refused("--path is not a directory under --base")
-        if args.type not in KINDS or args.runtime not in RUNTIMES:
-            raise Refused("--type is server or facilitator, --runtime python or node")
+        if args.type not in (*KINDS, "client") or args.runtime not in RUNTIMES:
+            raise Refused("--type is server, facilitator or client, --runtime python or node")
         start = shlex.split(args.start)
         if not start or not all(TOKEN.fullmatch(t) for t in start):
             raise Refused("--start must be plain words")
@@ -901,6 +907,9 @@ def self_run(argv: list[str], env: dict[str, str],
     except Refused as e:
         print(f"maintainer_run: refused: {e}", file=sys.stderr)
         return 2
+    if args.type == "client":
+        return client_self_run(args.row, d, start, args.runtime, out, env,
+                               client_runner or functools.partial(run_client, require_listable=False), started)
     consent = consent_from(env.get("X402_CONSENT"))
     plan = {"dir": d, "type": args.type, "runtime": args.runtime, "start": start, "port": int(args.port),
             "route": args.route}
@@ -922,6 +931,36 @@ def self_run(argv: list[str], env: dict[str, str],
     out.mkdir(parents=True)
     (out / "run.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     write_job_summary(env, doc["results"], _names_from_files(files))
+    print(FINISHED)
+    return 0
+
+
+def client_self_run(row: str, d: Path, run: list[str], runtime: str, out: Path, env: dict[str, str],
+                    runner: Callable[[dict[str, Any], str, Path], dict[str, Any] | None], started: float) -> int:
+    """XC-298: type client in the reusable workflow. The project's own client package (the folder --path names) is
+    graded by the client kind of XC-172, run_client: installed as user 65534, then run once with no network at all,
+    the suite's seller and facilitator doubles on loopback inside the container and a throwaway key made there. The
+    run words are --start; the network is the first client network; the caller passes no key, no network and no
+    policy (check_dispatch refused any such setting already). A client run lists nothing: its run.json carries no
+    consent and the graded checks only."""
+    plan = {"registry": "npm" if runtime == "node" else "pypi", "name": "", "run": run,
+            "network": CLIENT_NETWORKS[0], "returns_response": False, "max_amount_atomic": None, "dir": d}
+    base_tmp = Path(env.get("RUNNER_TEMP") or tempfile.gettempdir())
+    private = Path(tempfile.mkdtemp(prefix="crun-", dir=str(base_tmp)))
+    try:
+        got = runner(plan, local_version(d), private)
+    except Exception:  # noqa: BLE001 - a failure writes nothing and says nothing
+        got = None
+    if got is None:
+        print("maintainer_run: the client could not be built, run or graded; nothing written", file=sys.stderr)
+        return 1
+    doc = {"schema": RUN_SCHEMA, "row": row, "consent": {}, "type": "client", "network": plan["network"],
+           "results": {"client": got["results"]}, "suite": suite_ident()}
+    ident = run_ident(env, started)
+    if ident:
+        doc["run"] = ident
+    out.mkdir(parents=True)
+    (out / "run.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(FINISHED)
     return 0
 

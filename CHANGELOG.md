@@ -1,17 +1,45 @@
 # Changelog
 ## Unreleased
+- XC-297: every snippet an adopter copies names the major tag of the version the tree states, derived in one place
+  (`tools/agent_surface.py` `major_tag()`), so the 2.0.0 bump moves them all to `@v2` together; pinned refs are kept.
+- Breaking: a run in which nothing failed but a check could not be graded (unsupported) now exits 0 and names each such check in a warning; `--fail-on-unsupported` (both CLIs) and the Action input `fail-on-unsupported` restore exit 3 and the failing job exactly. The result, the summary, SARIF and JUnit read `incomplete`, never `pass`, and no badge is given. This is the reason the next release is 2.0.0 (XC-294).
+- XC-294: every subcommand of both CLIs takes `--json`, `--list-checks` (the checks it can run, nothing sent) and `--timeout`; every flag that worked before still works. The Action's `result` output reads `incomplete` where it read `unsupported`.
+- XC-298: conformance.yml takes type `client`: a client library's own package (the folder `path` names) is graded
+  by the client run, with no network, the suite's seller and facilitator doubles on loopback and a throwaway key made
+  in the container; its run command comes from `start`. The caller passes no key and no network, and a client run
+  lists nothing.
+- XC-300: the adoption workflow's CI start command names the server's own facilitator. The suite's container passes
+  the server no environment, so the old instruction to read X402_FACILITATOR_URL could never hold there; the CI
+  template now takes `<CI_START_COMMAND>`, which sets the server's facilitator variable to a public testnet
+  facilitator, and the pull request text says the server reaches it. The local probe's `<START_COMMAND>` keeps the
+  facilitator double it is given.
+- XC-174: suite part 3 (XC-02-AC14, 300 s) back under its limit: test_offline's demo readers share one demo run per
+  fault and its fault sweeps share one check_safety run per double; assertions unchanged.
 - XC-283 follow-up: registry/metadata.json names the project site as the website, as the registry entry does since the
   icon change, so every generated directory entry and server.json agree again (main was red on test_registry_metadata).
 - XC-302: the Safety Index says when a run was partial: complete is false when any check could not be graded, and
   grade_covers says the grade covers only the checks that were graded.
+- XC-304: tools/agent_load.py runs 100 simulated agents once on our hosted surfaces (llms.txt, initialize,
+  tools/list, one explain, one check of a Range case each), held under the 30-a-minute limit; it stops on another
+  host, more than 5% 5xx or 1000 requests, never calls a full run, and waits out 429/503 as busy.
 - The hosted MCP front Worker answers `/healthz` itself and turns a cold, slow or failed container into a `503` with `Retry-After` instead of an uncaught throw (Cloudflare error 1101); a Node test covers the cold and failed container.
+- XC-301: the agent walk runs against the deployed surfaces once a night (tools/agent_e2e.py --live): our hosted
+  llms.txt, the Range (every case trips its check), the hosted MCP (initialize, tools, explain, a check on our Range),
+  and, with the paid tier on, the agent card, the x402 manifest (P9, P10) and the 402 refusal of an unpaid full run.
+  Every live request stays on our two hosts or the walk fails; the free-window and one-grant legs run on loopback only.
 - XC-289: one-grant agentic adoption. With one grant in the words the user typed in their own adoption request
   (merge and listing, copied verbatim into the pull request), the agent merges its own pull request once its
   required checks pass (--squash, --match-head-commit, never --admin or --auto) and adds the topic; without it
   nothing changes. Never from an elicitation answer. x402_adopt takes the grant only as the user's words.
+- XC-303: 'http' joins the via values (the TypeScript and Python lists and the report schema), and the hosted
+  GET /full-run reports via http; the MCP tool still reports via mcp.
+- XC-276: x402_adopt declares an output schema, and each of its answers (the plan, the request text for a client that
+  cannot be asked, a declined request) carries structured content that matches it.
+- XC-295: docs/LAUNCH.md is written by tools/launch_page.py only from the published matrix rows that carry a listing consent record, and, when the Range module is on the tree, a Range section described from that module. `--check` fails when the page is stale.
 - XC-287: an authorised star. agent/adopt.json gains a star consent and one optional last step, offer-star: the
   agent offers once and stars (with the user's own gh login) only on the user's explicit yes or a star consent in
   the request; never on its own, never twice.
+- XC-292: a lean README: what it is, a 60-second quickstart, install, the agent path, every check by family, how to get listed, and the research and safety lines, in under 120 lines. Nothing was deleted: every earlier section moved, unchanged, to docs/GUIDE.md, one link away.
 - XC-166-AC02 built: a maintainer package run may name a version newer than the row's if that version is published on its registry, as a candidate run recorded in run.json (candidate.row_version); row_from_evidence --update then moves the row to it. An older, pre-release or unpublished version, or any other version from a local path, is refused.
 - XC-286: x402_explain_check returns, beside the FIXES.md entry, the public corpus cases that failed the check (or none yet) and the check's spec anchor from docs/check-ids.json (or none recorded); the MCP package ships both with its build.
 - XC-288: an agent with no clone walks the entry points (llms.txt, the agent index, the adoption workflow, the MCP
@@ -22,10 +50,12 @@
 - XC-276: the MCP server has x402_adopt, which returns the adoption plan only once the user has asked to adopt:
   with no request recorded it asks through MCP elicitation, never asks again for repo-write or ci-run, never
   takes the answer as listing consent, and gives a client without elicitation the request text and no steps.
+- XC-281: the hosted MCP surface's paid tier, testnet only: one paid tool, x402_full_run (P1-P7, R16a, R24 and a facilitator's discovery on one URL), sold through x402 over MCP on Base Sepolia or Solana devnet only, settled by a public testnet facilitator the operator fixes at start; every other network, mainnets first, is refused, no key or pay-to address is in the repository (all from the operator's environment), and with no paid settings the free tools answer exactly as before. Its own answers pass the suite's X1 and X2.
 - XC-282: the Safety Index (`python3 -m x402conf.safety_index <results dir> [--target T]`) grades the run the
   caller made, links every grade to its evidence, lists what did not run without grading it, and writes nothing
   (never to matrix/ or docs/site/).
 - XC-283: one metadata source for every directory entry: registry/metadata.json; tools/registry_metadata.py writes smithery.yaml, registry/directories.json (the entries for PulseMCP, mcp.so, Cursor and Composio) and the shared fields of ts/mcp/server.json, and --check fails when any differs. Nothing is submitted to a directory without the owner's word.
+- XC-281: the hosted MCP surface's paid tier, testnet only: one paid tool, x402_full_run (P1-P7, R16a, R24 and a facilitator's discovery on one URL), sold through x402 over MCP on Base Sepolia or Solana devnet only, settled by a public testnet facilitator the operator fixes at start; every other network, mainnets first, is refused, no key or pay-to address is in the repository (all from the operator's environment), and with no paid settings the free tools answer exactly as before. Its own answers pass the suite's X1 and X2.
 - The two check-ids tests for a release in preparation add their own new id, so they still hold once every id
   is in a release tag; from the v1.8.0 tag on they failed on main.
 

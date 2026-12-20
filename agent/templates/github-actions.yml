@@ -19,7 +19,7 @@ jobs:
       path: <SERVER_PATH>
       type: server
       runtime: <RUNTIME>
-      start: <START_COMMAND>
+      start: <CI_START_COMMAND>
       port: "<PORT>"
       route: <ROUTE>
       mode: container

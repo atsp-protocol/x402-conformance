@@ -1,0 +1,91 @@
+"""XC-292: a lean README front page. At most 120 lines; every heading of the README as it stood when the task was signed
+is one link away, on a page that holds the same heading; the research, private-pipeline and advisory lines stay; the
+front page has its five parts. Nothing was deleted: the old sections moved, unchanged, to docs/GUIDE.md."""
+from __future__ import annotations
+
+import os
+import re
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+REPO = "https://github.com/atsp-protocol/x402-conformance"
+
+# The headings of README.md at main 7f31e2d, when XC-292 was signed: fixed here, never read from git at run time.
+OLD_HEADINGS = [
+    "x402 Conformance",
+    "60-second quickstart",
+    "Security research and confidential assessments",
+    "Who should use this",
+    "What it catches",
+    "Install",
+    "CLI",
+    "GitHub Action",
+    "x402 Conformance: pass",
+    "Results",
+    "Devnet, 2026-10-20, F1-F6 over real `/verify` and `/settle`",
+    "Conformance matrix",
+    "Roadmap",
+    "How this repo is verified",
+    "Add the badge",
+    "Who uses it",
+    "Safety",
+    "Security",
+    "Contributing",
+    "Licence",
+]
+
+
+def read(rel: str) -> str:
+    with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+        return f.read()
+
+
+def links(text: str) -> list[str]:
+    return re.findall(r"\]\((https?://[^)\s]+)\)", text)
+
+
+class ReadmeFrontPage(unittest.TestCase):
+    def test_the_readme_is_at_most_120_lines(self) -> None:
+        self.assertLessEqual(len(read("README.md").splitlines()), 120)
+
+    def test_every_heading_of_the_old_readme_is_one_link_away(self) -> None:
+        """Each old heading is on the README itself, or on a page of this repository the README links."""
+        readme = read("README.md")
+        pages = {u[len(f"{REPO}/blob/main/"):].split("#")[0] for u in links(readme) if u.startswith(f"{REPO}/blob/main/")}
+        pages = sorted(p for p in pages if p.endswith(".md") and os.path.exists(os.path.join(ROOT, p)))
+        for h in OLD_HEADINGS:
+            pattern = rf"(?m)^#{{1,4}} {re.escape(h)}$"
+            where = [p for p in ["README.md", *pages] if re.search(pattern, read(p))]
+            self.assertTrue(where, f"'{h}' is on no page one link from the README")
+
+    def test_the_research_pipeline_and_advisory_lines_stay(self) -> None:
+        readme = read("README.md")
+        sec = readme[readme.index("## Security research and confidential assessments"):]
+        sec = sec[:sec.index("\n## ", 1)]
+        for phrase in ("privately first", "coordinated disclosure", "written permission", "private checks",
+                       "custom private runs and advisory work", "basic run stays free"):
+            self.assertIn(phrase, sec.replace("\n", " ").lower(), phrase)
+        self.assertIn(f"{REPO}/blob/main/docs/GUIDE.md#security-research-and-confidential-assessments", sec)
+        guide = read("docs/GUIDE.md")
+        self.assertIn("Behind the public checks is a security research pipeline run through coordinated disclosure.", guide)
+
+    def test_the_front_page_has_its_five_parts(self) -> None:
+        readme = read("README.md")
+        for part in ("## 60-second quickstart", "## For agents", "## What it checks", "## Get listed", "## Install"):
+            self.assertIn(part, readme)
+        for agent in ("AGENTS.md", "llms.txt", "x402-conformance-mcp", "uses: atsp-protocol/x402-conformance@v1"):
+            self.assertIn(agent, readme)
+        self.assertIn("<!-- matrix:start -->", readme)
+        self.assertIn("https://atsp-protocol.github.io/x402-conformance/get-listed/", readme)
+
+    def test_every_catalogue_check_is_named_on_the_front_page(self) -> None:
+        from x402conf import spec  # noqa: PLC0415
+        readme = read("README.md")
+        missing = [c for c in spec.CATALOG if not re.search(rf"(?<![A-Za-z0-9]){re.escape(c)}(?![0-9a-z])", readme)]
+        self.assertEqual(missing, [], "add these to the families table")
+
+
+if __name__ == "__main__":
+    unittest.main()

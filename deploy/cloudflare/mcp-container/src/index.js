@@ -5,13 +5,18 @@
 // The request logic is in front.mjs, which plain Node can test: a cold or failed container is a 503 with Retry-After,
 // never an uncaught throw, and /healthz is answered here without touching the container.
 import { DurableObject } from "cloudflare:workers";
-import { containerFetch, handleFetch } from "./front.mjs";
+import { MCP_TTL_S, forCache, mcpCacheable, mcpKey } from "../../edge-cache.js";
+import { wellKnown } from "../../well-known/well-known.js";
+import { containerFetch, handleFetch, unavailable } from "./front.mjs";
 
 // Settings passed to the container. TRUST_PROXY=cloudflare makes the rate limit key on CF-Connecting-IP (otherwise
 // every caller shares the one address this Worker connects from). The paid tier's settings (XC-281) come from the
 // Worker's own variables and secrets, set by the owner with wrangler; none is in this repository.
-const PAID = ["X402_PAID_FACILITATOR", "X402_PAID_NETWORKS", "X402_PAID_PAY_TO_EVM", "X402_PAID_PAY_TO_SVM",
-  "X402_PAID_AMOUNT"];
+// Every setting ts/mcp/src/paid.ts reads (paidConfigFromEnv): a missing one makes the container refuse to start once
+// X402_PAID_FACILITATOR is set (X402_PAID_PUBLIC_BASE is required then), or fall back to a default the owner did not
+// choose (X402_PAID_NETWORKS defaults to both testnets and then demands a Solana address).
+const PAID = ["X402_PAID_FACILITATOR", "X402_PAID_PUBLIC_BASE", "X402_PAID_NETWORKS", "X402_PAID_PAY_TO_EVM",
+  "X402_PAID_PAY_TO_SVM", "X402_PAID_AMOUNT", "X402_FREE_RUN_RECORD"];
 
 export class McpContainer extends DurableObject {
   async fetch(request) {
@@ -22,7 +27,39 @@ export class McpContainer extends DurableObject {
 }
 
 export default {
-  async fetch(request, env) {
-    return handleFetch(request, env);
+  // The discovery files (XC-277) and read-only results that are the same for every caller (XC-290) are answered here;
+  // everything else, /healthz and the paid full run included, goes through handleFetch (front.mjs, #410). Any failure
+  // here is the same 503 with Retry-After, never an uncaught throw.
+  async fetch(request, env, ctx) {
+    try {
+      if (request.method === "GET") {
+        const w = wellKnown(new URL(request.url).pathname, env);
+        if (w) return w;
+      }
+      if (request.method !== "POST") return await handleFetch(request, env);
+      const body = await request.text();
+      let msg = null;
+      try { msg = JSON.parse(body); } catch { /* not JSON: the container answers it */ }
+      const key = await mcpKey(msg, env.SUITE_VERSION);
+      if (key) {
+        const hit = await caches.default.match(key);
+        if (hit) {
+          return new Response(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: await hit.json() }),
+            { status: 200, headers: { "content-type": "application/json", "x402-conformance-cache": "hit" } });
+        }
+      }
+      const res = await handleFetch(new Request(request.url, { method: "POST", headers: request.headers, body }), env);
+      if (!key || res.status !== 200 || !(res.headers.get("content-type") ?? "").includes("application/json")) return res;
+      const text = await res.text();
+      let out = null;
+      try { out = JSON.parse(text); } catch { /* answered as is */ }
+      if (out && mcpCacheable(msg.params.name, out.result)) {
+        const put = caches.default.put(key, forCache(JSON.stringify(out.result), MCP_TTL_S, { "content-type": "application/json" }));
+        if (ctx?.waitUntil) ctx.waitUntil(put); else await put;
+      }
+      return new Response(text, { status: res.status, headers: res.headers });
+    } catch {
+      return unavailable("the MCP front could not answer");
+    }
   },
 };

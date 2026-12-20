@@ -146,7 +146,8 @@ class AgentSurface(unittest.TestCase):
         # it calls the reusable workflow with the consent line, and passes only inputs conformance.yml declares
         doc = yaml.safe_load(self.adopt["templates"]["github-actions.yml"]["content"])
         job = doc["jobs"]["x402"]
-        self.assertEqual(job["uses"], "atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1")
+        tag = agent_surface.major_tag(agent_surface.tree_version())  # XC-297
+        self.assertEqual(job["uses"], f"atsp-protocol/x402-conformance/.github/workflows/conformance.yml@{tag}")
         self.assertEqual(job["with"]["consent"], "listing,data_license,testnet_only,badge")
         with open(os.path.join(ROOT, ".github", "workflows", "conformance.yml"), encoding="utf-8") as f:
             wf = yaml.safe_load(f)
@@ -264,6 +265,35 @@ class AgentSurface(unittest.TestCase):
             llms = f.read()
         self.assertEqual([ln for ln in llms.splitlines() if re.search(r"(?i)\bstar", ln)], [])
         self.assertRegex(llms, r"[0-9]+ checks released")
+
+
+class AdoptFacilitator(unittest.TestCase):
+    """XC-300: the CI template runs the server in the suite's container, which passes it no environment, so the
+    adoption's start command names the server's own facilitator; the local probe's start command keeps its double."""
+
+    def setUp(self) -> None:
+        self.adopt = json.load(open(os.path.join(ROOT, "agent", "adopt.json"), encoding="utf-8"))
+        self.ci = open(os.path.join(ROOT, "agent", "templates", "github-actions.yml"), encoding="utf-8").read()
+
+    def test_the_start_command_gives_the_server_its_own_facilitator(self) -> None:
+        start = yaml.safe_load(self.ci)["jobs"]["x402"]["with"]["start"]
+        self.assertEqual(start, "<CI_START_COMMAND>", "the CI template has its own start placeholder")
+        desc, example = agent_surface.PLACEHOLDERS["CI_START_COMMAND"]
+        self.assertIn("passes it no environment", desc)
+        self.assertIn("public testnet facilitator", desc)
+        self.assertRegex(example, r"^FACILITATOR_URL=https://\S+ \S")
+        self.assertIn("CI_START_COMMAND", json.dumps(self.adopt["placeholders"]))
+
+    def test_no_text_says_the_container_passes_x402_facilitator_url(self) -> None:
+        self.assertNotIn("START_COMMAND>", self.ci.replace("<CI_START_COMMAND>", ""))
+        self.assertNotIn("X402_FACILITATOR_URL", agent_surface.PLACEHOLDERS["CI_START_COMMAND"][0])
+        self.assertNotIn("must read X402_FACILITATOR_URL", json.dumps(self.adopt))
+        # the local probe does pass the double's address, and says so
+        self.assertIn("X402_FACILITATOR_URL", agent_surface.PLACEHOLDERS["START_COMMAND"][0])
+
+    def test_the_pull_request_text_names_the_servers_call_to_its_facilitator(self) -> None:
+        pr = open(os.path.join(ROOT, "agent", "templates", "pull-request.md"), encoding="utf-8").read()
+        self.assertIn("your server itself reaches the public testnet facilitator its start command names", pr)
 
 if __name__ == "__main__":
     unittest.main()

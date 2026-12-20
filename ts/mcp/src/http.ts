@@ -14,6 +14,7 @@ import { createServer } from "./server.js";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { AGENT_TOOLS } from "./tools.js";
+import { createPaidTier, handleFullRun, paidConfigFromEnv, registerPaidTool, type PaidConfig, type PaidTier } from "./paid.js";
 
 // The hosted set: the read-only agent tools except x402_demo, which starts a server on loopback that this process
 // would then have to reach, and the outbound guard refuses every loopback address (a hosted demo is not a live run).
@@ -114,12 +115,38 @@ export async function guardedFetch(input: string | URL | Request, init: RequestI
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
   if (!["http:", "https:"].includes(url.protocol)) throw new Error(`refused ${url.protocol}: http or https only`);
   if (url.username || url.password) throw new Error("refused a URL carrying credentials");
+  // The paid tier's facilitator (XC-281): its exact origin was fixed by the operator at start, never by a caller.
+  if (trusted.has(url.origin)) return send(url, { ...init, redirect: "manual" });
   const host = url.hostname.replace(/^\[|\]$/g, "");
   const addresses = isIP(host) ? [host] : await resolveHost(host);
   if (!addresses.length) throw new Error(`refused ${host}: it resolves to nothing`);
   for (const a of addresses) if (isPrivateAddress(a)) throw new Error(`refused ${host}: it resolves to a private or local address`);
   // connect to the address just checked (not to a fresh DNS answer), with the original host for TLS and Host
   return send(url, { ...init, redirect: "manual", lookup: pinnedLookup(addresses[0]) });
+}
+
+const trusted = new Set<string>();
+let paidTier: PaidTier | null = null;
+/** Serve the paid tier (XC-281), or none; its facilitator's origin becomes the one origin the guard trusts. */
+export function setPaidTier(t: PaidTier | null): void {
+  trusted.clear();
+  paidTier = t;
+  if (t) for (const o of t.trustedOrigins) trusted.add(o);
+}
+
+/** Build the paid tier from its settings and serve it. The facilitator's origin is trusted first, so reading its
+ * /supported at start goes through the same path as every later /verify and /settle. */
+export async function loadPaidTier(cfg: PaidConfig | null): Promise<void> {
+  setPaidTier(null);
+  if (!cfg) return;
+  trusted.add(new URL(cfg.facilitator).origin);
+  trusted.add(new URL(cfg.freeRunRecord).origin);
+  try {
+    setPaidTier(await createPaidTier(cfg));
+  } catch (e) {
+    trusted.clear();
+    throw e;
+  }
 }
 
 /** Make guardedFetch the process's fetch. The remote entry is dedicated to this server, so nothing else is affected. */
@@ -176,8 +203,17 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
     res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "rate limited: 30 requests a minute" }, id: null }));
     return;
   }
+  if (paidTier && req.method === "GET" && (req.url ?? "").split("?")[0] === "/full-run") {
+    const tier = paidTier;
+    void handleFullRun(req, res, tier).catch((e: unknown) => {
+      if (!res.headersSent) res.writeHead(500, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: String(e instanceof Error ? e.message : e) }));
+    });
+    return;
+  }
   void (async () => {
     const server = createServer(HOSTED_TOOLS);
+    if (paidTier) registerPaidTool(server, paidTier);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on("close", () => { void transport.close(); void server.close(); });
     await server.connect(transport);
@@ -191,7 +227,14 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
 export function start(port = Number(process.env.PORT ?? 8080)): ReturnType<typeof createHttpServer> {
   installGuard();
   const server = createHttpServer(handler);
-  server.listen(port, "0.0.0.0");
+  // The paid tier, when configured, is ready before the first request; a misconfigured tier never starts.
+  void (async () => {
+    await loadPaidTier(paidConfigFromEnv(process.env));
+    server.listen(port, "0.0.0.0");
+  })().catch((e: unknown) => {
+    process.stderr.write(`x402-conformance-mcp-http: paid tier: ${e instanceof Error ? e.message : String(e)}\n`);
+    process.exit(2);
+  });
   return server;
 }
 

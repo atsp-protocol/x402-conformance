@@ -1,0 +1,5 @@
+# The prebuilt Action (action-dist/) is a generated bundle of ts/src and its third-party dependencies (XC-294);
+# ts/src itself is analysed, and the bundle's own check is tools/build_action.py --check. Excluding it keeps
+# alerts on our code instead of on minified library code.
+paths-ignore:
+  - action-dist/**

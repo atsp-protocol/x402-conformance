@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+import agent_surface as AS  # noqa: E402
 import maintainer_run as M  # noqa: E402
 import matrix_rows as MR  # noqa: E402
 
@@ -50,7 +51,8 @@ class Snippets(unittest.TestCase):
             self.assertEqual(set(on), {"push", "release", "schedule", "workflow_dispatch"})
             self.assertIn("main", on["push"]["branches"])
             job = next(iter(doc["jobs"].values()))
-            self.assertEqual(job["uses"], "atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1")
+            tag = AS.major_tag(AS.tree_version(ROOT))  # XC-297: the tree's major, not a literal
+            self.assertEqual(job["uses"], f"atsp-protocol/x402-conformance/.github/workflows/conformance.yml@{tag}")
             with_ = job.get("with", {})
             self.assertLessEqual(set(with_), declared)
             self.assertIn("row", with_)
@@ -98,7 +100,8 @@ class Content(unittest.TestCase):
         html = read("docs/site/get-listed/index.html")
         self.assertEqual(html, MR.get_listed_page(ROOT))
         self.assertIn("<h1>Get listed in the x402-conformance matrix</h1>", html)
-        self.assertIn("<code>atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1</code>", html)
+        tag = AS.major_tag(AS.tree_version(ROOT))  # XC-297
+        self.assertIn(f"<code>atsp-protocol/x402-conformance/.github/workflows/conformance.yml@{tag}</code>", html)
 
 
 class JobSummary(unittest.TestCase):

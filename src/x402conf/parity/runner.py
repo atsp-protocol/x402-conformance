@@ -137,7 +137,7 @@ def prepare(sdk: str, root: str, cache: str, pins: dict[str, Any]) -> list[str]:
 
 
 def drive(cmd: list[str], config: dict[str, Any], vectors: list[dict[str, Any]], sdk: str,
-          timeout: int = 600) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+          timeout: float = 600) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Send the config and the vectors, read one outcome per vector and the closing summary."""
     lines = [json.dumps({"config": config})] + [json.dumps({"vector": v}) for v in vectors]
     p = subprocess.run(cmd, input="\n".join(lines) + "\n", capture_output=True, text=True, timeout=timeout)
@@ -157,6 +157,11 @@ def drive(cmd: list[str], config: dict[str, Any], vectors: list[dict[str, Any]],
 
 
 def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if "--list-checks" in args:  # XC-294: answered before anything else; nothing runs
+        from .. import cli as C
+        print(C.list_checks("parity"))
+        return 0
     ap = argparse.ArgumentParser(prog="x402conf parity")
     ap.add_argument("--sdk", default=",".join(SDKS), help="comma-separated: " + ",".join(SDKS))
     ap.add_argument("--upstream-pin", required=True, metavar="COMMIT", help="must equal docs/parity/pin")
@@ -167,7 +172,15 @@ def main(argv: list[str] | None = None) -> int:
                     help="self-test: each harness tries one connection to 192.0.2.1:80, which its guard must refuse and count")
     ap.add_argument("--root", default=os.getcwd(), help="checkout of this repository (default: the current directory)")
     ap.add_argument("--cache", default=os.path.join(os.path.expanduser("~"), ".cache", "x402conf-parity"))
-    a = ap.parse_args(argv)
+    ap.add_argument("--json", action="store_true", help="the run file is JSON (the default)")
+    ap.add_argument("--list-checks", action="store_true", help="print what this runs, as JSON, and exit")
+    ap.add_argument("--timeout", type=float, metavar="SECONDS",
+                    help="the longest one library's run of the vector set may take (default 600)")
+    ap.add_argument("--fail-on-unsupported", action="store_true",
+                    help="exit 3 when nothing failed but a vector could not be graded")
+    a = ap.parse_args(args)
+    if a.timeout is not None and not a.timeout > 0:
+        ap.error("--timeout must be more than 0 seconds")
     if not a.offline:
         ap.error("parity runs offline only; pass --offline")
     sdks = [s for s in a.sdk.split(",") if s]
@@ -197,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         for sdk in sdks:
             cmd = prepare(sdk, a.root, a.cache, pins)
-            results, summary = drive(cmd, config, vectors, sdk)
+            results, summary = drive(cmd, config, vectors, sdk, timeout=int(a.timeout) if a.timeout else 600)
             run["results"] += results
             run["sdks"][sdk] = {"package": pins["sdks"][sdk]["package"], "version": summary.get("version"),
                                 **{k: summary.get(k) for k in ("outbound_attempts", "signer_reads", "signer_writes")}}
