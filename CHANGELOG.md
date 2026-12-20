@@ -1,6 +1,10 @@
 # Changelog
 ## Unreleased
+- XC-287: an authorised star. agent/adopt.json gains a star consent and one optional last step, offer-star: the
+  agent offers once and stars (with the user's own gh login) only on the user's explicit yes or a star consent in
+  the request; never on its own, never twice.
 - XC-166-AC02 built: a maintainer package run may name a version newer than the row's if that version is published on its registry, as a candidate run recorded in run.json (candidate.row_version); row_from_evidence --update then moves the row to it. An older, pre-release or unpublished version, or any other version from a local path, is refused.
+- XC-286: x402_explain_check returns, beside the FIXES.md entry, the public corpus cases that failed the check (or none yet) and the check's spec anchor from docs/check-ids.json (or none recorded); the MCP package ships both with its build.
 - XC-281: the hosted MCP surface's paid tier, testnet only: one paid tool, x402_full_run (P1-P7, R16a, R24 and a facilitator's discovery on one URL), sold through x402 over MCP on Base Sepolia or Solana devnet only, settled by a public testnet facilitator the operator fixes at start; every other network, mainnets first, is refused, no key or pay-to address is in the repository (all from the operator's environment), and with no paid settings the free tools answer exactly as before. Its own answers pass the suite's X1 and X2.
 - The two check-ids tests for a release in preparation add their own new id, so they still hold once every id
   is in a release tag; from the v1.8.0 tag on they failed on main.
