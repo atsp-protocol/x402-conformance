@@ -484,6 +484,7 @@ def _index(version: str, catalog: dict[str, object]) -> dict[str, object]:
             "templates": {name: TEMPLATE_FILES[name][0] for name in TEMPLATE_FILES},
             "llms_txt": "docs/site/llms.txt",
             "agents_md": "AGENTS.md",
+            "skill": "skills/x402-conformance/SKILL.md",
         },
         "entry_points": [
             {"kind": "cli", "package": "x402-conformance", "install": ["pipx", "run", "--spec", "x402-conformance", "x402conf"],

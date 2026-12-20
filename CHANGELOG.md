@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+- XC-302: the Safety Index says when a run was partial: complete is false when any check could not be graded, and
+  grade_covers says the grade covers only the checks that were graded.
 - The hosted MCP front Worker answers `/healthz` itself and turns a cold, slow or failed container into a `503` with `Retry-After` instead of an uncaught throw (Cloudflare error 1101); a Node test covers the cold and failed container.
 - XC-276: x402_adopt declares an output schema, and each of its answers (the plan, the request text for a client that
   cannot be asked, a declined request) carries structured content that matches it.
@@ -19,6 +21,7 @@
 - XC-282: the Safety Index (`python3 -m x402conf.safety_index <results dir> [--target T]`) grades the run the
   caller made, links every grade to its evidence, lists what did not run without grading it, and writes nothing
   (never to matrix/ or docs/site/).
+- XC-283: one metadata source for every directory entry: registry/metadata.json; tools/registry_metadata.py writes smithery.yaml, registry/directories.json (the entries for PulseMCP, mcp.so, Cursor and Composio) and the shared fields of ts/mcp/server.json, and --check fails when any differs. Nothing is submitted to a directory without the owner's word.
 - The two check-ids tests for a release in preparation add their own new id, so they still hold once every id
   is in a release tag; from the v1.8.0 tag on they failed on main.
 
