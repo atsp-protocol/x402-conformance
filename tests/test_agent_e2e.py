@@ -210,6 +210,41 @@ class LiveUserAgent(unittest.TestCase):
         self.assertNotIn("Python-urllib", seen[0])
 
 
+class LiveColdStart(unittest.TestCase):
+    def test_a_503_with_retry_after_is_waited_out_and_a_plain_503_is_not(self) -> None:
+        answers = [(503, {"Retry-After": "0"}), (200, {})]
+        seen: list[str] = []
+
+        class H(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                seen.append(self.path)
+                code, hdrs = answers.pop(0) if answers else (503, {})
+                self.send_response(code)
+                for k, v in hdrs.items():
+                    self.send_header(k, v)
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"ok")
+
+            def log_message(self, *a) -> None:
+                pass
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            base = f"http://127.0.0.1:{srv.server_address[1]}"
+            live = agent_e2e.Live([base], spacing=0)
+            first = live.request(f"{base}/cold")
+            plain = live.request(f"{base}/down")
+        finally:
+            srv.shutdown()
+            srv.server_close()
+        self.assertEqual(first[0], 200)
+        self.assertEqual(live.cold_waits, 1)
+        self.assertEqual(plain[0], 503, "a 503 without Retry-After is reported, not retried")
+        self.assertEqual(seen, ["/cold", "/cold", "/down"])
+
+
 class LiveMode(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
