@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+- XC-302: the Safety Index says when a run was partial: complete is false when any check could not be graded, and
+  grade_covers says the grade covers only the checks that were graded.
 - The hosted MCP front Worker answers `/healthz` itself and turns a cold, slow or failed container into a `503` with `Retry-After` instead of an uncaught throw (Cloudflare error 1101); a Node test covers the cold and failed container.
 - XC-287: an authorised star. agent/adopt.json gains a star consent and one optional last step, offer-star: the
   agent offers once and stars (with the user's own gh login) only on the user's explicit yes or a star consent in
