@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+- XC-301 follow-up: the live agent walk sends the suite's own User-Agent (x402-conformance/<version>), as the CLI and
+  the probe do; with Python's default one, Cloudflare's browser check refused it (error 1010).
 
 ## 2.0.0 (2026-12-20)
 - Also claimed in this release (their criteria pass on main): S5 says what it grades (XC-259); a manifest fetch that

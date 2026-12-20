@@ -264,6 +264,17 @@ class OffHost(Exception):
     """A live request to a host that is not one of our own deployed hosts: the walk fails."""
 
 
+COLD_RETRIES = 6
+COLD_WAIT_MAX_S = 15.0
+
+
+def live_user_agent() -> str:
+    """The suite's own User-Agent (x402-conformance/<version> (+repo; via=...)), as the CLI and the probe send it."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from x402conf import harness as H
+    return H.user_agent()
+
+
 class HostGuard:
     """Every live URL goes through check(): it is recorded, and a host not in the allowed set raises OffHost before
     anything is sent."""
@@ -291,6 +302,7 @@ class Live:
 
     def __init__(self, bases: list[str], spacing: float = LIVE_SPACING_S, cafile: str | None = None):
         self.guard = HostGuard(bases)
+        self.cold_waits = 0
         self.spacing = spacing
         self.ctx = ssl.create_default_context(cafile=cafile)
         self.env = {**os.environ, "PYTHONPATH": str(ROOT / "src"), **({"SSL_CERT_FILE": cafile} if cafile else {})}
@@ -307,15 +319,29 @@ class Live:
         self.guard.check(url)
         self._pace()
         data = json.dumps(body).encode() if body is not None else None
-        headers = {"accept": "application/json, text/event-stream"}
+        # The walk names itself like every other entry point (harness.user_agent): an anonymous library User-Agent is
+        # what an edge's bot filter refuses (Cloudflare 1010 on Python-urllib), and the walk must see what agents see.
+        headers = {"accept": "application/json, text/event-stream", "user-agent": live_user_agent()}
         if data is not None:
             headers["content-type"] = "application/json"
-        req = urllib.request.Request(url, data=data, method=method, headers=headers)
-        try:
-            with self._opener.open(req, timeout=60) as r:
-                return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read()
-        except urllib.error.HTTPError as e:
-            return e.code, {k.lower(): v for k, v in e.headers.items()}, e.read()
+        # A cold hosted container answers 503 with Retry-After (the front Worker's design): an agent waits it out, so
+        # the walk does too, at most COLD_RETRIES times and never longer than COLD_WAIT_MAX_S a time.
+        for attempt in range(COLD_RETRIES + 1):
+            req = urllib.request.Request(url, data=data, method=method, headers=headers)
+            try:
+                with self._opener.open(req, timeout=60) as r:
+                    return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read()
+            except urllib.error.HTTPError as e:
+                hdrs, body = {k.lower(): v for k, v in e.headers.items()}, e.read()
+                if e.code != 503 or "retry-after" not in hdrs or attempt == COLD_RETRIES:
+                    return e.code, hdrs, body
+                try:
+                    wait = min(float(hdrs["retry-after"]), COLD_WAIT_MAX_S)
+                except ValueError:
+                    wait = COLD_WAIT_MAX_S
+                self.cold_waits += 1
+                time.sleep(max(wait, 0))
+        raise AssertionError("unreachable")
 
     def rpc(self, mcp: str, method: str, params: Any = None, rid: int = 1) -> dict[str, Any]:
         status, _, raw = self.request(mcp, "POST", {"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}})
