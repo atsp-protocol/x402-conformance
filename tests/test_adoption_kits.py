@@ -18,8 +18,9 @@ class AdoptionKits(unittest.TestCase):
     def test_one_kit_for_each_named_sdk(self) -> None:
         # The signed description names six SDKs. This slice builds Express only, so this FAILS until c adds the
         # other five: it never passes on a partial set.
-        self.assertEqual(set(AK.PENDING), set(AK.NAMED_SDKS) - {k["sdk"] for k in AK.KITS.values()})
-        self.assertEqual({k["sdk"] for k in AK.KITS.values()}, set(AK.NAMED_SDKS))
+        built = {k["sdk"] for k in AK.KITS.values()} | {k["sdk"] for k in AK.CLIENT_KITS.values()}
+        self.assertEqual(set(AK.PENDING), set(AK.NAMED_SDKS) - built)
+        self.assertEqual(built, set(AK.NAMED_SDKS))
         for slug, k in AK.KITS.items():
             self.assertIn(k["sdk"], AK.NAMED_SDKS, slug)
             for name in ("ci.yml", "README-badge.md", "PULL-REQUEST.md"):
@@ -116,6 +117,36 @@ class AdoptionKits(unittest.TestCase):
             self.assertNotIn(users[0], ("root", "0"), slug)
             last_step = max(d.rfind("RUN "), d.rfind("ADD "))
             self.assertGreater(d.index("USER "), last_step, (slug, "USER after the last build step"))
+
+
+    def test_the_fetch_kit_runs_in_client_mode_through_the_client_run_contract(self) -> None:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import yaml  # noqa: PLC0415
+
+        import agent_surface  # noqa: PLC0415
+        files = AK.client_kit_files("fetch")
+        job = yaml.safe_load(files["kits/fetch/ci.yml"])["jobs"]["x402"]
+        want = f"atsp-protocol/x402-conformance/.github/workflows/conformance.yml@{agent_surface.major_tag()}"
+        self.assertEqual(job["uses"], want)
+        self.assertEqual((job["with"]["type"], job["with"]["start"]), ("client", "node run.mjs"))
+        self.assertNotIn("consent", job["with"], "a client kit lists nothing")
+        run = files["kits/fetch/run.mjs"]
+        for want in ('from "@x402/fetch"', "wrapFetchWithPayment", "process.env.X402_CLIENT_KEY",
+                     "process.env.X402_CLIENT_NETWORK", "process.argv[process.argv.length - 1]", "JSON.stringify({ response"):
+            self.assertIn(want, run)
+        self.assertNotRegex(run, r"https?://", "the run command names no host: the harness gives the URL")
+        pkg = json.loads(files["kits/fetch/package.json"])
+        self.assertEqual(pkg["dependencies"]["@x402/fetch"], AK.CLIENT_KITS["fetch"]["version"])
+        self.assertIn("docs/GET-LISTED.md", files["kits/fetch/PULL-REQUEST.md"])
+        import shutil  # noqa: PLC0415
+        import tempfile  # noqa: PLC0415
+        node = shutil.which("node")
+        self.assertTrue(node, "node is needed to check run.mjs parses: a missing tool fails, never skips")
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "run.mjs")
+            open(p, "w", encoding="utf-8").write(run)
+            r = subprocess.run([node, "--check", p], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
 
 
 if __name__ == "__main__":

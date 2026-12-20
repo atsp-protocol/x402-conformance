@@ -14,6 +14,7 @@ Usage: python3 tools/adoption_kits.py            write kits/
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -113,9 +114,9 @@ def dockerfile(slug: str) -> str:
     return "\n".join(head + body + tail) + "\n"
 
 
-# @x402/fetch is a client library: the package-mode workflow grades servers and facilitators only, so its kit waits for a
-# client mode and is named here so it is never silently missing.
-PENDING: tuple[str, ...] = ("@x402/fetch",)
+# @x402/fetch is a client library: its kit runs in conformance.yml's client mode (XC-298), so it is a client kit below,
+# not a probe-mode one. Nothing is pending.
+PENDING: tuple[str, ...] = ()
 # The six SDKs the signed XC-293 description names, in its order.
 NAMED_SDKS: tuple[str, ...] = ("@x402/express", "@x402/hono", "@x402/core", "@x402/fetch", "x402 (Python SDK)",
                                "x402 FastAPI example")
@@ -203,10 +204,89 @@ def kit_files(slug: str, root: str = ROOT) -> dict[str, str]:
             f"kits/{slug}/PULL-REQUEST.md": pull_request_text(k, tag)}
 
 
+# Client kits (Sheet C.2, XC-298): the reusable workflow's type client grades a client package with no network, against
+# the suite's own seller and facilitator doubles. The package is a few lines that use the SDK exactly as its upstream
+# example does (examples/typescript/clients/fetch at the pinned commit), mapped to the client run contract
+# (docs/MATRIX.md): the URL is the last argument, the throwaway key is X402_CLIENT_KEY, its network X402_CLIENT_NETWORK,
+# and the answer is one JSON line on stdout. The kit adds that package to the SDK's repository beside the example.
+CLIENT_KITS: dict[str, dict[str, str]] = {
+    "fetch": {"sdk": "@x402/fetch", "project": "the x402 fetch client", "default_branch": "main",
+              "row": "fetch-client", "path": "examples/typescript/clients/x402-conformance", "version": "2.34.0"},
+}
+CLIENT_RUN = """// The x402-conformance client run contract (docs/MATRIX.md, 'Client run contract'): the URL to fetch
+// is the last argument, the throwaway key is X402_CLIENT_KEY and its network X402_CLIENT_NETWORK, and the answer is
+// one JSON line on stdout. The SDK is used as examples/typescript/clients/fetch uses it.
+import { x402Client, wrapFetchWithPayment } from "@x402/fetch";
+import { ExactEvmScheme } from "@x402/evm/exact/client";
+import { ExactSvmScheme } from "@x402/svm/exact/client";
+import { privateKeyToAccount } from "viem/accounts";
+import { createKeyPairSignerFromBytes } from "@solana/kit";
+import { base58 } from "@scure/base";
+
+const url = process.argv[process.argv.length - 1];
+const key = process.env.X402_CLIENT_KEY ?? "";
+const network = process.env.X402_CLIENT_NETWORK ?? "";
+const client = new x402Client();
+client.setSpendControls({ maxAmountPerPayment: "$1" });
+if (network.startsWith("eip155:")) {
+  client.register("eip155:*", new ExactEvmScheme(privateKeyToAccount(key)));
+} else {
+  client.register("solana:*", new ExactSvmScheme(await createKeyPairSignerFromBytes(base58.decode(key))));
+}
+const response = await wrapFetchWithPayment(fetch, client)(url, { method: "GET" });
+const headers = Object.fromEntries(response.headers);
+console.log(JSON.stringify({ response: { status: response.status, headers, body: await response.text() } }));
+"""
+
+
+def client_kit_files(slug: str) -> dict[str, str]:
+    k = CLIENT_KITS[slug]
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import agent_surface  # noqa: PLC0415
+    tag = agent_surface.major_tag(ROOT)
+    v = k["version"]
+    pkg = {"name": "x402-conformance-fetch-client", "private": True, "version": "1.0.0", "type": "module",
+           "dependencies": {"@x402/fetch": v, "@x402/evm": v, "@x402/svm": v, "@scure/base": "^1.2.6",
+                            "@solana/kit": "^8.5.0", "viem": "^2.48.11"}}
+    ci = "\n".join([
+        "# x402-conformance in CI, client mode: the suite's reusable workflow grades this client package with no network,",
+        "# against its own seller and facilitator doubles. It lists nothing, pays nothing and reads no secret.",
+        "name: x402-conformance", "on:", "  push:", f"    branches: [{k['default_branch']}]", "  release:",
+        "    types: [published]", "  schedule:", '    - cron: "41 4 * * 2"', "  workflow_dispatch:", "jobs:", "  x402:",
+        f"    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@{tag}", "    with:",
+        f"      row: {k['row']}", f"      path: {k['path']}", "      type: client", "      runtime: node",
+        "      start: node run.mjs", '      port: "4020"', "      route: /paid", ""])
+    pr = "\n".join([
+        f"Adds a client-mode check of {k['project']}: `.github/workflows/x402-conformance.yml` and a small package in "
+        f"`{k['path']}/` (`run.mjs`, `package.json`).",
+        "",
+        "## What it does",
+        "",
+        f"The suite's reusable workflow (`conformance.yml@{tag}`, type client) installs the package and runs it with no "
+        "network at all, against the suite's own seller and facilitator doubles inside its container, with a throwaway "
+        "key made there. `run.mjs` uses @x402/fetch exactly as `examples/typescript/clients/fetch` does, mapped to the "
+        "suite's client run contract: the URL is the last argument, the key comes from X402_CLIENT_KEY, and the answer "
+        "is one JSON line. It never pays and reads no secret.",
+        "",
+        "## What it does not do",
+        "",
+        "It lists nothing: no row in the x402-conformance matrix, no public result. The results stay in this "
+        "repository's CI. To be listed later, see "
+        "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GET-LISTED.md.",
+        "",
+        "Nothing else in your repository changes.",
+        ""])
+    return {f"kits/{slug}/ci.yml": ci, f"kits/{slug}/run.mjs": CLIENT_RUN,
+            f"kits/{slug}/package.json": json.dumps(pkg, indent=2) + "\n",
+            f"kits/{slug}/README-badge.md": BADGE + "\n", f"kits/{slug}/PULL-REQUEST.md": pr}
+
+
 def build(root: str = ROOT) -> dict[str, str]:
     out: dict[str, str] = {}
     for slug in KITS:
         out.update(kit_files(slug, root))
+    for slug in CLIENT_KITS:
+        out.update(client_kit_files(slug))
     for slug in IMAGES:
         out[f"kits/{slug}/Dockerfile"] = dockerfile(slug)
     return out
@@ -237,7 +317,7 @@ def main(argv: list[str] | None = None) -> int:
         if stale:
             print("stale kits: " + ", ".join(stale) + " (run python3 tools/adoption_kits.py)", file=sys.stderr)
             return 1
-        print(f"kits current: {len(files)} files, {len(KITS)} SDK(s), {len(PENDING)} pending")
+        print(f"kits current: {len(files)} files, {len(KITS) + len(CLIENT_KITS)} SDK(s), {len(PENDING)} pending")
         return 0
     print(f"kits written: {len(files)} files" + (f" ({len(stale)} changed)" if stale else " (no change)"))
     return 0

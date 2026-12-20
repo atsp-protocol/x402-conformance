@@ -1,0 +1,22 @@
+# x402-conformance in CI, client mode: the suite's reusable workflow grades this client package with no network,
+# against its own seller and facilitator doubles. It lists nothing, pays nothing and reads no secret.
+name: x402-conformance
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  schedule:
+    - cron: "41 4 * * 2"
+  workflow_dispatch:
+jobs:
+  x402:
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1
+    with:
+      row: fetch-client
+      path: examples/typescript/clients/x402-conformance
+      type: client
+      runtime: node
+      start: node run.mjs
+      port: "4020"
+      route: /paid

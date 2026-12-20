@@ -1,0 +1,14 @@
+{
+  "name": "x402-conformance-fetch-client",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "@x402/fetch": "2.34.0",
+    "@x402/evm": "2.34.0",
+    "@x402/svm": "2.34.0",
+    "@scure/base": "^1.2.6",
+    "@solana/kit": "^8.5.0",
+    "viem": "^2.48.11"
+  }
+}
