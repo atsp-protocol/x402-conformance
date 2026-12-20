@@ -8,6 +8,7 @@
 // listing stays the user's own merge of the pull request, exactly as adopt.json says.
 import { existsSync, readFileSync } from "node:fs";
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { z } from "zod";
 
 export const ADOPT_TOOL = "x402_adopt";
 export const REQUEST_TEXT =
@@ -37,6 +38,21 @@ export function oneGrant(words: unknown): string | null {
   const w = words.trim();
   return w && /\bmerg/i.test(w) && /\blist/i.test(w) ? w : null;
 }
+
+/** The shape of every answer x402_adopt gives, advertised as its outputSchema: the plan once the request is recorded,
+ * the request text for a client that cannot be asked, and no steps when the user said no. */
+export const ADOPT_OUTPUT = {
+  requested: z.boolean().describe("true once the user's request to adopt is recorded"),
+  standing_consent: z.array(z.string()).optional().describe("what the request covers with no further question"),
+  listing: z.string().optional().describe("how a listing is granted: only by the user's own merge"),
+  listing_granted: z.boolean().optional().describe("always false here: an answer is never listing consent"),
+  one_grant: z.string().nullable().optional().describe("the user's own grant words, verbatim, when they named merge and listing (XC-289)"),
+  merge_by_agent: z.boolean().optional().describe("true only with a one grant: the agent may merge its own pull request"),
+  request: z.string().optional().describe("the request text, for a client that cannot be asked through MCP"),
+  steps: z.array(z.object({
+    id: z.string(), title: z.string(), requires_consent: z.boolean(), consent: z.array(z.string()).optional(),
+  })).describe("the adoption steps, empty until the request is recorded"),
+};
 
 function plan(adoption: any, grant: string | null = null): AdoptResult {
   const steps = adoption.steps.map((s: any) => ({ id: s.id, title: s.title, requires_consent: s.requires_consent,

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ALL_TOOLS, shutdown, type ToolDef } from "./tools.js";
-import { ADOPT_TOOL, AdoptionSession, adopt } from "./adopt.js";
+import { ADOPT_OUTPUT, ADOPT_TOOL, AdoptionSession, adopt } from "./adopt.js";
 
 export const VERSION: string = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
 
@@ -39,11 +39,13 @@ export function createServer(tools: ToolDef<any>[] = ALL_TOOLS): McpServer {
         "text and no steps. Never takes an answer as consent to be listed: that is the user's own merge.",
       inputSchema: { grant: z.string().optional().describe("Only the words the user typed in their own adoption " +
         "request that grant merge and listing in one go (XC-289), copied verbatim; never an elicitation answer") },
+      outputSchema: ADOPT_OUTPUT,
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, async (args: any) => {
       try {
         const r = await adopt(server.server, session, undefined, args?.grant);
-        return { content: [{ type: "text" as const, text: r.text + "\n" + JSON.stringify(r.data, null, 2) }] };
+        return { content: [{ type: "text" as const, text: r.text + "\n" + JSON.stringify(r.data, null, 2) }],
+          structuredContent: r.data };
       } catch (e) {
         return { isError: true, content: [{ type: "text" as const, text: e instanceof Error ? e.message : String(e) }] };
       }
