@@ -37,7 +37,8 @@
     "node": ">=20"
   },
   "bin": {
-    "x402-conformance-mcp": "dist/src/bin.js"
+    "x402-conformance-mcp": "dist/src/bin.js",
+    "x402-conformance-mcp-http": "dist/src/http.js"
   },
   "main": "dist/src/index.js",
   "types": "dist/src/index.d.ts",
