@@ -1,0 +1,35 @@
+name: uptime
+
+# XC-314: every 5 minutes, check the two hosted surfaces in deploy/cloudflare/hosts.json (healthz, an MCP
+# initialize, the Range's P1 case tripping P1). A failure opens one 'uptime' issue (or comments on it); a recovery
+# closes it. The token writes issues and nothing else; nothing is committed. The project site reads the status of
+# the latest run of this workflow when a visitor opens it.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  uptime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the hosted surfaces
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          X402CONF_VIA: action
+        run: PYTHONPATH=src python3 tools/uptime.py --issue --out uptime.json

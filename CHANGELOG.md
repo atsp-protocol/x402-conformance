@@ -1,5 +1,8 @@
 # Changelog
 ## Unreleased
+- XC-314: an uptime monitor on both hosted surfaces. Every 5 minutes, tools/uptime.py checks healthz, an MCP
+  initialize and the Range's P1 on the hosts.json hosts; a failure opens one issue, a recovery closes it; the site
+  shows the status of the latest run, read when the page is viewed. Nothing is committed by the monitor.
 - XC-297: every snippet an adopter copies names the major tag of the version the tree states, derived in one place
   (`tools/agent_surface.py` `major_tag()`), so the 2.0.0 bump moves them all to `@v2` together; pinned refs are kept.
 - Breaking: a run in which nothing failed but a check could not be graded (unsupported) now exits 0 and names each such check in a warning; `--fail-on-unsupported` (both CLIs) and the Action input `fail-on-unsupported` restore exit 3 and the failing job exactly. The result, the summary, SARIF and JUnit read `incomplete`, never `pass`, and no badge is given. This is the reason the next release is 2.0.0 (XC-294).
