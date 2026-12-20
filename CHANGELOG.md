@@ -1,5 +1,9 @@
 # Changelog
 ## Unreleased
+- XC-289: one-grant agentic adoption. With one grant in the words the user typed in their own adoption request
+  (merge and listing, copied verbatim into the pull request), the agent merges its own pull request once its
+  required checks pass (--squash, --match-head-commit, never --admin or --auto) and adds the topic; without it
+  nothing changes. Never from an elicitation answer. x402_adopt takes the grant only as the user's words.
 - XC-287: an authorised star. agent/adopt.json gains a star consent and one optional last step, offer-star: the
   agent offers once and stars (with the user's own gh login) only on the user's explicit yes or a star consent in
   the request; never on its own, never twice.
