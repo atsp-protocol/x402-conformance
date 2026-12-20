@@ -533,11 +533,15 @@ test("signer: off loopback through the CLI: probe sends nothing paid without --o
     c.on("exit", (code) => ok({ code: code ?? -1, out }));
   });
   try {
-    const without = await cli([]);
+    // XC-294 (recorded exception, Sheet C): unsupported with no failure exits 3 with --fail-on-unsupported, 0 by default.
+    const without = await cli(["--fail-on-unsupported"]);
     const doc = JSON.parse(without.out.slice(without.out.lastIndexOf('{\n "tool"')));
     assert.equal(p.seen.payments, 0, "the CLI sent a payment off loopback without --operator-permission");
     assert.ok(p.seen.requests > 0, "nothing reached the proxy");
     assert.equal(without.code, 3, without.out.slice(-300));   // unsupported, no failure
+    const byDefault = await cli([]);
+    assert.equal(byDefault.code, 0, byDefault.out.slice(-300));   // unsupported, no failure, the default
+    assert.equal(p.seen.payments, 0, "the CLI sent a payment off loopback without --operator-permission");
     assert.ok(doc.summary.unsupported_ids.includes("R1"), JSON.stringify(doc.summary));
     assert.equal(doc.operator_permission, undefined);
     const ref = "https://example.invalid/consent/2";
