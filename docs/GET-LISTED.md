@@ -6,7 +6,7 @@ every check it ran. The fastest route is your own CI calling the reusable workfl
 ## Step 1: add the workflow
 
 Save one of these as `.github/workflows/x402-conformance.yml`. Each calls
-`atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1` on pushes to your default branch, on each
+`atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2` on pushes to your default branch, on each
 release, weekly, and on demand.
 
 Resource server in container mode:
@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
 jobs:
   x402:
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
     with:
       row: your-slug
       consent: listing,data_license,testnet_only,badge
@@ -50,7 +50,7 @@ on:
   workflow_dispatch:
 jobs:
   x402:
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
     with:
       row: your-slug
       consent: listing,data_license,testnet_only,badge
@@ -76,7 +76,7 @@ on:
   workflow_dispatch:
 jobs:
   x402:
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
     with:
       row: your-slug
       consent: listing,data_license,testnet_only,badge,unpaid_live

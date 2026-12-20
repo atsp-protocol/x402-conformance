@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: atsp-protocol/x402-conformance@v1
+      - uses: atsp-protocol/x402-conformance@v2
         with:
           resource-url: http://127.0.0.1:4020/paid
           start: PORT=4020 node server.js
@@ -64,7 +64,7 @@ jobs:
     permissions: { contents: read, id-token: write, attestations: write }
     steps:
       - uses: actions/checkout@v4
-      - uses: atsp-protocol/x402-conformance@v1
+      - uses: atsp-protocol/x402-conformance@v2
         with:
           resource-url: http://127.0.0.1:4020/paid
           start: PORT=4020 node server.js
