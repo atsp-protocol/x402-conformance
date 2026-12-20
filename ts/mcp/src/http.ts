@@ -15,6 +15,12 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { AGENT_TOOLS } from "./tools.js";
 import { createPaidTier, handleFullRun, paidConfigFromEnv, registerPaidTool, type PaidConfig, type PaidTier } from "./paid.js";
+import { OAUTH_PATHS, bearer, handleOAuth, oauthConfigFromEnv, unauthorized, type OAuthConfig } from "./oauth.js";
+
+// XC-309: OAuth sign-in beside anonymous access, only when the owner configured it (oauthConfigFromEnv). Without it,
+// every request is served exactly as before, an Authorization header included.
+let oauth: OAuthConfig | null = null;
+export function setOAuth(cfg: OAuthConfig | null): void { oauth = cfg; }
 
 // The hosted set: the read-only agent tools except x402_demo, which starts a server on loopback that this process
 // would then have to reach, and the outbound guard refuses every loopback address (a hosted demo is not a live run).
@@ -203,6 +209,16 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
     res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "rate limited: 30 requests a minute" }, id: null }));
     return;
   }
+  const path = (req.url ?? "/").split("?")[0];
+  if (oauth && OAUTH_PATHS.includes(path)) {
+    const cfg = oauth;
+    void handleOAuth(cfg, req, res).catch(() => {
+      if (!res.headersSent) res.writeHead(500, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "server_error" }));
+    });
+    return;
+  }
+  if (oauth && bearer(oauth, req) === null) { unauthorized(oauth, res); return; }
   if (paidTier && req.method === "GET" && (req.url ?? "").split("?")[0] === "/full-run") {
     const tier = paidTier;
     void handleFullRun(req, res, tier).catch((e: unknown) => {
@@ -229,10 +245,11 @@ export function start(port = Number(process.env.PORT ?? 8080)): ReturnType<typeo
   const server = createHttpServer(handler);
   // The paid tier, when configured, is ready before the first request; a misconfigured tier never starts.
   void (async () => {
+    setOAuth(oauthConfigFromEnv(process.env));
     await loadPaidTier(paidConfigFromEnv(process.env));
     server.listen(port, "0.0.0.0");
   })().catch((e: unknown) => {
-    process.stderr.write(`x402-conformance-mcp-http: paid tier: ${e instanceof Error ? e.message : String(e)}\n`);
+    process.stderr.write(`x402-conformance-mcp-http: startup: ${e instanceof Error ? e.message : String(e)}\n`);
     process.exit(2);
   });
   return server;
