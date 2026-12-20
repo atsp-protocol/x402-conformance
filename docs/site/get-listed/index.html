@@ -22,7 +22,7 @@ pre{background:#f6f8fa;padding:.8rem;overflow-x:auto} code{font-size:.9em} nav a
 <p>every check it ran. The fastest route is your own CI calling the reusable workflow.</p>
 <h2>Step 1: add the workflow</h2>
 <p>Save one of these as <code>.github/workflows/x402-conformance.yml</code>. Each calls</p>
-<p><code>atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1</code> on pushes to your default branch, on each</p>
+<p><code>atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2</code> on pushes to your default branch, on each</p>
 <p>release, weekly, and on demand.</p>
 <p>Resource server in container mode:</p>
 <pre><code>yaml
@@ -49,7 +49,7 @@ jobs:
 
   x402:
 
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
 
     with:
 
@@ -96,7 +96,7 @@ jobs:
 
   x402:
 
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
 
     with:
 
@@ -141,7 +141,7 @@ jobs:
 
   x402:
 
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
 
     with:
 

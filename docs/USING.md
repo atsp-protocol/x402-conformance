@@ -23,7 +23,7 @@ ecosystem. `runConformance` without `via` reports `testing`.
 | entry point | `via` | install |
 |---|---|---|
 | [Command line](#command-line) | `cli-py`, `cli-ts` | `pipx run --spec x402-conformance x402conf`, `npx -y x402-conformance-svm` |
-| [GitHub Actions](#github-actions) | `action` | `uses: atsp-protocol/x402-conformance@v1` |
+| [GitHub Actions](#github-actions) | `action` | `uses: atsp-protocol/x402-conformance@v2` |
 | [vitest](#vitest) | `vitest` | `npm i -D x402-conformance-svm` |
 | [jest](#jest) | `jest` | `npm i -D x402-conformance-svm` |
 | [node:test and other runners](#nodetest-and-other-runners) | `node-test` | `npm i -D x402-conformance-svm` |
@@ -156,7 +156,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Install the suite (pinned)
-        run: python -m pip install x402-conformance==1.8.0
+        run: python -m pip install x402-conformance==2.0.0
       # exits 1 unless the reference double passes every check and every faulty double is caught
       - name: Offline checks against the bundled doubles
         run: x402conf offline > x402-conformance-offline.json

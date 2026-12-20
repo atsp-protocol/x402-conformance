@@ -18,7 +18,8 @@ signed tag `mcp-v1.6.1` (the `v1.6.0` commit plus the publish scripts), with its
 
 | release | published | tag commit | PyPI `x402-conformance` | npm `x402-conformance-svm` | npm `x402-conformance-mcp` | GHCR image |
 |---|---|---|---|---|---|---|
-| [1.8.0](#180) | 2026-12-19 | the `v1.8.0` tag | 1.8.0 | 1.8.0 | 1.8.0 | `1.8.0`, `1`, `latest` |
+| [2.0.0](#200) | 2026-12-20 | the `v2.0.0` tag | 2.0.0 | 2.0.0 | 2.0.0 | `2.0.0`, `2`, `latest` |
+| [1.8.0](#180) | 2026-12-19 | the `v1.8.0` tag | 1.8.0 | 1.8.0 | 1.8.0 | `1.8.0`, `1` |
 | [1.7.2](#172) | 2026-12-16 | the `v1.7.2` tag | 1.7.2 | 1.7.2 | 1.7.2 | `1.7.2` |
 | [1.7.1](#171) | 2026-12-15 | the `v1.7.1` tag | 1.7.1 | 1.7.1 | 1.7.1 | `1.7.1` |
 | [1.7.0](#170) | 2026-12-12 | the `v1.7.0` tag | 1.7.0 | 1.7.0 | 1.7.0 | `1.7.0` |
@@ -38,6 +39,24 @@ Releases before 1.2.1 were GitHub releases only; 1.2.1 was the first on PyPI and
 package and the container image. The GitHub Action is listed on the Marketplace as
 [x402 Conformance](https://github.com/marketplace/actions/x402-conformance); `uses: atsp-protocol/x402-conformance@v1`
 runs the latest 1.x release.
+
+## 2.0.0
+
+Published 2026-12-20. A major release, because one default changes: a run in which nothing failed but a check could not
+be graded (unsupported) now exits 0, names each such check in a warning, and the Action's `result` reads `incomplete`;
+`--fail-on-unsupported` (the Action input `fail-on-unsupported`) keeps the old exit 3 (XC-294). So the release makes a
+new major tag, `v2`, and leaves `v1` on 1.8.0: a project calling `@v1` keeps 1.8's behaviour until it moves to `@v2`, and
+every snippet an adopter copies now names `@v2` (XC-297). It closes the release task XC-296.
+
+- One convention for every subcommand of both CLIs: `--json`, `--list-checks` and `--timeout` (XC-294); the Action
+  runs a prebuilt, pinned probe, so nothing is installed or compiled on the user's runner.
+- The hosted Range and MCP surface on Cloudflare (XC-275, XC-279), their discovery files (XC-277), edge caching of
+  answers that are the same for every caller (XC-290), the paid full run on testnets (XC-281) with a queue (XC-291).
+- F16 now passes only a refusal for a network reason (XC-255): a grading change for facilitators that refused the
+  signed payment for another reason.
+- The lean README with the earlier sections in docs/GUIDE.md (XC-292), the launch page (XC-295), client mode in the
+  reusable workflow (XC-298) and the agent workflow's start command (XC-300). CHANGELOG.md's 2.0.0 section lists
+  every change.
 
 ## 1.8.0
 

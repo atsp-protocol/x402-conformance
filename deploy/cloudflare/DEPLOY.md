@@ -5,8 +5,8 @@ marked NOT RUN have not been run by anyone yet.
 
 ## Preconditions
 1. The Range (XC-275) and the hosted MCP surface (XC-274) are merged, each with its second read and CI green.
-2. deploy/cloudflare/hosts.json holds the public addresses on the account's workers.dev subdomain
-   (ledgerguard-global), and deploy/cloudflare/range-worker/answers.json was generated for them
+2. deploy/cloudflare/hosts.json holds the public addresses, custom domains on x402conformance.dev (the workers.dev
+   names stay as a fallback), and deploy/cloudflare/range-worker/answers.json was generated for them
    (`python3 tools/range_worker.py --check` exits 0).
 3. The MCP container needs a Workers Paid plan and Docker running locally at deploy time.
 
@@ -32,7 +32,7 @@ run in USDC atomic units (6 decimals: 100000 is 0.10 USDC). Each command asks fo
 
     cd deploy/cloudflare/mcp-container
     npx wrangler secret put X402_PAID_FACILITATOR    # https://x402.org/facilitator
-    npx wrangler secret put X402_PAID_PUBLIC_BASE    # https://x402conf-mcp.ledgerguard-global.workers.dev (hosts.json mcp_base)
+    npx wrangler secret put X402_PAID_PUBLIC_BASE    # https://mcp.x402conformance.dev (hosts.json mcp_base)
     npx wrangler secret put X402_PAID_NETWORKS       # eip155:84532
     npx wrangler secret put X402_PAID_PAY_TO_EVM     # your Base Sepolia address
     npx wrangler secret put X402_PAID_AMOUNT         # 100000

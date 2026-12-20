@@ -1,5 +1,5 @@
 {
- "note": "The public addresses of the hosted surfaces, on the owner's workers.dev subdomain (19 Dec 2026). Every generated file reads them from here.",
- "range_base": "https://x402conf-range.ledgerguard-global.workers.dev",
- "mcp_base": "https://x402conf-mcp.ledgerguard-global.workers.dev"
+ "note": "The public addresses of the hosted surfaces, custom domains on the owner's x402conformance.dev (20 Dec 2026); the workers.dev names stay as a fallback. Every generated file reads them from here.",
+ "range_base": "https://range.x402conformance.dev",
+ "mcp_base": "https://mcp.x402conformance.dev"
 }
