@@ -8,6 +8,7 @@
   (merge and listing, copied verbatim into the pull request), the agent merges its own pull request once its
   required checks pass (--squash, --match-head-commit, never --admin or --auto) and adds the topic; without it
   nothing changes. Never from an elicitation answer. x402_adopt takes the grant only as the user's words.
+- The hosted MCP front Worker answers `/healthz` itself and turns a cold, slow or failed container into a `503` with `Retry-After` instead of an uncaught throw (Cloudflare error 1101); a Node test covers the cold and failed container.
 - XC-287: an authorised star. agent/adopt.json gains a star consent and one optional last step, offer-star: the
   agent offers once and stars (with the user's own gh login) only on the user's explicit yes or a star consent in
   the request; never on its own, never twice.
@@ -21,6 +22,9 @@
 - XC-276: the MCP server has x402_adopt, which returns the adoption plan only once the user has asked to adopt:
   with no request recorded it asks through MCP elicitation, never asks again for repo-write or ci-run, never
   takes the answer as listing consent, and gives a client without elicitation the request text and no steps.
+- XC-282: the Safety Index (`python3 -m x402conf.safety_index <results dir> [--target T]`) grades the run the
+  caller made, links every grade to its evidence, lists what did not run without grading it, and writes nothing
+  (never to matrix/ or docs/site/).
 - XC-281: the hosted MCP surface's paid tier, testnet only: one paid tool, x402_full_run (P1-P7, R16a, R24 and a facilitator's discovery on one URL), sold through x402 over MCP on Base Sepolia or Solana devnet only, settled by a public testnet facilitator the operator fixes at start; every other network, mainnets first, is refused, no key or pay-to address is in the repository (all from the operator's environment), and with no paid settings the free tools answer exactly as before. Its own answers pass the suite's X1 and X2.
 - The two check-ids tests for a release in preparation add their own new id, so they still hold once every id
   is in a release tag; from the v1.8.0 tag on they failed on main.

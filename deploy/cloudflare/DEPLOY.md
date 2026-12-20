@@ -52,6 +52,10 @@ Then:
     npx wrangler containers list
     curl -fsS "$(python3 -c "import json;print(json.load(open('../hosts.json'))['mcp_base'])")/healthz"
 
+`/healthz` is answered by the front Worker itself, without waiting for the container, so it stays a
+`200 ok` even while the container is cold or failed; `/mcp` is the one that needs the container, and answers
+`503` with `Retry-After` when it cannot start in time.
+
 Cloudflare says to wait several minutes after the first deploy before container requests succeed.
 
 ## Undo

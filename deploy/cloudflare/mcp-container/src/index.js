@@ -1,9 +1,13 @@
 // Front Worker for the hosted MCP surface: forwards each request to the container on port 8080. The client address
 // the rate limit keys on is CF-Connecting-IP, which Cloudflare sets; any value a client sent for it is replaced at the
 // edge, so the container trusts it only because the request came through this Worker.
+//
+// The request logic is in front.mjs, which plain Node can test: a cold or failed container is a 503 with Retry-After,
+// never an uncaught throw, and /healthz is answered here without touching the container.
 import { DurableObject } from "cloudflare:workers";
 import { MCP_TTL_S, forCache, mcpCacheable, mcpKey } from "../../edge-cache.js";
 import { wellKnown } from "../../well-known/well-known.js";
+import { containerFetch, handleFetch, unavailable } from "./front.mjs";
 
 // Settings passed to the container. TRUST_PROXY=cloudflare makes the rate limit key on CF-Connecting-IP (otherwise
 // every caller shares the one address this Worker connects from). The paid tier's settings (XC-281) come from the
@@ -16,55 +20,46 @@ const PAID = ["X402_PAID_FACILITATOR", "X402_PAID_PUBLIC_BASE", "X402_PAID_NETWO
 
 export class McpContainer extends DurableObject {
   async fetch(request) {
-    const c = this.ctx.container;
-    if (!c.running) {
-      const env = { TRUST_PROXY: "cloudflare" };
-      for (const k of PAID) if (typeof this.env[k] === "string" && this.env[k]) env[k] = this.env[k];
-      c.start({ env, enableInternet: true });
-    }
-    const url = new URL(request.url);
-    url.protocol = "http:";
-    url.host = "container";
-    const forwarded = new Request(url, request);
-    forwarded.headers.delete("host");
-    return c.getTcpPort(8080).fetch(forwarded);
+    const env = {};
+    for (const k of PAID) if (typeof this.env[k] === "string" && this.env[k]) env[k] = this.env[k];
+    return containerFetch(request, this.ctx.container, { env });
   }
 }
 
-const forward = (env, request, body) =>
-  env.MCP.getByName("pool-0").fetch(new Request(request.url, { method: request.method, headers: request.headers, body }));
-
 export default {
-  // Read-only results that are the same for every caller are answered from the edge (XC-290); everything else, the
-  // paid full run included, always goes to the container.
+  // The discovery files (XC-277) and read-only results that are the same for every caller (XC-290) are answered here;
+  // everything else, /healthz and the paid full run included, goes through handleFetch (front.mjs, #410). Any failure
+  // here is the same 503 with Retry-After, never an uncaught throw.
   async fetch(request, env, ctx) {
-    // The discovery files (XC-277: /.well-known/agent.json, /.well-known/x402, /llms.txt) are answered here, built from
-    // this Worker's settings; they never reach the container.
-    if (request.method === "GET") {
-      const w = wellKnown(new URL(request.url).pathname, env);
-      if (w) return w;
-    }
-    if (request.method !== "POST") return forward(env, request, undefined);
-    const body = await request.text();
-    let msg = null;
-    try { msg = JSON.parse(body); } catch { /* not JSON: the container answers it */ }
-    const key = await mcpKey(msg, env.SUITE_VERSION);
-    if (key) {
-      const hit = await caches.default.match(key);
-      if (hit) {
-        return new Response(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: await hit.json() }),
-          { status: 200, headers: { "content-type": "application/json", "x402-conformance-cache": "hit" } });
+    try {
+      if (request.method === "GET") {
+        const w = wellKnown(new URL(request.url).pathname, env);
+        if (w) return w;
       }
+      if (request.method !== "POST") return await handleFetch(request, env);
+      const body = await request.text();
+      let msg = null;
+      try { msg = JSON.parse(body); } catch { /* not JSON: the container answers it */ }
+      const key = await mcpKey(msg, env.SUITE_VERSION);
+      if (key) {
+        const hit = await caches.default.match(key);
+        if (hit) {
+          return new Response(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: await hit.json() }),
+            { status: 200, headers: { "content-type": "application/json", "x402-conformance-cache": "hit" } });
+        }
+      }
+      const res = await handleFetch(new Request(request.url, { method: "POST", headers: request.headers, body }), env);
+      if (!key || res.status !== 200 || !(res.headers.get("content-type") ?? "").includes("application/json")) return res;
+      const text = await res.text();
+      let out = null;
+      try { out = JSON.parse(text); } catch { /* answered as is */ }
+      if (out && mcpCacheable(msg.params.name, out.result)) {
+        const put = caches.default.put(key, forCache(JSON.stringify(out.result), MCP_TTL_S, { "content-type": "application/json" }));
+        if (ctx?.waitUntil) ctx.waitUntil(put); else await put;
+      }
+      return new Response(text, { status: res.status, headers: res.headers });
+    } catch {
+      return unavailable("the MCP front could not answer");
     }
-    const res = await forward(env, request, body);
-    if (!key || res.status !== 200 || !(res.headers.get("content-type") ?? "").includes("application/json")) return res;
-    const text = await res.text();
-    let out = null;
-    try { out = JSON.parse(text); } catch { /* answered as is */ }
-    if (out && mcpCacheable(msg.params.name, out.result)) {
-      const put = caches.default.put(key, forCache(JSON.stringify(out.result), MCP_TTL_S, { "content-type": "application/json" }));
-      if (ctx?.waitUntil) ctx.waitUntil(put); else await put;
-    }
-    return new Response(text, { status: res.status, headers: res.headers });
   },
 };

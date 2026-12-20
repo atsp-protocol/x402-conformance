@@ -130,7 +130,7 @@ START = """
 const { McpContainer } = await import("./mcp-container/src/index.js");
 const { paidConfigFromEnv } = await import(PAID_JS);
 let started = null;
-const ctx = { container: { running: false, start: (o) => { started = o; },
+const ctx = { container: { running: false, start(o) { started = o; this.running = true; },
   getTcpPort: () => ({ fetch: async () => new Response("ok") }) } };
 await new McpContainer(ctx, WORKER_ENV).fetch(new Request("https://mcp.invalid/healthz"));
 let config = null, refused = null;
@@ -263,7 +263,8 @@ console.log(JSON.stringify({ out, reached }));
         self.assertNotIn("x402_full_run", [s["id"] for s in card["skills"]], "no paid setting: free mode")
         self.assertEqual(r["out"]["/.well-known/x402"]["status"], 404, "free mode: no x402 manifest")
         self.assertIn(hosts["range_base"] + "/range", r["out"]["/llms.txt"]["body"])
-        self.assertEqual(r["reached"], ["/healthz"], "only /healthz reaches the container")
+        self.assertEqual(r["out"]["/healthz"]["status"], 200, "the front answers /healthz itself (front.mjs)")
+        self.assertEqual(r["reached"], [], "none of the discovery files or /healthz reaches the container")
 
 
     def test_the_container_starts_with_the_owners_paid_settings_and_refuses_without_the_public_base(self) -> None:
