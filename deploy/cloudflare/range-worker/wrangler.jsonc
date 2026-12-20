@@ -3,5 +3,7 @@
   "name": "x402conf-range",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
-  "workers_dev": true
+  "workers_dev": true,
+  // the custom domain (hosts.json range_base); workers.dev stays as a fallback
+  "routes": [{ "pattern": "range.x402conformance.dev", "custom_domain": true }]
 }

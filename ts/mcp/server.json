@@ -40,7 +40,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://x402conf-mcp.ledgerguard-global.workers.dev/mcp"
+      "url": "https://mcp.x402conformance.dev/mcp"
     }
   ]
 }
