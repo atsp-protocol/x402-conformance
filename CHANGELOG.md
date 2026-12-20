@@ -1,6 +1,14 @@
 # Changelog
 ## Unreleased
+- XC-283 follow-up: registry/metadata.json names the project site as the website, as the registry entry does since the
+  icon change, so every generated directory entry and server.json agree again (main was red on test_registry_metadata).
+- XC-302: the Safety Index says when a run was partial: complete is false when any check could not be graded, and
+  grade_covers says the grade covers only the checks that were graded.
 - The hosted MCP front Worker answers `/healthz` itself and turns a cold, slow or failed container into a `503` with `Retry-After` instead of an uncaught throw (Cloudflare error 1101); a Node test covers the cold and failed container.
+- XC-289: one-grant agentic adoption. With one grant in the words the user typed in their own adoption request
+  (merge and listing, copied verbatim into the pull request), the agent merges its own pull request once its
+  required checks pass (--squash, --match-head-commit, never --admin or --auto) and adds the topic; without it
+  nothing changes. Never from an elicitation answer. x402_adopt takes the grant only as the user's words.
 - XC-287: an authorised star. agent/adopt.json gains a star consent and one optional last step, offer-star: the
   agent offers once and stars (with the user's own gh login) only on the user's explicit yes or a star consent in
   the request; never on its own, never twice.
@@ -17,6 +25,7 @@
 - XC-282: the Safety Index (`python3 -m x402conf.safety_index <results dir> [--target T]`) grades the run the
   caller made, links every grade to its evidence, lists what did not run without grading it, and writes nothing
   (never to matrix/ or docs/site/).
+- XC-283: one metadata source for every directory entry: registry/metadata.json; tools/registry_metadata.py writes smithery.yaml, registry/directories.json (the entries for PulseMCP, mcp.so, Cursor and Composio) and the shared fields of ts/mcp/server.json, and --check fails when any differs. Nothing is submitted to a directory without the owner's word.
 - XC-281: the hosted MCP surface's paid tier, testnet only: one paid tool, x402_full_run (P1-P7, R16a, R24 and a facilitator's discovery on one URL), sold through x402 over MCP on Base Sepolia or Solana devnet only, settled by a public testnet facilitator the operator fixes at start; every other network, mainnets first, is refused, no key or pay-to address is in the repository (all from the operator's environment), and with no paid settings the free tools answer exactly as before. Its own answers pass the suite's X1 and X2.
 - The two check-ids tests for a release in preparation add their own new id, so they still hold once every id
   is in a release tag; from the v1.8.0 tag on they failed on main.

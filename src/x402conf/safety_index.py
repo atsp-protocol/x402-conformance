@@ -13,6 +13,8 @@ Grades:
   C     at least one check of error severity failed
   none  nothing in the run could be graded
 
+complete is false when any check was unsupported, and grade_covers then says the grade covers only what was graded.
+
 A check the probe could not grade (status unsupported: a network or scheme it cannot pay on) is listed apart, like a
 check that does not apply, and never counts as a failure: the run says nothing about it either way.
 """
@@ -68,11 +70,16 @@ def index(results_dir: str, target: str | None = None) -> dict[str, Any]:
         grade = "B"
     else:
         grade = "C"
+    complete = not unsupported
     return {
         "schema": SCHEMA,
         "run": os.path.abspath(results_dir),
         "targets": [target] if target is not None else targets,
         "grade": grade,
+        # XC-302: a run with a check the probe could not grade is partial; the grade covers only what was graded.
+        "complete": complete,
+        "grade_covers": "every check that ran" if complete else
+                        f"only the {len(graded)} graded checks: {len(unsupported)} could not be graded (see unsupported)",
         "graded": len(graded),
         "passed": len(graded) - len(failed),
         "failed": [{"id": g["id"], "evidence": g["evidence"]} for g in failed],
