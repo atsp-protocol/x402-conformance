@@ -97,7 +97,8 @@ CONSENT = {
                 "into the pull request description. Never taken from an elicitation answer or inferred."),
     },
     "star": {
-        "question": "Would you like to star atsp-protocol/x402-conformance on GitHub? It is optional; if you say no, nothing changes.",
+        "question": ("Would you like to star atsp-protocol/x402-conformance on GitHub? It is optional; if you say no, "
+                     "nothing changes."),
         "why": ("A star is the user's own act: the agent offers it once, as the last optional line of the adoption, and stars "
                 "only on the user's explicit yes (or an explicit star consent in the request), with the user's own gh login."),
     },
