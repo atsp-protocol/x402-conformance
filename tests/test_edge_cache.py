@@ -241,6 +241,30 @@ console.log(JSON.stringify({ body: await r.text(), keysBefore, keysAfter: __cach
         pkg = json.load(open(os.path.join(ROOT, "ts", "mcp", "package.json"), encoding="utf-8"))
         self.assertEqual(cfg["vars"]["SUITE_VERSION"], pkg["version"])
 
+    def test_the_front_answers_the_discovery_files_itself_from_hosts_json(self) -> None:
+        raw = open(os.path.join(KIT, "mcp-container", "wrangler.jsonc"), encoding="utf-8").read()
+        cfg = json.loads(re.sub(r"^\s*//.*$", "", raw, flags=re.M))
+        hosts = json.load(open(os.path.join(KIT, "hosts.json"), encoding="utf-8"))
+        self.assertEqual((cfg["vars"]["MCP_BASE"], cfg["vars"]["RANGE_BASE"]), (hosts["mcp_base"], hosts["range_base"]))
+        script = """
+const { default: front } = await import("./mcp-container/src/index.js");
+const reached = [];
+const env = { ...VARS, MCP: { getByName: () => ({ fetch: async (req) => { reached.push(new URL(req.url).pathname);
+  return new Response("container"); } }) } };
+const get = async (p) => { const r = await front.fetch(new Request("https://mcp.invalid" + p), env, {});
+  return { status: r.status, type: r.headers.get("content-type"), body: await r.text() }; };
+const out = {};
+for (const p of ["/.well-known/agent.json", "/.well-known/x402", "/llms.txt", "/healthz"]) out[p] = await get(p);
+console.log(JSON.stringify({ out, reached }));
+""".replace("VARS", json.dumps(cfg["vars"]))
+        r = run_node(script, stub_durable_object)
+        card = json.loads(r["out"]["/.well-known/agent.json"]["body"])
+        self.assertEqual(card["url"], hosts["mcp_base"] + "/mcp")
+        self.assertNotIn("x402_full_run", [s["id"] for s in card["skills"]], "no paid setting: free mode")
+        self.assertEqual(r["out"]["/.well-known/x402"]["status"], 404, "free mode: no x402 manifest")
+        self.assertIn(hosts["range_base"] + "/range", r["out"]["/llms.txt"]["body"])
+        self.assertEqual(r["reached"], ["/healthz"], "only /healthz reaches the container")
+
 
     def test_the_container_starts_with_the_owners_paid_settings_and_refuses_without_the_public_base(self) -> None:
         r = container_start(OWNER_PAID)

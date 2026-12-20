@@ -3,6 +3,7 @@
 // edge, so the container trusts it only because the request came through this Worker.
 import { DurableObject } from "cloudflare:workers";
 import { MCP_TTL_S, forCache, mcpCacheable, mcpKey } from "../../edge-cache.js";
+import { wellKnown } from "../../well-known/well-known.js";
 
 // Settings passed to the container. TRUST_PROXY=cloudflare makes the rate limit key on CF-Connecting-IP (otherwise
 // every caller shares the one address this Worker connects from). The paid tier's settings (XC-281) come from the
@@ -37,6 +38,12 @@ export default {
   // Read-only results that are the same for every caller are answered from the edge (XC-290); everything else, the
   // paid full run included, always goes to the container.
   async fetch(request, env, ctx) {
+    // The discovery files (XC-277: /.well-known/agent.json, /.well-known/x402, /llms.txt) are answered here, built from
+    // this Worker's settings; they never reach the container.
+    if (request.method === "GET") {
+      const w = wellKnown(new URL(request.url).pathname, env);
+      if (w) return w;
+    }
     if (request.method !== "POST") return forward(env, request, undefined);
     const body = await request.text();
     let msg = null;
