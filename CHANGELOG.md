@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+- XC-174: suite part 3 (XC-02-AC14, 300 s) back under its limit: test_offline's demo readers share one demo run per
+  fault and its fault sweeps share one check_safety run per double; assertions unchanged.
 - XC-283 follow-up: registry/metadata.json names the project site as the website, as the registry entry does since the
   icon change, so every generated directory entry and server.json agree again (main was red on test_registry_metadata).
 - XC-302: the Safety Index says when a run was partial: complete is false when any check could not be graded, and
