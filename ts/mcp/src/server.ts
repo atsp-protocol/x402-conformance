@@ -1,4 +1,4 @@
-// x402-conformance-mcp: the suite as MCP tools and resources over stdio, for Claude, Cursor, VS Code and any MCP client.
+// x402-conformance-mcp: the suite as MCP tools and resources over stdio, for any MCP client.
 //   { "mcpServers": { "x402-conformance": { "command": "npx", "args": ["-y", "x402-conformance-mcp"] } } }
 import { readFileSync } from "node:fs";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
