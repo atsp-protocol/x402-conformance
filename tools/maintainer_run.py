@@ -847,7 +847,8 @@ def url_mode_run(url: str, *, consent: set[str], repository: str) -> dict[str, A
 
 def self_run(argv: list[str], env: dict[str, str],
              grade: Callable[[dict[str, Any], Path], tuple[dict[str, Any], dict[str, Any]] | None] | None = None,
-             url_runner: Callable[..., dict[str, Any]] | None = None, clock: Callable[[], float] = time.time) -> int:
+             url_runner: Callable[..., dict[str, Any]] | None = None, clock: Callable[[], float] = time.time,
+             client_runner: Callable[[dict[str, Any], str, Path], dict[str, Any] | None] | None = None) -> int:
     started = clock()
     ap = argparse.ArgumentParser(prog="maintainer_run.py package --row", allow_abbrev=False)
     ap.add_argument("kind", choices=("package",))
@@ -886,8 +887,8 @@ def self_run(argv: list[str], env: dict[str, str],
         d = (base / args.path).resolve()
         if not d.is_dir() or (d != base and base not in d.parents):
             raise Refused("--path is not a directory under --base")
-        if args.type not in KINDS or args.runtime not in RUNTIMES:
-            raise Refused("--type is server or facilitator, --runtime python or node")
+        if args.type not in (*KINDS, "client") or args.runtime not in RUNTIMES:
+            raise Refused("--type is server, facilitator or client, --runtime python or node")
         start = shlex.split(args.start)
         if not start or not all(TOKEN.fullmatch(t) for t in start):
             raise Refused("--start must be plain words")
@@ -901,6 +902,8 @@ def self_run(argv: list[str], env: dict[str, str],
     except Refused as e:
         print(f"maintainer_run: refused: {e}", file=sys.stderr)
         return 2
+    if args.type == "client":
+        return client_self_run(args.row, d, start, args.runtime, out, env, client_runner or run_client, started)
     consent = consent_from(env.get("X402_CONSENT"))
     plan = {"dir": d, "type": args.type, "runtime": args.runtime, "start": start, "port": int(args.port),
             "route": args.route}
@@ -922,6 +925,36 @@ def self_run(argv: list[str], env: dict[str, str],
     out.mkdir(parents=True)
     (out / "run.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     write_job_summary(env, doc["results"], _names_from_files(files))
+    print(FINISHED)
+    return 0
+
+
+def client_self_run(row: str, d: Path, run: list[str], runtime: str, out: Path, env: dict[str, str],
+                    runner: Callable[[dict[str, Any], str, Path], dict[str, Any] | None], started: float) -> int:
+    """XC-298: type client in the reusable workflow. The project's own client package (the folder --path names) is
+    graded by the client kind of XC-172, run_client: installed as user 65534, then run once with no network at all,
+    the suite's seller and facilitator doubles on loopback inside the container and a throwaway key made there. The
+    run words are --start; the network is the first client network; the caller passes no key, no network and no
+    policy (check_dispatch refused any such setting already). A client run lists nothing: its run.json carries no
+    consent and the graded checks only."""
+    plan = {"registry": "npm" if runtime == "node" else "pypi", "name": "", "run": run,
+            "network": CLIENT_NETWORKS[0], "returns_response": False, "max_amount_atomic": None, "dir": d}
+    base_tmp = Path(env.get("RUNNER_TEMP") or tempfile.gettempdir())
+    private = Path(tempfile.mkdtemp(prefix="crun-", dir=str(base_tmp)))
+    try:
+        got = runner(plan, local_version(d), private)
+    except Exception:  # noqa: BLE001 - a failure writes nothing and says nothing
+        got = None
+    if got is None:
+        print("maintainer_run: the client could not be built, run or graded; nothing written", file=sys.stderr)
+        return 1
+    doc = {"schema": RUN_SCHEMA, "row": row, "consent": {}, "type": "client", "network": plan["network"],
+           "results": {"client": got["results"]}, "suite": suite_ident()}
+    ident = run_ident(env, started)
+    if ident:
+        doc["run"] = ident
+    out.mkdir(parents=True)
+    (out / "run.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(FINISHED)
     return 0
 

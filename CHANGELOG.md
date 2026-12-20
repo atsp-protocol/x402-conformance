@@ -1,5 +1,9 @@
 # Changelog
 ## Unreleased
+- XC-298: conformance.yml takes type `client`: a client library's own package (the folder `path` names) is graded
+  by the client run, with no network, the suite's seller and facilitator doubles on loopback and a throwaway key made
+  in the container; its run command comes from `start`. The caller passes no key and no network, and a client run
+  lists nothing.
 - XC-287: an authorised star. agent/adopt.json gains a star consent and one optional last step, offer-star: the
   agent offers once and stars (with the user's own gh login) only on the user's explicit yes or a star consent in
   the request; never on its own, never twice.
