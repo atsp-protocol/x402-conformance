@@ -81,5 +81,23 @@ class AdoptionKits(unittest.TestCase):
                             "with --network none against the example app")
 
 
+    def test_every_kit_image_is_pinned_labelled_and_carries_its_licence(self) -> None:
+        import re
+        files = AK.build()
+        self.assertEqual(set(AK.IMAGES), set(AK.KITS) | {"fetch"}, "one image per kit, the fetch client's included")
+        for slug, i in AK.IMAGES.items():
+            d = files[f"kits/{slug}/Dockerfile"]
+            self.assertRegex(d, r"(?m)^FROM [a-z0-9.:/-]+@sha256:[0-9a-f]{64}$", slug)
+            self.assertIn(f"ADD --keep-git-dir=false {AK.REPO}.git#{AK.COMMIT} /src", d)
+            self.assertRegex(AK.COMMIT, r"^[0-9a-f]{40}$")
+            for label in ("source", "description", "licenses", "revision"):
+                self.assertIn(f"org.opencontainers.image.{label}=", d, (slug, label))
+            self.assertIn('org.opencontainers.image.source="https://github.com/atsp-protocol/x402-conformance"', d)
+            self.assertIn(f"example app of {i['sdk']} built for our offline test", d)
+            self.assertIn("cp /src/LICENSE /licenses/x402-LICENSE", d)
+            self.assertNotRegex(d, r"(?i)latest|:main\b", slug)
+            self.assertEqual(len(re.findall(r"(?m)^FROM ", d)), 1, slug)
+
+
 if __name__ == "__main__":
     unittest.main()
