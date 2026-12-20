@@ -62773,7 +62773,8 @@ var VIAS = [
   "pytest",
   "docker",
   "gitlab",
-  "library"
+  "library",
+  "http"
 ];
 function userAgent(via2 = "library") {
   return `x402-conformance/${VERSION} (+${REPO2}; via=${via2})`;
