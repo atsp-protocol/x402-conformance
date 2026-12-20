@@ -85,13 +85,18 @@ class AgentSurface(unittest.TestCase):
         self.assertGreaterEqual(gated, 2)
 
     def test_starring_is_the_users_own_act(self) -> None:
-        self.assertNotIn("star-the-repo", self.steps)
+        # XC-287 (owner, 19 Dec 2026; Sheet B.1's recorded exception): the agent may star, but only with the user's
+        # star consent, from one optional last step offered once; never on its own
+        self.assertIn("star", self.adopt["consent"]["kinds"])
         star = self.adopt["user_actions"]["star"]
         self.assertEqual(star["actor"], "user")
-        self.assertIn("never stars", star["agent_rule"])
-        self.assertNotIn("star", self.adopt["consent"]["kinds"])
-        for step, cmd in self._commands():
-            self.assertNotIn("starred", " ".join(cmd), step)
+        self.assertIn("only on the user's explicit yes", star["agent_rule"])
+        starring = [step for step, cmd in self._commands() if "starred" in " ".join(cmd) and "PUT" in cmd]
+        self.assertEqual(starring, ["offer-star"])
+        offer = next(s for s in self.adopt["steps"] if s["id"] == "offer-star")
+        self.assertTrue(offer["requires_consent"])
+        self.assertEqual(offer["consent"], ["star"])
+        self.assertEqual(self.adopt["steps"][-1]["id"], "offer-star")
 
     def test_skip_predicates_and_produced_values_are_well_formed(self) -> None:
         produced = set()
@@ -221,7 +226,8 @@ class AgentSurface(unittest.TestCase):
             line = " ".join(cmd)
             self.assertNotIn("pr merge", line, step)
             self.assertNotIn("issue create", line, step)
-            self.assertNotIn("starred", line, step)
+            if step != "offer-star":   # XC-287: the one step that may star, gated on the star consent (Sheet B.1)
+                self.assertNotIn("starred", line, step)
             self.assertNotIn("--auto", line, step)
         self.assertNotIn("land-ci", self.steps)
         self.assertNotIn("prepare-the-matrix-row", self.steps)
