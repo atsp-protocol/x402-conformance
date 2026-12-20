@@ -148,6 +148,7 @@ class StandIn:
         self.range_base = f"https://127.0.0.1:{port}"
         self.range_srv.RequestHandlerClass = R.handler_class(self.range_base)
         sctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        sctx.minimum_version = ssl.TLSVersion.TLSv1_2
         sctx.load_cert_chain(cert, key)
         self.range_srv.socket = sctx.wrap_socket(self.range_srv.socket, server_side=True)
         threading.Thread(target=self.range_srv.serve_forever, daemon=True).start()

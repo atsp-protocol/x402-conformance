@@ -269,7 +269,7 @@ export function registerPaidTool(mcp: McpServer, tier: PaidTier): void {
     const req = rs.findMatchingRequirements(tier.requirements, payment);
     if (!req) return paymentError("The payment does not match an offered requirement");
     let verified: any;
-    try { verified = await rs.verifyPayment(payment, req); } catch (e) { verified = { isValid: false, invalidReason: String(e) }; }
+    try { verified = await rs.verifyPayment(payment, req); } catch (e) { verified = { isValid: false, invalidReason: e instanceof Error ? e.message : "verification failed" }; }
     if (!verified?.isValid) return paymentError(`Payment invalid: ${verified?.invalidReason ?? "unknown"}`);
     let run: { text: string };
     try { run = await queuedRun(args); } catch (e) {
@@ -307,7 +307,7 @@ export async function handleFullRun(req: IncomingMessage, res: ServerResponse, t
         return send(200, run.data, { "X402-CONFORMANCE-FREE-RUN": project });
       } catch (e) {
         if (busy(e)) return send(503, { error: (e as Error).message }, { "retry-after": "30" });
-        return send(400, { error: e instanceof Error ? e.message : String(e) });
+        return send(400, { error: e instanceof Error ? e.message : "invalid request" });
       }
     }
   }
@@ -320,12 +320,12 @@ export async function handleFullRun(req: IncomingMessage, res: ServerResponse, t
   const reqs = rs.findMatchingRequirements(tier.requirements, payment);
   if (!reqs) return required("The payment does not match an offered requirement");
   let verified: any;
-  try { verified = await rs.verifyPayment(payment, reqs); } catch (e) { verified = { isValid: false, invalidReason: String(e) }; }
+  try { verified = await rs.verifyPayment(payment, reqs); } catch (e) { verified = { isValid: false, invalidReason: e instanceof Error ? e.message : "verification failed" }; }
   if (!verified?.isValid) return required(`Payment invalid: ${verified?.invalidReason ?? "unknown"}`);
   let run: { data: unknown };
   try { run = await queuedRun(args, "http"); } catch (e) {
     if (busy(e)) return send(503, { error: `not charged: ${(e as Error).message}` }, { "retry-after": "30" });
-    return send(400, { error: `not charged: ${e instanceof Error ? e.message : String(e)}` });
+    return send(400, { error: `not charged: ${e instanceof Error ? e.message : "invalid payment"}` });
   }
   let settled: any = null;
   try { settled = await rs.settlePayment(payment, reqs); } catch { settled = null; }
