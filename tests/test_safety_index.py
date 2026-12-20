@@ -145,5 +145,29 @@ class SafetyIndex(unittest.TestCase):
             self.assertEqual(SI.index(d)["grade"], "none")
 
 
+class Completeness(unittest.TestCase):
+    """XC-302: the index says when the run was partial."""
+
+    def _run(self, results: list[dict]) -> dict:
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "resource-server.json"), "w") as f:
+                json.dump({"resource": "http://127.0.0.1:4020/paid", "results": results}, f)
+            return SI.index(d)
+
+    def test_a_run_with_an_unsupported_check_is_incomplete_and_its_grade_covers_only_what_was_graded(self) -> None:
+        doc = self._run([{"check": "R1 a valid payment is accepted", "pass": True},
+                         {"check": "R3 a replayed payment is refused", "pass": False, "status": "unsupported"}])
+        self.assertIs(doc["complete"], False)
+        self.assertEqual(doc["grade"], "A")
+        self.assertIn("only the 1 graded checks", doc["grade_covers"])
+        self.assertIn("1 could not be graded", doc["grade_covers"])
+
+    def test_a_run_with_every_check_graded_is_complete(self) -> None:
+        doc = self._run([{"check": "R1 a valid payment is accepted", "pass": True},
+                         {"check": "R3 a replayed payment is refused", "pass": False}])
+        self.assertIs(doc["complete"], True)
+        self.assertEqual(doc["grade_covers"], "every check that ran")
+
+
 if __name__ == "__main__":
     unittest.main()
