@@ -1,6 +1,7 @@
 // The hosted entry: only the read-only tools, a per-IP limit, and an outbound guard that refuses anything local.
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
+import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, test } from "node:test";
 import { HOSTED_TOOLS, allowed, clientAddress, guardedFetch, handler, installGuard, isPrivateAddress, pinnedLookup,
@@ -120,5 +121,17 @@ describe("the hosted MCP surface", () => {
       accept: "application/json, text/event-stream" }, body: "{" });
     assert.equal(r.status, 400);
     assert.equal((await r.json() as any).error.code, -32700);
+  });
+});
+
+describe("the hosted image carries what the package build carries", () => {
+  // The owner's deploy builds ts/docker/Dockerfile.http. Without these copies the live explain tool returns no corpus
+  // cases and no spec anchor, silently (XC-286 on the hosted surface). This reads the Dockerfile at the repository root.
+  test("Dockerfile.http copies the agent surface, the check registry and the corpus into dist, as the package build does", () => {
+    const df = readFileSync(new URL("../../../../ts/docker/Dockerfile.http", import.meta.url), "utf8");
+    for (const want of ["COPY agent ./agent", "COPY docs/check-ids.json ./docs/check-ids.json",
+      "COPY corpus/cases ./corpus/cases", "cp -r ../../agent dist/agent",
+      "cp ../../docs/check-ids.json dist/check-ids.json", "cp ../../corpus/cases/*.json dist/corpus/"])
+      assert.ok(df.includes(want), want);
   });
 });
