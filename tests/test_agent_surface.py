@@ -212,7 +212,8 @@ class AgentSurface(unittest.TestCase):
         text = json.dumps(self.adopt)
         for step, cmd in self._commands():
             line = " ".join(cmd)
-            self.assertNotIn("pr merge", line, step)
+            if step != "merge-on-the-one-grant":   # item 10 (Sheet B.1): the one step that may merge, on the one grant
+                self.assertNotIn("pr merge", line, step)
             self.assertNotIn("issue create", line, step)
             if step != "offer-star":   # XC-287: the one step that may star, gated on the star consent (Sheet B.1)
                 self.assertNotIn("starred", line, step)
@@ -223,7 +224,8 @@ class AgentSurface(unittest.TestCase):
         self.assertEqual(self.adopt["user_actions"]["merge"]["actor"], "user")
         self.assertEqual(self.adopt["autonomy"]["standing_consent"]["covers"], ["repo-write", "ci-run"])
         self.assertIn("merge", self.adopt["autonomy"]["requires_human"])
-        self.assertIn("Never merge a pull request in any form", text)
+        self.assertIn("Never merge a pull request without the one grant", text)   # item 10 (Sheet B.1): consented form
+        self.assertIn("never --admin", text.replace("Never --admin", "never --admin"))
 
     def test_the_pull_request_description_names_the_four_consents_and_the_opt_out_first(self) -> None:
         body = self.adopt["templates"]["pull-request.md"]["content"]
