@@ -10,6 +10,9 @@
   read-only access stays the default; nothing is stored or logged; redirect URIs are an exact allow-list.
 
 ## 2.0.0 (2026-12-20)
+- XC-317: the hosted outbound client reads at most 1 MiB of an answer (MAX_OUTBOUND_BODY, as the Python path). Past it
+  the connection is closed and the request fails naming the cap, so the check is not graded and can never pass; a
+  hostile or broken target can no longer make the hosted process buffer an unbounded body.
 - Also claimed in this release (their criteria pass on main): the agent adoption surface whose consent steps match
   the repository's rules (XC-268); the Glama maintainer manifest (XC-271); MCP resources and typed tool output
   (XC-272); the agent skill, SKILL.md (XC-273); and the 1.8.0 release task itself (XC-218).
