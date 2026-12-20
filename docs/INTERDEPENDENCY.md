@@ -1531,7 +1531,7 @@ graph LR
 | docs | doc | `docs/**` | architecture, spec mapping, threat model, usage, adoption, matrix and roadmap |
 | community | doc | `CONTRIBUTING.md`; `CODE_OF_CONDUCT.md`; `SECURITY.md`; `.github/ISSUE_TEMPLATE/**`; `.github/pull_request_template.md`; `.github/CODEOWNERS` | contributing, conduct, security and templates |
 | legal | doc | `LICENSE`; `NOTICE`; `DATA-LICENSE`; `CITATION.cff` | the code licence and notice, the CC BY 4.0 data licence for public results, and the citation file |
-| ci | gate | `.github/workflows/ci.yml`; `.github/workflows/codeql.yml`; `.github/truedone.yml`; `.gitignore`; `requirements-dev.txt` | CI: lint, tests, Lean, the TS and MCP builds, V&V, red-green and this map |
+| ci | gate | `.github/workflows/ci.yml`; `.github/workflows/codeql.yml`; `.github/codeql/codeql-config.yml`; `.github/truedone.yml`; `.gitignore`; `requirements-dev.txt` | CI: lint, tests, Lean, the TS and MCP builds, V&V, red-green and this map |
 
 | from | to | kind |
 |---|---|---|

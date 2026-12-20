@@ -373,7 +373,7 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "contributing, conduct, security and templates"),
     ("legal", "doc", ("LICENSE", "NOTICE", "DATA-LICENSE", "CITATION.cff"),
      "the code licence and notice, the CC BY 4.0 data licence for public results, and the citation file"),
-    ("ci", "gate", (".github/workflows/ci.yml", ".github/workflows/codeql.yml", ".github/truedone.yml", ".gitignore",
+    ("ci", "gate", (".github/workflows/ci.yml", ".github/workflows/codeql.yml", ".github/codeql/codeql-config.yml", ".github/truedone.yml", ".gitignore",
                     "requirements-dev.txt"),
      "CI: lint, tests, Lean, the TS and MCP builds, V&V, red-green and this map"),
 ]
