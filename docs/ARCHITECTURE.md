@@ -1,7 +1,7 @@
 # Architecture
 
 <!-- docs-aligned:status -->
-Status: experimental. The latest release is 1.8.0; this page describes `main`. Expect changes.
+Status: experimental. The latest release is 2.0.0; this page describes `main`. Expect changes.
 <!-- /docs-aligned:status -->
 
 ```mermaid

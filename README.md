@@ -27,7 +27,7 @@ pipx run --spec x402-conformance x402conf resource https://your.api/paid-route  
 npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js"   # fault injection
 ```
 
-In CI: `uses: atsp-protocol/x402-conformance@v1` with `resource-url` and `start` ([the Action](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#github-action)).
+In CI: `uses: atsp-protocol/x402-conformance@v2` with `resource-url` and `start` ([the Action](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#github-action)).
 Exit codes: `0` nothing failed; `1` a check failed; `2` usage or run error; `3` nothing failed, but a check is unsupported
 (only with `--fail-on-unsupported`; by default the run reads incomplete, exits 0 and a warning names it; [all of them](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#cli)).
 
@@ -35,13 +35,13 @@ Exit codes: `0` nothing failed; `1` a check failed; `2` usage or run error; `3` 
 
 | how | command |
 |---|---|
-| GitHub Action | `uses: atsp-protocol/x402-conformance@v1` |
+| GitHub Action | `uses: atsp-protocol/x402-conformance@v2` |
 | Python CLI | `pip install x402-conformance` (command `x402conf`) |
 | TypeScript probe | `npx -y x402-conformance-svm --help` |
 | MCP server | `npx -y x402-conformance-mcp` |
 
 <!-- docs-aligned:pins -->
-Pin `x402-conformance==1.8.0`, `x402-conformance-svm@1.8.0` or the Action at `@v1.8.0` if you want a fixed version; `@v1` follows the latest 1.x release.
+Pin `x402-conformance==2.0.0`, `x402-conformance-svm@2.0.0` or the Action at `@v2.0.0` if you want a fixed version; `@v2` follows the latest 2.x release.
 <!-- /docs-aligned:pins -->
 
 ## For agents

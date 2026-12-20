@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+
+## 2.0.0 (2026-12-20)
 - Changed, a grading change: F16 now passes only a refusal for a network reason (XC-255): `invalid_network` or
   `unsupported_scheme` (V2 9), `unsupported_network` (docs/SPEC.md) or `no_facilitator_for_network` (the go SDK's
   answer), an explicit list, never a substring. Before, any non-empty refusal reason passed, so a facilitator that never

@@ -1,7 +1,7 @@
 {
   "schema": "x402-conformance.agent-index/1",
   "name": "x402-conformance",
-  "version": "1.8.0",
+  "version": "2.0.0",
   "summary": "Conformance and fault-injection safety checks for x402 facilitators, resource servers, clients and paid MCP tools: never double-credit, credit too early or credit on a broken answer.",
   "license": "Apache-2.0",
   "repository": "https://github.com/atsp-protocol/x402-conformance",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "github-action",
-      "uses": "atsp-protocol/x402-conformance@v1"
+      "uses": "atsp-protocol/x402-conformance@v2"
     },
     {
       "kind": "mcp",

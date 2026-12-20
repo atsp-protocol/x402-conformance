@@ -23,7 +23,7 @@ ecosystem. `runConformance` without `via` reports `testing`.
 | entry point | `via` | install |
 |---|---|---|
 | [Command line](#command-line) | `cli-py`, `cli-ts` | `pipx run --spec x402-conformance x402conf`, `npx -y x402-conformance-svm` |
-| [GitHub Actions](#github-actions) | `action` | `uses: atsp-protocol/x402-conformance@v1` |
+| [GitHub Actions](#github-actions) | `action` | `uses: atsp-protocol/x402-conformance@v2` |
 | [vitest](#vitest) | `vitest` | `npm i -D x402-conformance-svm` |
 | [jest](#jest) | `jest` | `npm i -D x402-conformance-svm` |
 | [node:test and other runners](#nodetest-and-other-runners) | `node-test` | `npm i -D x402-conformance-svm` |
