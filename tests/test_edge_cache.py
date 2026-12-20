@@ -114,6 +114,49 @@ def mcp(answers: dict, calls: list) -> dict:
     return run_node(script, stub_durable_object)
 
 
+TS_DIST = os.path.join(ROOT, "ts", "dist", "src", "index.js")
+PAID_JS = os.path.join(ROOT, "ts", "mcp", "dist", "src", "paid.js")
+# The owner's paid-tier settings as DEPLOY.md gives them (Base Sepolia only, no Solana address); the pay-to is a
+# well-formed test address that receives nothing.
+OWNER_PAID = {"X402_PAID_FACILITATOR": "https://x402.org/facilitator",
+              "X402_PAID_PUBLIC_BASE": "https://x402conf-mcp.ledgerguard-global.workers.dev",
+              "X402_PAID_NETWORKS": "eip155:84532",
+              "X402_PAID_PAY_TO_EVM": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+              "X402_PAID_AMOUNT": "100000"}
+
+# The front Worker's container class with a stand-in ctx.container that records what start() is given; then the
+# paid tier's own config reader (the built ts/mcp package) is run on exactly that environment.
+START = """
+const { McpContainer } = await import("./mcp-container/src/index.js");
+const { paidConfigFromEnv } = await import(PAID_JS);
+let started = null;
+const ctx = { container: { running: false, start: (o) => { started = o; },
+  getTcpPort: () => ({ fetch: async () => new Response("ok") }) } };
+await new McpContainer(ctx, WORKER_ENV).fetch(new Request("https://mcp.invalid/healthz"));
+let config = null, refused = null;
+try { const c = paidConfigFromEnv(started.env); config = c && { networks: c.networks, amount: c.amount }; }
+catch (e) { refused = String(e.message); }
+console.log(JSON.stringify({ forwarded: Object.keys(started.env).sort(), config, refused }));
+"""
+
+
+def build_mcp() -> None:
+    """The paid tier is TypeScript: build the suite and the MCP package when their output is missing."""
+    npm = shutil.which("npm")
+    if not npm:
+        raise AssertionError("npm is needed to build the MCP package: a missing tool fails, never skips")
+    for d, out in (("ts", TS_DIST), (os.path.join("ts", "mcp"), PAID_JS)):
+        if not os.path.exists(out):
+            for args in (["ci", "--no-audit", "--no-fund"], ["run", "build"]):
+                subprocess.run([npm, *args], cwd=os.path.join(ROOT, d), check=True, capture_output=True, timeout=900)
+
+
+def container_start(worker_env: dict) -> dict:
+    build_mcp()
+    script = START.replace("PAID_JS", json.dumps("file://" + PAID_JS)).replace("WORKER_ENV", json.dumps(worker_env))
+    return run_node(script, stub_durable_object)
+
+
 class EdgeCache(unittest.TestCase):
     def test_range_answers_come_from_the_edge_after_the_first_request_byte_equal(self) -> None:
         live = W.record(W.base())["answers"]
@@ -197,6 +240,18 @@ console.log(JSON.stringify({ body: await r.text(), keysBefore, keysAfter: __cach
         cfg = json.loads(re.sub(r"^\s*//.*$", "", raw, flags=re.M))
         pkg = json.load(open(os.path.join(ROOT, "ts", "mcp", "package.json"), encoding="utf-8"))
         self.assertEqual(cfg["vars"]["SUITE_VERSION"], pkg["version"])
+
+
+    def test_the_container_starts_with_the_owners_paid_settings_and_refuses_without_the_public_base(self) -> None:
+        r = container_start(OWNER_PAID)
+        self.assertEqual(r["refused"], None, r)
+        self.assertEqual(r["config"], {"networks": ["eip155:84532"], "amount": "100000"}, r)
+        self.assertTrue(set(OWNER_PAID) <= set(r["forwarded"]), r["forwarded"])
+        no_base = {k: v for k, v in OWNER_PAID.items() if k != "X402_PAID_PUBLIC_BASE"}
+        r = container_start(no_base)
+        self.assertIn("X402_PAID_PUBLIC_BASE", r["refused"] or "", r)
+        r = container_start({})
+        self.assertEqual((r["config"], r["refused"]), (None, None), "no paid setting: the paid tier stays off")
 
 
 if __name__ == "__main__":

@@ -7,7 +7,11 @@ import { MCP_TTL_S, forCache, mcpCacheable, mcpKey } from "../../edge-cache.js";
 // Settings passed to the container. TRUST_PROXY=cloudflare makes the rate limit key on CF-Connecting-IP (otherwise
 // every caller shares the one address this Worker connects from). The paid tier's settings (XC-281) come from the
 // Worker's own variables and secrets, set by the owner with wrangler; none is in this repository.
-const PAID = ["X402_PAID_FACILITATOR", "X402_PAID_NETWORKS", "X402_PAID_PAY_TO_EVM", "X402_PAID_PAY_TO_SVM", "X402_PAID_AMOUNT"];
+// Every setting ts/mcp/src/paid.ts reads (paidConfigFromEnv): a missing one makes the container refuse to start once
+// X402_PAID_FACILITATOR is set (X402_PAID_PUBLIC_BASE is required then), or fall back to a default the owner did not
+// choose (X402_PAID_NETWORKS defaults to both testnets and then demands a Solana address).
+const PAID = ["X402_PAID_FACILITATOR", "X402_PAID_PUBLIC_BASE", "X402_PAID_NETWORKS", "X402_PAID_PAY_TO_EVM",
+  "X402_PAID_PAY_TO_SVM", "X402_PAID_AMOUNT", "X402_FREE_RUN_RECORD"];
 
 export class McpContainer extends DurableObject {
   async fetch(request) {

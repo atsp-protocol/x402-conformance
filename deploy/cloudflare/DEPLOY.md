@@ -21,14 +21,20 @@ Expect `verify: 11/11 cases trip their named check`. P6 sends a header of about 
 verify.sh shows P6 not tripped; then P6 is marked local-only before the Range is announced.
 
 ## 2. The hosted MCP surface (Containers) (NOT RUN)
-The paid tier (XC-281) is off unless you set its settings on the Worker; they reach the container at start. Your own
-testnet addresses and price, never committed:
+The paid tier (XC-281) is off unless you set its settings on the Worker; the Worker passes each one to the container
+at start (mcp-container/src/index.js, PAID). Your settings, never committed: Base Sepolia only (Solana devnet stays
+off until you give a devnet address, so no SVM line), the public address from hosts.json, and the price of one full
+run in USDC atomic units (6 decimals: 100000 is 0.10 USDC). Each command asks for the value:
 
     cd deploy/cloudflare/mcp-container
     npx wrangler secret put X402_PAID_FACILITATOR    # https://x402.org/facilitator
+    npx wrangler secret put X402_PAID_PUBLIC_BASE    # https://x402conf-mcp.ledgerguard-global.workers.dev (hosts.json mcp_base)
+    npx wrangler secret put X402_PAID_NETWORKS       # eip155:84532
     npx wrangler secret put X402_PAID_PAY_TO_EVM     # your Base Sepolia address
-    npx wrangler secret put X402_PAID_PAY_TO_SVM     # your Solana devnet address
-    npx wrangler secret put X402_PAID_AMOUNT         # price of one full run, USDC atomic units (6 decimals)
+    npx wrangler secret put X402_PAID_AMOUNT         # 100000
+
+Without X402_PAID_PUBLIC_BASE the container refuses to start; without X402_PAID_NETWORKS it defaults to both testnets
+and refuses to start for want of a Solana address. To leave the paid tier off, set none of them.
 
 Then:
 
