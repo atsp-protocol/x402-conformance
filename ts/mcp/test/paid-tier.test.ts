@@ -237,6 +237,19 @@ test("outside the free-run window the x402 gate applies", async () => {
   } finally { await f.close(); }
 });
 
+test("the http full run reports via http and the mcp tool via mcp", async () => {
+  const f = await freeSetup((o) => [{ slug: "inside", site: o, program_start: day(-30), program_end: day(150) }]);
+  try {
+    const http = await clientFetch(`${f.base}/full-run?url=${encodeURIComponent(f.tg.url)}`);
+    assert.equal(http.status, 200);
+    assert.equal(((await http.json()) as any).via, "http", "GET /full-run is the HTTP transport");
+    const mcp = await callTool(f.mcp, { url: f.tg.url });
+    const text: string = mcp.result.content[0].text;
+    const report = JSON.parse(text.slice(text.indexOf('{\n "schema"')));
+    assert.equal(report.via, "mcp", "the MCP tool is the MCP transport");
+  } finally { await f.close(); }
+});
+
 test("the free-run window comes only from the published record", async () => {
   const f = await freeSetup(() => []);
   try {
