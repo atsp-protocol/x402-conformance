@@ -84,16 +84,55 @@ class AdoptionKits(unittest.TestCase):
                 self.assertNotIn(f, text, rel)
 
     def test_each_kit_runs_offline_in_a_pinned_image_against_its_example_app(self) -> None:
-        # The remaining half of this slice: an image that already holds the example app at the pinned commit, run
-        # with --network none, the example started inside it and the probe pointed at it. Until kits/images.json
-        # pins that image by digest, this cannot run, and it fails rather than skipping.
-        path = os.path.join(ROOT, "kits", "images.json")
-        images = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
-        for slug in AK.KITS:
-            pinned = images.get(slug) or {}
-            self.assertTrue(pinned.get("image") and pinned.get("digest"),
-                            f"kits/images.json must pin {slug}'s example app image and digest; then this test runs it "
-                            "with --network none against the example app")
+        # Each server kit's example app, in the image kits/images.json pins by digest, runs with the network off against
+        # the suite's facilitator double: container A runs the probe (which starts the double on loopback and waits
+        # for the resource) with --network none; the pinned image joins A's network namespace, so the two share only
+        # loopback. The probe must grade the example, and a connection to an outside address must fail from inside.
+        # Docker, the built suite (ts/dist) and a pull of each pinned image are needed: a missing one fails, never skips.
+        import shutil  # noqa: PLC0415
+        import subprocess  # noqa: PLC0415
+        import time  # noqa: PLC0415
+        docker = shutil.which("docker")
+        self.assertTrue(docker, "docker is needed to run the kit images: a missing tool fails, never skips")
+        cli = os.path.join(ROOT, "ts", "dist", "src", "cli.js")
+        self.assertTrue(os.path.exists(cli), "build the suite first (cd ts && npm ci && npm run build)")
+        images = json.load(open(os.path.join(ROOT, "kits", "images.json"), encoding="utf-8"))
+        sys.path.insert(0, os.path.join(ROOT, "src"))
+        from x402conf.range import PAY_TO_EVM, PAY_TO_SVM  # noqa: PLC0415
+        node = "node:22-bookworm-slim@" + AK.NODE_BASE.split("@")[1]
+        run = lambda *a, **k: subprocess.run([docker, *a], capture_output=True, text=True, **k)  # noqa: E731
+        for slug, k in AK.KITS.items():
+            with self.subTest(kit=slug):
+                pinned = images[slug]
+                ref = f"{pinned['image']}@{pinned['digest']}"
+                pulled = run("pull", "--platform", pinned.get("platform", "linux/amd64"), ref, timeout=900)
+                self.assertEqual(pulled.returncode, 0, f"cannot pull {ref}: {pulled.stderr[-300:]}")
+                a, b = f"x402c-kit-{slug}-probe", f"x402c-kit-{slug}-app"
+                run("rm", "-f", a, b)
+                try:
+                    started = run("run", "-d", "--name", a, "--network", "none", "-v", f"{os.path.join(ROOT, 'ts')}:/suite:ro",
+                                  node, "node", "/suite/dist/src/cli.js", "probe", "--resource",
+                                  f"http://127.0.0.1:{k['port']}{k['route']}", "--port", "4402")
+                    self.assertEqual(started.returncode, 0, started.stderr)
+                    time.sleep(3)
+                    app = run("run", "-d", "--name", b, "--network", f"container:{a}", "--platform",
+                              pinned.get("platform", "linux/amd64"), "-e", f"EVM_ADDRESS={PAY_TO_EVM}",
+                              "-e", f"SVM_ADDRESS={PAY_TO_SVM}", "-e", "FACILITATOR_URL=http://127.0.0.1:4402", ref)
+                    self.assertEqual(app.returncode, 0, app.stderr)
+                    run("wait", a, timeout=300)
+                    logs = run("logs", a).stdout
+                    doc = json.loads(logs[logs.index("{"):])
+                    summary = doc.get("summary") or {}
+                    self.assertGreater(summary.get("passed", 0) + summary.get("failed", 0), 0,
+                                       f"{slug}: the probe graded nothing: {logs[-400:]}")
+                    self.assertIn("R0", json.dumps(doc), f"{slug}: no R0 result")
+                    probe_net = run("run", "--rm", "--network", f"container:{b}", node, "node", "-e",
+                                    "const s=require('net').connect({host:'1.1.1.1',port:443,timeout:3000});"
+                                    "s.on('connect',()=>{console.log('reached');process.exit(1)});"
+                                    "s.on('error',()=>process.exit(0));s.on('timeout',()=>process.exit(0))", timeout=60)
+                    self.assertEqual(probe_net.returncode, 0, f"{slug}: an outside address was reachable")
+                finally:
+                    run("rm", "-f", a, b)
 
 
     def test_every_kit_image_is_pinned_labelled_and_carries_its_licence(self) -> None:
