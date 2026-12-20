@@ -8,7 +8,6 @@ import copy
 import importlib.util
 import io
 import json
-import os
 import shutil
 import tempfile
 import unittest
@@ -74,7 +73,8 @@ class ParityReport(unittest.TestCase):
     def test_a_recorded_divergence_that_no_longer_appears_fails_the_run(self) -> None:
         run = copy.deepcopy(self.committed)
         # verify-unregistered-network: go's recorded refusal reason disappears when go gives the expected reason
-        next(r for r in run["results"] if r["vector"] == "verify-unregistered-network" and r["sdk"] == "go")["invalidReason"] = "invalid_network"
+        go = next(r for r in run["results"] if r["vector"] == "verify-unregistered-network" and r["sdk"] == "go")
+        go["invalidReason"] = "invalid_network"
         self.assertEqual(exit_code(self.vectors, run), 1)
         problems = parity_report.divergence_problems(run, self.vectors,
                                                      parity_report.recorded_divergences(str(ROOT), PIN))

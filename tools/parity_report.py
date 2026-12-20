@@ -309,10 +309,12 @@ def main(argv: list[str] | None = None) -> int:
     problems: list[str] = []
     if a.coverage:
         doc = vectors(a.coverage)
-        problems += vector_problems(doc) + positive_control_problems(doc) + coverage_problems(doc, [t for t in a.require.split(",") if t])
+        required = [t for t in a.require.split(",") if t]
+        problems += vector_problems(doc) + positive_control_problems(doc) + coverage_problems(doc, required)
     elif a.anchors:
         doc = vectors(a.anchors)
-        problems += vector_problems(doc) + positive_control_problems(doc) + anchor_problems(doc, load(os.path.join(root, REGISTRY))["checks"])
+        checks = load(os.path.join(root, REGISTRY))["checks"]
+        problems += vector_problems(doc) + positive_control_problems(doc) + anchor_problems(doc, checks)
     elif a.validate:
         doc = vectors()
         pin = read_pin(root)

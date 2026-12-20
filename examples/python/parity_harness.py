@@ -86,7 +86,8 @@ def _transfer_with_authorization(args: tuple[Any, ...]) -> bool:
         domain_data={"name": "USDC", "version": "2", "chainId": STUB["chain"], "verifyingContract": STUB["asset"]},
         message_types={"TransferWithAuthorization": [
             {"name": "from", "type": "address"}, {"name": "to", "type": "address"}, {"name": "value", "type": "uint256"},
-            {"name": "validAfter", "type": "uint256"}, {"name": "validBefore", "type": "uint256"}, {"name": "nonce", "type": "bytes32"}]},
+            {"name": "validAfter", "type": "uint256"}, {"name": "validBefore", "type": "uint256"},
+            {"name": "nonce", "type": "bytes32"}]},
         message_data={"from": frm, "to": to, "value": int(value), "validAfter": int(valid_after),
                       "validBefore": int(valid_before), "nonce": nonce},
     )
