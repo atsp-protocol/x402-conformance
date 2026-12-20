@@ -64,7 +64,7 @@ backslash in a statement, so the rendered page shows both cells character for ch
 | XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC07: The reference double passes every F check | `PYTHONPATH=src python3 -m unittest -v tests.test_offline.Offline.test_reference_passes_all` | CI `test` + `vv` |
 | XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC08: Fixtures target Solana devnet (CAIP-2) | `PYTHONPATH=src python3 -m unittest -v tests.test_offline.Offline.test_devnet_fixture_targets_devnet` | CI `test` + `vv` |
 | XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC09: Suite part 1 green (tests/test\_\[a-f]\*.py): >= 15 tests, none skipped | `PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_[a-f]*.py'` | CI `test` + `vv` |
-| XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC09b: Suite part 2 green (tests/test\_\[a-f]\*.py): >= 15 tests, none skipped | `PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_[a-f]*.py'` | CI `test` + `vv` |
+| XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC09b: Suite part 2 green (tests/test\_\[g-l]\*.py): >= 15 tests, none skipped | `PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_[g-l]*.py'` | CI `test` + `vv` |
 | XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC10: Every changed file is inside this task's scope | changed files ⊆ scope.allow | CI `vv` receipt |
 | XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC11: Committed and pushed to main | HEAD on origin/main | CI `vv` receipt |
 | XC-02 | R-F1, R-F2, R-F3, R-F4, R-F5, R-F6 | XC-02-AC12: Suite part 2 green (tests/test\_maintainer\_\*.py): >= 15 tests, none skipped | `PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_maintainer_*.py'` | CI `vv` receipt (proposed; binds once signed) |

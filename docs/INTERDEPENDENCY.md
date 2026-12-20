@@ -1756,6 +1756,8 @@ graph LR
 | parity | interdeps-map | update |
 | py-suite | parity | review |
 
+Files no component covers: `.proofline/approvals/61ec6e1da85098c4ac9534e4620ca7d704cd7fcc8892225887f32b474021ac87`, `.proofline/approvals/99d6d561d592be94c6e6175a236779918a4814262d824917febb5e23b9037eed`, `.proofline/config.json`, `.proofline/proposals/61ec6e1da85098c4ac9534e4620ca7d704cd7fcc8892225887f32b474021ac87`, `.proofline/proposals/911a247a09da837c5369da0a26edf85abc441897c1bd21f1f3264accb7afbab3`, `.proofline/proposals/911a247a09da837c5369da0a26edf85abc441897c1bd21f1f3264accb7afbab3.diff`, `.proofline/proposals/99d6d561d592be94c6e6175a236779918a4814262d824917febb5e23b9037eed`, `.proofline/proposals/99d6d561d592be94c6e6175a236779918a4814262d824917febb5e23b9037eed.diff`
+
 ## Entry points
 
 Every entry point is a thin wrapper over the same suite and corpus.
