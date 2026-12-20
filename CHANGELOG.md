@@ -2,6 +2,9 @@
 ## Unreleased
 - XC-301 follow-up: the live agent walk sends the suite's own User-Agent (x402-conformance/<version>), as the CLI and
   the probe do; with Python's default one, Cloudflare's browser check refused it (error 1010).
+- XC-314: an uptime monitor on both hosted surfaces. Every 5 minutes, tools/uptime.py checks healthz, an MCP
+  initialize and the Range's P1 on the hosts.json hosts; a failure opens one issue, a recovery closes it; the site
+  shows the status of the latest run, read when the page is viewed. Nothing is committed by the monitor.
 
 ## 2.0.0 (2026-12-20)
 - Also claimed in this release (their criteria pass on main): S5 says what it grades (XC-259); a manifest fetch that
