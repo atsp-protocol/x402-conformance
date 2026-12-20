@@ -200,7 +200,8 @@ let queue: RunQueue = queueFromEnv(process.env);
 /** Replace the full-run queue (the tests set a small cap). */
 export function setRunQueue(q: RunQueue): void { queue = q; }
 /** Every full run, free or paid, MCP or HTTP, waits its turn here (XC-291). */
-const queuedRun = (args: any) => queue.run(() => fullRun(args, "mcp"));
+// The MCP tool's runs report via "mcp"; the HTTP route's via "http" (XC-303).
+const queuedRun = (args: any, via: Via = "mcp") => queue.run(() => fullRun(args, via));
 const busy = (e: unknown) => e instanceof BusyError;
 
 const isHttp = (u: string) => { try { return ["http:", "https:"].includes(new URL(u).protocol); } catch { return false; } };
@@ -302,7 +303,7 @@ export async function handleFullRun(req: IncomingMessage, res: ServerResponse, t
     const project = await freeRunProject(args.url, tier.config.freeRunRecord);
     if (project) {
       try {
-        const run = await queuedRun(args);
+        const run = await queuedRun(args, "http");
         return send(200, run.data, { "X402-CONFORMANCE-FREE-RUN": project });
       } catch (e) {
         if (busy(e)) return send(503, { error: (e as Error).message }, { "retry-after": "30" });
@@ -322,7 +323,7 @@ export async function handleFullRun(req: IncomingMessage, res: ServerResponse, t
   try { verified = await rs.verifyPayment(payment, reqs); } catch (e) { verified = { isValid: false, invalidReason: String(e) }; }
   if (!verified?.isValid) return required(`Payment invalid: ${verified?.invalidReason ?? "unknown"}`);
   let run: { data: unknown };
-  try { run = await queuedRun(args); } catch (e) {
+  try { run = await queuedRun(args, "http"); } catch (e) {
     if (busy(e)) return send(503, { error: `not charged: ${(e as Error).message}` }, { "retry-after": "30" });
     return send(400, { error: `not charged: ${e instanceof Error ? e.message : String(e)}` });
   }

@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+- XC-303: 'http' joins the via values (the TypeScript and Python lists and the report schema), and the hosted
+  GET /full-run reports via http; the MCP tool still reports via mcp.
 - XC-287: an authorised star. agent/adopt.json gains a star consent and one optional last step, offer-star: the
   agent offers once and stars (with the user's own gh login) only on the user's explicit yes or a star consent in
   the request; never on its own, never twice.
