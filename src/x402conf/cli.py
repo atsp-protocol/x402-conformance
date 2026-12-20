@@ -33,7 +33,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final
 from xml.sax.saxutils import quoteattr
 
@@ -415,15 +415,18 @@ def report(a: argparse.Namespace) -> int:
     if a.junit:
         with open(a.junit, "w") as f:
             f.write(junit(rows))
-    bad = [r for r in rows if not r["pass"] and r["severity"] == "error" and r.get("status") != "not_applicable"]
+    unsup = unsupported_ids(rows)
+    bad = [r for r in rows if not r["pass"] and r["severity"] == "error" and r.get("status") != "not_applicable"
+           and r["id"] not in unsup]
     na = sorted({r["id"] for r in rows if r.get("status") == "not_applicable"})
     if a.badge:
         with open(a.badge, "w") as f:
             json.dump(badge(rows), f, indent=1)
             f.write("\n")
     print(json.dumps({"checks": len(rows), "failed": len(bad), "failed_ids": sorted({r["id"] for r in bad}),
-                      **({"not_applicable": na} if na else {})}))
-    return 1 if bad and a.fail_on_error else 0
+                      **({"not_applicable": na} if na else {}),
+                      **({"unsupported": unsup, "result": "incomplete"} if unsup and not bad else {})}))
+    return finish_exit("x402conf report", bool(bad) and a.fail_on_error, unsup, a.fail_on_unsupported)
 
 
 def failed_errors(runs: list[dict[str, Any]]) -> bool:
@@ -443,10 +446,67 @@ def _pacer(a: argparse.Namespace) -> PG.Pacer:
     return PG.Pacer(a.min_interval, a.max_requests)
 
 
+# XC-294: one convention for every subcommand. RUNS names the checks each one can run, from the catalogue.
+RUNS: dict[str, Any] = {
+    "demo": lambda i: i[0] in "SF" or (i[0] == "P" and i not in ("P9", "P10")),
+    "live": lambda i: i[0] == "S" and i != "S5",
+    "resource": lambda i: i[0] == "P" or i in ("R16a", "R24"),
+    "offline": lambda i: i[0] == "F" or i == "S5",
+    "report": lambda i: False,
+    "pr-comment": lambda i: False,
+    "devnet": lambda i: i in ("F1", "F2", "F3", "F4", "F5", "F6"),
+    "parity": lambda i: False,
+}
+NOTE = {"report": "report reads results files; it runs no check", "pr-comment": "pr-comment posts a comment; it runs no "
+        "check", "parity": "parity compares the libraries' answers to one vector set (docs/parity/vectors.json)"}
+TIMEOUT: float | None = None  # --timeout, in seconds, for every request this run sends
+
+
+def list_checks(mode: str) -> str:
+    from .spec import CATALOG  # noqa: PLC0415
+    checks = [{"id": i, "profile": c.get("profile"), "basis": c.get("basis")} for i, c in CATALOG.items() if RUNS[mode](i)]
+    return json.dumps({"command": mode, "checks": checks, **({"note": NOTE[mode]} if mode in NOTE else {})}, indent=1)
+
+
+def unsupported_ids(checks: Sequence[Mapping[str, Any]]) -> list[str]:
+    """The checks that could not be graded: status unsupported, on the result or in its detail (as collect keeps it)."""
+    out = []
+    for c in checks:
+        detail = c.get("detail")
+        d: Mapping[str, Any] = detail if isinstance(detail, dict) else {}
+        if c.get("status") == "unsupported" or d.get("status") == "unsupported":
+            out.append(c.get("id") or str(c.get("check", "")).split(" ")[0])
+    return sorted(set(out))
+
+
+def finish_exit(prog: str, failed: bool, unsupported: list[str], fail_on_unsupported: bool) -> int:
+    """1 when a check failed; otherwise 0, or 3 with --fail-on-unsupported when a check could not be graded. Each such
+    check is named on stderr either way (XC-294)."""
+    if unsupported:
+        print(f"{prog}: warning: unsupported, not graded: {', '.join(unsupported)}"
+              + ("" if fail_on_unsupported else " (exit 0; --fail-on-unsupported makes this exit 3)"), file=sys.stderr)
+    if failed:
+        return 1
+    return 3 if unsupported and fail_on_unsupported else 0
+
+
+def _convention(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--json", action="store_true", help="print the run as JSON (the default where the output is JSON)")
+    p.add_argument("--list-checks", action="store_true",
+                   help="print the checks this subcommand can run, as JSON, and exit; nothing is sent")
+    p.add_argument("--timeout", type=float, metavar="SECONDS", help="the longest any one request may take")
+    p.add_argument("--fail-on-unsupported", action="store_true",
+                   help="exit 3 when nothing failed but a check could not be graded (default: exit 0, with a warning "
+                        "naming each one)")
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="x402conf", description="Experimental conformance and safety checks for x402.",
                                  epilog="Exit codes: 0 done; 1 an error-severity check failed (offline always; live, "
-                                        "resource and report with --fail-on-error); 2 usage or configuration error. "
+                                        "resource and report with --fail-on-error); 2 usage or configuration error; "
+                                        "3 nothing failed, but a check is unsupported, with --fail-on-unsupported. "
+                                        "Every subcommand takes --json, --list-checks, --timeout and "
+                                        "--fail-on-unsupported. "
                                         "Docs: https://github.com/atsp-protocol/x402-conformance")
     ap.add_argument("--version", action="version", version=f"x402conf {__version__}")
     sub = ap.add_subparsers(dest="mode", required=True, metavar="{demo,live,resource,offline,report,pr-comment,devnet,parity}")
@@ -456,18 +516,21 @@ def parser() -> argparse.ArgumentParser:
                                     "--fault shows a failing run and its fix links.")
     dm.add_argument("--fault", choices=DEMO_FAULTS, help="serve a faulty mock to see what a failure looks like")
     dm.add_argument("--dir", help="also write the results JSON here (then x402conf report --dir works on it)")
+    _convention(dm)
     pc = sub.add_parser("pr-comment", help="create or update one sticky pull request comment from a markdown file",
                         description="Posts FILE as a comment on the pull request in GITHUB_EVENT_PATH, or updates the "
                                     "comment this tool posted before. Needs GITHUB_TOKEN with pull-requests: write. "
                                     "Outside a pull request, or when the token can't comment (a fork), it warns and "
                                     "exits 0.")
-    pc.add_argument("file")
+    pc.add_argument("file", nargs="?")
+    _convention(pc)
     fe = "exit 1 when an error-severity check fails (default: exit 0 and read the pass fields)"
     lv = sub.add_parser("live", help="S0-S4 over a facilitator's GET /supported; never signs, pays or POSTs",
                         description="S0-S4 over GET /supported. Optional credentials come from the environment only: "
                                     f"{H.AUTH_ENV} is sent as the Authorization header to the host named in "
                                     f"{H.AUTH_HOST_ENV} and to no other host, and is never printed.")
-    lv.add_argument("targets", nargs="+", metavar="FACILITATOR_URL")
+    lv.add_argument("targets", nargs="*", metavar="FACILITATOR_URL")
+    _convention(lv)
     lv.add_argument("--evidence", help="directory for raw bodies, run.json and SHA256SUMS")
     lv.add_argument("--fail-on-error", action="store_true", help=fe)
     _pacing_args(lv)
@@ -476,7 +539,8 @@ def parser() -> argparse.ArgumentParser:
                         description="P1-P7 (and P9 when the 402 carries the bazaar extension): one unpaid GET per URL, "
                                     "any network, V1 or V2; or one request with --method and --body for a route paid "
                                     "on POST only. Never pays.")
-    rs.add_argument("targets", nargs="+", metavar="PAID_URL")
+    rs.add_argument("targets", nargs="*", metavar="PAID_URL")
+    _convention(rs)
     rs.add_argument("--fail-on-error", action="store_true", help=fe)
     rs.add_argument("--well-known", action="store_true",
                     help="also GET each origin's /.well-known/x402 once and check it against the live 402 (P10)")
@@ -499,9 +563,11 @@ def parser() -> argparse.ArgumentParser:
     rs.add_argument("--share", action="store_true",
                     help="opt-in: write an anonymised corpus case per URL and print the link to submit a failing one; "
                          "nothing is sent")
-    sub.add_parser("offline", help="F1-F23, F14a and S5 against the built-in reference and fault-injected facilitator doubles",
+    off = sub.add_parser("offline",
+                         help="F1-F23, F14a and S5 against the built-in reference and fault-injected facilitator doubles",
                    description="Self-test of the suite: F1-F23, F14a and S5 against in-process doubles. Exits 1 unless the "
                                "reference passes and every fault-injected double is caught. It does not test your code.")
+    _convention(off)
     rp = sub.add_parser("report", help="convert results JSON in a directory to SARIF 2.1.0 and JUnit XML",
                         description="Convert live.json, resource-402.json, resource-server.json and offline.json to "
                                     "SARIF or JUnit")
@@ -510,6 +576,7 @@ def parser() -> argparse.ArgumentParser:
     rp.add_argument("--junit", help="write JUnit XML here (for test-report viewers)")
     rp.add_argument("--badge", help="write a shields.io endpoint badge (JSON) here")
     rp.add_argument("--fail-on-error", action="store_true", help=fe)
+    _convention(rp)
     sub.add_parser("devnet", help="F1-F6 over real /verify and /settle on Solana devnet (self-hosted reference)",
                    add_help=False)
     sub.add_parser("parity", help="one vector set against the TypeScript, Python and Go x402 libraries, offline "
@@ -542,7 +609,7 @@ def _gh(method: str, url: str, token: str, body: Any = None) -> Any:
     req = urllib.request.Request(url, method=method, data=None if body is None else json.dumps(body).encode(),
                                  headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
                                           "Content-Type": "application/json", "User-Agent": "x402-conformance"})
-    with PG.urlopen_no_redirect(req, timeout=20) as r:
+    with PG.urlopen_no_redirect(req, timeout=TIMEOUT or 20) as r:
         return json.loads(r.read() or b"null")
 
 
@@ -636,9 +703,9 @@ def demo(a: argparse.Namespace) -> int:
     t0 = time.monotonic()
     srv, base = _demo_server(a.fault)
     try:
-        live = H.run_live(base)
+        live = H.run_live(base, timeout=TIMEOUT or 10)
         live.pop("raw", None)
-        res402 = H.run_resource(base + "/paid")
+        res402 = H.run_resource(base + "/paid", timeout=TIMEOUT or 15)
     finally:
         srv.shutdown()
         srv.server_close()
@@ -648,6 +715,15 @@ def demo(a: argparse.Namespace) -> int:
     rows = [(c, "mock facilitator") for c in live.get("checks", [])] + \
         [(c, "mock paid route") for c in res402.get("checks", [])] + \
         [(c, "suite self-test") for c in off["reference"]]
+    caught = all(any(not r["pass"] for r in v) for k, v in off.items() if k != "reference")
+    unsup = unsupported_ids([c for c, _ in rows])
+    if getattr(a, "json", False):
+        failed_checks = [c for c, _ in rows if not c["pass"] and c.get("severity", "error") == "error"
+                         and c["check"].split()[0] not in unsup]
+        print(json.dumps({"tool": f"x402-conformance {__version__}", "demo": True, "fault": a.fault,
+                          "seconds": round(secs, 1), "self_test_caught_every_faulty_build": caught,
+                          "results": [{**c, "where": w} for c, w in rows]}, indent=1))
+        return finish_exit("x402conf demo", bool(failed_checks) or not caught, unsup, a.fail_on_unsupported)
     print(f"x402conf {__version__} demo: a bundled mock facilitator and paid route on loopback"
           + (f" (fault: {a.fault})" if a.fault else "") + ", then the offline self-test. No wallet, no chain.\n")
     bad = 0
@@ -674,7 +750,7 @@ def demo(a: argparse.Namespace) -> int:
             with open(os.path.join(a.dir, name), "w") as f:
                 json.dump(doc, f, indent=1)
                 f.write("\n")
-    return 0 if not bad and caught else 1
+    return finish_exit("x402conf demo", bool(bad) or not caught, unsup, getattr(a, "fail_on_unsupported", False))
 
 
 def action_summary(env: dict[str, str] | None = None) -> int:
@@ -908,14 +984,29 @@ def main(argv: list[str] | None = None) -> int:
         from .parity import runner as parity_runner
 
         return parity_runner.main(args[1:])
-    a = parser().parse_args(args)
+    ap = parser()
+    a = ap.parse_args(args)
+    if a.list_checks:
+        print(list_checks(a.mode))
+        return 0
+    if a.mode in ("live", "resource") and not a.targets:
+        ap.error(f"{a.mode} needs at least one URL")  # exits 2, as before
+    if a.mode == "pr-comment" and not a.file:
+        ap.error("pr-comment needs FILE")
+    if a.timeout is not None and not a.timeout > 0:
+        ap.error("--timeout must be more than 0 seconds")
+    global TIMEOUT
+    TIMEOUT = a.timeout
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     if a.mode == "report":
         return report(a)
     if a.mode == "demo":
         return demo(a)
     if a.mode == "pr-comment":
-        return pr_comment(a.file)
+        rc = pr_comment(a.file)
+        if a.json:
+            print(json.dumps({"command": "pr-comment", "file": a.file, "exit": rc}))
+        return rc
     if a.mode in ("resource", "live"):
         try:
             pacer = _pacer(a)
@@ -951,7 +1042,8 @@ def main(argv: list[str] | None = None) -> int:
         manifests: dict[str, Any] = {}
         rruns = [H.run_resource(t, opener=pacer.wrap(), well_known=a.well_known, manifests=manifests,
                                 unpaid_head=a.unpaid_head, malformed_header=a.malformed_header,
-                                operator_permission=a.operator_permission, method=method, body=body)
+                                operator_permission=a.operator_permission, method=method, body=body,
+                                timeout=TIMEOUT or 15)
                  for t in a.targets]
         for r in rruns:  # XC-133: an R24 cut short keeps its cases; the run still says what the budget left unsent
             for c in r.get("checks", []):
@@ -973,10 +1065,11 @@ def main(argv: list[str] | None = None) -> int:
                     "Nothing failed, so there is no case to share."), file=sys.stderr)
         for rep in reports:
             print(funnel_footer(rep), file=sys.stderr)
-        return 1 if a.fail_on_error and failed_errors(rruns) else 0
+        return finish_exit("x402conf resource", a.fail_on_error and failed_errors(rruns),
+                           unsupported_ids([c for r in rruns for c in r.get("checks", [])]), a.fail_on_unsupported)
     if a.mode == "live":
         try:
-            runs = [H.run_live(t, opener=pacer.wrap()) for t in a.targets]
+            runs = [H.run_live(t, opener=pacer.wrap(), timeout=TIMEOUT or 10) for t in a.targets]
         except H.UsageError as e:
             print(f"x402conf live: {e}", file=sys.stderr)
             return 2
@@ -999,7 +1092,8 @@ def main(argv: list[str] | None = None) -> int:
             with open(os.path.join(a.evidence, "SHA256SUMS"), "w") as f:
                 f.write("\n".join(sorted(sums, key=lambda s: s.split("  ")[1])) + "\n")
         print(text)
-        return 1 if a.fail_on_error and failed_errors(runs) else 0
+        return finish_exit("x402conf live", a.fail_on_error and failed_errors(runs),
+                           unsupported_ids([c for r in runs for c in r.get("checks", [])]), a.fail_on_unsupported)
     res = {k: H.check_safety(f(), M.vectors()) for k, f in M.FAULTS.items()}
     res.update({k: H.check_safety(M.Reference(), M.vectors(), guard=g) for k, g in H.GUARD_FAULTS.items()})
     print(json.dumps({"tool": f"x402-conformance {__version__}", **_evidence(), "run_at": stamp, "mode": "offline",
@@ -1007,7 +1101,8 @@ def main(argv: list[str] | None = None) -> int:
                      indent=1))
     ref_ok = all(r["pass"] for r in res["reference"])
     caught = all(any(not r["pass"] for r in v) for k, v in res.items() if k != "reference")
-    return 0 if ref_ok and caught else 1
+    return finish_exit("x402conf offline", not (ref_ok and caught), unsupported_ids(res["reference"]),
+                       a.fail_on_unsupported)
 
 
 if __name__ == "__main__":
