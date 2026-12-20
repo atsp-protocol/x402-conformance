@@ -41,8 +41,15 @@ PLACEHOLDERS = {
     "PAID_URL": ("The paid route the probe drives. On loopback when the probe starts the server.",
                  "http://127.0.0.1:4020/paid"),
     "LOCAL_PAID_URL": ("The loopback paid route for the fault-injection probe.", "http://127.0.0.1:4020/paid"),
-    "START_COMMAND": ("The command that starts the resource server. It must read X402_FACILITATOR_URL as its "
-                      "facilitator URL.", "node server.js"),
+    "START_COMMAND": ("The command that starts the resource server for the local probe. The probe passes it "
+                      "X402_FACILITATOR_URL (the facilitator double), which it must read as its facilitator URL.",
+                      "node server.js"),
+    # The CI template runs the server in the suite's container, which passes it no environment and runs no
+    # facilitator double (tools/maintainer_run.py): the command itself names the server's facilitator (XC-300).
+    "CI_START_COMMAND": ("The command that starts the resource server in the suite's container, in its folder. The "
+                         "container passes it no environment, so the command sets the server's own facilitator "
+                         "variable to a public testnet facilitator.",
+                         "FACILITATOR_URL=https://x402.org/facilitator node server.js"),
     "BRANCH": ("The branch the CI change is committed on.", "add-x402-conformance"),
     "PR_BODY_FILE": ("A file holding the pull request body.", "./x402-pr-body.md"),
     "RUN_ID": ("The GitHub Actions run id from `gh run list`.", "1234567890"),

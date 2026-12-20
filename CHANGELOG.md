@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- XC-300: the adoption workflow's CI start command names the server's own facilitator. The suite's container passes
+  the server no environment, so the old instruction to read X402_FACILITATOR_URL could never hold there; the CI
+  template now takes `<CI_START_COMMAND>`, which sets the server's facilitator variable to a public testnet
+  facilitator, and the pull request text says the server reaches it. The local probe's `<START_COMMAND>` keeps the
+  facilitator double it is given.
 - XC-287: an authorised star. agent/adopt.json gains a star consent and one optional last step, offer-star: the
   agent offers once and stars (with the user's own gh login) only on the user's explicit yes or a star consent in
   the request; never on its own, never twice.
