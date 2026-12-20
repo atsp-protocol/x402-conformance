@@ -2,6 +2,12 @@
 ## Unreleased
 - XC-301 follow-up: the live agent walk sends the suite's own User-Agent (x402-conformance/<version>), as the CLI and
   the probe do; with Python's default one, Cloudflare's browser check refused it (error 1010).
+- XC-314: an uptime monitor on both hosted surfaces. Every 5 minutes, tools/uptime.py checks healthz, an MCP
+  initialize and the Range's P1 on the hosts.json hosts; a failure opens one issue, a recovery closes it; the site
+  shows the status of the latest run, read when the page is viewed. Nothing is committed by the monitor.
+- XC-309: optional sign-in on the hosted MCP surface, for stores that require it: OAuth 2.1 with PKCE S256, dynamic
+  client registration, both metadata documents, GitHub as the identity provider, one read-only scope. Anonymous
+  read-only access stays the default; nothing is stored or logged; redirect URIs are an exact allow-list.
 
 ## 2.0.0 (2026-12-20)
 - Also claimed in this release (their criteria pass on main): the agent adoption surface whose consent steps match

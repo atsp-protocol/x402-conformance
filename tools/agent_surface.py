@@ -77,6 +77,14 @@ TEMPLATE_FILES = {
     "pull-request.md": ("agent/templates/pull-request.md", "text/markdown"),
 }
 
+# Templates the SDK adoption kits use (XC-293, tools/adoption_kits.py). Registered here beside the agent's templates so
+# one table names every template file, but not served in agent/adopt.json: a kit is opened by the owner, never by an
+# agent. tests/test_adoption_kits.py checks that every placeholder in them is filled.
+KIT_TEMPLATE_FILES = {
+    "github-actions-probe.yml": ("agent/templates/github-actions-probe.yml", "application/yaml"),
+}
+
+
 PLACEHOLDERS = {
     "PAID_URL": ("The paid route the probe drives. On loopback when the probe starts the server.",
                  "http://127.0.0.1:4020/paid"),

@@ -11,7 +11,7 @@
 [![licence](https://img.shields.io/github/license/atsp-protocol/x402-conformance)](https://github.com/atsp-protocol/x402-conformance/blob/main/LICENSE)
 [![Tested with x402-conformance](https://img.shields.io/badge/tested%20with-x402--conformance-2ea44f)](https://github.com/atsp-protocol/x402-conformance)
 
-**[Conformance matrix](https://atsp-protocol.github.io/x402-conformance/matrix/)** · **[Get listed](https://atsp-protocol.github.io/x402-conformance/get-listed/)** · **[Who uses it](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ADOPTION.md)** · **[Add it to your CI](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md)** · **[Live test Range](https://range.x402conformance.dev/range)** · **[Hosted MCP](https://mcp.x402conformance.dev/mcp)**
+**[Conformance matrix](https://atsp-protocol.github.io/x402-conformance/matrix/)** · **[Get listed](https://atsp-protocol.github.io/x402-conformance/get-listed/)** · **[Who uses it](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ADOPTION.md)**
 
 
 Open conformance and safety checks for [x402](https://github.com/x402-foundation/x402) facilitators and resource
@@ -67,7 +67,7 @@ Vercel AI SDK, LangChain, Docker and GitLab CI: [docs/USING.md](https://github.c
 | X | Paid MCP tools over Streamable HTTP | X1, X2 |
 
 <!-- docs-aligned:counts -->
-The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 250 tasks and 1555 acceptance criteria; 180 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
+The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 260 tasks and 1588 acceptance criteria; 180 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
 <!-- /docs-aligned:counts -->
 
 Every check, its spec text and its fix: [docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md) and

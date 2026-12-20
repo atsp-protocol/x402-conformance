@@ -1,0 +1,44 @@
+{
+  "express": {
+    "image": "ghcr.io/atsp-protocol/x402c-kit-express",
+    "tag": "5a7491165101",
+    "digest": "sha256:316d4fe0b87c37007cd9ab6ada6b0ee131c031091fc5b54a79395677966aad1d",
+    "platform": "linux/amd64",
+    "built_from": "16d6e87"
+  },
+  "hono": {
+    "image": "ghcr.io/atsp-protocol/x402c-kit-hono",
+    "tag": "5a7491165101",
+    "digest": "sha256:140ef6ffd7e3837d15d6b6942d5ef924baa9ac5b18a2392f9d1de4fd659a0ea6",
+    "platform": "linux/amd64",
+    "built_from": "16d6e87"
+  },
+  "core": {
+    "image": "ghcr.io/atsp-protocol/x402c-kit-core",
+    "tag": "5a7491165101",
+    "digest": "sha256:f928eb74b9ffcf93d30936d2fc7fd6023956a64c32a019111b2200a56ff44fcb",
+    "platform": "linux/amd64",
+    "built_from": "16d6e87"
+  },
+  "fetch": {
+    "image": "ghcr.io/atsp-protocol/x402c-kit-fetch",
+    "tag": "5a7491165101",
+    "digest": "sha256:1164aa409ab37632480476c6bf2ed1d24fadef621e6f6e070900fde1f66cef64",
+    "platform": "linux/amd64",
+    "built_from": "16d6e87"
+  },
+  "python": {
+    "image": "ghcr.io/atsp-protocol/x402c-kit-python",
+    "tag": "5a7491165101",
+    "digest": "sha256:91cedc65528303cc28dd8d62c98f32167a7d110719058126a0ddb75b005dd70f",
+    "platform": "linux/amd64",
+    "built_from": "16d6e87"
+  },
+  "fastapi": {
+    "image": "ghcr.io/atsp-protocol/x402c-kit-fastapi",
+    "tag": "5a7491165101",
+    "digest": "sha256:c2f555d143c5d8cabaeb150e871dc7db8495c9b21dac282b6037dc9f7665c446",
+    "platform": "linux/amd64",
+    "built_from": "16d6e87"
+  }
+}
