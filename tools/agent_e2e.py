@@ -25,8 +25,8 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Callable
-from urllib.parse import urlparse, unquote
+from typing import Any
+from urllib.parse import unquote, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC_SITE = "https://atsp-protocol.github.io/x402-conformance"
@@ -81,8 +81,6 @@ class Doubles:
         self.server: ThreadingHTTPServer | None = None
 
     def start(self) -> str:
-        doubles = self
-
         class H(BaseHTTPRequestHandler):
             def log_message(self, *_: Any) -> None:
                 pass
