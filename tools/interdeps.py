@@ -277,6 +277,8 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "pins each normative check id to a line of the vendored upstream spec and checks the USENIX crosswalk"),
     ("interdeps-map", "doc", ("docs/INTERDEPENDENCY.md",), "this map"),
     ("interdeps-tests", "test", ("tests/test_interdeps.py", "tests/test_interdeps_shipped_ranges.py"), "the generator's tests"),
+    ("adoption-kits", "code", ("tools/adoption_kits.py", "kits/**"),
+     "the per-SDK adoption kits: the CI workflow, badge and pull request text for another repository"),
     ("launch-page", "code", ("tools/launch_page.py", "docs/LAUNCH.md"),
      "XC-295: the launch write-up, built only from published matrix rows with a listing consent record"),
     ("launch-page-tests", "test", ("tests/test_launch_page.py",), "the launch page's four tests"),
