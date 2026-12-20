@@ -1,0 +1,5 @@
+{
+ "note": "The public addresses of the hosted surfaces, on the owner's workers.dev subdomain (19 Dec 2026). Every generated file reads them from here.",
+ "range_base": "https://x402conf-range.ledgerguard-global.workers.dev",
+ "mcp_base": "https://x402conf-mcp.ledgerguard-global.workers.dev"
+}
