@@ -593,6 +593,15 @@ class Interdeps(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn("no-such-folder does not exist", out)
 
+    def test_inline_code_that_looks_like_a_link_is_not_checked_but_a_link_with_code_text_is(self) -> None:
+        append(self.copy, "docs/USING.md", "\nThe regex `[\\x22](x402_[a-z_]+)[\\x22]` is code, not a link.\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 0, out)
+        append(self.copy, "docs/USING.md", "\nSee [`the gone file`](docs/NO-SUCH-FILE.md).\n")
+        rc, out = run("--docs", root=self.copy)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("NO-SUCH-FILE.md does not exist", out)
+
     def test_control_absolute_self_links_that_resolve_pass(self) -> None:
         append(self.copy, "docs/USING.md", f"\nSee [the matrix]({self.SELF}/blob/main/docs/MATRIX.md) and "
                                            f"[the tools]({self.SELF}/tree/main/tools).\n")

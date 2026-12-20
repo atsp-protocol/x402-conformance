@@ -972,6 +972,9 @@ def broken_links(root: str, files: list[str]) -> list[str]:
     md = [f for f in files if f.endswith(".md") and not f.startswith(skip)]
     for f in md:
         text = re.sub(r"```.*?```", "", read(root, f), flags=re.S)
+        # inline code is not a link: a criterion's regex in a VV cell (`[\x22](x402_[a-z_]+)`) only looks like one. A
+        # real link whose text is code ([`docs/X.md`](docs/X.md)) keeps its ](...) and is still checked.
+        text = re.sub(r"`[^`\n]*`", "", text)
         for m in re.finditer(r"\]\(([^)\s]+)\)", text):
             u = m.group(1)
             own = re.match(rf"^{re.escape(SELF)}/(?:blob|tree)/[^/?#]+/([^?#]*)(?:\?[^#]*)?(#.*)?$", u)
