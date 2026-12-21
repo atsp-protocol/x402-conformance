@@ -534,6 +534,16 @@ def _hosted(root: str) -> dict[str, str]:
     return {"mcp": f"{hosts['mcp_base'].rstrip('/')}/mcp", "range": f"{hosts['range_base'].rstrip('/')}/range"}
 
 
+HOSTED_BLOCK = re.compile(r"(<!-- hosted:begin[^\n]*-->\n).*?(<!-- hosted:end -->)", re.S)
+
+
+def with_hosted(text: str, hosted: dict[str, str]) -> str:
+    """text with its marked block naming the hosted surfaces; the block is empty when no address is known."""
+    lines = (f"With nothing to install: the hosted MCP server at `{hosted['mcp']}` (Streamable HTTP, unpaid requests only),\n"
+             f"and the Range at `{hosted['range']}`, public cases that each trip one named check.\n") if hosted else ""
+    return HOSTED_BLOCK.sub(lambda m: m.group(1) + lines + m.group(2), text)
+
+
 def _index(version: str, catalog: dict[str, object], tag: str, hosted: dict[str, str]) -> dict[str, object]:
     counts = catalog["counts"]
     remote = [
@@ -655,6 +665,10 @@ def build(root: str = ROOT) -> dict[str, str]:
             continue
         with open(full, encoding="utf-8") as f:
             out[path] = with_major_tag(f.read(), tag)
+    agents = os.path.join(root, "AGENTS.md")
+    if os.path.isfile(agents):
+        with open(agents, encoding="utf-8") as f:
+            out["AGENTS.md"] = with_hosted(f.read(), hosted)
     return out
 
 

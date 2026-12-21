@@ -19,6 +19,11 @@ Start with [`agent/index.json`](agent/index.json). Everything there is for agent
 - [`agent/templates/`](agent/templates): the files the workflow writes into a user's project.
 - [`docs/site/llms.txt`](docs/site/llms.txt): the docs index for LLMs.
 
+<!-- hosted:begin (tools/agent_surface.py, from deploy/cloudflare/hosts.json) -->
+With nothing to install: the hosted MCP server at `https://mcp.x402conformance.dev/mcp` (Streamable HTTP, unpaid requests only),
+and the Range at `https://range.x402conformance.dev/range`, public cases that each trip one named check.
+<!-- hosted:end -->
+
 ## Adopting it in a user's project
 
 Follow `agent/adopt.json` in order. Its commands are argv arrays, never shell strings: run them as given, with the

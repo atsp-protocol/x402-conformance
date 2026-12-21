@@ -294,6 +294,18 @@ class HostedSurfaces(unittest.TestCase):
             for real in hosts["mcp_base"], hosts["range_base"]:
                 self.assertNotIn(real, files[name], name)
 
+    def test_agents_md_names_both_at_the_hosts_json_addresses(self) -> None:
+        with open(os.path.join(ROOT, "AGENTS.md"), encoding="utf-8") as f:
+            text = f.read()
+        with open(os.path.join(ROOT, "deploy", "cloudflare", "hosts.json"), encoding="utf-8") as f:
+            hosts = json.load(f)
+        self.assertIn(hosts["mcp_base"] + "/mcp", text)
+        self.assertIn(hosts["range_base"] + "/range", text)
+        self.assertEqual(agent_surface.build(ROOT)["AGENTS.md"], text)
+        other = agent_surface.with_hosted(text, {"mcp": "https://m.example.test/mcp", "range": "https://r.example.test/range"})
+        self.assertNotIn(hosts["mcp_base"], other)
+        self.assertNotIn(hosts["mcp_base"], agent_surface.with_hosted(text, {}))
+
     def test_without_hosts_json_the_surface_still_builds_and_names_no_hosted_address(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             self._inputs(tmp)
