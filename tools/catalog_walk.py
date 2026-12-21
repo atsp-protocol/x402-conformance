@@ -178,7 +178,8 @@ def python_results() -> tuple[dict[str, tuple[bool, bool]], dict[str, set[str]]]
                            timeout=180)
         if r.returncode:
             raise SystemExit(f"catalog_walk: x402conf demo exited {r.returncode}")
-        doc = {n: json.loads(Path(d, n).read_text("utf-8"))["results"] for n in ("live.json", "resource-402.json", "offline.json")}
+        doc = {n: json.loads(Path(d, n).read_text("utf-8"))["results"]
+               for n in ("live.json", "resource-402.json", "offline.json")}
     for name in ("live.json", "resource-402.json"):
         for x in doc[name][0]["checks"]:
             (passed if x["pass"] else failed).add(x["check"].split()[0])
@@ -204,16 +205,27 @@ def python_results() -> tuple[dict[str, tuple[bool, bool]], dict[str, set[str]]]
     return {i: (i in passed, i in failed) for i in passed | failed}, doubles
 
 
-def ts_passed() -> set[str]:
-    """The own names of every test of ts/ that ran and passed, from one run of its test files."""
-    files = sorted(str(p) for p in (ROOT / "ts" / "dist" / "test").glob("*.test.js"))
-    if not files:
+def tap_names(tap: str) -> tuple[set[str], set[str]]:
+    """The names of the tests of a TAP run that passed, and of those that did not (failed, skipped or left to do)."""
+    ok: set[str] = set()
+    bad: set[str] = set()
+    for verdict, rest in re.findall(r"^\s*(ok|not ok) \d+ - (.*?)\s*$", tap, re.M):
+        name = re.sub(r"\s# (SKIP|TODO)\b.*$", "", rest)
+        (ok if verdict == "ok" and name == rest else bad).add(name.replace("\\#", "#").replace("\\\\", "\\"))
+    return ok, bad
+
+
+def ts_proved(titles: set[str], tests: dict[str, str]) -> dict[str, bool]:
+    """A title of the catalogue is the start of a test's name; the test adds the network it ran on. It is proved when at
+    least one such test passed and none of them did anything else. One run, of the files that hold a named title."""
+    dist = ROOT / "ts" / "dist" / "test"
+    files = [dist / (n[:-3] + ".js") for n in sorted(tests) if n.endswith(".test.ts") and any(t in tests[n] for t in titles)]
+    if not files or not all(f.is_file() for f in files):
         raise SystemExit("catalog_walk: build the suite first (cd ts && npm ci && npm run build)")
-    r = subprocess.run(["node", "--test", "--test-reporter=tap", *files], cwd=ROOT / "ts", capture_output=True, text=True,
-                       timeout=480)
-    names = re.findall(r"^\s*ok \d+ - (.*?)\s*$", r.stdout, re.M)
-    unescape = lambda s: s.replace("\\#", "#").replace("\\\\", "\\")  # noqa: E731
-    return {unescape(n) for n in names if not re.search(r"\s# (SKIP|TODO)\b", n)}
+    r = subprocess.run(["node", "--test", "--test-reporter=tap", *map(str, files)], cwd=ROOT / "ts", capture_output=True,
+                       text=True, timeout=480)
+    ok, bad = tap_names(r.stdout)
+    return {t: any(n.startswith(t) for n in ok) and not any(n.startswith(t) for n in bad) for t in titles}
 
 
 def py_proved(refs: set[str]) -> dict[str, bool]:
@@ -228,15 +240,15 @@ def py_proved(refs: set[str]) -> dict[str, bool]:
 
 def gather(catalog: dict[str, Any]) -> dict[str, Any]:
     refs = {r for c in catalog["checks"] for r in c["controls"] + c["faulty_builds"]}
-    passed = ts_passed()
-    proved = {r: r[3:] in passed for r in refs if r.startswith("ts:")}
+    tests = {p.name: p.read_text("utf-8") for p in (ROOT / "ts" / "test").glob("*.ts")}
+    proved = {f"ts:{t}": good for t, good in ts_proved({r[3:] for r in refs if r.startswith("ts:")}, tests).items()}
     proved.update(py_proved({r for r in refs if r.startswith("py:")}))
     results, doubles = python_results()
     exports = "".join((ROOT / "ts" / "src" / f).read_text("utf-8") for f in ("index.ts", "testing.ts"))
     return {"proved": proved, "listed": listed_checks(catalog), "results": results, "doubles": doubles,
             "python_graded": {i for i in (c["id"] for c in catalog["checks"]) if re.fullmatch(r"S[0-4]|P[1-7]", i)},
             "exported": {f for f in FUNCTION.findall(exports) if re.search(rf"export[^;]*\b{f}\b", exports)},
-            "ts_tests": {p.name: p.read_text("utf-8") for p in (ROOT / "ts" / "test").glob("*.ts")}}
+            "ts_tests": tests}
 
 
 def main(argv: list[str] | None = None) -> int:

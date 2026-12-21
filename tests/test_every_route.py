@@ -66,14 +66,23 @@ class EveryRoute(unittest.TestCase):
         self.assertTrue(any(p.startswith("C1: ") for p in self.problems(proved={
             **self.facts["proved"], self.check(self.catalog, "C1")["faulty_builds"][0]: False})))
         self.assertTrue(any(p.startswith("F2: ") for p in self.problems(doubles={})))
-        self.assertTrue(any(p.startswith("F2: ") for p in self.problems(results={**self.facts["results"], "F2": (True, False)})))
+        unfailed = {**self.facts["results"], "F2": (True, False)}
+        self.assertTrue(any(p.startswith("F2: ") for p in self.problems(results=unfailed)))
         record = walk.walk(self.catalog, self.facts)["record"]
         record["checks"] = [r for r in record["checks"] if r["id"] != "R7"]
         self.assertEqual(walk.record_problems(record, self.catalog), ["R7: no result"])
 
+    def test_a_failed_or_skipped_test_never_counts_as_a_passed_one(self) -> None:
+        ok, bad = walk.tap_names("ok 1 - R9 control, Solana devnet\n  not ok 2 - R9 catches it, Base Sepolia\n"
+                                 "ok 3 - R9 catches it, Solana devnet\nok 4 - R8 control # SKIP no network\n"
+                                 "ok 5 - R7 uses \\# in its name\n")
+        self.assertEqual(ok, {"R9 control, Solana devnet", "R9 catches it, Solana devnet", "R7 uses # in its name"})
+        self.assertEqual(bad, {"R9 catches it, Base Sepolia", "R8 control"})
+
     def test_a_not_run_without_an_allowed_reason_fails_the_walk(self) -> None:
         for reason in ("skipped", "too slow", " "):
-            self.assertTrue(any(p.startswith("R12: not_run for a reason") for p in self.problems(not_run={"R12": reason})), reason)
+            found = self.problems(not_run={"R12": reason})
+            self.assertTrue(any(p.startswith("R12: not_run for a reason") for p in found), reason)
         allowed = self.problems(not_run={"R12": "needs a testnet payment: settles on Solana devnet"})
         self.assertEqual(allowed, [])
 
