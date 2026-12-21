@@ -158,17 +158,22 @@ def tap_names(tap: str) -> tuple[set[str], set[str]]:
 
 def ts_proved(titles: set[str], tests: dict[str, str]) -> dict[str, bool]:
     """A title of the catalogue is the start of a test's name; the test adds the network it ran on. It is proved when at
-    least one such test passed and none of them did anything else. One run, of the files that hold a named title."""
+    least one such test passed and none of them did anything else. Only the files that hold a named title are run."""
     dist = ROOT / "ts" / "dist" / "test"
     files = [dist / (n[:-3] + ".js") for n in sorted(tests) if n.endswith(".test.ts") and any(t in tests[n] for t in titles)]
     if not files or not all(f.is_file() for f in files):
         raise SystemExit("catalog_walk: build the suite first (cd ts && npm ci && npm run build)")
-    # only the named tests: node reports every other one as skipped, which can never count for a title
-    escaped = (re.sub(r"[^0-9A-Za-z ,:_-]", lambda m: "\\" + m.group(0), t) for t in sorted(titles))
-    named = [f"--test-name-pattern=^{t}" for t in escaped]
-    r = subprocess.run(["node", "--test", "--test-reporter=tap", *named, *map(str, files)], cwd=ROOT / "ts",
-                       capture_output=True, text=True, timeout=480)
-    ok, bad = tap_names(r.stdout)
+    # only the named tests: node reports every other one as skipped, which can never count for a title. R14's tests each
+    # start a server and give it 10 s; run together they miss that on a busy machine, so each title has a run of its own.
+    slow = sorted(t for t in titles if t.startswith("R14"))
+    out = ""
+    for group in [sorted(titles - set(slow)), *([t] for t in slow)]:
+        escaped = (re.sub(r"[^0-9A-Za-z ,:_-]", lambda m: "\\" + m.group(0), t) for t in group)
+        where = [str(f) for f in files if len(group) > 1 or group[0] in tests[f.name.replace(".js", ".ts")]]
+        r = subprocess.run(["node", "--test", "--test-reporter=tap", *(f"--test-name-pattern=^{t}" for t in escaped), *where],
+                           cwd=ROOT / "ts", capture_output=True, text=True, timeout=480)
+        out += r.stdout
+    ok, bad = tap_names(out)
     return {t: any(n.startswith(t) for n in ok) and not any(n.startswith(t) for n in bad) for t in titles}
 
 
