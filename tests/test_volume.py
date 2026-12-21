@@ -82,11 +82,14 @@ class Volume(unittest.TestCase):
         self.assertEqual([o["cache"] for o in r["out"]], [None] * len(asks) + ["hit"] * len(asks))
         for i in range(len(asks)):
             self.assertEqual(r["out"][i]["body"]["result"], r["out"][i + len(asks)]["body"]["result"])
-        # never kept: an error, another scheme, a page of a list, a message with _meta
-        odd = [({"uri": "x402://checks/ZZ"}, "resources/read"), ({"uri": "file:///etc/passwd"}, "resources/read"),
-               ({"cursor": "2"}, "resources/list"), ({"uri": "x402://agent/index", "_meta": {"k": 1}}, "resources/read")]
-        r = EC.mcp({"resources/read": {"status": 200}, "resources/list": ok}, [[i, p, m] for i, (p, m) in enumerate(odd + odd)])
-        self.assertEqual(r["cache"], {"hits": 0, "puts": 0})
+        # never kept, though the container answers each: another scheme, a page of a list, a message with _meta
+        odd = [({"uri": "file:///etc/passwd"}, "resources/read"), ({"cursor": "2"}, "resources/list"),
+               ({"uri": "x402://agent/index", "_meta": {"k": 1}}, "resources/read")]
+        r = EC.mcp(answers, [[i, p, m] for i, (p, m) in enumerate(odd + odd)])
+        self.assertEqual((r["cache"], len(r["reached"])), ({"hits": 0, "puts": 0}, 6))
+        # nor an error, which is a JSON-RPC answer with no result
+        twice = [[i, {"uri": "x402://checks/ZZ"}, "resources/read"] for i in (1, 2)]
+        self.assertEqual(EC.mcp({"resources/read": {"status": 200}}, twice)["cache"], {"hits": 0, "puts": 0})
         # the Range and the files the Worker holds never reach a container
         self.assertIn("caches.default.match(key)", read("deploy/cloudflare/range-worker/src/index.js"))
         held = EC.run_node("""
