@@ -12,7 +12,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: [docs/site/**, agent/**, AGENTS.md, .github/workflows/pages.yml]
+    paths: [docs/site/**, docs/legal/**, tools/legal_pages.py, agent/**, AGENTS.md, .github/workflows/pages.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,6 +36,11 @@ jobs:
           mkdir -p docs/site/agent
           cp -r agent/. docs/site/agent/
           cp AGENTS.md docs/site/agent/AGENTS.md
+      - name: Build the legal pages from the approved texts
+        # The support address is a repository secret; without it, or with an unapproved text, the build stops (XC-306).
+        env:
+          SUPPORT_CONTACT: ${{ secrets.SUPPORT_CONTACT }}
+        run: python3 tools/legal_pages.py
       - uses: actions/upload-pages-artifact@v3
         with:
           name: ${{ steps.name.outputs.bundle }}

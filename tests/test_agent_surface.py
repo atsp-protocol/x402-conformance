@@ -55,6 +55,8 @@ class AgentSurface(unittest.TestCase):
             os.symlink(os.path.join(ROOT, "src"), os.path.join(tmp, "src"))
             os.makedirs(os.path.join(tmp, "docs"))
             shutil.copy(os.path.join(ROOT, "docs", "check-ids.json"), os.path.join(tmp, "docs", "check-ids.json"))
+            for rel in ("SPEC.md", "FIXES.md", "spec-snapshots"):   # the catalogue's sources (XC-324)
+                os.symlink(os.path.join(ROOT, "docs", rel), os.path.join(tmp, "docs", rel))
             shutil.copytree(os.path.join(ROOT, "agent", "templates"), os.path.join(tmp, "agent", "templates"))
             tool = os.path.join(ROOT, "tools", "agent_surface.py")
             self.assertEqual(subprocess.run([sys.executable, tool, "--root", tmp], capture_output=True).returncode, 0)
@@ -303,6 +305,8 @@ class HostedSurfaces(unittest.TestCase):
             with open(os.path.join(ROOT, name), encoding="utf-8") as f:
                 text = f.read()
             named = set(re.findall(r"https://[\w.-]*(?:x402conformance\.dev|workers\.dev)[^\s`)]*", text))
+            if name == "README.md":   # its usage badges (XC-315) are read from the same MCP host, under /stats/badge/
+                named = {u for u in named if not u.startswith(hosts["mcp_base"] + "/stats/badge/")}
             self.assertEqual(named, want, name)
             self.assertEqual(built[name], text, name)
             # another hosts.json gives other addresses, and none gives none: nothing here is typed
@@ -330,6 +334,8 @@ class HostedSurfaces(unittest.TestCase):
         os.symlink(os.path.join(ROOT, "src"), os.path.join(tmp, "src"))
         os.makedirs(os.path.join(tmp, "docs"))
         shutil.copy(os.path.join(ROOT, "docs", "check-ids.json"), os.path.join(tmp, "docs", "check-ids.json"))
+        for rel in ("SPEC.md", "FIXES.md", "spec-snapshots"):   # the catalogue's sources (XC-324)
+            os.symlink(os.path.join(ROOT, "docs", rel), os.path.join(tmp, "docs", rel))
         shutil.copytree(os.path.join(ROOT, "agent", "templates"), os.path.join(tmp, "agent", "templates"))
 
 

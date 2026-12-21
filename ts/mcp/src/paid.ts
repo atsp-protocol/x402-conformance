@@ -203,6 +203,8 @@ export async function freeRunProject(target: string, record: string, now = Date.
 let queue: RunQueue = queueFromEnv(process.env);
 /** Replace the full-run queue (the tests set a small cap). */
 export function setRunQueue(q: RunQueue): void { queue = q; }
+/** Run `f` in that queue: GET /check waits its turn here too (XC-312). */
+export const inRunQueue = <T>(f: () => Promise<T>): Promise<T> => queue.run(f);
 /** Every full run, free or paid, MCP or HTTP, waits its turn here (XC-291). */
 // The MCP tool's runs report via "mcp"; the HTTP route's via "http" (XC-303).
 const queuedRun = (args: any, via: Via = "mcp") => queue.run(() => fullRun(args, via));

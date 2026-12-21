@@ -53,6 +53,10 @@ every snippet an adopter copies now names `@v2` (XC-297). It closes the release 
 - The hosted Range and MCP surface on Cloudflare (XC-275, XC-279), their discovery files (XC-277), edge caching of
   answers that are the same for every caller (XC-290), the paid Full External
   Assessment on testnets (XC-281, XC-320) with a queue (XC-291).
+- `GET /check?url=` on the hosted surface: the free P1-P7 check for callers that do not speak MCP, and `/openapi.json`,
+  which describes every hosted HTTP route (XC-312).
+- Usage counters for both hosted surfaces, as numbers only, with a public usage page (XC-315). Nothing you run on your
+  own machine or in your own CI reports anything.
 - F16 now passes only a refusal for a network reason (XC-255): a grading change for facilitators that refused the
   signed payment for another reason.
 - The lean README with the earlier sections in docs/GUIDE.md (XC-292), the launch page (XC-295), client mode in the

@@ -30,6 +30,12 @@ The same server runs from the Docker image, which starts it on stdio when given 
 | `x402_adopt` | none | the adoption plan (agent/adopt.json) once the user has asked to adopt; with no recorded request it asks the user through the client (MCP elicitation) first. It never lists a project: the listing is the user's own merge |
 | `x402_full_run` | `url`, http or https; `facilitator`, optional (`operator_permission` is accepted and unlocks nothing) | hosted surface only, when its paid tier is on: the Full External Assessment of one URL, read-only: P1-P7 from one unpaid GET, plus one GET per origin for its [permission record](#hosted-permission-record); with that record, R16a (an unpaid HEAD), R24 (malformed payment headers) and, for a facilitator, D1 (its discovery endpoints). Local or self-hosted runs cover the rest of the suite. Paid through x402 on testnets only, free inside a project's free-run window; it never pays the target |
 
+### Hosted, without MCP
+
+`GET https://mcp.x402conformance.dev/check?url=<paid URL>` answers the report `x402_check_payment_required` gives, as
+JSON, free. Percent-encode the URL. [openapi.json](https://mcp.x402conformance.dev/openapi.json) describes every hosted
+HTTP route.
+
 ### Hosted permission record
 
 The hosted service sends a target only unpaid GETs: one to the paid URL and one for the file below, which its operator
