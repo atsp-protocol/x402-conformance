@@ -1,7 +1,7 @@
 # Deploying the hosted Range and MCP surface on Cloudflare (owner only)
 
-No seat logs in, deploys or holds a Cloudflare token. The owner runs every command below in his own shell. Each
-section's heading says when it was last run.
+Deploys run from the owner's logged-in machine, by the owner or on their word. No token is in any file of this
+repository. Each section's heading says when it was last run.
 
 ## Preconditions
 1. The Range (XC-275) and the hosted MCP surface (XC-274) are merged, each with its second read and CI green.

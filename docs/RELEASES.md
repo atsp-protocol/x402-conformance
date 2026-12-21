@@ -59,6 +59,7 @@ every snippet an adopter copies now names `@v2` (XC-297). It closes the release 
   wording (XC-289); the agent index, llms.txt, AGENTS.md, the README and the skill name the hosted addresses (XC-305).
 - Off unless the owner configures it: sign-in on the hosted MCP server for stores that require it (XC-309). An uptime
   check of both hosted surfaces runs every 5 minutes (XC-314).
+- Changelog entries are one file per change, assembled at release (XC-299); a square mark and its icon set (XC-307).
 - F16 now passes only a refusal for a network reason (XC-255): a grading change for facilitators that refused the
   signed payment for another reason.
 - The lean README with the earlier sections in docs/GUIDE.md (XC-292), the launch page (XC-295), client mode in the
