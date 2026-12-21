@@ -131,8 +131,9 @@ CONSENT = {
         "why": "It changes your repository, so I ask before writing anything.",
     },
     "ci-run": {
-        "question": "May I add a CI workflow that runs on your pushes and pull requests (it uses your runner minutes)?",
-        "why": "The workflow runs in your CI on every push and pull request.",
+        "question": "May I add a CI workflow that runs on pushes to your default branch, on releases and weekly (it uses "
+                    "your runner minutes)?",
+        "why": "Once you merge it, the workflow runs in your CI on those events. It does not run on pull requests.",
     },
     "listing-by-merge": {
         "question": "None: the agent asks nothing. The user's merge of the pull request is the yes.",
@@ -348,8 +349,8 @@ def _steps() -> list[dict[str, object]]:
         {
             "id": "register-ci",
             "title": "Register the CI workflow",
-            "goal": "Add the GitHub Actions workflow that runs the suite on every push and pull request, "
-                    "on a branch, as a pull request.",
+            "goal": "Add, on a branch and as a pull request, the GitHub Actions workflow that runs the suite on every push to "
+                    "the default branch, on releases and weekly.",
             "requires_consent": True,
             "consent": ["repo-write", "ci-run"],
             "preconditions": ["The user said yes to repo-write and ci-run.",
@@ -380,12 +381,15 @@ def _steps() -> list[dict[str, object]]:
             "preconditions": ["register-ci is done and its pull request exists."],
             "consumes": ["PR_NUMBER"],
             "commands": [
+                ["gh", "pr", "view", "<PR_NUMBER>", "--json", "statusCheckRollup,url"],
                 ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state,mergedBy,mergeCommit,url"],
             ],
             "writes": [],
             "verify": {"command": ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state", "--jq", ".state"],
                        "expect": {"exit_code": 0, "stdout_equals": "MERGED"}},
-            "notes": ["Tell the user the pull request is theirs to merge, and what merging grants (its first lines).",
+            "notes": ["Read the pull request's checks first and tell the user their result: they are the project's own CI. The "
+                      "x402 workflow is not among them, it first runs after the merge (watch-the-ci-run).",
+                      "Tell the user the pull request is theirs to merge, and what merging grants (its first lines).",
                       "mergedBy must be a user account: not a [bot], not an auto-merge, and not the agent's own login "
                       "(`gh api user --jq .login`). A merge no person made is no yes: then no topic, CI only, and the "
                       "user is told why.",
