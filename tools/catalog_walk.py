@@ -166,15 +166,18 @@ def ts_proved(titles: set[str], tests: dict[str, str]) -> dict[str, bool]:
     # only the named tests: node reports every other one as skipped, which can never count for a title. R14's tests each
     # start a server and give it 10 s; run together they miss that on a busy machine, so each title has a run of its own.
     slow = sorted(t for t in titles if t.startswith("R14"))
-    out = ""
+    out = {}
     for group in [sorted(titles - set(slow)), *([t] for t in slow)]:
         escaped = (re.sub(r"[^0-9A-Za-z ,:_-]", lambda m: "\\" + m.group(0), t) for t in group)
         where = [str(f) for f in files if len(group) > 1 or group[0] in tests[f.name.replace(".js", ".ts")]]
         r = subprocess.run(["node", "--test", "--test-reporter=tap", *(f"--test-name-pattern=^{t}" for t in escaped), *where],
                            cwd=ROOT / "ts", capture_output=True, text=True, timeout=480)
-        out += r.stdout
-    ok, bad = tap_names(out)
-    return {t: any(n.startswith(t) for n in ok) and not any(n.startswith(t) for n in bad) for t in titles}
+        # judged by its own run only: every other run reports the title as skipped
+        ok, bad = tap_names(r.stdout)
+        out.update({t: any(n.startswith(t) for n in ok) and not any(n.startswith(t) for n in bad) for t in group})
+        if not all(out[t] for t in group):
+            print("\n".join(x for x in r.stdout.splitlines() if re.match(r"\s*(not ok|error:)", x))[-2000:], file=sys.stderr)
+    return out
 
 
 def py_proved(refs: set[str]) -> dict[str, bool]:
