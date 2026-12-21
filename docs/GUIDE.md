@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: atsp-protocol/x402-conformance@v1
+      - uses: atsp-protocol/x402-conformance@v2
         with:
           resource-url: http://127.0.0.1:4020/paid   # your paid route
           start: node server.js                      # must use X402_FACILITATOR_URL as its facilitator
@@ -264,7 +264,7 @@ every check, what failed, why it matters and how to fix it.
 
 | how | command | needs |
 |---|---|---|
-| GitHub Action | `uses: atsp-protocol/x402-conformance@v1` (see [below](#github-action)) | python3 3.10+ on the runner (GitHub-hosted runners have it) |
+| GitHub Action | `uses: atsp-protocol/x402-conformance@v2` (see [below](#github-action)) | python3 3.10+ on the runner (GitHub-hosted runners have it) |
 | Python CLI, one-off | `pipx run --spec x402-conformance x402conf --help` or `uvx --from x402-conformance x402conf --help` | [pipx](https://pipx.pypa.io) or [uv](https://docs.astral.sh/uv/) |
 | Python CLI, installed | `pip install x402-conformance` | Python 3.10+, no dependencies |
 | TypeScript probe | `npx -y x402-conformance-svm --help` | Node 20+ |

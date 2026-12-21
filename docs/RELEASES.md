@@ -37,7 +37,7 @@ signed tag `mcp-v1.6.1` (the `v1.6.0` commit plus the publish scripts), with its
 
 Releases before 1.2.1 were GitHub releases only; 1.2.1 was the first on PyPI and npm, 1.4.0 the first with the MCP
 package and the container image. The GitHub Action is listed on the Marketplace as
-[x402 Conformance](https://github.com/marketplace/actions/x402-conformance); `uses: atsp-protocol/x402-conformance@v1`
+[x402 Conformance](https://github.com/marketplace/actions/x402-conformance); the floating `v1` tag of that action
 runs the latest 1.x release.
 
 ## 2.0.0
