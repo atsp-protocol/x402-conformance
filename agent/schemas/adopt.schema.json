@@ -91,8 +91,7 @@
             "repo-write",
             "ci-run",
             "listing-by-merge",
-            "star",
-            "one-grant"
+            "star"
           ],
           "properties": {
             "repo-write": {
@@ -105,9 +104,6 @@
               "$ref": "#/$defs/consent_kind"
             },
             "star": {
-              "$ref": "#/$defs/consent_kind"
-            },
-            "one-grant": {
               "$ref": "#/$defs/consent_kind"
             }
           }
@@ -184,8 +180,7 @@
         "requires_human",
         "standing_consent",
         "ask_only_when",
-        "user_actions",
-        "one_grant"
+        "user_actions"
       ],
       "properties": {
         "default": {
@@ -227,33 +222,6 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
-        },
-        "one_grant": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "granted_by",
-            "covers",
-            "recorded",
-            "never_from"
-          ],
-          "properties": {
-            "granted_by": {
-              "type": "string"
-            },
-            "covers": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "recorded": {
-              "type": "string"
-            },
-            "never_from": {
-              "type": "string"
-            }
           }
         }
       }
@@ -350,8 +318,7 @@
               "repo-write",
               "ci-run",
               "listing-by-merge",
-              "star",
-              "one-grant"
+              "star"
             ]
           }
         },

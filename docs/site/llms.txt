@@ -34,3 +34,5 @@ Apache-2.0. Repository: https://github.com/atsp-protocol/x402-conformance
 - GitHub Action: `uses: atsp-protocol/x402-conformance@v2`
 - MCP server: `npx -y x402-conformance-mcp` (registry name io.github.atsp-protocol/x402-conformance)
 - pytest plugin: `pip install x402-conformance pytest`
+- Hosted MCP server, nothing to install: `https://mcp.x402conformance.dev/mcp` (Streamable HTTP, unpaid requests only)
+- The Range: `https://range.x402conformance.dev/range` (public cases that each trip one named check)

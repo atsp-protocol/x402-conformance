@@ -69,8 +69,8 @@ function plan(adoption: any): AdoptResult {
 }
 
 /** One call of x402_adopt. `server` is the low-level server, for the client's capabilities and elicitation. */
-export async function adopt(server: Server, session: AdoptionSession, adoption: any = loadAdoption(),
-    _grantWords?: unknown): Promise<AdoptResult> {
+export async function adopt(server: Server, session: AdoptionSession, adoption: any = loadAdoption()):
+    Promise<AdoptResult> {
   if (session.requested) return plan(adoption);
   if (!server.getClientCapabilities()?.elicitation) {
     return { text: `${REQUEST_TEXT} This client cannot be asked through MCP, so nothing is assumed: ask the user, and ` +

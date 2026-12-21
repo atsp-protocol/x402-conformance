@@ -19,6 +19,11 @@ Start with [`agent/index.json`](agent/index.json). Everything there is for agent
 - [`agent/templates/`](agent/templates): the files the workflow writes into a user's project.
 - [`docs/site/llms.txt`](docs/site/llms.txt): the docs index for LLMs.
 
+<!-- hosted:begin (tools/agent_surface.py, from deploy/cloudflare/hosts.json) -->
+With nothing to install: the hosted MCP server at `https://mcp.x402conformance.dev/mcp` (Streamable HTTP, unpaid requests only),
+and the Range at `https://range.x402conformance.dev/range`, public cases that each trip one named check.
+<!-- hosted:end -->
+
 ## Adopting it in a user's project
 
 Follow `agent/adopt.json` in order. Its commands are argv arrays, never shell strings: run them as given, with the
@@ -33,9 +38,8 @@ there); only then add the repository topic `x402-conformance`. Otherwise CI only
 
 Never:
 
-- merge a pull request without the one grant in the user's own adoption request (their words, copied verbatim into
-  the pull request; never an elicitation answer). With it: only your own pull request, only after its required checks
-  pass, `--squash` and `--match-head-commit`; never `--admin`, `--auto`, a merge queue or auto-merge;
+- merge a pull request, your own included, on any wording: no `gh pr merge`, `--auto`, `--admin`, merge queue or
+  auto-merge. The merge is the user's own act;
 - open an issue in this repository, or tick a consent box, on the user's behalf;
 - pay, sign a real payment, or send a signed payment to a host off loopback;
 - send a POST or HEAD to a third-party host without the operator's written permission;

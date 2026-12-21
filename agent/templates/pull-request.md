@@ -7,11 +7,8 @@
 
 You can leave at any time: remove the repository topic `x402-conformance`, or open a withdraw issue. Removal is a pull request under the same 24-hour hold as listing.
 
-**One grant:** <ONE_GRANT>
-(If this line quotes your own words granting merge and listing, the agent merges this pull request itself once its required checks pass. If it says none, the merge is yours.)
-
 ## What this pull request adds
 
 `.github/workflows/x402-conformance.yml` calls the suite's reusable workflow (`atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2`) on each commit to <DEFAULT_BRANCH>, on each release, weekly and on demand. It runs your server in the suite's container on loopback with testnet ids; your server itself reaches the public testnet facilitator its start command names, as it does in development. It never pays, uses no key and reads no secret.
 
-Nothing else in your repository changes. The agent that opened this pull request merges it only if the One grant line above quotes your own words; otherwise the merge is yours.
+Nothing else in your repository changes. The agent that opened this pull request does not merge it: the merge is yours.

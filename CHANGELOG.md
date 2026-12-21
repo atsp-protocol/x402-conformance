@@ -72,10 +72,11 @@
   llms.txt, the Range (every case trips its check), the hosted MCP (initialize, tools, explain, a check on our Range),
   and, with the paid tier on, the agent card, the x402 manifest (P9, P10) and the 402 refusal of an unpaid full run.
   Every live request stays on our two hosts or the walk fails; the free-window and one-grant legs run on loopback only.
-- XC-289: one-grant agentic adoption. With one grant in the words the user typed in their own adoption request
-  (merge and listing, copied verbatim into the pull request), the agent merges its own pull request once its
-  required checks pass (--squash, --match-head-commit, never --admin or --auto) and adds the topic; without it
-  nothing changes. Never from an elicitation answer. x402_adopt takes the grant only as the user's words.
+- XC-289: agentic adoption up to the opened pull request. The agent inspects the project, runs the checks, opens the
+  pull request and, after the user's merge, adds the topic. The merge and the listing are the user's own acts: no step
+  in agent/adopt.json merges, and no argument of x402_adopt or answer to it grants a merge.
+- XC-305: agent/index.json and llms.txt name the hosted MCP server and the Range, at the addresses in
+  deploy/cloudflare/hosts.json.
 - XC-303: 'http' joins the via values (the TypeScript and Python lists and the report schema), and the hosted
   GET /full-run reports via http; the MCP tool still reports via mcp.
 - XC-276: x402_adopt declares an output schema, and each of its answers (the plan, the request text for a client that
