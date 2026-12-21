@@ -9,12 +9,12 @@ For each check the record says one of two things:
   not_run  with a reason, allowed only for a route that needs a testnet payment or a third party's live service
 
 How each kind of route is walked:
-  x402conf offline, live, resource   one `x402conf demo` run (its conforming side) and its own faulty doubles; for live and
-                                     resource also the suite's Range on loopback, one broken answer per check
-  a command of either CLI            must list the check (--list-checks)
+  a command of either CLI            is run with the flags its label gives, on a passing and on a faulty build
+                                     (tools/catalog_walk_runs.py); only a result for that check in the JSON it prints counts
   a function of x402-conformance-svm must be exported, and be the one the check's own tests call
   a test file or class               must hold the check's tests
   the check's controls and faulty builds, as the catalogue names them, must have run and passed
+A label may name a second command that needs a testnet; it is recorded as not walked, and never stands for the first.
 
 A walk with any other outcome exits 1 and names the check. Nothing leaves loopback, and nothing is paid."""
 
@@ -27,15 +27,13 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
-import threading
 import unittest
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = "x402-conformance.catalog-walk/1"
-CLI_JS = "ts/dist/src/cli.js"
+TESTNET = {"x402conf devnet": "needs a testnet payment"}
 # The only reasons a check may be left unrun.
 ALLOWED = ("needs a testnet payment", "needs a third party's live service")
 FUNCTION = re.compile(r"(?:probe|check|run)[A-Z]\w+")
@@ -74,12 +72,17 @@ def problems_of(check: dict[str, Any], facts: dict[str, Any]) -> tuple[list[str]
         elif not facts["proved"].get(ref):
             bad.append(f"{cid}: {ref} did not run and pass")
     for command in parts["commands"]:
-        program, mode = command.split()[:2]
-        listed = facts["listed"].get(f"{program} {mode}")
-        if listed is None or cid not in listed:
-            bad.append(f"{cid}: `{program} {mode}` does not run it")
+        if command in TESTNET:
+            continue
+        ok, failed = facts["commands"].get(command, ((), ()))
+        if cid not in ok:
+            bad.append(f"{cid}: `{command}` gave no passing result for it on a conforming build")
+        elif cid not in failed:
+            bad.append(f"{cid}: `{command}` gave no failing result for it on a faulty build")
         else:
-            seen.append(f"{program} {mode}")
+            seen.append(command)
+    if not seen and not any(parts[k] for k in ("functions", "files", "unittest")) and not bad:
+        bad.append(f"{cid}: its label names only a route that needs a testnet")
     titles = [r[3:] for r in refs if r.startswith("ts:")]
     for fn in parts["functions"]:
         if fn not in facts["exported"]:
@@ -100,15 +103,9 @@ def problems_of(check: dict[str, Any], facts: dict[str, Any]) -> tuple[list[str]
             bad.append(f"{cid}: {target} does not hold a control and a faulty build of it")
         else:
             seen.append(target)
-    # a check the Python CLI grades must give its own result there: a pass on the demo's build, a failure on a faulty one
-    offline = "x402conf offline" in seen
-    if offline or any(s in ("x402conf live", "x402conf resource") and cid in facts["python_graded"] for s in seen):
-        passed, failed = facts["results"].get(cid, (False, False))
-        if not passed:
-            bad.append(f"{cid}: the command gave no passing result for it on a conforming build")
-        if not failed:
-            bad.append(f"{cid}: the command gave no failing result for it on a faulty build")
-    return bad, {"seen": seen, "controls": len(check["controls"]), "faulty_builds": len(check["faulty_builds"])}
+    more = {c: TESTNET[c] for c in parts["commands"] if c in TESTNET}
+    return bad, {"walked": seen, **({"not_walked": more} if more else {}),
+                 "controls": len(check["controls"]), "faulty_builds": len(check["faulty_builds"])}
 
 
 def walk(catalog: dict[str, Any], facts: dict[str, Any]) -> dict[str, Any]:
@@ -122,7 +119,9 @@ def walk(catalog: dict[str, Any], facts: dict[str, Any]) -> dict[str, Any]:
         problems += bad
         if not bad:
             results.append({"id": check["id"], "result": "ran", "route": check["where_it_runs"], **seen})
-    record = {"schema": SCHEMA, "suite_version": catalog["suite_version"], "checks": results}
+    # what each command said, so the record can be read and the rules tried again without a run
+    said = {c: {"passed": sorted(ok), "failed": sorted(bad)} for c, (ok, bad) in sorted(facts["commands"].items())}
+    record = {"schema": SCHEMA, "suite_version": catalog["suite_version"], "commands": said, "checks": results}
     problems += record_problems(record, catalog)
     record["counts"] = {"catalogue": len(catalog["checks"]), "ran": sum(r["result"] == "ran" for r in results),
                         "not_run": sum(r["result"] == "not_run" for r in results)}
@@ -147,64 +146,6 @@ def record_problems(record: dict[str, Any], catalog: dict[str, Any]) -> list[str
 
 
 # ---------------- what is run ----------------
-def _json(args: list[str]) -> Any:
-    r = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=60)
-    if r.returncode:
-        raise SystemExit(f"catalog_walk: {' '.join(args)} exited {r.returncode}: {r.stderr[-300:]}")
-    return json.loads(r.stdout)
-
-
-def listed_checks(catalog: dict[str, Any]) -> dict[str, set[str]]:
-    out = {}
-    for c in catalog["checks"]:
-        for command in label_parts(c["where_it_runs"])["commands"]:
-            program, mode = command.split()[:2]
-            if f"{program} {mode}" not in out:
-                run = [sys.executable, "-m", "x402conf"] if program == "x402conf" else ["node", CLI_JS]
-                out[f"{program} {mode}"] = {x["id"] for x in _json([*run, mode, "--list-checks"])["checks"]}
-    return out
-
-
-def python_results() -> tuple[dict[str, tuple[bool, bool]], dict[str, set[str]]]:
-    """Per check the Python CLI grades: did it pass a conforming build, and did it fail a faulty one. And per faulty
-    double of the demo, the checks it failed."""
-    from x402conf import harness as H
-    from x402conf import range as R
-
-    passed: set[str] = set()
-    failed: set[str] = set()
-    with tempfile.TemporaryDirectory() as d:
-        r = subprocess.run([sys.executable, "-m", "x402conf", "demo", "--dir", d], cwd=ROOT, capture_output=True, text=True,
-                           timeout=180)
-        if r.returncode:
-            raise SystemExit(f"catalog_walk: x402conf demo exited {r.returncode}")
-        doc = {n: json.loads(Path(d, n).read_text("utf-8"))["results"]
-               for n in ("live.json", "resource-402.json", "offline.json")}
-    for name in ("live.json", "resource-402.json"):
-        for x in doc[name][0]["checks"]:
-            (passed if x["pass"] else failed).add(x["check"].split()[0])
-    doubles = {b: {x["check"].split()[0] for x in rows if not x["pass"]} for b, rows in doc["offline.json"].items()}
-    passed |= {x["check"].split()[0] for x in doc["offline.json"]["reference"] if x["pass"]}
-    failed |= set().union(*(ids for b, ids in doubles.items() if b != "reference"))
-    srv = R.server(port=0)
-    base = f"http://127.0.0.1:{srv.server_address[1]}"
-    srv.RequestHandlerClass = R.handler_class(base)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    try:
-        for case in R.index(base)["cases"]:
-            run = H.run_live if case["kind"] == "s" else H.run_resource
-            if any(x["check"].split()[0] == case["id"] and not x["pass"] for x in run(case["url"])["checks"]):
-                failed.add(case["id"])
-        srv.shutdown()
-        srv.server_close()
-        # S0 is the one the Range cannot show: nothing answers here any more
-        if any(x["check"].split()[0] == "S0" and not x["pass"] for x in H.run_live(base)["checks"]):
-            failed.add("S0")
-    finally:
-        srv.server_close()
-    return {i: (i in passed, i in failed) for i in passed | failed}, doubles
-
-
 def tap_names(tap: str) -> tuple[set[str], set[str]]:
     """The names of the tests of a TAP run that passed, and of those that did not (failed, skipped or left to do)."""
     ok: set[str] = set()
@@ -243,10 +184,12 @@ def gather(catalog: dict[str, Any]) -> dict[str, Any]:
     tests = {p.name: p.read_text("utf-8") for p in (ROOT / "ts" / "test").glob("*.ts")}
     proved = {f"ts:{t}": good for t, good in ts_proved({r[3:] for r in refs if r.startswith("ts:")}, tests).items()}
     proved.update(py_proved({r for r in refs if r.startswith("py:")}))
-    results, doubles = python_results()
+    sys.path.insert(0, str(ROOT / "tools"))
+    import catalog_walk_runs as runs
+
+    said, doubles = runs.offline()
     exports = "".join((ROOT / "ts" / "src" / f).read_text("utf-8") for f in ("index.ts", "testing.ts"))
-    return {"proved": proved, "listed": listed_checks(catalog), "results": results, "doubles": doubles,
-            "python_graded": {i for i in (c["id"] for c in catalog["checks"]) if re.fullmatch(r"S[0-4]|P[1-7]", i)},
+    return {"proved": proved, "commands": {**runs.run_all(), "x402conf offline": said}, "doubles": doubles,
             "exported": {f for f in FUNCTION.findall(exports) if re.search(rf"export[^;]*\b{f}\b", exports)},
             "ts_tests": tests}
 

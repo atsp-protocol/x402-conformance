@@ -16,10 +16,15 @@ walk = importlib.util.module_from_spec(_spec)  # type: ignore[arg-type]
 _spec.loader.exec_module(walk)  # type: ignore[union-attr]
 
 
+RECORD = ROOT / "evidence" / "catalog-walk"
+
+
 def facts_of(catalog: dict[str, Any]) -> dict[str, Any]:
-    """What a complete walk of this catalogue sees, without running it: every proof passed, every command lists what the
-    catalogue gives it. The functions a check's own tests call are read from ts/test, as the walk does."""
-    f: dict[str, Any] = {"proved": {}, "listed": {}, "doubles": {}, "exported": set(), "results": {}, "python_graded": set(),
+    """What the recorded walk saw. What each command said is the record's own, from real runs, never built from the labels;
+    the proofs are taken as passed, and the functions a check's own tests call are read from ts/test, as the walk does."""
+    record = json.loads((RECORD / f"{catalog['suite_version']}.json").read_text("utf-8"))
+    f: dict[str, Any] = {"proved": {}, "doubles": {}, "exported": set(),
+                         "commands": {c: (set(v["passed"]), set(v["failed"])) for c, v in record["commands"].items()},
                          "ts_tests": {p.name: p.read_text("utf-8") for p in (ROOT / "ts" / "test").glob("*.ts")}}
     for c in catalog["checks"]:
         for ref in c["controls"] + c["faulty_builds"]:
@@ -28,11 +33,7 @@ def facts_of(catalog: dict[str, Any]) -> dict[str, Any]:
                 f["doubles"].setdefault(name, set()).add(c["id"])
             else:
                 f["proved"][ref] = True
-        parts = walk.label_parts(c["where_it_runs"])
-        for command in parts["commands"]:
-            f["listed"].setdefault(" ".join(command.split()[:2]), set()).add(c["id"])
-        f["exported"] |= set(parts["functions"])
-        f["results"][c["id"]] = (True, True)
+        f["exported"] |= set(walk.label_parts(c["where_it_runs"])["functions"])
     return f
 
 
@@ -50,6 +51,11 @@ class EveryRoute(unittest.TestCase):
     def test_a_planted_wrong_route_label_fails_the_walk(self) -> None:
         self.assertEqual(self.problems(), [])
         for cid, label in (("P1", "`x402conf live`"),                                          # another command
+                           ("R31", "`x402conf-svm probe`"),                                    # it lists R31, never grades it
+                           ("R12", "`x402conf-svm probe`"),
+                           ("R20a", "`x402conf-svm probe`"),                                   # the flag is part of the route
+                           ("F16", "`x402conf offline`"),
+                           ("F1", "`x402conf devnet`"),                                        # a testnet route alone
                            ("R12", "library only: `probeHead` from `x402-conformance-svm`"),   # another check's function
                            ("R12", "library only: `probeNothing` from `x402-conformance-svm`"),
                            ("F16", "`python3 -m unittest tests.test_live`"),
@@ -66,8 +72,10 @@ class EveryRoute(unittest.TestCase):
         self.assertTrue(any(p.startswith("C1: ") for p in self.problems(proved={
             **self.facts["proved"], self.check(self.catalog, "C1")["faulty_builds"][0]: False})))
         self.assertTrue(any(p.startswith("F2: ") for p in self.problems(doubles={})))
-        unfailed = {**self.facts["results"], "F2": (True, False)}
-        self.assertTrue(any(p.startswith("F2: ") for p in self.problems(results=unfailed)))
+        ok, bad = self.facts["commands"]["x402conf offline"]
+        for said in ((ok - {"F2"}, bad), (ok, bad - {"F2"})):
+            found = self.problems(commands={**self.facts["commands"], "x402conf offline": said})
+            self.assertTrue(any(p.startswith("F2: `x402conf offline` gave no") for p in found), found)
         record = walk.walk(self.catalog, self.facts)["record"]
         record["checks"] = [r for r in record["checks"] if r["id"] != "R7"]
         self.assertEqual(walk.record_problems(record, self.catalog), ["R7: no result"])
@@ -87,7 +95,7 @@ class EveryRoute(unittest.TestCase):
         self.assertEqual(allowed, [])
 
     def test_the_committed_record_covers_exactly_the_catalogues_checks(self) -> None:
-        path = ROOT / "evidence" / "catalog-walk" / f"{self.catalog['suite_version']}.json"
+        path = RECORD / f"{self.catalog['suite_version']}.json"
         record = json.loads(path.read_text("utf-8"))
         self.assertEqual(walk.record_problems(record, self.catalog), [])
         self.assertEqual(record["suite_version"], self.catalog["suite_version"])

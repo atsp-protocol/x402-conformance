@@ -304,7 +304,7 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("changelog-fragments", "code", ("tools/changelog.py", "changes/**"),
      "XC-299: changelog fragments, assembled at release, and the gate for source changes without one"),
     ("changelog-fragments-tests", "test", ("tests/test_changelog.py",), "the changelog fragments' tests"),
-    ("catalog-walk", "code", ("tools/catalog_walk.py", "evidence/catalog-walk/**"),
+    ("catalog-walk", "code", ("tools/catalog_walk.py", "tools/catalog_walk_runs.py", "evidence/catalog-walk/**"),
      "XC-330: every check of agent/catalog.json walked on the route the catalogue names, and the record of it"),
     ("catalog-walk-tests", "test", ("tests/test_every_route.py",), "the walk's four tests"),
     ("full-catalog-tests", "test", ("tests/test_full_catalog.py",),
