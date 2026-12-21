@@ -88,8 +88,8 @@ export function llmsTxt(env) {
     "## Run it yourself", "", `- ${REPO}`, `- ${REPO}/blob/main/docs/USING.md`, ""].join("\n");
 }
 
-/** agent/catalog.json as the repository holds it, byte for byte: the Worker bundles the parsed file, and the generator
- * writes it with two-space indentation and a final newline (tests/test_full_catalog.py holds the two equal). */
+/** agent/catalog.json as the repository holds it, byte for byte: catalog.js holds the same data, and the generator
+ * writes the file with two-space indentation and a final newline (tests/test_full_catalog.py holds the two equal). */
 export const catalogText = (catalog) => JSON.stringify(catalog, null, 2) + "\n";
 
 /** The answer for a discovery path, or null when the path is not one of them. `catalog` is agent/catalog.json. */

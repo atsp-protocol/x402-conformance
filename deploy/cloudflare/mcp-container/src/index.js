@@ -8,7 +8,7 @@ import { DurableObject } from "cloudflare:workers";
 import { MCP_TTL_S, forCache, mcpCacheable, mcpKey } from "../../edge-cache.js";
 import { wellKnown } from "../../well-known/well-known.js";
 import { containerFetch, handleFetch, unavailable } from "./front.mjs";
-import catalog from "../../../../agent/catalog.json";
+import catalog from "../../well-known/catalog.js";
 
 // Settings passed to the container. TRUST_PROXY=cloudflare makes the rate limit key on CF-Connecting-IP (otherwise
 // every caller shares the one address this Worker connects from). The paid tier's settings (XC-281) come from the

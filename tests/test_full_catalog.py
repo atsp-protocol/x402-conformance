@@ -200,17 +200,17 @@ class FullCatalog(unittest.TestCase):
 
     def test_the_mcp_resource_the_file_and_the_hosted_copy_are_byte_equal(self) -> None:
         hosted = node(
-            "import { readFileSync } from 'node:fs'; const [mod, file] = process.argv.slice(1);"
+            "const [mod, held] = process.argv.slice(1);"
             "const { wellKnown } = await import('file://' + mod);"
-            "const r = wellKnown('/agent/catalog.json', {}, JSON.parse(readFileSync(file, 'utf8')));"
+            "const r = wellKnown('/agent/catalog.json', {}, (await import('file://' + held)).default);"
             "if (r.status !== 200 || !r.headers.get('content-type').includes('json')) process.exit(3);"
             "if (wellKnown('/agent/catalog.json', {}).status !== 404) process.exit(4);"
             "process.stdout.write(await r.text());",
             os.path.join(ROOT, "deploy", "cloudflare", "well-known", "well-known.js"),
-            os.path.join(ROOT, "agent", "catalog.json"))
+            os.path.join(ROOT, "deploy", "cloudflare", "well-known", "catalog.js"))
         self.assertEqual(hosted, self.text)
         front = read("deploy/cloudflare/mcp-container/src/index.js")
-        self.assertIn('from "../../../../agent/catalog.json"', front)
+        self.assertIn('import catalog from "../../well-known/catalog.js";', front)
         self.assertRegex(front, r"wellKnown\([^\n]*, env, catalog\)")
         build_mcp()
         some = ["S0", "P1", "R11a", "C5", "F21"]
