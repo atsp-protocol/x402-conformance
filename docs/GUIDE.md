@@ -459,9 +459,10 @@ real signature (F14a), malformed `/verify` bodies and testnet registration (F15,
 paid probes that sign real test payments with a per-run throwaway key, paced live targets with no redirect followed,
 and the opt-in two-tier matrix. 1.7.1 (2026-12-15) adds C6, C7, C8 and R25, url mode for a service that runs only
 in production, automatic listing from a project's own CI, the fixes for issues #177, #180 and #198, and maintainer
-runs of facilitators and client SDKs. 1.8.0 (2026-12-19) lists a project from its own CI, without a form, and adds ten
-checks and the agent adoption surface. 1.7.2 (2026-12-16) is a patch release: no answer of a server under test can end or
-hold a run any more, and the row form asks for url mode's consent.
+runs of facilitators and client SDKs. 1.7.2 (2026-12-16) is a patch release: no answer of a server under test can end or
+hold a run any more, and the row form asks for url mode's consent. 1.8.0 (2026-12-19) lists a project from its own CI,
+without a form, and adds ten checks and the agent adoption surface. 2.0.0 changes one default (a run with only unsupported
+checks left exits 0) and adds the hosted MCP server and the Range.
 Next: the release gate for dropping the experimental label (XC-32). Every check is labelled normative, security profile or resilience, and every check ships with a
 passing control and a faulty build it catches. The plan and the release gate for dropping the experimental label are in
 [docs/ROADMAP.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ROADMAP.md); every release and what it added is in [docs/RELEASES.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/RELEASES.md).
