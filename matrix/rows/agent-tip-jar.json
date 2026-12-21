@@ -37,5 +37,12 @@
  "tier": "external-verified",
  "attestation": "matrix/attestations/agent-tip-jar.json",
  "program_start": null,
- "program_end": null
+ "program_end": null,
+ "release": {
+  "checked_at": "2026-12-21",
+  "latest": "v1.7.0",
+  "default_branch_commit": "240982c0a17c284517a551c40e5708b154fc5620",
+  "behind_since": null,
+  "readme_badge": false
+ }
 }

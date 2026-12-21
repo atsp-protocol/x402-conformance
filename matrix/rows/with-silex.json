@@ -36,5 +36,12 @@
  "tier": "external-verified",
  "attestation": "matrix/attestations/with-silex.json",
  "program_start": null,
- "program_end": null
+ "program_end": null,
+ "release": {
+  "checked_at": "2026-12-21",
+  "latest": "v1.8.22",
+  "default_branch_commit": "477af6edf62915be810f30a7587157d7dd4b4927",
+  "behind_since": "2026-12-21",
+  "readme_badge": true
+ }
 }

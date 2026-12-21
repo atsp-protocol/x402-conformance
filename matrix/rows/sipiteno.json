@@ -35,5 +35,12 @@
  "tier": "external-verified",
  "attestation": "matrix/attestations/sipiteno.json",
  "program_start": null,
- "program_end": null
+ "program_end": null,
+ "release": {
+  "checked_at": "2026-12-21",
+  "latest": "v1.0.0",
+  "default_branch_commit": "3ee8ec171aae47443141fa59b7dea79b0e21fbf2",
+  "behind_since": null,
+  "readme_badge": true
+ }
 }

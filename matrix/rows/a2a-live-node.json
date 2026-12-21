@@ -40,5 +40,12 @@
  "tier": "maintainer-live",
  "attestation": null,
  "program_start": null,
- "program_end": null
+ "program_end": null,
+ "release": {
+  "checked_at": "2026-12-21",
+  "latest": "v1.10.1",
+  "default_branch_commit": "ab6c36d89a2898e893bd6e49f5be794e7f1fb7e6",
+  "behind_since": "2026-12-21",
+  "readme_badge": false
+ }
 }

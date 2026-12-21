@@ -158,7 +158,7 @@
    },
    "last_run": "2026-12-17",
    "tested_with": "tested with v1.7.2",
-   "readme_badge": "not checked yet",
+   "readme_badge": "missing (flagged)",
    "free_run": false,
    "program_end": null,
    "evidence": "https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/agent-tip-jar.json",
@@ -651,7 +651,7 @@
    },
    "last_run": "2026-12-17",
    "tested_with": "tested with v1.7.2",
-   "readme_badge": "not checked yet",
+   "readme_badge": "missing (flagged)",
    "free_run": false,
    "program_end": null,
    "evidence": "https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/paydlux.json",
@@ -1062,441 +1062,6 @@
    "note": "Unpaid checks (live, mainnet): paid steps not exercised"
   },
   {
-   "slug": "sitesy",
-   "project": "sitesy",
-   "type": "merchant-paid-api",
-   "repo": "https://github.com/asheeran/sitesy-website-intelligence",
-   "site": null,
-   "languages": [],
-   "chains": [],
-   "networks": [
-    "eip155:8453"
-   ],
-   "environment": "live-not-run",
-   "tier": "maintainer-live",
-   "tier_label": "Maintainer-verified (live unpaid)",
-   "version": "1.0.1",
-   "contact": null,
-   "suite_tag": "v1.7.2",
-   "suite_status": "earlier",
-   "checks_passed": 9,
-   "checks_applicable": 9,
-   "exercised": 9,
-   "not_applicable": 0,
-   "needs_self_hosted": 0,
-   "na_reasons": {},
-   "last_run": "2026-12-17",
-   "tested_with": "tested with v1.7.2",
-   "readme_badge": "not checked yet",
-   "free_run": false,
-   "program_end": "2027-06-16",
-   "evidence": "https://github.com/atsp-protocol/x402-conformance/blob/main/evidence/owner-add/sitesy/evidence.json",
-   "badge": "https://atsp-protocol.github.io/x402-conformance/badge/sitesy.svg",
-   "source_issue": null,
-   "category": "services",
-   "category_label": "Service providers",
-   "how": "Live unpaid",
-   "attestation": null,
-   "checks": [
-    {
-     "id": "S0",
-     "status": "pass"
-    },
-    {
-     "id": "S1",
-     "status": "pass"
-    },
-    {
-     "id": "S2",
-     "status": "pass"
-    },
-    {
-     "id": "S3",
-     "status": "pass"
-    },
-    {
-     "id": "S4",
-     "status": "pass"
-    },
-    {
-     "id": "S5",
-     "status": "pass"
-    },
-    {
-     "id": "P1",
-     "status": "pass"
-    },
-    {
-     "id": "P2",
-     "status": "pass"
-    },
-    {
-     "id": "P3",
-     "status": "pass"
-    },
-    {
-     "id": "P4",
-     "status": "pass"
-    },
-    {
-     "id": "P5",
-     "status": "pass"
-    },
-    {
-     "id": "P6",
-     "status": "pass"
-    },
-    {
-     "id": "P7",
-     "status": "pass"
-    },
-    {
-     "id": "P9",
-     "status": "pass"
-    },
-    {
-     "id": "P10",
-     "status": "pass"
-    },
-    {
-     "id": "F1",
-     "status": "pass"
-    },
-    {
-     "id": "F2",
-     "status": "pass"
-    },
-    {
-     "id": "F3",
-     "status": "pass"
-    },
-    {
-     "id": "F4",
-     "status": "pass"
-    },
-    {
-     "id": "F5",
-     "status": "pass"
-    },
-    {
-     "id": "F6",
-     "status": "pass"
-    },
-    {
-     "id": "F7",
-     "status": "pass"
-    },
-    {
-     "id": "F8",
-     "status": "pass"
-    },
-    {
-     "id": "F9",
-     "status": "pass"
-    },
-    {
-     "id": "F10",
-     "status": "pass"
-    },
-    {
-     "id": "F11",
-     "status": "pass"
-    },
-    {
-     "id": "F12",
-     "status": "pass"
-    },
-    {
-     "id": "F13",
-     "status": "pass"
-    },
-    {
-     "id": "F14",
-     "status": "pass"
-    },
-    {
-     "id": "F14a",
-     "status": "pass"
-    },
-    {
-     "id": "F15",
-     "status": "pass"
-    },
-    {
-     "id": "F16",
-     "status": "pass"
-    },
-    {
-     "id": "R0",
-     "status": "pass"
-    },
-    {
-     "id": "R1",
-     "status": "pass"
-    },
-    {
-     "id": "R2",
-     "status": "pass"
-    },
-    {
-     "id": "R3",
-     "status": "pass"
-    },
-    {
-     "id": "R4",
-     "status": "pass"
-    },
-    {
-     "id": "R5",
-     "status": "pass"
-    },
-    {
-     "id": "R6",
-     "status": "pass"
-    },
-    {
-     "id": "R7",
-     "status": "pass"
-    },
-    {
-     "id": "R8",
-     "status": "pass"
-    },
-    {
-     "id": "R9",
-     "status": "pass"
-    },
-    {
-     "id": "R10",
-     "status": "pass"
-    },
-    {
-     "id": "R11",
-     "status": "pass"
-    },
-    {
-     "id": "R11a",
-     "status": "pass"
-    },
-    {
-     "id": "R11b",
-     "status": "pass"
-    },
-    {
-     "id": "R11c",
-     "status": "pass"
-    },
-    {
-     "id": "R11d",
-     "status": "pass"
-    },
-    {
-     "id": "R11e",
-     "status": "pass"
-    },
-    {
-     "id": "R11f",
-     "status": "pass"
-    },
-    {
-     "id": "W1",
-     "status": "pass"
-    },
-    {
-     "id": "W2",
-     "status": "pass"
-    },
-    {
-     "id": "W3",
-     "status": "pass"
-    },
-    {
-     "id": "R12",
-     "status": "pass"
-    },
-    {
-     "id": "R13",
-     "status": "pass"
-    },
-    {
-     "id": "R14",
-     "status": "pass"
-    },
-    {
-     "id": "R15",
-     "status": "pass"
-    },
-    {
-     "id": "R16",
-     "status": "pass"
-    },
-    {
-     "id": "R16a",
-     "status": "pass"
-    },
-    {
-     "id": "D1",
-     "status": "pass"
-    },
-    {
-     "id": "G1",
-     "status": "pass"
-    },
-    {
-     "id": "R17",
-     "status": "pass"
-    },
-    {
-     "id": "R18",
-     "status": "pass"
-    },
-    {
-     "id": "R19",
-     "status": "pass"
-    },
-    {
-     "id": "R20",
-     "status": "pass"
-    },
-    {
-     "id": "R20a",
-     "status": "pass"
-    },
-    {
-     "id": "R20b",
-     "status": "pass"
-    },
-    {
-     "id": "R20c",
-     "status": "pass"
-    },
-    {
-     "id": "R21",
-     "status": "pass"
-    },
-    {
-     "id": "C3",
-     "status": "pass"
-    },
-    {
-     "id": "C2",
-     "status": "pass"
-    },
-    {
-     "id": "C1",
-     "status": "pass"
-    },
-    {
-     "id": "C4",
-     "status": "pass"
-    },
-    {
-     "id": "C5",
-     "status": "pass"
-    },
-    {
-     "id": "C6",
-     "status": "pass"
-    },
-    {
-     "id": "C8",
-     "status": "pass"
-    },
-    {
-     "id": "C7",
-     "status": "pass"
-    },
-    {
-     "id": "R23",
-     "status": "pass"
-    },
-    {
-     "id": "R25",
-     "status": "pass"
-    },
-    {
-     "id": "R24",
-     "status": "pass"
-    },
-    {
-     "id": "R22",
-     "status": "pass"
-    },
-    {
-     "id": "U1",
-     "status": "pass"
-    },
-    {
-     "id": "U2",
-     "status": "pass"
-    },
-    {
-     "id": "U3",
-     "status": "pass"
-    },
-    {
-     "id": "B1",
-     "status": "pass"
-    },
-    {
-     "id": "B2",
-     "status": "pass"
-    },
-    {
-     "id": "B3",
-     "status": "pass"
-    },
-    {
-     "id": "X1",
-     "status": "pass"
-    },
-    {
-     "id": "X2",
-     "status": "pass"
-    },
-    {
-     "id": "F20",
-     "status": "pass"
-    },
-    {
-     "id": "F21",
-     "status": "pass"
-    },
-    {
-     "id": "F22",
-     "status": "pass"
-    },
-    {
-     "id": "F23",
-     "status": "pass"
-    },
-    {
-     "id": "R27",
-     "status": "pass"
-    },
-    {
-     "id": "R28",
-     "status": "pass"
-    },
-    {
-     "id": "R29",
-     "status": "pass"
-    },
-    {
-     "id": "R30",
-     "status": "pass"
-    },
-    {
-     "id": "R31",
-     "status": "pass"
-    },
-    {
-     "id": "R11g",
-     "status": "pass"
-    }
-   ]
-  },
-  {
    "slug": "with-silex",
    "project": "With Silex",
    "type": "merchant-paid-api",
@@ -1578,7 +1143,7 @@
    },
    "last_run": "2026-12-17",
    "tested_with": "tested with v1.7.2",
-   "readme_badge": "not checked yet",
+   "readme_badge": "shown",
    "free_run": false,
    "program_end": null,
    "evidence": "https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/with-silex.json",
@@ -2019,7 +1584,7 @@
    "na_reasons": {},
    "last_run": "2026-12-16",
    "tested_with": "tested with v1.7.2",
-   "readme_badge": "not checked yet",
+   "readme_badge": "missing (flagged)",
    "free_run": false,
    "program_end": null,
    "evidence": "https://github.com/atsp-protocol/x402-conformance/blob/main/evidence/impl-matrix/a2a-live-node/run.json",
@@ -2509,7 +2074,7 @@
    },
    "last_run": "2026-12-16",
    "tested_with": "tested with v1.7.2",
-   "readme_badge": "not checked yet",
+   "readme_badge": "shown",
    "free_run": false,
    "program_end": null,
    "evidence": "https://github.com/atsp-protocol/x402-conformance/blob/main/matrix/attestations/sipiteno.json",
@@ -2950,12 +2515,447 @@
    "na_reasons": {},
    "last_run": null,
    "tested_with": "not run yet",
-   "readme_badge": "not checked yet",
+   "readme_badge": "missing (flagged)",
    "free_run": true,
    "program_end": "2027-06-17",
    "evidence": null,
    "badge": null,
    "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/329",
+   "category": "services",
+   "category_label": "Service providers",
+   "how": "not run yet",
+   "attestation": null,
+   "checks": [
+    {
+     "id": "S0",
+     "status": "pass"
+    },
+    {
+     "id": "S1",
+     "status": "pass"
+    },
+    {
+     "id": "S2",
+     "status": "pass"
+    },
+    {
+     "id": "S3",
+     "status": "pass"
+    },
+    {
+     "id": "S4",
+     "status": "pass"
+    },
+    {
+     "id": "S5",
+     "status": "pass"
+    },
+    {
+     "id": "P1",
+     "status": "pass"
+    },
+    {
+     "id": "P2",
+     "status": "pass"
+    },
+    {
+     "id": "P3",
+     "status": "pass"
+    },
+    {
+     "id": "P4",
+     "status": "pass"
+    },
+    {
+     "id": "P5",
+     "status": "pass"
+    },
+    {
+     "id": "P6",
+     "status": "pass"
+    },
+    {
+     "id": "P7",
+     "status": "pass"
+    },
+    {
+     "id": "P9",
+     "status": "pass"
+    },
+    {
+     "id": "P10",
+     "status": "pass"
+    },
+    {
+     "id": "F1",
+     "status": "pass"
+    },
+    {
+     "id": "F2",
+     "status": "pass"
+    },
+    {
+     "id": "F3",
+     "status": "pass"
+    },
+    {
+     "id": "F4",
+     "status": "pass"
+    },
+    {
+     "id": "F5",
+     "status": "pass"
+    },
+    {
+     "id": "F6",
+     "status": "pass"
+    },
+    {
+     "id": "F7",
+     "status": "pass"
+    },
+    {
+     "id": "F8",
+     "status": "pass"
+    },
+    {
+     "id": "F9",
+     "status": "pass"
+    },
+    {
+     "id": "F10",
+     "status": "pass"
+    },
+    {
+     "id": "F11",
+     "status": "pass"
+    },
+    {
+     "id": "F12",
+     "status": "pass"
+    },
+    {
+     "id": "F13",
+     "status": "pass"
+    },
+    {
+     "id": "F14",
+     "status": "pass"
+    },
+    {
+     "id": "F14a",
+     "status": "pass"
+    },
+    {
+     "id": "F15",
+     "status": "pass"
+    },
+    {
+     "id": "F16",
+     "status": "pass"
+    },
+    {
+     "id": "R0",
+     "status": "pass"
+    },
+    {
+     "id": "R1",
+     "status": "pass"
+    },
+    {
+     "id": "R2",
+     "status": "pass"
+    },
+    {
+     "id": "R3",
+     "status": "pass"
+    },
+    {
+     "id": "R4",
+     "status": "pass"
+    },
+    {
+     "id": "R5",
+     "status": "pass"
+    },
+    {
+     "id": "R6",
+     "status": "pass"
+    },
+    {
+     "id": "R7",
+     "status": "pass"
+    },
+    {
+     "id": "R8",
+     "status": "pass"
+    },
+    {
+     "id": "R9",
+     "status": "pass"
+    },
+    {
+     "id": "R10",
+     "status": "pass"
+    },
+    {
+     "id": "R11",
+     "status": "pass"
+    },
+    {
+     "id": "R11a",
+     "status": "pass"
+    },
+    {
+     "id": "R11b",
+     "status": "pass"
+    },
+    {
+     "id": "R11c",
+     "status": "pass"
+    },
+    {
+     "id": "R11d",
+     "status": "pass"
+    },
+    {
+     "id": "R11e",
+     "status": "pass"
+    },
+    {
+     "id": "R11f",
+     "status": "pass"
+    },
+    {
+     "id": "W1",
+     "status": "pass"
+    },
+    {
+     "id": "W2",
+     "status": "pass"
+    },
+    {
+     "id": "W3",
+     "status": "pass"
+    },
+    {
+     "id": "R12",
+     "status": "pass"
+    },
+    {
+     "id": "R13",
+     "status": "pass"
+    },
+    {
+     "id": "R14",
+     "status": "pass"
+    },
+    {
+     "id": "R15",
+     "status": "pass"
+    },
+    {
+     "id": "R16",
+     "status": "pass"
+    },
+    {
+     "id": "R16a",
+     "status": "pass"
+    },
+    {
+     "id": "D1",
+     "status": "pass"
+    },
+    {
+     "id": "G1",
+     "status": "pass"
+    },
+    {
+     "id": "R17",
+     "status": "pass"
+    },
+    {
+     "id": "R18",
+     "status": "pass"
+    },
+    {
+     "id": "R19",
+     "status": "pass"
+    },
+    {
+     "id": "R20",
+     "status": "pass"
+    },
+    {
+     "id": "R20a",
+     "status": "pass"
+    },
+    {
+     "id": "R20b",
+     "status": "pass"
+    },
+    {
+     "id": "R20c",
+     "status": "pass"
+    },
+    {
+     "id": "R21",
+     "status": "pass"
+    },
+    {
+     "id": "C3",
+     "status": "pass"
+    },
+    {
+     "id": "C2",
+     "status": "pass"
+    },
+    {
+     "id": "C1",
+     "status": "pass"
+    },
+    {
+     "id": "C4",
+     "status": "pass"
+    },
+    {
+     "id": "C5",
+     "status": "pass"
+    },
+    {
+     "id": "C6",
+     "status": "pass"
+    },
+    {
+     "id": "C8",
+     "status": "pass"
+    },
+    {
+     "id": "C7",
+     "status": "pass"
+    },
+    {
+     "id": "R23",
+     "status": "pass"
+    },
+    {
+     "id": "R25",
+     "status": "pass"
+    },
+    {
+     "id": "R24",
+     "status": "pass"
+    },
+    {
+     "id": "R22",
+     "status": "pass"
+    },
+    {
+     "id": "U1",
+     "status": "pass"
+    },
+    {
+     "id": "U2",
+     "status": "pass"
+    },
+    {
+     "id": "U3",
+     "status": "pass"
+    },
+    {
+     "id": "B1",
+     "status": "pass"
+    },
+    {
+     "id": "B2",
+     "status": "pass"
+    },
+    {
+     "id": "B3",
+     "status": "pass"
+    },
+    {
+     "id": "X1",
+     "status": "pass"
+    },
+    {
+     "id": "X2",
+     "status": "pass"
+    },
+    {
+     "id": "F20",
+     "status": "pass"
+    },
+    {
+     "id": "F21",
+     "status": "pass"
+    },
+    {
+     "id": "F22",
+     "status": "pass"
+    },
+    {
+     "id": "F23",
+     "status": "pass"
+    },
+    {
+     "id": "R27",
+     "status": "pass"
+    },
+    {
+     "id": "R28",
+     "status": "pass"
+    },
+    {
+     "id": "R29",
+     "status": "pass"
+    },
+    {
+     "id": "R30",
+     "status": "pass"
+    },
+    {
+     "id": "R31",
+     "status": "pass"
+    },
+    {
+     "id": "R11g",
+     "status": "pass"
+    }
+   ]
+  },
+  {
+   "slug": "sitesy",
+   "project": "sitesy",
+   "type": "merchant-paid-api",
+   "repo": "https://github.com/asheeran/sitesy-website-intelligence",
+   "site": null,
+   "languages": [],
+   "chains": [],
+   "networks": [
+    "eip155:8453"
+   ],
+   "environment": "live-not-run",
+   "tier": null,
+   "tier_label": "not run yet",
+   "version": "1.0.1",
+   "contact": null,
+   "suite_tag": null,
+   "suite_status": null,
+   "checks_passed": null,
+   "checks_applicable": null,
+   "exercised": null,
+   "not_applicable": null,
+   "needs_self_hosted": null,
+   "na_reasons": {},
+   "last_run": null,
+   "tested_with": "not run yet",
+   "readme_badge": "shown",
+   "free_run": false,
+   "program_end": "2027-06-16",
+   "evidence": null,
+   "badge": null,
+   "source_issue": null,
    "category": "services",
    "category_label": "Service providers",
    "how": "not run yet",
