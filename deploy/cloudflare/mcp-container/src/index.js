@@ -8,6 +8,7 @@ import { DurableObject } from "cloudflare:workers";
 import { MCP_TTL_S, forCache, mcpCacheable, mcpKey } from "../../edge-cache.js";
 import { wellKnown } from "../../well-known/well-known.js";
 import { containerFetch, handleFetch, unavailable } from "./front.mjs";
+import catalog from "../../../../agent/catalog.json";
 
 // Settings passed to the container. TRUST_PROXY=cloudflare makes the rate limit key on CF-Connecting-IP (otherwise
 // every caller shares the one address this Worker connects from). The paid tier's settings (XC-281) come from the
@@ -38,7 +39,7 @@ export default {
   async fetch(request, env, ctx) {
     try {
       if (request.method === "GET") {
-        const w = wellKnown(new URL(request.url).pathname, env);
+        const w = wellKnown(new URL(request.url).pathname, env, catalog);
         if (w) return w;
       }
       if (request.method !== "POST") return await handleFetch(request, env);

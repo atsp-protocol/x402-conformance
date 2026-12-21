@@ -82,17 +82,26 @@ export function llmsTxt(env) {
     ...(paidOn(env)
       ? [`- Full run (x402, testnet only; free inside a project's free-run window): ${mcp}/full-run?url=<paid URL>`] : []),
     `- The Range, deliberately broken answers to test a client against: ${range}/range`,
+    `- Every check in full (spec text, fix, how it runs, results): ${mcp}/agent/catalog.json`,
     `- Agent card: ${mcp}/.well-known/agent.json`,
     ...(paidOn(env) ? [`- x402 manifest: ${mcp}/.well-known/x402`] : []), "",
     "## Run it yourself", "", `- ${REPO}`, `- ${REPO}/blob/main/docs/USING.md`, ""].join("\n");
 }
 
-/** The answer for a discovery path, or null when the path is not one of them. */
-export function wellKnown(path, env) {
+/** agent/catalog.json as the repository holds it, byte for byte: the Worker bundles the parsed file, and the generator
+ * writes it with two-space indentation and a final newline (tests/test_full_catalog.py holds the two equal). */
+export const catalogText = (catalog) => JSON.stringify(catalog, null, 2) + "\n";
+
+/** The answer for a discovery path, or null when the path is not one of them. `catalog` is agent/catalog.json. */
+export function wellKnown(path, env, catalog = null) {
   const json = (o) => o ? new Response(JSON.stringify(o, null, 1), { headers: { "content-type": "application/json" } })
     : new Response("not configured", { status: 404 });
   if (path === "/.well-known/agent.json" || path === "/.well-known/agent-card.json") return json(agentCard(env));
   if (path === "/.well-known/x402") return json(manifest(env));
+  if (path === "/agent/catalog.json") {
+    return catalog ? new Response(catalogText(catalog), { headers: { "content-type": "application/json" } })
+      : new Response("not configured", { status: 404 });
+  }
   if (path === "/llms.txt") {
     const t = llmsTxt(env);
     return t ? new Response(t, { headers: { "content-type": "text/plain; charset=utf-8" } }) : new Response("not configured", { status: 404 });
