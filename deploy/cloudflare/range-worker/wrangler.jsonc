@@ -5,5 +5,7 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   // the custom domain (hosts.json range_base); workers.dev stays as a fallback
-  "routes": [{ "pattern": "range.x402conformance.dev", "custom_domain": true }]
+  "routes": [{ "pattern": "range.x402conformance.dev", "custom_domain": true }],
+  // the usage counters (XC-315) live in the MCP Worker, which must be deployed before this one
+  "durable_objects": { "bindings": [{ "name": "STATS", "class_name": "UsageStats", "script_name": "x402conf-mcp" }] }
 }

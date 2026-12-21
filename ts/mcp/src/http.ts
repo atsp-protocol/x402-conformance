@@ -5,7 +5,8 @@
 // Only AGENT_TOOLS are served: the facilitator double and the probe need to reach YOUR server on YOUR machine,
 // which a hosted process cannot do. Every outbound request goes through guardedFetch (installed as the global fetch
 // for this dedicated process): http(s) only, no credentials in the URL, no redirects, and no private, loopback,
-// link-local or metadata address. A per-IP rate limit bounds what one caller can spend.
+// link-local or metadata address. Volume is never refused (XC-313): only clear abuse is limited, and each limit is
+// logged, never with an address or a URL.
 import { lookup } from "node:dns/promises";
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { isIP } from "node:net";
@@ -14,6 +15,7 @@ import { createServer } from "./server.js";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { AGENT_TOOLS } from "./tools.js";
+import { handleCheck } from "./check-http.js";
 import { createPaidTier, handleFullRun, paidConfigFromEnv, registerPaidTool, type PaidConfig, type PaidTier } from "./paid.js";
 import { OAUTH_PATHS, bearer, handleOAuth, oauthConfigFromEnv, unauthorized, type OAuthConfig } from "./oauth.js";
 
@@ -96,7 +98,12 @@ export function pinnedLookup(address: string) {
 
 const MAX_BODY = 1 << 20;
 const WINDOW_MS = 60_000;
-const MAX_PER_WINDOW = 30;
+/** More than this many requests a minute from one client is abuse, not volume (XC-313). */
+export const MAX_PER_WINDOW = 600;
+
+let logLimit = (line: string): void => { process.stderr.write(`x402-conformance-mcp-http: ${line}\n`); };
+/** Tests only: read what is logged. */
+export function setLimitLogForTests(fn: typeof logLimit): void { logLimit = fn; }
 
 /** True for an address a hosted probe must never reach: loopback, private, link-local, metadata, multicast. */
 export function isPrivateAddress(address: string): boolean {
@@ -144,15 +151,21 @@ export function hextets(address: string): number[] | null {
 
 /** fetch with a host policy: http(s) only, no credentials, no redirects, and every resolved address public. */
 export async function guardedFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
+  const refuse = (what: string, why: string): Error => {
+    logLimit(`limited: the outbound guard refused a request (${why})`);   // never the URL or the host
+    return new Error(what);
+  };
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
-  if (!["http:", "https:"].includes(url.protocol)) throw new Error(`refused ${url.protocol}: http or https only`);
-  if (url.username || url.password) throw new Error("refused a URL carrying credentials");
+  if (!["http:", "https:"].includes(url.protocol)) throw refuse(`refused ${url.protocol}: http or https only`, "not http or https");
+  if (url.username || url.password) throw refuse("refused a URL carrying credentials", "credentials in the URL");
   // The paid tier's facilitator (XC-281): its exact origin was fixed by the operator at start, never by a caller.
   if (trusted.has(url.origin)) return send(url, { ...init, redirect: "manual" });
   const host = url.hostname.replace(/^\[|\]$/g, "");
   const addresses = isIP(host) ? [host] : await resolveHost(host);
   if (!addresses.length) throw new Error(`refused ${host}: it resolves to nothing`);
-  for (const a of addresses) if (isPrivateAddress(a)) throw new Error(`refused ${host}: it resolves to a private or local address`);
+  for (const a of addresses) {
+    if (isPrivateAddress(a)) throw refuse(`refused ${host}: it resolves to a private or local address`, "a private or local address");
+  }
   // connect to the address just checked (not to a fresh DNS answer), with the original host for TLS and Host
   return send(url, { ...init, redirect: "manual", lookup: pinnedLookup(addresses[0]) });
 }
@@ -186,16 +199,20 @@ export function installGuard(): void {
   globalThis.fetch = guardedFetch as typeof fetch;
 }
 
-const hits = new Map<string, number[]>();
+const windows = new Map<string, { start: number; n: number }>();
 
-/** A per-IP sliding window. Exported for the test; the server calls it per request. */
-export function allowed(ip: string, now = Date.now()): boolean {
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
-  if (recent.length >= MAX_PER_WINDOW) { hits.set(ip, recent); return false; }
-  recent.push(now);
-  hits.set(ip, recent);
-  if (hits.size > 10_000) for (const [k, v] of hits) if (!v.some((t) => now - t < WINDOW_MS)) hits.delete(k);
-  return true;
+/** Whether one more request of `client` is served: MAX_PER_WINDOW in a window of a minute that opens with its first
+ * request. Passing it is logged once a window. Exported for the test; the server calls it per request. */
+export function allowed(client: string, now = Date.now()): boolean {
+  let w = windows.get(client);
+  if (!w || now - w.start >= WINDOW_MS) {
+    if (windows.size > 10_000) for (const [k, v] of windows) if (now - v.start >= WINDOW_MS) windows.delete(k);
+    w = { start: now, n: 0 };
+    windows.set(client, w);
+  }
+  w.n++;
+  if (w.n === MAX_PER_WINDOW + 1) logLimit(`limited: one client passed ${MAX_PER_WINDOW} requests in a minute`);
+  return w.n <= MAX_PER_WINDOW;
 }
 
 async function body(req: IncomingMessage): Promise<unknown> {
@@ -229,10 +246,12 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
   cors(res);
   if (req.method === "OPTIONS") { res.writeHead(204).end(); return; }
   if (req.method === "GET" && (req.url ?? "/") === "/healthz") { res.writeHead(200, { "content-type": "text/plain" }).end("ok"); return; }
-  const ip = clientAddress(req);
-  if (!allowed(ip)) {
+  // One count for everything a client asks, but for the GET stream a standard MCP client opens and never uses: that has
+  // a count of its own, so a hundred agents behind one address are not limited by it, and a flood of them still is.
+  const stream = req.method === "GET" && (req.url ?? "/").split("?")[0] === "/mcp";
+  if (!allowed(clientAddress(req) + (stream ? " stream" : ""))) {
     res.writeHead(429, { "content-type": "application/json", "retry-after": "60" });
-    res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "rate limited: 30 requests a minute" }, id: null }));
+    res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: `limited: more than ${MAX_PER_WINDOW} requests a minute from one client` }, id: null }));
     return;
   }
   const path = (req.url ?? "/").split("?")[0];
@@ -245,6 +264,7 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
     return;
   }
   if (oauth && bearer(oauth, req) === null) { unauthorized(oauth, res); return; }
+  if (req.method === "GET" && path === "/check") { void handleCheck(req, res); return; }
   if (paidTier && req.method === "GET" && (req.url ?? "").split("?")[0] === "/full-run") {
     const tier = paidTier;
     void handleFullRun(req, res, tier).catch((e: unknown) => {

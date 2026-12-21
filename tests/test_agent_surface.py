@@ -305,6 +305,8 @@ class HostedSurfaces(unittest.TestCase):
             with open(os.path.join(ROOT, name), encoding="utf-8") as f:
                 text = f.read()
             named = set(re.findall(r"https://[\w.-]*(?:x402conformance\.dev|workers\.dev)[^\s`)]*", text))
+            if name == "README.md":   # its usage badges (XC-315) are read from the same MCP host, under /stats/badge/
+                named = {u for u in named if not u.startswith(hosts["mcp_base"] + "/stats/badge/")}
             self.assertEqual(named, want, name)
             self.assertEqual(built[name], text, name)
             # another hosts.json gives other addresses, and none gives none: nothing here is typed

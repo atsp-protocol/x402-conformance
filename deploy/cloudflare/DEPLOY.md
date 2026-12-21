@@ -13,6 +13,11 @@ repository. Each section's heading says when it was last run.
 ## 0. Once: log in, in your own shell (run by the owner, 20 Dec 2026)
     npx wrangler login
 
+## Order
+Deploy the MCP Worker (section 2) before the Range (section 1): the Range counts its hits in a class of the MCP Worker
+(XC-315, `UsageStats` in stats.js), and a binding to a class that is not deployed yet is refused. The counters need no
+token and no setting. `GET /stats` on the MCP host shows them. NOT RUN with the counters yet.
+
 ## 1. The Range (a plain Worker, static answers) (run by the owner, 20 Dec 2026)
     cd deploy/cloudflare/range-worker && npx wrangler deploy
     ../verify.sh "$(python3 -c "import json;print(json.load(open('../hosts.json'))['range_base'])")"
@@ -44,7 +49,16 @@ Full runs wait in one queue (XC-291) at its defaults, 4 at once and 120 s at mos
 (not charged); the Worker does not pass X402_FULL_RUN_CONCURRENCY or X402_FULL_RUN_MAX_WAIT_MS, so these are not set
 from here. The paid path verifies a payment before the run waits, so the longest wait plus the longest run must stay
 under the offer's maxTimeoutSeconds (300 s, the @x402/core default), or the settlement can fail after the work is done:
-keep that in mind before raising the wait.
+keep that in mind before raising the wait. The front Worker waits 180 s for an answer, so it never cuts off a caller
+that is still in the queue.
+
+Volume (XC-313). No caller is refused for volume: fixed answers come from the edge, bursts wait in the queue, and the
+front Worker spreads requests over up to 10 containers (`max_instances`), one more for every 8 in progress. An idle
+container stops, and Cloudflare bills a container only while it runs. One client is limited past 600 requests a minute,
+counted in each container (the GET stream an MCP client opens has a count of its own); every limit is a line in the container's log that starts with `limited:`, with no address and
+no URL. When the log shows `slow queue:` lines (a run waited 10 s or more), give each container a larger size: add
+`"instance_type": "basic"` (then `"standard-1"`) beside `max_instances` and deploy again. Larger sizes cost more while
+they run: https://developers.cloudflare.com/containers/pricing/
 
 Sign-in (XC-309) is off unless you set its settings; anonymous read-only access is the default either way. Some
 remote stores need sign-in. To turn it on, create a GitHub OAuth app (GitHub, Settings, Developer settings, OAuth
@@ -69,6 +83,10 @@ Then:
     npx wrangler deploy
     npx wrangler containers list
     curl -fsS "$(python3 -c "import json;print(json.load(open('../hosts.json'))['mcp_base'])")/healthz"
+
+    curl -fsS "$(python3 -c "import json;print(json.load(open('../hosts.json'))['mcp_base'])")/stats"
+
+`/stats` answers the usage counters as JSON, all 0 on the first deploy.
 
 `/healthz` is answered by the front Worker itself, without waiting for the container, so it stays a
 `200 ok` even while the container is cold or failed; `/mcp` is the one that needs the container, and answers

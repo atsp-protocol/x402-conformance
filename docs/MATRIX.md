@@ -35,6 +35,11 @@ not a certification of x402 conformance.
 A package row the owner adds the same way as a live unpaid one (`tools/owner_add.py --mode package`) carries the package
 label and runs the same container on the owner's machine instead of GitHub's runner.
 
+An owner-added row's evidence is bound to the row by a hash, and the owner signs that evidence. The hash leaves out the
+row's `release` block: it holds only the public release facts the weekly check records (the latest release, the default
+branch commit, whether the README links the badge), so recording them leaves the row's tier, counts and badge as they
+are. Any other change to the row unbinds the evidence, and the row then shows no tier until the owner adds it again.
+
 ### Maintainer runs, by arrangement
 
 For a project that cannot use tier 1 or tier 2 (a facilitator, an SDK or an MCP tool with no paid URL, or no CI step),

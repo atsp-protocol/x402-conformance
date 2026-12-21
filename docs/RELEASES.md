@@ -53,6 +53,11 @@ every snippet an adopter copies now names `@v2` (XC-297). It closes the release 
 - The hosted Range and MCP surface on Cloudflare (XC-275, XC-279), their discovery files (XC-277), edge caching of
   answers that are the same for every caller (XC-290), the paid Full External
   Assessment on testnets (XC-281, XC-320) with a queue (XC-291).
+- `GET /check?url=` on the hosted surface: the free P1-P7 check for callers that do not speak MCP, and `/openapi.json`,
+  which describes every hosted HTTP route (XC-312).
+- Usage counters for both hosted surfaces, as numbers only, with a public usage page (XC-315). Nothing you run on your
+  own machine or in your own CI reports anything.
+- The agent adoption path is tested end to end, from llms.txt to an open pull request that waits for the user (XC-329).
 - The hosted service sends a target only unpaid GETs unless the target's own origin serves a permission record (XC-318),
   and reads at most 1 MiB of an answer (XC-317).
 - An agent takes an adoption up to the opened pull request. The merge and the listing are the user's own acts, on any
