@@ -75,6 +75,13 @@ class Gate(unittest.TestCase):
         # an empty reason is not a reason
         self.assertTrue(changelog.gate_problems(["src/x.py"], ["x\n\nChangelog: none - "]))
 
+    def test_ci_runs_the_check_beside_the_gate_so_an_empty_fragment_fails(self) -> None:
+        ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("python3 tools/changelog.py --check && python3 tools/changelog.py --gate --base", ci)
+        root = repo()
+        (root / "changes" / "empty.md").write_text("\n", encoding="utf-8")
+        self.assertEqual(changelog.main(["--root", str(root), "--check"]), 1)
+
     def test_deleting_a_fragment_is_not_adding_one(self) -> None:
         root = repo()
         def git(*a: str) -> None:
