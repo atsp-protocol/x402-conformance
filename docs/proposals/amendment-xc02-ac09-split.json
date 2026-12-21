@@ -1,0 +1,46 @@
+{
+ "about": "Record of the owner-signed amendment that splits the signed criterion XC-02-AC09 into two suite halves (XC-02-AC09 keeps part 1; a new XC-02-AC09b carries part 2), prepared and signed by the owner on 20 December 2026 and merged into proofline.json with its signature in proofline.json.sig (pull request #439, branch xc02-ac09-split). This file is the repository's provenance copy, following the docs/proposals/ convention; the signing application's own records under .proofline/ are machine-local state and are not tracked (the directory is gitignored as of the same change).",
+ "schema": "proofline/1",
+ "status": "merged into proofline.json (signed)",
+ "proposed_by": "mgillr",
+ "target": "proofline.json tasks[XC-02].criteria[XC-02-AC09]",
+ "applies_after": [
+  "XC-02"
+ ],
+ "tasks": [],
+ "changes": [
+  {
+   "task": "XC-02",
+   "field": "criteria[XC-02-AC09].statement",
+   "from": "Suite part 1 green (tests/test_[a-l]*.py): >= 15 tests, none skipped",
+   "to": "Suite part 1 green (tests/test_[a-f]*.py): >= 15 tests, none skipped",
+   "why": "The suite grew past what one discover pattern over test_[a-l]*.py runs inside the criterion's 300 s timeout; part 1 narrows to tests/test_[a-f]*.py."
+  },
+  {
+   "task": "XC-02",
+   "field": "criteria[XC-02-AC09].verifier.cmd",
+   "from": "PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_[a-l]*.py'",
+   "to": "PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_[a-f]*.py'",
+   "why": "Part 1 runs only the a-to-f modules; min_tests 15, max_skipped 0 and timeout_s 300 are unchanged."
+  },
+  {
+   "task": "XC-02",
+   "field": "criteria (new)",
+   "from": null,
+   "to": {
+    "id": "XC-02-AC09b",
+    "mandatory": true,
+    "statement": "Suite part 2 green (tests/test_[g-l]*.py): >= 15 tests, none skipped",
+    "verifier": {
+     "type": "command",
+     "cmd": "PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_[g-l]*.py'",
+     "min_tests": 15,
+     "max_skipped": 0,
+     "timeout_s": 300
+    }
+   },
+   "why": "Every criterion still runs in exactly one vv shard; the second half covers the g-to-l modules part 1 gave up, with the same min_tests, max_skipped and timeout as part 1, so neither half can hide behind the other. The id suffix b matches the half's role, the first half keeping its signed id XC-02-AC09."
+  }
+ ],
+ "why": "The single 300 s criterion began to exceed its timeout as the suite grew; splitting it keeps the signed per-criterion timeout honest instead of raising the timeout, which the contract's stop rules forbid."
+}
