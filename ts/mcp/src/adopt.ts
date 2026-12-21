@@ -31,12 +31,13 @@ export class AdoptionSession {
 
 export interface AdoptResult { text: string; data: Record<string, unknown> }
 
-/** XC-289: the one grant, only from the words the user typed in their own adoption request (passed by the agent as
- * `grant`), never from an elicitation answer. It counts only if those words name both merge and listing. */
-export function oneGrant(words: unknown): string | null {
-  if (typeof words !== "string") return null;
-  const w = words.trim();
-  return w && /\bmerg/i.test(w) && /\blist/i.test(w) ? w : null;
+/** Merge and listing are the user's own acts: no text an agent passes is authority for either.
+ *
+ * This used to accept any string that contained words like "merge" and "list", so "I do not authorize you to merge or
+ * list anything" counted as a grant. Text cannot establish who typed it either, so the refusal is the whole function:
+ * a caller that passes grant words gets null, never a decision. */
+export function oneGrant(_words: unknown): string | null {
+  return null;
 }
 
 /** The shape of every answer x402_adopt gives, advertised as its outputSchema: the plan once the request is recorded,
@@ -46,15 +47,15 @@ export const ADOPT_OUTPUT = {
   standing_consent: z.array(z.string()).optional().describe("what the request covers with no further question"),
   listing: z.string().optional().describe("how a listing is granted: only by the user's own merge"),
   listing_granted: z.boolean().optional().describe("always false here: an answer is never listing consent"),
-  one_grant: z.string().nullable().optional().describe("the user's own grant words, verbatim, when they named merge and listing (XC-289)"),
-  merge_by_agent: z.boolean().optional().describe("true only with a one grant: the agent may merge its own pull request"),
+  one_grant: z.string().nullable().optional().describe("always null: merge and listing are the user's own acts"),
+  merge_by_agent: z.boolean().optional().describe("always false: the agent never merges or lists"),
   request: z.string().optional().describe("the request text, for a client that cannot be asked through MCP"),
   steps: z.array(z.object({
     id: z.string(), title: z.string(), requires_consent: z.boolean(), consent: z.array(z.string()).optional(),
   })).describe("the adoption steps, empty until the request is recorded"),
 };
 
-function plan(adoption: any, grant: string | null = null): AdoptResult {
+function plan(adoption: any): AdoptResult {
   const steps = adoption.steps.map((s: any) => ({ id: s.id, title: s.title, requires_consent: s.requires_consent,
     ...(s.consent ? { consent: s.consent } : {}) }));
   return {
@@ -62,18 +63,15 @@ function plan(adoption: any, grant: string | null = null): AdoptResult {
       "nothing more is asked for those. The listing is granted only by your own merge of the pull request. " +
       `Steps: ${steps.map((s: any) => s.id).join(", ")}. The full plan is agent/adopt.json.`,
     data: { requested: true, standing_consent: adoption.autonomy.standing_consent.covers,
-      listing: grant ? "granted by the user's one grant, quoted verbatim in the pull request description"
-        : "granted only by the user's own merge of the pull request",
-      listing_granted: false, one_grant: grant, merge_by_agent: grant !== null, steps },
+      listing: "granted only by the user's own merge of the pull request",
+      listing_granted: false, one_grant: null, merge_by_agent: false, steps },
   };
 }
 
 /** One call of x402_adopt. `server` is the low-level server, for the client's capabilities and elicitation. */
 export async function adopt(server: Server, session: AdoptionSession, adoption: any = loadAdoption(),
-    grantWords?: unknown): Promise<AdoptResult> {
-  const grant = oneGrant(grantWords);
-  if (grant) session.requested = true;   // the user's own words asking to adopt, with the grant: no question needed
-  if (session.requested) return plan(adoption, grant);
+    _grantWords?: unknown): Promise<AdoptResult> {
+  if (session.requested) return plan(adoption);
   if (!server.getClientCapabilities()?.elicitation) {
     return { text: `${REQUEST_TEXT} This client cannot be asked through MCP, so nothing is assumed: ask the user, and ` +
         "call this tool again with their request in the conversation.",
