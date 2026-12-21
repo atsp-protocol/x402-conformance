@@ -53,6 +53,15 @@ every snippet an adopter copies now names `@v2` (XC-297). It closes the release 
 - The hosted Range and MCP surface on Cloudflare (XC-275, XC-279), their discovery files (XC-277), edge caching of
   answers that are the same for every caller (XC-290), the paid Full External
   Assessment on testnets (XC-281, XC-320) with a queue (XC-291).
+- The hosted service sends a target only unpaid GETs unless the target's own origin serves a permission record (XC-318),
+  and reads at most 1 MiB of an answer (XC-317).
+- An agent takes an adoption up to the opened pull request. The merge and the listing are the user's own acts, on any
+  wording (XC-289); the agent index, llms.txt, AGENTS.md, the README and the skill name the hosted addresses (XC-305).
+- Off unless the owner configures it: sign-in on the hosted MCP server for stores that require it (XC-309). An uptime
+  check of both hosted surfaces runs every 5 minutes (XC-314).
+- Changelog entries are one file per change, assembled at release (XC-299); a square mark and its icon set (XC-307).
+- The full public catalogue, agent/catalog.json: every check's spec text, fix, route and results (XC-324), and a recorded
+  walk of all 99 checks on the route each names (XC-330).
 - F16 now passes only a refusal for a network reason (XC-255): a grading change for facilitators that refused the
   signed payment for another reason.
 - The lean README with the earlier sections in docs/GUIDE.md (XC-292), the launch page (XC-295), client mode in the
