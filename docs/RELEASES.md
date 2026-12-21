@@ -51,7 +51,8 @@ every snippet an adopter copies now names `@v2` (XC-297). It closes the release 
 - One convention for every subcommand of both CLIs: `--json`, `--list-checks` and `--timeout` (XC-294); the Action
   runs a prebuilt, pinned probe, so nothing is installed or compiled on the user's runner.
 - The hosted Range and MCP surface on Cloudflare (XC-275, XC-279), their discovery files (XC-277), edge caching of
-  answers that are the same for every caller (XC-290), the paid full run on testnets (XC-281) with a queue (XC-291).
+  answers that are the same for every caller (XC-290), the paid Full External
+  Assessment on testnets (XC-281, XC-320) with a queue (XC-291).
 - F16 now passes only a refusal for a network reason (XC-255): a grading change for facilitators that refused the
   signed payment for another reason.
 - The lean README with the earlier sections in docs/GUIDE.md (XC-292), the launch page (XC-295), client mode in the

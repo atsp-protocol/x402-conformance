@@ -10,9 +10,16 @@
   read-only access stays the default; nothing is stored or logged; redirect URIs are an exact allow-list.
 
 ## 2.0.0 (2026-12-20)
+- XC-320: the paid hosted run is called the Full External Assessment in every text that describes it, and each says
+  which checks it runs (P1-P7; R16a, R24 and D1 with a permission record) and that local or self-hosted runs cover the
+  rest. The tool name x402_full_run and GET /full-run are unchanged.
 - XC-317: the hosted outbound client reads at most 1 MiB of an answer (MAX_OUTBOUND_BODY, as the Python path). Past it
   the connection is closed and the request fails naming the cap, so the check is not graded and can never pass; a
   hostile or broken target can no longer make the hosted process buffer an unbounded body.
+- XC-318: a hosted assessment sends a target only unpaid GETs unless the target's own origin serves a permission record
+  at /.well-known/x402-conformance-permission.json naming that origin, the checks and methods it allows, a purpose, an
+  expiry and who authorised it. Without one, R16a, R24 and D1 are not run, with the reason; free text in
+  operator_permission unlocks nothing. The report names the record's URL and SHA-256. Local runs are unchanged.
 - Also claimed in this release (their criteria pass on main): the agent adoption surface whose consent steps match
   the repository's rules (XC-268); the Glama maintainer manifest (XC-271); MCP resources and typed tool output
   (XC-272); the agent skill, SKILL.md (XC-273); and the 1.8.0 release task itself (XC-218).

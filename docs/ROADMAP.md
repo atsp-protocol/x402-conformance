@@ -348,8 +348,8 @@ compatibility matrix, the Lean models and every result I publish. All of it runs
   with no overall score and no certification wording.
   The owner made a second exception on 19 Dec 2026 (XC-279): a hosted, read-only Range and MCP surface, which serve
   static broken answers and the suite's read-only tools; neither stores what a caller sends, and neither pays. The MCP
-  surface also sells one thing, a paid full run on testnets (XC-281): the caller pays for that run, and the surface
-  itself never pays anyone.
+  surface also sells one thing, the Full External Assessment on testnets (XC-281): the caller pays for that run, and the
+  surface itself never pays anyone.
 - **Shallow checks** added to raise the count. Each check has to meet the bar above.
 - **Mainnet probes** or anything else that submits a real payment or creates financial risk.
 - **Every chain, SDK and extension at once.** Depth on payment-to-resource safety comes first.
