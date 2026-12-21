@@ -535,13 +535,16 @@ def _hosted(root: str) -> dict[str, str]:
 
 
 HOSTED_BLOCK = re.compile(r"(<!-- hosted:begin[^\n]*-->\n).*?(<!-- hosted:end -->)", re.S)
+HOSTED_INLINE = re.compile(r"(<!-- hosted:(mcp|range) -->)[^\n]*?(<!-- /hosted:\2 -->)")
+HOSTED_FILES = ("AGENTS.md", "README.md", "skills/x402-conformance/SKILL.md")
 
 
 def with_hosted(text: str, hosted: dict[str, str]) -> str:
-    """text with its marked block naming the hosted surfaces; the block is empty when no address is known."""
+    """text with its marked places naming the hosted surfaces; they are empty when no address is known."""
     lines = (f"With nothing to install: the hosted MCP server at `{hosted['mcp']}` (Streamable HTTP, unpaid requests only),\n"
              f"and the Range at `{hosted['range']}`, public cases that each trip one named check.\n") if hosted else ""
-    return HOSTED_BLOCK.sub(lambda m: m.group(1) + lines + m.group(2), text)
+    text = HOSTED_BLOCK.sub(lambda m: m.group(1) + lines + m.group(2), text)
+    return HOSTED_INLINE.sub(lambda m: m.group(1) + (f"`{hosted[m.group(2)]}`" if hosted else "") + m.group(3), text)
 
 
 def _index(version: str, catalog: dict[str, object], tag: str, hosted: dict[str, str]) -> dict[str, object]:
@@ -665,10 +668,13 @@ def build(root: str = ROOT) -> dict[str, str]:
             continue
         with open(full, encoding="utf-8") as f:
             out[path] = with_major_tag(f.read(), tag)
-    agents = os.path.join(root, "AGENTS.md")
-    if os.path.isfile(agents):
-        with open(agents, encoding="utf-8") as f:
-            out["AGENTS.md"] = with_hosted(f.read(), hosted)
+    for path in HOSTED_FILES:
+        full = os.path.join(root, path)
+        if path not in out and os.path.isfile(full):
+            with open(full, encoding="utf-8") as f:
+                out[path] = f.read()
+        if path in out:
+            out[path] = with_hosted(out[path], hosted)
     return out
 
 

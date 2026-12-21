@@ -33,6 +33,10 @@ Over MCP (install with `{ "mcpServers": { "x402-conformance": { "command": "npx"
 | `x402_share_case` | prepare an anonymised corpus case and the issue link |
 | `x402_adopt` | the adoption plan for this repository: it asks the user before any step, and an answer is never consent to a listing, which only the user's own merge grants |
 
+With nothing to install, a client that takes a remote server can use <!-- hosted:mcp -->`https://mcp.x402conformance.dev/mcp`<!-- /hosted:mcp -->
+(Streamable HTTP). It serves `x402_check_payment_required`, `x402_explain_check` and `x402_share_case`. The
+Range, <!-- hosted:range -->`https://range.x402conformance.dev/range`<!-- /hosted:range -->, holds public cases that each trip one named check.
+
 Without MCP: `npx -y x402-conformance-svm resource --url <url>`, `npx -y x402-conformance-svm demo`,
 or `pipx run --spec x402-conformance x402conf --help`.
 

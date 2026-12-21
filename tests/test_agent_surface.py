@@ -294,17 +294,25 @@ class HostedSurfaces(unittest.TestCase):
             for real in hosts["mcp_base"], hosts["range_base"]:
                 self.assertNotIn(real, files[name], name)
 
-    def test_agents_md_names_both_at_the_hosts_json_addresses(self) -> None:
-        with open(os.path.join(ROOT, "AGENTS.md"), encoding="utf-8") as f:
-            text = f.read()
+    def test_agents_md_the_readme_and_the_skill_name_both_hosted_addresses_from_hosts_json(self) -> None:
         with open(os.path.join(ROOT, "deploy", "cloudflare", "hosts.json"), encoding="utf-8") as f:
             hosts = json.load(f)
-        self.assertIn(hosts["mcp_base"] + "/mcp", text)
-        self.assertIn(hosts["range_base"] + "/range", text)
-        self.assertEqual(agent_surface.build(ROOT)["AGENTS.md"], text)
-        other = agent_surface.with_hosted(text, {"mcp": "https://m.example.test/mcp", "range": "https://r.example.test/range"})
-        self.assertNotIn(hosts["mcp_base"], other)
-        self.assertNotIn(hosts["mcp_base"], agent_surface.with_hosted(text, {}))
+        want = {hosts["mcp_base"] + "/mcp", hosts["range_base"] + "/range"}
+        built = agent_surface.build(ROOT)
+        for name in ("AGENTS.md", "README.md", "skills/x402-conformance/SKILL.md"):
+            with open(os.path.join(ROOT, name), encoding="utf-8") as f:
+                text = f.read()
+            named = set(re.findall(r"https://[\w.-]*(?:x402conformance\.dev|workers\.dev)[^\s`)]*", text))
+            self.assertEqual(named, want, name)
+            self.assertEqual(built[name], text, name)
+            # another hosts.json gives other addresses, and none gives none: nothing here is typed
+            other = agent_surface.with_hosted(text, {"mcp": "https://m.example.test/mcp",
+                                                     "range": "https://r.example.test/range"})
+            self.assertIn("https://m.example.test/mcp", other, name)
+            self.assertIn("https://r.example.test/range", other, name)
+            for changed in (other, agent_surface.with_hosted(text, {})):
+                for url in want:
+                    self.assertNotIn(url, changed, name)
 
     def test_without_hosts_json_the_surface_still_builds_and_names_no_hosted_address(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
