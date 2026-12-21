@@ -34,17 +34,43 @@ let resolveHost: (host: string) => Promise<string[]> = async (host) => (await lo
 /** Tests only: replace name resolution. */
 export function setResolveForTests(fn: typeof resolveHost): void { resolveHost = fn; }
 
+/** The most an outbound answer's body may hold (XC-317): 1 MiB, as the Python path reads. A target that answers more
+ * is cut off at the cap, so a hostile or broken target cannot exhaust the hosted process. */
+export const MAX_OUTBOUND_BODY = 1 << 20;
+
+/** The error an outbound answer over the cap ends in: the check that sent the request is not graded, never passed. */
+export class OutboundTooLarge extends Error {
+  constructor(readonly cap = MAX_OUTBOUND_BODY) {
+    super(`the answer is larger than ${cap} bytes, the hosted cap: the connection was closed and the check is not graded`);
+    this.name = "OutboundTooLarge";
+  }
+}
+
 /** Send one request with node:http(s), never following a redirect, connecting through the given lookup; the answer
- * comes back as a fetch Response. Used instead of the global fetch, which installGuard replaces. */
-function nodeSend(url: URL, init: any): Promise<Response> {
+ * comes back as a fetch Response. Used instead of the global fetch, which installGuard replaces. The body is read up
+ * to MAX_OUTBOUND_BODY; past it the connection is destroyed and the request fails with OutboundTooLarge. */
+export function nodeSend(url: URL, init: any, cap = MAX_OUTBOUND_BODY): Promise<Response> {
   return new Promise((resolve, reject) => {
     const req = (url.protocol === "https:" ? httpsRequest : httpRequest)(url, {
       method: init.method ?? "GET", headers: init.headers ? Object.fromEntries(new Headers(init.headers)) : {},
       lookup: init.lookup, servername: url.hostname, signal: init.signal,
     }, (res) => {
       const chunks: Buffer[] = [];
-      res.on("data", (c: Buffer) => chunks.push(c));
+      let size = 0, over = false;
+      res.on("data", (c: Buffer) => {
+        if (over) return;
+        size += c.length;
+        if (size > cap) {
+          over = true;
+          reject(new OutboundTooLarge(cap));
+          res.destroy();
+          req.destroy();
+          return;
+        }
+        chunks.push(c);
+      });
       res.on("end", () => {
+        if (over) return;
         const headers = new Headers();
         for (const [k, v] of Object.entries(res.headers)) {
           if (Array.isArray(v)) v.forEach((x) => headers.append(k, x)); else if (v !== undefined) headers.set(k, String(v));
