@@ -55,7 +55,7 @@ that is still in the queue.
 Volume (XC-313). No caller is refused for volume: fixed answers come from the edge, bursts wait in the queue, and the
 front Worker spreads requests over up to 10 containers (`max_instances`), one more for every 8 in progress. An idle
 container stops, and Cloudflare bills a container only while it runs. One client is limited past 600 requests a minute,
-counted in each container; every limit is a line in the container's log that starts with `limited:`, with no address and
+counted in each container (the GET stream an MCP client opens has a count of its own); every limit is a line in the container's log that starts with `limited:`, with no address and
 no URL. When the log shows `slow queue:` lines (a run waited 10 s or more), give each container a larger size: add
 `"instance_type": "basic"` (then `"standard-1"`) beside `max_instances` and deploy again. Larger sizes cost more while
 they run: https://developers.cloudflare.com/containers/pricing/

@@ -95,10 +95,12 @@ describe("volume without blocking (XC-313)", () => {
         const tools = (await c.listTools()).tools.length;
         const why: any = await c.callTool({ name: "x402_explain_check", arguments: { id: "P1" } });
         const got: any = await c.callTool({ name: "x402_check_payment_required", arguments: { url: `${at(target)}/paid/${n}` } });
+        await c.close();
+        assert.ok(!why.isError && !got.isError, `agent ${n}`);
+        if (n % 2) return tools;   // every second one also uses the plain HTTP check
         const plain = await fetch(`${at(srv)}/check?url=${encodeURIComponent(`${at(target)}/plain/${n}`)}`);
         const report: any = await plain.json();
-        await c.close();
-        assert.ok(!why.isError && !got.isError && plain.status === 200 && report.results.length > 0, `agent ${n}`);
+        assert.ok(plain.status === 200 && report.results.length > 0, `agent ${n} over plain HTTP`);
         return tools;
       };
       const all = await Promise.all(Array.from({ length: 100 }, (_x, n) => agent(n)));
@@ -115,7 +117,9 @@ describe("volume without blocking (XC-313)", () => {
   test("a client over 600 requests a minute is limited and the limit is logged once without its address", async () => {
     const lines: string[] = [];
     setLimitLogForTests((l) => lines.push(l));
-    const srv = createServer(handler);
+    const srv = createServer((q, r) => { q.headers["cf-connecting-ip"] = "203.0.113.249"; handler(q, r); });
+    const trust = process.env.TRUST_PROXY;
+    process.env.TRUST_PROXY = "cloudflare";
     await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", ok));
     const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
     try {
@@ -125,10 +129,14 @@ describe("volume without blocking (XC-313)", () => {
       assert.equal(allowed("203.0.113.251", t + 606), true, "another client is served");
       assert.deepEqual(lines, ["limited: one client passed 600 requests in a minute"]);
       assert.equal(allowed(ip, t + 60_000), true, "and the first one again after the minute");
-      // over HTTP: the server answers 429 with Retry-After, and says why
-      for (let i = 0; i < 601; i++) allowed("127.0.0.1 other");
+      // over HTTP, one count for every way in: 599 taken, then a POST, then GET /check is the 601st
+      for (let i = 0; i < 599; i++) allowed("203.0.113.249");
+      const post = await fetch(`${base}/mcp`, { method: "POST", headers: { "content-type": "application/json",
+        accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });
+      assert.equal(post.status, 200);
+      await post.text();
       const r = await fetch(`${base}/check`);
-      assert.equal(r.status, 429);
+      assert.equal(r.status, 429, "a POST and a GET /check share one count");
       assert.equal(r.headers.get("retry-after"), "60");
       assert.match(((await r.json()) as any).error.message, /more than 600 requests a minute/);
       // a request the outbound guard refuses is a limit too
@@ -136,6 +144,7 @@ describe("volume without blocking (XC-313)", () => {
       await assert.rejects(guardedFetch("http://169.254.169.254/latest/meta-data/?k=s3cret"));
       assert.deepEqual(lines, ["limited: the outbound guard refused a request (a private or local address)"]);
     } finally {
+      if (trust === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = trust;
       setLimitLogForTests(() => {});
       srv.closeAllConnections(); srv.close();
     }

@@ -246,9 +246,10 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
   cors(res);
   if (req.method === "OPTIONS") { res.writeHead(204).end(); return; }
   if (req.method === "GET" && (req.url ?? "/") === "/healthz") { res.writeHead(200, { "content-type": "text/plain" }).end("ok"); return; }
-  // POSTs carry the MCP calls. A standard client also opens a GET stream it never uses, so the two are counted apart:
-  // a hundred agents behind one address stay far from the limit on either.
-  if (!allowed(`${clientAddress(req)} ${req.method === "POST" ? "POST" : "other"}`)) {
+  // One count for everything a client asks, but for the GET stream a standard MCP client opens and never uses: that has
+  // a count of its own, so a hundred agents behind one address are not limited by it, and a flood of them still is.
+  const stream = req.method === "GET" && (req.url ?? "/").split("?")[0] === "/mcp";
+  if (!allowed(clientAddress(req) + (stream ? " stream" : ""))) {
     res.writeHead(429, { "content-type": "application/json", "retry-after": "60" });
     res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: `limited: more than ${MAX_PER_WINDOW} requests a minute from one client` }, id: null }));
     return;
