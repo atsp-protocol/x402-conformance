@@ -134,6 +134,16 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: python3 tools/interdeps.py --gate --base "origin/${{ github.base_ref }}"
+  changelog-gate:
+    # A PR that changes source adds a changes/<name>.md fragment, or a commit that says 'Changelog: none - <reason>' (XC-299).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Source changes carry a changelog fragment
+        run: python3 tools/changelog.py --check && python3 tools/changelog.py --gate --base "origin/${{ github.base_ref }}"
   lean:
     runs-on: ubuntu-latest
     timeout-minutes: 30
