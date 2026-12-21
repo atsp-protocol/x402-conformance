@@ -1,0 +1,43 @@
+{
+ "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.30/MicrosoftTeams.schema.json",
+ "manifestVersion": "1.30",
+ "version": "2.0.0",
+ "id": "d67c6f7b-8391-5b8d-b12f-c4bb3cc3cf5e",
+ "developer": {
+  "name": "Optitransfer",
+  "websiteUrl": "https://atsp-protocol.github.io/x402-conformance/",
+  "privacyUrl": "https://atsp-protocol.github.io/x402-conformance/legal/privacy/",
+  "termsOfUseUrl": "https://atsp-protocol.github.io/x402-conformance/legal/terms/"
+ },
+ "name": {
+  "short": "x402 Conformance",
+  "full": "x402 Conformance"
+ },
+ "description": {
+  "short": "x402 payment safety checks",
+  "full": "Checks whether a service that charges through the x402 payment protocol answers the way the specification says it must.\n\nGive it the address of a paid page or API. It sends one unpaid request, reads the 402 answer and checks it against seven rules (P1 to P7): the status code, the payment header, the offer's fields, the amounts, the networks and the payment schemes. For each rule that fails, it says what is wrong and how to fix it.\n\nIt can also explain any of the suite's checks by its id, and turn a failing report into an anonymised case that you can choose to share.\n\nUse it before you pay a service you do not know, or on your own service before others pay it.\n\nIt never pays and never signs anything. It asks for no key and needs no account. It is experimental: a pass is evidence about these rules at that moment, not a certification."
+ },
+ "agentConnectors": [
+  {
+   "id": "x402-conformance",
+   "displayName": "x402 Conformance",
+   "description": "Check any x402 endpoint's 402 answer before you pay it. One unpaid request, a clear result for each rule, and how to fix what fails.",
+   "toolSource": {
+    "remoteMcpServer": {
+     "mcpServerUrl": "https://mcp.x402conformance.dev/mcp",
+     "mcpToolDescription": {
+      "file": "mcptools.json"
+     },
+     "authorization": {
+      "type": "None"
+     }
+    }
+   }
+  }
+ ],
+ "icons": {
+  "outline": "outline.png",
+  "color": "color.png"
+ },
+ "accentColor": "#0f172a"
+}

@@ -1,0 +1,54 @@
+{
+ "name": "x402 Conformance",
+ "one_liner": "Check any x402 endpoint's 402 answer before you pay it. One unpaid request, a clear result for each rule, and how to fix what fails.",
+ "description": "Checks whether a service that charges through the x402 payment protocol answers the way the specification says it must.\n\nGive it the address of a paid page or API. It sends one unpaid request, reads the 402 answer and checks it against seven rules (P1 to P7): the status code, the payment header, the offer's fields, the amounts, the networks and the payment schemes. For each rule that fails, it says what is wrong and how to fix it.\n\nIt can also explain any of the suite's checks by its id, and turn a failing report into an anonymised case that you can choose to share.\n\nUse it before you pay a service you do not know, or on your own service before others pay it.\n\nIt never pays and never signs anything. It asks for no key and needs no account. It is experimental: a pass is evidence about these rules at that moment, not a certification.",
+ "categories": [
+  "Developer Tools",
+  "Security",
+  "Testing"
+ ],
+ "server_url": "https://mcp.x402conformance.dev/mcp",
+ "transport": "streamable-http",
+ "authentication": "none",
+ "documentation_url": "https://atsp-protocol.github.io/x402-conformance/",
+ "privacy_policy_url": "https://atsp-protocol.github.io/x402-conformance/legal/privacy/",
+ "support_url": "https://atsp-protocol.github.io/x402-conformance/legal/support/",
+ "terms_url": "https://atsp-protocol.github.io/x402-conformance/legal/terms/",
+ "icon": "icon.png",
+ "slug": "x402-conformance",
+ "reads_or_writes": "reads",
+ "tools": [
+  {
+   "name": "x402_check_payment_required",
+   "title": "Check an x402 402 answer (P1-P7)",
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "x402_explain_check",
+   "title": "Explain a check and how to fix it",
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "x402_share_case",
+   "title": "Prepare an anonymised corpus case",
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  }
+ ],
+ "use_cases": [
+  "Check the 402 answer at https://example.com/paid before I pay it.",
+  "Explain check R3 and how to fix it.",
+  "Turn this failing report into an anonymised case."
+ ]
+}
