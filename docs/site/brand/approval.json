@@ -1,0 +1,10 @@
+{
+  "mark.svg": {
+    "sha256": "03b5f71ddbee931dae58d53081ccc317bb86e1a4a457fac7bad6a165b2c3845c",
+    "approved_by": "the owner",
+    "approved_at": "2026-12-21T22:09:46Z",
+    "approved_file_sha256": "f3bfe2eda8437fce072eca8ac3e23fab7c80cdf4bc19dcad8e429f0c9d8001a7",
+    "difference": "The file the owner approved held one more line, a comment calling it a proposal. That line is removed; the drawing is not changed.",
+    "proof": "tools/brand_icons.py renders both files at 512 px to the same PNG bytes, sha256 d39a0788355ff58681aadbb70cbbee43a15ca2b97f750d97e5249d4d7fcd747e"
+  }
+}
