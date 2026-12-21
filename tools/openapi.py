@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""XC-312: the OpenAPI 3.1 document of the hosted HTTP routes.
+
+The address comes from deploy/cloudflare/hosts.json, the version from ts/mcp/package.json and the report's schema from
+corpus/report.schema.json. Two files hold the same document: docs/site/openapi.json, published on the project site, and
+deploy/cloudflare/well-known/openapi.js, the module the front Worker serves at /openapi.json.
+
+    python3 tools/openapi.py           write both
+    python3 tools/openapi.py --check   exit 1 when one is missing or stale
+
+The sign-in routes (XC-309, off unless the operator configures them) are not listed: OAuth's own metadata documents
+describe them. tests/test_openapi.py fails when a route in the code is neither here nor one of those.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SITE = "docs/site/openapi.json"
+MODULE = "deploy/cloudflare/well-known/openapi.js"
+REPO = "https://github.com/atsp-protocol/x402-conformance"
+
+
+def load(root: str, rel: str) -> dict:
+    with open(os.path.join(root, rel), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def answer(description: str, schema: dict | None = None, kind: str = "application/json") -> dict:
+    return {"description": description, "content": {kind: {"schema": schema or {"type": "object"}}}}
+
+
+def document(root: str = ROOT) -> dict:
+    report = {k: v for k, v in load(root, "corpus/report.schema.json").items() if k not in ("$schema", "$id")}
+    ref, error = {"$ref": "#/components/schemas/Report"}, {"$ref": "#/components/schemas/Error"}
+    text = {"type": "string"}
+    limited = answer("More than the allowed requests a minute from one address; retry after Retry-After seconds")
+    busy = answer("No slot came free in time, or the service is starting; retry after Retry-After seconds", error)
+    url = {"name": "url", "in": "query", "required": True, "schema": {"type": "string", "format": "uri"},
+           "description": "The paid URL, http or https. Percent-encode it."}
+
+    def get(op: str, summary: str, description: str, responses: dict, **more: object) -> dict:
+        return {"get": {"operationId": op, "summary": summary, "description": description, **more, "responses": responses}}
+
+    off = answer("Not configured on this deployment", text, "text/plain")
+    paths = {
+        "/check": get("check", "Check an x402 402 answer (P1-P7), free",
+                      "Sends one unpaid GET to the URL and grades its 402 answer against the x402 spec, as the MCP tool "
+                      "x402_check_payment_required does. It never pays or signs. Private, loopback and metadata "
+                      "addresses are refused. An answer may be up to 60 seconds old.",
+                      {"200": answer("The report. summary.failed and each result's pass say what was found; a URL that "
+                                     "could not be reached is a failed P1 with the reason", ref),
+                       "400": answer("The url parameter is missing, repeated or not an http or https URL", error),
+                       "429": limited, "503": busy}, parameters=[url]),
+        "/full-run": get("fullRun", "The paid x402 Full External Assessment of one URL, testnets only",
+                         "Served only when the paid tier is on. P1-P7; R16a and R24 with a permission record from the "
+                         "URL's origin; D1 with a facilitator that serves one. Local or self-hosted runs cover the rest.",
+                         {"200": answer("The report, after the payment settled", ref),
+                          "402": answer("Payment required: the PAYMENT-REQUIRED header holds the terms"),
+                          "429": limited, "503": busy},
+                         parameters=[url, {"name": "facilitator", "in": "query", "required": False,
+                                           "schema": {"type": "string", "format": "uri"},
+                                           "description": "A facilitator base URL, to check its discovery endpoints"}]),
+        "/mcp": {"post": {"operationId": "mcp", "summary": "The MCP endpoint (Streamable HTTP, JSON-RPC 2.0)",
+                          "description": "initialize, tools/list, tools/call, resources/list and resources/read, as the "
+                                         "Model Context Protocol defines them. Send Accept: application/json, "
+                                         "text/event-stream.",
+                          "requestBody": {"required": True, "content": {"application/json": {"schema": {"type": "object"}}}},
+                          "responses": {"200": answer("A JSON-RPC response"), "429": limited, "503": busy}}},
+        "/healthz": get("healthz", "Liveness", "Answered at the edge, without reaching the checks.",
+                        {"200": answer("ok", text, "text/plain")}),
+        "/openapi.json": get("openapi", "This document", "OpenAPI 3.1.", {"200": answer("This document")}),
+        "/llms.txt": get("llms", "What is hosted here, for a language model", "Plain text with the hosted addresses.",
+                         {"200": answer("The text", text, "text/plain"), "404": off}),
+        "/agent/catalog.json": get("catalog", "Every check, machine readable",
+                                   "Each check's id, property, spec basis, fix and where it can run. The same bytes as "
+                                   "agent/catalog.json in the repository.", {"200": answer("The catalogue"), "404": off}),
+        "/.well-known/agent.json": get("agentCard", "The A2A agent card", "The skills this surface offers.",
+                                       {"200": answer("The card"), "404": off}),
+        "/.well-known/agent-card.json": get("agentCardAlias", "The A2A agent card, at its newer path",
+                                            "The same document as /.well-known/agent.json.",
+                                            {"200": answer("The card"), "404": off}),
+        "/.well-known/x402": get("x402Manifest", "The x402 manifest of the paid route",
+                                 "Served only when the paid tier is on.", {"200": answer("The manifest"), "404": off}),
+    }
+    return {"openapi": "3.1.0",
+            "info": {"title": "x402 Conformance, hosted", "version": load(root, "ts/mcp/package.json")["version"],
+                     "description": "Checks of x402 payment endpoints over plain HTTP. The checks are the ones the CLIs, "
+                                    "the Action and the MCP server run; every check id is explained in docs/FIXES.md.",
+                     "contact": {"name": "x402 Conformance", "url": REPO}},
+            "externalDocs": {"description": "The repository", "url": REPO},
+            "servers": [{"url": load(root, "deploy/cloudflare/hosts.json")["mcp_base"]}],
+            "paths": paths,
+            "components": {"schemas": {"Report": report, "Error": {
+                "type": "object", "required": ["error"], "properties": {"error": {"type": "string"}}}}}}
+
+
+def outputs(root: str = ROOT) -> dict[str, str]:
+    text = json.dumps(document(root), indent=1, ensure_ascii=False)
+    return {SITE: text + "\n",
+            MODULE: "// Generated by tools/openapi.py: do not edit. The front Worker serves it at /openapi.json (XC-312).\n"
+                    f"export default {text};\n"}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    ap.add_argument("--check", action="store_true", help="exit 1 when a file is missing or stale")
+    ap.add_argument("--root", default=ROOT)
+    a = ap.parse_args(argv)
+    stale = []
+    for rel, text in outputs(a.root).items():
+        path = os.path.join(a.root, rel)
+        if a.check:
+            old = None
+            if os.path.isfile(path):
+                with open(path, encoding="utf-8") as f:
+                    old = f.read()
+            if old != text:
+                stale.append(rel)
+        else:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+    for rel in stale:
+        print(f"openapi: {rel} is stale or missing: run python3 tools/openapi.py", file=sys.stderr)
+    print("openapi: " + (f"{len(stale)} stale" if stale else "current" if a.check else "wrote 2 files"))
+    return 1 if stale else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

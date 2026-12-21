@@ -5,7 +5,7 @@
 // The request logic is in front.mjs, which plain Node can test: a cold or failed container is a 503 with Retry-After,
 // never an uncaught throw, and /healthz is answered here without touching the container.
 import { DurableObject } from "cloudflare:workers";
-import { MCP_TTL_S, forCache, mcpCacheable, mcpKey } from "../../edge-cache.js";
+import { MCP_TTL_S, checkKey, forCache, mcpCacheable, mcpKey, reportCacheable } from "../../edge-cache.js";
 import { wellKnown } from "../../well-known/well-known.js";
 import { containerFetch, handleFetch, unavailable } from "./front.mjs";
 import catalog from "../../well-known/catalog.js";
@@ -32,6 +32,25 @@ export class McpContainer extends DurableObject {
   }
 }
 
+const CHECK_HEADERS = { "content-type": "application/json", "access-control-allow-origin": "*" };
+
+/** GET /check (XC-312): from the edge when this target was checked in the last minute, else from the container. */
+async function check(request, env, ctx) {
+  const key = await checkKey(request.url, env.SUITE_VERSION);
+  const hit = key && await caches.default.match(key);
+  if (hit) return new Response(await hit.text(), { status: 200, headers: { ...CHECK_HEADERS, "x402-conformance-cache": "hit" } });
+  const res = await handleFetch(request, env);
+  if (!key || res.status !== 200) return res;
+  const text = await res.text();
+  let report = null;
+  try { report = JSON.parse(text); } catch { /* answered as is */ }
+  if (reportCacheable(report)) {
+    const put = caches.default.put(key, forCache(text, MCP_TTL_S, { "content-type": "application/json" }));
+    if (ctx?.waitUntil) ctx.waitUntil(put); else await put;
+  }
+  return new Response(text, { status: res.status, headers: res.headers });
+}
+
 export default {
   // The discovery files (XC-277) and read-only results that are the same for every caller (XC-290) are answered here;
   // everything else, /healthz and the paid full run included, goes through handleFetch (front.mjs, #410). Any failure
@@ -39,8 +58,10 @@ export default {
   async fetch(request, env, ctx) {
     try {
       if (request.method === "GET") {
-        const w = wellKnown(new URL(request.url).pathname, env, catalog);
+        const path = new URL(request.url).pathname;
+        const w = wellKnown(path, env, catalog);
         if (w) return w;
+        if (path === "/check") return await check(request, env, ctx);
       }
       if (request.method !== "POST") return await handleFetch(request, env);
       const body = await request.text();

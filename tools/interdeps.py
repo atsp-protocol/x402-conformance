@@ -357,7 +357,7 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "the GitHub Action and its prebuilt probe"),
     ("distribution", "deploy",
      ("ts/docker/**", "ts/ci/**", ".github/workflows/mcp-registry.yml", ".github/workflows/pages.yml",
-      "registry/**", "smithery.yaml", "tools/registry_metadata.py", "glama.json", "deploy/cloudflare/**",
+      "registry/**", "smithery.yaml", "tools/registry_metadata.py", "tools/openapi.py", "glama.json", "deploy/cloudflare/**",
       "tools/range_worker.py"),
      "the Docker image, the GitLab CI component, the MCP Registry, the glama manifest and Pages publishing, the "
      "directory entries, and the Cloudflare deploy kit (the hosted discovery files included)"),
