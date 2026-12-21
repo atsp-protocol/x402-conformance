@@ -164,7 +164,8 @@ def ts_proved(titles: set[str], tests: dict[str, str]) -> dict[str, bool]:
     if not files or not all(f.is_file() for f in files):
         raise SystemExit("catalog_walk: build the suite first (cd ts && npm ci && npm run build)")
     # only the named tests: node reports every other one as skipped, which can never count for a title
-    named = [f"--test-name-pattern=^{re.sub(r'([^0-9A-Za-z ,:_-])', chr(92) + chr(92) + '1', t)}" for t in sorted(titles)]
+    escaped = (re.sub(r"[^0-9A-Za-z ,:_-]", lambda m: "\\" + m.group(0), t) for t in sorted(titles))
+    named = [f"--test-name-pattern=^{t}" for t in escaped]
     r = subprocess.run(["node", "--test", "--test-reporter=tap", *named, *map(str, files)], cwd=ROOT / "ts",
                        capture_output=True, text=True, timeout=480)
     ok, bad = tap_names(r.stdout)
