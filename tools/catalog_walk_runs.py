@@ -223,8 +223,6 @@ def run_all() -> dict[str, Said]:
     for fault in ("", "serve_unpaid", "refuse_after_first", "refuse_before_settle", "serve_after_verify", "serve_on_any_settle",
                   "no_payment_response"):
         job("x402conf-svm probe", probe, "server", f"EXAMPLE_FAULT={fault}", paid())
-    # a server that settles through another facilitator than the probe's double: R1
-    job("x402conf-svm probe", probe, "server", "X402_FACILITATOR_URL=http://127.0.0.1:9", paid())
     for fault in ("", "trust_client", "decoded_match", "refuse_paid"):
         job("x402conf-svm probe", probe, "binding-server", f"BINDING_FAULT={fault}", binding)
     for mode in ("fixed", "stock"):
@@ -239,6 +237,8 @@ def run_all() -> dict[str, Said]:
         with example(module, start, fault) as url:
             return command([a.replace("URL", url) for a in args])
 
+    # a server that settles through another facilitator than the probe's double: R1
+    job("x402conf-svm probe", read, "server", "startExample", "", ["x402conf-svm", "probe", "--port", "0", "--resource", "URL"])
     for module, start, bad, flag in (("head-unpaid-server", "startUnpaidHeadServer", "head_bypass", "--unpaid-head"),
                                      ("header-server", "startHeaderServer", "decode_unchecked", "--malformed-header")):
         for fault in ("", bad):
