@@ -163,8 +163,10 @@ def ts_proved(titles: set[str], tests: dict[str, str]) -> dict[str, bool]:
     files = [dist / (n[:-3] + ".js") for n in sorted(tests) if n.endswith(".test.ts") and any(t in tests[n] for t in titles)]
     if not files or not all(f.is_file() for f in files):
         raise SystemExit("catalog_walk: build the suite first (cd ts && npm ci && npm run build)")
-    r = subprocess.run(["node", "--test", "--test-reporter=tap", *map(str, files)], cwd=ROOT / "ts", capture_output=True,
-                       text=True, timeout=480)
+    # only the named tests: node reports every other one as skipped, which can never count for a title
+    named = [f"--test-name-pattern=^{re.sub(r'([^0-9A-Za-z ,:_-])', chr(92) + chr(92) + '1', t)}" for t in sorted(titles)]
+    r = subprocess.run(["node", "--test", "--test-reporter=tap", *named, *map(str, files)], cwd=ROOT / "ts",
+                       capture_output=True, text=True, timeout=480)
     ok, bad = tap_names(r.stdout)
     return {t: any(n.startswith(t) for n in ok) and not any(n.startswith(t) for n in bad) for t in titles}
 
