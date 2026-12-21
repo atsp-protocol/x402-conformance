@@ -1,11 +1,13 @@
 // The hosted entry: only the read-only tools, a per-IP limit, and an outbound guard that refuses anything local.
 import assert from "node:assert/strict";
-import { createServer, type Server } from "node:http";
+import { createServer, type Server, type ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, test } from "node:test";
-import { HOSTED_TOOLS, allowed, clientAddress, guardedFetch, handler, installGuard, isPrivateAddress, pinnedLookup,
-  setResolveForTests, setSendForTests } from "../src/http.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { HOSTED_TOOLS, MAX_PER_WINDOW, allowed, clientAddress, guardedFetch, handler, installGuard, isPrivateAddress,
+  pinnedLookup, setLimitLogForTests, setResolveForTests, setSendForTests } from "../src/http.js";
 import { AGENT_TOOLS } from "../src/tools.js";
 
 describe("the outbound guard", () => {
@@ -69,18 +71,74 @@ describe("the guard's fix", () => {
     assert.equal(clientAddress(req("not-an-ip", "10.0.0.1"), "cloudflare"), "10.0.0.1");
     // two callers behind the same proxy address get their own buckets
     const t = 5_000_000;
-    for (let i = 0; i < 30; i++) assert.equal(allowed(clientAddress(req("198.51.100.8", "10.0.0.1"), "cloudflare"), t + i), true);
-    assert.equal(allowed(clientAddress(req("198.51.100.8", "10.0.0.1"), "cloudflare"), t + 30), false);
-    assert.equal(allowed(clientAddress(req("198.51.100.9", "10.0.0.1"), "cloudflare"), t + 31), true);
+    for (let i = 0; i < MAX_PER_WINDOW; i++) assert.equal(allowed(clientAddress(req("198.51.100.8", "10.0.0.1"), "cloudflare"), t + i), true);
+    assert.equal(allowed(clientAddress(req("198.51.100.8", "10.0.0.1"), "cloudflare"), t + MAX_PER_WINDOW), false);
+    assert.equal(allowed(clientAddress(req("198.51.100.9", "10.0.0.1"), "cloudflare"), t + MAX_PER_WINDOW + 1), true);
   });
 });
 
-describe("the rate limit", () => {
-  test("allows 30 requests a minute per address, then refuses, then allows again", () => {
-    const ip = "203.0.113.250", t = 1_000_000;
-    for (let i = 0; i < 30; i++) assert.equal(allowed(ip, t + i), true, String(i));
-    assert.equal(allowed(ip, t + 30), false);
-    assert.equal(allowed(ip, t + 61_000), true);
+describe("volume without blocking (XC-313)", () => {
+  // The official MCP client, as real agents use it, all behind one shared address.
+  test("one hundred agents behind one address are all answered with no 429", async () => {
+    const target = createServer((_q, r) => { r.writeHead(402, { "content-type": "application/json" }).end("{}"); });
+    const srv = createServer((q, r) => { q.headers["cf-connecting-ip"] = "198.51.100.200"; statuses(r); handler(q, r); });
+    const seen: number[] = [];
+    function statuses(r: ServerResponse): void { r.on("finish", () => seen.push(r.statusCode)); }
+    for (const s of [target, srv]) await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+    const at = (s: Server) => `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+    const trust = process.env.TRUST_PROXY;
+    process.env.TRUST_PROXY = "cloudflare";
+    try {
+      const agent = async (n: number): Promise<number> => {
+        const c = new Client({ name: `agent-${n}`, version: "0" });
+        await c.connect(new StreamableHTTPClientTransport(new URL(`${at(srv)}/mcp`)));
+        const tools = (await c.listTools()).tools.length;
+        const why: any = await c.callTool({ name: "x402_explain_check", arguments: { id: "P1" } });
+        const got: any = await c.callTool({ name: "x402_check_payment_required", arguments: { url: `${at(target)}/paid/${n}` } });
+        const plain = await fetch(`${at(srv)}/check?url=${encodeURIComponent(`${at(target)}/plain/${n}`)}`);
+        const report: any = await plain.json();
+        await c.close();
+        assert.ok(!why.isError && !got.isError && plain.status === 200 && report.results.length > 0, `agent ${n}`);
+        return tools;
+      };
+      const all = await Promise.all(Array.from({ length: 100 }, (_x, n) => agent(n)));
+      assert.equal(all.length, 100);
+      assert.ok(all.every((t) => t === HOSTED_TOOLS.length));
+      assert.ok(seen.length >= 500, `they sent ${seen.length} requests`);
+      assert.deepEqual(seen.filter((s) => s === 429 || s >= 500), [], "no agent was refused");
+    } finally {
+      if (trust === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = trust;
+      for (const s of [target, srv]) { s.closeAllConnections(); s.close(); }
+    }
+  });
+
+  test("a client over 600 requests a minute is limited and the limit is logged once without its address", async () => {
+    const lines: string[] = [];
+    setLimitLogForTests((l) => lines.push(l));
+    const srv = createServer(handler);
+    await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", ok));
+    const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+    try {
+      const ip = "203.0.113.250", t = 1_000_000;
+      for (let i = 0; i < 600; i++) assert.equal(allowed(ip, t + i), true, String(i));
+      for (let i = 0; i < 5; i++) assert.equal(allowed(ip, t + 600 + i), false);
+      assert.equal(allowed("203.0.113.251", t + 606), true, "another client is served");
+      assert.deepEqual(lines, ["limited: one client passed 600 requests in a minute"]);
+      assert.equal(allowed(ip, t + 60_000), true, "and the first one again after the minute");
+      // over HTTP: the server answers 429 with Retry-After, and says why
+      for (let i = 0; i < 601; i++) allowed("127.0.0.1 other");
+      const r = await fetch(`${base}/check`);
+      assert.equal(r.status, 429);
+      assert.equal(r.headers.get("retry-after"), "60");
+      assert.match(((await r.json()) as any).error.message, /more than 600 requests a minute/);
+      // a request the outbound guard refuses is a limit too
+      lines.length = 0;
+      await assert.rejects(guardedFetch("http://169.254.169.254/latest/meta-data/?k=s3cret"));
+      assert.deepEqual(lines, ["limited: the outbound guard refused a request (a private or local address)"]);
+    } finally {
+      setLimitLogForTests(() => {});
+      srv.closeAllConnections(); srv.close();
+    }
   });
 });
 

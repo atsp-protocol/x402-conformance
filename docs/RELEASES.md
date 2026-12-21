@@ -57,6 +57,8 @@ every snippet an adopter copies now names `@v2` (XC-297). It closes the release 
   which describes every hosted HTTP route (XC-312).
 - Usage counters for both hosted surfaces, as numbers only, with a public usage page (XC-315). Nothing you run on your
   own machine or in your own CI reports anything.
+- The hosted surface no longer refuses agents for volume: bursts wait in a queue and spread over up to ten containers, and
+  only clear abuse is limited (XC-313).
 - F16 now passes only a refusal for a network reason (XC-255): a grading change for facilitators that refused the
   signed payment for another reason.
 - The lean README with the earlier sections in docs/GUIDE.md (XC-292), the launch page (XC-295), client mode in the
