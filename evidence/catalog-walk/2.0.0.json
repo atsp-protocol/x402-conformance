@@ -1,38 +1,5 @@
 {
- "schema": {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "type": "object",
-  "required": [
-   "input"
-  ],
-  "properties": {
-   "input": {
-    "type": "object",
-    "required": [
-     "type",
-     "method"
-    ],
-    "properties": {
-     "type": {
-      "const": "http"
-     },
-     "method": {
-      "enum": [
-       "GET"
-      ]
-     },
-     "queryParams": {
-      "type": "object",
-      "properties": {
-       "limit": {
-        "type": "integer"
-       }
-      }
-     }
-    }
-   }
-  }
- },
+ "schema": "x402-conformance.catalog-walk/1",
  "suite_version": "2.0.0",
  "commands": {
   "x402conf live": {

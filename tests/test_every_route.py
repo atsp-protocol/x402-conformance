@@ -100,7 +100,8 @@ class EveryRoute(unittest.TestCase):
         path = RECORD / f"{self.catalog['suite_version']}.json"
         record = json.loads(path.read_text("utf-8"))
         self.assertEqual(walk.record_problems(record, self.catalog), [])
-        self.assertEqual(record["suite_version"], self.catalog["suite_version"])
+        self.assertEqual((record["schema"], record["suite_version"]),
+                         ("x402-conformance.catalog-walk/1", self.catalog["suite_version"]))
         self.assertEqual(record["counts"], {"catalogue": len(self.catalog["checks"]),
                                             "ran": sum(r["result"] == "ran" for r in record["checks"]),
                                             "not_run": sum(r["result"] == "not_run" for r in record["checks"])})

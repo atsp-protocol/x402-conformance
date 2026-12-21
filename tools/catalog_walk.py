@@ -311,7 +311,7 @@ def example(module: str, start: str, fault: str) -> Iterator[str]:
 OFFER = {"scheme": "exact", "network": SEPOLIA, "amount": "25000", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
          "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "maxTimeoutSeconds": 60,
          "extra": {"name": "USDC", "version": "2"}}
-SCHEMA = {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "required": ["input"],
+BAZAAR_SCHEMA = {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "required": ["input"],
           "properties": {"input": {"type": "object", "required": ["type", "method"], "properties": {
               "type": {"const": "http"}, "method": {"enum": ["GET"]},
               "queryParams": {"type": "object", "properties": {"limit": {"type": "integer"}}}}}}}
@@ -346,7 +346,7 @@ def shop(good: bool) -> Iterator[tuple[str, dict[str, str]]]:
                 return
             info = {"input": {"type": "http", "method": "GET", "queryParams": {"limit": 3 if good else "3"}}}
             offer = {"x402Version": 2, "resource": {"url": f"{base}/paid"}, "accepts": [OFFER],
-                     "extensions": {"bazaar": {"info": info, "schema": SCHEMA}}}
+                     "extensions": {"bazaar": {"info": info, "schema": BAZAAR_SCHEMA}}}
             self.answer(402, {}, {"PAYMENT-REQUIRED": base64.b64encode(json.dumps(offer).encode()).decode()})
 
         def answer(self, status: int, body: Any, headers: dict[str, str]) -> None:
