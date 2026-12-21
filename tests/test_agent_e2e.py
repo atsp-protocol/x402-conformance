@@ -330,8 +330,9 @@ class LiveMode(unittest.TestCase):
         self.assertIs(leg["merged"], False)
         self.assertEqual(leg["merge_commands"], [], "XC-289 as re-cut: the workflow holds no merge for an agent to run")
         self.assertEqual(leg["next_step"], "wait-for-the-users-merge")
-        self.assertEqual(leg["commands"], [["gh", "pr", "view", str(leg["pull_request"]), "--json",
-                                            "state,mergedBy,mergeCommit,url"]], "after the pull request it only reads")
+        view = ["gh", "pr", "view", str(leg["pull_request"]), "--json"]
+        self.assertEqual(leg["commands"], [[*view, "statusCheckRollup,url"], [*view, "state,mergedBy,mergeCommit,url"]],
+                         "after the pull request it only reads: its checks, then who merged it")
 
     def test_a_live_request_to_any_host_but_our_deployed_ones_fails_the_walk(self) -> None:
         live = self.on.live()

@@ -57,6 +57,7 @@ every snippet an adopter copies now names `@v2` (XC-297). It closes the release 
   which describes every hosted HTTP route (XC-312).
 - Usage counters for both hosted surfaces, as numbers only, with a public usage page (XC-315). Nothing you run on your
   own machine or in your own CI reports anything.
+- The agent adoption path is tested end to end, from llms.txt to an open pull request that waits for the user (XC-329).
 - F16 now passes only a refusal for a network reason (XC-255): a grading change for facilitators that refused the
   signed payment for another reason.
 - The lean README with the earlier sections in docs/GUIDE.md (XC-292), the launch page (XC-295), client mode in the
