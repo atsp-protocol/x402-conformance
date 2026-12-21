@@ -921,7 +921,10 @@ def align_problems(root: str) -> list[str]:
     vv = read(root, "docs/VV.md")
     want = {a["id"]: a.get("statement", "") for t in json.loads(read(root, "proofline.json") or "{}").get("tasks", [])
             for a in t.get("criteria", [])}
-    got = re.findall(r"^\| XC-M?\d+ \|[^|]*\| (XC-M?\d+-AC\d+): ", vv, re.M)
+    # A criterion id may carry one lowercase letter after the digits, as a split half does (XC-02-AC09b). The same
+    # optional suffix is allowed wherever a criterion id is read off a docs/VV.md row (VV_ROW below).
+    CRIT = r"XC-M?\d+-AC\d+[a-z]?"
+    got = re.findall(rf"^\| XC-M?\d+ \|[^|]*\| ({CRIT}): ", vv, re.M)
     for a in sorted(set(want) - set(got)):
         p.append(f"docs/VV.md: no row for {a}")
     for a in sorted(set(got) - set(want)):
@@ -932,7 +935,7 @@ def align_problems(root: str) -> list[str]:
     sep = re.search(r"(?m)^\|(?:\s*-+\s*\|)+\s*$", vv)
     ncol = sep.group(0).count("|") - 1 if sep else 0
     for line in vv.splitlines():
-        m = re.match(r"^\| XC-M?\d+ \|[^|]*\| (XC-M?\d+-AC\d+): ", line)
+        m = re.match(rf"^\| XC-M?\d+ \|[^|]*\| ({CRIT}): ", line)
         n = len(re.split(r"(?<!\\)\|", line.strip())) - 2
         if m and n != ncol:
             p.append(f"docs/VV.md: the row for {m.group(1)} has {n} columns, the header has {ncol} "
@@ -1046,7 +1049,7 @@ def run_tool(root: str, tool: str, args: tuple[str, ...]) -> tuple[int, str]:
 # In either cell every | is written \| (a table cell cannot hold a bare one). A code span takes a fence one backtick
 # longer than the longest run of backticks in its text. The statement is plain text, so each of \ ` * _ < [ ~ & $ in
 # it takes a backslash too. GitHub then shows both cells character for character as signed.
-VV_ROW = re.compile(r"^\| XC-M?\d+ \|[^|]*\| (XC-M?\d+-AC\d+): ")
+VV_ROW = re.compile(r"^\| XC-M?\d+ \|[^|]*\| (XC-M?\d+-AC\d+[a-z]?): ")
 VV_CELL = re.compile(r"(?<!\\)\|")
 
 

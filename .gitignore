@@ -11,3 +11,4 @@ vv/receipts/
 *.key
 node_modules
 docs/site/agent/
+.proofline/

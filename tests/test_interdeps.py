@@ -16,7 +16,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOL = os.path.join(ROOT, "tools", "interdeps.py")
-ROW = re.compile(r"^\| XC-M?\d+ \|[^|]*\| (XC-M?\d+-AC\d+): ")      # a docs/VV.md row, and its criterion
+ROW = re.compile(r"^\| XC-M?\d+ \|[^|]*\| (XC-M?\d+-AC\d+[a-z]?): ")      # a docs/VV.md row, and its criterion
 SPLIT = re.compile(r"(?<!\\)\|")                                 # the cell breaks of a row
 NEW_CHECK = '    "R98": {"profile": "resilience", "basis": "x"},\n'
 
