@@ -13,7 +13,6 @@
 
 **[Conformance matrix](https://atsp-protocol.github.io/x402-conformance/matrix/)** · **[Get listed](https://atsp-protocol.github.io/x402-conformance/get-listed/)** · **[Who uses it](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ADOPTION.md)**
 
-
 Open conformance and safety checks for [x402](https://github.com/x402-foundation/x402) facilitators and resource
 servers, for the properties a seller's money depends on. It never spends real money. Experimental: checks map to spec
 text; a pass means "tested with", not "certified". [The full guide](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md) has every detail.
@@ -39,6 +38,7 @@ Exit codes: `0` nothing failed; `1` a check failed; `2` usage or run error; `3` 
 | Python CLI | `pip install x402-conformance` (command `x402conf`) |
 | TypeScript probe | `npx -y x402-conformance-svm --help` |
 | MCP server | `npx -y x402-conformance-mcp` |
+| Hosted, nothing to install | MCP server <!-- hosted:mcp -->`https://mcp.x402conformance.dev/mcp`<!-- /hosted:mcp -->; the Range, cases that each trip one check: <!-- hosted:range -->`https://range.x402conformance.dev/range`<!-- /hosted:range --> |
 
 <!-- docs-aligned:pins -->
 Pin `x402-conformance==2.0.0`, `x402-conformance-svm@2.0.0` or the Action at `@v2.0.0` if you want a fixed version; `@v2` follows the latest 2.x release.
