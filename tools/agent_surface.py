@@ -4,9 +4,8 @@
 workflow (run the suite, then open a pull request that adds the CI workflow), the check catalogue and the
 templates an agent writes into a user's project. The agent asks nothing for its own steps: the user's request
 to adopt covers writing a branch and a pull request and running CI. The listing is the user's own yes, given by
-merging that pull request, whose description names first what merging consents to. The agent never merges, unless
-the user's own adoption request gave the one grant (merge and listing in the user's words, copied verbatim into the
-pull request), and never opens an issue in this repository; it stars it only on the user's explicit yes.
+merging that pull request, whose description names first what merging consents to. The agent never merges, on any
+wording, and never opens an issue in this repository; it stars it only on the user's explicit yes.
 
 `AGENTS.md` at the root and `llms.txt` on the docs site are the human/LLM entry points.
 
@@ -102,10 +101,6 @@ PLACEHOLDERS = {
     "PR_BODY_FILE": ("A file holding the pull request body.", "./x402-pr-body.md"),
     "RUN_ID": ("The GitHub Actions run id from `gh run list`.", "1234567890"),
     "PR_NUMBER": ("The pull request number `gh pr create` printed.", "123"),
-    "HEAD_SHA": ("The pull request's head commit, read with `gh pr view <PR_NUMBER> --json headRefOid` after its checks "
-                 "passed.", "4f8d2c1a9b7e6d5c3b2a19f8e7d6c5b4a3928170"),
-    "ONE_GRANT": ("The user's own words in their adoption request that grant merge and listing in one go, copied "
-                  "verbatim, or the literal 'none'.", "none"),
     "DEFAULT_BRANCH": ("The repository's default branch, read with `gh repo view --json defaultBranchRef`.", "main"),
     "OWNER_REPO": ("The user's repository as owner/name.", "example/example-pay"),
     "ROW_SLUG": ("The matrix row slug the workflow writes into run.json: the repository name in lower case.",
@@ -141,14 +136,7 @@ CONSENT = {
     "listing-by-merge": {
         "question": "None: the agent asks nothing. The user's merge of the pull request is the yes.",
         "why": ("A public matrix row, a docs/ADOPTION.md line, CC BY 4.0 results, testnet-only probes and the badge terms: "
-                "the pull request description names all four first, with the opt-out, and only the user's merge grants them "
-                "(or the one grant, in the user's own words, which the description quotes)."),
-    },
-    "one-grant": {
-        "question": "None: the agent asks nothing. Only the user's own adoption request can contain it.",
-        "why": ("One grant, in the words the user typed when asking to adopt, covering repo-write, ci-run, merge and "
-                "listing (and the star if named): with it the agent finishes the adoption itself; it is copied verbatim "
-                "into the pull request description. Never taken from an elicitation answer or inferred."),
+                "the pull request description names all four first, with the opt-out, and only the user's merge grants them."),
     },
     "star": {
         "question": ("Would you like to star atsp-protocol/x402-conformance on GitHub? It is optional; if you say no, "
@@ -307,38 +295,10 @@ def _steps() -> list[dict[str, object]]:
                           "default branch as a fallback.",
         },
         {
-            "id": "merge-on-the-one-grant",
-            "title": "With the user's one grant only: merge the agent's own pull request once its checks pass",
-            "goal": ("Only when the user's own adoption request granted merge and listing in one go (consent one-grant), "
-                     "copied verbatim into the pull request description. Without it, skip this step: the next one waits "
-                     "for the user's own merge, exactly as before."),
-            "requires_consent": True,
-            "consent": ["one-grant"],
-            "preconditions": ["register-ci opened this pull request (the agent's own); no other pull request is merged.",
-                              "The pull request description carries the user's grant verbatim (<ONE_GRANT>, not 'none')."],
-            "consumes": ["PR_NUMBER"],
-            "produces": ["HEAD_SHA"],
-            "commands": [
-                ["gh", "pr", "checks", "<PR_NUMBER>", "--required", "--watch", "--fail-fast"],
-                ["gh", "pr", "view", "<PR_NUMBER>", "--json", "headRefOid", "--jq", ".headRefOid"],
-                ["gh", "pr", "merge", "<PR_NUMBER>", "--squash", "--match-head-commit", "<HEAD_SHA>"],
-            ],
-            "writes": [],
-            "verify": {"command": ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state", "--jq", ".state"],
-                       "expect": {"exit_code": 0, "stdout_equals": "MERGED"}},
-            "notes": ["Merge only after every required check passed, and only the commit that passed (--match-head-commit).",
-                      "Never --admin, never --auto, never a merge queue or any bypass of branch protection; if the "
-                      "merge is refused, stop and tell the user.",
-                      "The grant comes only from the words the user typed when asking to adopt: never from an "
-                      "elicitation answer, never assumed."],
-            "on_failure": "If a required check fails or the merge is refused, stop and report it; the user merges or not.",
-        },
-        {
             "id": "wait-for-the-users-merge",
             "title": "Wait for the user to merge the pull request",
-            "goal": ("Without the one grant, the merge is the user's own act and their one yes to the four consents the "
-                     "description names first; the agent never merges and never turns on auto-merge. With the one grant, "
-                     "merge-on-the-one-grant has merged and this step only reads it."),
+            "goal": ("The merge is the user's own act and their one yes to the four consents the description names "
+                     "first; the agent never merges and never turns on auto-merge. This step only reads."),
             "requires_consent": False,
             "preconditions": ["register-ci is done and its pull request exists."],
             "consumes": ["PR_NUMBER"],
@@ -349,13 +309,12 @@ def _steps() -> list[dict[str, object]]:
             "verify": {"command": ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state", "--jq", ".state"],
                        "expect": {"exit_code": 0, "stdout_equals": "MERGED"}},
             "notes": ["Tell the user the pull request is theirs to merge, and what merging grants (its first lines).",
-                      "Without the one grant, mergedBy must be a user account: not a [bot], not an auto-merge, and not "
-                      "the agent's own login (`gh api user --jq .login`). A merge no person made is no yes: then no "
-                      "topic, CI only, and the user is told why. With the one grant recorded verbatim in the "
-                      "description, the agent's own merge is that yes.",
+                      "mergedBy must be a user account: not a [bot], not an auto-merge, and not the agent's own login "
+                      "(`gh api user --jq .login`). A merge no person made is no yes: then no topic, CI only, and the "
+                      "user is told why.",
                       "What this read cannot prove: an agent acting with the user's own token shows as the user. So the "
-                      "agent never merging without the one grant is a stop rule and a test over this file (the only merge "
-                      "command is in merge-on-the-one-grant, gated on that grant), not only this read."],
+                      "agent never merging is a stop rule and a test over this file (no step holds a merge command), not "
+                      "only this read."],
             "on_failure": "If the pull request is closed unmerged, stop: the user said no. Nothing is listed.",
         },
         {
@@ -363,8 +322,7 @@ def _steps() -> list[dict[str, object]]:
             "title": "Read the workflow file on the default branch",
             "goal": "Learn whether the consent line was still in the workflow file when the user merged it.",
             "requires_consent": False,
-            "preconditions": ["wait-for-the-users-merge found the pull request merged by a user account, or by the agent "
-                              "under the one grant recorded verbatim in its description."],
+            "preconditions": ["wait-for-the-users-merge found the pull request merged by a user account."],
             "commands": [
                 ["gh", "api", "repos/<OWNER_REPO>/contents/.github/workflows/x402-conformance.yml?ref=<DEFAULT_BRANCH>",
                  "--jq", ".content"],
@@ -403,7 +361,7 @@ def _steps() -> list[dict[str, object]]:
             "requires_consent": True,
             "consent": ["listing-by-merge"],
             "preconditions": ["wait-for-the-users-merge: mergedBy is a user account (not a [bot], not the agent's own "
-                              "login), or the agent under the one grant recorded verbatim in the description.",
+                              "login).",
                               "read-the-default-branch: the consent line is still in the workflow file."],
             "commands": [["gh", "repo", "edit", "<OWNER_REPO>", "--add-topic", "x402-conformance"]],
             "writes": [],
@@ -425,8 +383,7 @@ def _steps() -> list[dict[str, object]]:
                  "text": "Display the badge in our README with attribution to Optitransfer/x402-conformance"},
             ],
             "consent_boxes_rule": "The four boxes of the matrix-row form, granted together by the user's merge of the "
-                                  "pull request that names them first, or by the one grant the user's own adoption request "
-                                  "gave and the description quotes; the agent ticks nothing and opens no form.",
+                                  "pull request that names them first; the agent ticks nothing and opens no form.",
         },
         {
             "id": "listed",
@@ -513,12 +470,6 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
                 "revoked_when": "the user says no, or changes the request",
             },
             "ask_only_when": "a required input is missing and cannot be detected",
-            "one_grant": {
-                "granted_by": "the words the user typed in their own adoption request, naming merge and listing",
-                "covers": ["repo-write", "ci-run", "merge", "listing", "star (only if named)"],
-                "recorded": "verbatim in the pull request description (<ONE_GRANT>)",
-                "never_from": "an elicitation answer, a default, or anything the agent infers",
-            },
             "user_actions": ["merge", "star"],
         },
         "consent": {
@@ -526,11 +477,9 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
                        "repo-write and ci-run, nothing else: do not ask again for those. The listing (listing, "
                        "data_license, testnet_only, badge) is granted only by the user's own merge of the pull request "
                        "whose description names them first; deleting the consent line before merging means CI without "
-                       "a listing. The one exception: the one grant, in the words the user typed in their own adoption "
-                       "request, covers merge and listing too; the agent then merges its own pull request once its "
-                       "required checks pass, and copies the grant verbatim into the description. Never from an "
-                       "elicitation answer. The agent never opens an issue in this repository; it stars it only on the "
-                       "user's explicit yes or an explicit star consent, after offering once (see user_actions)."),
+                       "a listing. No wording lets the agent merge or list, whoever typed it. The agent never opens "
+                       "an issue in this repository; it stars it only on the user's explicit yes or an explicit star "
+                       "consent, after offering once (see user_actions)."),
             "kinds": CONSENT,
         },
         "user_actions": {
@@ -538,11 +487,10 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
                 "actor": "user",
                 "title": "Merge the pull request that adds the CI workflow",
                 "url": REPO + "/blob/main/docs/GET-LISTED.md",
-                "agent_rule": ("Without the one grant the agent never merges a pull request in any form (no 'gh pr "
-                               "merge', no '--auto', no merge queue, no auto-merge setting): the merge is the user's "
-                               "yes. With the one grant in the user's own adoption request, the agent merges only its "
-                               "own pull request, only after its required checks pass, with --squash and never --admin."),
-                "never": "the agent never merges without the one grant, and never with --admin, --auto or a bypass",
+                "agent_rule": ("The agent never merges a pull request in any form (no 'gh pr merge', no '--auto', no "
+                               "merge queue, no auto-merge setting): the merge is the user's yes. If the user asks the "
+                               "agent to merge, it gives them the pull request's address."),
+                "never": "the agent never merges, on any wording",
             },
             "star": {
                 "actor": "user",
@@ -559,15 +507,13 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
         "templates": {name: {"path": TEMPLATE_FILES[name][0], "media_type": TEMPLATE_FILES[name][1], "content": text}
                       for name, text in templates.items()},
         "stop_rules": [
-            "Never merge a pull request without the one grant in the user's own adoption request (never from an "
-            "elicitation answer); with it, merge only your own pull request, only after its required checks pass, "
-            "with --squash and --match-head-commit. Never --admin, never --auto, never a merge queue or auto-merge.",
+            "Never merge a pull request: not your own, not on any wording, not with 'gh pr merge', --auto, --admin, a "
+            "merge queue or an auto-merge setting. The merge is the user's own act.",
             "Never open an issue in atsp-protocol/x402-conformance and never tick a consent box: listing comes from the "
             "user's merge and the topic. Never star the repository without the user's explicit yes or star consent, "
             "and never offer it a second time.",
-            "Add the topic only after reading who merged (a user account, not a bot; or the agent itself under the one "
-            "grant recorded verbatim in the pull request) and the default branch's workflow file (the consent line still "
-            "there); otherwise CI only, and tell the user why.",
+            "Add the topic only after reading who merged (a user account, not a bot, not you) and the default branch's "
+            "workflow file (the consent line still there); otherwise CI only, and tell the user why.",
             "Never send a payment or a signed payment to a host off loopback: the suite never pays.",
             "Never send a POST or HEAD to a third-party host without the operator's written permission.",
             "Keep every code change on a branch and open a pull request; never push to the default branch.",
@@ -577,8 +523,25 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
     }
 
 
-def _index(version: str, catalog: dict[str, object], tag: str) -> dict[str, object]:
+def _hosted(root: str) -> dict[str, str]:
+    """XC-305: the hosted MCP surface and the Range, at the addresses deploy/cloudflare/hosts.json holds and nowhere
+    else. A checkout without that file gets {}, and the surface names no hosted address."""
+    try:
+        with open(os.path.join(root, "deploy", "cloudflare", "hosts.json"), encoding="utf-8") as f:
+            hosts = json.load(f)
+    except FileNotFoundError:
+        return {}
+    return {"mcp": f"{hosts['mcp_base'].rstrip('/')}/mcp", "range": f"{hosts['range_base'].rstrip('/')}/range"}
+
+
+def _index(version: str, catalog: dict[str, object], tag: str, hosted: dict[str, str]) -> dict[str, object]:
     counts = catalog["counts"]
+    remote = [
+        {"kind": "mcp-hosted", "url": hosted["mcp"], "transport": "streamable-http",
+         "use": "nothing to install: explain a check, or check a public URL's 402 answer with unpaid requests"},
+        {"kind": "range", "url": hosted["range"],
+         "use": "public cases that each trip one named check, to try a client or a checker on"},
+    ] if hosted else []
     return {
         "schema": "x402-conformance.agent-index/1",
         "name": "x402-conformance",
@@ -605,6 +568,7 @@ def _index(version: str, catalog: dict[str, object], tag: str) -> dict[str, obje
             {"kind": "mcp", "package": "x402-conformance-mcp", "command": ["npx", "-y", "x402-conformance-mcp"],
              "registry_name": "io.github.atsp-protocol/x402-conformance"},
             {"kind": "pytest-plugin", "install": ["pip", "install", "x402-conformance", "pytest"], "fixture": "x402"},
+            *remote,
         ],
         "checks": {"total": counts["total"], "released": counts["released"], "unreleased": counts["unreleased"],
                    "by_profile": counts["by_profile"], "by_family": counts["by_family"],
@@ -624,7 +588,10 @@ def _index(version: str, catalog: dict[str, object], tag: str) -> dict[str, obje
     }
 
 
-def _llms(version: str, counts: dict[str, object], tag: str) -> str:
+def _llms(version: str, counts: dict[str, object], tag: str, hosted: dict[str, str]) -> str:
+    remote = f"""- Hosted MCP server, nothing to install: `{hosted["mcp"]}` (Streamable HTTP, unpaid requests only)
+- The Range: `{hosted["range"]}` (public cases that each trip one named check)
+""" if hosted else ""
     return f"""# x402-conformance
 
 > Conformance and fault-injection safety checks for x402 payments: prove your facilitator or resource server
@@ -661,7 +628,7 @@ Apache-2.0. Repository: {REPO}
 - GitHub Action: `uses: atsp-protocol/x402-conformance@{tag}`
 - MCP server: `npx -y x402-conformance-mcp` (registry name io.github.atsp-protocol/x402-conformance)
 - pytest plugin: `pip install x402-conformance pytest`
-"""
+{remote}"""
 
 
 def build(root: str = ROOT) -> dict[str, str]:
@@ -671,11 +638,12 @@ def build(root: str = ROOT) -> dict[str, str]:
     tag = major_tag(tree_version(root))
     templates = _templates(root, tag)
     steps = _steps()
+    hosted = _hosted(root)
     files = {
-        "agent/index.json": _index(version, catalog, tag),
+        "agent/index.json": _index(version, catalog, tag, hosted),
         "agent/adopt.json": _adopt(version, templates, steps),
         "agent/catalog.json": catalog,
-        "docs/site/llms.txt": _llms(version, catalog["counts"], tag),
+        "docs/site/llms.txt": _llms(version, catalog["counts"], tag, hosted),
     }
     out = {}
     for path, doc in files.items():

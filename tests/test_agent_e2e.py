@@ -328,12 +328,10 @@ class LiveMode(unittest.TestCase):
             gh.stop()
         self.assertEqual(gh.calls, [("POST", f"/repos/{leg['repository']}/pulls")], "only the pull request is opened")
         self.assertIs(leg["merged"], False)
-        merge = leg["merge_command"]
-        self.assertEqual(merge[:4], ["gh", "pr", "merge", str(leg["pull_request"])])
-        self.assertIn("--squash", merge)
-        self.assertEqual(merge[merge.index("--match-head-commit") + 1], leg["head_sha"])
-        self.assertNotIn("--admin", merge)
-        self.assertNotIn("--auto", merge)
+        self.assertEqual(leg["merge_commands"], [], "XC-289 as re-cut: the workflow holds no merge for an agent to run")
+        self.assertEqual(leg["next_step"], "wait-for-the-users-merge")
+        self.assertEqual(leg["commands"], [["gh", "pr", "view", str(leg["pull_request"]), "--json",
+                                            "state,mergedBy,mergeCommit,url"]], "after the pull request it only reads")
 
     def test_a_live_request_to_any_host_but_our_deployed_ones_fails_the_walk(self) -> None:
         live = self.on.live()

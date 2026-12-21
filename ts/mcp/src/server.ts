@@ -2,7 +2,6 @@
 //   { "mcpServers": { "x402-conformance": { "command": "npx", "args": ["-y", "x402-conformance-mcp"] } } }
 import { readFileSync } from "node:fs";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { z } from "zod";
 import { ALL_TOOLS, fixSection, shutdown, type ToolDef } from "./tools.js";
 import { ADOPT_OUTPUT, ADOPT_TOOL, AdoptionSession, adopt } from "./adopt.js";
 
@@ -74,14 +73,13 @@ export function createServer(tools: ToolDef<any>[] = ALL_TOOLS): McpServer {
       title: "Adopt x402-conformance in this project",
       description: "Returns the adoption plan (agent/adopt.json) once the user has asked to adopt. If no request is " +
         "recorded, asks the user through the client (MCP elicitation) or, without elicitation, returns the request " +
-        "text and no steps. Never takes an answer as consent to be listed: that is the user's own merge.",
-      inputSchema: { grant: z.string().optional().describe("Only the words the user typed in their own adoption " +
-        "request that grant merge and listing in one go (XC-289), copied verbatim; never an elicitation answer") },
+        "text and no steps. The merge and the listing are the user's own acts: no argument or answer grants either.",
+      inputSchema: {},
       outputSchema: ADOPT_OUTPUT,
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-    }, async (args: any) => {
+    }, async () => {
       try {
-        const r = await adopt(server.server, session, undefined, args?.grant);
+        const r = await adopt(server.server, session);
         return { content: [{ type: "text" as const, text: r.text + "\n" + JSON.stringify(r.data, null, 2) }],
           structuredContent: r.data };
       } catch (e) {

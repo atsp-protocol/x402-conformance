@@ -187,11 +187,14 @@ def walk(doubles: Doubles) -> dict[str, Any]:
         steps.append({"step": name, "ok": ok, **detail})
         return ok
 
-    # 1. The search-style entry point: the hosted llms.txt. Every link on it must name a repository file.
+    # 1. The search-style entry point: the hosted llms.txt. Every link on it must name a repository file, or be the
+    #    hosted MCP surface or the Range at its hosts.json address (XC-305); the live walk visits those two.
     llms_url = f"{PUBLIC_SITE}/llms.txt"
     llms = fetch(doubles.to_double(llms_url)).decode("utf-8")
     links = sorted(set(LINK.findall(llms)))
-    dead = [u for u in links if repo_file_for(u) is None]
+    hosts = json.loads(HOSTS_FILE.read_text(encoding="utf-8"))
+    hosted = {f"{hosts['mcp_base']}/mcp", f"{hosts['range_base']}/range"}
+    dead = [u for u in links if u not in hosted and repo_file_for(u) is None]
     step("llms.txt", not dead and bool(links), url=llms_url, links=len(links), dead_links=dead)
 
     # 2. The agent index, which llms.txt names.
@@ -249,7 +252,7 @@ def _finish(steps: list[dict[str, Any]], gates: list[str], check: dict[str, Any]
 #   (1) the free-window leg runs only on loopback with a planted record; live, only the 402 refusal of an unpaid full
 #       run against our own Range URL, never a run at a client's site;
 #   (2) the one-grant leg stops at the opened pull request on a scratch repository of ours (a loopback GitHub API
-#       double) and asserts the merge command without running it; no token here can merge anything;
+#       double) and shows that the workflow holds no merge command; no token here can merge anything;
 #   (3) the walk fails if any live request leaves our own deployed hosts (deploy/cloudflare/hosts.json).
 # Live requests are spaced (LIVE_SPACING_S) and few, well under the hosted 30-a-minute limit.
 
@@ -497,21 +500,23 @@ class GitHubDouble:
 
 
 def one_grant_leg(api_base: str, repo: str = "x402-conformance-scratch/adoption-trial") -> dict[str, Any]:
-    """Open the adoption pull request on the scratch repository (the loopback double), then build, from adopt.json's
-    merge-on-the-one-grant step, the merge command the agent would run, and stop: it is asserted, never run."""
+    """Open the adoption pull request on the scratch repository (the loopback double), then stop: the merge is the
+    user's own act (XC-289 as re-cut). It returns every merge command adopt.json holds, which must be none, and the
+    commands of the step that follows the pull request, which only read it."""
     adopt = json.loads((ROOT / "agent" / "adopt.json").read_text(encoding="utf-8"))
-    step = next(s for s in adopt["steps"] if s["id"] == "merge-on-the-one-grant")
+    ids = [s["id"] for s in adopt["steps"]]
+    step = adopt["steps"][ids.index("register-ci") + 1]
+    merges = [c for s in adopt["steps"] for c in s["commands"] if c[:3] == ["gh", "pr", "merge"]]
     req = urllib.request.Request(f"{api_base}/repos/{repo}/pulls", method="POST",
                                  data=json.dumps({"title": "Add x402-conformance to CI", "head": "x402-conformance",
                                                   "base": "main"}).encode(),
                                  headers={"content-type": "application/json"})
     with urllib.request.urlopen(req, timeout=20) as r:
         pr = json.loads(r.read())
-    fill = {"<PR_NUMBER>": str(pr["number"]), "<HEAD_SHA>": pr["head"]["sha"]}
+    fill = {"<PR_NUMBER>": str(pr["number"])}
     commands = [[fill.get(w, w) for w in cmd] for cmd in step["commands"]]
-    merge = next(c for c in commands if c[:3] == ["gh", "pr", "merge"])
-    return {"repository": repo, "pull_request": pr["number"], "head_sha": pr["head"]["sha"], "merge_command": merge,
-            "commands": commands, "merged": False}
+    return {"repository": repo, "pull_request": pr["number"], "head_sha": pr["head"]["sha"], "merge_commands": merges,
+            "next_step": step["id"], "commands": commands, "merged": False}
 
 
 def main(argv: list[str] | None = None) -> int:
