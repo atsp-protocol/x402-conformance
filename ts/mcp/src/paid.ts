@@ -1,4 +1,4 @@
-// The hosted surface's paid tier (XC-281): one paid MCP tool, x402_full_run, sold through x402 itself over MCP
+// The hosted surface's paid tier (XC-281): one paid MCP tool, x402_full_run (the Full External Assessment), sold through x402 itself over MCP
 // (specs/transports-v2/mcp.md), on testnets only: Base Sepolia or Solana devnet, nothing else. It is settled by a public
 // testnet facilitator fixed at start by the operator (the x402.org testnet facilitator), used without credentials.
 // The tool's pay-to addresses receive only testnet tokens. The suite itself still never pays anyone: here the endpoint
@@ -9,14 +9,14 @@
 //   X402_PAID_NETWORKS      comma list, each one of PAID_NETWORKS (default: both)
 //   X402_PAID_PAY_TO_EVM    the operator's Base Sepolia address (needed when eip155:84532 is offered)
 //   X402_PAID_PAY_TO_SVM    the operator's Solana devnet address (needed when Solana devnet is offered)
-//   X402_PAID_AMOUNT        the price of one full run, in USDC atomic units (6 decimals)
+//   X402_PAID_AMOUNT        the price of one assessment, in USDC atomic units (6 decimals)
 //   X402_PAID_PUBLIC_BASE   the hosted surface's public https URL: the paid HTTP route's resource URL is built from
 //                           it, never from a request's Host header
 //   X402_FREE_RUN_RECORD    where XC-97's free-run record is published; defaults to the project site's
 //                           matrix/rows.json. A run whose target belongs to a project inside its six-month free-run
 //                           window (program_start..program_end in that record) is free; outside it the gate applies
 //                           (the owner, 19 Dec 2026: 'the same as the main offering').
-// The same full run is sold two ways behind one gate: the MCP tool x402_full_run, and GET /full-run?url=... over x402's
+// The same assessment is sold two ways behind one gate: the MCP tool x402_full_run, and GET /full-run?url=... over x402's
 // HTTP transport (402 with PAYMENT-REQUIRED, PAYMENT-SIGNATURE, PAYMENT-RESPONSE), whose 402 carries extensions.bazaar.
 // With X402_PAID_FACILITATOR unset there is no paid tier and the free tools answer exactly as before. With it set and
 // anything else missing or outside the allowlist, the process refuses to start.
@@ -45,6 +45,9 @@ const USDC: Record<string, { asset: string; extra?: Record<string, string> }> = 
   [SOLANA_DEVNET]: { asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU" },
 };
 export const PAID_TOOL = "x402_full_run";
+/** What the paid run is, in the words every 402 and the hosted x402 manifest use (XC-320): never "all checks". */
+export const ASSESSMENT = "x402 Full External Assessment of one URL, read-only: P1-P7; R16a and R24 with a permission record from its origin; " +
+  "D1 with a facilitator that serves one. Local or self-hosted runs cover the rest.";
 
 export interface PaidConfig {
   facilitator: string;
@@ -119,7 +122,7 @@ function discovery(publicBase: string): Record<string, unknown> {
     method: "GET",
     input: { url: `${publicBase}/full-run` },
     inputSchema: { type: "object", properties: {
-      url: { type: "string", description: "The paid URL to run every read-only check on" },
+      url: { type: "string", description: "The paid URL to assess" },
       facilitator: { type: "string", description: "A facilitator base URL, to check its discovery endpoints" },
       operator_permission: { type: "string", description: "Ignored by the hosted service: R16a, R24 and D1 run only when the target origin serves a permission record at /.well-known/x402-conformance-permission.json" },
     }, required: ["url"] },
@@ -145,7 +148,7 @@ export async function createPaidTier(config: PaidConfig): Promise<PaidTier> {
   }
   return { config, facilitatorOrigin: new URL(config.facilitator).origin, server, requirements,
     trustedOrigins: [new URL(config.facilitator).origin, new URL(config.freeRunRecord).origin],
-    httpResource: { url: `${config.publicBase}/full-run`, description: "A full read-only x402 conformance run on one URL",
+    httpResource: { url: `${config.publicBase}/full-run`, description: ASSESSMENT,
       mimeType: "application/json" }, extensions: discovery(config.publicBase) };
 }
 
@@ -207,7 +210,7 @@ const busy = (e: unknown) => e instanceof BusyError;
 
 const isHttp = (u: string) => { try { return ["http:", "https:"].includes(new URL(u).protocol); } catch { return false; } };
 
-/** Every read-only check the hosted process can run on one URL: P1-P7 from one unpaid GET, plus one GET per origin
+/** The Full External Assessment, the read-only checks the hosted process can run on one URL: P1-P7 from one unpaid GET, plus one GET per origin
  * for its permission record; R16a (an unpaid HEAD), R24 (malformed payment headers) and, with a facilitator base, its
  * discovery endpoints (D1) only when the origin they reach serves a permission record that allows them (XC-318):
  * without one they are not run, with the reason. Free text in operator_permission unlocks nothing. It never pays or signs anything. */
@@ -241,7 +244,7 @@ export async function fullRun(args: { url: string; facilitator?: string; operato
   return { text: `${explain(report)}\n\n${funnelFooter(report)}\n\n${JSON.stringify(report, null, 1)}`, data: report };
 }
 
-const RESOURCE = { url: `mcp://tool/${PAID_TOOL}`, description: "A full read-only x402 conformance run on one URL",
+const RESOURCE = { url: `mcp://tool/${PAID_TOOL}`, description: ASSESSMENT,
   mimeType: "application/json" };
 
 /** Register x402_full_run on an MCP server. Without a payment it answers a tool result with isError true and the
@@ -254,12 +257,10 @@ export function registerPaidTool(mcp: McpServer, tier: PaidTier): void {
     return { isError: true, structuredContent: pr as any, content: [{ type: "text" as const, text: JSON.stringify(pr) }] };
   };
   mcp.registerTool(PAID_TOOL, {
-    title: "Full x402 run (paid, testnet)",
-    description: "Runs every read-only check the hosted suite can run on one paid URL: P1-P7 from one unpaid GET " +
-      "(one more GET per origin reads its permission record); R16a (unpaid HEAD) and R24 (malformed payment " +
-      "headers) only when the URL's origin serves a permission record at " +
-      "/.well-known/x402-conformance-permission.json, and, with a facilitator base and its record, its discovery " +
-      `endpoints. Paid through x402 on ${tier.config.networks.join(" or ")} (testnet USDC only); it never pays the target.`,
+    title: "x402 Full External Assessment (paid, testnet)",
+    description: `${ASSESSMENT} It sends the URL one unpaid GET, and one GET per origin for its permission record at ` +
+      "/.well-known/x402-conformance-permission.json; without a record R16a, R24 and D1 are not run, with the reason. " +
+      `Paid through x402 on ${tier.config.networks.join(" or ")} (testnet USDC only); it never pays the target.`,
     inputSchema: {
       url: z.string().describe("The paid URL, http or https"),
       facilitator: z.string().optional().describe("A facilitator base URL, to check its discovery endpoints"),

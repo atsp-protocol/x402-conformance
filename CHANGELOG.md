@@ -10,6 +10,9 @@
   read-only access stays the default; nothing is stored or logged; redirect URIs are an exact allow-list.
 
 ## 2.0.0 (2026-12-20)
+- XC-320: the paid hosted run is called the Full External Assessment in every text that describes it, and each says
+  which checks it runs (P1-P7; R16a, R24 and D1 with a permission record) and that local or self-hosted runs cover the
+  rest. The tool name x402_full_run and GET /full-run are unchanged.
 - XC-317: the hosted outbound client reads at most 1 MiB of an answer (MAX_OUTBOUND_BODY, as the Python path). Past it
   the connection is closed and the request fails naming the cap, so the check is not graded and can never pass; a
   hostile or broken target can no longer make the hosted process buffer an unbounded body.
