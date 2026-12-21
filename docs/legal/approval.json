@@ -1,0 +1,17 @@
+{
+  "privacy.md": {
+    "approved_at": "2026-12-21T22:21:37Z",
+    "approved_by": "the owner",
+    "sha256": "ca8de06ceb5cd0972ef56c08dd850fe836a259eac560f944869698d6731e2789"
+  },
+  "support.md": {
+    "approved_at": "2026-12-21T22:09:46Z",
+    "approved_by": "the owner",
+    "sha256": "08521429f761581e6ba04ed0f1b1bdc7f6938f140b6df013821d1b3861e13ab8"
+  },
+  "terms.md": {
+    "approved_at": "2026-12-21T22:09:46Z",
+    "approved_by": "the owner",
+    "sha256": "1c0e1a91560c79278eba862e396d18021dbebb96680ed8ca5a8aae540a9075d1"
+  }
+}
