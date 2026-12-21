@@ -42,6 +42,26 @@ def _ids_in(text: str) -> set[str]:
     return set(re.findall(r"\b[A-Z]\d{1,2}a?\b", text))
 
 
+def _named(text: str) -> set[str]:
+    """The shipped checks a text names, ranges such as 'F1 to F23' and 'R11a to R11g' included; a suffixed check is
+    covered by a plain range that names its number (R20a by 'R0 to R20'), or by its own plain id (R20a by 'R20')."""
+    def key(i: str) -> tuple[str, int, str]:
+        m = re.fullmatch(r"([A-Z])(\d+)([a-z]?)", i)
+        assert m, i
+        return m.group(1), int(m.group(2)), m.group(3)
+
+    out = set()
+    for first, last in re.findall(r"\b([A-Z]\d+[a-z]?) to ([A-Z]\d+[a-z]?)\b", text):
+        a, b = key(first), key(last)
+        for i in SHIPPED:
+            f, n, s = key(i)
+            letters = a[2] or b[2]
+            if f == a[0] and ((letters and n == a[1] and a[2] <= s <= b[2]) or (not letters and a[1] <= n <= b[1])):
+                out.add(i)
+    plain = set(re.findall(r"\b[A-Z]\d+[a-z]?\b", text))
+    return out | (SHIPPED & plain) | {i for i in SHIPPED if key(i)[2] and f"{key(i)[0]}{key(i)[1]}" in plain}
+
+
 class DocIntegrity(unittest.TestCase):
     def test_every_action_reference_equals_the_trees_major_tag(self):
         files = [ROOT / "README.md", ROOT / "AGENTS.md"]
@@ -60,6 +80,24 @@ class DocIntegrity(unittest.TestCase):
         m = re.search(r"\*\*Where it stands\.\*\* (\d+\.\d+\.\d+) is the current release", text)
         self.assertIsNotNone(m, "the ROADMAP status line names no current release")
         self.assertEqual(m.group(1), TREE_VERSION)
+
+    def test_the_roadmap_status_names_every_shipped_check(self):
+        status = (ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8").split("\n\n")[1].replace("\n", " ")
+        self.assertEqual(sorted(SHIPPED - _named(status)), [], "checks that ship and the ROADMAP status leaves out")
+        self.assertEqual(_named("S0 to S2, R11a to R11c and P9") & SHIPPED, {"S0", "S1", "S2", "R11a", "R11b", "R11c", "P9"})
+
+    def test_the_roadmap_counts_the_repositories_adoption_lists(self):
+        adoption = _section((ROOT / "docs" / "ADOPTION.md").read_text(encoding="utf-8"), "Repositories running the suite in CI")
+        rows = len(re.findall(r"^\| \[", adoption, re.M))
+        words = {1: "One project runs the suite in its own CI", 2: "Two projects run the suite in their own CI",
+                 3: "Three projects run the suite in their own CI", 4: "Four projects run the suite in their own CI"}
+        text = (ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8").replace("\n", " ")
+        self.assertIn(words.get(rows, f"{rows} projects run the suite in their own CI"), text)
+
+    def test_not_covered_names_no_finished_task(self):
+        done = set(json.loads((ROOT / "vv" / "claims.json").read_text(encoding="utf-8"))["done"])
+        section = _section((ROOT / "docs" / "COVERAGE.md").read_text(encoding="utf-8"), "Not covered")
+        self.assertEqual(set(re.findall(r"XC-\d+", section)) & done, set(), "Not covered names work that is done")
 
     def test_not_covered_names_no_shipped_check(self):
         text = (ROOT / "docs" / "COVERAGE.md").read_text(encoding="utf-8")
