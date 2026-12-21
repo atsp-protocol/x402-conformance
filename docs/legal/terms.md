@@ -13,7 +13,9 @@ certification, an audit or a guarantee, and it does not replace your own testing
 
 ## What you agree to
 
-- Check only services you run, or services whose operator has agreed to it.
+- The free check sends one unpaid request, the same one any client sends before it pays. Use it on services you run
+  or are thinking of paying.
+- Run the Full External Assessment only on services you run, or services whose operator has agreed to it.
 - Stay inside the rate limit and do not try to get around it.
 - Do not use the service to attack, overload or probe a system you have no right to test.
 - Do not point it at private, internal or loopback addresses. The service refuses them.
