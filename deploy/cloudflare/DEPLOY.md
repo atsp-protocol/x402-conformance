@@ -13,6 +13,11 @@ marked NOT RUN have not been run by anyone yet.
 ## 0. Once: log in, in your own shell (run by the owner, 20 Dec 2026)
     npx wrangler login
 
+## Order
+Deploy the MCP Worker (section 2) before the Range (section 1): the Range counts its hits in a class of the MCP Worker
+(XC-315, `UsageStats` in stats.js), and a binding to a class that is not deployed yet is refused. The counters need no
+token and no setting. `GET /stats` on the MCP host shows them. NOT RUN with the counters yet.
+
 ## 1. The Range (a plain Worker, static answers) (run by the owner, 20 Dec 2026)
     cd deploy/cloudflare/range-worker && npx wrangler deploy
     ../verify.sh "$(python3 -c "import json;print(json.load(open('../hosts.json'))['range_base'])")"
@@ -69,6 +74,10 @@ Then:
     npx wrangler deploy
     npx wrangler containers list
     curl -fsS "$(python3 -c "import json;print(json.load(open('../hosts.json'))['mcp_base'])")/healthz"
+
+    curl -fsS "$(python3 -c "import json;print(json.load(open('../hosts.json'))['mcp_base'])")/stats"
+
+`/stats` answers the usage counters as JSON, all 0 on the first deploy.
 
 `/healthz` is answered by the front Worker itself, without waiting for the container, so it stays a
 `200 ok` even while the container is cold or failed; `/mcp` is the one that needs the container, and answers

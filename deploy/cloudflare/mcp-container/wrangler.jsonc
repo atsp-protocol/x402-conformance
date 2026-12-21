@@ -16,6 +16,9 @@
   "routes": [{ "pattern": "mcp.x402conformance.dev", "custom_domain": true }],
   "containers": [{ "class_name": "McpContainer", "image": "../../../ts/docker/Dockerfile.http",
     "image_build_context": "../../..", "max_instances": 2 }],
-  "durable_objects": { "bindings": [{ "name": "MCP", "class_name": "McpContainer" }] },
-  "exports": { "McpContainer": { "type": "durable-object", "storage": "sqlite" } }
+  "durable_objects": { "bindings": [{ "name": "MCP", "class_name": "McpContainer" },
+    // the usage counters (XC-315); the Range Worker binds the same class, so this Worker is deployed first
+    { "name": "STATS", "class_name": "UsageStats" }] },
+  "exports": { "McpContainer": { "type": "durable-object", "storage": "sqlite" },
+    "UsageStats": { "type": "durable-object", "storage": "sqlite" } }
 }

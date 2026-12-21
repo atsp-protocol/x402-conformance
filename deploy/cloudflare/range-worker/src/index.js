@@ -1,8 +1,9 @@
 // The x402 Range as a Cloudflare Worker (XC-279). It serves, byte for byte, the answers tools/range_worker.py recorded
-// from src/x402conf/range.py: static, no outbound fetch, no secrets, no state. Every answer is the same for every
+// from src/x402conf/range.py: static, no outbound fetch, no secrets. It counts its hits (XC-315), as numbers only. Every answer is the same for every
 // caller, so each is kept at the edge (XC-290), keyed by path and a digest of the answer table.
 import table from "../answers.json";
 import { RANGE_TTL_S, forCache, rangeKey, sha256Hex } from "../../edge-cache.js";
+import { event, record } from "../../stats.js";
 
 let digest = null;
 const tableDigest = async () => (digest ??= await sha256Hex(JSON.stringify(table)));
@@ -33,6 +34,8 @@ export default {
     const path = new URL(request.url).pathname;
     const key = rangeKey(path, await tableDigest());
     const hit = await caches.default.match(key);
+    const counted = /^\/range(\/|$)/.test(path) ? [event("range_hits"), ...(hit ? [event("cache_hits")] : [])] : [];
+    record(env, ctx, counted);
     if (hit) return send(await hit.json());
     const a = answer(path);
     const put = caches.default.put(key, forCache(JSON.stringify(a), RANGE_TTL_S, { "content-type": "application/json" }));

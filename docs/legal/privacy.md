@@ -40,8 +40,8 @@ writing, and it contains your project name, the routes checked and the date, nev
 
 ## The project site
 
-The site is hosted on GitHub Pages. It sets no cookies and loads nothing from other sites. GitHub keeps its own server
-logs.
+The site is hosted on GitHub Pages. It sets no cookies and loads nothing from third-party sites. Its stats page reads
+live totals from our own hosted service at mcp.x402conformance.dev. GitHub keeps its own server logs.
 
 ## Your choices
 

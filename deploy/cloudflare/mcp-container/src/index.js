@@ -8,6 +8,7 @@ import { DurableObject } from "cloudflare:workers";
 import { MCP_TTL_S, forCache, mcpCacheable, mcpKey } from "../../edge-cache.js";
 import { wellKnown } from "../../well-known/well-known.js";
 import { containerFetch, handleFetch, unavailable } from "./front.mjs";
+import { Counters, event, mcpEvents, record, statsAnswer } from "../../stats.js";
 
 // Settings passed to the container. TRUST_PROXY=cloudflare makes the rate limit key on CF-Connecting-IP (otherwise
 // every caller shares the one address this Worker connects from). The paid tier's settings (XC-281) come from the
@@ -31,6 +32,13 @@ export class McpContainer extends DurableObject {
   }
 }
 
+// XC-315: the usage counters of both Workers, one object, numbers only (../../stats.js).
+export class UsageStats extends DurableObject {
+  async fetch(request) { return (this.counters ??= new Counters(this.ctx.storage)).handle(request); }
+}
+
+const parsed = (text) => { try { return JSON.parse(text); } catch { return null; } };
+
 export default {
   // The discovery files (XC-277) and read-only results that are the same for every caller (XC-290) are answered here;
   // everything else, /healthz and the paid full run included, goes through handleFetch (front.mjs, #410). Any failure
@@ -40,8 +48,17 @@ export default {
       if (request.method === "GET") {
         const w = wellKnown(new URL(request.url).pathname, env);
         if (w) return w;
+        const s = await statsAnswer(new URL(request.url).pathname, env);
+        if (s) return s;
       }
-      if (request.method !== "POST") return await handleFetch(request, env);
+      if (request.method !== "POST") {
+        const res = await handleFetch(request, env);
+        // the paid run over plain HTTP; a 402 or a failure is not a check run
+        if (request.method === "GET" && res.status === 200 && new URL(request.url).pathname === "/full-run") {
+          record(env, ctx, [event("checks_run")]);
+        }
+        return res;
+      }
       const body = await request.text();
       let msg = null;
       try { msg = JSON.parse(body); } catch { /* not JSON: the container answers it */ }
@@ -49,12 +66,15 @@ export default {
       if (key) {
         const hit = await caches.default.match(key);
         if (hit) {
+          record(env, ctx, mcpEvents(msg, null, true));
           return new Response(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: await hit.json() }),
             { status: 200, headers: { "content-type": "application/json", "x402-conformance-cache": "hit" } });
         }
       }
       const res = await handleFetch(new Request(request.url, { method: "POST", headers: request.headers, body }), env);
-      if (!key || res.status !== 200 || !(res.headers.get("content-type") ?? "").includes("application/json")) return res;
+      const isJson = res.status === 200 && (res.headers.get("content-type") ?? "").includes("application/json");
+      if (isJson) record(env, ctx, res.clone().text().then((t) => mcpEvents(msg, parsed(t))));
+      if (!key || !isJson) return res;
       const text = await res.text();
       let out = null;
       try { out = JSON.parse(text); } catch { /* answered as is */ }

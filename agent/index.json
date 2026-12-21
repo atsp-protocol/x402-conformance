@@ -70,6 +70,17 @@
         "pytest"
       ],
       "fixture": "x402"
+    },
+    {
+      "kind": "mcp-hosted",
+      "url": "https://mcp.x402conformance.dev/mcp",
+      "transport": "streamable-http",
+      "use": "nothing to install: explain a check, or check a public URL's 402 answer with unpaid requests"
+    },
+    {
+      "kind": "range",
+      "url": "https://range.x402conformance.dev/range",
+      "use": "public cases that each trip one named check, to try a client or a checker on"
     }
   ],
   "checks": {
