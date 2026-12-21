@@ -428,7 +428,8 @@ OWNER_EVIDENCE = "evidence/owner-add"
 
 def owner_results(r: dict[str, object], root: str) -> tuple[str, dict[str, object]] | None:
     """XC-217: an owner-added row (consent.basis) takes its counts, date and suite from evidence/owner-add/<slug>/,
-    and only from evidence bound to this exact row (row_sha256 of the committed row) that records a pass. The
+    and only from evidence bound to this exact row (row_sha256 of the committed row, its release block left out:
+    XC-331) that records a pass. The
     envelope over that evidence is checked in CI by tools/verify-owner-add.mjs."""
     consent = r.get("consent") if isinstance(r.get("consent"), dict) else {}
     tier = r.get("tier")
@@ -439,9 +440,9 @@ def owner_results(r: dict[str, object], root: str) -> tuple[str, dict[str, objec
         ev = json.load(open(os.path.join(root, rel), encoding="utf-8"))
         if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        from owner_add import sha256_canonical  # noqa: PLC0415
+        from owner_add import row_sha256  # noqa: PLC0415
 
-        bound = isinstance(ev, dict) and ev.get("row_sha256") == sha256_canonical(r) and ev.get("slug") == r.get("slug")
+        bound = isinstance(ev, dict) and ev.get("row_sha256") == row_sha256(r) and ev.get("slug") == r.get("slug")
     except Exception:  # noqa: BLE001  (missing, unreadable or unhashable: no results)
         return None
     checks = ev.get("checks") if bound else None
