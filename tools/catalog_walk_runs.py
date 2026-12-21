@@ -73,8 +73,8 @@ def probe(server: str, env: str, args: Callable[[str], list[str]]) -> Said:
     return command(["x402conf-svm", "probe", "--port", "0", *args(f"http://127.0.0.1:{port}"), "--start", start])
 
 
-def paid(*more: str) -> Callable[[str], list[str]]:
-    return lambda b: ["--resource", f"{b}/paid", *more]
+def paid(*more: str, path: str = "/paid") -> Callable[[str], list[str]]:
+    return lambda b: ["--resource", f"{b}{path}", *more]
 
 
 def binding(b: str) -> list[str]:
@@ -82,8 +82,13 @@ def binding(b: str) -> list[str]:
             "--by-query", f"{b}/report?tier=basic,{b}/report?tier=pro", "--param", f"{b}/items/{{id}}/premium"]
 
 
+def unpriced(b: str) -> list[str]:
+    """R11's own control on a wrong build: the route sold as the dearer one costs less."""
+    return ["--cheap", f"{b}/expensive", "--expensive", f"{b}/cheap"]
+
+
 def siwx(b: str) -> list[str]:
-    return ["--siwx-cheap", f"{b}/cheap", "--siwx-expensive", f"{b}/expensive", "--network", SEPOLIA]
+    return ["--siwx-cheap", f"{b}/siwx/cheap", "--siwx-expensive", f"{b}/siwx/expensive", "--network", SEPOLIA]
 
 
 def crash(fault: str) -> Said:
@@ -185,6 +190,31 @@ def shop(good: bool) -> Iterator[tuple[str, dict[str, str]]]:
 
 
 @contextlib.contextmanager
+def fat_header() -> Iterator[str]:
+    """A paid URL whose PAYMENT-REQUIRED header is about 11 KB: over P6's 8 KB, and still small enough for Node to read
+    (it refuses more than 16 KB, and then nothing of the answer is graded)."""
+    class Fat(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            url = f"http://127.0.0.1:{self.server.server_address[1]}/paid"  # type: ignore[index]
+            offer = {"x402Version": 2, "resource": {"url": url, "description": "x" * 8200}, "accepts": [OFFER]}
+            self.send_response(402)
+            self.send_header("PAYMENT-REQUIRED", base64.b64encode(json.dumps(offer).encode()).decode())
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *a: Any) -> None:
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fat)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{srv.server_address[1]}/paid"
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+@contextlib.contextmanager
 def python_builds() -> Iterator[tuple[str, str, list[dict[str, Any]]]]:
     """The demo's conforming facilitator and paid route, the Range's broken answers, and an address nothing answers."""
     from x402conf import cli
@@ -225,13 +255,14 @@ def run_all() -> dict[str, Said]:
         job("x402conf-svm probe", probe, "server", f"EXAMPLE_FAULT={fault}", paid())
     for fault in ("", "trust_client", "decoded_match", "refuse_paid"):
         job("x402conf-svm probe", probe, "binding-server", f"BINDING_FAULT={fault}", binding)
+    job("x402conf-svm probe", probe, "binding-server", "BINDING_FAULT=", unpriced)
     for mode in ("fixed", "stock"):
         job("x402conf-svm probe", probe, "binding-server", f"SIWX_MODE={mode} EXAMPLE_NETWORK={SEPOLIA}", siwx)
     for fault in ("", "memory_record"):
         job("x402conf-svm probe --crash", crash, fault)
     for fault in ("", "settle_both", "key_by_payment"):
-        job("x402conf-svm probe --retry", probe, "retry-server", f"RETRY_FAULT={fault}", paid("--retry"))
-    job("x402conf-svm probe --retry", probe, "server", "EXAMPLE_FAULT=serve_unpaid", paid("--retry"))
+        job("x402conf-svm probe --retry", probe, "retry-server", f"RETRY_FAULT={fault}", paid("--retry", path="/report"))
+    job("x402conf-svm probe --retry", probe, "server", "EXAMPLE_FAULT=serve_unpaid", paid("--retry"))   # R20: not a paywall
 
     def read(module: str, start: str, fault: str, args: list[str]) -> Said:
         with example(module, start, fault) as url:
@@ -257,12 +288,13 @@ def run_all() -> dict[str, Said]:
         job("x402conf resource --well-known", sold, good, ["--well-known"])
 
     results: dict[str, Said] = {}
-    with python_builds() as (base, nothing, cases):
+    with python_builds() as (base, nothing, cases), fat_header() as fat:
         job("x402conf live", command, ["x402conf", "live", base])
         job("x402conf live", command, ["x402conf", "live", nothing])
         for name in ("x402conf resource", "x402conf-svm resource"):
             url = ["--url"] if name.startswith("x402conf-svm") else []
             job(name, command, [*name.split(), *url, f"{base}/paid"])
+            job(name, command, [*name.split(), *url, fat])
             for c in cases:
                 if c["kind"] == "p":
                     job(name, command, [*name.split(), *url, c["url"]])
