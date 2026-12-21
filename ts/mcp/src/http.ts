@@ -14,6 +14,7 @@ import { createServer } from "./server.js";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { AGENT_TOOLS } from "./tools.js";
+import { handleCheck } from "./check-http.js";
 import { createPaidTier, handleFullRun, paidConfigFromEnv, registerPaidTool, type PaidConfig, type PaidTier } from "./paid.js";
 import { OAUTH_PATHS, bearer, handleOAuth, oauthConfigFromEnv, unauthorized, type OAuthConfig } from "./oauth.js";
 
@@ -245,6 +246,7 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
     return;
   }
   if (oauth && bearer(oauth, req) === null) { unauthorized(oauth, res); return; }
+  if (req.method === "GET" && path === "/check") { void handleCheck(req, res); return; }
   if (paidTier && req.method === "GET" && (req.url ?? "").split("?")[0] === "/full-run") {
     const tier = paidTier;
     void handleFullRun(req, res, tier).catch((e: unknown) => {

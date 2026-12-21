@@ -36,7 +36,8 @@ const storage = new Storage(), object = new UsageStats({ storage }, {});
 const STATS = { getByName: () => object };
 const answers = ANSWERS;
 const env = { SUITE_VERSION: "2.0.0", STATS, MCP: { getByName: () => ({ fetch: async (req) => {
-  const body = await req.text(); if (!body) return new Response("paid answer", { status: 200 });
+  const body = await req.text();
+  if (!body) return new Response(CHECKED, { headers: { "content-type": "application/json" } });   // GET /check, /full-run
   const msg = JSON.parse(body), a = answers[msg.params?.name ?? msg.method] ?? { content: [] };
   return new Response(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: a }),
     { headers: { "content-type": "application/json" } });
@@ -77,7 +78,9 @@ def both(kit: str) -> None:
 
 
 def workers(script: str) -> dict:
-    return run_node(WORKERS.replace("ANSWERS", json.dumps(SAMPLE)) + script, both)
+    p1 = {"check": "P1 the route answers 402", "pass": True, "detail": {"http": 402}}
+    checked = json.dumps(json.dumps({"results": [p1]}))
+    return run_node(WORKERS.replace("ANSWERS", json.dumps(SAMPLE)).replace("CHECKED", checked) + script, both)
 
 
 def read(rel: str) -> str:
@@ -115,6 +118,7 @@ console.log(JSON.stringify({ rows: [...storage.m], log: storage.log, refused, ba
     def test_stats_and_the_badge_json_follow_their_schema(self) -> None:
         r = workers(TRAFFIC + """
 await get(front, "/full-run?url=https://shop.example.net/paid");
+await get(front, "/check?url=https://shop.example.net/paid"); await get(front, "/check?url=https://shop.example.net/paid");
 const out = { stats: await get(front, "/stats"), none: await get(front, "/stats/badge/urls.json"), badges: {} };
 for (const m of METRICS) out.badges[m] = await get(front, `/stats/badge/${m}.json`);
 console.log(JSON.stringify(out));
@@ -126,9 +130,10 @@ console.log(JSON.stringify(out));
         self.assertRegex(d["since"], r"^\d{4}-\d\d-\d\d$")
         for w in d["windows"].values():
             self.assertEqual(set(w), {*METRICS, "tools"})
-            # one check ran and two came from the edge; the paid run over HTTP is a check too
-            self.assertEqual({m: w[m] for m in METRICS}, {"checks_run": 2, "mcp_sessions": 1, "tool_calls": 5,
-                                                          "range_hits": 2, "cache_hits": 3})
+            # over MCP one check ran and two came from the edge; over HTTP the paid run and one GET /check ran, its
+            # repeat came from the edge; one Range answer did too
+            self.assertEqual({m: w[m] for m in METRICS}, {"checks_run": 3, "mcp_sessions": 1, "tool_calls": 5,
+                                                          "range_hits": 2, "cache_hits": 4})
             self.assertEqual(w["tools"], {"x402_check_payment_required": 3, "x402_explain_check": 1, "x402_share_case": 1,
                                           "x402_full_run": 0})
         for m, b in r["badges"].items():

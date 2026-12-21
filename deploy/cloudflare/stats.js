@@ -123,7 +123,7 @@ const headers = { "access-control-allow-origin": "*", "cache-control": "public, 
 /** GET /stats and /stats/badge/<metric>.json, or null for any other path. */
 export async function statsAnswer(path, env) {
   const m = /^\/stats\/badge\/([a-z_]+)\.json$/.exec(path);
-  if (path !== "/stats" && !m) return null;
+  if (!(path === "/stats" || m)) return null;
   if (m && !METRICS.includes(m[1])) return Response.json({ error: "no such counter" }, { status: 404, headers });
   try {
     const r = await store(env).fetch(new Request("https://stats/"));

@@ -5,10 +5,11 @@
 // The request logic is in front.mjs, which plain Node can test: a cold or failed container is a 503 with Retry-After,
 // never an uncaught throw, and /healthz is answered here without touching the container.
 import { DurableObject } from "cloudflare:workers";
-import { MCP_TTL_S, forCache, mcpCacheable, mcpKey } from "../../edge-cache.js";
+import { MCP_TTL_S, checkKey, forCache, mcpCacheable, mcpKey, reportCacheable } from "../../edge-cache.js";
 import { wellKnown } from "../../well-known/well-known.js";
 import { containerFetch, handleFetch, unavailable } from "./front.mjs";
 import { Counters, event, mcpEvents, record, statsAnswer } from "../../stats.js";
+import catalog from "../../well-known/catalog.js";
 
 // Settings passed to the container. TRUST_PROXY=cloudflare makes the rate limit key on CF-Connecting-IP (otherwise
 // every caller shares the one address this Worker connects from). The paid tier's settings (XC-281) come from the
@@ -39,6 +40,27 @@ export class UsageStats extends DurableObject {
 
 const parsed = (text) => { try { return JSON.parse(text); } catch { return null; } };
 
+const CHECK_HEADERS = { "content-type": "application/json", "access-control-allow-origin": "*" };
+
+/** GET /check (XC-312): from the edge when this target was checked in the last minute, else from the container. */
+async function check(request, env, ctx) {
+  const key = await checkKey(request.url, env.SUITE_VERSION);
+  const hit = key && await caches.default.match(key);
+  if (hit) record(env, ctx, [event("cache_hits")]);
+  if (hit) return new Response(await hit.text(), { status: 200, headers: { ...CHECK_HEADERS, "x402-conformance-cache": "hit" } });
+  const res = await handleFetch(request, env);
+  if (res.status === 200) record(env, ctx, [event("checks_run")]);
+  if (!key || res.status !== 200) return res;
+  const text = await res.text();
+  let report = null;
+  try { report = JSON.parse(text); } catch { /* answered as is */ }
+  if (reportCacheable(report)) {
+    const put = caches.default.put(key, forCache(text, MCP_TTL_S, { "content-type": "application/json" }));
+    if (ctx?.waitUntil) ctx.waitUntil(put); else await put;
+  }
+  return new Response(text, { status: res.status, headers: res.headers });
+}
+
 export default {
   // The discovery files (XC-277) and read-only results that are the same for every caller (XC-290) are answered here;
   // everything else, /healthz and the paid full run included, goes through handleFetch (front.mjs, #410). Any failure
@@ -46,19 +68,18 @@ export default {
   async fetch(request, env, ctx) {
     try {
       if (request.method === "GET") {
-        const w = wellKnown(new URL(request.url).pathname, env);
+        const path = new URL(request.url).pathname;
+        const w = wellKnown(path, env, catalog);
         if (w) return w;
-        const s = await statsAnswer(new URL(request.url).pathname, env);
+        const s = await statsAnswer(path, env);
         if (s) return s;
-      }
-      if (request.method !== "POST") {
+        if (path === "/check") return await check(request, env, ctx);
         const res = await handleFetch(request, env);
         // the paid run over plain HTTP; a 402 or a failure is not a check run
-        if (request.method === "GET" && res.status === 200 && new URL(request.url).pathname === "/full-run") {
-          record(env, ctx, [event("checks_run")]);
-        }
+        if (path === "/full-run" && res.status === 200) record(env, ctx, [event("checks_run")]);
         return res;
       }
+      if (request.method !== "POST") return await handleFetch(request, env);
       const body = await request.text();
       let msg = null;
       try { msg = JSON.parse(body); } catch { /* not JSON: the container answers it */ }
