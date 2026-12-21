@@ -55,6 +55,7 @@ every snippet an adopter copies now names `@v2` (XC-297). It closes the release 
   Assessment on testnets (XC-281, XC-320) with a queue (XC-291).
 - `GET /check?url=` on the hosted surface: the free P1-P7 check for callers that do not speak MCP, and `/openapi.json`,
   which describes every hosted HTTP route (XC-312).
+- The agent adoption path is tested end to end, from llms.txt to an open pull request that waits for the user (XC-329).
 - F16 now passes only a refusal for a network reason (XC-255): a grading change for facilitators that refused the
   signed payment for another reason.
 - The lean README with the earlier sections in docs/GUIDE.md (XC-292), the launch page (XC-295), client mode in the
