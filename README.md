@@ -13,7 +13,6 @@
 
 **[Conformance matrix](https://atsp-protocol.github.io/x402-conformance/matrix/)** · **[Get listed](https://atsp-protocol.github.io/x402-conformance/get-listed/)** · **[Who uses it](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ADOPTION.md)**
 
-
 Open conformance and safety checks for [x402](https://github.com/x402-foundation/x402) facilitators and resource
 servers, for the properties a seller's money depends on. It never spends real money. Experimental: checks map to spec
 text; a pass means "tested with", not "certified". [The full guide](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md) has every detail.
@@ -39,6 +38,7 @@ Exit codes: `0` nothing failed; `1` a check failed; `2` usage or run error; `3` 
 | Python CLI | `pip install x402-conformance` (command `x402conf`) |
 | TypeScript probe | `npx -y x402-conformance-svm --help` |
 | MCP server | `npx -y x402-conformance-mcp` |
+| Hosted, nothing to install | MCP server <!-- hosted:mcp -->`https://mcp.x402conformance.dev/mcp`<!-- /hosted:mcp -->; the Range, cases that each trip one check: <!-- hosted:range -->`https://range.x402conformance.dev/range`<!-- /hosted:range --> |
 
 <!-- docs-aligned:pins -->
 Pin `x402-conformance==2.0.0`, `x402-conformance-svm@2.0.0` or the Action at `@v2.0.0` if you want a fixed version; `@v2` follows the latest 2.x release.
@@ -67,7 +67,7 @@ Vercel AI SDK, LangChain, Docker and GitLab CI: [docs/USING.md](https://github.c
 | X | Paid MCP tools over Streamable HTTP | X1, X2 |
 
 <!-- docs-aligned:counts -->
-The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 272 tasks and 1627 acceptance criteria; 180 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
+The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 278 tasks and 1649 acceptance criteria; 180 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
 <!-- /docs-aligned:counts -->
 
 Every check, its spec text and its fix: [docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md) and

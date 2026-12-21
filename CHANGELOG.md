@@ -10,9 +10,16 @@
   read-only access stays the default; nothing is stored or logged; redirect URIs are an exact allow-list.
 
 ## 2.0.0 (2026-12-20)
+- XC-320: the paid hosted run is called the Full External Assessment in every text that describes it, and each says
+  which checks it runs (P1-P7; R16a, R24 and D1 with a permission record) and that local or self-hosted runs cover the
+  rest. The tool name x402_full_run and GET /full-run are unchanged.
 - XC-317: the hosted outbound client reads at most 1 MiB of an answer (MAX_OUTBOUND_BODY, as the Python path). Past it
   the connection is closed and the request fails naming the cap, so the check is not graded and can never pass; a
   hostile or broken target can no longer make the hosted process buffer an unbounded body.
+- XC-318: a hosted assessment sends a target only unpaid GETs unless the target's own origin serves a permission record
+  at /.well-known/x402-conformance-permission.json naming that origin, the checks and methods it allows, a purpose, an
+  expiry and who authorised it. Without one, R16a, R24 and D1 are not run, with the reason; free text in
+  operator_permission unlocks nothing. The report names the record's URL and SHA-256. Local runs are unchanged.
 - Also claimed in this release (their criteria pass on main): the agent adoption surface whose consent steps match
   the repository's rules (XC-268); the Glama maintainer manifest (XC-271); MCP resources and typed tool output
   (XC-272); the agent skill, SKILL.md (XC-273); and the 1.8.0 release task itself (XC-218).
@@ -72,10 +79,11 @@
   llms.txt, the Range (every case trips its check), the hosted MCP (initialize, tools, explain, a check on our Range),
   and, with the paid tier on, the agent card, the x402 manifest (P9, P10) and the 402 refusal of an unpaid full run.
   Every live request stays on our two hosts or the walk fails; the free-window and one-grant legs run on loopback only.
-- XC-289: one-grant agentic adoption. With one grant in the words the user typed in their own adoption request
-  (merge and listing, copied verbatim into the pull request), the agent merges its own pull request once its
-  required checks pass (--squash, --match-head-commit, never --admin or --auto) and adds the topic; without it
-  nothing changes. Never from an elicitation answer. x402_adopt takes the grant only as the user's words.
+- XC-289: agentic adoption up to the opened pull request. The agent inspects the project, runs the checks, opens the
+  pull request and, after the user's merge, adds the topic. The merge and the listing are the user's own acts: no step
+  in agent/adopt.json merges, and no argument of x402_adopt or answer to it grants a merge.
+- XC-305: agent/index.json and llms.txt name the hosted MCP server and the Range, at the addresses in
+  deploy/cloudflare/hosts.json.
 - XC-303: 'http' joins the via values (the TypeScript and Python lists and the report schema), and the hosted
   GET /full-run reports via http; the MCP tool still reports via mcp.
 - XC-276: x402_adopt declares an output schema, and each of its answers (the plan, the request text for a client that

@@ -229,8 +229,7 @@ class AgentSurface(unittest.TestCase):
         text = json.dumps(self.adopt)
         for step, cmd in self._commands():
             line = " ".join(cmd)
-            if step != "merge-on-the-one-grant":   # item 10 (Sheet B.1): the one step that may merge, on the one grant
-                self.assertNotIn("pr merge", line, step)
+            self.assertNotIn("pr merge", line, step)   # XC-289 as re-cut: no step merges, with no exception
             self.assertNotIn("issue create", line, step)
             if step != "offer-star":   # XC-287: the one step that may star, gated on the star consent (Sheet B.1)
                 self.assertNotIn("starred", line, step)
@@ -241,8 +240,8 @@ class AgentSurface(unittest.TestCase):
         self.assertEqual(self.adopt["user_actions"]["merge"]["actor"], "user")
         self.assertEqual(self.adopt["autonomy"]["standing_consent"]["covers"], ["repo-write", "ci-run"])
         self.assertIn("merge", self.adopt["autonomy"]["requires_human"])
-        self.assertIn("Never merge a pull request without the one grant", text)   # item 10 (Sheet B.1): consented form
-        self.assertIn("never --admin", text.replace("Never --admin", "never --admin"))
+        self.assertIn("Never merge a pull request: not your own, not on any wording", text)
+        self.assertIn("--admin", text)
 
     def test_the_pull_request_description_names_the_four_consents_and_the_opt_out_first(self) -> None:
         body = self.adopt["templates"]["pull-request.md"]["content"]
@@ -265,6 +264,73 @@ class AgentSurface(unittest.TestCase):
             llms = f.read()
         self.assertEqual([ln for ln in llms.splitlines() if re.search(r"(?i)\bstar", ln)], [])
         self.assertRegex(llms, r"[0-9]+ checks released")
+
+
+class HostedSurfaces(unittest.TestCase):
+    """XC-305: the agent entry points name the hosted MCP surface and the Range, at the hosts.json addresses only."""
+
+    def test_the_index_and_llms_txt_name_the_hosted_mcp_and_the_range_from_hosts_json(self) -> None:
+        with open(os.path.join(ROOT, "deploy", "cloudflare", "hosts.json"), encoding="utf-8") as f:
+            hosts = json.load(f)
+        mcp, rng = hosts["mcp_base"] + "/mcp", hosts["range_base"] + "/range"
+        with open(os.path.join(ROOT, "agent", "index.json"), encoding="utf-8") as f:
+            entries = {e["kind"]: e for e in json.load(f)["entry_points"]}
+        self.assertEqual((entries["mcp-hosted"]["url"], entries["mcp-hosted"]["transport"]), (mcp, "streamable-http"))
+        self.assertEqual(entries["range"]["url"], rng)
+        with open(os.path.join(ROOT, "docs", "site", "llms.txt"), encoding="utf-8") as f:
+            llms = f.read()
+        self.assertIn(mcp, llms)
+        self.assertIn(rng, llms)
+        # the addresses come from hosts.json, never typed: another file gives other addresses, and none of these
+        with tempfile.TemporaryDirectory() as tmp:
+            self._inputs(tmp)
+            os.makedirs(os.path.join(tmp, "deploy", "cloudflare"))
+            with open(os.path.join(tmp, "deploy", "cloudflare", "hosts.json"), "w", encoding="utf-8") as f:
+                json.dump({"mcp_base": "https://mcp.example.test", "range_base": "https://range.example.test"}, f)
+            files = agent_surface.build(tmp)
+        for name in ("agent/index.json", "docs/site/llms.txt"):
+            self.assertIn("https://mcp.example.test/mcp", files[name], name)
+            self.assertIn("https://range.example.test/range", files[name], name)
+            for real in hosts["mcp_base"], hosts["range_base"]:
+                self.assertNotIn(real, files[name], name)
+
+    def test_agents_md_the_readme_and_the_skill_name_both_hosted_addresses_from_hosts_json(self) -> None:
+        with open(os.path.join(ROOT, "deploy", "cloudflare", "hosts.json"), encoding="utf-8") as f:
+            hosts = json.load(f)
+        want = {hosts["mcp_base"] + "/mcp", hosts["range_base"] + "/range"}
+        built = agent_surface.build(ROOT)
+        for name in ("AGENTS.md", "README.md", "skills/x402-conformance/SKILL.md"):
+            with open(os.path.join(ROOT, name), encoding="utf-8") as f:
+                text = f.read()
+            named = set(re.findall(r"https://[\w.-]*(?:x402conformance\.dev|workers\.dev)[^\s`)]*", text))
+            self.assertEqual(named, want, name)
+            self.assertEqual(built[name], text, name)
+            # another hosts.json gives other addresses, and none gives none: nothing here is typed
+            other = agent_surface.with_hosted(text, {"mcp": "https://m.example.test/mcp",
+                                                     "range": "https://r.example.test/range"})
+            self.assertIn("https://m.example.test/mcp", other, name)
+            self.assertIn("https://r.example.test/range", other, name)
+            for changed in (other, agent_surface.with_hosted(text, {})):
+                for url in want:
+                    self.assertNotIn(url, changed, name)
+
+    def test_without_hosts_json_the_surface_still_builds_and_names_no_hosted_address(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self._inputs(tmp)
+            files = agent_surface.build(tmp)
+        kinds = [e["kind"] for e in json.loads(files["agent/index.json"])["entry_points"]]
+        self.assertIn("mcp", kinds)
+        self.assertNotIn("mcp-hosted", kinds)
+        self.assertNotIn("range", kinds)
+        for name in ("agent/index.json", "docs/site/llms.txt"):
+            self.assertNotRegex(files[name], r"workers\.dev|x402conformance\.dev|None/", name)
+            self.assertNotIn("Hosted", files[name], name)
+
+    def _inputs(self, tmp: str) -> None:
+        os.symlink(os.path.join(ROOT, "src"), os.path.join(tmp, "src"))
+        os.makedirs(os.path.join(tmp, "docs"))
+        shutil.copy(os.path.join(ROOT, "docs", "check-ids.json"), os.path.join(tmp, "docs", "check-ids.json"))
+        shutil.copytree(os.path.join(ROOT, "agent", "templates"), os.path.join(tmp, "agent", "templates"))
 
 
 class AdoptFacilitator(unittest.TestCase):
