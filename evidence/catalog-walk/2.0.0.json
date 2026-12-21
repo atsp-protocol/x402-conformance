@@ -1,12 +1,284 @@
 {
  "schema": "x402-conformance.catalog-walk/1",
  "suite_version": "2.0.0",
+ "commands": {
+  "x402conf live": {
+   "passed": [
+    "S0",
+    "S1",
+    "S2",
+    "S3",
+    "S4"
+   ],
+   "failed": [
+    "S0",
+    "S1",
+    "S2",
+    "S3",
+    "S4"
+   ]
+  },
+  "x402conf offline": {
+   "passed": [
+    "F1",
+    "F10",
+    "F11",
+    "F12",
+    "F13",
+    "F14",
+    "F14a",
+    "F15",
+    "F2",
+    "F20",
+    "F21",
+    "F22",
+    "F23",
+    "F3",
+    "F4",
+    "F5",
+    "F6",
+    "F7",
+    "F8",
+    "F9",
+    "S5"
+   ],
+   "failed": [
+    "F1",
+    "F10",
+    "F11",
+    "F12",
+    "F13",
+    "F14",
+    "F14a",
+    "F15",
+    "F2",
+    "F20",
+    "F21",
+    "F22",
+    "F23",
+    "F3",
+    "F4",
+    "F5",
+    "F6",
+    "F7",
+    "F8",
+    "F9",
+    "S5"
+   ]
+  },
+  "x402conf resource": {
+   "passed": [
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "P7",
+    "P9"
+   ],
+   "failed": [
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "P7",
+    "P9"
+   ]
+  },
+  "x402conf resource --malformed-header": {
+   "passed": [
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "P7",
+    "R24"
+   ],
+   "failed": [
+    "R24"
+   ]
+  },
+  "x402conf resource --unpaid-head": {
+   "passed": [
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "P7",
+    "R16a"
+   ],
+   "failed": [
+    "R16a"
+   ]
+  },
+  "x402conf resource --well-known": {
+   "passed": [
+    "P1",
+    "P10",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "P7",
+    "P9"
+   ],
+   "failed": [
+    "P10",
+    "P9"
+   ]
+  },
+  "x402conf-svm live": {
+   "passed": [
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "P7",
+    "R16a",
+    "R24"
+   ],
+   "failed": [
+    "R16a",
+    "R24"
+   ]
+  },
+  "x402conf-svm mcp": {
+   "passed": [
+    "P3",
+    "P4",
+    "P5",
+    "P7",
+    "X1"
+   ],
+   "failed": [
+    "X1"
+   ]
+  },
+  "x402conf-svm probe": {
+   "passed": [
+    "R0",
+    "R1",
+    "R10",
+    "R11",
+    "R11a",
+    "R11b",
+    "R11c",
+    "R11d",
+    "R11e",
+    "R11f",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9"
+   ],
+   "failed": [
+    "R0",
+    "R1",
+    "R10",
+    "R11",
+    "R11a",
+    "R11b",
+    "R11c",
+    "R11d",
+    "R11e",
+    "R11f",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9"
+   ]
+  },
+  "x402conf-svm probe --crash": {
+   "passed": [
+    "R0",
+    "R1",
+    "R10",
+    "R14",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9"
+   ],
+   "failed": [
+    "R14"
+   ]
+  },
+  "x402conf-svm probe --retry": {
+   "passed": [
+    "R0",
+    "R1",
+    "R10",
+    "R2",
+    "R20",
+    "R20a",
+    "R20b",
+    "R20c",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9"
+   ],
+   "failed": [
+    "R0",
+    "R2",
+    "R20",
+    "R20a",
+    "R20b",
+    "R20c"
+   ]
+  },
+  "x402conf-svm resource": {
+   "passed": [
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "P7"
+   ],
+   "failed": [
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "P7"
+   ]
+  }
+ },
  "checks": [
   {
    "id": "B1",
    "result": "ran",
    "route": "library only: `probeBatch` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeBatch"
    ],
    "controls": 1,
@@ -16,7 +288,7 @@
    "id": "B2",
    "result": "ran",
    "route": "library only: `probeBatch` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeBatch"
    ],
    "controls": 1,
@@ -26,7 +298,7 @@
    "id": "B3",
    "result": "ran",
    "route": "library only: `probeBatch` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeBatch"
    ],
    "controls": 1,
@@ -36,7 +308,7 @@
    "id": "C1",
    "result": "ran",
    "route": "library only: `checkClientHandles402` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "checkClientHandles402"
    ],
    "controls": 3,
@@ -46,7 +318,7 @@
    "id": "C2",
    "result": "ran",
    "route": "library only: `checkClientOfferPolicy` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "checkClientOfferPolicy"
    ],
    "controls": 1,
@@ -56,7 +328,7 @@
    "id": "C3",
    "result": "ran",
    "route": "library only: `checkClientKeepsV2` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "checkClientKeepsV2"
    ],
    "controls": 1,
@@ -66,7 +338,7 @@
    "id": "C4",
    "result": "ran",
    "route": "`node --test` on `ts/test/c4-resume.test.ts`",
-   "seen": [
+   "walked": [
     "ts/test/c4-resume.test.ts"
    ],
    "controls": 1,
@@ -76,7 +348,7 @@
    "id": "C5",
    "result": "ran",
    "route": "library only: `checkClientRejectsPaymentRequiredContent` from `x402-conformance-svm`, loopback",
-   "seen": [
+   "walked": [
     "checkClientRejectsPaymentRequiredContent"
    ],
    "controls": 2,
@@ -86,7 +358,7 @@
    "id": "C6",
    "result": "ran",
    "route": "library only: `checkClientReportsPrice` from `x402-conformance-svm`, loopback",
-   "seen": [
+   "walked": [
     "checkClientReportsPrice"
    ],
    "controls": 1,
@@ -96,7 +368,7 @@
    "id": "C7",
    "result": "ran",
    "route": "library only: `checkClientRedirect` from `x402-conformance-svm`, loopback",
-   "seen": [
+   "walked": [
     "checkClientRedirect"
    ],
    "controls": 2,
@@ -106,7 +378,7 @@
    "id": "C8",
    "result": "ran",
    "route": "library only: `checkClientHeaderEncoding` from `x402-conformance-svm`, loopback",
-   "seen": [
+   "walked": [
     "checkClientHeaderEncoding"
    ],
    "controls": 1,
@@ -116,7 +388,7 @@
    "id": "D1",
    "result": "ran",
    "route": "library only: `checkDiscovery` from `x402-conformance-svm` (GET only)",
-   "seen": [
+   "walked": [
     "checkDiscovery"
    ],
    "controls": 1,
@@ -126,10 +398,12 @@
    "id": "F1",
    "result": "ran",
    "route": "`x402conf offline`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
-   "seen": [
-    "x402conf offline",
-    "x402conf devnet"
+   "walked": [
+    "x402conf offline"
    ],
+   "not_walked": {
+    "x402conf devnet": "needs a testnet payment"
+   },
    "controls": 1,
    "faulty_builds": 2
   },
@@ -137,7 +411,7 @@
    "id": "F10",
    "result": "ran",
    "route": "`x402conf offline`",
-   "seen": [
+   "walked": [
     "x402conf offline"
    ],
    "controls": 1,
@@ -147,7 +421,7 @@
    "id": "F11",
    "result": "ran",
    "route": "`x402conf offline`",
-   "seen": [
+   "walked": [
     "x402conf offline"
    ],
    "controls": 1,
@@ -157,7 +431,7 @@
    "id": "F12",
    "result": "ran",
    "route": "`x402conf offline`",
-   "seen": [
+   "walked": [
     "x402conf offline"
    ],
    "controls": 1,
@@ -167,7 +441,7 @@
    "id": "F13",
    "result": "ran",
    "route": "`x402conf offline`",
-   "seen": [
+   "walked": [
     "x402conf offline"
    ],
    "controls": 1,
@@ -177,7 +451,7 @@
    "id": "F14",
    "result": "ran",
    "route": "`x402conf offline`",
-   "seen": [
+   "walked": [
     "x402conf offline"
    ],
    "controls": 1,
@@ -187,7 +461,7 @@
    "id": "F14a",
    "result": "ran",
    "route": "`x402conf offline`",
-   "seen": [
+   "walked": [
     "x402conf offline"
    ],
    "controls": 1,
@@ -197,7 +471,7 @@
    "id": "F15",
    "result": "ran",
    "route": "`x402conf offline`",
-   "seen": [
+   "walked": [
     "x402conf offline"
    ],
    "controls": 2,
@@ -207,7 +481,7 @@
    "id": "F16",
    "result": "ran",
    "route": "`python3 -m unittest tests.test_offline.F16`",
-   "seen": [
+   "walked": [
     "tests.test_offline.F16"
    ],
    "controls": 2,
@@ -217,10 +491,12 @@
    "id": "F2",
    "result": "ran",
    "route": "`x402conf offline`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
-   "seen": [
-    "x402conf offline",
-    "x402conf devnet"
+   "walked": [
+    "x402conf offline"
    ],
+   "not_walked": {
+    "x402conf devnet": "needs a testnet payment"
+   },
    "controls": 1,
    "faulty_builds": 1
   },
@@ -228,7 +504,7 @@
    "id": "F20",
    "result": "ran",
    "route": "`x402conf offline`",
-   "seen": [
+   "walked": [
     "x402conf offline"
    ],
    "controls": 1,
@@ -238,7 +514,7 @@
    "id": "F21",
    "result": "ran",
    "route": "`x402conf offline`",
-   "seen": [
+   "walked": [
     "x402conf offline"
    ],
    "controls": 1,
@@ -248,7 +524,7 @@
    "id": "F22",
    "result": "ran",
    "route": "`x402conf offline`",
-   "seen": [
+   "walked": [
     "x402conf offline"
    ],
    "controls": 1,
@@ -258,7 +534,7 @@
    "id": "F23",
    "result": "ran",
    "route": "`x402conf offline`",
-   "seen": [
+   "walked": [
     "x402conf offline"
    ],
    "controls": 1,
@@ -268,10 +544,12 @@
    "id": "F3",
    "result": "ran",
    "route": "`x402conf offline`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
-   "seen": [
-    "x402conf offline",
-    "x402conf devnet"
+   "walked": [
+    "x402conf offline"
    ],
+   "not_walked": {
+    "x402conf devnet": "needs a testnet payment"
+   },
    "controls": 1,
    "faulty_builds": 1
   },
@@ -279,10 +557,12 @@
    "id": "F4",
    "result": "ran",
    "route": "`x402conf offline`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
-   "seen": [
-    "x402conf offline",
-    "x402conf devnet"
+   "walked": [
+    "x402conf offline"
    ],
+   "not_walked": {
+    "x402conf devnet": "needs a testnet payment"
+   },
    "controls": 1,
    "faulty_builds": 1
   },
@@ -290,10 +570,12 @@
    "id": "F5",
    "result": "ran",
    "route": "`x402conf offline`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
-   "seen": [
-    "x402conf offline",
-    "x402conf devnet"
+   "walked": [
+    "x402conf offline"
    ],
+   "not_walked": {
+    "x402conf devnet": "needs a testnet payment"
+   },
    "controls": 1,
    "faulty_builds": 2
   },
@@ -301,10 +583,12 @@
    "id": "F6",
    "result": "ran",
    "route": "`x402conf offline`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
-   "seen": [
-    "x402conf offline",
-    "x402conf devnet"
+   "walked": [
+    "x402conf offline"
    ],
+   "not_walked": {
+    "x402conf devnet": "needs a testnet payment"
+   },
    "controls": 1,
    "faulty_builds": 1
   },
@@ -312,7 +596,7 @@
    "id": "F7",
    "result": "ran",
    "route": "`x402conf offline`",
-   "seen": [
+   "walked": [
     "x402conf offline"
    ],
    "controls": 1,
@@ -322,7 +606,7 @@
    "id": "F8",
    "result": "ran",
    "route": "`x402conf offline`",
-   "seen": [
+   "walked": [
     "x402conf offline"
    ],
    "controls": 1,
@@ -332,7 +616,7 @@
    "id": "F9",
    "result": "ran",
    "route": "`x402conf offline`",
-   "seen": [
+   "walked": [
     "x402conf offline"
    ],
    "controls": 1,
@@ -342,7 +626,7 @@
    "id": "G1",
    "result": "ran",
    "route": "library only: `checkA2aMirrorsHttp` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "checkA2aMirrorsHttp"
    ],
    "controls": 1,
@@ -352,7 +636,7 @@
    "id": "P1",
    "result": "ran",
    "route": "`x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`",
-   "seen": [
+   "walked": [
     "x402conf resource",
     "x402conf-svm resource"
    ],
@@ -363,8 +647,8 @@
    "id": "P10",
    "result": "ran",
    "route": "`x402conf resource --well-known`",
-   "seen": [
-    "x402conf resource"
+   "walked": [
+    "x402conf resource --well-known"
    ],
    "controls": 1,
    "faulty_builds": 2
@@ -373,7 +657,7 @@
    "id": "P2",
    "result": "ran",
    "route": "`x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`",
-   "seen": [
+   "walked": [
     "x402conf resource",
     "x402conf-svm resource"
    ],
@@ -384,7 +668,7 @@
    "id": "P3",
    "result": "ran",
    "route": "`x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`",
-   "seen": [
+   "walked": [
     "x402conf resource",
     "x402conf-svm resource"
    ],
@@ -395,7 +679,7 @@
    "id": "P4",
    "result": "ran",
    "route": "`x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`",
-   "seen": [
+   "walked": [
     "x402conf resource",
     "x402conf-svm resource"
    ],
@@ -406,7 +690,7 @@
    "id": "P5",
    "result": "ran",
    "route": "`x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`",
-   "seen": [
+   "walked": [
     "x402conf resource",
     "x402conf-svm resource"
    ],
@@ -417,7 +701,7 @@
    "id": "P6",
    "result": "ran",
    "route": "`x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`",
-   "seen": [
+   "walked": [
     "x402conf resource",
     "x402conf-svm resource"
    ],
@@ -428,7 +712,7 @@
    "id": "P7",
    "result": "ran",
    "route": "`x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`",
-   "seen": [
+   "walked": [
     "x402conf resource",
     "x402conf-svm resource"
    ],
@@ -439,7 +723,7 @@
    "id": "P9",
    "result": "ran",
    "route": "`x402conf resource`, when the 402 carries the bazaar extension",
-   "seen": [
+   "walked": [
     "x402conf resource"
    ],
    "controls": 1,
@@ -449,7 +733,7 @@
    "id": "R0",
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe",
     "runConformance"
    ],
@@ -460,7 +744,7 @@
    "id": "R1",
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe",
     "runConformance"
    ],
@@ -471,7 +755,7 @@
    "id": "R10",
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe",
     "runConformance"
    ],
@@ -482,7 +766,7 @@
    "id": "R11",
    "result": "ran",
    "route": "`x402conf-svm probe` with the binding flags, Action `binding-*`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe"
    ],
    "controls": 1,
@@ -492,7 +776,7 @@
    "id": "R11a",
    "result": "ran",
    "route": "`x402conf-svm probe` with the binding flags, Action `binding-*`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe"
    ],
    "controls": 1,
@@ -502,7 +786,7 @@
    "id": "R11b",
    "result": "ran",
    "route": "`x402conf-svm probe` with the binding flags, Action `binding-*`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe"
    ],
    "controls": 1,
@@ -512,7 +796,7 @@
    "id": "R11c",
    "result": "ran",
    "route": "`x402conf-svm probe` with the binding flags, Action `binding-*`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe"
    ],
    "controls": 1,
@@ -522,7 +806,7 @@
    "id": "R11d",
    "result": "ran",
    "route": "`x402conf-svm probe` with the binding flags, Action `binding-*`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe"
    ],
    "controls": 1,
@@ -532,7 +816,7 @@
    "id": "R11e",
    "result": "ran",
    "route": "`x402conf-svm probe` with the binding flags, Action `binding-*`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe"
    ],
    "controls": 1,
@@ -542,7 +826,7 @@
    "id": "R11f",
    "result": "ran",
    "route": "`x402conf-svm probe` with the binding flags, Action `binding-*`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe"
    ],
    "controls": 1,
@@ -552,7 +836,7 @@
    "id": "R11g",
    "result": "ran",
    "route": "library only: `probeBodyBinding` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeBodyBinding"
    ],
    "controls": 1,
@@ -562,7 +846,7 @@
    "id": "R12",
    "result": "ran",
    "route": "library only: `probeParallel` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeParallel"
    ],
    "controls": 1,
@@ -572,7 +856,7 @@
    "id": "R13",
    "result": "ran",
    "route": "library only: `probeReplicas` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeReplicas"
    ],
    "controls": 1,
@@ -582,8 +866,8 @@
    "id": "R14",
    "result": "ran",
    "route": "`x402conf-svm probe --crash`, Action `crash`",
-   "seen": [
-    "x402conf-svm probe"
+   "walked": [
+    "x402conf-svm probe --crash"
    ],
    "controls": 1,
    "faulty_builds": 3
@@ -592,7 +876,7 @@
    "id": "R15",
    "result": "ran",
    "route": "library only: `probeDelivery` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeDelivery"
    ],
    "controls": 1,
@@ -602,7 +886,7 @@
    "id": "R16",
    "result": "ran",
    "route": "library only: `probeHead` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeHead"
    ],
    "controls": 1,
@@ -612,9 +896,9 @@
    "id": "R16a",
    "result": "ran",
    "route": "`x402conf-svm live` and `x402conf resource --unpaid-head` (unpaid, paced; off loopback only with `--operator-permission`), and `probeUnpaidHead` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "x402conf-svm live",
-    "x402conf resource",
+    "x402conf resource --unpaid-head",
     "probeUnpaidHead"
    ],
    "controls": 1,
@@ -624,7 +908,7 @@
    "id": "R17",
    "result": "ran",
    "route": "library only: `probeCacheLeak` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeCacheLeak"
    ],
    "controls": 1,
@@ -634,7 +918,7 @@
    "id": "R18",
    "result": "ran",
    "route": "library only: `probePending` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probePending"
    ],
    "controls": 1,
@@ -644,7 +928,7 @@
    "id": "R19",
    "result": "ran",
    "route": "library only: `probeFlows` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeFlows"
    ],
    "controls": 1,
@@ -654,7 +938,7 @@
    "id": "R2",
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe",
     "runConformance"
    ],
@@ -665,8 +949,8 @@
    "id": "R20",
    "result": "ran",
    "route": "`x402conf-svm probe --retry`, Action `retry`; `checkClientRetry` for clients",
-   "seen": [
-    "x402conf-svm probe",
+   "walked": [
+    "x402conf-svm probe --retry",
     "checkClientRetry"
    ],
    "controls": 1,
@@ -676,8 +960,8 @@
    "id": "R20a",
    "result": "ran",
    "route": "`x402conf-svm probe --retry`, Action `retry`; `checkClientRetry` for clients",
-   "seen": [
-    "x402conf-svm probe",
+   "walked": [
+    "x402conf-svm probe --retry",
     "checkClientRetry"
    ],
    "controls": 1,
@@ -687,8 +971,8 @@
    "id": "R20b",
    "result": "ran",
    "route": "`x402conf-svm probe --retry`, Action `retry`; `checkClientRetry` for clients",
-   "seen": [
-    "x402conf-svm probe",
+   "walked": [
+    "x402conf-svm probe --retry",
     "checkClientRetry"
    ],
    "controls": 2,
@@ -698,8 +982,8 @@
    "id": "R20c",
    "result": "ran",
    "route": "`x402conf-svm probe --retry`, Action `retry` (server only)",
-   "seen": [
-    "x402conf-svm probe"
+   "walked": [
+    "x402conf-svm probe --retry"
    ],
    "controls": 2,
    "faulty_builds": 2
@@ -708,7 +992,7 @@
    "id": "R21",
    "result": "ran",
    "route": "library only: `probePreempt` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probePreempt"
    ],
    "controls": 1,
@@ -718,7 +1002,7 @@
    "id": "R22",
    "result": "ran",
    "route": "library only: `probeStatus` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeStatus"
    ],
    "controls": 1,
@@ -728,7 +1012,7 @@
    "id": "R23",
    "result": "ran",
    "route": "library only: `probeAbort` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeAbort"
    ],
    "controls": 1,
@@ -738,9 +1022,9 @@
    "id": "R24",
    "result": "ran",
    "route": "`x402conf-svm live` and `x402conf resource --malformed-header` (unpaid, paced), and `probeMalformedHeader` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "x402conf-svm live",
-    "x402conf resource",
+    "x402conf resource --malformed-header",
     "probeMalformedHeader"
    ],
    "controls": 1,
@@ -750,7 +1034,7 @@
    "id": "R25",
    "result": "ran",
    "route": "library only: `probeSettleFault` from `x402-conformance-svm`, with your server's fault hook, loopback",
-   "seen": [
+   "walked": [
     "probeSettleFault"
    ],
    "controls": 2,
@@ -760,7 +1044,7 @@
    "id": "R27",
    "result": "ran",
    "route": "library only: `probeVerifyFaults` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeVerifyFaults"
    ],
    "controls": 1,
@@ -770,7 +1054,7 @@
    "id": "R28",
    "result": "ran",
    "route": "library only: `probeIdenticalPayment` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeIdenticalPayment"
    ],
    "controls": 1,
@@ -780,7 +1064,7 @@
    "id": "R29",
    "result": "ran",
    "route": "library only: `probeUnpaidExecution` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeUnpaidExecution"
    ],
    "controls": 1,
@@ -790,7 +1074,7 @@
    "id": "R3",
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe",
     "runConformance"
    ],
@@ -801,7 +1085,7 @@
    "id": "R30",
    "result": "ran",
    "route": "library only: `probeSettlementResponse` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeSettlementResponse"
    ],
    "controls": 1,
@@ -811,7 +1095,7 @@
    "id": "R31",
    "result": "ran",
    "route": "library only: `probeDuplicateHeaders` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeDuplicateHeaders"
    ],
    "controls": 1,
@@ -821,7 +1105,7 @@
    "id": "R4",
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe",
     "runConformance"
    ],
@@ -832,7 +1116,7 @@
    "id": "R5",
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe",
     "runConformance"
    ],
@@ -843,7 +1127,7 @@
    "id": "R6",
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe",
     "runConformance"
    ],
@@ -854,7 +1138,7 @@
    "id": "R7",
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe",
     "runConformance"
    ],
@@ -865,7 +1149,7 @@
    "id": "R8",
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe",
     "runConformance"
    ],
@@ -876,7 +1160,7 @@
    "id": "R9",
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
-   "seen": [
+   "walked": [
     "x402conf-svm probe",
     "runConformance"
    ],
@@ -887,7 +1171,7 @@
    "id": "S0",
    "result": "ran",
    "route": "`x402conf live`, Action `facilitators`",
-   "seen": [
+   "walked": [
     "x402conf live"
    ],
    "controls": 1,
@@ -897,7 +1181,7 @@
    "id": "S1",
    "result": "ran",
    "route": "`x402conf live`, Action `facilitators`",
-   "seen": [
+   "walked": [
     "x402conf live"
    ],
    "controls": 2,
@@ -907,7 +1191,7 @@
    "id": "S2",
    "result": "ran",
    "route": "`x402conf live`, Action `facilitators`",
-   "seen": [
+   "walked": [
     "x402conf live"
    ],
    "controls": 1,
@@ -917,7 +1201,7 @@
    "id": "S3",
    "result": "ran",
    "route": "`x402conf live`, Action `facilitators`",
-   "seen": [
+   "walked": [
     "x402conf live"
    ],
    "controls": 1,
@@ -927,7 +1211,7 @@
    "id": "S4",
    "result": "ran",
    "route": "`x402conf live`, Action `facilitators`",
-   "seen": [
+   "walked": [
     "x402conf live"
    ],
    "controls": 2,
@@ -937,7 +1221,7 @@
    "id": "S5",
    "result": "ran",
    "route": "`x402conf offline` (needs `supported()` on the facilitator)",
-   "seen": [
+   "walked": [
     "x402conf offline"
    ],
    "controls": 1,
@@ -947,7 +1231,7 @@
    "id": "U1",
    "result": "ran",
    "route": "library only: `probeUpto` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeUpto"
    ],
    "controls": 2,
@@ -957,7 +1241,7 @@
    "id": "U2",
    "result": "ran",
    "route": "library only: `probeUpto` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeUpto"
    ],
    "controls": 1,
@@ -967,7 +1251,7 @@
    "id": "U3",
    "result": "ran",
    "route": "library only: `probeUpto` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeUpto"
    ],
    "controls": 1,
@@ -977,7 +1261,7 @@
    "id": "W1",
    "result": "ran",
    "route": "library only: `probeSiwx` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeSiwx"
    ],
    "controls": 1,
@@ -987,7 +1271,7 @@
    "id": "W2",
    "result": "ran",
    "route": "library only: `probeSiwx` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeSiwx"
    ],
    "controls": 1,
@@ -997,7 +1281,7 @@
    "id": "W3",
    "result": "ran",
    "route": "library only: `probeSiwx` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeSiwx"
    ],
    "controls": 1,
@@ -1007,7 +1291,7 @@
    "id": "X1",
    "result": "ran",
    "route": "`x402conf-svm mcp` (one unpaid tools/call, paced), and `checkMcpPaymentRequired` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "x402conf-svm mcp",
     "checkMcpPaymentRequired"
    ],
@@ -1018,7 +1302,7 @@
    "id": "X2",
    "result": "ran",
    "route": "library only: `probeMcpTransport` from `x402-conformance-svm`",
-   "seen": [
+   "walked": [
     "probeMcpTransport"
    ],
    "controls": 1,
