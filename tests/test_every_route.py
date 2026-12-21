@@ -55,6 +55,8 @@ class EveryRoute(unittest.TestCase):
                            ("R12", "`x402conf-svm probe`"),
                            ("R20a", "`x402conf-svm probe`"),                                   # the flag is part of the route
                            ("F16", "`x402conf offline`"),
+                           ("F10", "library only: `probeAbort`"),                              # proved in Python: no such call
+                           ("S0", "library only: `runConformance`"),
                            ("F1", "`x402conf devnet`"),                                        # a testnet route alone
                            ("R12", "library only: `probeHead` from `x402-conformance-svm`"),   # another check's function
                            ("R12", "library only: `probeNothing` from `x402-conformance-svm`"),

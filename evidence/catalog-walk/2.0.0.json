@@ -1,5 +1,38 @@
 {
- "schema": "x402-conformance.catalog-walk/1",
+ "schema": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+   "input"
+  ],
+  "properties": {
+   "input": {
+    "type": "object",
+    "required": [
+     "type",
+     "method"
+    ],
+    "properties": {
+     "type": {
+      "const": "http"
+     },
+     "method": {
+      "enum": [
+       "GET"
+      ]
+     },
+     "queryParams": {
+      "type": "object",
+      "properties": {
+       "limit": {
+        "type": "integer"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
  "suite_version": "2.0.0",
  "commands": {
   "x402conf live": {
@@ -734,9 +767,11 @@
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
    "walked": [
-    "x402conf-svm probe",
-    "runConformance"
+    "x402conf-svm probe"
    ],
+   "not_walked": {
+    "runConformance": "no test of this check calls it"
+   },
    "controls": 2,
    "faulty_builds": 1
   },
@@ -745,9 +780,11 @@
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
    "walked": [
-    "x402conf-svm probe",
-    "runConformance"
+    "x402conf-svm probe"
    ],
+   "not_walked": {
+    "runConformance": "no test of this check calls it"
+   },
    "controls": 2,
    "faulty_builds": 1
   },
@@ -756,9 +793,11 @@
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
    "walked": [
-    "x402conf-svm probe",
-    "runConformance"
+    "x402conf-svm probe"
    ],
+   "not_walked": {
+    "runConformance": "no test of this check calls it"
+   },
    "controls": 2,
    "faulty_builds": 1
   },
@@ -939,9 +978,11 @@
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
    "walked": [
-    "x402conf-svm probe",
-    "runConformance"
+    "x402conf-svm probe"
    ],
+   "not_walked": {
+    "runConformance": "no test of this check calls it"
+   },
    "controls": 2,
    "faulty_builds": 2
   },
@@ -1075,9 +1116,11 @@
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
    "walked": [
-    "x402conf-svm probe",
-    "runConformance"
+    "x402conf-svm probe"
    ],
+   "not_walked": {
+    "runConformance": "no test of this check calls it"
+   },
    "controls": 2,
    "faulty_builds": 2
   },
@@ -1106,9 +1149,11 @@
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
    "walked": [
-    "x402conf-svm probe",
-    "runConformance"
+    "x402conf-svm probe"
    ],
+   "not_walked": {
+    "runConformance": "no test of this check calls it"
+   },
    "controls": 2,
    "faulty_builds": 2
   },
@@ -1117,9 +1162,11 @@
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
    "walked": [
-    "x402conf-svm probe",
-    "runConformance"
+    "x402conf-svm probe"
    ],
+   "not_walked": {
+    "runConformance": "no test of this check calls it"
+   },
    "controls": 2,
    "faulty_builds": 2
   },
@@ -1128,9 +1175,11 @@
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
    "walked": [
-    "x402conf-svm probe",
-    "runConformance"
+    "x402conf-svm probe"
    ],
+   "not_walked": {
+    "runConformance": "no test of this check calls it"
+   },
    "controls": 2,
    "faulty_builds": 2
   },
@@ -1139,9 +1188,11 @@
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
    "walked": [
-    "x402conf-svm probe",
-    "runConformance"
+    "x402conf-svm probe"
    ],
+   "not_walked": {
+    "runConformance": "no test of this check calls it"
+   },
    "controls": 2,
    "faulty_builds": 2
   },
@@ -1150,9 +1201,11 @@
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
    "walked": [
-    "x402conf-svm probe",
-    "runConformance"
+    "x402conf-svm probe"
    ],
+   "not_walked": {
+    "runConformance": "no test of this check calls it"
+   },
    "controls": 2,
    "faulty_builds": 2
   },
@@ -1161,9 +1214,11 @@
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
    "walked": [
-    "x402conf-svm probe",
-    "runConformance"
+    "x402conf-svm probe"
    ],
+   "not_walked": {
+    "runConformance": "no test of this check calls it"
+   },
    "controls": 2,
    "faulty_builds": 2
   },

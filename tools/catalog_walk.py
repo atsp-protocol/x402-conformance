@@ -12,10 +12,12 @@ How each kind of route is walked:
   a command of either CLI            is run with the flags its label gives, on a passing and on a faulty build
                                      (run_all); only a result for that check in the JSON it prints counts, never its
                                      --list-checks, which says what a command may grade and not what it graded
-  a function of x402-conformance-svm must be exported, and be the one the check's own tests call
+  a function of x402-conformance-svm must be exported, and be called in the test file that holds the check's tests; where
+                                     one file calls two functions, this cannot tell them apart
   a test file or class               must hold the check's tests
   the check's controls and faulty builds, as the catalogue names them, must have run and passed
-A label may name a second command that needs a testnet; it is recorded as not walked, and never stands for the first.
+A label may name a second route: a command that needs a testnet, or a function no test of that check calls. It is recorded
+as not walked, with the reason, and never stands for the first.
 
 A walk with any other outcome exits 1 and names the check. Nothing leaves loopback, and nothing is paid."""
 
@@ -95,14 +97,18 @@ def problems_of(check: dict[str, Any], facts: dict[str, Any]) -> tuple[list[str]
     if not seen and not any(parts[k] for k in ("functions", "files", "unittest")) and not bad:
         bad.append(f"{cid}: its label names only a route that needs a testnet")
     titles = [r[3:] for r in refs if r.startswith("ts:")]
+    more = {c: TESTNET[c] for c in parts["commands"] if c in TESTNET}
     for fn in parts["functions"]:
+        called = bool(titles) and all(any(t in body and re.search(rf"\b{fn}\b", body) for body in facts["ts_tests"].values())
+                                      for t in titles)
         if fn not in facts["exported"]:
             bad.append(f"{cid}: {fn} is not exported by x402-conformance-svm")
-        elif not parts["commands"] and not all(any(t in body and re.search(rf"\b{fn}\b", body)
-                                                   for body in facts["ts_tests"].values()) for t in titles):
-            bad.append(f"{cid}: its own tests do not call {fn}")
-        else:
+        elif called:
             seen.append(fn)
+        elif any(c not in TESTNET for c in parts["commands"]):
+            more[fn] = "no test of this check calls it"   # the label's command was walked; this other door was not
+        else:
+            bad.append(f"{cid}: its own tests do not call {fn}")
     for f in parts["files"]:
         if not titles or not all(t in facts["ts_tests"].get(os.path.basename(f), "") for t in titles):
             bad.append(f"{cid}: {f} does not hold its tests")
@@ -114,7 +120,6 @@ def problems_of(check: dict[str, Any], facts: dict[str, Any]) -> tuple[list[str]
             bad.append(f"{cid}: {target} does not hold a control and a faulty build of it")
         else:
             seen.append(target)
-    more = {c: TESTNET[c] for c in parts["commands"] if c in TESTNET}
     return bad, {"walked": seen, **({"not_walked": more} if more else {}),
                  "controls": len(check["controls"]), "faulty_builds": len(check["faulty_builds"])}
 
