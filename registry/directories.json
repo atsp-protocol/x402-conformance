@@ -4,7 +4,7 @@
   "pulsemcp": {
    "name": "x402 Conformance",
    "id": "io.github.atsp-protocol/x402-conformance",
-   "description": "x402 payment safety checks: validate a 402 answer, prove a server never serves before settlement.",
+   "description": "x402 conformance: validate a 402 answer, prove a server never serves before settlement.",
    "repository": "https://github.com/atsp-protocol/x402-conformance",
    "website": "https://atsp-protocol.github.io/x402-conformance/",
    "license": "Apache-2.0",
@@ -16,7 +16,7 @@
   "mcp.so": {
    "name": "x402 Conformance",
    "id": "io.github.atsp-protocol/x402-conformance",
-   "description": "x402 payment safety checks: validate a 402 answer, prove a server never serves before settlement.",
+   "description": "x402 conformance: validate a 402 answer, prove a server never serves before settlement.",
    "repository": "https://github.com/atsp-protocol/x402-conformance",
    "website": "https://atsp-protocol.github.io/x402-conformance/",
    "license": "Apache-2.0",
@@ -28,7 +28,7 @@
   "cursor": {
    "name": "x402 Conformance",
    "id": "io.github.atsp-protocol/x402-conformance",
-   "description": "x402 payment safety checks: validate a 402 answer, prove a server never serves before settlement.",
+   "description": "x402 conformance: validate a 402 answer, prove a server never serves before settlement.",
    "repository": "https://github.com/atsp-protocol/x402-conformance",
    "website": "https://atsp-protocol.github.io/x402-conformance/",
    "license": "Apache-2.0",
@@ -40,7 +40,7 @@
   "composio": {
    "name": "x402 Conformance",
    "id": "io.github.atsp-protocol/x402-conformance",
-   "description": "x402 payment safety checks: validate a 402 answer, prove a server never serves before settlement.",
+   "description": "x402 conformance: validate a 402 answer, prove a server never serves before settlement.",
    "repository": "https://github.com/atsp-protocol/x402-conformance",
    "website": "https://atsp-protocol.github.io/x402-conformance/",
    "license": "Apache-2.0",
