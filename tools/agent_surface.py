@@ -215,7 +215,8 @@ def _full(root: str, check_id: str, prop: str, anchor: dict[str, object] | None,
                          f"#L{a['line_start']}-L{a['line_end']}"}
     return {
         "title": title(check_id, row, prop),
-        "spec": {"row": row["row"], "tests_that": row["property"], "text": row["text"], "quote": quoted, "docs": f"{REPO}/blob/main/docs/SPEC.md"},
+        "spec": {"row": row["row"], "tests_that": row["property"], "text": row["text"], "quote": quoted,
+                 "docs": f"{REPO}/blob/main/docs/SPEC.md"},
         "fix": {"text": fixes[check_id], "docs": f"{REPO}/blob/main/docs/FIXES.md#{check_id.lower()}"},
         "where_it_runs": cov.RUNS[check_id],
         "route": cov.ROUTES[check_id],

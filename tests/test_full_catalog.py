@@ -75,8 +75,9 @@ def build_mcp() -> None:
     if not npm:
         raise AssertionError("npm is needed for this test: a missing tool fails, never skips")
     for d in (os.path.join(ROOT, "ts"), MCP):
-        for args in ([] if os.path.isdir(os.path.join(d, "node_modules")) else [["ci", "--no-audit", "--no-fund"]]) + [["run", "build"]]:
-            subprocess.run([npm, *args], cwd=d, check=True, capture_output=True, timeout=300)
+        if not os.path.isdir(os.path.join(d, "node_modules")):
+            subprocess.run([npm, "ci", "--no-audit", "--no-fund"], cwd=d, check=True, capture_output=True, timeout=300)
+        subprocess.run([npm, "run", "build"], cwd=d, check=True, capture_output=True, timeout=300)
 
 
 def mcp_resources(uris: list[str]) -> list[str]:
@@ -205,7 +206,8 @@ class FullCatalog(unittest.TestCase):
             "if (r.status !== 200 || !r.headers.get('content-type').includes('json')) process.exit(3);"
             "if (wellKnown('/agent/catalog.json', {}).status !== 404) process.exit(4);"
             "process.stdout.write(await r.text());",
-            os.path.join(ROOT, "deploy", "cloudflare", "well-known", "well-known.js"), os.path.join(ROOT, "agent", "catalog.json"))
+            os.path.join(ROOT, "deploy", "cloudflare", "well-known", "well-known.js"),
+            os.path.join(ROOT, "agent", "catalog.json"))
         self.assertEqual(hosted, self.text)
         front = read("deploy/cloudflare/mcp-container/src/index.js")
         self.assertIn('from "../../../../agent/catalog.json"', front)
