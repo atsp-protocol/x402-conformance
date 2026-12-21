@@ -96,6 +96,17 @@ def sha256_canonical(v: Any) -> str:
     return hashlib.sha256(canonical(v).encode("utf-8")).hexdigest()
 
 
+# XC-331: the evidence binds the row the owner added. The weekly freshness run later writes public release facts into
+# the row's `release` block (tools/matrix_freshness.py); they are not part of what the owner signed, so the bound hash
+# leaves that one block out, here and in tools/verify-owner-add.mjs. Any other change to the row unbinds the evidence.
+UNBOUND_ROW_KEYS = ("release",)
+
+
+def row_sha256(row: dict[str, Any]) -> str:
+    """The hash an owner-added row's evidence is bound to: the canonical row without its release block."""
+    return sha256_canonical({k: v for k, v in row.items() if k not in UNBOUND_ROW_KEYS})
+
+
 def opts(argv: list[str]) -> dict[str, str]:
     names = ("--slug", "--repo", "--category", "--version", "--mode", "--consent-date", "--checklist", "--limits",
              "--suite", "--private", "--root", "--maintainer", "--url", "--first-report-date")
@@ -360,7 +371,7 @@ def build(o: dict[str, str], result: dict[str, Any], cl: dict[str, Any]) -> tupl
                 **({"url": result["url"]} if mode == "live" and isinstance(result.get("url"), str) else {}),
                 "findings_fixed": {"count": len(cl["findings"]),
                                    "fixed_in": sorted({f["fixed_in"] for f in cl["findings"]})},
-                "row_sha256": sha256_canonical(row)}
+                "row_sha256": row_sha256(row)}
     return row, evidence
 
 
