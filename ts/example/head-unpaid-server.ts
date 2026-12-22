@@ -4,8 +4,8 @@
 // The control matches HEAD against the GET route, so an unpaid HEAD is answered 402 with PAYMENT-REQUIRED and the
 // handler never runs.
 // UNPAID_HEAD_FAULT shows what R16a catches:
-//   head_bypass  the paywall matches routes by the exact method, so HEAD /paid matches no paid route and the handler
-//                runs for free (200, headers only)
+//   head_bypass  the paywall stands in front of GET only, so HEAD /paid never reaches it and the handler runs for free
+//                (200, headers only). @x402/core did this by itself up to 2.28.0; 2.29.0 matches HEAD to the GET route
 // UNPAID_HEAD_REFUSED is a legitimate variant, not a fault: the router refuses HEAD with 405 and `Allow: GET` before
 // the paywall or the handler sees it.
 import http from "node:http";
@@ -40,7 +40,7 @@ export async function startUnpaidHeadServer(facilitatorUrl: string, fault: Unpai
   const server = http.createServer(async (rq, res) => {
     const url = new URL(rq.url ?? "/", "http://127.0.0.1");
     const head = rq.method === "HEAD";
-    const method = head && fault !== "head_bypass" ? "GET" : rq.method ?? "GET";
+    const method = head ? "GET" : rq.method ?? "GET";
     const adapter: HTTPAdapter = {
       getHeader: (n) => { const v = rq.headers[n.toLowerCase()]; return Array.isArray(v) ? v[0] : v; },
       getMethod: () => method,
@@ -58,6 +58,7 @@ export async function startUnpaidHeadServer(facilitatorUrl: string, fault: Unpai
       res.writeHead(405, { allow: "GET" });
       return res.end();
     }
+    if (head && fault === "head_bypass" && url.pathname === "/paid") return handler({});
     try {
       const paymentHeader = adapter.getHeader("payment-signature") ?? adapter.getHeader("x-payment");
       const r = await app.processHTTPRequest({ adapter, path: url.pathname, method, paymentHeader });

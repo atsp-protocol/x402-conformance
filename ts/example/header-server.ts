@@ -86,8 +86,8 @@ export async function startHeaderServer(facilitatorUrl: string, fault: HeaderFau
     if (route === "both") {
       app.use("/paid", (req, res, next) => {
         const json = res.json.bind(res);
-        // the stock middleware's 402 body is {}; this route also advertises V1 in it
-        res.json = ((b: unknown) => json(res.statusCode === 402 && !!b && typeof b === "object" && !Object.keys(b).length
+        // the stock middleware's 402 body holds no offer ({}, or an error since 2.29.0); this route advertises V1 in it
+        res.json = ((b: unknown) => json(res.statusCode === 402 && !!b && typeof b === "object" && !("accepts" in b)
           ? v1Body(req, "payment required") : b)) as typeof res.json;
         const h = req.header("x-payment");
         if (h !== undefined && !v1Shape(h)) return void res.status(402).json(v1Body(req, "invalid X-PAYMENT header"));
