@@ -51,12 +51,12 @@ npx -y x402-conformance-svm demo --fault serve_on_any_settle         # a faulty 
 Then your own endpoints:
 
 ```
-x402conf resource https://your.api/paid                              # P1-P7 (and P9), one unpaid GET (Python)
+x402conf resource https://your.api/paid                              # P1-P7, P11, P12 (and P9, P13), one unpaid GET (Python)
 x402conf resource https://your.api/paid --well-known                 # + P10: the origin's /.well-known/x402, one GET
 x402conf resource https://your.api/test/paid --well-known-url https://your.api/test/x402.json   # P10 on that file, not the root one
-npx -y x402-conformance-svm live --url https://your.api/paid --max-requests 16  # P1-P7, R24 (+ R16a, see below)
+npx -y x402-conformance-svm live --url https://your.api/paid --max-requests 16  # P1-P7, P11, P12, R24 (+ R16a, see below)
 x402conf resource https://your.api/paid --well-known --malformed-header      # + R24: twelve unpaid GETs (Python)
-npx -y x402-conformance-svm resource --url https://your.api/paid      # the same P1-P7, in Node
+npx -y x402-conformance-svm resource --url https://your.api/paid      # the same P1-P7, P11 and P12, in Node
 npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --share
 npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --retry  # + R20
 ```
@@ -70,7 +70,8 @@ npx -y x402-conformance-svm resource --url https://your.api/rpc --method POST --
 ```
 
 Each P result's detail then names the method, as does the pacing record; the body is sent but never written to the
-output. Against a third party the live modes are GET only: a method other than GET goes to a host off loopback only
+output. With a body, P14 also reads the answer: the request you declare as the one the route takes must reach the 402,
+and a 400, 404 or 405 to it is a warning. Against a third party the live modes are GET only: a method other than GET goes to a host off loopback only
 with `--operator-permission REF`, a reference to the operator's written permission, which the output records (the
 same rule as R16a's HEAD). A body with GET or HEAD is a usage error, and so is `--method` with `--malformed-header` (R24 sends GET). In
 the library, every server probe takes `method` and `body` in its options (`probe`, `runConformance`, `probeParallel`,

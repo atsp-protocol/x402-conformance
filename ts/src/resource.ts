@@ -3,6 +3,7 @@
 // answers and fails if they ever disagree.
 import { makeReport, userAgent, type CheckResult, type Report, type Via } from "./report.js";
 
+import { bazaarLint } from "./bazaar-lint.js";
 import { fetchNoFollow } from "./nofollow.js";
 import { isLoopback } from "./pace.js";
 import { refuseRoute, routeInit, tagMethod, type RouteRequest } from "./probe.js";
@@ -14,6 +15,18 @@ export const P5 = "P5 scheme-specific extra fields are present (EVM exact: name 
 export const P6 = "P6 the PAYMENT-REQUIRED header fits common client limits (warning above 8 KB, error above 16 KB)";
 export const P7 = "P7 an accepts[] entry whose payment flow is not authorization declares extra.paymentFlow (V2 6.1)";
 export const HEADER_WARN = 8 * 1024, HEADER_ERROR = 16 * 1024;
+// XC-346: two faults agents report that the pinned spec has no rule for. Each says so, and fails as a warning only.
+export const P11 = "P11 a JSON body sent beside PAYMENT-REQUIRED carries the same terms as the header (the pinned spec leaves " +
+  "the body to the server: a warning)";
+export const P12 = "P12 the first 402 arrives within 10 seconds (no rule in the pinned spec: a warning)";
+export const CHALLENGE_MAX_MS = 10_000;
+const TERMS = ["network", "asset", "payTo", "amount"] as const;
+// XC-348: a seller that refuses an empty or invalid body before it asks for payment does right. The fault is the other
+// one: the request the route is declared to take is itself turned away, so a buyer never sees a price.
+export const P14 = "P14 the request a route is declared to take, with its method and its body, is answered 402 (no rule in the " +
+  "pinned spec: a warning)";
+/** The V1 names of the two networks the suite itself pays on, as CAIP-2. Any other pair of notations is not compared. */
+const V1_CAIP2: Record<string, string> = { "solana-devnet": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "base-sepolia": "eip155:84532" };
 /** Scheme and network prefixes whose default payment flow is not authorization, as in harness.py. */
 const NON_AUTHORIZATION_DEFAULTS: [string, string][] = [["upto", "solana:"]];
 
@@ -83,7 +96,8 @@ const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const MAX_BYTES = 1 << 20;
 
 // url (XC-147): the URL asked, set by fetch402, so check402 can tell an https route off loopback from the answer alone
-export interface Answer { status: number; headers: Record<string, string>; body: string; url?: string }
+// ms (XC-346): how long the answer took, set by fetch402; P12 grades it, and an answer without it gets no P12
+export interface Answer { status: number; headers: Record<string, string>; body: string; url?: string; ms?: number }
 
 function b58len(s: string): number {
   let n = 0n;
@@ -196,6 +210,97 @@ function asSent(v: unknown): unknown {
   return v === undefined ? null : v;
 }
 
+type Terms = Record<(typeof TERMS)[number], unknown>;
+
+/** The four terms of one offer as a reader takes them: network, asset, payTo and the amount (maxAmountRequired in a V1
+ * offer). null for an entry that is not an object. _offer_terms in harness.py is the same. */
+function offerTerms(a: unknown, version: unknown): Terms | null {
+  if (!obj(a)) return null;
+  const amount = version === 1 && "maxAmountRequired" in a ? a.maxAmountRequired : a.amount;
+  return { network: a.network ?? null, asset: a.asset ?? null, payTo: a.payTo ?? null, amount: amount ?? null };
+}
+
+const HEX_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+
+/** Whether two values of one term say the same; null when they cannot be compared (a network in two notations the
+ * suite has no table for). Two EVM addresses are the same in any letter case; an amount is the same as a string or as a
+ * whole number a double holds exactly. A value that is neither a string nor such a number is the same only as another
+ * missing one. _same_term in harness.py is the same. */
+function sameTerm(field: string, x: unknown, y: unknown): boolean | null {
+  if (field === "amount") {
+    const plain = (v: unknown) => (typeof v === "number" && Number.isSafeInteger(v) ? String(v) : v);
+    x = plain(x); y = plain(y);
+    if (typeof x === "number" && typeof y === "number") return x === y;
+  }
+  if (typeof x !== "string" || typeof y !== "string") return (x ?? null) === null && (y ?? null) === null;
+  if (field === "network" && x !== y) {
+    if (CAIP2.test(x) === CAIP2.test(y)) return false;
+    const [named, caip] = CAIP2.test(y) ? [x, y] : [y, x];
+    return Object.hasOwn(V1_CAIP2, named) ? V1_CAIP2[named] === caip : null;
+  }
+  if (HEX_ADDRESS.test(x) && HEX_ADDRESS.test(y)) return x.toLowerCase() === y.toLowerCase();
+  return x === y;
+}
+
+/** P11: [ok, detail]. `body` is the 402's parsed JSON body, or null when there is none; `header` the decoded
+ * PAYMENT-REQUIRED. It fails when the body offers terms that no offer of the header has. A body with no accepts[] states
+ * no terms, and one that lists fewer offers than the header misleads nobody: both pass. body_against_header in
+ * harness.py is the same. */
+export function bodyAgainstHeader(body: unknown, header: Record<string, unknown>): [boolean, Record<string, unknown>] {
+  const offers = obj(body) ? body.accepts : null;
+  if (!Array.isArray(offers) || !offers.length) {
+    return [true, { compared: 0, note: body === null || body === undefined ? "no JSON body" : "the body states no accepts[]" }];
+  }
+  const hv = header.x402Version, bv = (body as Record<string, unknown>).x402Version;
+  const theirs = (Array.isArray(header.accepts) ? header.accepts : []).map((a) => offerTerms(a, hv)).filter((t): t is Terms => t !== null);
+  const differing: Record<string, unknown>[] = [];
+  let compared = 0;
+  offers.forEach((a, i) => {
+    const mine = offerTerms(a, bv);
+    if (mine === null) return;
+    compared += 1;
+    let best: [string[], Terms] | null = null;
+    for (const t of theirs) {
+      const other = TERMS.filter((f) => sameTerm(f, mine[f], t[f]) === false);
+      if (best === null || other.length < best[0].length) best = [other, t];
+      if (!other.length) break;
+    }
+    const cut = (t: Terms, fields: readonly string[]) => Object.fromEntries(fields.map((f) => [f, asSent(t[f as keyof Terms])]));
+    if (best === null) differing.push({ index: i, fields: [...TERMS], body: cut(mine, TERMS), header: null });
+    else if (best[0].length) differing.push({ index: i, fields: best[0], body: cut(mine, best[0]), header: cut(best[1], best[0]) });
+  });
+  const detail: Record<string, unknown> = { compared, body_x402Version: bv ?? null, header_x402Version: hv ?? null };
+  if (differing.length) {
+    detail.differing = differing.slice(0, 10);
+    const first = differing[0];
+    detail.error = `the body's offer ${first.index} states another ${(first.fields as string[]).join(", ")} than any ` +
+      "offer of the PAYMENT-REQUIRED header; a client that reads the body is misled";
+  }
+  if (offers.length < theirs.length) detail.note = `the body lists ${offers.length} of the header's ${theirs.length} offers`;
+  return [differing.length === 0, detail];
+}
+
+/** The names (never the values) of response headers that look like a payment challenge under another name. */
+export function otherChallengeHeaders(headers: Record<string, string>): string[] {
+  return Object.keys(headers).filter((k) => k !== "payment-required" && (k.includes("payment") || k.includes("x402"))).sort();
+}
+
+/** P14 on the one unpaid request that was sent. null when it does not apply: the caller declared no request (a method
+ * that takes a body, and a body that is not empty), or the answer was no 4xx (a 2xx, a 3xx or a 5xx is P1's to judge).
+ * A declared request answered 402 passes; one answered with another 4xx fails, as a warning. declared_request in
+ * harness.py is the same. */
+export function declaredRequest(status: number, method?: string, body?: string): CheckResult | null {
+  const m = (method ?? "GET").toUpperCase();
+  if (m === "GET" || m === "HEAD" || body === undefined || body === null || !body.trim()) return null;
+  if (status !== 402 && !(status >= 400 && status < 500)) return null;
+  const detail: Record<string, unknown> = { method: m, http: status };
+  if (status !== 402) {
+    detail.error = `the declared ${m} request, with the body the caller gave as valid, was answered ${status} where a 402 is ` +
+      "due, so a buyer never sees a price";
+  }
+  return r(P14, status === 402, detail, "warning");
+}
+
 export function check402(resp: Answer): CheckResult[] {
   if (resp.status !== 402) {
     const ev = p1Evidence(resp);
@@ -204,6 +309,8 @@ export function check402(resp: Answer): CheckResult[] {
       : r(P1, false, ev)];
   }
   const out: CheckResult[] = [r(P1, true, { http: resp.status, ...hsts(resp) })];
+  // an answer recorded without its time is not graded
+  if (typeof resp.ms === "number") out.push(r(P12, resp.ms <= CHALLENGE_MAX_MS, { ms: Math.trunc(resp.ms), limit_ms: CHALLENGE_MAX_MS }, "warning"));
   let pr: unknown = null;
   let where: string | null = null, err: string | null = null;
   const hv = resp.headers["payment-required"];
@@ -218,13 +325,25 @@ export function check402(resp: Answer): CheckResult[] {
     if (obj(body) && body.x402Version === 1) { where = "JSON body (V1)"; pr = body; }
     else err = "no PAYMENT-REQUIRED header, and the body is not a V1 PaymentRequired";
   }
-  out.push(r(P2, obj(pr), { found_in: where, error: err }));
+  // XC-346: the name the challenge came under, so the seller sees what to rename
+  const found = !hv && where === null ? otherChallengeHeaders(resp.headers) : [];
+  out.push(r(P2, obj(pr), { found_in: where, error: err, ...(found.length ? { found_instead: found } : {}) }));
   if (hv) {
     const size = Buffer.byteLength(hv, "utf8");
-    out.push(r(P6, size <= HEADER_WARN, { bytes: size, warn_above: HEADER_WARN, error_above: HEADER_ERROR },
-      size > HEADER_ERROR ? "error" : "warning"));
+    // XC-346: two more numbers, the limits unchanged: the header's whole line as it travels (some clients limit the
+    // line, name included), and all response headers together (some limit the block).
+    const line = Buffer.byteLength("PAYMENT-REQUIRED: ", "utf8") + size;
+    const block = Object.entries(resp.headers).reduce((n, [k, v]) => n + Buffer.byteLength(k, "utf8") + Buffer.byteLength(String(v), "utf8") + 4, 0);
+    out.push(r(P6, size <= HEADER_WARN, { bytes: size, warn_above: HEADER_WARN, error_above: HEADER_ERROR, line_bytes: line,
+      all_headers_bytes: block }, size > HEADER_ERROR ? "error" : "warning"));
   }
   if (!obj(pr)) return out;
+  if (hv) {
+    let beside: unknown = null;
+    try { beside = JSON.parse(resp.body || "null"); } catch { beside = null; }
+    const [ok11, d11] = bodyAgainstHeader(beside, pr);
+    out.push(r(P11, ok11, d11, "warning"));
+  }
   const version = pr.x402Version;
   const accepts = pr.accepts;
   const probs: string[] = [];
@@ -277,6 +396,7 @@ export function check402(resp: Answer): CheckResult[] {
     // A warning: the upto SVM scheme spec lets paymentFlow be omitted, while V2 6.1 says it MUST be present.
     out.push(r(P7, flow.length === 0, { problems: flow.slice(0, 10) }, "warning"));
   }
+  out.push(...bazaarLint(pr));   // P13 (XC-347), when the 402 carries the bazaar extension
   return out;
 }
 
@@ -285,12 +405,14 @@ export async function fetch402(url: string, opts: { timeoutMs?: number; via?: Vi
     Promise<Answer> {
   // The method and JSON body of a route paid on POST only (XC-145); GET with no body by default.
   refuseRoute(url, opts);   // another method off loopback needs the operator's written permission
+  const t0 = Date.now();
   const res = await (opts.fetch ?? fetchNoFollow)(url, { ...routeInit(opts, { accept: "application/json", "user-agent": userAgent(opts.via) }),
     signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000) });
   const headers: Record<string, string> = {};
   res.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
   const buf = Buffer.from(await res.arrayBuffer()).subarray(0, MAX_BYTES);
-  return { status: res.status, headers, body: buf.toString("utf8"), url };
+  // ms (XC-346): from the request to the last byte of the answer, as harness.py fetch_402 times it; P12 grades it
+  return { status: res.status, headers, body: buf.toString("utf8"), url, ms: Date.now() - t0 };
 }
 
 /** P1-P7 against a URL: one unpaid request (GET, or the method and body given for a route paid on POST only), never
@@ -300,7 +422,9 @@ export async function checkPaymentRequired(url: string,
   const via = opts.via ?? "library";
   refuseRoute(url, opts);   // a body with GET, or another method off loopback without permission: before anything is sent
   try {
-    return makeReport("resource-402", url, tagMethod(check402(await fetch402(url, opts)) as any, opts) as any, via);
+    const answer = await fetch402(url, opts);
+    const p14 = declaredRequest(answer.status, opts.method, opts.body);
+    return makeReport("resource-402", url, tagMethod([...check402(answer), ...(p14 ? [p14] : [])] as any, opts) as any, via);
   } catch (e) {
     return makeReport("resource-402", url, unreadable(e), via);
   }

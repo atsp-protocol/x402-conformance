@@ -58,6 +58,9 @@ EVIDENCE_FORMAT: Final = "x402-conformance-evidence/2"
 _LIVE = "py:tests.test_live.Live."
 _OFF = "py:tests.test_offline.Offline."
 _DISC = "py:tests.test_discovery_pacing.Discovery."
+_CHAL = "py:tests.test_challenge_checks.Challenge."
+_LINT = "py:tests.test_bazaar_lint.BazaarLint."
+_DECL = "py:tests.test_payment_first.DeclaredRequest."
 _TS_OK = "ts:the example server passes R0-R10"
 _TS_STOCK = "ts:a stock @x402/express server with default settings passes every check"
 _TS_BIND = "ts:R11 control: the stock @x402/express server passes R11"
@@ -109,6 +112,39 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                      "is authoritative)",
             "controls": [_DISC + "test_p10_manifest_matches_live_offer"],
             "faulty": [_DISC + "test_p10_unlisted_offsite_and_stale_terms", _DISC + "test_p10_atomic_amount_mismatch"]},
+    # XC-346. "listing": False is the mark of XC-345: an id added after 1.8.0 decides no listing.
+    "P11": {"profile": "resilience", "listing": False,
+            "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves "
+                     "the body to the server; a client that reads a body with other terms is misled (a warning)",
+            "controls": [_CHAL + "test_a_body_that_agrees_and_an_answer_without_a_json_body_pass_p11",
+                         "ts:the hardened example passes P11 and P12"],
+            "faulty": [_CHAL + "test_a_body_with_other_terms_than_the_header_fails_p11_as_a_warning",
+                       "ts:P11 a body with other terms than the header is a warning"]},
+    "P12": {"profile": "resilience", "listing": False,
+            "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a "
+                     "client that gives up after 10 seconds never sees a slower one (a warning)",
+            "controls": [_CHAL + "test_a_warning_on_a_new_check_leaves_the_exit_code_as_it_was",
+                         "ts:the hardened example passes P11 and P12"],
+            "faulty": [_CHAL + "test_a_402_after_more_than_ten_seconds_fails_p12_as_a_warning",
+                       "ts:P12 a 402 after more than ten seconds is a warning"]},
+    # XC-347. When the 402 carries the bazaar extension; Python grades P9 beside it. It decides no listing (XC-345).
+    "P13": {"profile": "resilience", "listing": False,
+            "basis": "No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): "
+                     "bodyFields is not a field of the pinned extension, which names body and bodyType, and by "
+                     "sellers' reports some validators refuse a NUL escape in a schema pattern (a warning)",
+            "controls": [_LINT + "test_a_clean_declaration_passes_p13_and_p9_reads_as_before", "ts:P13 control"],
+            "faulty": [_LINT + "test_bodyfields_fails_p13_as_a_warning",
+                       _LINT + "test_a_nul_escape_in_a_pattern_fails_p13_as_a_warning",
+                       "ts:P13 bodyFields is a warning", "ts:P13 a NUL escape in a pattern is a warning"]},
+    # XC-348. Only when the caller declares the request (resource --method POST --body FILE). It decides no listing.
+    "P14": {"profile": "resilience", "listing": False,
+            "basis": "No rule in the pinned spec: a seller may refuse an empty or invalid body before it asks for "
+                     "payment. P14 applies only when the caller declares the request, its method and a body: a "
+                     "declared request answered with another 4xx than 402 shows a buyer no price (a warning)",
+            "controls": [_DECL + "test_a_declared_request_answered_402_passes_p14", "ts:P14 control",
+                         "ts:the hardened example passes P14"],
+            "faulty": [_DECL + "test_a_declared_request_answered_400_404_or_405_fails_p14_as_a_warning",
+                       "ts:P14 a declared request answered 400 is a warning"]},
     "F1": {"profile": "normative", "basis": "V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed",
            "controls": [_OFF + "test_reference_passes_all"], "faulty": ["fault:open_on_malformed", "fault:lenient_amounts"]},
     "F2": {"profile": "normative", "basis": "SVM exact 1.1 and V2 9: an amount below the requirement is rejected",

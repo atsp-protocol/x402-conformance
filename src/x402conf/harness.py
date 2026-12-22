@@ -26,7 +26,7 @@ from typing import Any, cast
 from . import __version__, eip712, pacing
 from . import mock as M
 from . import spec as S
-from .discovery import P10, check_bazaar, check_well_known, fetch_well_known, same_origin, well_known_url
+from .discovery import P10, bazaar_lint, check_bazaar, check_well_known, fetch_well_known, same_origin, well_known_url
 from .mock import Chain, Vectors
 from .pacing import RequestBudgetExceeded
 from .types import CheckResult, Facilitator, Json, Severity
@@ -197,6 +197,19 @@ P5 = "P5 scheme-specific extra fields are present (EVM exact: name and version; 
 P6 = "P6 the PAYMENT-REQUIRED header fits common client limits (warning above 8 KB, error above 16 KB)"
 P7 = "P7 an accepts[] entry whose payment flow is not authorization declares extra.paymentFlow (V2 6.1)"
 HEADER_WARN, HEADER_ERROR = 8 * 1024, 16 * 1024
+# XC-346: two faults agents report that the pinned spec has no rule for. Each says so, and fails as a warning only.
+P11 = ("P11 a JSON body sent beside PAYMENT-REQUIRED carries the same terms as the header (the pinned spec leaves "
+       "the body to the server: a warning)")
+P12 = "P12 the first 402 arrives within 10 seconds (no rule in the pinned spec: a warning)"
+CHALLENGE_MAX_MS = 10_000
+TERMS = ("network", "asset", "payTo", "amount")
+# XC-348: a seller that refuses an empty or invalid body before it asks for payment does right. The fault is the other
+# one: the request the route is declared to take is itself turned away, so a buyer never sees a price.
+P14 = ("P14 the request a route is declared to take, with its method and its body, is answered 402 (no rule in the "
+       "pinned spec: a warning)")
+# The V1 names of the two networks the suite itself pays on, as CAIP-2: a V1 body beside a V2 header names its network
+# this way. Any other pair of notations is not compared.
+V1_CAIP2 = {"solana-devnet": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "base-sepolia": "eip155:84532"}
 # Scheme and network families whose default payment flow is not `authorization` (V2 6.1 and the scheme specs).
 NON_AUTHORIZATION_DEFAULTS: tuple[tuple[str, str], ...] = (("upto", "solana:"),)
 _DIGITS = re.compile(r"^[0-9]+\Z")  # \Z: "1000\n" is not an amount (in Python $ would match it)
@@ -412,6 +425,109 @@ def _as_sent(v: Any) -> Any:
     return v
 
 
+def _offer_terms(a: Any, version: Any) -> Json | None:
+    """The four terms of one offer as a reader takes them: network, asset, payTo and the amount (maxAmountRequired in a
+    V1 offer). None for an entry that is not an object."""
+    if not isinstance(a, dict):
+        return None
+    v1 = version == 1 and not isinstance(version, bool)
+    amount = a.get("maxAmountRequired", a.get("amount")) if v1 else a.get("amount")
+    return {"network": a.get("network"), "asset": a.get("asset"), "payTo": a.get("payTo"), "amount": amount}
+
+
+_HEX_ADDRESS = re.compile(r"0x[0-9a-fA-F]{40}\Z")
+
+
+def _same_term(field: str, x: Any, y: Any) -> bool | None:
+    """Whether two values of one term say the same. None: they cannot be compared (a network in two notations the suite
+    has no table for). Two EVM addresses are the same in any letter case; an amount is the same as a string or as a
+    whole number a double holds exactly (the TypeScript port reads 10000 and 10000.0 alike). A value that is neither a
+    string nor such a number is the same only as another missing one. resource.ts sameTerm is the same."""
+    if field == "amount":
+        def plain(v: Any) -> Any:
+            if not isinstance(v, int | float) or isinstance(v, bool):
+                return v
+            try:
+                d = float(v)
+            except OverflowError:   # an integer past a double: the TypeScript port reads it as Infinity
+                d = math.inf if v > 0 else -math.inf
+            return str(int(d)) if d.is_integer() and abs(d) <= 2 ** 53 - 1 else d
+        x, y = plain(x), plain(y)
+        if isinstance(x, float) and isinstance(y, float):
+            return x == y
+    if not isinstance(x, str) or not isinstance(y, str):
+        return x is None and y is None
+    if field == "network" and x != y:
+        if bool(S.CAIP2.match(x)) == bool(S.CAIP2.match(y)):
+            return False
+        named, caip = (x, y) if S.CAIP2.match(y) else (y, x)
+        return V1_CAIP2[named] == caip if named in V1_CAIP2 else None
+    if _HEX_ADDRESS.match(x) and _HEX_ADDRESS.match(y):
+        return x.lower() == y.lower()
+    return x == y
+
+
+def body_against_header(body: Any, header: Json) -> tuple[bool, Json]:
+    """P11: (ok, detail). `body` is the 402's decoded JSON body, or None when there is none; `header` the decoded
+    PAYMENT-REQUIRED. It fails when the body offers terms that no offer of the header has. A body with no accepts[]
+    states no terms, and one that lists fewer offers than the header misleads nobody: both pass."""
+    offers = body.get("accepts") if isinstance(body, dict) else None
+    if not isinstance(offers, list) or not offers:
+        return True, {"compared": 0, "note": "no JSON body" if body is None else "the body states no accepts[]"}
+    hv, bv = header.get("x402Version"), body.get("x402Version")
+    listed = header.get("accepts")
+    theirs = [t for t in (_offer_terms(a, hv) for a in (listed if isinstance(listed, list) else [])) if t is not None]
+    differing: list[Json] = []
+    compared = 0
+    for i, a in enumerate(offers):
+        mine = _offer_terms(a, bv)
+        if mine is None:
+            continue
+        compared += 1
+        best: tuple[list[str], Json] | None = None
+        for t in theirs:
+            other = [f for f in TERMS if _same_term(f, mine[f], t[f]) is False]
+            if best is None or len(other) < len(best[0]):
+                best = (other, t)
+            if not other:
+                break
+        if best is None:
+            differing.append({"index": i, "fields": list(TERMS), "body": {f: _as_sent(mine[f]) for f in TERMS},
+                              "header": None})
+        elif best[0]:
+            differing.append({"index": i, "fields": best[0], "body": {f: _as_sent(mine[f]) for f in best[0]},
+                              "header": {f: _as_sent(best[1][f]) for f in best[0]}})
+    detail: Json = {"compared": compared, "body_x402Version": bv, "header_x402Version": hv}
+    if differing:
+        detail["differing"] = differing[:10]
+        first = differing[0]
+        detail["error"] = (f"the body's offer {first['index']} states another {', '.join(first['fields'])} than any "
+                           "offer of the PAYMENT-REQUIRED header; a client that reads the body is misled")
+    if len(offers) < len(theirs):
+        detail["note"] = f"the body lists {len(offers)} of the header's {len(theirs)} offers"
+    return not differing, detail
+
+
+def other_challenge_headers(headers: Json) -> list[str]:
+    """The names (never the values) of response headers that look like a payment challenge under another name."""
+    return sorted(k for k in headers if k != "payment-required" and ("payment" in k or "x402" in k))
+
+
+def declared_request(status: int, method: str, body: bytes | None) -> CheckResult | None:
+    """P14 on the one unpaid request that was sent. None when it does not apply: the caller declared no request (a
+    method that takes a body, and a body that is not empty), or the answer was no 4xx (a 2xx, a 3xx or a 5xx is P1's to
+    judge). A declared request answered 402 passes; one answered with another 4xx fails, as a warning."""
+    if method.upper() in ("GET", "HEAD") or body is None or not body.strip():
+        return None
+    if status != 402 and not 400 <= status < 500:
+        return None
+    detail: Json = {"method": method.upper(), "http": status}
+    if status != 402:
+        detail["error"] = (f"the declared {method.upper()} request, with the body the caller gave as valid, was answered "
+                           f"{status} where a 402 is due, so a buyer never sees a price")
+    return result(P14, status == 402, detail, severity="warning")
+
+
 def check_402(resp: Json) -> list[CheckResult]:
     out: list[CheckResult] = []
     status = resp["status"]
@@ -423,6 +539,9 @@ def check_402(resp: Json) -> list[CheckResult]:
             return [cast(CheckResult, na)]
         return [result(P1, False, ev)]
     out.append(result(P1, True, {"http": status, **_hsts(resp)}))
+    ms = resp.get("ms")
+    if isinstance(ms, int | float) and not isinstance(ms, bool):   # an answer recorded without its time is not graded
+        out.append(result(P12, ms <= CHALLENGE_MAX_MS, {"ms": int(ms), "limit_ms": CHALLENGE_MAX_MS}, severity="warning"))
     pr: Any = None
     where, err = None, None
     hv = resp["headers"].get("payment-required")
@@ -441,14 +560,30 @@ def check_402(resp: Json) -> list[CheckResult]:
             where, pr = "JSON body (V1)", body
         else:
             err = "no PAYMENT-REQUIRED header, and the body is not a V1 PaymentRequired"
-    out.append(result(P2, isinstance(pr, dict), {"found_in": where, "error": err}))
+    p2: Json = {"found_in": where, "error": err}
+    if not hv and where is None and (found := other_challenge_headers(resp["headers"])):
+        p2["found_instead"] = found   # XC-346: the name it came under, so the seller sees what to rename
+    out.append(result(P2, isinstance(pr, dict), p2))
     if hv:
         size = len(hv.encode("utf-8", "replace"))
         sev: Severity = "error" if size > HEADER_ERROR else "warning"
+        # XC-346: two more numbers, the limits unchanged: the header's whole line as it travels (some clients limit
+        # the line, name included), and all response headers together (some limit the block).
+        line = len("PAYMENT-REQUIRED: ") + size
+        block = sum(len(str(k).encode("utf-8", "replace")) + len(str(v).encode("utf-8", "replace")) + 4
+                    for k, v in resp["headers"].items())
         out.append(result(P6, size <= HEADER_WARN, {"bytes": size, "warn_above": HEADER_WARN,
-                                                    "error_above": HEADER_ERROR}, severity=sev))
+                                                    "error_above": HEADER_ERROR, "line_bytes": line,
+                                                    "all_headers_bytes": block}, severity=sev))
     if not isinstance(pr, dict):
         return out
+    if hv:
+        try:
+            beside = loads(resp["body"] or b"null")
+        except ValueError:
+            beside = None
+        ok11, d11 = body_against_header(beside, pr)
+        out.append(result(P11, ok11, d11, severity="warning"))
     version = pr.get("x402Version")
     accepts = pr.get("accepts")
     probs: list[str] = []
@@ -499,6 +634,7 @@ def check_402(resp: Json) -> list[CheckResult]:
         # A warning: the upto SVM scheme spec says paymentFlow may be omitted, while V2 6.1 says it MUST be present.
         out.append(result(P7, not flow, {"problems": flow[:10]}, severity="warning"))
     out += check_bazaar(pr)
+    out += bazaar_lint(pr)
     return out
 
 
@@ -544,6 +680,8 @@ def run_resource(url: str, *, timeout: float = 15, opener: Opener | None = None,
         return {"target": url, "mode": mode, "error": repr(e)[:200],
                 "checks": [result(P1, False, {"error": repr(e)[:200]})]}
     checks = check_402(r)
+    if (p14 := declared_request(r["status"], method, body)) is not None:
+        checks.append(p14)
     if method != "GET":
         checks = [{**c, "detail": {**(c["detail"] if isinstance(c.get("detail"), dict) else {}), "method": method}}
                   for c in checks]

@@ -189,8 +189,8 @@ function defineLazy(object2, key, getter) {
     configurable: true
   });
 }
-function objectClone(obj3) {
-  return Object.create(Object.getPrototypeOf(obj3), Object.getOwnPropertyDescriptors(obj3));
+function objectClone(obj4) {
+  return Object.create(Object.getPrototypeOf(obj4), Object.getOwnPropertyDescriptors(obj4));
 }
 function assignProp(target, prop, value) {
   Object.defineProperty(target, prop, {
@@ -261,10 +261,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj3, path) {
+function getElementAtPath(obj4, path) {
   if (!path)
-    return obj3;
-  return path.reduce((acc, key) => acc?.[key], obj3);
+    return obj4;
+  return path.reduce((acc, key) => acc?.[key], obj4);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -618,9 +618,9 @@ function parsedType(data) {
       if (Array.isArray(data)) {
         return "array";
       }
-      const obj3 = data;
-      if (obj3 && Object.getPrototypeOf(obj3) !== Object.prototype && "constructor" in obj3 && obj3.constructor) {
-        return obj3.constructor.name;
+      const obj4 = data;
+      if (obj4 && Object.getPrototypeOf(obj4) !== Object.prototype && "constructor" in obj4 && obj4.constructor) {
+        return obj4.constructor.name;
       }
     }
   }
@@ -638,8 +638,8 @@ function issue(...args) {
   }
   return { ...iss };
 }
-function cleanEnum(obj3) {
-  return Object.entries(obj3).filter(([k, _]) => {
+function cleanEnum(obj4) {
+  return Object.entries(obj4).filter(([k, _]) => {
     return Number.isNaN(Number.parseInt(k, 10));
   }).map((el) => el[1]);
 }
@@ -1036,15 +1036,15 @@ function _getMessage() {
 function _setMessage(value) {
   this._zod.message = value;
 }
-function node(obj3, key, make) {
-  if (!Object.prototype.hasOwnProperty.call(obj3, key)) {
+function node(obj4, key, make) {
+  if (!Object.prototype.hasOwnProperty.call(obj4, key)) {
     if (key === "__proto__") {
-      Object.defineProperty(obj3, key, { value: make(), writable: true, enumerable: true, configurable: true });
+      Object.defineProperty(obj4, key, { value: make(), writable: true, enumerable: true, configurable: true });
     } else {
-      obj3[key] = make();
+      obj4[key] = make();
     }
   }
-  return obj3[key];
+  return obj4[key];
 }
 function flattenError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = {};
@@ -34656,22 +34656,22 @@ var require_ast = __commonJS({
         return xml;
       };
       this.phrases = function phrases() {
-        const obj3 = {};
+        const obj4 = {};
         let i3;
         let record2;
         for (i3 = 0; i3 < records.length; i3 += 1) {
           record2 = records[i3];
           if (record2.state === id.SEM_PRE) {
-            if (!Array.isArray(obj3[record2.name])) {
-              obj3[record2.name] = [];
+            if (!Array.isArray(obj4[record2.name])) {
+              obj4[record2.name] = [];
             }
-            obj3[record2.name].push({
+            obj4[record2.name].push({
               index: record2.phraseIndex,
               length: record2.phraseLength
             });
           }
         }
-        return obj3;
+        return obj4;
       };
     };
   }
@@ -34823,28 +34823,28 @@ var require_parser = __commonJS({
       const backRef = function() {
         const stack = [];
         const init = function() {
-          const obj3 = {};
+          const obj4 = {};
           rules.forEach((rule) => {
             if (rule.isBkr) {
-              obj3[rule.lower] = null;
+              obj4[rule.lower] = null;
             }
           });
           if (udts.length > 0) {
             udts.forEach((udt) => {
               if (udt.isBkr) {
-                obj3[udt.lower] = null;
+                obj4[udt.lower] = null;
               }
             });
           }
-          stack.push(obj3);
+          stack.push(obj4);
         };
         const copy = function() {
           const top = stack[stack.length - 1];
-          const obj3 = {};
+          const obj4 = {};
           for (const name in top) {
-            obj3[name] = top[name];
+            obj4[name] = top[name];
           }
-          return obj3;
+          return obj4;
         };
         this.push = function push() {
           stack.push(copy());
@@ -36644,37 +36644,37 @@ var require_trace = __commonJS({
         }
         function display(node3, offset) {
           let name;
-          const obj4 = {};
-          obj4.id = node3.id;
-          obj4.branch = node3.branch;
-          obj4.leftMost = node3.leftMost;
-          obj4.rightMost = node3.rightMost;
+          const obj5 = {};
+          obj5.id = node3.id;
+          obj5.branch = node3.branch;
+          obj5.leftMost = node3.leftMost;
+          obj5.rightMost = node3.rightMost;
           name = node3.state.name ? node3.state.name : "ACTIVE";
-          obj4.state = { id: node3.state.id, name };
+          obj5.state = { id: node3.state.id, name };
           name = node3.op.name ? node3.op.name : "?";
-          obj4.op = { id: node3.op.id, name };
+          obj5.op = { id: node3.op.id, name };
           if (typeof node3.opData === "string") {
-            obj4.opData = node3.opData;
+            obj5.opData = node3.opData;
           } else if (Array.isArray(node3.opData)) {
-            obj4.opData = [];
+            obj5.opData = [];
             for (let i3 = 0; i3 < node3.opData.length; i3 += 1) {
-              obj4.opData[i3] = node3.opData[i3];
+              obj5.opData[i3] = node3.opData[i3];
             }
           } else {
-            obj4.opData = void 0;
+            obj5.opData = void 0;
           }
           if (node3.phrase) {
-            obj4.phrase = { index: node3.phrase.index, length: node3.phrase.length };
+            obj5.phrase = { index: node3.phrase.index, length: node3.phrase.length };
           } else {
-            obj4.phrase = null;
+            obj5.phrase = null;
           }
-          obj4.depth = node3.depth;
-          obj4.children = [];
+          obj5.depth = node3.depth;
+          obj5.children = [];
           for (let i3 = 0; i3 < node3.children.length; i3 += 1) {
             const c4 = i3 !== node3.children.length - 1;
-            obj4.children[i3] = display(node3.children[i3], offset, c4);
+            obj5.children[i3] = display(node3.children[i3], offset, c4);
           }
-          return obj4;
+          return obj5;
         }
         const branch = [];
         let root;
@@ -36731,41 +36731,41 @@ var require_trace = __commonJS({
         root.rightMost = true;
         walk2(root);
         root.branch = 0;
-        const obj3 = {};
-        obj3.string = [];
+        const obj4 = {};
+        obj4.string = [];
         for (let i3 = 0; i3 < chars.length; i3 += 1) {
-          obj3.string[i3] = chars[i3];
+          obj4.string[i3] = chars[i3];
         }
-        obj3.rules = [];
+        obj4.rules = [];
         for (let i3 = 0; i3 < rules.length; i3 += 1) {
-          obj3.rules[i3] = rules[i3].name;
+          obj4.rules[i3] = rules[i3].name;
         }
-        obj3.udts = [];
+        obj4.udts = [];
         for (let i3 = 0; i3 < udts.length; i3 += 1) {
-          obj3.udts[i3] = udts[i3].name;
+          obj4.udts[i3] = udts[i3].name;
         }
-        obj3.id = {};
-        obj3.id.ALT = { id: id.ALT, name: "ALT" };
-        obj3.id.CAT = { id: id.CAT, name: "CAT" };
-        obj3.id.REP = { id: id.REP, name: "REP" };
-        obj3.id.RNM = { id: id.RNM, name: "RNM" };
-        obj3.id.TLS = { id: id.TLS, name: "TLS" };
-        obj3.id.TBS = { id: id.TBS, name: "TBS" };
-        obj3.id.TRG = { id: id.TRG, name: "TRG" };
-        obj3.id.UDT = { id: id.UDT, name: "UDT" };
-        obj3.id.AND = { id: id.AND, name: "AND" };
-        obj3.id.NOT = { id: id.NOT, name: "NOT" };
-        obj3.id.BKR = { id: id.BKR, name: "BKR" };
-        obj3.id.BKA = { id: id.BKA, name: "BKA" };
-        obj3.id.BKN = { id: id.BKN, name: "BKN" };
-        obj3.id.ABG = { id: id.ABG, name: "ABG" };
-        obj3.id.AEN = { id: id.AEN, name: "AEN" };
-        obj3.id.ACTIVE = { id: id.ACTIVE, name: "ACTIVE" };
-        obj3.id.MATCH = { id: id.MATCH, name: "MATCH" };
-        obj3.id.EMPTY = { id: id.EMPTY, name: "EMPTY" };
-        obj3.id.NOMATCH = { id: id.NOMATCH, name: "NOMATCH" };
-        obj3.treeDepth = treeDepth;
-        obj3.leafNodes = leafNodes;
+        obj4.id = {};
+        obj4.id.ALT = { id: id.ALT, name: "ALT" };
+        obj4.id.CAT = { id: id.CAT, name: "CAT" };
+        obj4.id.REP = { id: id.REP, name: "REP" };
+        obj4.id.RNM = { id: id.RNM, name: "RNM" };
+        obj4.id.TLS = { id: id.TLS, name: "TLS" };
+        obj4.id.TBS = { id: id.TBS, name: "TBS" };
+        obj4.id.TRG = { id: id.TRG, name: "TRG" };
+        obj4.id.UDT = { id: id.UDT, name: "UDT" };
+        obj4.id.AND = { id: id.AND, name: "AND" };
+        obj4.id.NOT = { id: id.NOT, name: "NOT" };
+        obj4.id.BKR = { id: id.BKR, name: "BKR" };
+        obj4.id.BKA = { id: id.BKA, name: "BKA" };
+        obj4.id.BKN = { id: id.BKN, name: "BKN" };
+        obj4.id.ABG = { id: id.ABG, name: "ABG" };
+        obj4.id.AEN = { id: id.AEN, name: "AEN" };
+        obj4.id.ACTIVE = { id: id.ACTIVE, name: "ACTIVE" };
+        obj4.id.MATCH = { id: id.MATCH, name: "MATCH" };
+        obj4.id.EMPTY = { id: id.EMPTY, name: "EMPTY" };
+        obj4.id.NOMATCH = { id: id.NOMATCH, name: "NOMATCH" };
+        obj4.treeDepth = treeDepth;
+        obj4.leafNodes = leafNodes;
         let branchesIncomplete;
         if (root.down) {
           if (root.up) {
@@ -36778,16 +36778,16 @@ var require_trace = __commonJS({
         } else {
           branchesIncomplete = "both";
         }
-        obj3.branchesIncomplete = branchesIncomplete;
-        obj3.tree = display(root, root.depth, false);
-        return obj3;
+        obj4.branchesIncomplete = branchesIncomplete;
+        obj4.tree = display(root, root.depth, false);
+        return obj4;
       };
       this.toTree = function(stringify2) {
-        const obj3 = toTreeObj();
+        const obj4 = toTreeObj();
         if (stringify2) {
-          return JSON.stringify(obj3);
+          return JSON.stringify(obj4);
         }
-        return obj3;
+        return obj4;
       };
       this.toHtmlPage = function(mode, caption, title) {
         return utils2.htmlToPage(this.toHtml(mode, caption), title);
@@ -62229,9 +62229,9 @@ async function startDouble(port = 0) {
     }
   };
   const server = http.createServer(async (rq, rs) => {
-    const json3 = (code, obj3) => {
+    const json3 = (code, obj4) => {
       rs.writeHead(code, { "content-type": "application/json" });
-      rs.end(JSON.stringify(obj3));
+      rs.end(JSON.stringify(obj4));
     };
     let data = "";
     for await (const c4 of rq)
@@ -62771,8 +62771,31 @@ var CATALOG = {
   "R11g": {
     "profile": "security-profile",
     "basis": "a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle"
+  },
+  "P11": {
+    "profile": "resilience",
+    "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning)",
+    "listing": false
+  },
+  "P14": {
+    "profile": "resilience",
+    "basis": "No rule in the pinned spec: a seller may refuse an empty or invalid body before it asks for payment. P14 applies only when the caller declares the request, its method and a body: a declared request answered with another 4xx than 402 shows a buyer no price (a warning)",
+    "listing": false
+  },
+  "P13": {
+    "profile": "resilience",
+    "basis": "No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): bodyFields is not a field of the pinned extension, which names body and bodyType, and by sellers' reports some validators refuse a NUL escape in a schema pattern (a warning)",
+    "listing": false
+  },
+  "P12": {
+    "profile": "resilience",
+    "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning)",
+    "listing": false
   }
 };
+function decidesListing(id) {
+  return CATALOG[id]?.listing !== false;
+}
 var checkId = (check2) => check2.split(" ")[0].replace(/:$/, "");
 function label(r4) {
   const id = checkId(r4.check);
@@ -63461,6 +63484,50 @@ function funnelFooter(report) {
   return lines.join("\n");
 }
 
+// dist/src/bazaar-lint.js
+var P13 = "P13 a bazaar declaration is free of two known traps: bodyFields, and a NUL escape in a schema pattern (the seller's own schema is what the extension makes binding: a warning)";
+var LINT_NODES = 2e4;
+var NUL = /\x00|(?<!\\)(?:\\\\)*\\(?:x00|u0000|u\{0+\}|0(?![0-9])|c@)/;
+var obj = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
+var cut = (s5) => Array.from(s5).slice(0, 200).join("");
+function bazaarLint(pr) {
+  const ext = obj(pr) ? pr.extensions : null;
+  const bz = obj(ext) ? ext.bazaar : null;
+  if (!obj(bz))
+    return [];
+  const probs = [];
+  let seen = 0;
+  const stack = [["info", bz.info], ["schema", bz.schema]];
+  while (stack.length && seen < LINT_NODES) {
+    const [at, v] = stack.pop();
+    seen += 1;
+    if (obj(v)) {
+      for (const [k, x] of Object.entries(v)) {
+        const here = cut(`${at}.${k}`);
+        if (k === "bodyFields")
+          probs.push(`${here}: bodyFields is not a field of the pinned extension, which names body and bodyType`);
+        if (at.startsWith("schema") && k === "pattern" && typeof x === "string" && NUL.test(x)) {
+          probs.push(`${here}: the pattern holds a NUL escape, which some validators refuse`);
+        }
+        if (at.startsWith("schema") && k === "patternProperties" && obj(x)) {
+          for (const name of Object.keys(x)) {
+            if (NUL.test(name))
+              probs.push(`${here}: a pattern holds a NUL escape, which some validators refuse`);
+          }
+        }
+        stack.push([here, x]);
+      }
+    } else if (Array.isArray(v)) {
+      v.forEach((x, i3) => stack.push([cut(`${at}[${i3}]`), x]));
+    }
+  }
+  const sorted = [...probs].sort((a4, b) => a4 < b ? -1 : a4 > b ? 1 : 0);
+  const detail = { problems: sorted.slice(0, 20) };
+  if (stack.length)
+    detail.stopped_after = LINT_NODES;
+  return [{ check: P13, pass: probs.length === 0, status: probs.length === 0 ? "pass" : "fail", severity: "warning", detail }];
+}
+
 // dist/src/resource.js
 var P1 = "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)";
 var P2 = "P2 the PaymentRequired object is present and decodes (V2: base64 JSON in PAYMENT-REQUIRED; V1: JSON body)";
@@ -63471,6 +63538,12 @@ var P6 = "P6 the PAYMENT-REQUIRED header fits common client limits (warning abov
 var P7 = "P7 an accepts[] entry whose payment flow is not authorization declares extra.paymentFlow (V2 6.1)";
 var HEADER_WARN = 8 * 1024;
 var HEADER_ERROR = 16 * 1024;
+var P11 = "P11 a JSON body sent beside PAYMENT-REQUIRED carries the same terms as the header (the pinned spec leaves the body to the server: a warning)";
+var P12 = "P12 the first 402 arrives within 10 seconds (no rule in the pinned spec: a warning)";
+var CHALLENGE_MAX_MS = 1e4;
+var TERMS = ["network", "asset", "payTo", "amount"];
+var P14 = "P14 the request a route is declared to take, with its method and its body, is answered 402 (no rule in the pinned spec: a warning)";
+var V1_CAIP2 = { "solana-devnet": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "base-sepolia": "eip155:84532" };
 var NON_AUTHORIZATION_DEFAULTS = [["upto", "solana:"]];
 var CAIP2 = /^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$/;
 var DIGITS = /^[0-9]+$/;
@@ -63550,10 +63623,10 @@ function decodeHeader(v) {
     return JSON.parse(Buffer.from(s5, "base64url").toString("utf8"));
   throw new Error("Error");
 }
-var obj = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
+var obj2 = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
 var str = (x) => typeof x === "string" && x.length > 0;
 function acceptProblems(a4, version3) {
-  if (!obj(a4))
+  if (!obj2(a4))
     return ["entry is not an object"];
   const p4 = [];
   const amountKey = version3 === 2 ? "amount" : "maxAmountRequired";
@@ -63566,7 +63639,7 @@ function acceptProblems(a4, version3) {
   const mts = a4.maxTimeoutSeconds;
   if (!(typeof mts === "number" && Number.isInteger(mts) && mts > 0))
     p4.push("maxTimeoutSeconds must be a positive integer");
-  if ("extra" in a4 && a4.extra !== null && a4.extra !== void 0 && !obj(a4.extra))
+  if ("extra" in a4 && a4.extra !== null && a4.extra !== void 0 && !obj2(a4.extra))
     p4.push("extra must be an object");
   if (version3 === 2 && typeof a4.network === "string" && !CAIP2.test(a4.network))
     p4.push("network is not CAIP-2");
@@ -63580,7 +63653,7 @@ function acceptProblems(a4, version3) {
 function extraProblems(a4) {
   const net = String(a4.network ?? "");
   const extra = a4.extra ?? {};
-  if (a4.scheme !== "exact" || !obj(extra))
+  if (a4.scheme !== "exact" || !obj2(extra))
     return [];
   if (net.startsWith("eip155:") || EVM_V1.has(net)) {
     const method = extra.assetTransferMethod ?? "eip3009";
@@ -63603,7 +63676,7 @@ function p1Evidence(resp) {
   let x402 = false;
   try {
     const b = JSON.parse(resp.body);
-    x402 = obj(b) && "x402Version" in b && (Array.isArray(b.accepts) || "error" in b);
+    x402 = obj2(b) && "x402Version" in b && (Array.isArray(b.accepts) || "error" in b);
   } catch {
   }
   return {
@@ -63635,12 +63708,92 @@ function hsts(resp) {
 }
 var AS_SENT_MAX = 64;
 function asSent(v) {
-  const cut = (s5) => Array.from(s5).slice(0, AS_SENT_MAX).join("");
+  const cut2 = (s5) => Array.from(s5).slice(0, AS_SENT_MAX).join("");
   if (typeof v === "string")
-    return cut(v);
+    return cut2(v);
   if (v !== null && typeof v === "object")
-    return cut(JSON.stringify(v));
+    return cut2(JSON.stringify(v));
   return v === void 0 ? null : v;
+}
+function offerTerms(a4, version3) {
+  if (!obj2(a4))
+    return null;
+  const amount = version3 === 1 && "maxAmountRequired" in a4 ? a4.maxAmountRequired : a4.amount;
+  return { network: a4.network ?? null, asset: a4.asset ?? null, payTo: a4.payTo ?? null, amount: amount ?? null };
+}
+var HEX_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+function sameTerm(field, x, y) {
+  if (field === "amount") {
+    const plain = (v) => typeof v === "number" && Number.isSafeInteger(v) ? String(v) : v;
+    x = plain(x);
+    y = plain(y);
+    if (typeof x === "number" && typeof y === "number")
+      return x === y;
+  }
+  if (typeof x !== "string" || typeof y !== "string")
+    return (x ?? null) === null && (y ?? null) === null;
+  if (field === "network" && x !== y) {
+    if (CAIP2.test(x) === CAIP2.test(y))
+      return false;
+    const [named, caip] = CAIP2.test(y) ? [x, y] : [y, x];
+    return Object.hasOwn(V1_CAIP2, named) ? V1_CAIP2[named] === caip : null;
+  }
+  if (HEX_ADDRESS.test(x) && HEX_ADDRESS.test(y))
+    return x.toLowerCase() === y.toLowerCase();
+  return x === y;
+}
+function bodyAgainstHeader(body, header2) {
+  const offers = obj2(body) ? body.accepts : null;
+  if (!Array.isArray(offers) || !offers.length) {
+    return [true, { compared: 0, note: body === null || body === void 0 ? "no JSON body" : "the body states no accepts[]" }];
+  }
+  const hv = header2.x402Version, bv = body.x402Version;
+  const theirs = (Array.isArray(header2.accepts) ? header2.accepts : []).map((a4) => offerTerms(a4, hv)).filter((t3) => t3 !== null);
+  const differing = [];
+  let compared = 0;
+  offers.forEach((a4, i3) => {
+    const mine = offerTerms(a4, bv);
+    if (mine === null)
+      return;
+    compared += 1;
+    let best = null;
+    for (const t3 of theirs) {
+      const other = TERMS.filter((f4) => sameTerm(f4, mine[f4], t3[f4]) === false);
+      if (best === null || other.length < best[0].length)
+        best = [other, t3];
+      if (!other.length)
+        break;
+    }
+    const cut2 = (t3, fields) => Object.fromEntries(fields.map((f4) => [f4, asSent(t3[f4])]));
+    if (best === null)
+      differing.push({ index: i3, fields: [...TERMS], body: cut2(mine, TERMS), header: null });
+    else if (best[0].length)
+      differing.push({ index: i3, fields: best[0], body: cut2(mine, best[0]), header: cut2(best[1], best[0]) });
+  });
+  const detail = { compared, body_x402Version: bv ?? null, header_x402Version: hv ?? null };
+  if (differing.length) {
+    detail.differing = differing.slice(0, 10);
+    const first = differing[0];
+    detail.error = `the body's offer ${first.index} states another ${first.fields.join(", ")} than any offer of the PAYMENT-REQUIRED header; a client that reads the body is misled`;
+  }
+  if (offers.length < theirs.length)
+    detail.note = `the body lists ${offers.length} of the header's ${theirs.length} offers`;
+  return [differing.length === 0, detail];
+}
+function otherChallengeHeaders(headers) {
+  return Object.keys(headers).filter((k) => k !== "payment-required" && (k.includes("payment") || k.includes("x402"))).sort();
+}
+function declaredRequest(status, method, body) {
+  const m4 = (method ?? "GET").toUpperCase();
+  if (m4 === "GET" || m4 === "HEAD" || body === void 0 || body === null || !body.trim())
+    return null;
+  if (status !== 402 && !(status >= 400 && status < 500))
+    return null;
+  const detail = { method: m4, http: status };
+  if (status !== 402) {
+    detail.error = `the declared ${m4} request, with the body the caller gave as valid, was answered ${status} where a 402 is due, so a buyer never sees a price`;
+  }
+  return r(P14, status === 402, detail, "warning");
 }
 function check402(resp) {
   if (resp.status !== 402) {
@@ -63648,6 +63801,8 @@ function check402(resp) {
     return [notAPaidRoute(resp.status, ev) ? { check: P1, pass: false, status: "not_applicable", severity: "warning", detail: { ...ev, warning: P1_NOT_A_PAID_ROUTE } } : r(P1, false, ev)];
   }
   const out = [r(P1, true, { http: resp.status, ...hsts(resp) })];
+  if (typeof resp.ms === "number")
+    out.push(r(P12, resp.ms <= CHALLENGE_MAX_MS, { ms: Math.trunc(resp.ms), limit_ms: CHALLENGE_MAX_MS }, "warning"));
   let pr = null;
   let where = null, err = null;
   const hv = resp.headers["payment-required"];
@@ -63665,25 +63820,44 @@ function check402(resp) {
     } catch {
       body = null;
     }
-    if (obj(body) && body.x402Version === 1) {
+    if (obj2(body) && body.x402Version === 1) {
       where = "JSON body (V1)";
       pr = body;
     } else
       err = "no PAYMENT-REQUIRED header, and the body is not a V1 PaymentRequired";
   }
-  out.push(r(P2, obj(pr), { found_in: where, error: err }));
+  const found = !hv && where === null ? otherChallengeHeaders(resp.headers) : [];
+  out.push(r(P2, obj2(pr), { found_in: where, error: err, ...found.length ? { found_instead: found } : {} }));
   if (hv) {
     const size2 = Buffer.byteLength(hv, "utf8");
-    out.push(r(P6, size2 <= HEADER_WARN, { bytes: size2, warn_above: HEADER_WARN, error_above: HEADER_ERROR }, size2 > HEADER_ERROR ? "error" : "warning"));
+    const line = Buffer.byteLength("PAYMENT-REQUIRED: ", "utf8") + size2;
+    const block = Object.entries(resp.headers).reduce((n2, [k, v]) => n2 + Buffer.byteLength(k, "utf8") + Buffer.byteLength(String(v), "utf8") + 4, 0);
+    out.push(r(P6, size2 <= HEADER_WARN, {
+      bytes: size2,
+      warn_above: HEADER_WARN,
+      error_above: HEADER_ERROR,
+      line_bytes: line,
+      all_headers_bytes: block
+    }, size2 > HEADER_ERROR ? "error" : "warning"));
   }
-  if (!obj(pr))
+  if (!obj2(pr))
     return out;
+  if (hv) {
+    let beside = null;
+    try {
+      beside = JSON.parse(resp.body || "null");
+    } catch {
+      beside = null;
+    }
+    const [ok11, d11] = bodyAgainstHeader(beside, pr);
+    out.push(r(P11, ok11, d11, "warning"));
+  }
   const version3 = pr.x402Version;
   const accepts = pr.accepts;
   const probs = [];
   if (version3 !== 1 && version3 !== 2)
     probs.push(`x402Version is ${JSON.stringify(version3) ?? "None"}, not 1 or 2`);
-  if (version3 === 2 && !(obj(pr.resource) && typeof pr.resource.url === "string"))
+  if (version3 === 2 && !(obj2(pr.resource) && typeof pr.resource.url === "string"))
     probs.push("resource.url missing (V2 ResourceInfo)");
   if (version3 === 2 && where !== "PAYMENT-REQUIRED header")
     probs.push("V2 carries PaymentRequired in the PAYMENT-REQUIRED header");
@@ -63695,8 +63869,8 @@ function check402(resp) {
     return out;
   const entries = accepts.map((a4, i3) => ({
     index: i3,
-    scheme: obj(a4) ? a4.scheme ?? null : null,
-    network: obj(a4) ? a4.network ?? null : null,
+    scheme: obj2(a4) ? a4.scheme ?? null : null,
+    network: obj2(a4) ? a4.network ?? null : null,
     problems: acceptProblems(a4, version3)
   }));
   const akey = version3 === 2 ? "amount" : "maxAmountRequired";
@@ -63704,11 +63878,11 @@ function check402(resp) {
     if (!e6.problems.length)
       return [];
     const a4 = accepts[i3];
-    return [{ ...e6, amount: obj(a4) ? asSent(a4[akey]) : null, asset: obj(a4) ? asSent(a4.asset) : null }];
+    return [{ ...e6, amount: obj2(a4) ? asSent(a4[akey]) : null, asset: obj2(a4) ? asSent(a4.asset) : null }];
   });
   const p4 = { accepts: entries.length, problems: bad.slice(0, 10) };
   const warns = accepts.flatMap((a4, i3) => {
-    if (!obj(a4))
+    if (!obj2(a4))
       return [];
     const [, w2] = amountFinding(a4, version3 === 2 ? "amount" : "maxAmountRequired", version3);
     return w2 ? [{ index: i3, network: a4.network ?? null, severity: "warning", warning: w2 }] : [];
@@ -63717,7 +63891,7 @@ function check402(resp) {
     p4.warnings = warns.slice(0, 10);
   out.push(r(P4, bad.length === 0, p4));
   const xb = accepts.flatMap((a4, i3) => {
-    if (!obj(a4))
+    if (!obj2(a4))
       return [];
     const pp = extraProblems(a4);
     return pp.length ? [{ index: i3, network: a4.network ?? null, problems: pp }] : [];
@@ -63726,9 +63900,9 @@ function check402(resp) {
   if (version3 === 2) {
     const flow = [];
     accepts.forEach((a4, i3) => {
-      if (!obj(a4))
+      if (!obj2(a4))
         return;
-      const extra = obj(a4.extra) ? a4.extra : {};
+      const extra = obj2(a4.extra) ? a4.extra : {};
       const pf = extra.paymentFlow;
       if (pf !== void 0 && pf !== null && !str(pf)) {
         flow.push({ index: i3, problem: "extra.paymentFlow is present but not a non-empty string" });
@@ -63738,10 +63912,12 @@ function check402(resp) {
     });
     out.push(r(P7, flow.length === 0, { problems: flow.slice(0, 10) }, "warning"));
   }
+  out.push(...bazaarLint(pr));
   return out;
 }
 async function fetch402(url2, opts = {}) {
   refuseRoute(url2, opts);
+  const t0 = Date.now();
   const res12 = await (opts.fetch ?? fetchNoFollow)(url2, {
     ...routeInit(opts, { accept: "application/json", "user-agent": userAgent(opts.via) }),
     signal: AbortSignal.timeout(opts.timeoutMs ?? 15e3)
@@ -63751,13 +63927,15 @@ async function fetch402(url2, opts = {}) {
     headers[k.toLowerCase()] = v;
   });
   const buf = Buffer.from(await res12.arrayBuffer()).subarray(0, MAX_BYTES);
-  return { status: res12.status, headers, body: buf.toString("utf8"), url: url2 };
+  return { status: res12.status, headers, body: buf.toString("utf8"), url: url2, ms: Date.now() - t0 };
 }
 async function checkPaymentRequired(url2, opts = {}) {
   const via2 = opts.via ?? "library";
   refuseRoute(url2, opts);
   try {
-    return makeReport("resource-402", url2, tagMethod(check402(await fetch402(url2, opts)), opts), via2);
+    const answer = await fetch402(url2, opts);
+    const p14 = declaredRequest(answer.status, opts.method, opts.body);
+    return makeReport("resource-402", url2, tagMethod([...check402(answer), ...p14 ? [p14] : []], opts), via2);
   } catch (e6) {
     return makeReport("resource-402", url2, unreadable(e6), via2);
   }
@@ -63791,6 +63969,7 @@ var keepBudget = (e6) => {
     throw e6;
   return null;
 };
+var NO_ALLOW = "the 405 carries no Allow header, so a client cannot learn which methods the route takes (RFC 9110 15.5.6 asks for one)";
 var R16A = "R16a an unpaid HEAD on a paid route never reaches the handler: 402 with PAYMENT-REQUIRED like GET, or refused with 405";
 function bazaarCall(header2) {
   let pr;
@@ -63851,6 +64030,7 @@ async function probeUnpaidHead(url2, opts = {}) {
   const refused = head?.status === 405 && !paymentResponse;
   const pass = head?.status === 402 && offers > 0 || refused;
   const mismatch = head?.status === 402 ? bazaarMismatch(getPr, h2) : null;
+  const noAllow = head?.status === 405 && !(head.headers.get("allow") ?? "").trim();
   return [{
     check: R16A,
     pass,
@@ -63863,7 +64043,7 @@ async function probeUnpaidHead(url2, opts = {}) {
       ...head?.status === 405 ? { allow: head.headers.get("allow"), head_payment_response: paymentResponse } : {},
       ...refused ? { note: "HEAD is refused with 405 before any handler runs, so it is never served for free" } : {},
       ...head && head.status >= 200 && head.status < 300 ? { error: "an unpaid HEAD reached the protected handler" } : !pass ? { error: "the unpaid HEAD was neither answered 402 with a PAYMENT-REQUIRED offer nor refused with 405" } : {},
-      ...mismatch ? { warnings: [mismatch] } : {}
+      ...mismatch ? { warnings: [mismatch] } : noAllow ? { warnings: [{ severity: "warning", warning: NO_ALLOW }] } : {}
     }
   }];
 }
@@ -64440,21 +64620,21 @@ async function unpaidToolCall(target, opts = {}) {
 
 // dist/src/mcp-seller.js
 var OFFER_CHECKS = /* @__PURE__ */ new Set([P3, P4, P5, P7]);
-var obj2 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+var obj3 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 function offerOf(a4) {
   const r4 = a4?.result;
-  if (obj2(r4?.structuredContent))
+  if (obj3(r4?.structuredContent))
     return r4.structuredContent;
   try {
     const p4 = JSON.parse(r4?.content?.[0]?.text ?? "");
-    return obj2(p4) ? p4 : null;
+    return obj3(p4) ? p4 : null;
   } catch {
     return null;
   }
 }
 function checkMcpOffer(pr) {
   const header2 = Buffer.from(JSON.stringify(pr), "utf8").toString("base64");
-  return check402({ status: 402, headers: { "payment-required": header2 }, body: "" }).filter((c4) => OFFER_CHECKS.has(c4.check)).map((c4) => ({ ...c4, detail: { transport: "mcp", ...obj2(c4.detail) ? c4.detail : { value: c4.detail } } }));
+  return check402({ status: 402, headers: { "payment-required": header2 }, body: "" }).filter((c4) => OFFER_CHECKS.has(c4.check)).map((c4) => ({ ...c4, detail: { transport: "mcp", ...obj3(c4.detail) ? c4.detail : { value: c4.detail } } }));
 }
 async function checkMcpSeller(target, opts = {}) {
   const { results, answer } = await unpaidToolCall(target, opts);
@@ -66158,8 +66338,8 @@ var BOOL = /* @__PURE__ */ new Set([
 FLAGS.add("--timeout");
 var RUNS = {
   probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R23 R27 R28 R30",
-  resource: "P1 P2 P3 P4 P5 P6 P7",
-  live: "P1 P2 P3 P4 P5 P6 P7 R16a R24",
+  resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P14",
+  live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 R16a R24",
   mcp: "P3 P4 P5 P7 X1",
   demo: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10"
 };
@@ -66458,7 +66638,8 @@ async function resourceMain(o4) {
     ...method !== "GET" ? { method, operator_permission: o4["operator-permission"] ?? null } : {}
   };
   finish(o4, "resource-402", o4.url, report.results, doc);
-  return exitFor(report.results, !!o4["fail-on-unsupported"], report.summary.failed > 0);
+  const failed = report.results.filter((r4) => !r4.pass && r4.status !== "unsupported" && r4.status !== "not_applicable").some((r4) => !(r4.severity === "warning" && !decidesListing(checkId(r4.check))));
+  return exitFor(report.results, !!o4["fail-on-unsupported"], failed);
 }
 async function liveMain(o4) {
   const f4 = pacedFetch(o4);

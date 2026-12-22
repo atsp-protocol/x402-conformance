@@ -32,7 +32,7 @@ import { probeAbort } from "./abort.js";
 import { probeVerifyFaults } from "./verify-faults.js";
 import { probeIdenticalPayment } from "./same-payment.js";
 import { probeSettlementResponse } from "./settlement-response.js";
-import { CATALOG, EVIDENCE_FORMAT, checkId, label } from "./catalog.js";
+import { CATALOG, EVIDENCE_FORMAT, checkId, decidesListing, label } from "./catalog.js";
 import { provenance } from "./provenance.js";
 import { MOCK_FAULTS, startMockResource } from "./mock-server.js";
 import { commandControl, probeCrash, SpawnedServer, type ServerControl } from "./crash.js";
@@ -131,8 +131,8 @@ FLAGS.add("--timeout");
  * and held against what a run really grades, in tests/test_listed_checks.py and tools/catalog_walk.py (XC-335). */
 const RUNS: Record<string, string> = {
   probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R23 R27 R28 R30",
-  resource: "P1 P2 P3 P4 P5 P6 P7",
-  live: "P1 P2 P3 P4 P5 P6 P7 R16a R24",
+  resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P14",
+  live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 R16a R24",
   mcp: "P3 P4 P5 P7 X1",
   demo: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10",
 };
@@ -335,7 +335,11 @@ async function resourceMain(o: Record<string, string>): Promise<number> {
     mode: method === "GET" ? "resource-GET-only" : "resource-unpaid", checks: report.results, pacing: pacing(o, f),
     ...(method !== "GET" ? { method, operator_permission: o["operator-permission"] ?? null } : {}) };
   finish(o, "resource-402", o.url, report.results, doc);
-  return exitFor(report.results as any, !!o["fail-on-unsupported"], report.summary.failed > 0);
+  // As it was: any result that failed counts, a warning of P6 or P7 too. XC-346: a failed WARNING of an id added after
+  // 1.8.0 (one that decides no listing, XC-345) does not, so a new check never turns a run that was green red.
+  const failed = report.results.filter((r) => !r.pass && r.status !== "unsupported" && r.status !== "not_applicable")
+    .some((r) => !(r.severity === "warning" && !decidesListing(checkId(r.check))));
+  return exitFor(report.results as any, !!o["fail-on-unsupported"], failed);
 }
 
 /** live: P1-P7 from one unpaid GET, then R16a (one HEAD, on loopback or with --operator-permission) and R24 (its own

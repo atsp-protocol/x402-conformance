@@ -134,6 +134,7 @@ flowchart LR
 | `ts/src/binding.ts` | R11: payment-to-request binding on a real resource server (two routes, method, query, encoded path, SIWX) |
 | `ts/src/retry.ts` | R20: retry double-pay. The client times out before `/settle` answers and retries with a fresh payment under the same key (R20a) or the same signed payment (R20b); `checkClientRetry` grades a client's retry |
 | `ts/src/resource.ts` | P1-P7 in Node, a port of `run_resource` that CI checks against the Python CLI |
+| `ts/src/bazaar-lint.ts` | P13 (XC-347): two known traps in a bazaar declaration that a seller's own schema can allow, `bodyFields` and a NUL escape in a schema pattern; a warning, graded beside the 402's other checks when the 402 carries the extension. The port of `bazaar_lint` in `src/x402conf/discovery.py` |
 | `ts/src/testing.ts`, `ts/src/report.ts` | `runConformance()`, the vitest and jest matchers, `assertX402Conformance()` and the shared `x402-conformance.report/1` format every entry point writes |
 | `ts/src/mock-server.ts` | The bundled mock resource server behind `x402conf-svm demo` |
 | `ts/src/corpus.ts` | Opt-in `--share`: an anonymised corpus case and a pre-filled issue link; nothing is sent |

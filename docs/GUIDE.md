@@ -119,6 +119,14 @@ for a route paid on POST only), any network, V1 or V2:**
   ships with it, so a catalog that validates it may skip the listing (only when the 402 carries the extension)
 - **P10** with `--well-known`: the host's `/.well-known/x402` doesn't list the paid URL, lists URLs off its own host,
   or declares terms no live offer matches (warning; one extra `GET` per origin)
+- **P11** a JSON body beside `PAYMENT-REQUIRED` states another network, asset, recipient or amount than the header
+  (warning; the spec leaves the body to the server, and a client that reads it is misled)
+- **P12** the 402 took more than 10 seconds (warning; the spec sets no time, and many clients stop waiting by then)
+- **P13** the bazaar declaration names a field `bodyFields`, or a pattern in its schema holds a NUL escape (warning;
+  your own schema allows it, so P9 passes, and a catalogue may still drop the route; only when the 402 carries the
+  extension)
+- **P14** the request you declared, with `--method POST --body FILE`, was answered 400, 404 or 405 where a 402 is due
+  (warning; refusing an empty or invalid body before payment is right and is never graded)
 
 Live targets are paced: at least 5 s between requests to a non-loopback host (`--min-interval`), an optional cap on the
 whole run (`--max-requests`), and one line per request on stderr. `x402conf-svm live --url <paid-url>` adds R16a and
@@ -290,6 +298,8 @@ x402conf demo [--fault no_fee_payer|no_402] [--dir DIR] # a bundled mock on loop
 x402conf live https://x402.org/facilitator             # S0-S4, GET /supported only
 x402conf resource https://api.example.com/paid         # P1-P7 (P9 when the 402 carries bazaar), one unpaid GET
 x402conf offline                                       # F1-F23, F3a, F14a and S5 self-test against the built-in doubles
+x402conf resource https://api.example.com/paid         # P1-P7, P11, P12 (P9, P13 when the 402 carries bazaar), one unpaid GET
+x402conf offline                                       # F1-F23, F14a and S5 self-test against the built-in doubles
 x402conf report --dir DIR --sarif out.sarif --junit junit.xml --badge badge.json
 x402conf pr-comment DIR/pr-comment.md                  # sticky PR comment (GITHUB_TOKEN, in a pull_request run)
 x402conf devnet --faults --keys DIR                    # F1-F6 over real /verify and /settle on Solana devnet
@@ -340,7 +350,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 |---|---|---|
 | `facilitators` | empty | Space-separated facilitator base URLs, checked with `GET /supported` only (S0-S4) |
 | `facilitator-auth-host` | empty | The one host that gets `X402C_FACILITATOR_AUTHORIZATION` (set it in the step's `env` from a secret) |
-| `resources` | empty | Space-separated paid URLs, one unpaid `GET` each (P1-P7, and P9 when the 402 carries the bazaar extension) |
+| `resources` | empty | Space-separated paid URLs, one unpaid `GET` each (P1-P7, P11, P12, and P9 and P13 when the 402 carries the bazaar extension) |
 | `resource-url` | empty | Your paid route; the Action puts a facilitator double in front of it and runs R0-R10 |
 | `binding-cheap-url`, `binding-expensive-url` | empty | Two paid routes at different prices (R11, R11a, R11b) |
 | `binding-method-url` | empty | A paid URL priced differently for `GET` and `POST` (R11c) |
