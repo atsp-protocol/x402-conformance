@@ -229,6 +229,21 @@ class RowVersions(unittest.TestCase):
         assert listed
         self.assertEqual(sorted(listed.group(1).split(", ")), sorted(_wrong_versions(self.flows["impl-matrix.yml"], "")[0]))
 
+    def test_the_weekly_job_leaves_a_listed_projects_row_alone(self) -> None:
+        import yaml
+        steps = yaml.safe_load(self.flows["compat-matrix.yml"])["jobs"]["regenerate"]["steps"]
+        script = next(s["run"] for s in steps if s.get("name") == "Probe every row again")
+        with tempfile.TemporaryDirectory() as tmp:
+            for row, text in (("a-listed-one", "Listed with the project's consent: https://github.com/x/y/issues/1\n"),
+                              ("ours-1.0.0", "a row of the implementation matrix\n")):
+                os.makedirs(os.path.join(tmp, "evidence", "impl-matrix", row))
+                with open(os.path.join(tmp, "evidence", "impl-matrix", row, "README.md"), "w", encoding="utf-8") as f:
+                    f.write(text)
+            p = subprocess.run(["bash", "-e", "-c", script], cwd=tmp, capture_output=True, text=True, timeout=60)
+        self.assertIn("a-listed-one: listed, kept as it is", p.stdout)
+        self.assertEqual(p.returncode, 1)   # a row of our own without a start command still stops the job
+        self.assertIn("no start command for ours-1.0.0", p.stdout)
+
     def test_a_planted_row_on_other_packages_fails(self) -> None:
         for name, text in self.flows.items():
             for what, planted in (

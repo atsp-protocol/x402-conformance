@@ -41,6 +41,8 @@ jobs:
       - name: Probe every row again
         run: |
           for row in $(ls evidence/impl-matrix); do
+            # a listed project's row is that project's own evidence: nothing here can start its server
+            if grep -q "^Listed with the project's consent:" "evidence/impl-matrix/$row/README.md"; then echo "$row: listed, kept as it is"; continue; fi
             case "$row" in
               express-2.34.0) port=47501; start="PORT=$port node ts/dist/example/express-server.js" ;;
               express-2.28.0) port=47506; start="cd $RUNNER_TEMP/express-2.28.0 && PORT=$port node express-server.mjs" ;;
