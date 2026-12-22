@@ -5,7 +5,7 @@
 // The request logic is in front.mjs, which plain Node can test: a cold or failed container is a 503 with Retry-After,
 // never an uncaught throw, and /healthz is answered here without touching the container.
 import { DurableObject } from "cloudflare:workers";
-import { MCP_TTL_S, checkKey, forCache, mcpCacheable, mcpKey, reportCacheable } from "../../edge-cache.js";
+import { CORS, MCP_TTL_S, checkKey, forCache, mcpCacheable, mcpKey, reportCacheable } from "../../edge-cache.js";
 import { wellKnown } from "../../well-known/well-known.js";
 import { containerFetch, handleFetch, unavailable } from "./front.mjs";
 import { Counters, event, mcpEvents, record, statsAnswer } from "../../stats.js";
@@ -40,7 +40,7 @@ export class UsageStats extends DurableObject {
 
 const parsed = (text) => { try { return JSON.parse(text); } catch { return null; } };
 
-const CHECK_HEADERS = { "content-type": "application/json", "access-control-allow-origin": "*" };
+const CHECK_HEADERS = { "content-type": "application/json", ...CORS };
 
 /** GET /check (XC-312): from the edge when this target was checked in the last minute, else from the container. */
 async function check(request, env, ctx) {
@@ -89,7 +89,7 @@ export default {
         if (hit) {
           record(env, ctx, mcpEvents(msg, null, true));
           return new Response(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: await hit.json() }),
-            { status: 200, headers: { "content-type": "application/json", "x402-conformance-cache": "hit" } });
+            { status: 200, headers: { "content-type": "application/json", ...CORS, "x402-conformance-cache": "hit" } });
         }
       }
       const res = await handleFetch(new Request(request.url, { method: "POST", headers: request.headers, body }), env);
