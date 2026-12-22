@@ -57,7 +57,8 @@ Cold start (XC-356). An idle container stops, and the first caller after that st
 caller, asks the server inside for `/healthz` until it answers (at most 30 s), and then forwards the request, once. The
 answer carries `X-Container-Start-Ms`, the milliseconds it was held; an answer from a running container carries no such
 header. A container that does not start in that time is a 503 with `Retry-After`. Right after a deploy the first call
-meets a new container: `python3 tools/cold_start_probe.py --live --go` measures it, once.
+meets a new container: `python3 tools/cold_start_probe.py --live --go` measures it, once. On 22 Dec 2026, at
+c68ee97e: 200 in 1.87 s, held 1,610 ms, no retry; five warm calls in 0.13 to 0.15 s (evidence/cold-start/).
 
 Volume (XC-313). No caller is refused for volume: fixed answers come from the edge, bursts wait in the queue, and the
 front Worker spreads requests over up to 10 containers (`max_instances`), one more for every 8 in progress. An idle
