@@ -578,9 +578,9 @@ def run_all() -> dict[str, Said]:
             job(name, command, [*name.split(), *url, f"{base}/paid"])
             job(name, command, [*name.split(), *url, fat])
             for c in cases:
-                # the Range's P6 header is 20 KB: Node reads no answer over 16 KB, and `live` then ends as a run that
-                # could not complete (exit 2). The header of fat_header above is the P6 case `live` can read.
-                if c["kind"] == "p" and not (name.endswith(" live") and c["id"] == "P6"):
+                # the Range's P6 header is 20 KB: Node reads no answer over 16 KB, and both TypeScript commands report
+                # that under P6 (XC-352). The header of fat_header above is the P6 case whose size they can measure.
+                if c["kind"] == "p":
                     job(name, command, [*name.split(), *url, c["url"]])
         for c in cases:
             if c["kind"] == "s":

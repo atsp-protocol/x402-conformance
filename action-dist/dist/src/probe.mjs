@@ -63754,9 +63754,26 @@ async function checkPaymentRequired(url2, opts = {}) {
   try {
     return makeReport("resource-402", url2, tagMethod(check402(await fetch402(url2, opts)), opts), via2);
   } catch (e6) {
-    const msg = String(e6 instanceof Error ? e6.message : e6).slice(0, 200);
-    return makeReport("resource-402", url2, [r(P1, false, { error: msg })], via2);
+    return makeReport("resource-402", url2, unreadable(e6), via2);
   }
+}
+function headersTooLarge(e6) {
+  for (let x = e6, depth = 0; x && depth < 4; x = x.cause, depth++) {
+    if (x.code === "UND_ERR_HEADERS_OVERFLOW" || x.code === "HPE_HEADER_OVERFLOW")
+      return true;
+  }
+  return false;
+}
+function unreadable(e6) {
+  if (headersTooLarge(e6)) {
+    return [r(P6, false, {
+      bytes: null,
+      warn_above: HEADER_WARN,
+      error_above: HEADER_ERROR,
+      error: "the response headers are larger than Node reads (16 KB in all), so a Node client cannot read this answer; the size of PAYMENT-REQUIRED itself could not be measured"
+    })];
+  }
+  return [r(P1, false, { error: String(e6 instanceof Error ? e6.message : e6).slice(0, 200) })];
 }
 
 // dist/src/head-unpaid.js
@@ -66453,9 +66470,19 @@ async function liveMain(o4) {
   const skipped = [];
   const head = !headNeedsPermission(o4.url, o4["operator-permission"]);
   try {
-    const answer = await fetch402(o4.url, { via: via(), fetch: f4, timeoutMs: timeoutMs(o4, 15e3) });
-    results = check402(answer);
-    if (answer.status === 402) {
+    let answer = null;
+    try {
+      answer = await fetch402(o4.url, { via: via(), fetch: f4, timeoutMs: timeoutMs(o4, 15e3) });
+    } catch (e6) {
+      if (!headersTooLarge(e6))
+        throw e6;
+      results = unreadable(e6);
+      skipped.push("R16a and R24: the unpaid GET could not be read (its headers are larger than Node reads)");
+    }
+    if (answer)
+      results = check402(answer);
+    if (!answer) {
+    } else if (answer.status === 402) {
       if (head) {
         results.push(...await probeUnpaidHead(o4.url, {
           fetch: f4,
