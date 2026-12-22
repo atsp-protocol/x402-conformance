@@ -105,7 +105,11 @@ class Attestation(unittest.TestCase):
         md = open(os.path.join(self.root, "docs", "MATRIX.md")).read()
         line = next(x for x in md.splitlines() if "project-example-pay" in x)
         self.assertIn("| Full suite (self-hosted) |", line)
-        n = len(T.pinned_checks()) - 13  # the denominator is the repository's pin (tiers.pinned_checks)
+        # The denominator is the repository's pin. XC-345: a check marked as deciding no listing is in no count, so the
+        # number is the pinned checks, less the marked, less the thirteen not applicable: counted here from the pin's
+        # ids and the catalogue's marks, not by the function that makes the row.
+        marked = {i for i, entry in spec.CATALOG.items() if entry.get("listing") is False}
+        n = len([i for i in T.pinned_checks() if i not in marked]) - 13
         self.assertIn(f"| {n}/{n} | {n} exercised / 13 NA / 0 needs self-hosted | v1.7.0 |", line)
         svg = open(os.path.join(self.root, "docs", "site", "badge", "example-pay.svg")).read()
         self.assertIn("Full suite (self-hosted) \u00b7 x402-conformance v1.7.0 \u00b7 Optitransfer", svg)
@@ -207,8 +211,13 @@ class Attestation(unittest.TestCase):
         self.assertEqual(set(r), set(T.EXTERNAL))
         c = T.denominator(r, T.TIER1)
         pin = json.load(open(os.path.join(ROOT, "matrix", "queue", "suite.json")))
+        # XC-345: a check marked as deciding no listing is in no count. Counted here from the pin's own ids and the
+        # catalogue's marks, not by the function under test: the pinned checks, less the marked, less the eleven.
+        marked = {i for i, entry in spec.CATALOG.items() if entry.get("listing") is False}
+        rest = len([i for i in pin["checks"] if i not in marked]) - len(T.EXTERNAL)
         self.assertEqual((c["passed"], c["applicable"], c["failed"], c["not_applicable"], c["needs_self_hosted"]),
-                         (8, 9, 1, 2, len(pin["checks"]) - len(T.EXTERNAL)))
+                         (8, 9, 1, 2, rest))
+        self.assertEqual(len(pin["checks"]) - len(marked & set(pin["checks"])), c["catalogue"])
         self.assertEqual((r["R16a"]["status"], r["R24"]["status"]), ("pass", "pass"))
         self.assertTrue(T.EXTERNAL <= set(spec.CATALOG))
         self.assertTrue(set(pin["checks"]) <= set(spec.CATALOG))
