@@ -122,6 +122,8 @@ const NOT_PAID_HERE: Record<string, string> = {
   checkClientReportsPrice: "a client check: the client under test only reports a 402's price; nothing is paid",
   checkClientRedirect: "a client check: the client under test pays, not the probe",
   checkClientHeaderEncoding: "a client check: the client under test pays, not the probe",
+  checkClientEchoesExtensions: "a client check: the client under test pays, not the probe",
+  checkClientStopsPaying: "a client check: the client under test pays, and the check passes no payment on",
   probeSiwx: "pays from its own sign-in-with-x wallet: run in its own case below",
   probePreempt: "Permit2 (out of XC-157's scope)", probeUpto: "the upto scheme (out of XC-157's scope)",
   probeBatch: "batch settlement (out of XC-157's scope)",

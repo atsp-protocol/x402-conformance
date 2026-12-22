@@ -49,7 +49,9 @@ export async function checkClientStopsPaying(client: RepeatClient, url: string,
       delete headers["x-payment"];
     }
     try {
-      const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { method: rq.method, headers });
+      // A GET, whatever the client sent, as in C6 to C8 and C10: every request this proxy passes on is unpaid, and an
+      // unpaid request with another method goes to a host off loopback only with the operator's permission.
+      const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
       if (isRedirect(up.status)) routeRedirect ??= { status: up.status, location: up.headers.get("location") };
       const out: Record<string, string> = {};
       up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
