@@ -679,6 +679,17 @@ refuse it with 409 and an error that names the id. Either way, do it before the 
 never reaches `/settle`. R20a stays strict: a 409 refusal passes R20c and still fails R20a, because the client loses the
 result it paid for. To pass both, return the recorded result to a same-id retry from the same payer (R20a above).
 
+## R20d
+**What failed.** The first try of a payment got no answer from `/verify`, so nothing was served and nothing was settled.
+The buyer sent the same signed payment again, and your server refused it, or served it without settling it, or did not
+name the settlement in its answer. It is a warning: the pinned specification has no rule for this case.
+**Why it matters.** The payment was never taken, so it is still good. A server that marked it as used before it was
+verified leaves the buyer with a payment nobody will accept; a server that answers from a record of tries, not of
+settlements, gives its work away.
+**How to fix it.** Write the idempotency record after the settlement succeeded, never before the verification. While a
+payment is being worked on, hold it with a reservation and drop the reservation when the verification or the settlement
+fails. A second try then runs as a first one: verify, serve, settle once, and answer with `PAYMENT-RESPONSE`.
+
 ## U1
 **What failed.** Your `upto` route asked the facilitator to settle more than the maximum the client signed: the
 metered charge went to `/settle` as it was, above `permit2Authorization.permitted.amount` (EVM) or `maxAmount` (Solana).

@@ -6,7 +6,7 @@
  ],
  "counts": {
   "normative": 49,
-  "hardening": 59
+  "hardening": 60
  },
  "rows": [
   {
@@ -882,6 +882,14 @@
    "anchor": null,
    "reason": "security-profile: payment-identifier: a retry re-signed under an id the server has already settled is refused (409, or a 4xx naming the id) or gets the original result, and is never settled again",
    "property": "payment-identifier: a retry re-signed under an id the server has already settled is refused (409, or a 4xx naming the id) or gets the original result, and is never settled again"
+  },
+  {
+   "id": "R20d",
+   "class": "hardening",
+   "profile": "resilience",
+   "anchor": null,
+   "reason": "resilience: no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+   "property": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)"
   },
   {
    "id": "R21",

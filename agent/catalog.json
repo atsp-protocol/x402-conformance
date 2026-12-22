@@ -3,12 +3,12 @@
   "suite_version": "2.0.0",
   "catalogue_scope": "main: every check in the tree, including the ones not in the latest release",
   "counts": {
-    "total": 108,
+    "total": 109,
     "released": 108,
-    "unreleased": 0,
+    "unreleased": 1,
     "by_profile": {
       "normative": 49,
-      "resilience": 24,
+      "resilience": 25,
       "security-profile": 35
     },
     "by_family": {
@@ -18,7 +18,7 @@
       "F": 22,
       "G": 1,
       "P": 14,
-      "R": 43,
+      "R": 44,
       "S": 6,
       "U": 3,
       "W": 3,
@@ -4025,6 +4025,58 @@
       "fix": {
         "text": "**What failed.** The client timed out before `/settle` answered and retried with a newly signed payment under the same\npayment-identifier id. The retry was settled, so the request was paid twice, or the server answered it with neither the\noriginal result nor a clear refusal (a 409, or another 4xx whose error names the id).\n**Why it matters.** The payment-identifier id names one purchase. A re-signed payment under an id the server has already\nsettled is the same purchase, so settling it charges the buyer twice. A refusal that doesn't say why leaves the client\nunable to tell a conflict from any other error.\n**How to fix it.** Keep a record keyed by the payment-identifier id, written after settlement. When a request arrives\nwith an id in the record and a different payment, return the recorded result with its original `PAYMENT-RESPONSE`, or\nrefuse it with 409 and an error that names the id. Either way, do it before the payment middleware runs, so the retry\nnever reaches `/settle`. R20a stays strict: a 409 refusal passes R20c and still fails R20a, because the client loses the\nresult it paid for. To pass both, return the recorded result to a same-id retry from the same payer (R20a above).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r20c"
+      },
+      "where_it_runs": "`x402conf-svm probe --retry`, Action `retry` (server only)",
+      "route": {
+        "kinds": [
+          "fault_injected_local",
+          "own_ci"
+        ],
+        "needs": "your paid route on loopback, using the double as its facilitator",
+        "method": [
+          "GET",
+          "POST"
+        ],
+        "network": null,
+        "keys": "a throwaway test key the suite makes; it holds nothing",
+        "permission": null,
+        "hosted": []
+      },
+      "statuses": [
+        "pass",
+        "fail",
+        "unsupported"
+      ]
+    },
+    {
+      "id": "R20d",
+      "family": "R",
+      "profile": "resilience",
+      "property": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+      "basis": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+      "first_release": "unreleased",
+      "released_in": "unreleased",
+      "status": "active",
+      "listing": false,
+      "controls": [
+        "ts:R20d control: the stock express server serves and settles a payment whose first try never reached the settlement",
+        "ts:R20d control: a server with a record that keeps only settled payments passes"
+      ],
+      "faulty_builds": [
+        "ts:R20d catches a server that marks a payment as used before it is verified and refuses it for good",
+        "ts:R20d catches a server that serves the second try from its record although nothing was settled"
+      ],
+      "title": "A payment whose first try never reached the settlement is good for a second one",
+      "spec": {
+        "row": "R20d",
+        "tests_that": "A payment whose first try never reached the settlement is good for a second one. The double drops the connection of the first try's `/verify`, so nothing is served and nothing is settled; the same signed payment sent again, with the double answering as usual, is served, settled exactly once, and the answer names that settlement (`PAYMENT-RESPONSE` or the body). Not graded when the first try was served, reached `/settle`, had no answer within 15 s, or was refused before `/verify` (warning)",
+        "text": "Resilience. The pinned specification has no rule on a payment that is sent again after a verification without an answer; the ground is two faulty builds. The proposal, and where to object: `docs/proposals/checks/R20d.md`",
+        "quote": null,
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
+      },
+      "fix": {
+        "text": "**What failed.** The first try of a payment got no answer from `/verify`, so nothing was served and nothing was settled.\nThe buyer sent the same signed payment again, and your server refused it, or served it without settling it, or did not\nname the settlement in its answer. It is a warning: the pinned specification has no rule for this case.\n**Why it matters.** The payment was never taken, so it is still good. A server that marked it as used before it was\nverified leaves the buyer with a payment nobody will accept; a server that answers from a record of tries, not of\nsettlements, gives its work away.\n**How to fix it.** Write the idempotency record after the settlement succeeded, never before the verification. While a\npayment is being worked on, hold it with a reservation and drop the reservation when the verification or the settlement\nfails. A second try then runs as a first one: verify, serve, settle once, and answer with `PAYMENT-RESPONSE`.",
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r20d"
       },
       "where_it_runs": "`x402conf-svm probe --retry`, Action `retry` (server only)",
       "route": {

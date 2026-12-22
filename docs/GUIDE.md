@@ -164,7 +164,8 @@ on loopback, points your server at it through `X402_FACILITATOR_URL` and pays yo
   retries: a retry with a fresh payment under the same payment-identifier id is not settled again (R20a), and a retry
   resending the same signed payment is refused as a duplicate by `/settle`; both get the earlier result (R20b). R20c
   grades the fresh-payment retry for safety only: a refusal with 409 (or a 4xx naming the id) passes it, as long as the
-  retry is never settled. The same check grades a client's own retry (`checkClientRetry`): it must resend the payment
+  retry is never settled. R20d sends a payment again whose first try died in the verification: nothing was taken, so
+  the second try must be served, settled once and named (a warning). The same check grades a client's own retry (`checkClientRetry`): it must resend the payment
   or keep the payment id
 
 **Your resource server and client, from code (new in 1.5.0, R17 to R19 in 1.6.0, C6 to C8 and R25 in 1.7.1, the rest below in 1.7.0):** these

@@ -62648,6 +62648,11 @@ var CATALOG = {
     "profile": "security-profile",
     "basis": "payment-identifier: a retry re-signed under an id the server has already settled is refused (409, or a 4xx naming the id) or gets the original result, and is never settled again"
   },
+  "R20d": {
+    "profile": "resilience",
+    "basis": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+    "listing": false
+  },
   "R21": {
     "profile": "security-profile",
     "basis": "EVM exact Permit2: the signed transfer names the x402ExactPermit2Proxy as spender, so anyone holding it can submit it first; a server grants only on a settlement it made, and a spent nonce never unlocks the resource again"
@@ -62829,7 +62834,7 @@ import { writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
 // dist/src/catalogue-hash.js
-var CATALOGUE_SHA256 = "ea0db43eccccf8bd5d543f89dea5668e098c49b7e416dd2f47353376582cc5a5";
+var CATALOGUE_SHA256 = "f03f32ba43679867cbe477d1cd78c5390cb477327a1a762b915101911c064423";
 
 // dist/src/nofollow.js
 var fetchNoFollow = (input2, init = {}) => (
@@ -64445,6 +64450,8 @@ function upstreamFailed(rs, e6, where) {
 // dist/src/retry.js
 var PAYMENT_IDENTIFIER = "payment-identifier";
 var NOT_DECLARED = "the route's 402 does not declare the payment-identifier extension, so this check was not graded";
+var R20D = "R20d a payment whose first try never reached the settlement is served and charged once when it is sent again";
+var R20D_NO_RULE = "the pinned specification has no rule on a payment that is sent again after a verification without an answer";
 var res3 = (check2, pass, detail) => ({ check: check2, pass, status: pass ? "pass" : "fail", detail });
 var served2 = (s5) => s5 >= 200 && s5 < 300;
 var sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -64532,6 +64539,7 @@ async function probeRetryRun(url2, double, opts) {
     const why = { network: accepted.network, reason: notPaid };
     for (const check2 of [ctl, R20A, R20C, R20B])
       out.push({ check: check2, pass: false, status: "unsupported", detail: why });
+    out.push(first20d("unsupported", why));
     return out;
   }
   out.push(res3(ctl, true, { network: accepted.network, declares_payment_identifier: !!required2.extensions?.[PAYMENT_IDENTIFIER] }));
@@ -64625,7 +64633,42 @@ async function probeRetryRun(url2, double, opts) {
     }
   }
   out.push(r20c);
+  out.push(await firstCharge(url2, double, opts, header2));
   return out;
+}
+var first20d = (status, detail) => ({ check: R20D, pass: status === "pass", status, severity: "warning", detail: { ...detail, basis: R20D_NO_RULE } });
+async function firstCharge(url2, double, opts, header2) {
+  const id = newPaymentId();
+  const headers = { "PAYMENT-SIGNATURE": header2(id), "Idempotency-Key": id };
+  const calls = double.calls.length, successes = double.successes.length;
+  const settles = () => double.calls.slice(calls).filter((c4) => c4.path === "/settle").length;
+  double.settleDelayMs = 0;
+  double.mode = "verify_dropped";
+  const first = await send(url2, headers, 15e3, opts).finally(() => {
+    double.mode = "reference";
+  });
+  const one = { timed_out: first.timedOut, status: first.status };
+  if (first.status === 0) {
+    return first20d("unsupported", { first: one, reason: first.timedOut ? "the first try had no answer within 15 s and may still be running, so the second may not be the first charge" : "the first try got no answer and may still be running, so the second may not be the first charge" });
+  }
+  if (served2(first.status) || settles() > 0) {
+    return first20d("unsupported", { first: one, settle_calls: settles(), reason: "the first try was served or reached the settlement although the verification gave no answer (R27 grades that), so the second is no first charge" });
+  }
+  if (!double.calls.slice(calls).some((c4) => c4.path === "/verify"))
+    return first20d("unsupported", { first: one, reason: REFUSED });
+  const second = await send(url2, headers, 15e3, opts);
+  const charges = double.successes.slice(successes);
+  const tx = charges[0] ?? null;
+  const named = !!tx && (second.ref === tx || second.body.includes(tx));
+  const ok = served2(second.status);
+  const error62 = charges.length > 1 ? "one payment was settled more than once" : !tx ? ok ? "the second try was served although nothing was settled for this payment" : "the second try was refused although this payment was never taken" : !ok ? "the payment was settled, and the second try was not served" : !named ? "the second try was served and settled, and the answer does not name the settlement" : null;
+  return first20d(error62 ? "fail" : "pass", {
+    first: one,
+    second: { status: second.status, settlement_ref: second.ref },
+    successful_settles: charges.length,
+    transaction: tx,
+    ...error62 ? { error: error62 } : {}
+  });
 }
 
 // dist/src/mcp-transport.js
@@ -66588,7 +66631,8 @@ usage:
   --retry     also run R20 on --resource: the client times out before /settle answers and retries, with a fresh
               payment under the same idempotency key (R20a) and with the same signed payment (R20b); the request
               must be paid once and the retry must get the earlier result. R20c grades the fresh-payment retry for
-              safety only: a 409, or a 4xx naming the id, passes it as long as the retry is never settled
+              safety only: a 409, or a 4xx naming the id, passes it as long as the retry is never settled. R20d sends
+              a payment again whose first try died in the verification: it is served and charged once (a warning)
   --port      loopback port for the facilitator double (default 4402)
   --start     command that starts your server; it gets X402_FACILITATOR_URL and must use it as its facilitator
   --network   which offered network to pay on (default auto: the first of ${NETWORKS.join(", ")})
@@ -66666,7 +66710,7 @@ var BOOL = /* @__PURE__ */ new Set([
 ]);
 FLAGS.add("--timeout");
 var RUNS = {
-  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R23 R27 R28 R30 R32",
+  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R20d R23 R27 R28 R30 R32",
   resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P14 P15",
   live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P15 R16a R24",
   mcp: "P3 P4 P5 P7 X1",

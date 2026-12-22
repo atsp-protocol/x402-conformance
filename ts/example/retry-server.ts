@@ -12,6 +12,8 @@
 //                   resends the same payment is served from it, a retry with a fresh payment is settled again
 //   record_on_delivery  the control's record, but committed only once the response has been delivered: when the
 //                   client disconnects while /settle is in flight the settlement happens and the record is lost (R23)
+//   used_before_verify  the control, behind a step that marks a payment as used when it arrives and refuses it from then
+//                   on: a payment whose first try died in the verification can never be used, though nobody took it (R20d)
 import type { AddressInfo } from "node:net";
 import { createHash } from "node:crypto";
 import express from "express";
@@ -25,8 +27,8 @@ import { declarePaymentIdentifierExtension, extractPaymentIdentifier, PAYMENT_ID
 
 export const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 export const BASE_SEPOLIA = "eip155:84532";
-export type RetryFault = "" | "settle_both" | "key_by_payment" | "record_on_delivery";
-export const RETRY_FAULTS: RetryFault[] = ["settle_both", "key_by_payment", "record_on_delivery"];
+export type RetryFault = "" | "settle_both" | "key_by_payment" | "record_on_delivery" | "used_before_verify";
+export const RETRY_FAULTS: RetryFault[] = ["settle_both", "key_by_payment", "record_on_delivery", "used_before_verify"];
 
 export interface RetryServer { base: string; url: string; close(): Promise<void> }
 
@@ -88,8 +90,13 @@ export async function startRetryServer(facilitatorUrl: string, fault: RetryFault
     });
   }
   const app = express();
+  const used = new Set<string>();
   app.use((req, res, next) => {
     const h = req.header("payment-signature");
+    if (h && fault === "used_before_verify") {
+      if (used.has(h)) return void res.status(409).json({ error: "this payment was already used" });
+      used.add(h);
+    }
     if (h) { try { (req as any).payment = decodePaymentSignatureHeader(h); } catch { /* the middleware answers */ } }
     if (fault === "record_on_delivery") {
       res.on("finish", () => {

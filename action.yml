@@ -90,7 +90,8 @@ inputs:
     description: >-
       'true' to also check R20 retry double-pay on resource-url: the client times out before /settle answers and
       retries, with a fresh payment under the same payment-identifier id (R20a) and with the same signed payment
-      (R20b). The request must be paid once and the retry must get the earlier result.
+      (R20b). The request must be paid once and the retry must get the earlier result. R20d (a warning): a payment
+      whose first try died in the verification is served and charged once when it is sent again.
     required: false
     default: "false"
   start:

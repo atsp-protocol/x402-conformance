@@ -599,6 +599,15 @@
       "status": "active"
     },
     {
+      "id": "R20d",
+      "profile": "resilience",
+      "property": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+      "basis": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+      "first_release": "unreleased",
+      "status": "active",
+      "listing": false
+    },
+    {
       "id": "R21",
       "profile": "security-profile",
       "property": "EVM exact Permit2: the signed transfer names the x402ExactPermit2Proxy as spender, so anyone holding it can submit it first; a server grants only on a settlement it made, and a spent nonce never unlocks the resource again",
