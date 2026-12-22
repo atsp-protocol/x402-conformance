@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""XC-386: a new check is admitted by one written rule, docs/CHECK-ADMISSION.md.
+
+    python3 tools/check_admission.py           print each check that is newer than the last release, and what it lacks
+    python3 tools/check_admission.py --check   the same; exit 1 when one of them lacks a part
+
+A check is new when the catalogue (src/x402conf/spec.py) holds its id and the last release tag does not. Checks that a
+release holds are not judged again. Of a new one six parts are asked:
+
+  class        normative, security-profile or resilience
+  ground       normative: a clause anchor in the pinned specification (docs/check-ids.json, resolved by traceability.py);
+               the other two: the failure that was reproduced, in the proposal
+  faulty build at least one that the check is proven to catch, resolved as tools/mutation_matrix.py resolves it
+  control      at least one passing control, resolved the same way; never a reference that is a faulty build too
+  fix text     a section in docs/FIXES.md
+  proposal     docs/proposals/checks/<id>.md: how the specification was read, and where to object
+
+Of a TypeScript reference this gate asks more than the matrix does: a test( or it( call whose title begins with it, not in
+a comment, not skipped and not a todo. That the test passes is the ts job's to show.
+
+A check that comes from a coordinated disclosure has no proposal: docs/proposals/checks/disclosed.json names its id and
+the day the finding became public, and nothing else. A description there is refused.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import os
+import re
+import sys
+from typing import Any
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_ids  # noqa: E402
+import mutation_matrix  # noqa: E402
+from agent_surface import fix_sections  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROPOSALS = "docs/proposals/checks"
+DISCLOSED = f"{PROPOSALS}/disclosed.json"
+CLASSES = ("normative", "security-profile", "resilience")
+READING, FAILURE, OBJECT = "Reading of the specification", "The reproduced failure", "Where to object"
+DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+# What the TypeScript of a test file is made of, as far as a title needs it: comments, regular expressions and strings are
+# stepped over whole, so that a call inside one of them is no call.
+_STR = r"""\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`"""
+_TOKEN = re.compile(rf"""/\*.*?\*/|//[^\n]*|(?<=[(,=:\[!&|?{{}};])\s*/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/[a-z]*
+                    |(?<![\w.$])(?:test|it)\(\s*(?P<title>{_STR})|{_STR}""", re.S | re.X)
+PARTS = ("class", "ground", "faulty build", "control", "fix text", "proposal")
+
+
+def read(root: str, rel: str) -> str | None:
+    try:
+        with open(os.path.join(root, rel), encoding="utf-8") as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
+def sections(text: str) -> dict[str, str]:
+    """The text under each '## ' heading; a comment is no text."""
+    out: dict[str, str] = {}
+    for part in re.split(r"^## ", re.sub(r"<!--.*?-->", "", text, flags=re.S), flags=re.M)[1:]:
+        head, _, body = part.partition("\n")
+        out[head.strip()] = body.strip()
+    return out
+
+
+def test_titles(root: str) -> list[str]:
+    """The titles of the tests under ts/test/ that run: test.skip and test.todo are no such call."""
+    out: list[str] = []
+    folder = os.path.join(root, "ts", "test")
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if name.endswith(".ts"):
+            text = read(root, f"ts/test/{name}") or ""
+            out += [re.sub(r"\\(.)", r"\1", m["title"][1:-1]) for m in _TOKEN.finditer(text) if m["title"]]
+    return out
+
+
+def disclosed(raw: str | None, today: datetime.date) -> tuple[dict[str, str], dict[str, str]]:
+    """The marks that hold, and why each other one does not."""
+    good: dict[str, str] = {}
+    bad: dict[str, str] = {}
+    marks = json.loads(raw) if raw is not None else {}
+    if not isinstance(marks, dict):
+        raise SystemExit(f"check_admission: {DISCLOSED} is not an object of ids and days")
+    for cid, day in marks.items():
+        if not isinstance(day, str) or not DAY.fullmatch(day):
+            bad[cid] = f"its mark in {DISCLOSED} holds more or other than a day (YYYY-MM-DD): no description belongs there"
+            continue
+        try:
+            when = datetime.date.fromisoformat(day)
+        except ValueError:
+            bad[cid] = f"its mark in {DISCLOSED} is no day of the calendar"
+            continue
+        if when > today:
+            bad[cid] = f"its mark in {DISCLOSED} names a day to come: the finding is not public yet"
+        else:
+            good[cid] = day
+    return good, bad
+
+
+def judge(cid: str, entry: dict[str, Any], *, anchor: Any, proven: dict[str, bool], fix: str | None, proposal: str | None,
+          mark: str | None = None, bad_mark: str | None = None) -> dict[str, str]:
+    """What the check lacks, by part; empty when it is admitted. `proven` says of each reference whether it holds."""
+    lacks: dict[str, str] = {}
+    kind = entry.get("profile")
+    if kind not in CLASSES:
+        lacks["class"] = f"its class is {kind!r}, not one of {', '.join(CLASSES)}"
+    text = sections(proposal) if proposal is not None else {}
+    if kind == "normative" and not anchor:
+        lacks["ground"] = "a normative check needs an anchor in the pinned specification (docs/check-ids.json)"
+    elif kind in CLASSES[1:] and not mark and not text.get(FAILURE):
+        lacks["ground"] = f"a {kind} check needs the failure it guards against, reproduced: '## {FAILURE}' in its proposal"
+    for part, key, what in (("faulty build", "faulty", "is proven to catch"), ("control", "controls", "passes")):
+        refs = [str(r) for r in entry.get(key) or []]
+        if not refs:
+            lacks[part] = f"no {part} is named that it {what}"
+        elif missing := [r for r in refs if not proven.get(r)]:
+            lacks[part] = f"not shown: {', '.join(missing)}"
+    both = sorted({str(r) for r in entry.get("faulty") or []} & {str(r) for r in entry.get("controls") or []})
+    if both:
+        lacks.setdefault("control", f"one test cannot be the faulty build and the control: {', '.join(both)}")
+    if not (fix or "").strip():
+        lacks["fix text"] = "no section in docs/FIXES.md"
+    if bad_mark:
+        lacks["proposal"] = bad_mark
+    elif mark and proposal is not None:
+        lacks["proposal"] = f"it has a proposal and a mark in {DISCLOSED}: one of the two"
+    elif not mark:
+        where = f"{PROPOSALS}/{cid}.md"
+        if proposal is None:
+            lacks["proposal"] = f"{where} is missing"
+        elif not text.get(READING):
+            lacks["proposal"] = f"{where} does not say how the specification was read: '## {READING}'"
+        elif "https://" not in text.get(OBJECT, ""):
+            lacks["proposal"] = f"{where} does not say where to object, with an address: '## {OBJECT}'"
+    return lacks
+
+
+def new_checks(root: str) -> tuple[str, dict[str, dict[str, Any]]]:
+    tags = check_ids.release_tags(root)
+    if not tags:
+        raise SystemExit("check_admission: no release tags in this clone: fetch the tags (git fetch --tags) and run again")
+    held = check_ids.catalog_at(root, tags[-1])
+    if not held:
+        raise SystemExit(f"check_admission: the catalogue at {tags[-1]} cannot be read")
+    return tags[-1], {i: e for i, e in check_ids.current_catalog(root).items() if i not in held}
+
+
+def run(root: str, today: datetime.date) -> tuple[str, dict[str, dict[str, str]]]:
+    last, new = new_checks(root)
+    good, bad = disclosed(read(root, DISCLOSED), today)
+    if not new:
+        return last, {}
+    trace = json.loads(read(root, "docs/traceability.json") or '{"rows": []}')
+    anchors = {r["id"]: r.get("anchor") for r in trace["rows"]}
+    fixes = fix_sections(read(root, "docs/FIXES.md") or "")
+    mutation_matrix._load(root)
+    ts, titles = mutation_matrix.ts_titles(root), test_titles(root)
+
+    def holds(cid: str, ref: str) -> bool:
+        kind, _, name = ref.partition(":")
+        if kind == "ts":
+            return bool(name) and any(t.startswith(name) for t in titles)
+        try:
+            return bool(mutation_matrix.resolve(cid, ref, root, ts)["caught"])
+        except (ImportError, AttributeError):   # a test that does not exist proves nothing
+            return False
+    out = {}
+    for cid, e in sorted(new.items()):
+        proven = {str(r): holds(cid, str(r)) for r in [*(e.get("faulty") or []), *(e.get("controls") or [])]}
+        out[cid] = judge(cid, e, anchor=anchors.get(cid), proven=proven, fix=fixes.get(cid),
+                         proposal=read(root, f"{PROPOSALS}/{cid}.md"), mark=good.get(cid), bad_mark=bad.get(cid))
+    return last, out
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    ap.add_argument("--check", action="store_true", help="exit 1 when a new check lacks a part")
+    ap.add_argument("--root", default=ROOT)
+    a = ap.parse_args(argv)
+    last, judged = run(a.root, datetime.datetime.now(datetime.timezone.utc).date())
+    for cid, lacks in judged.items():
+        print(f"{cid}: " + ("admitted" if not lacks else "NOT ADMITTED"))
+        for part in PARTS:
+            if part in lacks:
+                print(f"  {part}: {lacks[part]}")
+    refused = sum(1 for x in judged.values() if x)
+    print(f"check_admission: {len(judged)} check(s) newer than {last}, {refused} not admitted")
+    return 1 if a.check and refused else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
