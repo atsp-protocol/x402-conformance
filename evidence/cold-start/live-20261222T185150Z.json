@@ -1,0 +1,64 @@
+{
+ "schema": "x402-conformance.cold-start/1",
+ "run_at": "2026-12-22T18:51:50Z",
+ "method": "tools/list",
+ "urls": [
+  "https://mcp.x402conformance.dev/mcp",
+  "https://mcp.x402conformance.dev/mcp",
+  "https://mcp.x402conformance.dev/mcp",
+  "https://mcp.x402conformance.dev/mcp",
+  "https://mcp.x402conformance.dev/mcp",
+  "https://mcp.x402conformance.dev/mcp"
+ ],
+ "first": {
+  "status": 200,
+  "seconds": 1.87,
+  "retry_after": null,
+  "start_ms": 1610,
+  "from_cache": false,
+  "retried": 0
+ },
+ "warm": [
+  {
+   "status": 200,
+   "seconds": 0.14,
+   "retry_after": null,
+   "start_ms": null,
+   "from_cache": false,
+   "retried": 0
+  },
+  {
+   "status": 200,
+   "seconds": 0.141,
+   "retry_after": null,
+   "start_ms": null,
+   "from_cache": false,
+   "retried": 0
+  },
+  {
+   "status": 200,
+   "seconds": 0.133,
+   "retry_after": null,
+   "start_ms": null,
+   "from_cache": false,
+   "retried": 0
+  },
+  {
+   "status": 200,
+   "seconds": 0.138,
+   "retry_after": null,
+   "start_ms": null,
+   "from_cache": false,
+   "retried": 0
+  },
+  {
+   "status": 200,
+   "seconds": 0.15,
+   "retry_after": null,
+   "start_ms": null,
+   "from_cache": false,
+   "retried": 0
+  }
+ ],
+ "verdict": "PASS"
+}
