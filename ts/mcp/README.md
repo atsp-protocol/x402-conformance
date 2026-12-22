@@ -69,8 +69,8 @@ JSON body of the route and in `_meta["x402-conformance/payment-state"]` of the t
 - What stays: if you leave, or the container dies, while the settlement is under way, you can be charged without an answer.
   The code is for that, but a container that has restarted, or another one, knows nothing of your payment, and after ten
   minutes it is forgotten. The server cannot know whether an answer arrived, so whoever paid can take the free run. A caller
-  who has left is not charged as far as the server can see it; whether it sees one who hangs up at Cloudflare's edge is
-  not known yet, and a trial of that runtime on one machine says that it may not.
+  who has left is not charged as far as the server can see it. Whether it always sees one who
+  hangs up at Cloudflare's edge is not known; the one who did in a trial with test money, on 22 Dec 2026, was not charged.
 
 ### Hosted permission record
 
