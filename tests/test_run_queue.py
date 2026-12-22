@@ -12,6 +12,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
+from x402conf import spec  # noqa: E402
 from x402conf import tiers as T  # noqa: E402
 
 TOOL = os.path.join(ROOT, "tools", "run_queue.py")
@@ -221,7 +222,11 @@ class RunQueue(unittest.TestCase):
         self.assertIn("9/9 checks \u00b7 2026-10-20", svg)
         md = open(os.path.join(self.root, "docs", "MATRIX.md")).read()
         self.assertIn("| External-verified | testnet | 1.5.0 |", md)
-        rest = len(T.pinned_checks()) - 11  # the row is counted against the repository's pin (tiers.pinned_checks)
+        # The row is counted against the repository's pin. XC-345: a check marked as deciding no listing is in no
+        # count, so the number is the pinned checks, less the marked, less the eleven external ones: counted here from
+        # the pin's ids and the catalogue's marks, not by the function that makes the row.
+        marked = {i for i, entry in spec.CATALOG.items() if entry.get("listing") is False}
+        rest = len([i for i in T.pinned_checks() if i not in marked]) - 11
         self.assertIn(f"| 9/9 | 9 exercised / 2 NA / {rest} needs self-hosted | v1.6.0 |", md)
 
     def test_attest_requests_follow_the_same_rules(self) -> None:

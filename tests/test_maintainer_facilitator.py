@@ -24,6 +24,7 @@ sys.path.insert(0, str(ROOT / "src"))
 import maintainer_run as M  # noqa: E402
 import matrix_rows as MR  # noqa: E402
 import row_from_evidence as RE  # noqa: E402
+from x402conf import spec  # noqa: E402
 from x402conf import tiers as T  # noqa: E402
 from x402conf import unpaid_facilitator as U  # noqa: E402
 
@@ -558,7 +559,13 @@ class Listing(unittest.TestCase):
         self.assertEqual(out["F16"], {"status": "not_run", "reason": "needs the self-hosted run"})   # XC-255
         fac_other = [i for i in out if i not in T.FACILITATOR_GRADED and i[0] in "SF" and i[1].isdigit()]
         self.assertGreater(len(fac_other), 0)
-        self.assertGreaterEqual(c["needs_self_hosted"], len([i for i in fac_other if i in T.pinned_checks()]))
+        # XC-345: a check marked as deciding no listing is in no count, so the other S and F checks that need the
+        # self-hosted run are the pinned ones that decide a listing: counted here from the pin's ids and the catalogue's
+        # marks, not by the function that makes the count. Nothing is left unrun above, so the count is exactly these
+        # (it was 'at least' before: a count that took in a marked check passed).
+        marked = {i for i, entry in spec.CATALOG.items() if entry.get("listing") is False}
+        self.assertEqual(c["needs_self_hosted"],
+                         len([i for i in fac_other if i in T.pinned_checks() and i not in marked]))
 
     def test_listing_f15_not_run_keeps_its_reason_and_fails_closed(self) -> None:
         # XC-255: F15 with no answer graded (credentials before the body) keeps the run's reason and is not a pass
