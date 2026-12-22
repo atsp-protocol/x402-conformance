@@ -28,7 +28,7 @@ type Word = "ok" | "slow" | "lost" | "refused" | "hang";
 async function service() {
   const s = { clock: 0, held: new Map<string, any>(), said: [] as any[], out: false as boolean | string, verifies: 0, settles: 0, runs: [] as string[],
     words: ["ok"] as Word[], invalid: null as string | null, lines: [] as string[], c: null as any, runMs: 0, unheard: 0,
-    gate: null as Promise<void> | null, heard: (_op: string) => {} };
+    gate: null as Promise<void> | null, moving: null as Promise<void> | null, heard: (_op: string) => {} };
   const now = () => Date.now() + s.clock;
   const boot = () => { s.held.clear(); s.c = new Coordinator({ log: (l: string) => s.lines.push(l), payments: new front.Payments({ now, held: s.held }) }); };
   boot();
@@ -52,15 +52,15 @@ async function service() {
       s.settles++;
       const w = s.words.length > 1 ? s.words.shift()! : s.words[0];
       if (w === "lost") throw new Error("no answer");
-      if (w === "slow") await s.gate;
+      if (w === "slow") await s.moving;
       if (w === "hang") return new Promise(() => {});
       if (w === "refused") return { success: false, errorReason: "invalid_transaction_state", transaction: "" };
       return { success: true, transaction: TX, network: "eip155:84532", payer: "0xthe-payer" };
     } };
   /** One container: its own admission, queue and hold on payments. */
-  const container = (keepMs = 20) => {
+  const container = (keepMs = 20, settlingMs = keepMs) => {
     const admission = new Admission({ url, secret: SECRET, callMs: 500, log: (l) => s.lines.push(l) }), queue = new RunQueue(4, 5_000);
-    const shared = new SharedPayments(admission, keepMs, 30);
+    const shared = new SharedPayments(admission, keepMs, 30, settlingMs);
     const call = (more: any = {}): PaidCall<string> => ({ payments: new Payments({ now, ...(more.totalMs ? { totalMs: more.totalMs } : {}) }), arrived: more.arrived ?? now(),
       gone: more.gone ?? new AbortController().signal,
       run: (stop, first) => admission.run(queue, async () => { await first?.(); s.runs.push(HOST); await (s.gate ?? sleep(s.runMs)); return "the report"; }, more.host ?? HOST, stop, true),
@@ -76,7 +76,8 @@ const ID = (n: number) => String(n).repeat(32), fields = (e: End<string>) => (e 
 
 test("a paid request that cannot start before its deadline is refused before its payment is verified", async () => {
   const { s, container } = await service(), a = container(), b = container();
-  s.runMs = 400;
+  let open = () => {};
+  s.gate = new Promise((ok) => { open = ok; });
   const busy = [a.pay(payment(), ID(1)), b.pay(payment(), ID(2))];   // both places against the target
   while (s.runs.length < 2) await sleep(5);
   const before = s.verifies, late = await a.pay(payment(), ID(3), { totalMs: 100 });
@@ -86,6 +87,7 @@ test("a paid request that cannot start before its deadline is refused before its
   // and one that came with no time left at all
   assert.equal(status(await b.pay(payment(), ID(4), { arrived: Date.now() - PAID_TOTAL_MS - 1 })), 503);
   assert.equal(s.verifies, before);
+  open();
   assert.deepEqual((await Promise.all(busy)).map((x) => x.kind), ["run", "run"]);
   assert.equal(s.held.size, 2, "a refused one is not held");
 });
@@ -303,20 +305,19 @@ test("a coordinator that restarts lets nobody be charged twice", async () => {
   const copy = await third, lost = await second;
   assert.deepEqual([copy.kind, lost.kind, fields(lost).state], ["run", "told", "unknown"]);
   assert.equal(s.settles, 2, "one settlement for each payment");
-  // it restarts while the money moves: the copy that comes then gets no yes
+  // it restarts while the money moves, and a copy comes before any word of the first: the copy runs, and gets no yes
   s.gate = null; s.runMs = 0; s.words = ["slow", "ok"];
-  const r = payment(), before = s.runs.length;
-  shut(); const settling = s.gate!; s.gate = null;
-  const paying = a.pay(r, ID(5));
-  while (s.runs.length === before) await sleep(1);
-  s.gate = settling;
+  let moved = () => {};
+  s.moving = new Promise((ok) => { moved = ok; });
+  const r = payment(), paying = container(60_000, 40).pay(r, ID(5));
   while (s.settles < 3) await sleep(1);
   boot();
-  const twin = b.pay(r, ID(6));
-  await sleep(150);
-  open();
-  assert.equal((await paying).kind, "run"); assert.equal((await twin).kind, "told");
-  assert.equal(s.settles, 3, "never two at once");
+  s.runMs = 200;
+  const before = s.runs.length, twin = await b.pay(r, ID(6));
+  assert.equal(s.runs.length, before + 1, "the copy had the payment first and ran");
+  assert.deepEqual([twin.kind, fields(twin).state, s.settles], ["told", "unknown", 3], "never two at once");
+  moved();
+  assert.equal((await paying).kind, "run");
 });
 
 test("what is held for a payment is a keyed hash, a run id, one word and a code, and names no payer", async () => {
@@ -355,9 +356,7 @@ test("a code that is used in its last minute is told of no longer than its ten m
   assert.equal(run.kind, "run");
   s.out = "give";
   (run as any).delivered(true);
-  await sleep(100);
-  const before = s.unheard;
-  assert.ok(before > 2, "nobody heard it: it is told again");
+  while (s.unheard < 4) await sleep(5);   // nobody heard it: it is told again and again
   s.clock = 600_500;
   await sleep(60);
   const after = s.unheard;

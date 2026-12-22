@@ -40,7 +40,7 @@ class Claim {
   keep(settling = false): void {
     this.rest();
     this.timer = setInterval(() => { this.last = this.say("keep", { settling }).catch(() => {}); },
-      settling ? Math.min(this.shared.keepMs, KEEP_SETTLING_MS) : this.shared.keepMs);
+      settling ? this.shared.keepSettlingMs : this.shared.keepMs);
     this.timer.unref();
   }
   rest(): void { if (this.timer) clearInterval(this.timer); this.timer = null; }
@@ -66,7 +66,8 @@ export class SharedPayments {
   private epoch = "";
   private key = "";
   private n = 0;
-  constructor(private readonly admission: Admission, readonly keepMs = KEEP_MS, private readonly tellAgainMs = TELL_AGAIN_MS) {}
+  constructor(private readonly admission: Admission, readonly keepMs = KEEP_MS, private readonly tellAgainMs = TELL_AGAIN_MS,
+    readonly keepSettlingMs = KEEP_SETTLING_MS) {}
 
   /** The payment under the coordinator's key of today: what is sent and held in place of the payment. */
   hash(text: string): string { return this.key ? createHmac("sha256", this.key).update(text).digest("hex") : ""; }   // nothing before there is a key
