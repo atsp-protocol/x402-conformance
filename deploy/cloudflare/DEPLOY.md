@@ -88,7 +88,8 @@ them against one target host; the others wait in arrival order, 120 s at the lon
 A caller is refused in these ways, and in no other for volume:
 
 - **Busy.** A check that waited 120 s for its turn is not run. `/check` and `/full-run` answer `503` with `Retry-After`,
-  the MCP tools an error that says `busy`; a paid one is told that it was not charged.
+  the MCP tools an error that says `busy`; a paid one is told that it was not charged. A paid run that got
+  its turn late and is not done within its whole time is stopped: `504`, not charged.
 - **Too many requests.** One client past 600 requests a minute is answered `429` with `Retry-After`. The count is kept in
   each container, and the GET stream an MCP client opens has a count of its own.
 - **No container.** A request that meets a container which does not start within 30 s, fails, or has not answered after
