@@ -16,7 +16,7 @@ verifies `proofline.json.sig` against `guard/owner.pub`. Anyone can repeat that 
 `node tools/verify-sig.mjs` or `npx -y @optitransfer/proofline@next contract verify-sig`.
 
 <!-- docs-aligned:summary -->
-**At a glance** (generated from `proofline.json` and `vv/claims.json`): 333 tasks and 1899 acceptance criteria, 1898 of them mandatory, one row each below. 221 tasks are claimed done. 112 signed tasks are open: XC-32, XC-51, XC-52, XC-57, XC-59 to XC-74, XC-76 to XC-81, XC-84, XC-91, XC-126, XC-174, XC-207, XC-219, XC-226, XC-231 to XC-239, XC-241, XC-242, XC-254, XC-256, XC-258 to XC-267, XC-269, XC-275, XC-278, XC-280, XC-288, XC-293, XC-296, XC-301, XC-308, XC-309, XC-311, XC-314, XC-319, XC-322, XC-323, XC-325 to XC-328, XC-355 to XC-365, XC-370 to XC-380, XC-385 to XC-394, XC-396, XC-397, XC-M2, XC-M5, XC-M6.
+**At a glance** (generated from `proofline.json` and `vv/claims.json`): 333 tasks and 1899 acceptance criteria, 1898 of them mandatory, one row each below. 222 tasks are claimed done. 111 signed tasks are open: XC-32, XC-51, XC-52, XC-57, XC-59 to XC-74, XC-76 to XC-81, XC-84, XC-91, XC-126, XC-174, XC-207, XC-219, XC-226, XC-231 to XC-239, XC-241, XC-242, XC-254, XC-256, XC-258 to XC-267, XC-269, XC-275, XC-278, XC-280, XC-288, XC-293, XC-296, XC-301, XC-308, XC-309, XC-311, XC-314, XC-319, XC-322, XC-323, XC-325 to XC-328, XC-355, XC-357 to XC-365, XC-370 to XC-380, XC-385 to XC-394, XC-396, XC-397, XC-M2, XC-M5, XC-M6.
 <!-- /docs-aligned:summary -->
 
 How a row is written. The criterion and artefact cells are written from `proofline.json` by one rule, and
