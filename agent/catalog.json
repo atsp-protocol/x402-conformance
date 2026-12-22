@@ -3,12 +3,12 @@
   "suite_version": "2.0.0",
   "catalogue_scope": "main: every check in the tree, including the ones not in the latest release",
   "counts": {
-    "total": 99,
-    "released": 99,
+    "total": 101,
+    "released": 101,
     "unreleased": 0,
     "by_profile": {
       "normative": 47,
-      "resilience": 17,
+      "resilience": 19,
       "security-profile": 35
     },
     "by_family": {
@@ -17,7 +17,7 @@
       "D": 1,
       "F": 21,
       "G": 1,
-      "P": 9,
+      "P": 11,
       "R": 42,
       "S": 6,
       "U": 3,
@@ -30,7 +30,8 @@
       "v1.6.0": 5,
       "v1.7.0": 22,
       "v1.7.1": 4,
-      "v1.8.0": 10
+      "v1.8.0": 10,
+      "v2.0.0": 2
     },
     "with_a_line_anchored_quote": 47
   },
@@ -1868,6 +1869,114 @@
         "keys": null,
         "permission": null,
         "hosted": []
+      },
+      "statuses": [
+        "pass",
+        "fail"
+      ]
+    },
+    {
+      "id": "P11",
+      "family": "P",
+      "profile": "resilience",
+      "property": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning)",
+      "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning)",
+      "first_release": "v2.0.0",
+      "released_in": "v2.0.0",
+      "status": "active",
+      "listing": false,
+      "controls": [
+        "py:tests.test_challenge_checks.Challenge.test_a_body_that_agrees_and_an_answer_without_a_json_body_pass_p11",
+        "ts:the hardened example passes P11 and P12"
+      ],
+      "faulty_builds": [
+        "py:tests.test_challenge_checks.Challenge.test_a_body_with_other_terms_than_the_header_fails_p11_as_a_warning",
+        "ts:P11 a body with other terms than the header is a warning"
+      ],
+      "title": "A JSON body sent beside `PAYMENT-REQUIRED` carries the same terms as the header: no offer in the body's `accepts[]` states another `network`, `asset`, `payTo` or amount than every offer of the header (warning)",
+      "spec": {
+        "row": "P11",
+        "tests_that": "A JSON body sent beside `PAYMENT-REQUIRED` carries the same terms as the header: no offer in the body's `accepts[]` states another `network`, `asset`, `payTo` or amount than every offer of the header (warning). A body with no `accepts[]`, one that lists fewer offers, and a V1 body for the same offer pass",
+        "text": "Not a spec rule: a resilience profile. The V2 HTTP transport carries `PaymentRequired` in the `PAYMENT-REQUIRED` header and leaves the body to the server, so the pinned spec has no clause to fail. Sellers mirror the terms into the body for clients and crawlers that read only the body; when the copy drifts, such a client is told another price or recipient than the one it would be held to",
+        "quote": null,
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
+      },
+      "fix": {
+        "text": "**What failed.** Your 402 carries the terms twice, in the `PAYMENT-REQUIRED` header and in a JSON body with `accepts[]`,\nand an offer in the body states another `network`, `asset`, `payTo` or amount than every offer of the header. It is a\nwarning: the pinned spec puts the terms in the header and has no rule for the body.\n**Why it matters.** A crawler or a simple client that reads only the body is told a price or a recipient that your\nserver does not hold it to. It declines a route it could afford, or signs terms the server then refuses.\n**How to fix it.** Build the body from the same object as the header, or send no terms in the body at all: an empty\nobject, or an error message, misleads nobody. A V1 body beside a V2 header must state the same amount and recipient.",
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p11"
+      },
+      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
+      "route": {
+        "kinds": [
+          "live_read_only",
+          "hosted",
+          "own_ci"
+        ],
+        "needs": "a paid URL",
+        "method": [
+          "GET"
+        ],
+        "network": null,
+        "keys": null,
+        "permission": null,
+        "hosted": [
+          "x402_check_payment_required",
+          "x402_full_run"
+        ]
+      },
+      "statuses": [
+        "pass",
+        "fail"
+      ]
+    },
+    {
+      "id": "P12",
+      "family": "P",
+      "profile": "resilience",
+      "property": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning)",
+      "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning)",
+      "first_release": "v2.0.0",
+      "released_in": "v2.0.0",
+      "status": "active",
+      "listing": false,
+      "controls": [
+        "py:tests.test_challenge_checks.Challenge.test_a_warning_on_a_new_check_leaves_the_exit_code_as_it_was",
+        "ts:the hardened example passes P11 and P12"
+      ],
+      "faulty_builds": [
+        "py:tests.test_challenge_checks.Challenge.test_a_402_after_more_than_ten_seconds_fails_p12_as_a_warning",
+        "ts:P12 a 402 after more than ten seconds is a warning"
+      ],
+      "title": "The first 402 arrives within 10 seconds of the unpaid request (warning)",
+      "spec": {
+        "row": "P12",
+        "tests_that": "The first 402 arrives within 10 seconds of the unpaid request (warning). An answer recorded without its time is not graded",
+        "text": "Not a spec rule: a resilience profile. `maxTimeoutSeconds` bounds how long a payment may take, not how long a buyer waits for the 402, and the pinned spec sets no time for the challenge. Sellers on hosts that sleep report 17 to 33 seconds for a cold 402; a client with a 10 second timeout never sees it and records the route as dead",
+        "quote": null,
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
+      },
+      "fix": {
+        "text": "**What failed.** The unpaid request was answered 402, and the answer took more than 10 seconds. It is a warning: the\npinned spec sets no time for the 402 (`maxTimeoutSeconds` bounds the payment, not the wait for the challenge).\n**Why it matters.** Many clients and agents stop waiting after 10 seconds. They never see your price and record the\nroute as dead, and a catalogue that probes it does the same.\n**How to fix it.** Answer the 402 before any slow work: it needs only the route's price, not the handler. On a host\nthat sleeps when idle, keep an instance warm or wake it on a schedule, and measure the first request after an idle hour.",
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p12"
+      },
+      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
+      "route": {
+        "kinds": [
+          "live_read_only",
+          "hosted",
+          "own_ci"
+        ],
+        "needs": "a paid URL",
+        "method": [
+          "GET"
+        ],
+        "network": null,
+        "keys": null,
+        "permission": null,
+        "hosted": [
+          "x402_check_payment_required",
+          "x402_full_run"
+        ]
       },
       "statuses": [
         "pass",

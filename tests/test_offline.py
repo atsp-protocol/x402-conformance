@@ -1570,7 +1570,8 @@ class ResourcePost(unittest.TestCase):
         doc = json.loads(out)
         self.assertEqual(doc["mode"], "resource-unpaid")
         checks = doc["results"][0]["checks"]
-        self.assertEqual(sorted(c["check"].split()[0] for c in checks), ["P1", "P2", "P3", "P4", "P5", "P6", "P7"])
+        ids = sorted(c["check"].split()[0] for c in checks)
+        self.assertEqual(ids, ["P1", "P11", "P12", "P2", "P3", "P4", "P5", "P6", "P7"])
         self.assertEqual([c["check"].split()[0] for c in checks if not c["pass"]], [])
         for c in checks:
             self.assertEqual(c["detail"]["method"], "POST", c["check"])

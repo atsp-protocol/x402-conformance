@@ -540,6 +540,42 @@
    ],
    "profile": "resilience"
   },
+  "P11": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "tests.test_challenge_checks.Challenge.test_a_body_with_other_terms_than_the_header_fails_p11_as_a_warning: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_challenge_checks.Challenge.test_a_body_with_other_terms_than_the_header_fails_p11_as_a_warning"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'P11 a body with other terms than the header is a warning' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:P11 a body with other terms than the header is a warning"
+    }
+   ],
+   "profile": "resilience"
+  },
+  "P12": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "tests.test_challenge_checks.Challenge.test_a_402_after_more_than_ten_seconds_fails_p12_as_a_warning: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_challenge_checks.Challenge.test_a_402_after_more_than_ten_seconds_fails_p12_as_a_warning"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'P12 a 402 after more than ten seconds is a warning' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:P12 a 402 after more than ten seconds is a warning"
+    }
+   ],
+   "profile": "resilience"
+  },
   "P2": {
    "caught": 1,
    "faults": [
@@ -1501,6 +1537,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "424493a056047aafd3757f5ef47497897340decefdf55ccec14f41186148bf7a",
+ "generated_from": "beb4cff1c94b8c8eab9eb2f12f30424426adca9ce4b3b235d9bc02ef1dce13c3",
  "schema": "x402-conformance.mutation-matrix/1"
 }

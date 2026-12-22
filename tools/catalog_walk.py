@@ -37,10 +37,11 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -485,6 +486,47 @@ def fat_header() -> Iterator[str]:
 
 
 @contextmanager
+def paid_402(body: Callable[[dict[str, Any]], bytes] = lambda offer: b"", first_wait: float = 0.0) -> Iterator[str]:
+    """A paid URL that answers every GET and HEAD 402 with a sound offer in PAYMENT-REQUIRED, `body(offer)` beside it,
+    and its FIRST answer only after `first_wait` seconds (XC-346: the faults of P11 and P12)."""
+    served = []
+
+    class Paid(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            url = f"http://127.0.0.1:{self.server.server_address[1]}/paid"  # type: ignore[index]
+            offer = {"x402Version": 2, "resource": {"url": url}, "accepts": [OFFER]}
+            raw = body(offer)
+            if not served:
+                time.sleep(first_wait)
+            served.append(self.command)
+            self.send_response(402)
+            self.send_header("PAYMENT-REQUIRED", base64.b64encode(json.dumps(offer).encode()).decode())
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(raw)
+
+        do_HEAD = do_GET
+
+        def log_message(self, *a: Any) -> None:
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Paid)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{srv.server_address[1]}/paid"
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def other_terms(offer: dict[str, Any]) -> bytes:
+    """P11's fault: the body repeats the offer at another amount than the header states."""
+    return json.dumps({**offer, "accepts": [{**a, "amount": str(int(a["amount"]) * 2)} for a in offer["accepts"]]}).encode()
+
+
+@contextmanager
 def python_builds() -> Iterator[tuple[str, str, list[dict[str, Any]]]]:
     """The demo's conforming facilitator and paid route, the Range's broken answers, and an address nothing answers."""
     from x402conf import cli
@@ -569,7 +611,8 @@ def run_all() -> dict[str, Said]:
         job("x402conf resource --well-known-url", sold, good, ["--well-known-url", "MANIFEST"])
 
     results: dict[str, Said] = {}
-    with python_builds() as (base, nothing, cases), fat_header() as fat, wrong_tool() as tool:
+    with python_builds() as (base, nothing, cases), fat_header() as fat, wrong_tool() as tool, \
+            paid_402(other_terms) as other, ExitStack() as slow:
         job("x402conf-svm mcp", command, ["x402conf-svm", "mcp", "--url", tool, "--tool", "forecast", "--no-initialize"])
         job("x402conf live", command, ["x402conf", "live", base])
         job("x402conf live", command, ["x402conf", "live", nothing])
@@ -577,6 +620,10 @@ def run_all() -> dict[str, Said]:
             url = ["--url"] if name.startswith("x402conf-svm") else []
             job(name, command, [*name.split(), *url, f"{base}/paid"])
             job(name, command, [*name.split(), *url, fat])
+            # XC-346. P11: a body with other terms than the header. P12: a 402 that takes more than ten seconds; each
+            # command has a slow route of its own, whose first answer alone is late, so a command waits once.
+            job(name, command, [*name.split(), *url, other])
+            job(name, command, [*name.split(), *url, slow.enter_context(paid_402(first_wait=10.5))])
             for c in cases:
                 # the Range's P6 header is 20 KB: Node reads no answer over 16 KB, and both TypeScript commands report
                 # that under P6 (XC-352). The header of fat_header above is the P6 case whose size they can measure.

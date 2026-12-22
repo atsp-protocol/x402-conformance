@@ -62766,8 +62766,21 @@ var CATALOG = {
   "R11g": {
     "profile": "security-profile",
     "basis": "a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle"
+  },
+  "P11": {
+    "profile": "resilience",
+    "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning)",
+    "listing": false
+  },
+  "P12": {
+    "profile": "resilience",
+    "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning)",
+    "listing": false
   }
 };
+function decidesListing(id) {
+  return CATALOG[id]?.listing !== false;
+}
 var checkId = (check2) => check2.split(" ")[0].replace(/:$/, "");
 function label(r4) {
   const id = checkId(r4.check);
@@ -63466,6 +63479,11 @@ var P6 = "P6 the PAYMENT-REQUIRED header fits common client limits (warning abov
 var P7 = "P7 an accepts[] entry whose payment flow is not authorization declares extra.paymentFlow (V2 6.1)";
 var HEADER_WARN = 8 * 1024;
 var HEADER_ERROR = 16 * 1024;
+var P11 = "P11 a JSON body sent beside PAYMENT-REQUIRED carries the same terms as the header (the pinned spec leaves the body to the server: a warning)";
+var P12 = "P12 the first 402 arrives within 10 seconds (no rule in the pinned spec: a warning)";
+var CHALLENGE_MAX_MS = 1e4;
+var TERMS = ["network", "asset", "payTo", "amount"];
+var V1_CAIP2 = { "solana-devnet": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "base-sepolia": "eip155:84532" };
 var NON_AUTHORIZATION_DEFAULTS = [["upto", "solana:"]];
 var CAIP2 = /^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$/;
 var DIGITS = /^[0-9]+$/;
@@ -63637,12 +63655,82 @@ function asSent(v) {
     return cut(JSON.stringify(v));
   return v === void 0 ? null : v;
 }
+function offerTerms(a4, version3) {
+  if (!obj(a4))
+    return null;
+  const amount = version3 === 1 && "maxAmountRequired" in a4 ? a4.maxAmountRequired : a4.amount;
+  return { network: a4.network ?? null, asset: a4.asset ?? null, payTo: a4.payTo ?? null, amount: amount ?? null };
+}
+var HEX_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+function sameTerm(field, x, y) {
+  if (field === "amount") {
+    const plain = (v) => typeof v === "number" && Number.isSafeInteger(v) ? String(v) : v;
+    x = plain(x);
+    y = plain(y);
+    if (typeof x === "number" && typeof y === "number")
+      return x === y;
+  }
+  if (typeof x !== "string" || typeof y !== "string")
+    return (x ?? null) === null && (y ?? null) === null;
+  if (field === "network" && x !== y) {
+    if (CAIP2.test(x) === CAIP2.test(y))
+      return false;
+    const [named, caip] = CAIP2.test(y) ? [x, y] : [y, x];
+    return Object.hasOwn(V1_CAIP2, named) ? V1_CAIP2[named] === caip : null;
+  }
+  if (HEX_ADDRESS.test(x) && HEX_ADDRESS.test(y))
+    return x.toLowerCase() === y.toLowerCase();
+  return x === y;
+}
+function bodyAgainstHeader(body, header2) {
+  const offers = obj(body) ? body.accepts : null;
+  if (!Array.isArray(offers) || !offers.length) {
+    return [true, { compared: 0, note: body === null || body === void 0 ? "no JSON body" : "the body states no accepts[]" }];
+  }
+  const hv = header2.x402Version, bv = body.x402Version;
+  const theirs = (Array.isArray(header2.accepts) ? header2.accepts : []).map((a4) => offerTerms(a4, hv)).filter((t3) => t3 !== null);
+  const differing = [];
+  let compared = 0;
+  offers.forEach((a4, i3) => {
+    const mine = offerTerms(a4, bv);
+    if (mine === null)
+      return;
+    compared += 1;
+    let best = null;
+    for (const t3 of theirs) {
+      const other = TERMS.filter((f4) => sameTerm(f4, mine[f4], t3[f4]) === false);
+      if (best === null || other.length < best[0].length)
+        best = [other, t3];
+      if (!other.length)
+        break;
+    }
+    const cut = (t3, fields) => Object.fromEntries(fields.map((f4) => [f4, asSent(t3[f4])]));
+    if (best === null)
+      differing.push({ index: i3, fields: [...TERMS], body: cut(mine, TERMS), header: null });
+    else if (best[0].length)
+      differing.push({ index: i3, fields: best[0], body: cut(mine, best[0]), header: cut(best[1], best[0]) });
+  });
+  const detail = { compared, body_x402Version: bv ?? null, header_x402Version: hv ?? null };
+  if (differing.length) {
+    detail.differing = differing.slice(0, 10);
+    const first = differing[0];
+    detail.error = `the body's offer ${first.index} states another ${first.fields.join(", ")} than any offer of the PAYMENT-REQUIRED header; a client that reads the body is misled`;
+  }
+  if (offers.length < theirs.length)
+    detail.note = `the body lists ${offers.length} of the header's ${theirs.length} offers`;
+  return [differing.length === 0, detail];
+}
+function otherChallengeHeaders(headers) {
+  return Object.keys(headers).filter((k) => k !== "payment-required" && (k.includes("payment") || k.includes("x402"))).sort();
+}
 function check402(resp) {
   if (resp.status !== 402) {
     const ev = p1Evidence(resp);
     return [notAPaidRoute(resp.status, ev) ? { check: P1, pass: false, status: "not_applicable", severity: "warning", detail: { ...ev, warning: P1_NOT_A_PAID_ROUTE } } : r(P1, false, ev)];
   }
   const out = [r(P1, true, { http: resp.status, ...hsts(resp) })];
+  if (typeof resp.ms === "number")
+    out.push(r(P12, resp.ms <= CHALLENGE_MAX_MS, { ms: Math.trunc(resp.ms), limit_ms: CHALLENGE_MAX_MS }, "warning"));
   let pr = null;
   let where = null, err = null;
   const hv = resp.headers["payment-required"];
@@ -63666,13 +63754,32 @@ function check402(resp) {
     } else
       err = "no PAYMENT-REQUIRED header, and the body is not a V1 PaymentRequired";
   }
-  out.push(r(P2, obj(pr), { found_in: where, error: err }));
+  const found = !hv && where === null ? otherChallengeHeaders(resp.headers) : [];
+  out.push(r(P2, obj(pr), { found_in: where, error: err, ...found.length ? { found_instead: found } : {} }));
   if (hv) {
     const size2 = Buffer.byteLength(hv, "utf8");
-    out.push(r(P6, size2 <= HEADER_WARN, { bytes: size2, warn_above: HEADER_WARN, error_above: HEADER_ERROR }, size2 > HEADER_ERROR ? "error" : "warning"));
+    const line = Buffer.byteLength("PAYMENT-REQUIRED: ", "utf8") + size2;
+    const block = Object.entries(resp.headers).reduce((n2, [k, v]) => n2 + Buffer.byteLength(k, "utf8") + Buffer.byteLength(String(v), "utf8") + 4, 0);
+    out.push(r(P6, size2 <= HEADER_WARN, {
+      bytes: size2,
+      warn_above: HEADER_WARN,
+      error_above: HEADER_ERROR,
+      line_bytes: line,
+      all_headers_bytes: block
+    }, size2 > HEADER_ERROR ? "error" : "warning"));
   }
   if (!obj(pr))
     return out;
+  if (hv) {
+    let beside = null;
+    try {
+      beside = JSON.parse(resp.body || "null");
+    } catch {
+      beside = null;
+    }
+    const [ok11, d11] = bodyAgainstHeader(beside, pr);
+    out.push(r(P11, ok11, d11, "warning"));
+  }
   const version3 = pr.x402Version;
   const accepts = pr.accepts;
   const probs = [];
@@ -63737,6 +63844,7 @@ function check402(resp) {
 }
 async function fetch402(url2, opts = {}) {
   refuseRoute(url2, opts);
+  const t0 = Date.now();
   const res12 = await (opts.fetch ?? fetchNoFollow)(url2, {
     ...routeInit(opts, { accept: "application/json", "user-agent": userAgent(opts.via) }),
     signal: AbortSignal.timeout(opts.timeoutMs ?? 15e3)
@@ -63746,7 +63854,7 @@ async function fetch402(url2, opts = {}) {
     headers[k.toLowerCase()] = v;
   });
   const buf = Buffer.from(await res12.arrayBuffer()).subarray(0, MAX_BYTES);
-  return { status: res12.status, headers, body: buf.toString("utf8"), url: url2 };
+  return { status: res12.status, headers, body: buf.toString("utf8"), url: url2, ms: Date.now() - t0 };
 }
 async function checkPaymentRequired(url2, opts = {}) {
   const via2 = opts.via ?? "library";
@@ -66153,8 +66261,8 @@ var BOOL = /* @__PURE__ */ new Set([
 FLAGS.add("--timeout");
 var RUNS = {
   probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R23 R27 R28 R30",
-  resource: "P1 P2 P3 P4 P5 P6 P7",
-  live: "P1 P2 P3 P4 P5 P6 P7 R16a R24",
+  resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12",
+  live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 R16a R24",
   mcp: "P3 P4 P5 P7 X1",
   demo: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10"
 };
@@ -66453,7 +66561,8 @@ async function resourceMain(o4) {
     ...method !== "GET" ? { method, operator_permission: o4["operator-permission"] ?? null } : {}
   };
   finish(o4, "resource-402", o4.url, report.results, doc);
-  return exitFor(report.results, !!o4["fail-on-unsupported"], report.summary.failed > 0);
+  const failed = report.results.filter((r4) => !r4.pass && r4.status !== "unsupported" && r4.status !== "not_applicable").some((r4) => !(r4.severity === "warning" && !decidesListing(checkId(r4.check))));
+  return exitFor(report.results, !!o4["fail-on-unsupported"], failed);
 }
 async function liveMain(o4) {
   const f4 = pacedFetch(o4);

@@ -219,6 +219,23 @@ routes or advertises a price or recipient you no longer use, and an off-host ent
 **How to fix it.** Generate the manifest from the same route configuration as the payment middleware, list every paid
 URL on your own host, and keep `payTo`, `asset`, `network` and `amount` in step with the 402.
 
+## P11
+**What failed.** Your 402 carries the terms twice, in the `PAYMENT-REQUIRED` header and in a JSON body with `accepts[]`,
+and an offer in the body states another `network`, `asset`, `payTo` or amount than every offer of the header. It is a
+warning: the pinned spec puts the terms in the header and has no rule for the body.
+**Why it matters.** A crawler or a simple client that reads only the body is told a price or a recipient that your
+server does not hold it to. It declines a route it could afford, or signs terms the server then refuses.
+**How to fix it.** Build the body from the same object as the header, or send no terms in the body at all: an empty
+object, or an error message, misleads nobody. A V1 body beside a V2 header must state the same amount and recipient.
+
+## P12
+**What failed.** The unpaid request was answered 402, and the answer took more than 10 seconds. It is a warning: the
+pinned spec sets no time for the 402 (`maxTimeoutSeconds` bounds the payment, not the wait for the challenge).
+**Why it matters.** Many clients and agents stop waiting after 10 seconds. They never see your price and record the
+route as dead, and a catalogue that probes it does the same.
+**How to fix it.** Answer the 402 before any slow work: it needs only the route's price, not the handler. On a host
+that sleeps when idle, keep an instance warm or wake it on a schedule, and measure the first request after an idle hour.
+
 ## F12
 **What failed.** The offline check asked the facilitator to verify a well-formed payment on a network no facilitator
 supports (`x402conf:unsupported`), and one whose asset is an address with no contract code. It answered

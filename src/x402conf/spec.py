@@ -58,6 +58,7 @@ EVIDENCE_FORMAT: Final = "x402-conformance-evidence/2"
 _LIVE = "py:tests.test_live.Live."
 _OFF = "py:tests.test_offline.Offline."
 _DISC = "py:tests.test_discovery_pacing.Discovery."
+_CHAL = "py:tests.test_challenge_checks.Challenge."
 _TS_OK = "ts:the example server passes R0-R10"
 _TS_STOCK = "ts:a stock @x402/express server with default settings passes every check"
 _TS_BIND = "ts:R11 control: the stock @x402/express server passes R11"
@@ -109,6 +110,21 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                      "is authoritative)",
             "controls": [_DISC + "test_p10_manifest_matches_live_offer"],
             "faulty": [_DISC + "test_p10_unlisted_offsite_and_stale_terms", _DISC + "test_p10_atomic_amount_mismatch"]},
+    # XC-346. "listing": False is the mark of XC-345: an id added after 1.8.0 decides no listing.
+    "P11": {"profile": "resilience", "listing": False,
+            "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves "
+                     "the body to the server; a client that reads a body with other terms is misled (a warning)",
+            "controls": [_CHAL + "test_a_body_that_agrees_and_an_answer_without_a_json_body_pass_p11",
+                         "ts:the hardened example passes P11 and P12"],
+            "faulty": [_CHAL + "test_a_body_with_other_terms_than_the_header_fails_p11_as_a_warning",
+                       "ts:P11 a body with other terms than the header is a warning"]},
+    "P12": {"profile": "resilience", "listing": False,
+            "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a "
+                     "client that gives up after 10 seconds never sees a slower one (a warning)",
+            "controls": [_CHAL + "test_a_warning_on_a_new_check_leaves_the_exit_code_as_it_was",
+                         "ts:the hardened example passes P11 and P12"],
+            "faulty": [_CHAL + "test_a_402_after_more_than_ten_seconds_fails_p12_as_a_warning",
+                       "ts:P12 a 402 after more than ten seconds is a warning"]},
     "F1": {"profile": "normative", "basis": "V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed",
            "controls": [_OFF + "test_reference_passes_all"], "faulty": ["fault:open_on_malformed", "fault:lenient_amounts"]},
     "F2": {"profile": "normative", "basis": "SVM exact 1.1 and V2 9: an amount below the requirement is rejected",

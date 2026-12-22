@@ -90,6 +90,9 @@ RUNS["R24"] = ("`x402conf-svm live` and `x402conf resource --malformed-header` (
                "from `x402-conformance-svm`")
 RUNS["X1"] = "`x402conf-svm mcp` (one unpaid tools/call, paced), and `checkMcpPaymentRequired` from `x402-conformance-svm`"
 RUNS["P9"] = "`x402conf resource`, when the 402 carries the bazaar extension"
+# XC-346: graded from the same one unpaid request as P1 to P7, wherever those run
+for _i in ("P11", "P12"):
+    RUNS[_i] = RUNS["P1"]
 RUNS["P10"] = "`x402conf resource --well-known`, or `x402conf resource --well-known-url` for a manifest elsewhere on the origin"
 
 
@@ -129,6 +132,8 @@ for _i in ("S0", "S1", "S2", "S3", "S4"):
 ROUTES["S5"] = _route(["offline_double"], "a facilitator implementation with supported()", [])
 for _i in ("P1", "P2", "P3", "P4", "P5", "P6", "P7"):
     ROUTES[_i] = _route(["live_read_only", "hosted", "own_ci"], "a paid URL", ["GET"], hosted=(CHECK_TOOL, FULL_TOOL))
+for _i in ("P11", "P12"):
+    ROUTES[_i] = dict(ROUTES["P1"])
 ROUTES["P9"] = _route(["live_read_only"], "a paid URL whose 402 carries the bazaar extension", ["GET"])
 ROUTES["P10"] = _route(["live_read_only"], "a paid URL whose host serves /.well-known/x402", ["GET"])
 for _i in (i for i in RUNS if i.startswith("F")):

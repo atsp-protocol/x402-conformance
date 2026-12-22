@@ -398,6 +398,16 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
  "R11g": {
   "profile": "security-profile",
   "basis": "a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle"
+ },
+ "P11": {
+  "profile": "resilience",
+  "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning)",
+  "listing": false
+ },
+ "P12": {
+  "profile": "resilience",
+  "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning)",
+  "listing": false
  }
 };
 
