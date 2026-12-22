@@ -5,6 +5,7 @@
 // target goes past them. A host is held here only while its runs run or wait, and is never logged.
 //   X402_FULL_RUN_CONCURRENCY   runs at once (default 4)
 //   X402_FULL_RUN_MAX_WAIT_MS   longest wait before "busy" (default 120000)
+// A run may bring a signal that stops it (XC-405): then its place is free at once, whether it waited or ran.
 // A wait longer than SLOW_WAIT_MS is logged: it is the sign that the container needs a larger instance (XC-313).
 
 export class BusyError extends Error {}
@@ -15,6 +16,20 @@ export const TARGET_CAP = 2;
 export const targetHost = (url: string): string => new URL(url).hostname.toLowerCase().replace(/\.$/, "");
 
 interface Waiting { target?: string; go: () => void; timer: ReturnType<typeof setTimeout> }
+
+const stopped = (stop: AbortSignal): Error => stop.reason instanceof Error ? stop.reason : new Error("stopped");
+
+/** `f`, or a rejection as soon as `stop` fires; what `f` still does after that is nobody's answer. */
+async function untilStopped<T>(f: () => Promise<T>, stop?: AbortSignal): Promise<T> {
+  if (!stop) return f();
+  let off = () => {};
+  const end = new Promise<never>((_, reject) => {
+    const on = () => reject(stopped(stop));
+    stop.addEventListener("abort", on, { once: true });
+    off = () => stop.removeEventListener("abort", on);
+  });
+  try { return await Promise.race([f(), end]); } finally { off(); }
+}
 
 export class RunQueue {
   private running = 0;
@@ -50,12 +65,15 @@ export class RunQueue {
 
   /** Run `f` when a slot is free, for all and for its target; FIFO among the runs that may start. Throws BusyError,
    * without running `f`, after waiting maxWaitMs. A finishing run hands its slot straight to the next in line that may
-   * start, so whoever still waits is held by its own target, and a newcomer never takes a slot one of them could use. */
-  async run<T>(f: () => Promise<T>, target?: string): Promise<T> {
+   * start, so whoever still waits is held by its own target, and a newcomer never takes a slot one of them could use.
+   * With `stop`, a wait or a run ends when it fires, and rejects with its reason. */
+  async run<T>(f: () => Promise<T>, target?: string, stop?: AbortSignal): Promise<T> {
+    if (stop?.aborted) throw stopped(stop);
     if (this.free(target)) {
       this.take(target);
     } else {
       const since = Date.now();
+      let leave = () => {};
       await new Promise<void>((resolve, reject) => {
         const entry: Waiting = {
           target,
@@ -66,14 +84,24 @@ export class RunQueue {
           }, this.maxWaitMs),
         };
         this.waiting.push(entry);
+        if (stop) {
+          const on = () => {
+            clearTimeout(entry.timer);
+            this.waiting = this.waiting.filter((w) => w !== entry);
+            reject(stopped(stop));
+          };
+          stop.addEventListener("abort", on, { once: true });
+          leave = () => stop.removeEventListener("abort", on);
+        }
       }).finally(() => {
+        leave();
         const waited = Date.now() - since;
         if (waited >= this.slowMs) this.log(`slow queue: a run waited ${waited} ms for a slot`);
       });
     }
     this.peak = Math.max(this.peak, this.running);
     try {
-      return await f();
+      return await untilStopped(f, stop);
     } finally {
       this.give(target);
       const i = this.waiting.findIndex((w) => this.free(w.target));   // one slot came free, so one run starts

@@ -67,6 +67,7 @@ def sign_in(off: dict, text: dict) -> dict:
 def document(root: str = ROOT) -> dict:
     report = {k: v for k, v in load(root, "corpus/report.schema.json").items() if k not in ("$schema", "$id")}
     ref, error = {"$ref": "#/components/schemas/Report"}, {"$ref": "#/components/schemas/Error"}
+    state = {"$ref": "#/components/schemas/PaymentState"}
     text = {"type": "string"}
     limited = answer("More than the allowed requests a minute from one address; retry after Retry-After seconds")
     busy = answer("No slot came free in time, or the service is starting; retry after Retry-After seconds", error)
@@ -91,9 +92,20 @@ def document(root: str = ROOT) -> dict:
                          "Served only when the paid tier is on. P1-P7; R16a and R24 with a permission record from the "
                          "URL's origin; D1 with a facilitator that serves one. Local or self-hosted runs cover the rest.",
                          {"200": answer("The report, after the payment settled", ref),
-                          "402": answer("Payment required: the PAYMENT-REQUIRED header holds the terms"),
-                          "429": limited, "503": busy},
-                         parameters=[url, {"name": "facilitator", "in": "query", "required": False,
+                          "400": answer("Not charged: the run could not be made", state),
+                          "402": answer("Payment required: the PAYMENT-REQUIRED header holds the terms. Nothing was charged"),
+                          "403": answer("The free-run code is not known, was used or is too old", state),
+                          "409": answer("This payment waits or runs, was settled, or has an outcome that is not known. No new "
+                                        "offer: read state, and never make a second payment on unknown", state),
+                          "429": limited, "503": answer("Not charged: no slot came free in time, or the service is starting; "
+                                                        "retry after Retry-After seconds", error),
+                          "504": answer("Not charged: the run did not end in time and was stopped", state)},
+                         parameters=[url, {"name": "PAYMENT-SIGNATURE", "in": "header", "required": False, "schema": text,
+                                           "description": "The signed payment, base64 JSON"},
+                                     {"name": "X402-FREE-RUN-CODE", "in": "header", "required": False, "schema": text,
+                                      "description": "Instead of a payment: the code a settled payment gets when it is sent "
+                                                     "again within ten minutes. It buys one run"},
+                                     {"name": "facilitator", "in": "query", "required": False,
                                            "schema": {"type": "string", "format": "uri"},
                                            "description": "A facilitator base URL, to check its discovery endpoints"}]),
         "/mcp": {"post": {"operationId": "mcp", "summary": "The MCP endpoint (Streamable HTTP, JSON-RPC 2.0)",
@@ -137,7 +149,13 @@ def document(root: str = ROOT) -> dict:
             "servers": [{"url": load(root, "deploy/cloudflare/hosts.json")["mcp_base"]}],
             "paths": paths,
             "components": {"schemas": {"Report": report, "Error": {
-                "type": "object", "required": ["error"], "properties": {"error": {"type": "string"}}}}}}
+                "type": "object", "required": ["error"], "properties": {"error": {"type": "string"}}},
+                "PaymentState": {"type": "object", "required": ["error", "state", "transaction", "retry_same_payment",
+                                                                 "retry_after_s", "code", "valid_until"], "properties": {
+                    "error": text, "state": {"enum": ["not_charged", "running", "settled", "unknown"]},
+                    "transaction": {"type": ["string", "null"]}, "retry_same_payment": {"type": "boolean"},
+                    "retry_after_s": {"type": ["integer", "null"]}, "code": {"type": ["string", "null"]},
+                    "valid_until": {"type": ["string", "null"], "format": "date-time"}}}}}}
 
 
 def outputs(root: str = ROOT) -> dict[str, str]:

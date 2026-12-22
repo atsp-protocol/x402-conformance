@@ -104,10 +104,13 @@ async function ready(container, key, until, env) {
   }
 }
 
-/** Forward one request to the container, once and bounded, and never throw: every failure is a 503 with Retry-After. */
+/** Forward one request to the container, once and bounded, and never throw: every failure is a 503 with Retry-After.
+ *  The request to the container ends when this gives up or when the caller leaves, so that the server inside sees it
+ *  and charges nobody for an answer that nobody gets (XC-405). */
 export async function containerFetch(request, container, { startTimeoutMs = START_TIMEOUT_MS,
     answerTimeoutMs = ANSWER_TIMEOUT_MS, env = {}, key = container } = {}) {
   const arrived = Date.now();
+  const givenUp = new AbortController();
   try {
     const { ok, held } = await ready(container, key, arrived + startTimeoutMs, env);
     if (!ok) return unavailable("the MCP container did not start in time");
@@ -115,7 +118,7 @@ export async function containerFetch(request, container, { startTimeoutMs = STAR
     const url = new URL(request.url);
     url.protocol = "http:";
     url.host = "container";
-    const forwarded = new Request(url, request);
+    const forwarded = new Request(new Request(url, request), { signal: AbortSignal.any([request.signal, givenUp.signal]) });
     forwarded.headers.delete("host");
     const answer = await withDeadline(container.getTcpPort(PORT).fetch(forwarded), answerTimeoutMs,
       "the MCP container did not answer in time");
@@ -124,6 +127,7 @@ export async function containerFetch(request, container, { startTimeoutMs = STAR
     told.headers.set(START_HEADER, String(Math.max(1, waited)));
     return told;
   } catch {
+    givenUp.abort();
     return unavailable("the MCP container is unavailable");
   }
 }

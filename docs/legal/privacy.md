@@ -1,6 +1,6 @@
 # Privacy
 
-Last updated: 21 December 2026
+Last updated: 22 December 2026
 
 x402 Conformance is run by Optitransfer (Ryan Gillespie). This page covers the project site, the hosted checks at
 mcp.x402conformance.dev and range.x402conformance.dev, and the private assessments we run by arrangement.
@@ -33,6 +33,11 @@ session, and no token, code or secret is written to a log.
 
 **Payments.** The paid assessment runs on test networks only (Base Sepolia and Solana devnet), with test funds. A
 payment is settled by the payment facilitator, and the paying address is public on that test network.
+While a paid run waits or runs, and for ten minutes after we last asked for its payment to be settled, we hold in
+memory a keyed hash of the payment and whether it is running, settled or of unknown outcome. If you send the same
+payment again because the answer did not reach you, we also hold a code for one free run. We do not hold the payment,
+your paying address, the URL or the result with it. None of this is written to a log or a file, and it is gone after
+those ten minutes, or earlier when the service restarts.
 
 ## Private assessments
 
