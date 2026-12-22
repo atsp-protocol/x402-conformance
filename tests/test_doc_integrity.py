@@ -318,5 +318,60 @@ class FileAtATag(OtherForms):
         self.assertEqual(wrong_file_addresses("https://example.com/x402-conformance/" + other + "/a"), [], "another host")
 
 
+# The README's family table names every check of the catalogue, family by family. On 22 Dec 2026 a merge of slices that
+# each added an id to one row kept one side, and the P, F and R rows lost nine ids while every test passed.
+FAMILY_ROW = re.compile(r"^\| ([A-Z]) \| [^|]+ \| ([A-Za-z0-9, ]+) \|\s*$", re.M)
+
+
+def family_rows(text: str) -> dict[str, list[str]]:
+    return {letter: [i.strip() for i in ids.split(",")] for letter, ids in FAMILY_ROW.findall(text)}
+
+
+def family_problems(text: str, catalogue: list[str]) -> list[str]:
+    """Where the table and the catalogue differ: a family with no row, an id a row lacks, an id no check has."""
+    rows, out = family_rows(text), []
+    want: dict[str, list[str]] = {}
+    for cid in catalogue:
+        want.setdefault(cid[0], []).append(cid)
+    for letter in sorted(set(want) | set(rows)):
+        have = rows.get(letter)
+        if have is None:
+            out.append(f"{letter}: the catalogue has this family and the table has no row for it")
+            continue
+        lacks = [i for i in want.get(letter, []) if i not in have]
+        extra = [i for i in have if i not in want.get(letter, [])]
+        twice = sorted({i for i in have if have.count(i) > 1})
+        out += [f"{letter}: the row lacks {', '.join(lacks)}"] if lacks else []
+        out += [f"{letter}: the row names {', '.join(extra)}, which no check has"] if extra else []
+        out += [f"{letter}: the row names {', '.join(twice)} twice"] if twice else []
+    return out
+
+
+class FamilyTable(unittest.TestCase):
+    def catalogue(self) -> list[str]:
+        spec = importlib.util.spec_from_file_location("x402conf_spec_for_readme", ROOT / "src" / "x402conf" / "spec.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return list(mod.CATALOG)
+
+    def test_the_readme_family_table_names_exactly_the_catalogues_checks(self):
+        ids = self.catalogue()
+        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertEqual(family_problems(text, ids), [])
+        self.assertEqual(sum(len(v) for v in family_rows(text).values()), len(ids))
+
+    def test_a_row_that_lost_an_id_in_a_merge_fails(self):
+        ids = ["P1", "P2", "P11", "F3", "F3a", "R1"]
+        table = "| P | a paid URL | P1, P2, P11 |\n| F | facilitator | F3, F3a |\n| R | resource server | R1 |\n"
+        self.assertEqual(family_problems(table, ids), [])
+        self.assertEqual(family_problems(table.replace(", P11", ""), ids), ["P: the row lacks P11"])
+        self.assertEqual(family_problems(table.replace("F3, F3a", "F3"), ids), ["F: the row lacks F3a"])
+        self.assertEqual(family_problems(table.replace("| R1 |", "| R1, R99 |"), ids),
+                         ["R: the row names R99, which no check has"])
+        self.assertEqual(family_problems(table.replace("P1, P2", "P1, P1, P2"), ids), ["P: the row names P1 twice"])
+        self.assertEqual(family_problems(table.replace("| R | resource server | R1 |\n", ""), ids),
+                         ["R: the catalogue has this family and the table has no row for it"])
+
+
 if __name__ == "__main__":
     unittest.main()
