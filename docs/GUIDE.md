@@ -10,7 +10,7 @@ See it work first, with nothing to set up: no project, no wallet, no chain, a fe
 
 ```
 npx -y x402-conformance-svm demo                       # R0-R10 against a bundled mock server behind a facilitator double
-pipx run --spec x402-conformance x402conf demo         # S0-S4, P1-P7 against a bundled mock, then the F1-F23, F14a and S5 self-test
+pipx run --spec x402-conformance x402conf demo         # S0-S4, P1-P7 against a bundled mock, then the F1-F23, F3a, F14a and S5 self-test
 npx -y x402-conformance-svm demo --fault serve_on_any_settle   # what a failure looks like, with a fix link per check
 ```
 
@@ -257,7 +257,7 @@ Every result carries its **profile** (`normative`: the spec says MUST; `security
 leaves open; `resilience`: behaviour under failure), its spec **basis** and a **fix** link (results format
 `x402-conformance-evidence/2`).
 
-**Safety suite (`x402conf offline` and `devnet`, F1-F23, F14a and S5; F16 in the suite's own tests):** a malformed payment accepted (F1), an
+**Safety suite (`x402conf offline` and `devnet`, F1-F23, F3a, F14a and S5; F16 in the suite's own tests):** a malformed payment accepted (F1), an
 underpayment accepted (F2), a payment settled twice (F3), a memo or nonce replayed (F4), success before confirmation,
 or `settlement_pending` without a transaction and network (F5), a timeout or garbage answer credited (F6), a pending
 payment never finalised or credited twice (F7), a failure stuck pending (F8), a broken `/settle` transport credited
@@ -299,7 +299,7 @@ Version pins: see the [front page](https://github.com/atsp-protocol/x402-conform
 x402conf demo [--fault no_fee_payer|no_402] [--dir DIR] # a bundled mock on loopback, then the self-test
 x402conf live https://x402.org/facilitator             # S0-S4, GET /supported only
 x402conf resource https://api.example.com/paid         # P1-P7, P11, P12, P15 (P9, P13 when the 402 carries bazaar), one unpaid GET
-x402conf offline                                       # F1-F23, F14a and S5 self-test against the built-in doubles
+x402conf offline                                       # F1-F23, F3a, F14a and S5 self-test against the built-in doubles
 x402conf report --dir DIR --sarif out.sarif --junit junit.xml --badge badge.json
 x402conf pr-comment DIR/pr-comment.md                  # sticky PR comment (GITHUB_TOKEN, in a pull_request run)
 x402conf devnet --faults --keys DIR                    # F1-F6 over real /verify and /settle on Solana devnet
@@ -364,7 +364,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 | `start` | empty | Command that starts your server; it receives `X402_FACILITATOR_URL` |
 | `network` | `auto` | Which offered network the probe pays on: `auto`, `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` or `eip155:84532` |
 | `port` | `4402` | Loopback port for the facilitator double |
-| `offline` | `true` | Also run the F1-F23, F14a and S5 self-test of the suite (it tests the suite, not your code; set `false` to skip) |
+| `offline` | `true` | Also run the F1-F23, F3a, F14a and S5 self-test of the suite (it tests the suite, not your code; set `false` to skip) |
 | `results-dir` | `x402-conformance` | Where `live.json`, `resource-402.json`, `resource-server.json` and `offline.json` are written |
 | `fail-on-error` | `true` | Fail the job when a check fails or a requested run left no results |
 | `fail-on-unsupported` | `false` | Also fail the job when nothing failed but a check could not be graded; without it the run reads `incomplete` and each such check is named in a warning |

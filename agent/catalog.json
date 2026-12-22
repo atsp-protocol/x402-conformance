@@ -3,19 +3,19 @@
   "suite_version": "2.0.0",
   "catalogue_scope": "main: every check in the tree, including the ones not in the latest release",
   "counts": {
-    "total": 104,
-    "released": 104,
+    "total": 105,
+    "released": 105,
     "unreleased": 0,
     "by_profile": {
       "normative": 48,
-      "resilience": 21,
+      "resilience": 22,
       "security-profile": 35
     },
     "by_family": {
       "B": 3,
       "C": 8,
       "D": 1,
-      "F": 21,
+      "F": 22,
       "G": 1,
       "P": 14,
       "R": 42,
@@ -31,7 +31,7 @@
       "v1.7.0": 22,
       "v1.7.1": 4,
       "v1.8.0": 10,
-      "v2.0.0": 5
+      "v2.0.0": 6
     },
     "with_a_line_anchored_quote": 48
   },
@@ -1394,6 +1394,53 @@
         ],
         "network": "Solana devnet, for the testnet run only",
         "keys": "a throwaway test key the suite makes; it holds nothing",
+        "permission": null,
+        "hosted": []
+      },
+      "statuses": [
+        "pass",
+        "fail"
+      ]
+    },
+    {
+      "id": "F3a",
+      "family": "F",
+      "profile": "resilience",
+      "property": "SVM exact and XRPL exact, Duplicate Settlement Mitigation: duplicate_settlement; V2 9 lists the other reasons. The spec names no reason for a duplicate on other schemes, so a refused duplicate whose reason is missing, unlisted or the one an invalid payment gets is a warning",
+      "basis": "SVM exact and XRPL exact, Duplicate Settlement Mitigation: duplicate_settlement; V2 9 lists the other reasons. The spec names no reason for a duplicate on other schemes, so a refused duplicate whose reason is missing, unlisted or the one an invalid payment gets is a warning",
+      "first_release": "v2.0.0",
+      "released_in": "v2.0.0",
+      "status": "active",
+      "listing": false,
+      "controls": [
+        "py:tests.test_offline.Offline.test_reference_passes_all"
+      ],
+      "faulty_builds": [
+        "fault:dup_same_reason",
+        "fault:dup_no_reason",
+        "fault:dup_unlisted_reason"
+      ],
+      "title": "SVM exact and XRPL exact, Duplicate Settlement Mitigation: duplicate_settlement; V2 9 lists the other reasons. The spec names no reason for a duplicate on other schemes, so a refused duplicate whose reason is missing, unlisted or the one an invalid payment gets is a warning",
+      "spec": {
+        "row": "F3",
+        "tests_that": "The same payload settled twice succeeds at most once",
+        "text": "SVM exact, Duplicate Settlement Mitigation: \"if the key is already present in the cache, reject the settlement with a `\\\"duplicate_settlement\\\"` error\"",
+        "quote": null,
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
+      },
+      "fix": {
+        "text": "**What failed.** Your facilitator refused the second settlement of a payment that had already settled, which is right,\nand the reason it gave does not say so: there was no reason, or one the specification does not list, or the same reason\nit gives a payment that was never valid. This is a warning, not an error.\n**Why it matters.** A seller reads that reason to decide what to tell its customer. Told only that the payment is\ninvalid, it cannot tell \"this already settled\" from \"this was never good\": it either serves a second time or turns\naway a customer who paid.\n**How to fix it.** Answer a duplicate with a reason of its own. The SVM and XRPL exact schemes name it,\n`duplicate_settlement` (Duplicate Settlement Mitigation); on other schemes the specification names none, so use that\none or another reason of V2 section 9 that you give nothing else. Where you can, name the first transaction beside it.\nThis check decides no listing in the matrix.",
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f3a"
+      },
+      "where_it_runs": "`x402conf offline`, `x402conf demo`",
+      "route": {
+        "kinds": [
+          "offline_double"
+        ],
+        "needs": "a facilitator implementation, or none to run it on the suite's doubles",
+        "method": [],
+        "network": null,
+        "keys": null,
         "permission": null,
         "hosted": []
       },

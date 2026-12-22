@@ -329,8 +329,15 @@ class Faulty(Reference):
                  http_500_no_authorization: bool = False,
                  ignore_validity_window: bool = False, accept_multiple_transfers: bool = False,
                  accept_zero_transfers: bool = False, ignore_fee_payer_isolation: bool = False,
-                 allow_extra_signers: bool = False, ignore_transfer_method: bool = False) -> None:
+                 allow_extra_signers: bool = False, ignore_transfer_method: bool = False,
+                 dup_same_reason: bool = False, dup_no_reason: bool = False,
+                 dup_unlisted_reason: bool = False) -> None:
         super().__init__()
+        # XC-349 (F3a): the duplicate is refused, and the reason does not say so. dup_same_reason answers it as this
+        # double answers a payment that was never valid; dup_no_reason gives no reason; dup_unlisted_reason a word of
+        # its own that the specification does not list.
+        self.dup_same_reason, self.dup_no_reason = dup_same_reason, dup_no_reason
+        self.dup_unlisted_reason = dup_unlisted_reason
         self.open_on_malformed, self.accept_dust = open_on_malformed, accept_dust
         self.no_dup_cache, self.no_memo_check = no_dup_cache, no_memo_check
         self.success_before_final = success_before_final
@@ -437,6 +444,13 @@ class Faulty(Reference):
         if self.open_on_malformed and (not isinstance(p, dict) or not p.get("tx")):
             return _fail("invalid_payload", req)   # a lenient verify; settle cannot proceed without a transaction
         r = super().settle(p, req)
+        if r.get("errorReason") == S.DUPLICATE_SETTLEMENT:
+            if self.dup_same_reason:
+                r = dict(r, errorReason="invalid_payload")
+            elif self.dup_no_reason:
+                r = dict(r, errorReason="")
+            elif self.dup_unlisted_reason:
+                r = dict(r, errorReason="already_processed")
         if self.pending_without_tx and r.get("errorReason") == S.SETTLEMENT_PENDING:
             # the fault: settlement_pending with no broadcast hash or network to reconcile against
             r = {"success": False, "errorReason": S.SETTLEMENT_PENDING}
@@ -492,6 +506,9 @@ FAULTS: dict[str, Callable[[], Reference]] = {
     "ignore_fee_payer_isolation": lambda: Faulty(ignore_fee_payer_isolation=True),
     "allow_extra_signers": lambda: Faulty(allow_extra_signers=True),
     "ignore_transfer_method": lambda: Faulty(ignore_transfer_method=True),
+    "dup_same_reason": lambda: Faulty(dup_same_reason=True),
+    "dup_no_reason": lambda: Faulty(dup_no_reason=True),
+    "dup_unlisted_reason": lambda: Faulty(dup_unlisted_reason=True),
 }
 
 

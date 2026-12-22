@@ -80,6 +80,18 @@ Mitigation) and answer `duplicate_settlement` on a hit. Make check-and-insert at
 write double-credits under concurrency (see `racy_not_nodup` in the Lean models). Record the key once the outcome is
 final, so a retried `settlement_pending` still reaches its result (F7).
 
+## F3a
+**What failed.** Your facilitator refused the second settlement of a payment that had already settled, which is right,
+and the reason it gave does not say so: there was no reason, or one the specification does not list, or the same reason
+it gives a payment that was never valid. This is a warning, not an error.
+**Why it matters.** A seller reads that reason to decide what to tell its customer. Told only that the payment is
+invalid, it cannot tell "this already settled" from "this was never good": it either serves a second time or turns
+away a customer who paid.
+**How to fix it.** Answer a duplicate with a reason of its own. The SVM and XRPL exact schemes name it,
+`duplicate_settlement` (Duplicate Settlement Mitigation); on other schemes the specification names none, so use that
+one or another reason of V2 section 9 that you give nothing else. Where you can, name the first transaction beside it.
+This check decides no listing in the matrix.
+
 ## F4
 **What failed.** A memo or nonce that was already used settled again in a new transaction.
 **Why it matters.** If your server ties one purchase to one memo, two transactions with the same memo can unlock two

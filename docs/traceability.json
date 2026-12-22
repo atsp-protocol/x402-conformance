@@ -6,7 +6,7 @@
  ],
  "counts": {
   "normative": 48,
-  "hardening": 56
+  "hardening": 57
  },
  "rows": [
   {
@@ -164,6 +164,14 @@
    },
    "reason": null,
    "property": "SVM exact, Duplicate Settlement Mitigation: duplicate_settlement"
+  },
+  {
+   "id": "F3a",
+   "class": "hardening",
+   "profile": "resilience",
+   "anchor": null,
+   "reason": "resilience: SVM exact and XRPL exact, Duplicate Settlement Mitigation: duplicate_settlement; V2 9 lists the other reasons. The spec names no reason for a duplicate on other schemes, so a refused duplicate whose reason is missing, unlisted or the one an invalid payment gets is a warning",
+   "property": "SVM exact and XRPL exact, Duplicate Settlement Mitigation: duplicate_settlement; V2 9 lists the other reasons. The spec names no reason for a duplicate on other schemes, so a refused duplicate whose reason is missing, unlisted or the one an invalid payment gets is a warning"
   },
   {
    "id": "F4",

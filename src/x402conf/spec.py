@@ -160,6 +160,13 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
            "controls": [_OFF + "test_reference_passes_all"], "faulty": ["fault:accept_dust"]},
     "F3": {"profile": "normative", "basis": "SVM exact, Duplicate Settlement Mitigation: duplicate_settlement",
            "controls": [_OFF + "test_reference_passes_all"], "faulty": ["fault:no_dup_cache"]},
+    "F3a": {"profile": "resilience",
+            "basis": "SVM exact and XRPL exact, Duplicate Settlement Mitigation: duplicate_settlement; V2 9 lists the "
+                     "other reasons. The spec names no reason for a duplicate on other schemes, so a refused "
+                     "duplicate whose reason is missing, unlisted or the one an invalid payment gets is a warning",
+            "controls": [_OFF + "test_reference_passes_all"],
+            "faulty": ["fault:dup_same_reason", "fault:dup_no_reason", "fault:dup_unlisted_reason"],
+            "listing": False},
     "F4": {"profile": "security-profile", "basis": "V2 10.1 replay prevention; one memo or nonce, one purchase",
            "controls": [_OFF + "test_reference_passes_all"], "faulty": ["fault:no_memo_check"]},
     "F5": {"profile": "normative", "basis": "V2 9: settlement_pending is non-terminal and MUST carry transaction and "

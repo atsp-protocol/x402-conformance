@@ -87,19 +87,19 @@
     }
   ],
   "checks": {
-    "total": 104,
-    "released": 104,
+    "total": 105,
+    "released": 105,
     "unreleased": 0,
     "by_profile": {
       "normative": 48,
-      "resilience": 21,
+      "resilience": 22,
       "security-profile": 35
     },
     "by_family": {
       "B": 3,
       "C": 8,
       "D": 1,
-      "F": 21,
+      "F": 22,
       "G": 1,
       "P": 14,
       "R": 42,
