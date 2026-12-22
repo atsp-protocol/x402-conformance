@@ -397,7 +397,8 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
  },
  "R32": {
   "profile": "resilience",
-  "basis": "the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning"
+  "basis": "the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning",
+  "listing": false
  },
  "R11g": {
   "profile": "security-profile",

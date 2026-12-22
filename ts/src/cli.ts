@@ -33,7 +33,7 @@ import { probeVerifyFaults } from "./verify-faults.js";
 import { probeIdenticalPayment } from "./same-payment.js";
 import { probeSettlementResponse } from "./settlement-response.js";
 import { probeBrowserClient } from "./browser-client.js";
-import { CATALOG, EVIDENCE_FORMAT, checkId, label } from "./catalog.js";
+import { CATALOG, EVIDENCE_FORMAT, checkId, decidesListing, label } from "./catalog.js";
 import { provenance } from "./provenance.js";
 import { MOCK_FAULTS, startMockResource } from "./mock-server.js";
 import { commandControl, probeCrash, SpawnedServer, type ServerControl } from "./crash.js";
@@ -567,10 +567,11 @@ async function main(): Promise<number> {
   if (doc.error) { console.error(`x402conf-svm: ${doc.error}`); return 2; }
   // A failure outranks "unsupported": a run in which any check failed exits 1, whatever else could not be graded (XC-140).
   // With nothing failed, an unsupported check exits 3 only with --fail-on-unsupported (XC-294).
-  // A check that fails as a warning (R32, which no rule of the specification covers) never changes the exit code.
+  // A failed warning of a check that decides no listing (XC-345: R32, which no rule of the specification covers) never
+  // changes the exit code; every other failed result does, as before.
   return exitFor(results, !!o["fail-on-unsupported"],
     results.some((r) => !r.pass && r.status !== "unsupported" && r.status !== "not_applicable"
-      && (r as { severity?: string }).severity !== "warning"));
+      && !((r as { severity?: string }).severity === "warning" && !decidesListing(checkId(r.check)))));
 }
 
 // Exit only once stdout and stderr have flushed. On macOS a pipe is written asynchronously, and process.exit() drops
