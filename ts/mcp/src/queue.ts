@@ -3,8 +3,10 @@
 // again" and, when it was paid, is never settled, so nobody pays for a run that did not happen.
 //   X402_FULL_RUN_CONCURRENCY   runs at once (default 4)
 //   X402_FULL_RUN_MAX_WAIT_MS   longest wait before "busy" (default 120000)
+// A wait longer than SLOW_WAIT_MS is logged: it is the sign that the container needs a larger instance (XC-313).
 
 export class BusyError extends Error {}
+export const SLOW_WAIT_MS = 10_000;
 
 export class RunQueue {
   private running = 0;
@@ -12,7 +14,8 @@ export class RunQueue {
   /** The most runs that were ever in progress at once: the tests read it. */
   peak = 0;
 
-  constructor(readonly cap: number, readonly maxWaitMs: number) {
+  constructor(readonly cap: number, readonly maxWaitMs: number, private readonly slowMs = SLOW_WAIT_MS,
+      private readonly log: (line: string) => void = (l) => { process.stderr.write(`x402-conformance-mcp-http: ${l}\n`); }) {
     if (!Number.isSafeInteger(cap) || cap < 1) throw new Error("the concurrency cap must be a whole number >= 1");
     if (!Number.isSafeInteger(maxWaitMs) || maxWaitMs < 1) throw new Error("the longest wait must be a whole number of ms");
   }
@@ -26,6 +29,7 @@ export class RunQueue {
     if (this.running < this.cap && this.waiting.length === 0) {
       this.running++;
     } else {
+      const since = Date.now();
       await new Promise<void>((resolve, reject) => {
         const entry = {
           go: () => { clearTimeout(entry.timer); resolve(); },   // the slot is handed over: running is unchanged
@@ -35,6 +39,9 @@ export class RunQueue {
           }, this.maxWaitMs),
         };
         this.waiting.push(entry);
+      }).finally(() => {
+        const waited = Date.now() - since;
+        if (waited >= this.slowMs) this.log(`slow queue: a run waited ${waited} ms for a slot`);
       });
     }
     this.peak = Math.max(this.peak, this.running);
