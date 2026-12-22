@@ -50,6 +50,23 @@ Full runs wait in one queue (XC-291) at its defaults, 4 at once and 120 s at mos
 from here. The front Worker waits 180 s for an answer. At most two of the four run against one target host (XC-341); the others against it wait in
 the same queue, and checks of other targets go past them.
 
+One admission for all containers (XC-357). Up to ten containers run, and each has a queue of its own, so "at most two
+against one target host" and the arrival order held inside one container only. With the secret `COORDINATOR_SECRET` set,
+every container asks one object of the front Worker (mcp-container/src/coordinator.mjs) before a run or a check starts:
+at most two against one target host over all containers, at most each container's own four, whoever waits first is served
+first. Set it once, before the deploy that brings it; it is random and nobody needs to know it:
+
+    openssl rand -hex 32 | npx wrangler secret put COORDINATOR_SECRET
+
+- The object holds the runs in progress and waiting in memory only, a target host as long as a run against it runs or
+  waits. Nothing is written to its storage and no host is logged. Its address answers 404 without the secret.
+- A container that dies gives its places back after 30 s. An object that restarts learns the runs in progress within 10 s,
+  and until then may let more start than the caps allow.
+- When the object cannot be reached, each container's own queue decides, as without the secret, and a log line that
+  starts with `coordinator:` says so.
+- Each run or check that is not answered from the edge costs two more requests to the Worker, and one more a second while it
+  waits. To switch it off: `npx wrangler secret delete COORDINATOR_SECRET`, and containers started after that ask nobody.
+
 What a paid request can cost its caller (XC-405, ts/mcp/src/charge.ts). It has 140 s from its arrival to the start of its
 settlement, the verification and the wait included: the front's 180 s, less two calls to the facilitator of 15 s each
 (the SDK asks twice when a settlement is still under way) and 10 s for the answer. A run that is not done by then is

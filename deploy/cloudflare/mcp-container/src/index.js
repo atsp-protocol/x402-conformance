@@ -7,6 +7,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { CORS, MCP_TTL_S, checkKey, forCache, mcpCacheable, mcpKey, reportCacheable } from "../../edge-cache.js";
 import { wellKnown } from "../../well-known/well-known.js";
+import { Coordinator, PATH as COORDINATOR_PATH } from "./coordinator.mjs";
 import { containerFetch, handleFetch, idOf, refusal, unavailable, withRequestId } from "./front.mjs";
 import { Counters, event, mcpEvents, record, statsAnswer } from "../../stats.js";
 import catalog from "../../well-known/catalog.js";
@@ -29,6 +30,11 @@ export class McpContainer extends DurableObject {
   async fetch(request) {
     const env = {};
     for (const k of [...PAID, ...OAUTH]) if (typeof this.env[k] === "string" && this.env[k]) env[k] = this.env[k];
+    // XC-357: with the deploy's secret every container asks the one coordinator; without it each keeps to its own queue
+    if (this.env.COORDINATOR_SECRET && this.env.MCP_BASE) {
+      env.X402_COORDINATOR_URL = this.env.MCP_BASE + COORDINATOR_PATH;
+      env.X402_COORDINATOR_SECRET = this.env.COORDINATOR_SECRET;
+    }
     return containerFetch(request, this.ctx.container, { env, key: this });
   }
 }
@@ -36,6 +42,11 @@ export class McpContainer extends DurableObject {
 // XC-315: the usage counters of both Workers, one object, numbers only (../../stats.js).
 export class UsageStats extends DurableObject {
   async fetch(request) { return (this.counters ??= new Counters(this.ctx.storage)).handle(request); }
+}
+
+// XC-357: the one admission for all containers, in memory only: its storage is never touched.
+export class RunCoordinator extends DurableObject {
+  async fetch(request) { return (this.coordinator ??= new Coordinator()).handle(request, this.env.COORDINATOR_SECRET); }
 }
 
 const parsed = (text) => { try { return JSON.parse(text); } catch { return null; } };
@@ -68,6 +79,11 @@ export default {
   async fetch(asked, env, ctx) {
     const request = withRequestId(asked);
     try {
+      if (new URL(request.url).pathname === COORDINATOR_PATH) {
+        // the secret is looked at here first, so a caller without it never reaches the object
+        if (!env.COORDINATOR || !env.COORDINATOR_SECRET || !request.headers.get("x-coordinator-secret")) return new Response("not found", { status: 404 });
+        return await env.COORDINATOR.getByName("all").fetch(request);
+      }
       if (request.method === "GET") {
         const path = new URL(request.url).pathname;
         const w = wellKnown(path, env, catalog);

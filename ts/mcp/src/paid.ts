@@ -30,6 +30,7 @@ import { ExactSvmScheme } from "@x402/svm/exact/server";
 import { z } from "zod";
 import { CODE_HEADER, CODE_META, FACILITATOR_TIMEOUT_MS, FIELDS_META, Payments, WatchedFacilitator, callerGone, pay, redeem,
   type End, type Limits, type PaidCall } from "./charge.js";
+import { admissionFromEnv, type Admission } from "./admission.js";
 import { BusyError, queueFromEnv, targetHost, type RunQueue } from "./queue.js";
 import { BUSY, REFUSAL_META, facts, refusal, sendRefusal } from "./refusal.js";
 import { GATED, R24_LABEL, fetchPermission, notAllowed, type Permission } from "./permission.js";
@@ -209,8 +210,12 @@ export async function freeRunProject(target: string, record: string, now = Date.
 let queue: RunQueue = queueFromEnv(process.env);
 /** Replace the full-run queue (the tests set a small cap). */
 export function setRunQueue(q: RunQueue): void { queue = q; }
-/** Run `f`, a check of `url`, in that queue: GET /check and the hosted check tool wait their turn here too (XC-312, XC-341). */
-export const inRunQueue = <T>(url: string, f: () => Promise<T>, stop?: AbortSignal): Promise<T> => queue.run(f, targetHost(url), stop);
+let admission: Admission | null = admissionFromEnv(process.env);
+/** Ask this coordinator before every run, or none (the tests set one). */
+export function setAdmission(a: Admission | null): void { admission = a; }
+/** Run `f`, a check of `url`, in that queue, once the coordinator has a place for it when there is one (XC-357): GET /check and the hosted check tool wait their turn here too (XC-312, XC-341). */
+export const inRunQueue = <T>(url: string, f: () => Promise<T>, stop?: AbortSignal): Promise<T> =>
+  admission ? admission.run(queue, f, targetHost(url), stop) : queue.run(f, targetHost(url), stop);
 /** Every full run, free or paid, MCP or HTTP, waits its turn here (XC-291). */
 // The MCP tool's runs report via "mcp"; the HTTP route's via "http" (XC-303).
 const queuedRun = (args: any, via: Via = "mcp", stop?: AbortSignal) => {

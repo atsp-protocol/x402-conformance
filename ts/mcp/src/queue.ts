@@ -66,8 +66,9 @@ export class RunQueue {
   /** Run `f` when a slot is free, for all and for its target; FIFO among the runs that may start. Throws BusyError,
    * without running `f`, after waiting maxWaitMs. A finishing run hands its slot straight to the next in line that may
    * start, so whoever still waits is held by its own target, and a newcomer never takes a slot one of them could use.
-   * With `stop`, a wait or a run ends when it fires, and rejects with its reason. */
-  async run<T>(f: () => Promise<T>, target?: string, stop?: AbortSignal): Promise<T> {
+   * With `stop`, a wait or a run ends when it fires, and rejects with its reason. `waitMs` is what is left of the longest
+   * wait when a part of it is over (XC-357). */
+  async run<T>(f: () => Promise<T>, target?: string, stop?: AbortSignal, waitMs = this.maxWaitMs): Promise<T> {
     if (stop?.aborted) throw stopped(stop);
     if (this.free(target)) {
       this.take(target);
@@ -81,7 +82,7 @@ export class RunQueue {
           timer: setTimeout(() => {
             this.waiting = this.waiting.filter((w) => w !== entry);
             reject(new BusyError(`busy: waited ${this.maxWaitMs} ms for a free slot; try again`));
-          }, this.maxWaitMs),
+          }, waitMs),
         };
         this.waiting.push(entry);
         if (stop) {

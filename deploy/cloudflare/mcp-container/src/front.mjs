@@ -95,11 +95,12 @@ async function becomeReady(container, state, end, env) {
   let ran = false;
   while (Date.now() < end) {
     if (Date.now() < state.asked + READY_ASK_MS) { await pause(state.asked + READY_ASK_MS); continue; }
+    const ask = new Request("http://container/healthz");   // made first: the time is the one at which it is sent
     state.asked = Date.now();
     if (!container.running) { if (ran) return false; continue; }
     ran = true;
     try {
-      const answer = await withDeadline(container.getTcpPort(PORT).fetch(new Request("http://container/healthz")),
+      const answer = await withDeadline(container.getTcpPort(PORT).fetch(ask),
         Math.min(READY_ANSWER_MS, end - state.asked), "no answer to the readiness ask");
       if (answer.status === 200) return true;
     } catch { /* not listening yet: asked again */ }
