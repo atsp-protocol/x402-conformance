@@ -2,6 +2,50 @@
 ## Unreleased
 
 ## 2.0.0 (2026-12-22)
+- XC-313: the hosted surface no longer refuses more than 30 requests a minute from one address, which blocked agents
+  behind a shared one. Fixed answers, the MCP resources among them, come from the edge; bursts wait in the queue; the
+  front Worker spreads load over up to 10 containers. Only clear abuse is limited (more than 600 requests a minute from
+  one client, or a request the outbound guard refuses), and each limit is logged without an address or a URL. The front
+  also waited only 30 seconds for an answer, less than the queue's own 120: a waiting caller is no longer cut off.
+- XC-316: the suite's TypeScript packages move from @x402/* 2.28.0 to 2.34.0 together, in both manifests and both lock
+  files, with @solana/kit 8 as that version needs. One zod is left, which removes three old nested copies. The guide and
+  three quickstart titles said 2.28.0 while the quickstarts already installed 2.34.0; they say what they install.
+  In the implementation matrix each row starts on the packages of the version in its name: 2.28.0 keeps its rows, on
+  2.28.0, and 2.34.0 has rows of its own (Express and Hono, R0 to R10, all passed). The weekly matrix job no longer stops at
+  a listed project's row.
+- XC-332: the adoption steps begin with CI only. The first pull request adds the plain Action with `contents: read` and asks
+  for nothing else; a public listing is a second pull request, only if the user wants one, with the same four consents.
+  It adds a job beside the first one, so a listed project keeps its own checks. The listing examples now carry the
+  permissions the called workflow needs: without them GitHub does not start it, and they were missing since 1.8.0.
+- XC-333: CI runs the Python suite in four shards per Python version, computed from tests/, so a new test module is always
+  in exactly one. One check, `test`, waits for all of them.
+  Each shard builds the TypeScript server its tests start, so a test no longer leans on a build another module made.
+- XC-334: `x402conf-svm probe --port 0` never puts its facilitator double on the resource's own port, a named port equal to it
+  is refused before anything starts, and a server that does not come up, or a failed R0, names both ports.
+- XC-335: `--list-checks` names exactly the checks a command grades. `x402conf-svm probe` listed eleven it never runs, and
+  `x402conf offline` and `demo` listed F16. The check catalogue and the guide now name `probe --full` for its eight checks.
+- XC-336: the weekly matrix run no longer drops the tier of a row the owner added when it dates a program notice in it, and
+  it no longer stops on a row without a contact: it names the row, so that the notice is sent by hand.
+- XC-337: `x402conf resource --well-known-url URL` runs P10 on a manifest that is not at the root of the host. Only a file on
+  the paid URL's own origin is read, the root file is not requested, and a redirect is reported and never followed.
+- XC-338: `openapi.json` describes the sign-in routes too, marked as optional. The threat model says where each test key
+  comes from, the badge terms name what the site reads from another host, and the site's own guard sees an address held in a
+  variable.
+- XC-339: `.mcp.json` and `gemini-extension.json` at the root of the repository, so that two directories find the hosted
+  server. Both are generated from the same values as the store packages and name nothing else.
+- XC-340: a new example server, `ts/example/hardened-server.ts`, passes every check of `probe --full` on both testnets. The
+  stock example stays as it is and names the five it fails. The section of docs/FIXES.md for each of the eight checks links
+  the lines that pass it.
+- XC-341: the hosted service runs at most two checks against one site at a time. More of them wait their turn and are
+  answered; checks of other sites do not wait for them.
+- XC-342: `docs/MATRIX.md` told projects to call the listing workflow at `v1` in two places while every other page says
+  `v2`. Both name the major tag now, and the docs test reads the workflow's form of a reference as well as the Action's.
+- XC-343: an MCP answer from the hosted service's cache can be read by a browser, like a fresh one: it now carries the same
+  CORS headers.
+- XC-344: the hourly discovery works. It reads the newest signed run of each project that carries the topic, verifies it and
+  proposes the row; before, it read nothing, so no project was ever listed that way (rows through the form were). Only a
+  project with all four consents in its signed run is named, a closed proposal is not opened again, a removal waits the
+  same 24 hours, and the steps now name the row as the discovery looks for it: `<owner>--<repo>`.
 - XC-26: the framework quickstarts pick their two ports together, right before the probe starts and outside the range the
   system hands out by itself, so the probe's own facilitator double can no longer take the server's port and fail R0.
 - XC-330: the catalogue walk gives each server it starts a port outside the range the system hands out by itself, so the
@@ -84,8 +128,8 @@
   paid route is served (200) in the TypeScript, Python and Go harnesses, each against a facilitator double on loopback.
 - The MCP server has a Streamable HTTP entry, `x402-conformance-mcp-http`, for hosted MCP directories: it serves only
   three read-only tools (check, explain, share; the demo and the probe stay on stdio), refuses outbound requests to
-  non-public addresses, URLs with credentials and redirects, limits each address to 30 requests a minute, and answers
-  `/healthz`.
+  non-public addresses, URLs with credentials and redirects, limits one client only past 600 requests a minute (XC-313),
+  and answers `/healthz`.
 - docs/COVERAGE.md's transport rows are generated from the check registry (XC-285): the MCP row names X1 and X2, graded
   over Streamable HTTP since 1.7.0; stdio is not graded.
 - The project site serves the agent surface: /agent/index.json, agent/adopt.json, agent/catalog.json and AGENTS.md are
