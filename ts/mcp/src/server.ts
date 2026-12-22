@@ -1,5 +1,7 @@
 // x402-conformance-mcp: the suite as MCP tools and resources over stdio, for any MCP client.
 //   { "mcpServers": { "x402-conformance": { "command": "npx", "args": ["-y", "x402-conformance-mcp"] } } }
+import { BusyError } from "./queue.js";
+import { REFUSAL_META, facts } from "./refusal.js";
 import { readFileSync } from "node:fs";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ALL_TOOLS, fixSection, shutdown, type ToolDef } from "./tools.js";
@@ -63,7 +65,8 @@ export function createServer(tools: ToolDef<any>[] = ALL_TOOLS): McpServer {
         const r = await t.run(args, "mcp");
         return { content: [{ type: "text" as const, text: r.text }], structuredContent: r.data as Record<string, unknown> };
       } catch (e) {
-        return { isError: true, content: [{ type: "text" as const, text: e instanceof Error ? e.message : String(e) }] };
+        return { isError: true, content: [{ type: "text" as const, text: e instanceof Error ? e.message : String(e) }],
+          ...(e instanceof BusyError ? { _meta: { [REFUSAL_META]: facts({ error: "", notDone: "the check was not run", retryAfterS: 5 }) } } : {}) };
       }
     });
   }

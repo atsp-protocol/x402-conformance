@@ -59,21 +59,21 @@ export default {
       }
      },
      "429": {
-      "description": "More than the allowed requests a minute from one address; retry after Retry-After seconds",
+      "description": "More than the allowed requests a minute from one address. Nothing ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "type": "object"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
      },
      "503": {
-      "description": "No slot came free in time, or the service is starting; retry after Retry-After seconds",
+      "description": "No slot came free in time, or the service is starting or did not answer. ran says whether anything ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Error"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
@@ -98,6 +98,24 @@ export default {
       "description": "The paid URL, http or https. Percent-encode it."
      },
      {
+      "name": "PAYMENT-SIGNATURE",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The signed payment, base64 JSON"
+     },
+     {
+      "name": "X402-FREE-RUN-CODE",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Instead of a payment: the code a settled payment gets when it is sent again within ten minutes. It buys one run"
+     },
+     {
       "name": "facilitator",
       "in": "query",
       "required": false,
@@ -119,32 +137,72 @@ export default {
        }
       }
      },
+     "400": {
+      "description": "Not charged: the run could not be made",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentState"
+        }
+       }
+      }
+     },
      "402": {
-      "description": "Payment required: the PAYMENT-REQUIRED header holds the terms",
+      "description": "Payment required: the PAYMENT-REQUIRED header holds the terms. Nothing was charged",
       "content": {
        "application/json": {
         "schema": {
          "type": "object"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "The free-run code is not known, was used or is too old",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentState"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "This payment waits or runs, was settled, or has an outcome that is not known. No new offer: read state, and never make a second payment on unknown",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentState"
         }
        }
       }
      },
      "429": {
-      "description": "More than the allowed requests a minute from one address; retry after Retry-After seconds",
+      "description": "More than the allowed requests a minute from one address. Nothing ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "type": "object"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
      },
      "503": {
-      "description": "No slot came free in time, or the service is starting; retry after Retry-After seconds",
+      "description": "No slot came free in time (not charged), or the service is starting or did not answer. ran says whether anything ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Error"
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "504": {
+      "description": "Not charged: the run did not end in time and was stopped",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentState"
         }
        }
       }
@@ -179,21 +237,21 @@ export default {
       }
      },
      "429": {
-      "description": "More than the allowed requests a minute from one address; retry after Retry-After seconds",
+      "description": "More than the allowed requests a minute from one address. Nothing ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "type": "object"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
      },
      "503": {
-      "description": "No slot came free in time, or the service is starting; retry after Retry-After seconds",
+      "description": "No slot came free in time, or the service is starting or did not answer. ran says whether anything ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Error"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
@@ -241,7 +299,7 @@ export default {
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Error"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
@@ -298,7 +356,7 @@ export default {
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Error"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
@@ -864,6 +922,94 @@ export default {
     "properties": {
      "error": {
       "type": "string"
+     }
+    }
+   },
+   "Refusal": {
+    "type": "object",
+    "required": [
+     "error",
+     "ran",
+     "not_done",
+     "retry_after_s",
+     "request_id"
+    ],
+    "properties": {
+     "error": {
+      "description": "In words; on a JSON-RPC answer the error object, with the same facts in its data"
+     },
+     "ran": {
+      "enum": [
+       false,
+       null
+      ],
+      "description": "false: nothing ran. null: the request was passed on and no answer came back, so it is not known. Also in X-Ran"
+     },
+     "not_done": {
+      "type": "string",
+      "description": "What did not happen, in words"
+     },
+     "retry_after_s": {
+      "type": "integer",
+      "description": "Seconds; also in Retry-After"
+     },
+     "request_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "An id to quote; also in X-Request-Id. Send your own in that form and it is used. It holds nothing of the caller"
+     }
+    }
+   },
+   "PaymentState": {
+    "type": "object",
+    "required": [
+     "error",
+     "state",
+     "transaction",
+     "retry_same_payment",
+     "retry_after_s",
+     "code",
+     "valid_until"
+    ],
+    "properties": {
+     "error": {
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "not_charged",
+       "running",
+       "settled",
+       "unknown"
+      ]
+     },
+     "transaction": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "retry_same_payment": {
+      "type": "boolean"
+     },
+     "retry_after_s": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "code": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "valid_until": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
      }
     }
    }

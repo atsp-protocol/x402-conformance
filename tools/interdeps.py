@@ -285,6 +285,7 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("agent-load", "code", ("tools/agent_load.py", "evidence/agent-load/**"),
      "XC-304: one live run of 100 simulated agents on our hosted surfaces, and its record"),
     ("agent-load-tests", "test", ("tests/test_agent_load.py",), "the 100-agent harness, against loopback doubles"),
+    ("paid-front", "code", ("tools/paid_front_image.py",), "the paid route behind the front's own code, with the real image"),
     ("cold-start", "code", ("tools/cold_start_probe.py", "evidence/cold-start/**"),
      "XC-356: one measured first call to the hosted MCP server after a start, and its record"),
     ("cold-start-tests", "test", ("tests/test_cold_start_probe.py",), "the cold-start probe, against loopback stand-ins"),

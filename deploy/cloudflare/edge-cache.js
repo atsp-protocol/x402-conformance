@@ -16,9 +16,9 @@ export const MCP_CACHEABLE = { x402_explain_check: "id", x402_check_payment_requ
 /** What a browser needs to read an answer (XC-343): the headers ts/mcp/src/http.ts sets on every fresh one. */
 export const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-headers": "content-type, accept, authorization, mcp-session-id, mcp-protocol-version",
+  "access-control-allow-headers": "content-type, accept, authorization, mcp-session-id, mcp-protocol-version, x-request-id",
   "access-control-allow-methods": "POST, GET, DELETE, OPTIONS",
-  "access-control-expose-headers": "mcp-session-id, mcp-protocol-version",
+  "access-control-expose-headers": "mcp-session-id, mcp-protocol-version, retry-after, x-request-id, x-ran",
 };
 const KEY_HOST = "https://edge-cache.x402-conformance.internal";
 

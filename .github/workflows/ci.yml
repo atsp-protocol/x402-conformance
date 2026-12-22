@@ -222,6 +222,8 @@ jobs:
         run: cd ts && npm ci --no-audit --no-fund && npm run build
       - name: MCP server over stdio, Vercel AI SDK and LangChain tools
         run: cd ts/mcp && npm ci --no-audit --no-fund && npm test
+      - name: A paid run behind the front Worker's own code charges nobody for nothing
+        run: node --test deploy/cloudflare/mcp-container/test/paid-front.test.mjs
       - name: The package that would be published installs in an empty folder and loads
         # 1.6.0 was published with "x402-conformance-svm": "file:.." and could not be installed. This packs the core
         # package, stages the MCP package as `npm run release` publishes it, and installs both tarballs the way a user does.

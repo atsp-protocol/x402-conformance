@@ -17,6 +17,8 @@ import { request as httpsRequest } from "node:https";
 import type { Via } from "x402-conformance-svm";
 import { AGENT_TOOLS, checkPaymentRequiredTool, isHttp } from "./tools.js";
 import { handleCheck } from "./check-http.js";
+import { callerGone, runStop } from "./charge.js";
+import { LIMITED, refusal, requestId, requestIds, sendRefusal } from "./refusal.js";
 import { createPaidTier, handleFullRun, inRunQueue, paidConfigFromEnv, registerPaidTool, type PaidConfig, type PaidTier } from "./paid.js";
 import { OAUTH_PATHS, bearer, handleOAuth, oauthConfigFromEnv, unauthorized, type OAuthConfig } from "./oauth.js";
 
@@ -154,6 +156,11 @@ export function hextets(address: string): number[] | null {
 
 /** fetch with a host policy: http(s) only, no credentials, no redirects, and every resolved address public. */
 export async function guardedFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
+  const stop = runStop.getStore();   // a paid run that is stopped sends nothing more, and its open request ends (XC-405)
+  if (stop) {
+    stop.throwIfAborted();
+    init = { ...init, signal: init.signal ? AbortSignal.any([init.signal, stop]) : stop };
+  }
   const refuse = (what: string, why: string): Error => {
     logLimit(`limited: the outbound guard refused a request (${why})`);   // never the URL or the host
     return new Error(what);
@@ -232,9 +239,9 @@ async function body(req: IncomingMessage): Promise<unknown> {
 
 function cors(res: ServerResponse): void {
   res.setHeader("access-control-allow-origin", "*");
-  res.setHeader("access-control-allow-headers", "content-type, accept, authorization, mcp-session-id, mcp-protocol-version");
+  res.setHeader("access-control-allow-headers", "content-type, accept, authorization, mcp-session-id, mcp-protocol-version, x-request-id");
   res.setHeader("access-control-allow-methods", "POST, GET, DELETE, OPTIONS");
-  res.setHeader("access-control-expose-headers", "mcp-session-id, mcp-protocol-version");
+  res.setHeader("access-control-expose-headers", "mcp-session-id, mcp-protocol-version, retry-after, x-request-id, x-ran");
 }
 
 /** The caller's address for the rate limit. Behind Cloudflare (TRUST_PROXY=cloudflare), the address Cloudflare reports
@@ -245,7 +252,12 @@ export function clientAddress(req: IncomingMessage, trust = process.env.TRUST_PR
   return req.socket.remoteAddress ?? "unknown";
 }
 
+/** Every request runs under its id: the front Worker's, or one made here. */
 export function handler(req: IncomingMessage, res: ServerResponse): void {
+  requestIds.run(requestId(req.headers["x-request-id"]), () => serve(req, res));
+}
+
+function serve(req: IncomingMessage, res: ServerResponse): void {
   cors(res);
   if (req.method === "OPTIONS") { res.writeHead(204).end(); return; }
   if (req.method === "GET" && (req.url ?? "/") === "/healthz") { res.writeHead(200, { "content-type": "text/plain" }).end("ok"); return; }
@@ -253,8 +265,8 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
   // a count of its own, so a hundred agents behind one address are not limited by it, and a flood of them still is.
   const stream = req.method === "GET" && (req.url ?? "/").split("?")[0] === "/mcp";
   if (!allowed(clientAddress(req) + (stream ? " stream" : ""))) {
-    res.writeHead(429, { "content-type": "application/json", "retry-after": "60" });
-    res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: `limited: more than ${MAX_PER_WINDOW} requests a minute from one client` }, id: null }));
+    sendRefusal(res, refusal(LIMITED, { error: `limited: more than ${MAX_PER_WINDOW} requests a minute from one client`,
+      notDone: "no tool was called, no check was run and nothing was charged", retryAfterS: 60 }, { rpc: -32000 }));
     return;
   }
   const path = (req.url ?? "/").split("?")[0];
@@ -276,9 +288,10 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
     });
     return;
   }
+  const caller = { arrived: Date.now(), gone: callerGone(res) };
   void (async () => {
     const server = createServer(HOSTED_TOOLS);
-    if (paidTier) registerPaidTool(server, paidTier);
+    if (paidTier) registerPaidTool(server, paidTier, caller);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on("close", () => { void transport.close(); void server.close(); });
     await server.connect(transport);
