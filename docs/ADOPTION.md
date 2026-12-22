@@ -92,6 +92,7 @@ For some projects the suite checks did not apply yet; those runs used my own cas
 | Allotr | facilitator.allotr.xyz and facilitator-testnet.allotr.xyz (/supported), and /verify on the testnet host | 17 and 19 December 2026 |
 | @truealter/sdk | @truealter/sdk 0.5.16 (MCPClient, X402Client), tested with my own cases; no suite check counted (the SDK pays through its own envelope, not the x402 PaymentRequired that the suite's client checks serve) | 10 December 2026 |
 | Sentinel Fleet Technologies | the oracle divergence circuit breaker on api.sentinelfleet.tech, over REST and over /mcp; sentinel-mcp-wrapper at 39f51fdf, tested with my own cases | 17 and 18 December 2026 |
+| Imference | the test route imference.com/ondemand/test/generate; the Imference-mcp (f8b7aead) and imference-desktop (fe2c1a14) clients, tested with my own cases | 10, 11, 15 and 16 December 2026 |
 
 ## Listed matrix projects
 
