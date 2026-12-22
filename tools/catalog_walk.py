@@ -245,10 +245,23 @@ def command(args: list[str], env: dict[str, str] | None = None) -> Said:
     return said(json.loads(out.read_text("utf-8")) if svm else json.loads(r.stdout[r.stdout.index("{"):]))
 
 
+PORTS = iter(range(22000, 32000))
+PORTS_LOCK = threading.Lock()
+
+
 def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
+    """A port for a server started later, never the same one twice in a run. It lies below the range the system hands out for
+    port 0 (32768 and up on Linux, 49152 on macOS): a port taken from that range and let go could go to the probe's own
+    facilitator double, which starts before the server and would then answer in its place, a false failure of R0."""
+    with PORTS_LOCK:
+        for port in PORTS:
+            with socket.socket() as s:
+                try:
+                    s.bind(("127.0.0.1", port))
+                except OSError:
+                    continue
+            return port
+    raise SystemExit("catalog_walk: no free port between 22000 and 32000")
 
 
 # ---------------- x402conf-svm probe: it starts the server itself ----------------
