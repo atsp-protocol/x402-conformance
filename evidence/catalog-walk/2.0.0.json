@@ -430,6 +430,26 @@
    "faulty_builds": 3
   },
   {
+   "id": "C10",
+   "result": "ran",
+   "route": "library only: `checkClientEchoesExtensions` from `x402-conformance-svm`, loopback",
+   "walked": [
+    "checkClientEchoesExtensions"
+   ],
+   "controls": 1,
+   "faulty_builds": 2
+  },
+  {
+   "id": "C11",
+   "result": "ran",
+   "route": "library only: `checkClientStopsPaying` from `x402-conformance-svm`, loopback",
+   "walked": [
+    "checkClientStopsPaying"
+   ],
+   "controls": 1,
+   "faulty_builds": 1
+  },
+  {
    "id": "C2",
    "result": "ran",
    "route": "library only: `checkClientOfferPolicy` from `x402-conformance-svm`",
@@ -1511,8 +1531,8 @@
   }
  ],
  "counts": {
-  "catalogue": 99,
-  "ran": 99,
+  "catalogue": 101,
+  "ran": 101,
   "not_run": 0
  },
  "listed": {
