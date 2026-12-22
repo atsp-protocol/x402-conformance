@@ -5,6 +5,7 @@ the test that keeps the outcome. A report is filed with the
 [false positive issue form](https://github.com/atsp-protocol/x402-conformance/issues/new?template=false-positive.yml).
 The outcome is one of two things: a fix, which changes the check and adds a regression test, or a documented
 exception, which keeps the check and records why the reported behaviour is graded as it is. Either way the row stays.
+[CHECK-ADMISSION.md](CHECK-ADMISSION.md) says what a new check needs before it is admitted.
 
 The mutation matrix is the other half of credibility: `docs/site/mutation-matrix.json`, built by
 `python3 tools/mutation_matrix.py --write` and checked in CI with `--check`, records for every check which faulty build
