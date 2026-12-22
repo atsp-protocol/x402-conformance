@@ -7,7 +7,10 @@
         regenerated docs/MATRIX.md. With evidence JSON in the issue, the run goes through tools/row_from_evidence.py
         first (the same refusals) and becomes evidence/impl-matrix/<slug>/. Exit 1, writing nothing, on any problem.
     python3 tools/matrix_rows.py --write [--root DIR]    regenerate the listed-projects table in docs/MATRIX.md and
-                                                         the README.md "Conformance matrix" block
+                                                         the README.md "Conformance matrix" block, and the two count
+                                                         files of the README's badges (docs/site/badge/matrix-count.json,
+                                                         adoption-count.json; XC-355). A row added to docs/ADOPTION.md
+                                                         by hand changes its count: run --write in the same change
     python3 tools/matrix_rows.py --aging [--today YYYY-MM-DD] [--root DIR]   the owner's private list: rows not tested on
                                                          the current suite for 30 days or more (terminal only, writes
                                                          nothing, never run by a workflow; XC-213)
@@ -1092,9 +1095,45 @@ pre{{background:#f6f8fa;padding:.8rem;overflow-x:auto}} code{{font-size:.9em}} n
 """
 
 
+# XC-355: two counts on the site, in the form the badge service reads (an endpoint badge: schemaVersion 1, a label, the
+# count as its message, one colour). A count is a number only: no project is named and no result is shown.
+COUNT_MATRIX, COUNT_ADOPTION = f"{BADGES}/matrix-count.json", f"{BADGES}/adoption-count.json"
+COUNT_LABELS = {COUNT_MATRIX: "projects on the matrix", COUNT_ADOPTION: "rows on the adoption page"}
+TABLE_RULE = re.compile(r"\|(?:\s*:?-+:?\s*\|)+\s*")   # a rule line: hyphens, with or without the colons
+NO_ROW_YET = "| no project listed yet |"     # the line adoption_block writes when nothing is listed: not a row
+
+
+def table_rows(md: str) -> int:
+    """The table rows of a Markdown page: every line of a table but its header (the line above a rule line), the rule
+    line itself, and the placeholder of an empty generated table. A project that stands in two tables is two rows."""
+    lines, n = md.splitlines(), 0
+    for i, line in enumerate(lines):
+        if not line.startswith("|") or TABLE_RULE.fullmatch(line) or line.startswith(NO_ROW_YET):
+            continue
+        if i + 1 < len(lines) and TABLE_RULE.fullmatch(lines[i + 1]):
+            continue
+        n += 1
+    return n
+
+
+def count_badge(label: str, n: int) -> str:
+    return json.dumps({"schemaVersion": 1, "label": label, "message": str(n), "color": "blue"}, indent=1) + "\n"
+
+
+def counts_of(rows: list[dict[str, object]], root: str, data: str) -> dict[str, str]:
+    """The two count files: the rows of rows.json (`data`, as page() made it), and the table rows of docs/ADOPTION.md
+    as --write leaves that page, with its generated block current. A root without the page has no adoption count."""
+    out = {COUNT_MATRIX: count_badge(COUNT_LABELS[COUNT_MATRIX], len(json.loads(data)["rows"]))}
+    ap = os.path.join(root, ADOPTION)
+    if os.path.isfile(ap):
+        md = with_adoption(open(ap, encoding="utf-8").read(), adoption_block(rows, root))
+        out[COUNT_ADOPTION] = count_badge(COUNT_LABELS[COUNT_ADOPTION], table_rows(md))
+    return out
+
+
 def outputs(rows: list[dict[str, object]], root: str) -> dict[str, str]:
     doc, data = page(rows, root)
-    out = {f"{PAGE_DIR}/index.html": doc, f"{PAGE_DIR}/rows.json": data, **badges(rows, root)}
+    out = {f"{PAGE_DIR}/index.html": doc, f"{PAGE_DIR}/rows.json": data, **badges(rows, root), **counts_of(rows, root, data)}
     gl = get_listed_page(root)
     if gl is not None:
         out["docs/site/get-listed/index.html"] = gl

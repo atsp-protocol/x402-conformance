@@ -45,6 +45,20 @@ shows the tier:
 The weekly freshness check reads your public README through the GitHub API, a plain read with no referrer and nothing
 embedded. If the README no longer links your row or badge, your row is flagged "badge in README: missing (flagged)".
 
+## Two counts on the front page
+
+The README carries two more badges, and each shows a number only: no project is named and no result is shown.
+
+    https://atsp-protocol.github.io/x402-conformance/badge/matrix-count.json      the rows of the matrix
+    https://atsp-protocol.github.io/x402-conformance/badge/adoption-count.json    the table rows of docs/ADOPTION.md
+
+Each file has the form the badge service's endpoint badge reads: `schemaVersion` 1, a label, the count as `message`
+and one colour. `python3 tools/matrix_rows.py --write` makes both from the same sources as the pages. The first counts
+the rows of `docs/site/matrix/rows.json`. The second counts every table row of the adoption page, header and rule
+lines left out, so a project that stands in two of its tables counts twice: it is a count of rows, not of projects.
+CI fails when a count is stale or edited by hand, so a row added to docs/ADOPTION.md by hand needs `--write` in the
+same change.
+
 ## Terms
 
 - Only the official badge URL above counts. A copy, a redrawn badge or a badge for a row that does not exist does not
