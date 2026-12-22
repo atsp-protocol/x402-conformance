@@ -548,9 +548,10 @@ def check_list(results: object) -> list[dict[str, str]]:
     no more than its run. (Until then the list was derived from the tier and the count of failures, so a check no run
     had recorded read "pass".)
 
-    Passing only (XC-165) holds for every line: none reads fail or warn. A result that is not a pass reads "private".
-    So does every result of a check that decides no listing (XC-345), a pass too: such a check can fail in a row that
-    stays listed, and if only its failures read "private" the word would publish them."""
+    Passing only (XC-165) holds for every line: none reads fail or warn. A recorded fail or warn reads "private". So
+    does a recorded pass of a check that decides no listing (XC-345): such a check can fail in a row that stays listed,
+    and if only its failures read "private" the word would publish them. not_applicable and not_run read as recorded,
+    for every check."""
     res = results if isinstance(results, dict) else {}
     out = []
     for cid in T.catalogue():
@@ -824,8 +825,8 @@ input,select{{padding:.35rem;max-width:100%;}} img{{max-width:100%;height:auto;}
 not a certification. <a href="{FORM}">Add or update your row</a>. Data: <a href="rows.json">rows.json</a>, CC BY 4.0,
 "Optitransfer/x402-conformance", <a href="{REPO}">{REPO}</a>.</p>
 <p>Under each row, Details lists every check of the catalogue as its run recorded it: pass, not_applicable or not_run.
-A line that reads private is a result this page does not show. Every check that decides no listing reads so, whatever
-its result.</p>
+A line that reads private is a result this page does not show: a check that decides no listing reads so whenever its
+run graded it, whether it passed or not.</p>
 <div class="tabs" role="tablist" aria-label="Project categories">{''.join(tabs)}</div>
 {''.join(panels)}
 <div class="filters">
