@@ -117,7 +117,7 @@ class Compat(unittest.TestCase):
 
     def test_an_added_optional_property_passes(self) -> None:
         old, new = report(), report()
-        new["properties"]["evidence"] = {"type": "object", "required": ["release"],
+        new["properties"]["another_object"] = {"type": "object", "required": ["release"],
                                          "properties": {"release": {"type": "string"}}}
         new["properties"]["results"]["items"]["properties"]["note"] = {"type": "string"}
         new["properties"]["kind"]["enum"].append("another-kind")
