@@ -3,6 +3,7 @@ is one link away, on a page that holds the same heading; the research, private-p
 front page has its five parts. Nothing was deleted: the old sections moved, unchanged, to docs/GUIDE.md."""
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
@@ -85,6 +86,31 @@ class ReadmeFrontPage(unittest.TestCase):
             self.assertIn(agent, readme)
         self.assertIn("<!-- matrix:start -->", readme)
         self.assertIn("https://atsp-protocol.github.io/x402-conformance/get-listed/", readme)
+
+    def test_the_agents_section_introduces_the_machine_readable_workflow(self) -> None:
+        """The workflow file is named first, with one line a user gives an agent; that address is one the site serves."""
+        readme = read("README.md")
+        part = readme[readme.index("## For agents"):readme.index("## What it checks")]
+        site = "https://atsp-protocol.github.io/x402-conformance/agent/adopt.json"
+        self.assertIn(f"> Follow {site} to add x402-conformance to this project.", part)
+        self.assertLess(part.index("agent/adopt.json"), part.index("AGENTS.md"))
+        for path in ("agent/adopt.json", "agent/index.json", "agent/schemas/adopt.schema.json"):
+            self.assertIn(f"{REPO}/blob/main/{path}", part)
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, path)), path)
+        self.assertIn("cp -r agent/. docs/site/agent/", read(".github/workflows/pages.yml"), "the site serves agent/")
+        # what the section says of the workflow is what the file says
+        adopt = json.loads(read("agent/adopt.json"))
+        self.assertIn("merge", adopt["autonomy"]["requires_human"])
+        self.assertIn("lists nothing", adopt["paths"]["ci"])
+        self.assertIn("second pull request", adopt["paths"]["listing"])
+
+    def test_the_quickstart_names_the_checks_the_demo_grades(self) -> None:
+        from x402conf import cli, spec  # noqa: PLC0415
+        line = next(ln for ln in read("README.md").splitlines() if "x402conf demo" in ln)
+        said = {f"{f}{n}" for f, a, b in re.findall(r"([SP])(\d+)-[SP](\d+)", line) for n in range(int(a), int(b) + 1)}
+        said |= set(re.findall(r"\bP\d+\b(?!-)", line))
+        graded = {i for i in spec.CATALOG if i[0] in "SP" and i != "S5" and cli.RUNS["demo"](i)}
+        self.assertEqual(said & set(spec.CATALOG), graded, "S5 is part of the offline self-test")
 
     def test_every_catalogue_check_is_named_on_the_front_page(self) -> None:
         from x402conf import spec  # noqa: PLC0415

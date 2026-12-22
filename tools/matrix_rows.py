@@ -928,8 +928,11 @@ def readme_block(rows: list[dict[str, object]], root: str) -> str:
     tested = [v for v in all_v if v["tier"]]
     cat_counts = {k: sum(1 for v in all_v if v.get("category") == k) for k, _ in CATEGORY_TABS}
     cats = ", ".join(f"{lbl} ({cat_counts[k]})" for k, lbl in CATEGORY_TABS)
+    waiting = len(all_v) - len(tested)   # listed with consent, no run yet: counted above, in no line of the table
+    note = "" if not waiting else f"{waiting} of them {'waits for its' if waiting == 1 else 'wait for their'} first run and " \
+        f"{'is' if waiting == 1 else 'are'} not in the table below. "
     lines = [RSTART, "",
-             f"Categories: {cats}. " + CATEGORY_BLURB,
+             f"Categories: {cats}. {note}" + CATEGORY_BLURB,
              "",
              "Projects listed with their consent. A listing means the checks its run exercised passed; checks are "
              "mappings to spec text, and a listing is not a certification of x402 conformance. A row shows the latest "
