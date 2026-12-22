@@ -1100,6 +1100,59 @@ class DemoHold(unittest.TestCase):
         self.assertTrue(any("younger than 24 hours" in b for b in bad), bad)
 
 
+class DiscoveredRows(unittest.TestCase):
+    """XC-344: a proposal and a removal, as the discovery job opens them, through the merge job as it runs live."""
+
+    def setUp(self) -> None:
+        import test_discover_rows as W  # noqa: PLC0415 - it builds on this module
+        self.w = W.World()
+        self.w.setUp()
+        self.addCleanup(self.w.doCleanups)
+        self.before, self.after = W.DAY1_LATER, W.DAY2
+        self.w.project()
+        self.w.discover()
+
+    def states(self) -> list[str]:
+        return [p["state"] for p in self.w.state["prs"]]
+
+    def test_a_proposal_as_opened_merges_after_the_hold_and_not_before(self) -> None:
+        self.assertIn("the label is younger than 24 hours", self.w.merge(self.before))
+        self.assertEqual(self.states(), ["OPEN"])
+        self.assertIn("#1 merged (example--demo)", self.w.merge(self.after))
+        self.assertEqual(self.states(), ["MERGED"])
+
+    def test_a_removal_as_opened_merges_after_the_hold_and_not_before(self) -> None:
+        self.w.merge(self.after)
+        self.w.land(self.w.state["prs"][0])
+        s = self.w.state
+        s["repositories"]["Example/Demo"]["topics"] = []
+        self.w.change(repositories=s["repositories"], search=[{"items": []}])
+        self.w.discover()
+        gone = self.w.files(self.w.state["prs"][1])
+        self.assertIn("matrix/attestations/example--demo.json", gone)
+        self.assertIn("the label is younger than 24 hours", self.w.merge(self.before))
+        s["repositories"]["Example/Demo"]["topics"] = ["x402-conformance"]   # the topic is back: the reason is gone
+        self.w.change(repositories=s["repositories"])
+        self.assertIn("not due for removal any more", self.w.merge(self.after))
+        s["repositories"]["Example/Demo"]["topics"] = []
+        self.w.change(repositories=s["repositories"])
+        self.assertIn("#2 merged (example--demo)", self.w.merge(self.after))
+
+    def test_an_unchanged_run_resets_neither_the_head_nor_the_hold(self) -> None:
+        first = self.w.state["prs"]
+        head = self.w.git("rev-parse", first[0]["head"], cwd=self.w.origin)
+        self.w.change(now="2026-12-22T09:00:00Z")
+        self.w.discover()
+        self.assertEqual(self.w.state["prs"], first)
+        self.assertEqual(self.w.git("rev-parse", first[0]["head"], cwd=self.w.origin), head)
+        s = self.w.state   # the owner's veto: a proposal they closed is not opened again an hour later
+        s["prs"][0]["state"] = "CLOSED"
+        self.w.change(prs=s["prs"])
+        self.w.project(rid="9002", day="2026-12-22")
+        self.w.discover()
+        self.assertEqual(self.states(), ["CLOSED"])
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -222,7 +222,9 @@ def problems(row: object, root: str) -> list[str]:
             if row.get("tier") not in (T.TIER_MPACKAGE, T.TIER_MLIVE):
                 bad.append(f"tier: a row with consent.basis is listed at {T.TIER_MPACKAGE} or {T.TIER_MLIVE}")
         else:
-            for k in ("contact", "source_issue"):
+            # XC-344: the bot's row (repo_id and caller_workflow) has the signed run as its consent, and no issue
+            found = isinstance(row.get("repo_id"), int) and isinstance(row.get("caller_workflow"), str)
+            for k in ("contact",) if found else ("contact", "source_issue"):
                 if k not in row:
                     bad.append(f"{k}: required (only the owner's manual add, with consent.basis, has none)")
         if row.get("environments") and "mainnet-only" in row["environments"] and len(row["environments"]) > 1:
