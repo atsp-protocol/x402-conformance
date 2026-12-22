@@ -29,6 +29,10 @@ test("P15 a name other than the token's own fails", () => {
   assert.deepEqual([w.offered, w.token], [{ name: "USDC", version: "2" }, { name: "USD Coin", version: "2" }]);
   assert.deepEqual([w.index, w.network, w.asset], [0, ...BASE]);
   for (const said of ['"USDC"', '"USD Coin"', BASE[1], BASE[0]]) assert.ok(p15.detail.error.includes(said), said);
+  // the name is a seller's text: in the message it is quoted in ASCII, so nothing of it reaches a terminal raw
+  const [odd] = graded(offer(BASE, "US\u202eDC \u{1f600}\ud800"));
+  assert.ok(odd.detail.error.includes('"US\\u202eDC \\ud83d\\ude00\\ud800"'), odd.detail.error);
+  assert.match(odd.detail.error, /^[\x00-\x7e]*$/);
   for (const other of [offer(BASE_SEPOLIA, "USD Coin"), offer(BASE_SEPOLIA, "USDC", "1"), offer(BASE, "usd coin"),
     offer(BASE, "USD Coin ", "2"), offer(BASE, "USD Coin", "2.0")]) {
     assert.equal(graded(other)[0].pass, false, JSON.stringify(other.extra));

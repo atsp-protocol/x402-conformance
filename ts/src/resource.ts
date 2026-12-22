@@ -413,7 +413,8 @@ export function check402(resp: Answer): CheckResult[] {
     const p15: Record<string, unknown> = { graded, problems: wrong.slice(0, 10) };
     if (wrong.length) {
       const w = wrong[0] as any;
-      const q = JSON.stringify;   // both suites quote the four values as JSON strings
+      // a seller's text: both suites quote it as a JSON string in ASCII, nothing raw (as Python's json.dumps writes it)
+      const q = (s: string) => JSON.stringify(s).replace(/[\u007f-\uffff]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
       p15.error = `offer ${w.index} states the EIP-712 domain ${q(w.offered.name)} version ${q(w.offered.version)}; ` +
         `the token contract ${w.asset} on ${w.network} signs under ${q(w.token.name)} version ${q(w.token.version)}, ` +
         "so every payment for it is refused";
