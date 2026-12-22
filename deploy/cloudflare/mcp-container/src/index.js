@@ -29,7 +29,7 @@ export class McpContainer extends DurableObject {
   async fetch(request) {
     const env = {};
     for (const k of [...PAID, ...OAUTH]) if (typeof this.env[k] === "string" && this.env[k]) env[k] = this.env[k];
-    return containerFetch(request, this.ctx.container, { env });
+    return containerFetch(request, this.ctx.container, { env, key: this });
   }
 }
 

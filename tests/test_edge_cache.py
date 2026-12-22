@@ -235,6 +235,29 @@ console.log(JSON.stringify({ body: await r.text(), keysBefore, keysAfter: __cach
                 twice(1, {"name": "x402_explain_check", "arguments": {"id": "P1"}}))
         self.assertEqual(r["cache"]["puts"], 0, "a non-200 answer from the container is never cached")
 
+    def test_an_answer_held_for_a_cold_start_is_stored_without_the_start_header(self) -> None:
+        """XC-356: the whole front, a container whose server refuses its port once, and the same question twice."""
+        r = run_node("""
+const { default: front, McpContainer } = await import("./mcp-container/src/index.js");
+let refuse = 1; const container = { running: false, start: async () => { container.running = true; },
+  getTcpPort: () => ({ fetch: async (req) => {
+    if (new URL(req.url).pathname === "/healthz") { if (refuse-- > 0) throw new Error("refused"); return new Response("ok"); }
+    const msg = JSON.parse(await req.text());
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: "P1" }] } }),
+      { status: 200, headers: { "content-type": "application/json" } });
+  } }) };
+const one = new McpContainer({ container }, {});
+const env = { SUITE_VERSION: "SV", MCP: { getByName: () => one } };
+const ask = async (id) => { const r = await front.fetch(new Request("https://mcp.invalid/mcp", { method: "POST",
+  headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call",
+    params: { name: "x402_explain_check", arguments: { id: "P1" } } }) }), env, {});
+  return { status: r.status, start: r.headers.get("x-container-start-ms"), cache: r.headers.get("x402-conformance-cache") }; };
+console.log(JSON.stringify({ first: await ask(1), second: await ask(2), puts: __cache.puts }));
+""", stub_durable_object)
+        self.assertEqual((r["first"]["status"], r["first"]["cache"], r["puts"]), (200, None, 1), r)
+        self.assertRegex(r["first"]["start"] or "", r"^[1-9]\d*$")
+        self.assertEqual(r["second"], {"status": 200, "start": None, "cache": "hit"})
+
     def test_the_cache_keys_carry_the_suite_version_of_the_package(self) -> None:
         raw = open(os.path.join(KIT, "mcp-container", "wrangler.jsonc"), encoding="utf-8").read()
         cfg = json.loads(re.sub(r"^\s*//.*$", "", raw, flags=re.M))
