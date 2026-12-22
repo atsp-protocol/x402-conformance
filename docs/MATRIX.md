@@ -345,6 +345,9 @@ later release must name it. Listed automatically means the hourly `matrix-auto-m
 - the eligibility, recomputed from the files at that head, still passes.
 
 I veto any of them with `matrix-row: hold` or by closing the pull request. Anything else stays on the hand path.
+A proposal of the hourly discovery that I close is not opened again for that project until the label is taken off it. A
+removal goes the same way: 24 hours, and the reason (the topic is gone, or 14 days without a passing run) is read again
+before it is merged.
 
 A row is listed only with consent recorded in the issue or the PR, and only from a run that passed every check it ran.
 A failing check goes to the project privately; the matrix never shows it.

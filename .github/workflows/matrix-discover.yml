@@ -10,6 +10,7 @@ permissions:
   contents: write
   pull-requests: write
   actions: read
+  attestations: read
 concurrency:
   group: matrix-discover
   cancel-in-progress: false
@@ -21,6 +22,7 @@ jobs:
       contents: write
       pull-requests: write
       actions: read
+      attestations: read
     env:
       GH_TOKEN: ${{ github.token }}
     steps:

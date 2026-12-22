@@ -111,8 +111,9 @@ PLACEHOLDERS = {
     "PR_NUMBER": ("The pull request number `gh pr create` printed.", "123"),
     "DEFAULT_BRANCH": ("The repository's default branch, read with `gh repo view --json defaultBranchRef`.", "main"),
     "OWNER_REPO": ("The user's repository as owner/name.", "example/example-pay"),
-    "ROW_SLUG": ("The matrix row slug the workflow writes into run.json: the repository name in lower case.",
-                 "example-pay"),
+    "ROW_SLUG": ("The matrix row slug the workflow writes into run.json: <owner>--<repo> in lower case, the name the "
+                 "hourly discovery looks for. A project listed through the form keeps that row's name.",
+                 "example--example-pay"),
     "SERVER_PATH": ("The server's folder in the repository.", "."),
     "RUNTIME": ("python or node: the runtime the server needs in the suite's container.", "node"),
     "PORT": ("The port the server listens on inside the container.", "4020"),
