@@ -869,7 +869,8 @@
          "enum": [
           "pass",
           "fail",
-          "unsupported"
+          "unsupported",
+          "not_applicable"
          ]
         },
         "severity": {
@@ -910,6 +911,86 @@
      },
      "links": {
       "type": "object"
+     },
+     "evidence": {
+      "type": "object",
+      "description": "What produced the report. `x402conf evidence verify` checks it.",
+      "required": [
+       "suite_version",
+       "source_commit",
+       "catalogue_schema",
+       "catalogue_sha256",
+       "checks",
+       "target",
+       "run_as",
+       "os",
+       "runtime",
+       "options",
+       "run_at",
+       "log_file",
+       "log_sha256"
+      ],
+      "properties": {
+       "suite_version": {
+        "type": "string"
+       },
+       "source_commit": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^[0-9a-f]{40}$"
+       },
+       "catalogue_schema": {
+        "type": "string"
+       },
+       "catalogue_sha256": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+       },
+       "checks": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "target": {
+        "type": "string"
+       },
+       "run_as": {
+        "enum": [
+         "cli",
+         "ci",
+         "mcp",
+         "hosted"
+        ]
+       },
+       "os": {
+        "type": "string"
+       },
+       "runtime": {
+        "type": "string"
+       },
+       "options": {
+        "type": "object"
+       },
+       "run_at": {
+        "type": "string"
+       },
+       "log_file": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "log_sha256": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^[0-9a-f]{64}$"
+       }
+      }
      }
     }
    },

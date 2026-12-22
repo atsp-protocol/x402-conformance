@@ -350,7 +350,7 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "the cross-SDK parity oracle: the runner, the report and one harness per SDK at the pinned upstream release"),
     ("devnet", "code", ("src/x402conf/devnet/**", "src/x402conf/fixtures/**"),
      "the devnet runner, its node helpers and fixtures"),
-    ("py-suite", "code", ("src/x402conf/**", "pyproject.toml", "tools/token_domains.py"),
+    ("py-suite", "code", ("src/x402conf/**", "pyproject.toml", "tools/token_domains.py", "tools/source_commit.py"),
      "the Python suite: CLI, harness, mock and package, and the reader of its token-domain table (XC-353)"),
     ("py-tests", "test", ("tests/**",), "the Python tests"),
     ("quickstarts", "code", ("tools/quickstart.sh", "examples/.gitignore", "examples/express/**", "examples/hono/**",

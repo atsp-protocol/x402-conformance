@@ -38,6 +38,7 @@ from typing import Any, Final
 from xml.sax.saxutils import quoteattr
 
 from . import __version__
+from . import evidence as EV
 from . import external as EXT
 from . import harness as H
 from . import mock as M
@@ -68,15 +69,17 @@ def _labels(check: str) -> dict[str, str]:
 
 
 def make_report(kind: str, target: str, checks: list[dict[str, Any]], via: str | None = None,
-                error: str | None = None) -> dict[str, Any]:
+                error: str | None = None, options: Mapping[str, Any] | None = None,
+                log: tuple[str, str] | None = None) -> dict[str, Any]:
     rs = [{"check": c["check"], "pass": bool(c["pass"]), "status": c.get("status") or ("pass" if c["pass"] else "fail"),
            "severity": c.get("severity", "error"), "detail": c.get("detail"), **_labels(c["check"])} for c in checks]
     failed = [r for r in rs if not r["pass"] and r["status"] not in ("unsupported", "not_applicable")]
     na = [r["check"].split(" ")[0] for r in rs if r["status"] == "not_applicable"]
+    way, run_at = via or H.via(), time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     out: dict[str, Any] = {
         "schema": "x402-conformance.report/1", "tool": "x402-conformance", "version": __version__,
-        "via": via or H.via(), "kind": kind, "run_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "target": target, "results": rs,
+        "via": way, "kind": kind, "run_at": run_at, "target": target,
+        "evidence": EV.block(rs, target, way, run_at=run_at, options=options, log=log), "results": rs,
         "summary": {"checks": len(rs), "failed": len(failed), "failed_ids": [r["check"].split(" ")[0] for r in failed],
                     "unsupported": any(r["status"] == "unsupported" for r in rs), **({"not_applicable": na} if na else {})},
         "links": LINKS}
@@ -567,6 +570,9 @@ def parser() -> argparse.ArgumentParser:
                     help="reference to the operator's written permission for requests other than GET off loopback "
                          "(for example the row's consent issue URL); recorded in the results")
     _pacing_args(rs)
+    rs.add_argument("--log", metavar="FILE", default=None,
+                    help="also write each request and its answer to FILE, one JSON line each, and put the file's sha256 "
+                         "into the results; values of Authorization and Cookie headers are not written")
     rs.add_argument("--share", action="store_true",
                     help="opt-in: write an anonymised corpus case per URL and print the link to submit a failing one; "
                          "nothing is sent")
@@ -584,6 +590,15 @@ def parser() -> argparse.ArgumentParser:
     rp.add_argument("--badge", help="write a shields.io endpoint badge (JSON) here")
     rp.add_argument("--fail-on-error", action="store_true", help=fe)
     _convention(rp)
+    ev = sub.add_parser("evidence", help="verify what a report says produced it: `evidence verify REPORT [--log FILE]`",
+                        description="Recomputes the catalogue hash of the release a report names, and the log's hash with "
+                                    "--log, and compares the source commit with that release's where it is known. Reads "
+                                    "files and nothing else.",
+                        epilog="Exit codes: 0 no difference (what could not be checked is named); 1 a difference; 2 the "
+                               "file could not be read.")
+    ev.add_argument("action", choices=["verify"])
+    ev.add_argument("report")
+    ev.add_argument("--log", metavar="FILE", default=None)
     sub.add_parser("devnet", help="F1-F6 over real /verify and /settle on Solana devnet (self-hosted reference)",
                    add_help=False)
     sub.add_parser("parity", help="one vector set against the TypeScript, Python and Go x402 libraries, offline "
@@ -972,6 +987,27 @@ def action_evidence(env: dict[str, str] | None = None) -> int:
     return 0
 
 
+def evidence_verify(report: str, log: str | None) -> int:
+    """x402conf evidence verify (XC-387)."""
+    try:
+        with open(report, encoding="utf-8") as f:
+            doc = json.load(f)
+        raw = None
+        if log is not None:
+            with open(log, "rb") as fb:
+                raw = fb.read()
+    except (OSError, ValueError) as e:
+        print(f"x402conf evidence: could not be read: {e}", file=sys.stderr)
+        return 2
+    bad, notes = EV.verify(doc, raw)
+    for line in notes:
+        print(line)
+    for line in bad:
+        print(f"FAIL {line}")
+    print("evidence: " + (f"{len(bad)} difference(s)" if bad else "no difference"))
+    return 1 if bad else 0
+
+
 def _evidence() -> dict[str, Any]:
     """Evidence v2: the format, the versions a rerun needs to reproduce the result, and the provenance."""
     return {"evidence": S.EVIDENCE_FORMAT,
@@ -993,6 +1029,8 @@ def main(argv: list[str] | None = None) -> int:
         return parity_runner.main(args[1:])
     ap = parser()
     a = ap.parse_args(args)
+    if a.mode == "evidence":   # it grades nothing, so it has no checks to list
+        return evidence_verify(a.report, a.log)
     if a.list_checks:
         print(list_checks(a.mode))
         return 0
@@ -1053,7 +1091,9 @@ def main(argv: list[str] | None = None) -> int:
                       "nothing was sent", file=sys.stderr)
                 return 2
         manifests: dict[str, Any] = {}
-        rruns = [H.run_resource(t, opener=pacer.wrap(), well_known=a.well_known, manifests=manifests,
+        reqlog = EV.RequestLog() if a.log else None
+        send = pacer.wrap(reqlog.wrap(PG.urlopen_no_redirect) if reqlog else None)
+        rruns = [H.run_resource(t, opener=send, well_known=a.well_known, manifests=manifests,
                                 unpaid_head=a.unpaid_head, malformed_header=a.malformed_header,
                                 operator_permission=a.operator_permission, method=method, body=body,
                                 well_known_at=a.well_known_url,
@@ -1066,7 +1106,15 @@ def main(argv: list[str] | None = None) -> int:
                     r["skipped"] = f"{r['skipped']}; {d['budget']}" if r.get("skipped") else d["budget"]
         mode = ("resource-unpaid" if a.unpaid_head or a.malformed_header or method != "GET"
                 else "resource-GET-only")
-        reports = [make_report("resource-402", r["target"], r["checks"]) for r in rruns]
+        options = {k: v for k, v in (("method", method if method != "GET" else None), ("body", a.body is not None),
+                                     ("well_known", a.well_known), ("well_known_url", a.well_known_url),
+                                     ("malformed_header", a.malformed_header), ("unpaid_head", a.unpaid_head),
+                                     ("operator_permission", bool(a.operator_permission)), ("timeout", TIMEOUT),
+                                     ("max_requests", pacer.max_requests)) if v}
+        written = reqlog.write(a.log) if reqlog else None
+        reports = [make_report("resource-402", r["target"], r["checks"], options=options, log=written) for r in rruns]
+        for r, rep in zip(rruns, reports, strict=True):  # "evidence" at the top names the results format, so it stands here
+            r["evidence"] = rep["evidence"]
         extra = {"method": method, "operator_permission": a.operator_permission} if method != "GET" else {}
         print(json.dumps({"tool": f"x402-conformance {__version__}", **_evidence(), "run_at": stamp,
                           "mode": mode, "via": H.via(), "links": LINKS, "results": rruns, **extra,
