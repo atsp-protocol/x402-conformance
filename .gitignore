@@ -12,3 +12,6 @@ vv/receipts/
 node_modules
 docs/site/agent/
 .proofline/
+# written before a build by tools/source_commit.py, never committed (XC-387)
+src/x402conf/source_commit.txt
+ts/src/source-commit.txt

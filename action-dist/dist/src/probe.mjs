@@ -4576,7 +4576,7 @@ function isRef(value) {
 function cloneIssues(issues) {
   return issues.map((iss) => iss.path ? { ...iss, path: iss.path.slice() } : { ...iss });
 }
-function isRecursive(inst, stack, resolve) {
+function isRecursive(inst, stack, resolve2) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -4586,7 +4586,7 @@ function isRecursive(inst, stack, resolve) {
   let result = NONE;
   const check2 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve);
+      const answer = isRecursive(child, stack, resolve2);
       if (answer > result)
         result = answer;
     }
@@ -4597,7 +4597,7 @@ function isRecursive(inst, stack, resolve) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve2) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -4661,7 +4661,7 @@ function isRecursive(inst, stack, resolve) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve2 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -16140,8 +16140,8 @@ var init_to_json_schema = __esm({
 function aggregateChecks(schema) {
   const agg = {};
   const def = schema._zod.def;
-  const list = schema._zod.traits.has("$ZodCheck") ? [schema, ...def.checks ?? []] : def.checks ?? [];
-  for (const ch of list)
+  const list2 = schema._zod.traits.has("$ZodCheck") ? [schema, ...def.checks ?? []] : def.checks ?? [];
+  for (const ch of list2)
     contributors[ch._zod.def.check]?.(agg, ch._zod.def);
   const bag = schema._zod.bag;
   if (bag.minimum !== void 0)
@@ -24412,7 +24412,7 @@ function alphabet(letters) {
   };
 }
 // @__NO_SIDE_EFFECTS__
-function join(separator = "") {
+function join2(separator = "") {
   astr("join", separator);
   return {
     encode: (from) => {
@@ -24617,10 +24617,10 @@ var init_esm = __esm({
       convertRadix2,
       radix,
       radix2,
-      join,
+      join: join2,
       padding
     };
-    genBase58 = /* @__NO_SIDE_EFFECTS__ */ (abc) => /* @__PURE__ */ chain(/* @__PURE__ */ radix(58), /* @__PURE__ */ alphabet(abc), /* @__PURE__ */ join(""));
+    genBase58 = /* @__NO_SIDE_EFFECTS__ */ (abc) => /* @__PURE__ */ chain(/* @__PURE__ */ radix(58), /* @__PURE__ */ alphabet(abc), /* @__PURE__ */ join2(""));
     base582 = /* @__PURE__ */ genBase58("123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz");
     createBase58check = (sha2564) => /* @__PURE__ */ chain(checksum(4, (data) => sha2564(sha2564(data))), base582);
   }
@@ -30348,8 +30348,8 @@ function getEncodable(bytes) {
     return getEncodableList(bytes.map((x) => getEncodable(x)));
   return getEncodableBytes(bytes);
 }
-function getEncodableList(list) {
-  const bodyLength = list.reduce((acc, x) => acc + x.length, 0);
+function getEncodableList(list2) {
+  const bodyLength = list2.reduce((acc, x) => acc + x.length, 0);
   const sizeOfBodyLength = getSizeOfLength(bodyLength);
   const length = (() => {
     if (bodyLength <= 55)
@@ -30372,7 +30372,7 @@ function getEncodableList(list) {
         else
           cursor.pushUint32(bodyLength);
       }
-      for (const { encode: encode3 } of list) {
+      for (const { encode: encode3 } of list2) {
         encode3(cursor);
       }
     }
@@ -34507,12 +34507,12 @@ var require_ast = __commonJS({
         udts = udtsIn;
         chars = charsIn;
         let i3;
-        const list = [];
+        const list2 = [];
         for (i3 = 0; i3 < rules.length; i3 += 1) {
-          list.push(rules[i3].lower);
+          list2.push(rules[i3].lower);
         }
         for (i3 = 0; i3 < udts.length; i3 += 1) {
-          list.push(udts[i3].lower);
+          list2.push(udts[i3].lower);
         }
         nodeCount = rules.length + udts.length;
         for (i3 = 0; i3 < nodeCount; i3 += 1) {
@@ -34521,7 +34521,7 @@ var require_ast = __commonJS({
         }
         for (const index in that.callbacks) {
           const lower = index.toLowerCase();
-          i3 = list.indexOf(lower);
+          i3 = list2.indexOf(lower);
           if (i3 < 0) {
             throw new Error(`${thisFileName}init: node '${index}' not a rule or udt name`);
           }
@@ -35049,15 +35049,15 @@ var require_parser = __commonJS({
           udtCallbacks[i3] = null;
         }
         let func;
-        const list = [];
+        const list2 = [];
         for (i3 = 0; i3 < rules.length; i3 += 1) {
-          list.push(rules[i3].lower);
+          list2.push(rules[i3].lower);
         }
         for (i3 = 0; i3 < udts.length; i3 += 1) {
-          list.push(udts[i3].lower);
+          list2.push(udts[i3].lower);
         }
         for (const index in thisThis.callbacks) {
-          i3 = list.indexOf(index.toLowerCase());
+          i3 = list2.indexOf(index.toLowerCase());
           if (i3 < 0) {
             throw new Error(`${functionName}syntax callback '${index}' not a rule or udt name`);
           }
@@ -36359,12 +36359,12 @@ var require_trace = __commonJS({
         };
         let items;
         let i3;
-        const list = [];
+        const list2 = [];
         for (i3 = 0; i3 < rules.length; i3 += 1) {
-          list.push(rules[i3].lower);
+          list2.push(rules[i3].lower);
         }
         for (i3 = 0; i3 < udts.length; i3 += 1) {
-          list.push(udts[i3].lower);
+          list2.push(udts[i3].lower);
         }
         ruleFilter.length = 0;
         items = 0;
@@ -36391,7 +36391,7 @@ var require_trace = __commonJS({
         operatorFilter[id.UDT] = true;
         for (const name in that.filter.rules) {
           const lower = name.toLowerCase();
-          i3 = list.indexOf(lower);
+          i3 = list2.indexOf(lower);
           if (i3 < 0) {
             throw new Error(`${thisFileName}initRuleFilter: '${name}' not a valid rule or udt name`);
           }
@@ -62143,7 +62143,7 @@ var init_accounts = __esm({
 });
 
 // dist/src/cli.js
-import { readFileSync as readFileSync2, writeFileSync } from "node:fs";
+import { readFileSync as readFileSync3, writeFileSync as writeFileSync2 } from "node:fs";
 
 // dist/src/double.js
 import { createHash } from "node:crypto";
@@ -62365,7 +62365,7 @@ init_http();
 import { randomBytes as randomBytes3 } from "node:crypto";
 
 // dist/src/report.js
-import { readFileSync } from "node:fs";
+import { readFileSync as readFileSync2 } from "node:fs";
 
 // dist/src/catalog.js
 var EVIDENCE_FORMAT = "x402-conformance-evidence/2";
@@ -62823,6 +62823,156 @@ function label(r4) {
   return { ...r4, profile: e6.profile, basis: e6.basis, fix: DOCS + id.toLowerCase() };
 }
 
+// dist/src/evidence.js
+import { createHash as createHash2 } from "node:crypto";
+import { writeFileSync } from "node:fs";
+import { basename } from "node:path";
+
+// dist/src/catalogue-hash.js
+var CATALOGUE_SHA256 = "ea0db43eccccf8bd5d543f89dea5668e098c49b7e416dd2f47353376582cc5a5";
+
+// dist/src/nofollow.js
+var fetchNoFollow = (input2, init = {}) => (
+  // redirect comes last, so no caller's init can turn following back on.
+  fetch(input2, { ...init, redirect: "manual" })
+);
+var isRedirect = (status) => !!status && status >= 300 && status < 400;
+function redirectDetail(status, location) {
+  return { redirect: {
+    status,
+    location: location ?? null,
+    reason: `the route answered ${status} to ${location ?? "(no Location)"}; the probe does not follow redirects`
+  } };
+}
+
+// dist/src/source-commit.js
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+var SHA = /^[0-9a-f]{40}$/;
+var OURS = ["src/x402conf/source_commit.py", "tools/source_commit.py", "ts/src/source-commit.ts"];
+var HERE = dirname(fileURLToPath(import.meta.url));
+function git(root, ...args) {
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_"))), GIT_OPTIONAL_LOCKS: "0" };
+  try {
+    return execFileSync("git", ["-C", root, ...args], { env, encoding: "utf8", timeout: 2e4, stdio: ["ignore", "pipe", "ignore"] });
+  } catch {
+    return null;
+  }
+}
+function sourceCommit(here = HERE) {
+  const root = resolve(here, "../../..");
+  if (git(root, "rev-parse", "--show-prefix") === "\n" && git(root, "ls-files", "--error-unmatch", "--", ...OURS) !== null) {
+    const head = git(root, "rev-parse", "HEAD")?.trim() ?? "";
+    return SHA.test(head) && git(root, "status", "--porcelain", "--untracked-files=no") === "" ? head : null;
+  }
+  for (const p4 of [join(here, "source-commit.txt"), resolve(here, "../../src/source-commit.txt")]) {
+    try {
+      const text = readFileSync(p4, "utf8").trim();
+      return SHA.test(text) ? text : null;
+    } catch {
+    }
+  }
+  return null;
+}
+
+// dist/src/evidence.js
+var CATALOGUE_SCHEMA = "x402-conformance.check-catalog/2";
+var LOG_SCHEMA = "x402-conformance.request-log/1";
+var commit;
+function runAs(via2, env = process.env) {
+  if (env.X402CONF_RUN_AS === "hosted")
+    return "hosted";
+  if (via2 === "mcp")
+    return "mcp";
+  if (via2 === "action" || via2 === "gitlab" || env.GITHUB_ACTIONS === "true" || ["true", "1"].includes((env.CI ?? "").toLowerCase()))
+    return "ci";
+  return "cli";
+}
+function evidenceOf(results, target, via2, release, run_at, facts = {}) {
+  commit ??= sourceCommit();
+  const ids = results.filter((r4) => r4.status !== "not_run" && r4.status !== "unsupported").map((r4) => r4.check.split(" ")[0].replace(/:$/, ""));
+  return {
+    suite_version: release,
+    source_commit: commit,
+    catalogue_schema: CATALOGUE_SCHEMA,
+    catalogue_sha256: CATALOGUE_SHA256,
+    checks: [...new Set(ids)],
+    target,
+    run_as: runAs(via2),
+    os: `${process.platform} ${process.arch}`,
+    runtime: `node ${process.versions.node}`,
+    options: { ...facts.options ?? {} },
+    run_at,
+    log_file: facts.log?.file ?? null,
+    log_sha256: facts.log?.sha256 ?? null
+  };
+}
+var SECRET = /* @__PURE__ */ new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
+var BODY_MAX = 1 << 20;
+var sha = (b) => createHash2("sha256").update(b).digest("hex");
+var list = (h2) => [...new Headers(h2)].map(([k, v]) => [k, SECRET.has(k.toLowerCase()) ? "(not written)" : v]);
+function requestLog(base = fetchNoFollow) {
+  const entries = [];
+  const bodies = [];
+  const logged = async (input2, init) => {
+    const body = typeof init?.body === "string" ? Buffer.from(init.body) : null;
+    const entry = {
+      n: entries.length + 1,
+      at: (/* @__PURE__ */ new Date()).toISOString(),
+      method: (init?.method ?? "GET").toUpperCase(),
+      url: input2 instanceof Request ? input2.url : String(input2),
+      request_headers: list(init?.headers),
+      request_body: body ? { bytes: body.length, sha256: sha(body) } : null,
+      status: null,
+      headers: [],
+      body: "",
+      body_bytes_read: 0
+    };
+    entries.push(entry);
+    let r4;
+    try {
+      r4 = await base(input2, init);
+    } catch (e6) {
+      entry.error = e6 instanceof Error ? e6.name : "Error";
+      throw e6;
+    }
+    entry.status = r4.status;
+    entry.headers = list(r4.headers);
+    if (!r4.body)
+      return r4;
+    const [a4, b] = r4.body.tee();
+    bodies.push((async () => {
+      const reader = b.getReader();
+      const parts = [];
+      let n2 = 0;
+      try {
+        for (let c4 = await reader.read(); !c4.done && n2 < BODY_MAX; c4 = await reader.read()) {
+          parts.push(c4.value);
+          n2 += c4.value.length;
+        }
+      } catch {
+      }
+      reader.cancel().catch(() => void 0);
+      entry.body = Buffer.concat(parts).subarray(0, BODY_MAX).toString("utf8");
+      entry.body_bytes_read = n2;
+    })());
+    const out = new Response(a4, { status: r4.status, statusText: r4.statusText, headers: r4.headers });
+    Object.defineProperty(out, "url", { value: r4.url });
+    return out;
+  };
+  return {
+    fetch: logged,
+    async write(path, release) {
+      await Promise.race([Promise.all(bodies), new Promise((ok) => setTimeout(ok, 2e3).unref())]);
+      const text = [{ schema: LOG_SCHEMA, written_by: `x402-conformance-svm ${release}` }, ...entries].map((e6) => JSON.stringify(e6)).join("\n") + "\n";
+      writeFileSync(path, text);
+      return { file: basename(path), sha256: sha(text) };
+    }
+  };
+}
+
 // dist/src/provenance.js
 var REPO = "https://github.com/atsp-protocol/x402-conformance";
 function provenance(version3) {
@@ -62830,7 +62980,7 @@ function provenance(version3) {
 }
 
 // dist/src/report.js
-var VERSION = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
+var VERSION = JSON.parse(readFileSync2(new URL("../../package.json", import.meta.url), "utf8")).version;
 var REPO2 = "https://github.com/atsp-protocol/x402-conformance";
 var LINKS = {
   repo: REPO2,
@@ -62873,20 +63023,22 @@ function normalise(r4) {
     ...e6 ? { profile: e6.profile, basis: e6.basis } : {}
   };
 }
-function makeReport(kind, target, results, via2 = "library", error62) {
+function makeReport(kind, target, results, via2 = "library", error62, facts) {
   const rs = results.map(normalise);
   const failed = rs.filter((r4) => !r4.pass && r4.status !== "unsupported" && r4.status !== "not_applicable");
   const na = rs.filter((r4) => r4.status === "not_applicable").map((r4) => checkId2(r4.check));
   const unsupportedIds = rs.filter((r4) => r4.status === "unsupported").map((r4) => checkId2(r4.check));
+  const run_at = (/* @__PURE__ */ new Date()).toISOString();
   return {
     schema: REPORT_SCHEMA,
     tool: "x402-conformance-svm",
     version: VERSION,
     via: via2,
     kind,
-    run_at: (/* @__PURE__ */ new Date()).toISOString(),
+    run_at,
     target,
     provenance: provenance(VERSION),
+    evidence: evidenceOf(rs, target, via2, VERSION, run_at, facts),
     results: rs,
     summary: {
       checks: rs.length,
@@ -62900,20 +63052,6 @@ function makeReport(kind, target, results, via2 = "library", error62) {
     ...error62 ? { error: error62 } : {},
     links: LINKS
   };
-}
-
-// dist/src/nofollow.js
-var fetchNoFollow = (input2, init = {}) => (
-  // redirect comes last, so no caller's init can turn following back on.
-  fetch(input2, { ...init, redirect: "manual" })
-);
-var isRedirect = (status) => !!status && status >= 300 && status < 400;
-function redirectDetail(status, location) {
-  return { redirect: {
-    status,
-    location: location ?? null,
-    reason: `the route answered ${status} to ${location ?? "(no Location)"}; the probe does not follow redirects`
-  } };
 }
 
 // dist/src/signer.js
@@ -65287,7 +65425,7 @@ init_http();
 // dist/src/crash.js
 init_http();
 import { spawn } from "node:child_process";
-import { createHash as createHash2, randomBytes as randomBytes6 } from "node:crypto";
+import { createHash as createHash3, randomBytes as randomBytes6 } from "node:crypto";
 import http3 from "node:http";
 import https from "node:https";
 var R14 = "R14 a crash between a successful /settle and the response settles once, never asks the client to pay again, and ends delivered once or refused with the payment surfaced";
@@ -65315,7 +65453,7 @@ function paymentRef(payload) {
     const raw = Buffer.from(payload.transaction, "base64");
     if (raw.length >= 65 && raw[0] >= 1)
       return base583(raw.subarray(1, 65));
-    return createHash2("sha256").update(raw).digest("hex");
+    return createHash3("sha256").update(raw).digest("hex");
   }
   return "";
 }
@@ -66411,7 +66549,7 @@ async function startMockResource(facilitatorUrl, fault = "", port = 0) {
 }
 
 // dist/src/cli.js
-var VERSION2 = JSON.parse(readFileSync2(new URL("../../package.json", import.meta.url), "utf8")).version;
+var VERSION2 = JSON.parse(readFileSync3(new URL("../../package.json", import.meta.url), "utf8")).version;
 var USAGE = `x402conf-svm ${VERSION2}: resource-server checks R0-R11, R14 and R20 for x402 V2 servers (Solana devnet, Base Sepolia)
 
 usage:
@@ -66484,6 +66622,8 @@ Every run's JSON has the same check IDs and report fields as the Python CLI, the
 server and the Docker image. X402CONF_VIA names the entry point in the report and User-Agent (no telemetry).
 every subcommand also takes:
   --json      print the run as JSON (the default for probe, resource, live and mcp; demo prints a table without it)
+  --log       with resource, live or mcp: also write each request and its answer to this file, one JSON line each, and put
+              the file's sha256 into the results. Values of Authorization and Cookie headers are not written
   --list-checks  print the checks this subcommand can run, as JSON, and exit; nothing is sent
   --timeout   the longest any one request may take, in seconds
   --fail-on-unsupported  exit 3 when nothing failed but a check could not be graded (the default exits 0 and prints
@@ -66510,6 +66650,7 @@ var FLAGS = /* @__PURE__ */ new Set([
   "--operator-permission",
   "--method",
   "--body",
+  "--log",
   ...BINDING.map((b) => `--${b}`)
 ]);
 var BOOL = /* @__PURE__ */ new Set([
@@ -66634,6 +66775,10 @@ ${USAGE}`);
   }
   if (o4.cmd === "probe" && (o4["min-interval"] || o4["max-requests"])) {
     console.error("x402conf-svm: --min-interval and --max-requests go with resource, live or mcp (probe runs on loopback)");
+    return 2;
+  }
+  if (o4.log !== void 0 && o4.cmd === "probe") {
+    console.error("x402conf-svm: --log goes with resource, live or mcp");
     return 2;
   }
   if (o4.cmd !== "mcp" && (o4.tool || o4.arguments || o4["no-initialize"])) {
@@ -66775,17 +66920,31 @@ function via() {
   const v = process.env.X402CONF_VIA;
   return v && VIAS.includes(v) ? v : "cli-ts";
 }
-function finish(o4, kind, target, results, doc) {
-  const report = makeReport(kind, target, results, via(), doc.error);
-  Object.assign(doc, { schema: report.schema, via: report.via, kind, provenance: report.provenance, summary: report.summary, links: report.links });
+var GRADING = ["network", "method", "timeout", "max-requests", "retry", "full", "browser", "crash", "no-initialize", "tool", ...BINDING];
+var given = (o4) => ({
+  ...Object.fromEntries(GRADING.filter((k) => o4[k] !== void 0).map((k) => [k.replaceAll("-", "_"), BOOL.has(`--${k}`) ? true : o4[k]])),
+  ...o4.body !== void 0 ? { body: true } : {},
+  ...o4["operator-permission"] ? { operator_permission: true } : {}
+});
+function finish(o4, kind, target, results, doc, facts = {}) {
+  const report = makeReport(kind, target, results, via(), doc.error, { ...facts, options: { ...given(o4), ...facts.options ?? {} } });
+  Object.assign(doc, {
+    schema: report.schema,
+    via: report.via,
+    kind,
+    // evidence stays the name of the results format in these documents, so the object of XC-387 stands here (XC-385's rule)
+    provenance: { ...report.provenance, run: report.evidence },
+    summary: report.summary,
+    links: report.links
+  });
   const text = JSON.stringify(doc, null, 1);
   if (o4.out)
-    writeFileSync(o4.out, text + "\n");
+    writeFileSync2(o4.out, text + "\n");
   console.log(text);
   if (o4.share) {
     const c4 = anonymise(report);
     const path = o4.out ? o4.out.replace(/(\.json)?$/, ".case.json") : "x402-conformance-case.json";
-    writeFileSync(path, JSON.stringify(c4, null, 1) + "\n");
+    writeFileSync2(path, JSON.stringify(c4, null, 1) + "\n");
     const link = shareUrl(c4);
     console.error(link ? `x402conf-svm: anonymised case written to ${path}. Review it, then submit it here (nothing was sent):
 ${link}` : `x402conf-svm: nothing failed, so there is no case to share (${path} records the passing run).`);
@@ -66793,7 +66952,9 @@ ${link}` : `x402conf-svm: nothing failed, so there is no case to share (${path} 
   console.error(funnelFooter(report));
 }
 function pacedFetch(o4) {
-  return createPacedFetch({ minIntervalMs: o4["min-interval"] !== void 0 ? Number(o4["min-interval"]) * 1e3 : DEFAULT_MIN_INTERVAL_MS, maxRequests: o4["max-requests"] ? Number(o4["max-requests"]) : void 0 });
+  const log = o4.log ? requestLog() : void 0;
+  const f4 = createPacedFetch({ fetch: log?.fetch, minIntervalMs: o4["min-interval"] !== void 0 ? Number(o4["min-interval"]) * 1e3 : DEFAULT_MIN_INTERVAL_MS, maxRequests: o4["max-requests"] ? Number(o4["max-requests"]) : void 0 });
+  return Object.assign(f4, { facts: async () => log ? { log: await log.write(o4.log, VERSION2) } : {} });
 }
 var pacing = (o4, f4) => ({
   min_interval_s: o4["min-interval"] !== void 0 ? Number(o4["min-interval"]) : DEFAULT_MIN_INTERVAL_MS / 1e3,
@@ -66807,7 +66968,7 @@ async function resourceMain(o4) {
   let body;
   if (o4.body !== void 0) {
     try {
-      body = readFileSync2(o4.body, "utf8");
+      body = readFileSync3(o4.body, "utf8");
     } catch (e6) {
       console.error(`x402conf-svm: --body ${o4.body} could not be read: ${e6 instanceof Error ? e6.message : String(e6)}`);
       return 2;
@@ -66831,7 +66992,7 @@ async function resourceMain(o4) {
     pacing: pacing(o4, f4),
     ...method !== "GET" ? { method, operator_permission: o4["operator-permission"] ?? null } : {}
   };
-  finish(o4, "resource-402", o4.url, report.results, doc);
+  finish(o4, "resource-402", o4.url, report.results, doc, await f4.facts());
   const failed = report.results.filter((r4) => !r4.pass && r4.status !== "unsupported" && r4.status !== "not_applicable").some((r4) => !(r4.severity === "warning" && !decidesListing(checkId(r4.check))));
   return exitFor(report.results, !!o4["fail-on-unsupported"], failed);
 }
@@ -66884,7 +67045,7 @@ async function liveMain(o4) {
   doc.pacing = pacing(o4, f4);
   if (skipped.length)
     doc.skipped = skipped;
-  finish(o4, "resource-402", o4.url, results, doc);
+  finish(o4, "resource-402", o4.url, results, doc, await f4.facts());
   return exitFor(results, !!o4["fail-on-unsupported"], results.some((r4) => !r4.pass && r4.status === "fail" && r4.severity !== "warning"));
 }
 async function mcpMain(o4) {
@@ -66918,7 +67079,7 @@ async function mcpMain(o4) {
   doc.pacing = pacing(o4, f4);
   if (skipped.length)
     doc.skipped = skipped;
-  finish(o4, "resource-402", o4.url, results, doc);
+  finish(o4, "resource-402", o4.url, results, doc, await f4.facts());
   return exitFor(results, !!o4["fail-on-unsupported"], results.some((r4) => !r4.pass && r4.status === "fail" && r4.severity !== "warning"));
 }
 function table(results) {
@@ -66969,7 +67130,7 @@ ${USAGE}`);
   }
   const secs = ((Date.now() - t0) / 1e3).toFixed(1);
   if (o4.out) {
-    writeFileSync(o4.out, JSON.stringify({
+    writeFileSync2(o4.out, JSON.stringify({
       tool: `x402-conformance-svm ${VERSION2}`,
       evidence: EVIDENCE_FORMAT,
       provenance: provenance(VERSION2),

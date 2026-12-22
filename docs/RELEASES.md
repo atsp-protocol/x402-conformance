@@ -7,6 +7,12 @@ and [COVERAGE.md](COVERAGE.md) is what the suite covers today; this page is the 
 signed with my owner key (`guard/owner.pub`). Release tags from v1.4.0 on are signed with my SSH release key, and the
 `v1` tag always points at the latest 1.x release.
 
+Each package names the commit it was built from (XC-387). npm writes it by itself when it packs. The Python package needs
+one command first, from a clean checkout of the release tag:
+
+    python3 tools/source_commit.py      # writes the commit, refuses a tree with uncommitted changes
+    python3 -m build
+
 The npm MCP package is published with `npm run release` in `ts/mcp`, after `x402-conformance-svm`. In this repository it
 depends on the core package by path (`file:..`), which no registry can serve, so the release command publishes a packed
 copy that names the released range and then installs it from the registry in an empty folder. `npm publish` in that

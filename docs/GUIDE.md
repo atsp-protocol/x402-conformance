@@ -260,6 +260,24 @@ Every result carries its **profile** (`normative`: the spec says MUST; `security
 leaves open; `resilience`: behaviour under failure), its spec **basis** and a **fix** link (results format
 `x402-conformance-evidence/2`).
 
+**What produced a report.** Every report has an `evidence` object: the suite's version and source commit, the name and
+sha256 of the check catalogue, the ids that were graded, the target, how it was run (`cli`, `ci`, `mcp`, or `hosted` for
+the suite's HTTP server, mine or a copy of it), the system and runtime, the options that change grading, the time, and
+the name and sha256 of the log when one was written. In the documents the command lines print, it stands inside each target's result (Python) or in `provenance.run`
+(TypeScript). The commit is `null` when the copy that ran doesn't know it. `--log FILE` on `x402conf resource` and on
+`x402conf-svm resource`, `live` and `mcp` writes each request with its answer; values of `Authorization` and `Cookie`
+headers are not written. Addresses are written as you gave them, so don't share a log of an address that holds a secret
+in its query.
+
+    x402conf resource https://api.example.com/paid --log run.jsonl > run.json
+    x402conf evidence verify run.json --log run.jsonl
+
+`verify` wants the object in every target's result, and its target and checks as that result has them. It compares the
+catalogue's hash with the one of the release the report names, the log's hash with the log, and the commit with that
+release's where it is known. It exits 1 on any difference and reads files only. A run from a checkout of
+`main` differs from the last release, and `verify` says so. It is no signature: whoever can edit the report can edit this
+object too.
+
 **Safety suite (`x402conf offline` and `devnet`, F1-F23, F3a, F14a and S5; F16 in the suite's own tests):** a malformed payment accepted (F1), an
 underpayment accepted (F2), a payment settled twice (F3), a memo or nonce replayed (F4), success before confirmation,
 or `settlement_pending` without a transaction and network (F5), a timeout or garbage answer credited (F6), a pending

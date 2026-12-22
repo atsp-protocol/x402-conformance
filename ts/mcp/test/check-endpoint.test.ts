@@ -46,7 +46,8 @@ test("GET /check answers the report the MCP check tool gives, from one unpaid GE
   // XC-346. The two reports come from two requests, and P12's detail holds how long its own request took: that
   // number is left out of the comparison, like the report's time. Each report must hold one, as a number.
   for (const r of [http, mcp]) {
-    delete r.via; delete r.run_at;
+    assert.equal(r.evidence.run_as, "hosted");
+    delete r.via; delete r.run_at; delete r.evidence.run_at;
     const timed = r.results.filter((c: any) => String(c.check).startsWith("P12 "));
     assert.equal(timed.length, 1, "one P12 result");
     assert.equal(typeof timed[0].detail.ms, "number");

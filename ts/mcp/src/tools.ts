@@ -35,7 +35,7 @@ const reportOutput: z.ZodRawShape = {
   summary: z.object({ checks: z.number(), failed: z.number(), failed_ids: z.array(z.string()), unsupported: z.boolean() })
     .passthrough(),
   results: z.array(z.record(z.string(), z.unknown())),
-  provenance: z.unknown().optional(), links: z.unknown().optional(), error: z.string().optional(),
+  provenance: z.unknown().optional(), evidence: z.record(z.string(), z.unknown()).optional(), links: z.unknown().optional(), error: z.string().optional(),
 };
 
 let double: Double | null = null;

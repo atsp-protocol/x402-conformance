@@ -119,8 +119,10 @@ Nothing is stored: client ids, codes and tokens are signed with OAUTH_SIGNING_KE
 in an hour); the GitHub token is used once to read the login and id and dropped. Changing the signing key signs every
 client out. Setting some of the five but not all makes the container refuse to start.
 
-Then:
+Then write the commit into the image's sources, so that each report of the hosted check names it, and deploy. The first
+command refuses a tree with uncommitted changes:
 
+    (cd ../../.. && python3 tools/source_commit.py)
     npx wrangler deploy
     npx wrangler containers list
     curl -fsS "$(python3 -c "import json;print(json.load(open('../hosts.json'))['mcp_base'])")/healthz"
