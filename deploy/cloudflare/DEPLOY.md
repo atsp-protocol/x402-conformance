@@ -74,7 +74,8 @@ nothing; exit 1 means that somebody was charged for nothing.
 Cold start (XC-356). An idle container stops, and the first caller after that starts it again. The front Worker holds that
 caller, asks the server inside for `/healthz` until it answers (at most 30 s), and then forwards the request, once. The
 answer carries `X-Container-Start-Ms`, the milliseconds it was held; an answer from a running container carries no such
-header. A container that does not start in that time is a 503 with `Retry-After`. Right after a deploy the first call
+header. A container that does not start in that time is a 503 with `Retry-After`. Every 429 and 503 says whether anything
+ran, when to come back and an id (XC-360, ts/mcp/README.md); the id holds nothing of the caller and is written to no log. Right after a deploy the first call
 meets a new container: `python3 tools/cold_start_probe.py --live --go` measures it, once. On 22 Dec 2026, at
 c68ee97e: 200 in 1.87 s, held 1,610 ms, no retry; five warm calls in 0.13 to 0.15 s (evidence/cold-start/).
 

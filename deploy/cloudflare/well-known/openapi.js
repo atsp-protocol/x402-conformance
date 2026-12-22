@@ -59,21 +59,21 @@ export default {
       }
      },
      "429": {
-      "description": "More than the allowed requests a minute from one address; retry after Retry-After seconds",
+      "description": "More than the allowed requests a minute from one address. Nothing ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "type": "object"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
      },
      "503": {
-      "description": "No slot came free in time, or the service is starting; retry after Retry-After seconds",
+      "description": "No slot came free in time, or the service is starting or did not answer. ran says whether anything ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Error"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
@@ -178,21 +178,21 @@ export default {
       }
      },
      "429": {
-      "description": "More than the allowed requests a minute from one address; retry after Retry-After seconds",
+      "description": "More than the allowed requests a minute from one address. Nothing ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "type": "object"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
      },
      "503": {
-      "description": "Not charged: no slot came free in time, or the service is starting; retry after Retry-After seconds",
+      "description": "No slot came free in time (not charged), or the service is starting or did not answer. ran says whether anything ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Error"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
@@ -237,21 +237,21 @@ export default {
       }
      },
      "429": {
-      "description": "More than the allowed requests a minute from one address; retry after Retry-After seconds",
+      "description": "More than the allowed requests a minute from one address. Nothing ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "type": "object"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
      },
      "503": {
-      "description": "No slot came free in time, or the service is starting; retry after Retry-After seconds",
+      "description": "No slot came free in time, or the service is starting or did not answer. ran says whether anything ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Error"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
@@ -299,7 +299,7 @@ export default {
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Error"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
@@ -356,7 +356,7 @@ export default {
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Error"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
@@ -922,6 +922,41 @@ export default {
     "properties": {
      "error": {
       "type": "string"
+     }
+    }
+   },
+   "Refusal": {
+    "type": "object",
+    "required": [
+     "error",
+     "ran",
+     "not_done",
+     "retry_after_s",
+     "request_id"
+    ],
+    "properties": {
+     "error": {
+      "description": "In words; on a JSON-RPC answer the error object, with the same facts in its data"
+     },
+     "ran": {
+      "enum": [
+       false,
+       null
+      ],
+      "description": "false: nothing ran. null: the request was passed on and no answer came back, so it is not known. Also in X-Ran"
+     },
+     "not_done": {
+      "type": "string",
+      "description": "What did not happen, in words"
+     },
+     "retry_after_s": {
+      "type": "integer",
+      "description": "Seconds; also in Retry-After"
+     },
+     "request_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "An id to quote; also in X-Request-Id. Send your own in that form and it is used. It holds nothing of the caller"
      }
     }
    },

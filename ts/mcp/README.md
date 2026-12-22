@@ -36,6 +36,19 @@ The same server runs from the Docker image, which starts it on stdio when given 
 JSON, free. Percent-encode the URL. [openapi.json](https://mcp.x402conformance.dev/openapi.json) describes every hosted
 HTTP route.
 
+### When the hosted server refuses
+
+A 429 (more than 600 requests a minute from one address) and a 503 (no slot came free, the service is starting, or it did not
+answer) carry the same facts in the JSON body and as headers. On a JSON-RPC answer they are in `error.data` too, and on a tool's
+"busy" result in `_meta["x402-conformance/refusal"]`.
+
+| field | header | meaning |
+|---|---|---|
+| `ran` | `X-Ran` | `false`: nothing ran. `null` (`unknown`): the request was passed on and no answer came back, so it is not known |
+| `not_done` | | what did not happen, in words; for a paid request also that nothing was charged |
+| `retry_after_s` | `Retry-After` | when to come back |
+| `request_id` | `X-Request-Id` | an id to quote. Send your own, 32 hexadecimal digits in lower case, and it is used |
+
 ### When a paid run is not served
 
 `x402_full_run` and `GET /full-run` take one payment for one run. An answer that is no run carries these fields, in the

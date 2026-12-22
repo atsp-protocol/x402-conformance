@@ -31,6 +31,7 @@ import { z } from "zod";
 import { CODE_HEADER, CODE_META, FACILITATOR_TIMEOUT_MS, FIELDS_META, Payments, WatchedFacilitator, callerGone, pay, redeem,
   type End, type Limits, type PaidCall } from "./charge.js";
 import { BusyError, queueFromEnv, targetHost, type RunQueue } from "./queue.js";
+import { BUSY, REFUSAL_META, facts, refusal, sendRefusal } from "./refusal.js";
 import { GATED, R24_LABEL, fetchPermission, notAllowed, type Permission } from "./permission.js";
 import {
   checkDiscovery, checkPaymentRequired, D1, explain, funnelFooter, makeReport, probeMalformedHeader, probeUnpaidHead,
@@ -217,8 +218,11 @@ const queuedRun = (args: any, via: Via = "mcp", stop?: AbortSignal) => {
   return isHttp(args.url) ? inRunQueue(args.url, run, stop) : run();   // not an http URL: refused at once, nothing to wait for
 };
 const busy = (e: unknown) => e instanceof BusyError;
+const BUSY_AGAIN_S = 30;
+const NOT_CHARGED = "the run was not made and nothing was charged";
+const NOT_RUN = "the run was not made";
 /** The answer when a run could not be made: nothing was charged. */
-const failed: PaidCall<unknown>["failed"] = (e) => ({ status: busy(e) ? 503 : 400, retryAfterS: busy(e) ? 30 : null,
+const failed: PaidCall<unknown>["failed"] = (e) => ({ status: busy(e) ? BUSY : 400, retryAfterS: busy(e) ? BUSY_AGAIN_S : null,
   error: `not charged: ${e instanceof Error ? e.message : String(e)}` });
 
 const isHttp = (u: string) => { try { return ["http:", "https:"].includes(new URL(u).protocol); } catch { return false; } };
@@ -290,7 +294,8 @@ export function registerPaidTool(mcp: McpServer, tier: PaidTier, caller?: { arri
       if (end.kind === "gone") return { isError: true, content: [{ type: "text" as const, text: "not charged: the caller left" }] };
       if (end.kind === "offer") return { ...await paymentError(end.error), _meta: { [FIELDS_META]: end.fields } };
       if (end.kind === "told") {
-        const told = { error: end.error, ...end.fields };
+        const told = { error: end.error, ...end.fields, ...(end.status === BUSY ? facts({ error: end.error, notDone: NOT_CHARGED,
+          retryAfterS: end.fields.retry_after_s ?? BUSY_AGAIN_S }) : {}) };
         return { isError: true, structuredContent: told, content: [{ type: "text" as const, text: JSON.stringify(told) }], _meta: { [FIELDS_META]: end.fields } };
       }
       end.delivered(!call.gone.aborted);
@@ -306,7 +311,8 @@ export function registerPaidTool(mcp: McpServer, tier: PaidTier, caller?: { arri
           const run = await queuedRun(args);
           return { content: [{ type: "text" as const, text: run.text }], _meta: { "x402-conformance/free-run": project } };
         } catch (e) {
-          return { isError: true, content: [{ type: "text" as const, text: e instanceof Error ? e.message : String(e) }] };
+          return { isError: true, content: [{ type: "text" as const, text: e instanceof Error ? e.message : String(e) }],
+            ...(busy(e) ? { _meta: { [REFUSAL_META]: facts({ error: "", notDone: NOT_RUN, retryAfterS: BUSY_AGAIN_S }) } } : {}) };
         }
       }
     }
@@ -340,6 +346,9 @@ export async function handleFullRun(req: IncomingMessage, res: ServerResponse, t
   const answer = async (end: End<{ data: unknown }>): Promise<void> => {
     if (end.kind === "gone") { res.destroy(); return; }
     if (end.kind === "offer") return required(end.error, { error: end.error, ...end.fields });
+    if (end.kind === "told" && end.status === BUSY) {
+      return sendRefusal(res, refusal(BUSY, { error: end.error, notDone: NOT_CHARGED, retryAfterS: end.fields.retry_after_s ?? BUSY_AGAIN_S }, { fields: end.fields }));
+    }
     if (end.kind === "told") return send(end.status, { error: end.error, ...end.fields },
       end.fields.retry_after_s === null ? {} : { "retry-after": String(end.fields.retry_after_s) });
     res.once("finish", () => end.delivered(true));
@@ -357,7 +366,7 @@ export async function handleFullRun(req: IncomingMessage, res: ServerResponse, t
         const run = await queuedRun(args, "http");
         return send(200, run.data, { "X402-CONFORMANCE-FREE-RUN": project });
       } catch (e) {
-        if (busy(e)) return send(503, { error: (e as Error).message }, { "retry-after": "30" });
+        if (busy(e)) return sendRefusal(res, refusal(BUSY, { error: (e as Error).message, notDone: NOT_RUN, retryAfterS: BUSY_AGAIN_S }));
         return send(400, { error: e instanceof Error ? e.message : "invalid request" });
       }
     }
