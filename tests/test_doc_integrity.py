@@ -134,5 +134,28 @@ class DocIntegrity(unittest.TestCase):
         self.assertEqual(latest.group(1), TREE_VERSION)
 
 
+class TestKeys(unittest.TestCase):
+    def test_the_threat_model_names_where_each_test_key_comes_from(self):
+        text = (ROOT / "docs" / "THREAT-MODEL.md").read_text(encoding="utf-8")
+        row = next(line for line in text.splitlines() if line.startswith("| T7 "))
+        self.assertIn("the probes make theirs in memory", row)
+        self.assertIn("only the devnet runner reads its keypairs from a directory outside the repository", row)
+        self.assertNotIn("throwaway keypairs from a directory", row)
+
+
+class BadgeTerms(unittest.TestCase):
+    def test_the_badge_terms_name_what_the_site_reads_from_another_host(self):
+        terms = " ".join((ROOT / "docs" / "BADGE.md").read_text(encoding="utf-8").split())
+        reads = set()
+        for page in (ROOT / "docs" / "site").rglob("*.html"):
+            for attrs, code in re.findall(r"<script\b([^>]*)>(.*?)</script>", page.read_text(encoding="utf-8"), re.S | re.I):
+                if "application/ld+json" not in attrs.lower():
+                    reads |= set(re.findall(r"https?://([a-z0-9.-]+(?:/[a-z0-9._-]+)?)", code, re.I))
+        reads = {r for r in reads if not r.startswith("atsp-protocol.github.io")}
+        self.assertTrue(reads, "the stats page reads the hosted counters")
+        for r in reads:
+            self.assertIn(r, terms, "docs/BADGE.md names each address the site reads from another host")
+
+
 if __name__ == "__main__":
     unittest.main()

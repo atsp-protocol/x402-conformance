@@ -87,6 +87,8 @@ class CheckEndpoint(unittest.TestCase):
         routes = set(re.findall(r'=== "(/[a-z][^"]*|/\.well-known/[^"]*)"', code))
         for must in ("/check", "/stats", "/healthz", "/full-run", "/openapi.json", "/llms.txt", "/.well-known/agent.json"):
             self.assertIn(must, routes, "the scan of the code finds the routes")
+        # XC-338 lists the sign-in routes too; EveryRoute below holds them against oauth.ts
+        doc["paths"] = {p: ops for p, ops in doc["paths"].items() if not any(op.get("x-optional") for op in ops.values())}
         self.assertEqual(set(doc["paths"]), routes | {"/mcp", "/stats/badge/{metric}.json"})
         self.assertEqual(doc["openapi"], "3.1.0")
         with open(os.path.join(ROOT, "deploy", "cloudflare", "hosts.json"), encoding="utf-8") as f:
@@ -122,6 +124,28 @@ class CheckEndpoint(unittest.TestCase):
             self.assertEqual(O.main(["--check", "--root", d]), 0)
             os.remove(os.path.join(d, O.MODULE))
             self.assertEqual(O.main(["--check", "--root", d]), 1, "a missing file is stale")
+
+
+class EveryRoute(unittest.TestCase):
+    def test_every_served_route_sign_in_included_is_described(self) -> None:
+        with open(os.path.join(ROOT, "ts", "mcp", "src", "oauth.ts"), encoding="utf-8") as f:
+            code = f.read()
+        block = re.search(r"export const OAUTH_PATHS = \[([^\]]*)\]", code)
+        assert block is not None
+        served = set(re.findall(r'"(/[^"]+)"', block.group(1)))
+        self.assertEqual(len(served), 7)
+        doc = O.document()
+        optional = {p: ops for p, ops in doc["paths"].items() if any(op.get("x-optional") for op in ops.values())}
+        self.assertEqual(set(optional), served, "each sign-in route is described, and only those are optional")
+        for path, ops in optional.items():
+            for method, op in ops.items():
+                self.assertIn("only when sign-in is on", op["description"], path)
+                self.assertIn("404", op["responses"], path)
+                near = [m for m in re.findall(r'req\.method === "(\w+)" && path(?: === |\.startsWith\()"([^"]+)"', code)
+                        if path == m[1] or path.startswith(m[1] + "/")]
+                self.assertEqual({m[0].lower() for m in near}, {method}, f"{path}: the method the code answers")
+        ids = [op["operationId"] for ops in doc["paths"].values() for op in ops.values()]
+        self.assertEqual(len(ids), len(set(ids)))
 
 
 if __name__ == "__main__":
