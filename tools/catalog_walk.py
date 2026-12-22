@@ -487,10 +487,11 @@ def fat_header() -> Iterator[str]:
 
 @contextmanager
 def paid_402(body: Callable[[dict[str, Any]], bytes] = lambda offer: b"", first_wait: float = 0.0,
-             extensions: dict[str, Any] | None = None) -> Iterator[str]:
+             extensions: dict[str, Any] | None = None, post: int = 402) -> Iterator[str]:
     """A paid URL that answers every GET and HEAD 402 with a sound offer in PAYMENT-REQUIRED, `body(offer)` beside it,
     and its FIRST answer only after `first_wait` seconds (XC-346: the faults of P11 and P12). With `extensions`, the
-    offer carries them (XC-347: a bazaar declaration for P13)."""
+    offer carries them (XC-347: a bazaar declaration for P13). A POST is answered like a GET, or with the status
+    `post` and no offer (XC-348: the fault of P14 is a 400 to the request the route is declared to take)."""
     served = []
 
     class Paid(http.server.BaseHTTPRequestHandler):
@@ -512,6 +513,17 @@ def paid_402(body: Callable[[dict[str, Any]], bytes] = lambda offer: b"", first_
 
         do_HEAD = do_GET
 
+        def do_POST(self) -> None:
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            if post == 402:
+                return self.do_GET()
+            raw = json.dumps({"error": "bad request"}).encode()
+            self.send_response(post)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
         def log_message(self, *a: Any) -> None:
             pass
 
@@ -522,6 +534,17 @@ def paid_402(body: Callable[[dict[str, Any]], bytes] = lambda offer: b"", first_
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+@contextmanager
+def declared_body() -> Iterator[str]:
+    """XC-348. A file with the body a route is declared to take, for --body."""
+    d = Path(tempfile.mkdtemp())
+    try:
+        (d / "request.json").write_text(json.dumps({"city": "Zurich"}), encoding="utf-8")
+        yield str(d / "request.json")
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 # XC-347. A declaration that is right, and one with bodyFields, which its own schema allows: P9 passes both, P13 names it.
@@ -623,7 +646,8 @@ def run_all() -> dict[str, Said]:
     results: dict[str, Said] = {}
     with python_builds() as (base, nothing, cases), fat_header() as fat, wrong_tool() as tool, \
             paid_402(other_terms) as other, ExitStack() as slow, \
-            paid_402(extensions=BAZAAR_CLEAN) as bazaar, paid_402(extensions=BAZAAR_BODYFIELDS) as fields:
+            paid_402(extensions=BAZAAR_CLEAN) as bazaar, paid_402(extensions=BAZAAR_BODYFIELDS) as fields, \
+            paid_402() as takes_post, paid_402(post=400) as refuses_post, declared_body() as request:
         job("x402conf-svm mcp", command, ["x402conf-svm", "mcp", "--url", tool, "--tool", "forecast", "--no-initialize"])
         job("x402conf live", command, ["x402conf", "live", base])
         job("x402conf live", command, ["x402conf", "live", nothing])
@@ -638,6 +662,10 @@ def run_all() -> dict[str, Said]:
             # XC-347. P13: a clean bazaar declaration, and one with bodyFields
             job(name, command, [*name.split(), *url, bazaar])
             job(name, command, [*name.split(), *url, fields])
+            # XC-348. P14: the declared POST is answered 402, and it is answered 400. live sends GET only
+            if not name.endswith(" live"):
+                job(name, command, [*name.split(), *url, takes_post, "--method", "POST", "--body", request])
+                job(name, command, [*name.split(), *url, refuses_post, "--method", "POST", "--body", request])
             for c in cases:
                 # the Range's P6 header is 20 KB: Node reads no answer over 16 KB, and both TypeScript commands report
                 # that under P6 (XC-352). The header of fat_header above is the P6 case whose size they can measure.

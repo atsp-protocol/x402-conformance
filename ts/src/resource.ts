@@ -21,6 +21,10 @@ export const P11 = "P11 a JSON body sent beside PAYMENT-REQUIRED carries the sam
 export const P12 = "P12 the first 402 arrives within 10 seconds (no rule in the pinned spec: a warning)";
 export const CHALLENGE_MAX_MS = 10_000;
 const TERMS = ["network", "asset", "payTo", "amount"] as const;
+// XC-348: a seller that refuses an empty or invalid body before it asks for payment does right. The fault is the other
+// one: the request the route is declared to take is itself turned away, so a buyer never sees a price.
+export const P14 = "P14 the request a route is declared to take, with its method and its body, is answered 402 (no rule in the " +
+  "pinned spec: a warning)";
 /** The V1 names of the two networks the suite itself pays on, as CAIP-2. Any other pair of notations is not compared. */
 const V1_CAIP2: Record<string, string> = { "solana-devnet": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "base-sepolia": "eip155:84532" };
 /** Scheme and network prefixes whose default payment flow is not authorization, as in harness.py. */
@@ -281,6 +285,22 @@ export function otherChallengeHeaders(headers: Record<string, string>): string[]
   return Object.keys(headers).filter((k) => k !== "payment-required" && (k.includes("payment") || k.includes("x402"))).sort();
 }
 
+/** P14 on the one unpaid request that was sent. null when it does not apply: the caller declared no request (a method
+ * that takes a body, and a body that is not empty), or the answer was no 4xx (a 2xx, a 3xx or a 5xx is P1's to judge).
+ * A declared request answered 402 passes; one answered with another 4xx fails, as a warning. declared_request in
+ * harness.py is the same. */
+export function declaredRequest(status: number, method?: string, body?: string): CheckResult | null {
+  const m = (method ?? "GET").toUpperCase();
+  if (m === "GET" || m === "HEAD" || body === undefined || body === null || !body.trim()) return null;
+  if (status !== 402 && !(status >= 400 && status < 500)) return null;
+  const detail: Record<string, unknown> = { method: m, http: status };
+  if (status !== 402) {
+    detail.error = `the declared ${m} request, with the body the caller gave as valid, was answered ${status} where a 402 is ` +
+      "due, so a buyer never sees a price";
+  }
+  return r(P14, status === 402, detail, "warning");
+}
+
 export function check402(resp: Answer): CheckResult[] {
   if (resp.status !== 402) {
     const ev = p1Evidence(resp);
@@ -402,7 +422,9 @@ export async function checkPaymentRequired(url: string,
   const via = opts.via ?? "library";
   refuseRoute(url, opts);   // a body with GET, or another method off loopback without permission: before anything is sent
   try {
-    return makeReport("resource-402", url, tagMethod(check402(await fetch402(url, opts)) as any, opts) as any, via);
+    const answer = await fetch402(url, opts);
+    const p14 = declaredRequest(answer.status, opts.method, opts.body);
+    return makeReport("resource-402", url, tagMethod([...check402(answer), ...(p14 ? [p14] : [])] as any, opts) as any, via);
   } catch (e) {
     return makeReport("resource-402", url, unreadable(e), via);
   }

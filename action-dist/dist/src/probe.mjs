@@ -62772,6 +62772,11 @@ var CATALOG = {
     "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning)",
     "listing": false
   },
+  "P14": {
+    "profile": "resilience",
+    "basis": "No rule in the pinned spec: a seller may refuse an empty or invalid body before it asks for payment. P14 applies only when the caller declares the request, its method and a body: a declared request answered with another 4xx than 402 shows a buyer no price (a warning)",
+    "listing": false
+  },
   "P13": {
     "profile": "resilience",
     "basis": "No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): bodyFields is not a field of the pinned extension, which names body and bodyType, and by sellers' reports some validators refuse a NUL escape in a schema pattern (a warning)",
@@ -63532,6 +63537,7 @@ var P11 = "P11 a JSON body sent beside PAYMENT-REQUIRED carries the same terms a
 var P12 = "P12 the first 402 arrives within 10 seconds (no rule in the pinned spec: a warning)";
 var CHALLENGE_MAX_MS = 1e4;
 var TERMS = ["network", "asset", "payTo", "amount"];
+var P14 = "P14 the request a route is declared to take, with its method and its body, is answered 402 (no rule in the pinned spec: a warning)";
 var V1_CAIP2 = { "solana-devnet": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "base-sepolia": "eip155:84532" };
 var NON_AUTHORIZATION_DEFAULTS = [["upto", "solana:"]];
 var CAIP2 = /^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$/;
@@ -63772,6 +63778,18 @@ function bodyAgainstHeader(body, header2) {
 function otherChallengeHeaders(headers) {
   return Object.keys(headers).filter((k) => k !== "payment-required" && (k.includes("payment") || k.includes("x402"))).sort();
 }
+function declaredRequest(status, method, body) {
+  const m4 = (method ?? "GET").toUpperCase();
+  if (m4 === "GET" || m4 === "HEAD" || body === void 0 || body === null || !body.trim())
+    return null;
+  if (status !== 402 && !(status >= 400 && status < 500))
+    return null;
+  const detail = { method: m4, http: status };
+  if (status !== 402) {
+    detail.error = `the declared ${m4} request, with the body the caller gave as valid, was answered ${status} where a 402 is due, so a buyer never sees a price`;
+  }
+  return r(P14, status === 402, detail, "warning");
+}
 function check402(resp) {
   if (resp.status !== 402) {
     const ev = p1Evidence(resp);
@@ -63910,7 +63928,9 @@ async function checkPaymentRequired(url2, opts = {}) {
   const via2 = opts.via ?? "library";
   refuseRoute(url2, opts);
   try {
-    return makeReport("resource-402", url2, tagMethod(check402(await fetch402(url2, opts)), opts), via2);
+    const answer = await fetch402(url2, opts);
+    const p14 = declaredRequest(answer.status, opts.method, opts.body);
+    return makeReport("resource-402", url2, tagMethod([...check402(answer), ...p14 ? [p14] : []], opts), via2);
   } catch (e6) {
     return makeReport("resource-402", url2, unreadable(e6), via2);
   }
@@ -63944,6 +63964,7 @@ var keepBudget = (e6) => {
     throw e6;
   return null;
 };
+var NO_ALLOW = "the 405 carries no Allow header, so a client cannot learn which methods the route takes (RFC 9110 15.5.6 asks for one)";
 var R16A = "R16a an unpaid HEAD on a paid route never reaches the handler: 402 with PAYMENT-REQUIRED like GET, or refused with 405";
 function bazaarCall(header2) {
   let pr;
@@ -64004,6 +64025,7 @@ async function probeUnpaidHead(url2, opts = {}) {
   const refused = head?.status === 405 && !paymentResponse;
   const pass = head?.status === 402 && offers > 0 || refused;
   const mismatch = head?.status === 402 ? bazaarMismatch(getPr, h2) : null;
+  const noAllow = head?.status === 405 && !(head.headers.get("allow") ?? "").trim();
   return [{
     check: R16A,
     pass,
@@ -64016,7 +64038,7 @@ async function probeUnpaidHead(url2, opts = {}) {
       ...head?.status === 405 ? { allow: head.headers.get("allow"), head_payment_response: paymentResponse } : {},
       ...refused ? { note: "HEAD is refused with 405 before any handler runs, so it is never served for free" } : {},
       ...head && head.status >= 200 && head.status < 300 ? { error: "an unpaid HEAD reached the protected handler" } : !pass ? { error: "the unpaid HEAD was neither answered 402 with a PAYMENT-REQUIRED offer nor refused with 405" } : {},
-      ...mismatch ? { warnings: [mismatch] } : {}
+      ...mismatch ? { warnings: [mismatch] } : noAllow ? { warnings: [{ severity: "warning", warning: NO_ALLOW }] } : {}
     }
   }];
 }
@@ -66311,7 +66333,7 @@ var BOOL = /* @__PURE__ */ new Set([
 FLAGS.add("--timeout");
 var RUNS = {
   probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R23 R27 R28 R30",
-  resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13",
+  resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P14",
   live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 R16a R24",
   mcp: "P3 P4 P5 P7 X1",
   demo: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10"

@@ -125,6 +125,8 @@ for a route paid on POST only), any network, V1 or V2:**
 - **P13** the bazaar declaration names a field `bodyFields`, or a pattern in its schema holds a NUL escape (warning;
   your own schema allows it, so P9 passes, and a catalogue may still drop the route; only when the 402 carries the
   extension)
+- **P14** the request you declared, with `--method POST --body FILE`, was answered 400, 404 or 405 where a 402 is due
+  (warning; refusing an empty or invalid body before payment is right and is never graded)
 
 Live targets are paced: at least 5 s between requests to a non-loopback host (`--min-interval`), an optional cap on the
 whole run (`--max-requests`), and one line per request on stderr. `x402conf-svm live --url <paid-url>` adds R16a and

@@ -1,5 +1,5 @@
 // A resource server that passes every check of `probe` and `probe --full`, on Solana devnet and Base Sepolia. server.ts
-// is the stock SDK server; this one adds what the stock SDK leaves to you. It serves GET /paid ($0.01).
+// is the stock SDK server; this one adds what the stock SDK leaves to you. It serves GET /paid and POST /paid ($0.01).
 //
 // One record per signed payment decides every answer:
 //   settling   /verify or /settle is running: another request with the same payment is refused
@@ -35,6 +35,13 @@ interface Payment {
   end: () => void;
 }
 
+/** Whether a POST carries what this route takes: a JSON object, in at most 64 KB. */
+async function takesBody(rq: http.IncomingMessage): Promise<boolean> {
+  let raw = "";
+  for await (const chunk of rq) { raw += chunk; if (raw.length > 65_536) return false; }
+  try { const v = JSON.parse(raw); return typeof v === "object" && v !== null && !Array.isArray(v); } catch { return false; }
+}
+
 export async function startHardenedServer(facilitatorUrl: string, network = DEVNET, port = 0):
     Promise<{ url: string; close(): Promise<void> }> {
   const evm = network === BASE_SEPOLIA;
@@ -42,12 +49,13 @@ export async function startHardenedServer(facilitatorUrl: string, network = DEVN
     .register(network as `${string}:${string}`, evm ? new ExactEvmScheme() : new ExactSvmScheme());
   const payers = new WeakMap<object, string>();
   rs.onAfterVerify(async (ctx: any) => { if (ctx.result?.payer) payers.set(ctx.paymentPayload, ctx.result.payer); });
-  const app = new x402HTTPResourceServer(rs, { "GET /paid": {
+  const paid = {
     accepts: [{ scheme: "exact", network, price: "$0.01",
       payTo: evm ? "0x209693Bc6afc0C5328bA36FaF03C514EF312287C" : "11111111111111111111111111111112" }],
     description: "hardened example", mimeType: "application/json",
     extensions: { [PAYMENT_IDENTIFIER]: declarePaymentIdentifierExtension(false) },
-  } } as any);
+  };
+  const app = new x402HTTPResourceServer(rs, { "GET /paid": paid, "POST /paid": paid } as any);
   await app.initialize();
 
   const payments = new Map<string, Payment>();   // by the signed payload, signature included: a changed copy is another key
@@ -90,6 +98,10 @@ export async function startHardenedServer(facilitatorUrl: string, network = DEVN
 
     let mine: Payment | undefined, key = "";
     try {
+      // P14: a POST's body is judged before any payment is asked, so nobody pays to learn that the input was wrong. A
+      // body this route takes (a JSON object) goes on to the paywall, like a GET.
+      if (rq.method === "POST" && !(await takesBody(rq))) return send(400, {}, { error: "the body must be a JSON object" });
+
       const paymentHeader = header("payment-signature");
       let payload: any;
       try { payload = paymentHeader && decodePaymentSignatureHeader(paymentHeader).payload; } catch { /* the SDK answers it */ }

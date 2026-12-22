@@ -203,6 +203,10 @@ P11 = ("P11 a JSON body sent beside PAYMENT-REQUIRED carries the same terms as t
 P12 = "P12 the first 402 arrives within 10 seconds (no rule in the pinned spec: a warning)"
 CHALLENGE_MAX_MS = 10_000
 TERMS = ("network", "asset", "payTo", "amount")
+# XC-348: a seller that refuses an empty or invalid body before it asks for payment does right. The fault is the other
+# one: the request the route is declared to take is itself turned away, so a buyer never sees a price.
+P14 = ("P14 the request a route is declared to take, with its method and its body, is answered 402 (no rule in the "
+       "pinned spec: a warning)")
 # The V1 names of the two networks the suite itself pays on, as CAIP-2: a V1 body beside a V2 header names its network
 # this way. Any other pair of notations is not compared.
 V1_CAIP2 = {"solana-devnet": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "base-sepolia": "eip155:84532"}
@@ -509,6 +513,21 @@ def other_challenge_headers(headers: Json) -> list[str]:
     return sorted(k for k in headers if k != "payment-required" and ("payment" in k or "x402" in k))
 
 
+def declared_request(status: int, method: str, body: bytes | None) -> CheckResult | None:
+    """P14 on the one unpaid request that was sent. None when it does not apply: the caller declared no request (a
+    method that takes a body, and a body that is not empty), or the answer was no 4xx (a 2xx, a 3xx or a 5xx is P1's to
+    judge). A declared request answered 402 passes; one answered with another 4xx fails, as a warning."""
+    if method.upper() in ("GET", "HEAD") or body is None or not body.strip():
+        return None
+    if status != 402 and not 400 <= status < 500:
+        return None
+    detail: Json = {"method": method.upper(), "http": status}
+    if status != 402:
+        detail["error"] = (f"the declared {method.upper()} request, with the body the caller gave as valid, was answered "
+                           f"{status} where a 402 is due, so a buyer never sees a price")
+    return result(P14, status == 402, detail, severity="warning")
+
+
 def check_402(resp: Json) -> list[CheckResult]:
     out: list[CheckResult] = []
     status = resp["status"]
@@ -661,6 +680,8 @@ def run_resource(url: str, *, timeout: float = 15, opener: Opener | None = None,
         return {"target": url, "mode": mode, "error": repr(e)[:200],
                 "checks": [result(P1, False, {"error": repr(e)[:200]})]}
     checks = check_402(r)
+    if (p14 := declared_request(r["status"], method, body)) is not None:
+        checks.append(p14)
     if method != "GET":
         checks = [{**c, "detail": {**(c["detail"] if isinstance(c.get("detail"), dict) else {}), "method": method}}
                   for c in checks]

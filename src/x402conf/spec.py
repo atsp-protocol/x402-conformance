@@ -60,6 +60,7 @@ _OFF = "py:tests.test_offline.Offline."
 _DISC = "py:tests.test_discovery_pacing.Discovery."
 _CHAL = "py:tests.test_challenge_checks.Challenge."
 _LINT = "py:tests.test_bazaar_lint.BazaarLint."
+_DECL = "py:tests.test_payment_first.DeclaredRequest."
 _TS_OK = "ts:the example server passes R0-R10"
 _TS_STOCK = "ts:a stock @x402/express server with default settings passes every check"
 _TS_BIND = "ts:R11 control: the stock @x402/express server passes R11"
@@ -135,6 +136,15 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
             "faulty": [_LINT + "test_bodyfields_fails_p13_as_a_warning",
                        _LINT + "test_a_nul_escape_in_a_pattern_fails_p13_as_a_warning",
                        "ts:P13 bodyFields is a warning", "ts:P13 a NUL escape in a pattern is a warning"]},
+    # XC-348. Only when the caller declares the request (resource --method POST --body FILE). It decides no listing.
+    "P14": {"profile": "resilience", "listing": False,
+            "basis": "No rule in the pinned spec: a seller may refuse an empty or invalid body before it asks for "
+                     "payment. P14 applies only when the caller declares the request, its method and a body: a "
+                     "declared request answered with another 4xx than 402 shows a buyer no price (a warning)",
+            "controls": [_DECL + "test_a_declared_request_answered_402_passes_p14", "ts:P14 control",
+                         "ts:the hardened example passes P14"],
+            "faulty": [_DECL + "test_a_declared_request_answered_400_404_or_405_fails_p14_as_a_warning",
+                       "ts:P14 a declared request answered 400 is a warning"]},
     "F1": {"profile": "normative", "basis": "V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed",
            "controls": [_OFF + "test_reference_passes_all"], "faulty": ["fault:open_on_malformed", "fault:lenient_amounts"]},
     "F2": {"profile": "normative", "basis": "SVM exact 1.1 and V2 9: an amount below the requirement is rejected",

@@ -93,6 +93,7 @@ RUNS["P9"] = "`x402conf resource`, when the 402 carries the bazaar extension"
 # XC-347: graded wherever P1 is, the hosted tool too, when the 402 carries the bazaar extension (the demo's does not)
 RUNS["P13"] = ("`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest "
                "`check_payment_required`, MCP `x402_check_payment_required`, when the 402 carries the bazaar extension")
+RUNS["P14"] = "`x402conf resource` and `x402conf-svm resource`, with `--method POST --body FILE`"
 # XC-346: graded from the same one unpaid request as P1 to P7, wherever those run
 for _i in ("P11", "P12"):
     RUNS[_i] = RUNS["P1"]
@@ -156,6 +157,8 @@ ROUTES["R16a"] = _route(["live_read_only", "hosted"], "a paid URL that answers G
 ROUTES["R24"] = _route(["live_read_only", "hosted"], "a paid URL", ["GET"], permission=RECORD, hosted=(FULL_TOOL,))
 ROUTES["D1"] = _route(["live_read_only", "hosted"], "a facilitator's base URL", ["GET"], permission=RECORD,
                       hosted=(FULL_TOOL,))
+ROUTES["P14"] = _route(["live_read_only"], "a paid URL, with the method and the body the route is declared to take",
+                       ["POST"], permission=OFF_LOOPBACK)
 ROUTES["G1"] = _route(["live_read_only"], "an A2A agent's URL and the HTTP route it mirrors", ["POST", "GET"],
                       permission=OFF_LOOPBACK)
 ROUTES["X1"] = _route(["live_read_only"], "a paid MCP server's Streamable HTTP URL and a tool name", ["POST"],

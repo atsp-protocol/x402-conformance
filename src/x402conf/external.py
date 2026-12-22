@@ -32,6 +32,9 @@ from .untrusted import loads
 
 R16A = ("R16a an unpaid HEAD on a paid route never reaches the handler: 402 with PAYMENT-REQUIRED like GET, "
         "or refused with 405")
+# XC-348: a note in R16a's detail, never a verdict
+NO_ALLOW = ("the 405 carries no Allow header, so a client cannot learn which methods the route takes (RFC 9110 15.5.6 "
+            "asks for one)")
 R24 = ("R24 a malformed, non-base64 or non-object payment header gets 402 or 400 with a structured error, "
        "never a 5xx or an unhandled exception")
 MAX_BYTES = 1 << 16
@@ -189,6 +192,8 @@ def unpaid_head(url: str, get_status: int, *, timeout: float = 15, opener: Opene
                               "head_offers": offers}
     if status == 405:
         detail.update({"allow": h["headers"].get("allow"), "head_payment_response": payment_response})
+        if not str(h["headers"].get("allow") or "").strip():
+            detail["warnings"] = [{"severity": "warning", "warning": NO_ALLOW}]
     if refused:
         detail["note"] = "HEAD is refused with 405 before any handler runs, so it is never served for free"
     elif 200 <= status < 300:

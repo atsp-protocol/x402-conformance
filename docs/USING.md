@@ -70,7 +70,8 @@ npx -y x402-conformance-svm resource --url https://your.api/rpc --method POST --
 ```
 
 Each P result's detail then names the method, as does the pacing record; the body is sent but never written to the
-output. Against a third party the live modes are GET only: a method other than GET goes to a host off loopback only
+output. With a body, P14 also reads the answer: the request you declare as the one the route takes must reach the 402,
+and a 400, 404 or 405 to it is a warning. Against a third party the live modes are GET only: a method other than GET goes to a host off loopback only
 with `--operator-permission REF`, a reference to the operator's written permission, which the output records (the
 same rule as R16a's HEAD). A body with GET or HEAD is a usage error, and so is `--method` with `--malformed-header` (R24 sends GET). In
 the library, every server probe takes `method` and `body` in its options (`probe`, `runConformance`, `probeParallel`,

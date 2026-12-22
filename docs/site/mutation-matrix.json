@@ -606,6 +606,24 @@
    ],
    "profile": "resilience"
   },
+  "P14": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "tests.test_payment_first.DeclaredRequest.test_a_declared_request_answered_400_404_or_405_fails_p14_as_a_warning: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_payment_first.DeclaredRequest.test_a_declared_request_answered_400_404_or_405_fails_p14_as_a_warning"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'P14 a declared request answered 400 is a warning' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:P14 a declared request answered 400 is a warning"
+    }
+   ],
+   "profile": "resilience"
+  },
   "P2": {
    "caught": 1,
    "faults": [
@@ -1567,6 +1585,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "1ec8d1462d95ae8bf927b441356e95dbf17d3458f15874b982d9d718e717e037",
+ "generated_from": "8d53d54112ded175db362838e9eaddea356ecd902cc3708fa0675bcbcc70e091",
  "schema": "x402-conformance.mutation-matrix/1"
 }
