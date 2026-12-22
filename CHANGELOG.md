@@ -2,6 +2,10 @@
 ## Unreleased
 
 ## 2.0.0 (2026-12-22)
+- XC-26: the framework quickstarts pick their two ports together, right before the probe starts and outside the range the
+  system hands out by itself, so the probe's own facilitator double can no longer take the server's port and fail R0.
+- XC-330: the catalogue walk gives each server it starts a port outside the range the system hands out by itself, so the
+  probe's own facilitator double can no longer take that port and answer in the server's place.
 - XC-299: changelog fragments. A pull request adds changes/<name>.md, one entry naming its task, in place of a line in
   CHANGELOG.md; tools/changelog.py assembles them at release, and CI fails a source change that adds none unless a
   commit says 'Changelog: none - <reason>'.
