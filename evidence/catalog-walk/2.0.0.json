@@ -25,6 +25,8 @@
     "F8",
     "F9",
     "P1",
+    "P11",
+    "P12",
     "P2",
     "P3",
     "P4",
@@ -107,6 +109,9 @@
   "x402conf resource": {
    "passed": [
     "P1",
+    "P11",
+    "P12",
+    "P13",
     "P2",
     "P3",
     "P4",
@@ -117,6 +122,9 @@
    ],
    "failed": [
     "P1",
+    "P11",
+    "P12",
+    "P13",
     "P2",
     "P3",
     "P4",
@@ -129,6 +137,8 @@
   "x402conf resource --malformed-header": {
    "passed": [
     "P1",
+    "P11",
+    "P12",
     "P2",
     "P3",
     "P4",
@@ -144,6 +154,8 @@
   "x402conf resource --unpaid-head": {
    "passed": [
     "P1",
+    "P11",
+    "P12",
     "P2",
     "P3",
     "P4",
@@ -160,6 +172,9 @@
    "passed": [
     "P1",
     "P10",
+    "P11",
+    "P12",
+    "P13",
     "P2",
     "P3",
     "P4",
@@ -177,6 +192,9 @@
    "passed": [
     "P1",
     "P10",
+    "P11",
+    "P12",
+    "P13",
     "P2",
     "P3",
     "P4",
@@ -209,6 +227,9 @@
   "x402conf-svm live": {
    "passed": [
     "P1",
+    "P11",
+    "P12",
+    "P13",
     "P2",
     "P3",
     "P4",
@@ -220,6 +241,9 @@
    ],
    "failed": [
     "P1",
+    "P11",
+    "P12",
+    "P13",
     "P2",
     "P3",
     "P4",
@@ -370,6 +394,9 @@
   "x402conf-svm resource": {
    "passed": [
     "P1",
+    "P11",
+    "P12",
+    "P13",
     "P2",
     "P3",
     "P4",
@@ -379,6 +406,9 @@
    ],
    "failed": [
     "P1",
+    "P11",
+    "P12",
+    "P13",
     "P2",
     "P3",
     "P4",
@@ -790,6 +820,44 @@
    ],
    "controls": 1,
    "faulty_builds": 2
+  },
+  {
+   "id": "P11",
+   "result": "ran",
+   "route": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
+   "walked": [
+    "x402conf resource",
+    "x402conf-svm resource",
+    "x402conf-svm live",
+    "x402conf demo"
+   ],
+   "controls": 2,
+   "faulty_builds": 2
+  },
+  {
+   "id": "P12",
+   "result": "ran",
+   "route": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
+   "walked": [
+    "x402conf resource",
+    "x402conf-svm resource",
+    "x402conf-svm live",
+    "x402conf demo"
+   ],
+   "controls": 2,
+   "faulty_builds": 2
+  },
+  {
+   "id": "P13",
+   "result": "ran",
+   "route": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, when the 402 carries the bazaar extension",
+   "walked": [
+    "x402conf resource",
+    "x402conf-svm resource",
+    "x402conf-svm live"
+   ],
+   "controls": 2,
+   "faulty_builds": 4
   },
   {
    "id": "P2",
@@ -1511,8 +1579,8 @@
   }
  ],
  "counts": {
-  "catalogue": 99,
-  "ran": 99,
+  "catalogue": 102,
+  "ran": 102,
   "not_run": 0
  },
  "listed": {
@@ -1538,6 +1606,8 @@
    "F8",
    "F9",
    "P1",
+   "P11",
+   "P12",
    "P2",
    "P3",
    "P4",
@@ -1561,6 +1631,9 @@
   "x402conf resource": [
    "P1",
    "P10",
+   "P11",
+   "P12",
+   "P13",
    "P2",
    "P3",
    "P4",
@@ -1640,6 +1713,9 @@
   ],
   "x402conf-svm resource": [
    "P1",
+   "P11",
+   "P12",
+   "P13",
    "P2",
    "P3",
    "P4",
@@ -1649,6 +1725,9 @@
   ],
   "x402conf-svm live": [
    "P1",
+   "P11",
+   "P12",
+   "P13",
    "P2",
    "P3",
    "P4",
