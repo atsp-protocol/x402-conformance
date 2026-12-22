@@ -83,6 +83,9 @@ def workers(script: str) -> dict:
     return run_node(WORKERS.replace("ANSWERS", json.dumps(SAMPLE)).replace("CHECKED", checked) + script, both)
 
 
+SITE = "https://atsp-protocol.github.io/x402-conformance"
+
+
 def read(rel: str) -> str:
     with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
         return f.read()
@@ -157,7 +160,10 @@ console.log(JSON.stringify(out));
         found = re.findall(r"\[!\[([^\]]+)\]\(https://img\.shields\.io/endpoint\?url=([^)&]+)\)", read("README.md"))
         self.assertEqual(found, [("checks in 24 hours", f"{base}/stats/badge/checks_run.json"),
                                  ("MCP sessions in 7 days", f"{base}/stats/badge/mcp_sessions.json"),
-                                 ("Range hits in 7 days", f"{base}/stats/badge/range_hits.json")])
+                                 ("Range hits in 7 days", f"{base}/stats/badge/range_hits.json"),
+                                 # XC-355: the two count badges read the project site, not the hosted server
+                                 ("projects on the matrix", f"{SITE}/badge/matrix-count.json"),
+                                 ("rows on the adoption page", f"{SITE}/badge/adoption-count.json")])
         page = read("docs/site/stats.html")
         self.assertIn(f'const STATS = "{base}/stats";', page)
         # the page reaches one address off the site, ours; the site-wide guard sees only a literal in fetch("...")
