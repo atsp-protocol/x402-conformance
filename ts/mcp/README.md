@@ -36,6 +36,29 @@ The same server runs from the Docker image, which starts it on stdio when given 
 JSON, free. Percent-encode the URL. [openapi.json](https://mcp.x402conformance.dev/openapi.json) describes every hosted
 HTTP route.
 
+### When a paid run is not served
+
+`x402_full_run` and `GET /full-run` take one payment for one run. An answer that is no run carries these fields, in the
+JSON body of the route and in `_meta["x402-conformance/payment-state"]` of the tool:
+
+| field | meaning |
+|---|---|
+| `state` | `not_charged`, `running`, `settled` or `unknown` |
+| `transaction` | the transaction, when the facilitator just named one; else null |
+| `retry_same_payment`, `retry_after_s` | send the same payment again, and when |
+| `code`, `valid_until` | a code for one free run, and how long it is good |
+
+- `unknown`: the facilitator's answer was lost or the settlement is still under way. Do not make a second payment. Look at
+  the transaction or your balance, and send the same payment again.
+- `settled`: the payment was charged. If the result did not reach you, send the same payment again within ten minutes: it
+  is refused with a `code`. Send the code instead of a payment, in the header `X402-FREE-RUN-CODE` or as
+  `_meta["x402-conformance/free-run-code"]`, for one free run of any URL.
+- What stays: if you leave, or the container dies, while the settlement is under way, you can be charged without an answer.
+  The code is for that, but a container that has restarted, or another one, knows nothing of your payment, and after ten
+  minutes it is forgotten. The server cannot know whether an answer arrived, so whoever paid can take the free run. A caller
+  who has left is not charged as far as the server can see it; whether it sees one who hangs up at Cloudflare's edge is
+  not known yet, and a trial of that runtime on one machine says that it may not.
+
 ### Hosted permission record
 
 The hosted service sends a target only unpaid GETs: one to the paid URL and one for the file below, which its operator

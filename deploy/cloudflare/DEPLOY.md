@@ -47,11 +47,29 @@ and refuses to start for want of a Solana address. To leave the paid tier off, s
 
 Full runs wait in one queue (XC-291) at its defaults, 4 at once and 120 s at most before a caller is answered busy
 (not charged); the Worker does not pass X402_FULL_RUN_CONCURRENCY or X402_FULL_RUN_MAX_WAIT_MS, so these are not set
-from here. The paid path verifies a payment before the run waits, so the longest wait plus the longest run must stay
-under the offer's maxTimeoutSeconds (300 s, the @x402/core default), or the settlement can fail after the work is done:
-keep that in mind before raising the wait. The front Worker waits 180 s for an answer, so it never cuts off a caller
-that is still in the queue. At most two of the four run against one target host (XC-341); the others against it wait in
+from here. The front Worker waits 180 s for an answer. At most two of the four run against one target host (XC-341); the others against it wait in
 the same queue, and checks of other targets go past them.
+
+What a paid request can cost its caller (XC-405, ts/mcp/src/charge.ts). It has 140 s from its arrival to the start of its
+settlement, the verification and the wait included: the front's 180 s, less two calls to the facilitator of 15 s each
+(the SDK asks twice when a settlement is still under way) and 10 s for the answer. A run that is not done by then is
+stopped and not charged; nor is a caller who has left, as far as the server can see it. A settlement whose answer is lost is told as `unknown`, never as
+failed and never with a new offer. The same payment sent again within ten minutes gets a code, and the code buys one
+free run. Do not raise the front's wait or the facilitator's 15 s alone: a test holds the numbers together.
+
+What stays:
+- A caller who leaves, or a container that dies, while the settlement is under way can still be charged without an
+  answer. The code is for that. A container that has restarted, or another one, knows nothing of the payment.
+- After the ten minutes the payment is forgotten. A buyer whose outcome was never known can then be offered a new one.
+- The server cannot know whether an answer arrived, so whoever paid can take the free run, needed or not.
+- NOT KNOWN: whether a caller who hangs up at Cloudflare's edge is seen inside the container. It was shown in one process
+  and with the image only. In Cloudflare's own runtime, run on one machine (workerd, 22 Dec 2026), the container did NOT
+  see it before the front's own limit, and the flags enable_request_signal and request_signal_passthrough changed
+  nothing. So such a caller may be charged; the code is for that too. Read it once after the deploy, with test money, and
+  put the result here.
+
+`python3 tools/paid_front_image.py` shows it with the real image and the front's own code, on a network that reaches
+nothing; exit 1 means that somebody was charged for nothing.
 
 Cold start (XC-356). An idle container stops, and the first caller after that starts it again. The front Worker holds that
 caller, asks the server inside for `/healthz` until it answers (at most 30 s), and then forwards the request, once. The

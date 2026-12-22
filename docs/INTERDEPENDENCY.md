@@ -1743,6 +1743,7 @@ graph LR
   launch_page_tests["launch-page-tests<br/>test"]
   agent_load["agent-load<br/>code"]
   agent_load_tests["agent-load-tests<br/>test"]
+  paid_front["paid-front<br/>code"]
   cold_start["cold-start<br/>code"]
   cold_start_tests["cold-start-tests<br/>test"]
   agent_e2e["agent-e2e<br/>code"]
@@ -1938,6 +1939,7 @@ graph LR
 | launch-page-tests | test | `tests/test_launch_page.py` | the launch page's four tests |
 | agent-load | code | `tools/agent_load.py`; `evidence/agent-load/**` | XC-304: one live run of 100 simulated agents on our hosted surfaces, and its record |
 | agent-load-tests | test | `tests/test_agent_load.py` | the 100-agent harness, against loopback doubles |
+| paid-front | code | `tools/paid_front_image.py` | the paid route behind the front's own code, with the real image |
 | cold-start | code | `tools/cold_start_probe.py`; `evidence/cold-start/**` | XC-356: one measured first call to the hosted MCP server after a start, and its record |
 | cold-start-tests | test | `tests/test_cold_start_probe.py` | the cold-start probe, against loopback stand-ins |
 | agent-e2e | code | `tools/agent_e2e.py`; `evidence/agent-e2e/**`; `.github/workflows/agent-e2e-live.yml` | XC-288: a fresh agent walks the entry points on loopback doubles and runs a demo check; XC-301: the same walk against the deployed surfaces, nightly; their transcripts |

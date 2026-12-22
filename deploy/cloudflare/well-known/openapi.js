@@ -98,6 +98,24 @@ export default {
       "description": "The paid URL, http or https. Percent-encode it."
      },
      {
+      "name": "PAYMENT-SIGNATURE",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The signed payment, base64 JSON"
+     },
+     {
+      "name": "X402-FREE-RUN-CODE",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Instead of a payment: the code a settled payment gets when it is sent again within ten minutes. It buys one run"
+     },
+     {
       "name": "facilitator",
       "in": "query",
       "required": false,
@@ -119,12 +137,42 @@ export default {
        }
       }
      },
+     "400": {
+      "description": "Not charged: the run could not be made",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentState"
+        }
+       }
+      }
+     },
      "402": {
-      "description": "Payment required: the PAYMENT-REQUIRED header holds the terms",
+      "description": "Payment required: the PAYMENT-REQUIRED header holds the terms. Nothing was charged",
       "content": {
        "application/json": {
         "schema": {
          "type": "object"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "The free-run code is not known, was used or is too old",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentState"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "This payment waits or runs, was settled, or has an outcome that is not known. No new offer: read state, and never make a second payment on unknown",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentState"
         }
        }
       }
@@ -140,11 +188,21 @@ export default {
       }
      },
      "503": {
-      "description": "No slot came free in time, or the service is starting; retry after Retry-After seconds",
+      "description": "Not charged: no slot came free in time, or the service is starting; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "504": {
+      "description": "Not charged: the run did not end in time and was stopped",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentState"
         }
        }
       }
@@ -864,6 +922,59 @@ export default {
     "properties": {
      "error": {
       "type": "string"
+     }
+    }
+   },
+   "PaymentState": {
+    "type": "object",
+    "required": [
+     "error",
+     "state",
+     "transaction",
+     "retry_same_payment",
+     "retry_after_s",
+     "code",
+     "valid_until"
+    ],
+    "properties": {
+     "error": {
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "not_charged",
+       "running",
+       "settled",
+       "unknown"
+      ]
+     },
+     "transaction": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "retry_same_payment": {
+      "type": "boolean"
+     },
+     "retry_after_s": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "code": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "valid_until": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
      }
     }
    }

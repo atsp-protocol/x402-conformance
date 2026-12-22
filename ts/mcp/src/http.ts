@@ -17,6 +17,7 @@ import { request as httpsRequest } from "node:https";
 import type { Via } from "x402-conformance-svm";
 import { AGENT_TOOLS, checkPaymentRequiredTool, isHttp } from "./tools.js";
 import { handleCheck } from "./check-http.js";
+import { callerGone, runStop } from "./charge.js";
 import { createPaidTier, handleFullRun, inRunQueue, paidConfigFromEnv, registerPaidTool, type PaidConfig, type PaidTier } from "./paid.js";
 import { OAUTH_PATHS, bearer, handleOAuth, oauthConfigFromEnv, unauthorized, type OAuthConfig } from "./oauth.js";
 
@@ -154,6 +155,11 @@ export function hextets(address: string): number[] | null {
 
 /** fetch with a host policy: http(s) only, no credentials, no redirects, and every resolved address public. */
 export async function guardedFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
+  const stop = runStop.getStore();   // a paid run that is stopped sends nothing more, and its open request ends (XC-405)
+  if (stop) {
+    stop.throwIfAborted();
+    init = { ...init, signal: init.signal ? AbortSignal.any([init.signal, stop]) : stop };
+  }
   const refuse = (what: string, why: string): Error => {
     logLimit(`limited: the outbound guard refused a request (${why})`);   // never the URL or the host
     return new Error(what);
@@ -276,9 +282,10 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
     });
     return;
   }
+  const caller = { arrived: Date.now(), gone: callerGone(res) };
   void (async () => {
     const server = createServer(HOSTED_TOOLS);
-    if (paidTier) registerPaidTool(server, paidTier);
+    if (paidTier) registerPaidTool(server, paidTier, caller);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on("close", () => { void transport.close(); void server.close(); });
     await server.connect(transport);
