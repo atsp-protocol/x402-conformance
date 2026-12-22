@@ -3,9 +3,11 @@ tools/catalog_walk.py (XC-330-AC01); here its rules are shown to fail, on facts 
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import importlib.util
 import json
+import socket
 import unittest
 from pathlib import Path
 from typing import Any
@@ -105,6 +107,18 @@ class EveryRoute(unittest.TestCase):
         self.assertEqual(record["counts"], {"catalogue": len(self.catalog["checks"]),
                                             "ran": sum(r["result"] == "ran" for r in record["checks"]),
                                             "not_run": sum(r["result"] == "not_run" for r in record["checks"])})
+
+    def test_a_started_server_never_gets_a_port_the_system_could_hand_to_the_double(self) -> None:
+        with socket.socket() as held:
+            first = walk.free_port()
+            for taken in range(first + 1, first + 15):   # hold the next one that can be held: it must be passed over
+                with contextlib.suppress(OSError):
+                    held.bind(("127.0.0.1", taken))
+                    break
+            ports = [first, *(walk.free_port() for _ in range(20))]
+        self.assertEqual(len(set(ports)), 21)
+        self.assertNotIn(taken, ports)
+        self.assertLess(max(ports), 32768)
 
 
 if __name__ == "__main__":
