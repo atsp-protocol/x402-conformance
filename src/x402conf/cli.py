@@ -172,6 +172,9 @@ def why_no_badge(report: dict[str, Any]) -> str | None:
 
 def funnel_footer(report: dict[str, Any]) -> str:
     lines = [f"x402-conformance {report['version']} via {report['via']}. Corpus of known x402 failures: {LINKS['corpus']}"]
+    for r in report["results"]:  # XC-404: a pass that left something uncompared says so beside its check
+        if r["check"].split(" ")[0] == "P10" and isinstance(r["detail"], dict) and r["detail"].get("note"):
+            lines.append(f"P10 ({r['status']}), note: {r['detail']['note']}")
     no_badge = why_no_badge(report)
     if report["summary"]["failed"]:
         lines.append("Share this failure as an anonymised corpus case (opt-in, reviewed by you first): re-run with "

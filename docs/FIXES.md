@@ -230,6 +230,8 @@ asset, payTo, or an atomic `amount`) match none of the live offers. It is a warn
 routes or advertises a price or recipient you no longer use, and an off-host entry is ignored by careful consumers.
 **How to fix it.** Generate the manifest from the same route configuration as the payment middleware, list every paid
 URL on your own host, and keep `payTo`, `asset`, `network` and `amount` in step with the 402.
+State the amount in atomic units in `accepts[].amount` and it is compared; a price written in another way is not, and a
+`note` in the result says so.
 
 ## P11
 **What failed.** Your 402 carries the terms twice, in the `PAYMENT-REQUIRED` header and in a JSON body with `accepts[]`,
