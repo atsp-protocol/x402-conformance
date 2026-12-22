@@ -657,7 +657,7 @@ def check_402(resp: Json) -> list[CheckResult]:
             w = wrong[0]
 
             def q(v: str) -> str:   # a seller's text: both suites quote it as a JSON string in ASCII, nothing raw
-                return json.dumps(v)
+                return json.dumps(v).replace("\x7f", "\\u007f")   # json.dumps leaves DEL as it is
             p15["error"] = (f"offer {w['index']} states the EIP-712 domain {q(w['offered']['name'])} version "
                             f"{q(w['offered']['version'])}; the token contract {w['asset']} on {w['network']} signs under "
                             f"{q(w['token']['name'])} version {q(w['token']['version'])}, so every payment for it is refused")
