@@ -16,6 +16,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { localPort, NETWORKS, PortInUseError, startDouble, startDoubleBeside, type Network } from "./double.js";
 import { probe, type Result } from "./probe.js";
 import { anonymise, funnelFooter, shareUrl } from "./corpus.js";
+import { requestLog, type RunFacts } from "./evidence.js";
 import { makeReport, VIAS, type Kind, type Via } from "./report.js";
 import { check402, checkPaymentRequired, fetch402, headersTooLarge, unreadable } from "./resource.js";
 import { createPacedFetch, DEFAULT_MIN_INTERVAL_MS, isLoopback, RequestBudgetExceeded, type PacedFetch } from "./pace.js";
@@ -113,6 +114,8 @@ Every run's JSON has the same check IDs and report fields as the Python CLI, the
 server and the Docker image. X402CONF_VIA names the entry point in the report and User-Agent (no telemetry).
 every subcommand also takes:
   --json      print the run as JSON (the default for probe, resource, live and mcp; demo prints a table without it)
+  --log       with resource, live or mcp: also write each request and its answer to this file, one JSON line each, and put
+              the file's sha256 into the results. Values of Authorization and Cookie headers are not written
   --list-checks  print the checks this subcommand can run, as JSON, and exit; nothing is sent
   --timeout   the longest any one request may take, in seconds
   --fail-on-unsupported  exit 3 when nothing failed but a check could not be graded (the default exits 0 and prints
@@ -125,7 +128,7 @@ exit codes: 0 nothing failed (a check that could not be graded is reported unsup
 
 const BINDING = ["cheap", "expensive", "by-method", "by-query", "param", "siwx-cheap", "siwx-expensive"];
 const FLAGS = new Set(["--resource", "--port", "--start", "--out", "--network", "--url", "--crash-kill", "--crash-restart",
-  "--min-interval", "--max-requests", "--tool", "--arguments", "--operator-permission", "--method", "--body",
+  "--min-interval", "--max-requests", "--tool", "--arguments", "--operator-permission", "--method", "--body", "--log",
   ...BINDING.map((b) => `--${b}`)]);
 const BOOL = new Set(["--share", "--crash", "--retry", "--full", "--browser", "--no-initialize", "--json", "--list-checks",
   "--fail-on-unsupported"]);
@@ -209,6 +212,9 @@ function parse(argv: string[]): Record<string, string> | number {
   if (o.cmd === "probe" && (o["min-interval"] || o["max-requests"])) {
     console.error("x402conf-svm: --min-interval and --max-requests go with resource, live or mcp (probe runs on loopback)");
     return 2;
+  }
+  if (o.log !== undefined && o.cmd === "probe") {
+    console.error("x402conf-svm: --log goes with resource, live or mcp"); return 2;
   }
   if (o.cmd !== "mcp" && (o.tool || o.arguments || o["no-initialize"])) {
     console.error(`x402conf-svm: --tool, --arguments and --no-initialize go with mcp\n\n${USAGE}`); return 2;
@@ -298,11 +304,20 @@ function via(): Via {
   return v && VIAS.includes(v) ? v : "cli-ts";
 }
 
+/** The options that change what is graded, as they were given; a file's content is not repeated. */
+const GRADING = ["network", "method", "timeout", "max-requests", "retry", "full", "browser", "crash", "no-initialize", "tool", ...BINDING];
+const given = (o: Record<string, string>): Record<string, unknown> => ({
+  ...Object.fromEntries(GRADING.filter((k) => o[k] !== undefined).map((k) => [k.replaceAll("-", "_"), BOOL.has(`--${k}`) ? true : o[k]])),
+  ...(o.body !== undefined ? { body: true } : {}), ...(o["operator-permission"] ? { operator_permission: true } : {}) });
+
 // Writes --out, and with --share the anonymised case; prints the JSON, then the funnel footer on stderr.
 function finish(o: Record<string, string>, kind: Kind, target: string, results: Result[] | ReturnType<typeof makeReport>["results"],
-    doc: Record<string, unknown>): void {
-  const report = makeReport(kind, target, results, via(), doc.error as string | undefined);
-  Object.assign(doc, { schema: report.schema, via: report.via, kind, provenance: report.provenance, summary: report.summary, links: report.links });
+    doc: Record<string, unknown>, facts: RunFacts = {}): void {
+  const report = makeReport(kind, target, results, via(), doc.error as string | undefined,
+    { ...facts, options: { ...given(o), ...(facts.options ?? {}) } });
+  Object.assign(doc, { schema: report.schema, via: report.via, kind,
+    // evidence stays the name of the results format in these documents, so the object of XC-387 stands here (XC-385's rule)
+    provenance: { ...report.provenance, run: report.evidence }, summary: report.summary, links: report.links });
   const text = JSON.stringify(doc, null, 1);
   if (o.out) writeFileSync(o.out, text + "\n");
   console.log(text);
@@ -317,9 +332,12 @@ function finish(o: Record<string, string>, kind: Kind, target: string, results: 
   console.error(funnelFooter(report));
 }
 
-function pacedFetch(o: Record<string, string>): PacedFetch {
-  return createPacedFetch({ minIntervalMs: o["min-interval"] !== undefined ? Number(o["min-interval"]) * 1000
+type Logged = PacedFetch & { facts: () => Promise<RunFacts> };
+function pacedFetch(o: Record<string, string>): Logged {
+  const log = o.log ? requestLog() : undefined;
+  const f = createPacedFetch({ fetch: log?.fetch, minIntervalMs: o["min-interval"] !== undefined ? Number(o["min-interval"]) * 1000
     : DEFAULT_MIN_INTERVAL_MS, maxRequests: o["max-requests"] ? Number(o["max-requests"]) : undefined });
+  return Object.assign(f, { facts: async () => (log ? { log: await log.write(o.log, VERSION) } : {}) });
 }
 
 const pacing = (o: Record<string, string>, f: PacedFetch) => ({
@@ -341,7 +359,7 @@ async function resourceMain(o: Record<string, string>): Promise<number> {
     // A non-GET run is "resource-unpaid", the mode the matrix tools already read beside "resource-GET-only".
     mode: method === "GET" ? "resource-GET-only" : "resource-unpaid", checks: report.results, pacing: pacing(o, f),
     ...(method !== "GET" ? { method, operator_permission: o["operator-permission"] ?? null } : {}) };
-  finish(o, "resource-402", o.url, report.results, doc);
+  finish(o, "resource-402", o.url, report.results, doc, await f.facts());
   // As it was: any result that failed counts, a warning of P6 or P7 too. XC-346: a failed WARNING of an id added after
   // 1.8.0 (one that decides no listing, XC-345) does not, so a new check never turns a run that was green red.
   const failed = report.results.filter((r) => !r.pass && r.status !== "unsupported" && r.status !== "not_applicable")
@@ -391,7 +409,7 @@ async function liveMain(o: Record<string, string>): Promise<number> {
   doc.checks = results.map(label);
   doc.pacing = pacing(o, f);
   if (skipped.length) doc.skipped = skipped;
-  finish(o, "resource-402", o.url, results, doc);
+  finish(o, "resource-402", o.url, results, doc, await f.facts());
   return exitFor(results, !!o["fail-on-unsupported"],
     results.some((r) => !r.pass && r.status === "fail" && (r as any).severity !== "warning"));
 }
@@ -416,7 +434,7 @@ async function mcpMain(o: Record<string, string>): Promise<number> {
   doc.checks = results.map(label);
   doc.pacing = pacing(o, f);
   if (skipped.length) doc.skipped = skipped;
-  finish(o, "resource-402", o.url, results, doc);
+  finish(o, "resource-402", o.url, results, doc, await f.facts());
   return exitFor(results, !!o["fail-on-unsupported"],
     results.some((r) => !r.pass && r.status === "fail" && (r as any).severity !== "warning"));
 }

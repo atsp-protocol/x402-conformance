@@ -386,6 +386,7 @@ const SENDERS: Record<string, [number, string]> = {
   "cache.ts:startCache": [1, ROUTE + " (R17's cache on loopback forwards the probe's own requests)"],
   "cache.ts:probeCacheLeakRun": [3, ROUTE],
   "cli.ts:answers": [1, "waits for a server the CLI started itself, with GET"],
+  "cli.ts:pacedFetch": [2, CLI], "evidence.ts:requestLog": [4, CLI + " (--log: it passes each request of the command on as it is, and keeps a copy)"],
   "cli.ts:resourceMain": [1, CLI], "cli.ts:liveMain": [3, CLI], "cli.ts:mcpMain": [2, CLI],
   "client-content.ts:checkClientRejectsPaymentRequiredContent": [1, CLIENT], "client-offers.ts:checkClientOfferPolicy": [3, CLIENT],
   "client-status.ts:checkClientHandles402": [3, CLIENT], "client-version.ts:checkClientKeepsV2": [2, CLIENT],

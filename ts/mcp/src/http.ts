@@ -25,6 +25,8 @@ import { OAUTH_PATHS, bearer, handleOAuth, oauthConfigFromEnv, unauthorized, typ
 // XC-309: OAuth sign-in beside anonymous access, only when the owner configured it (oauthConfigFromEnv). Without it,
 // every request is served exactly as before, an Authorization header included.
 let oauth: OAuthConfig | null = null;
+// A report made in this process says that it was hosted (XC-387): the check tool, GET /check and the paid run alike.
+process.env.X402CONF_RUN_AS = "hosted";
 export function setOAuth(cfg: OAuthConfig | null): void { oauth = cfg; }
 
 // The hosted set: the read-only agent tools except x402_demo, which starts a server on loopback that this process
@@ -60,7 +62,7 @@ export function nodeSend(url: URL, init: any, cap = MAX_OUTBOUND_BODY): Promise<
   return new Promise((resolve, reject) => {
     const req = (url.protocol === "https:" ? httpsRequest : httpRequest)(url, {
       method: init.method ?? "GET", headers: init.headers ? Object.fromEntries(new Headers(init.headers)) : {},
-      lookup: init.lookup, servername: url.hostname, signal: init.signal,
+      lookup: init.lookup, servername: url.hostname, signal: init.signal, agent: init.agent,
     }, (res) => {
       const chunks: Buffer[] = [];
       let size = 0, over = false;
@@ -176,8 +178,9 @@ export async function guardedFetch(input: string | URL | Request, init: RequestI
   for (const a of addresses) {
     if (isPrivateAddress(a)) throw refuse(`refused ${host}: it resolves to a private or local address`, "a private or local address");
   }
-  // connect to the address just checked (not to a fresh DNS answer), with the original host for TLS and Host
-  return send(url, { ...init, redirect: "manual", lookup: pinnedLookup(addresses[0]) });
+  // connect to the address just checked (not to a fresh DNS answer), with the original host for TLS and Host; on a
+  // connection of its own, because one that is kept open for the next request holds this one's URL in memory (XC-387)
+  return send(url, { ...init, redirect: "manual", lookup: pinnedLookup(addresses[0]), agent: false });
 }
 
 const trusted = new Set<string>();
