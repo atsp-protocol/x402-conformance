@@ -408,6 +408,30 @@
    ],
    "profile": "normative"
   },
+  "F3a": {
+   "caught": 3,
+   "faults": [
+    {
+     "caught": true,
+     "how": "the dup_same_reason double, through check_safety: F3a fails",
+     "kind": "fault",
+     "ref": "fault:dup_same_reason"
+    },
+    {
+     "caught": true,
+     "how": "the dup_no_reason double, through check_safety: F3a fails",
+     "kind": "fault",
+     "ref": "fault:dup_no_reason"
+    },
+    {
+     "caught": true,
+     "how": "the dup_unlisted_reason double, through check_safety: F3a fails",
+     "kind": "fault",
+     "ref": "fault:dup_unlisted_reason"
+    }
+   ],
+   "profile": "resilience"
+  },
   "F4": {
    "caught": 1,
    "faults": [
@@ -1501,6 +1525,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "424493a056047aafd3757f5ef47497897340decefdf55ccec14f41186148bf7a",
+ "generated_from": "0762db7c22bf7d6ad7d16e4d29c059ee125155820c801e3ba2bcba8979d81da3",
  "schema": "x402-conformance.mutation-matrix/1"
 }

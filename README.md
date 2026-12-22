@@ -57,7 +57,7 @@ Vercel AI SDK, LangChain, Docker and GitLab CI: [docs/USING.md](https://github.c
 |---|---|---|
 | S | Facilitator, `GET /supported` | S0, S1, S2, S3, S4, S5 |
 | P | Any paid URL's 402 answer, one unpaid GET | P1, P2, P3, P4, P5, P6, P7, P9, P10 |
-| F | Facilitator safety, against doubles and on devnet | F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F14a, F15, F16, F20, F21, F22, F23 |
+| F | Facilitator safety, against doubles and on devnet | F1, F2, F3, F3a, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F14a, F15, F16, F20, F21, F22, F23 |
 | D | A facilitator's discovery API (Bazaar) | D1 |
 | R | Resource server behind the facilitator double | R0, R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R11a, R11b, R11c, R11d, R11e, R11f, R11g, R12, R13, R14, R15, R16, R16a, R17, R18, R19, R20, R20a, R20b, R20c, R21, R22, R23, R24, R25, R27, R28, R29, R30, R31 |
 | G | An A2A agent's paid skill | G1 |
@@ -68,7 +68,7 @@ Vercel AI SDK, LangChain, Docker and GitLab CI: [docs/USING.md](https://github.c
 | X | Paid MCP tools over Streamable HTTP | X1, X2 |
 
 <!-- docs-aligned:counts -->
-The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 299 tasks and 1737 acceptance criteria; 196 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
+The catalogue has 100 checks in 11 families: 47 normative, 35 security profile and 18 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 299 tasks and 1737 acceptance criteria; 196 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
 <!-- /docs-aligned:counts -->
 
 Every check, its spec text and its fix: [docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md) and

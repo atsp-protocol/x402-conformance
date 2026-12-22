@@ -2,7 +2,7 @@
  "schema": "x402-conformance.matrix-pages/2",
  "license": "CC BY 4.0",
  "attribution": "Optitransfer/x402-conformance, https://github.com/atsp-protocol/x402-conformance",
- "catalogue": 99,
+ "catalogue": 100,
  "categories": {
   "facilitators": "Facilitators",
   "services": "Service providers",
@@ -240,6 +240,10 @@
     {
      "id": "F3",
      "status": "not_applicable"
+    },
+    {
+     "id": "F3a",
+     "status": "not_run"
     },
     {
      "id": "F4",
@@ -735,6 +739,10 @@
      "status": "not_applicable"
     },
     {
+     "id": "F3a",
+     "status": "not_run"
+    },
+    {
      "id": "F4",
      "status": "not_applicable"
     },
@@ -1168,6 +1176,10 @@
     },
     {
      "id": "F3",
+     "status": "not_run"
+    },
+    {
+     "id": "F3a",
      "status": "not_run"
     },
     {
@@ -1662,6 +1674,10 @@
      "status": "not_applicable"
     },
     {
+     "id": "F3a",
+     "status": "not_run"
+    },
+    {
      "id": "F4",
      "status": "not_applicable"
     },
@@ -2100,6 +2116,10 @@
     },
     {
      "id": "F3",
+     "status": "not_run"
+    },
+    {
+     "id": "F3a",
      "status": "not_run"
     },
     {
@@ -2593,6 +2613,10 @@
      "status": "not_applicable"
     },
     {
+     "id": "F3a",
+     "status": "not_run"
+    },
+    {
      "id": "F4",
      "status": "not_applicable"
     },
@@ -3031,6 +3055,10 @@
     },
     {
      "id": "F3",
+     "status": "not_run"
+    },
+    {
+     "id": "F3a",
      "status": "not_run"
     },
     {
