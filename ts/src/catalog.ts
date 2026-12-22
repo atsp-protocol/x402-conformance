@@ -2,7 +2,7 @@
 // (tests/test_offline.py checks they match). Evidence v2 puts them on every result.
 export const EVIDENCE_FORMAT = "x402-conformance-evidence/2";
 export const DOCS = "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#";
-export const CATALOG: Record<string, { profile: string; basis: string }> = {
+export const CATALOG: Record<string, { profile: string; basis: string; listing?: false }> = {
  "S0": {
   "profile": "normative",
   "basis": "V2 7.3: GET /supported answers with a SupportedResponse"
@@ -404,6 +404,13 @@ export const CATALOG: Record<string, { profile: string; basis: string }> = {
   "basis": "a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle"
  }
 };
+
+/** XC-345: false for a check id that decides no listing: its entry carries `listing: false`, as `"listing": False` does in
+ * spec.CATALOG of the Python package (x402conf.tiers.decides_listing is the same rule). Every id added after 1.8.0 carries
+ * it until the owner takes it off. True for every other id, known or not. Read the mark here and nowhere else. */
+export function decidesListing(id: string): boolean {
+  return CATALOG[id]?.listing !== false;
+}
 
 /** The check id ("R11a") from a result's check text. */
 export const checkId = (check: string): string => check.split(" ")[0].replace(/:$/, "");

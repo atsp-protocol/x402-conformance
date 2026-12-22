@@ -132,6 +132,10 @@
           "status": {
             "type": "string"
           },
+          "listing": {
+            "const": false,
+            "description": "Present, and false, for a check that decides no listing: it is run and its result is shown, and it is no reason for or against a row of the matrix. Absent for every other check."
+          },
           "controls": {
             "type": "array",
             "items": {
