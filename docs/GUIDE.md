@@ -301,11 +301,8 @@ Version pins: see the [front page](https://github.com/atsp-protocol/x402-conform
 ```
 x402conf demo [--fault no_fee_payer|no_402] [--dir DIR] # a bundled mock on loopback, then the self-test
 x402conf live https://x402.org/facilitator             # S0-S4, GET /supported only
-x402conf resource https://api.example.com/paid         # P1-P7 (P9 when the 402 carries bazaar), one unpaid GET
-x402conf offline                                       # F1-F23, F3a, F14a and S5 self-test against the built-in doubles
-x402conf resource https://api.example.com/paid         # P1-P7, P11, P12 (P9, P13 when the 402 carries bazaar), one unpaid GET
 x402conf resource https://api.example.com/paid         # P1-P7, P11, P12, P15 (P9, P13 when the 402 carries bazaar), one unpaid GET
-x402conf offline                                       # F1-F23, F14a and S5 self-test against the built-in doubles
+x402conf offline                                       # F1-F23, F3a, F14a and S5 self-test against the built-in doubles
 x402conf report --dir DIR --sarif out.sarif --junit junit.xml --badge badge.json
 x402conf pr-comment DIR/pr-comment.md                  # sticky PR comment (GITHUB_TOKEN, in a pull_request run)
 x402conf devnet --faults --keys DIR                    # F1-F6 over real /verify and /settle on Solana devnet

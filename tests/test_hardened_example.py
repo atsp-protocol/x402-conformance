@@ -15,8 +15,14 @@ class HardenedExample(unittest.TestCase):
             sections = dict(re.findall(r"^## (R\d+)\n((?:(?!^## ).*\n?)+)", f.read(), re.M))
         with open(os.path.join(ROOT, "ts", "example", "hardened-server.ts"), encoding="utf-8") as f:
             lines = f.read().split("\n")
-        for rid in IDS:
+        # Every section that links the example is held, not only the eight of --full: R32's link came later, and when
+        # two slices that each moved the example's lines met, it pointed at R23's lines and nothing said so.
+        linking = [rid for rid, body in sections.items() if "hardened-server.ts" in body]
+        self.assertEqual([rid for rid in IDS if rid not in linking], [], "a check of --full links no lines of the example")
+        for rid in linking:
             with self.subTest(rid):
+                found = LINK.findall(sections[rid])
+                self.assertEqual(len(found), 1, f"{rid}: one link to the example, not {len(found)}")
                 m = LINK.search(sections[rid])
                 assert m, f"{rid} links no lines of the example"
                 first, last = int(m.group(1)), int(m.group(2))
