@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atsp-protocol.github.io/x402-conformance/agent/schemas/compat.schema.json",
+  "title": "x402-conformance compatibility table",
+  "description": "What a reader built for one version of a machine-readable file of this project may assume of the next, and one row per schema file.",
+  "type": "object",
+  "required": [
+    "schema",
+    "rule",
+    "not_checked",
+    "formats"
+  ],
+  "properties": {
+    "schema": {
+      "const": "x402-conformance.compat/1"
+    },
+    "rule": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "The rule, one sentence or two in each entry."
+    },
+    "not_checked": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "What the tool that holds the rule does not see."
+    },
+    "formats": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "format",
+          "version",
+          "what"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "type": "string",
+            "pattern": "^(agent/schemas|corpus)/[a-z0-9./-]+\\.schema\\.json$",
+            "description": "The schema file, by its path in the repository."
+          },
+          "format": {
+            "type": "string",
+            "pattern": "^x402-conformance\\.[a-z0-9-]+$",
+            "description": "The name the file's own schema member carries, without its number."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The major version the schema describes."
+          },
+          "oldest_read": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The oldest major version a current reader still reads; there after a major step."
+          },
+          "what": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}
