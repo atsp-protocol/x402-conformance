@@ -37,17 +37,19 @@ FAMILY = {
 # Where each check runs: the CLIs, the Action, the library exports and the harness (reviewed 2026-10-23).
 RUNS: dict[str, str] = {}
 for _i in ("S0", "S1", "S2", "S3", "S4"):
-    RUNS[_i] = "`x402conf live`, Action `facilitators`"
-RUNS["S5"] = "`x402conf offline` (needs `supported()` on the facilitator)"
+    RUNS[_i] = "`x402conf live`, Action `facilitators`, `x402conf demo` (the demo's own server)"
+RUNS["S5"] = "`x402conf offline` (needs `supported()` on the facilitator), `x402conf demo`"
 RUNS["D1"] = "library only: `checkDiscovery` from `x402-conformance-svm` (GET only)"
 RUNS["G1"] = "library only: `checkA2aMirrorsHttp` from `x402-conformance-svm`"
 for _i in ("P1", "P2", "P3", "P4", "P5", "P6", "P7"):
-    RUNS[_i] = ("`x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, "
-                "MCP `x402_check_payment_required`")
+    RUNS[_i] = ("`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, "
+                + ("`x402conf-svm mcp` (the offer of a paid tool), " if _i in ("P3", "P4", "P5", "P7") else "")
+                + "Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` "
+                "(the demo's own server)")
 for _i in ("F1", "F2", "F3", "F4", "F5", "F6"):
-    RUNS[_i] = "`x402conf offline`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)"
+    RUNS[_i] = "`x402conf offline`, `x402conf demo`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)"
 for _i in ("F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "F14a", "F15", "F20", "F21", "F22", "F23"):
-    RUNS[_i] = "`x402conf offline`"
+    RUNS[_i] = "`x402conf offline`, `x402conf demo`"
 RUNS["F16"] = "`python3 -m unittest tests.test_offline.F16`"
 RUNS["C4"] = "`node --test` on `ts/test/c4-resume.test.ts`"
 RUNS["C5"] = "library only: `checkClientRejectsPaymentRequiredContent` from `x402-conformance-svm`, loopback"
@@ -55,7 +57,8 @@ RUNS["C6"] = "library only: `checkClientReportsPrice` from `x402-conformance-svm
 RUNS["C7"] = "library only: `checkClientRedirect` from `x402-conformance-svm`, loopback"
 RUNS["C8"] = "library only: `checkClientHeaderEncoding` from `x402-conformance-svm`, loopback"
 for _i in ("R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"):
-    RUNS[_i] = "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`"
+    RUNS[_i] = ("`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, "
+                "MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)")
 for _i in ("R11", "R11a", "R11b", "R11c", "R11d", "R11e", "R11f"):
     RUNS[_i] = "`x402conf-svm probe` with the binding flags, Action `binding-*`"
 RUNS["R14"] = "`x402conf-svm probe --crash`, Action `crash`"
@@ -74,6 +77,9 @@ LIB = {"R12": "probeParallel", "R13": "probeReplicas", "R15": "probeDelivery", "
        "X2": "probeMcpTransport"}
 for _i, _fn in LIB.items():
     RUNS[_i] = f"library only: `{_fn}` from `x402-conformance-svm`"
+FULL = ("R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30")
+for _i in FULL:
+    RUNS[_i] = f"`x402conf-svm probe --full`, Action `full`, and `{LIB[_i]}` from `x402-conformance-svm`"
 for _i in ("U1", "U2", "U3"):
     RUNS[_i] = "library only: `probeUpto` from `x402-conformance-svm`"
 for _i in ("B1", "B2", "B3"):
@@ -84,7 +90,7 @@ RUNS["R24"] = ("`x402conf-svm live` and `x402conf resource --malformed-header` (
                "from `x402-conformance-svm`")
 RUNS["X1"] = "`x402conf-svm mcp` (one unpaid tools/call, paced), and `checkMcpPaymentRequired` from `x402-conformance-svm`"
 RUNS["P9"] = "`x402conf resource`, when the 402 carries the bazaar extension"
-RUNS["P10"] = "`x402conf resource --well-known`"
+RUNS["P10"] = "`x402conf resource --well-known`, or `x402conf resource --well-known-url` for a manifest elsewhere on the origin"
 
 
 # How a check runs, for agent/catalog.json (XC-324). RUNS above says where, in words; ROUTES says the same as data:
@@ -134,7 +140,7 @@ for _i in (i for i in RUNS if i.startswith(("R", "W", "U", "B"))):
     ROUTES[_i] = _route(["fault_injected_local"], "your paid route on loopback, using the double as its facilitator",
                         ["GET", "POST"], keys=THROWAWAY)
 for _i in ("R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R11a", "R11b", "R11c", "R11d",
-           "R11e", "R11f", "R14", "R20", "R20a", "R20b", "R20c"):
+           "R11e", "R11f", "R14", "R20", "R20a", "R20b", "R20c", *FULL):
     ROUTES[_i]["kinds"] = ["fault_injected_local", "own_ci"]
 ROUTES["R16a"] = _route(["live_read_only", "hosted"], "a paid URL that answers GET", ["HEAD"], permission=RECORD,
                         hosted=(FULL_TOOL,))

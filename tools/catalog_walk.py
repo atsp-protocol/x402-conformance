@@ -47,6 +47,8 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = "x402-conformance.catalog-walk/1"
 TESTNET = {"x402conf devnet": "needs a testnet payment"}
+# These grade a build of the suite's own, a conforming one unless it is told otherwise: a result is enough.
+DEMOS = ("x402conf demo", "x402conf-svm demo")
 # The only reasons a check may be left unrun.
 ALLOWED = ("needs a testnet payment", "needs a third party's live service")
 FUNCTION = re.compile(r"(?:probe|check|run)[A-Z]\w+")
@@ -88,7 +90,12 @@ def problems_of(check: dict[str, Any], facts: dict[str, Any]) -> tuple[list[str]
         if command in TESTNET:
             continue
         ok, failed = facts["commands"].get(command, ((), ()))
-        if cid not in ok:
+        if command in DEMOS:
+            if cid in ok or cid in failed:
+                seen.append(command)
+            else:
+                bad.append(f"{cid}: `{command}` gave no result for it")
+        elif cid not in ok:
             bad.append(f"{cid}: `{command}` gave no passing result for it on a conforming build")
         elif cid not in failed:
             bad.append(f"{cid}: `{command}` gave no failing result for it on a faulty build")
@@ -122,6 +129,32 @@ def problems_of(check: dict[str, Any], facts: dict[str, Any]) -> tuple[list[str]
             seen.append(target)
     return bad, {"walked": seen, **({"not_walked": more} if more else {}),
                  "controls": len(check["controls"]), "faulty_builds": len(check["faulty_builds"])}
+
+
+def list_problems(catalog: dict[str, Any], commands: dict[str, dict[str, list[str]]],
+                  listed: dict[str, list[str]]) -> list[str]:
+    """XC-335: --list-checks, a command's own JSON and the catalogue say the same. `commands` is what each command graded in
+    the walk, by its label with the flag it was given; `listed` is what each subcommand prints for --list-checks."""
+    named: dict[str, set[str]] = {}
+    for c in catalog["checks"]:
+        for command in label_parts(c["where_it_runs"])["commands"]:
+            named.setdefault(command, set()).add(c["id"])
+    graded = {c: set(v["passed"]) | set(v["failed"]) for c, v in commands.items()}
+    out = []
+    for sub, ids in sorted(listed.items()):
+        # a testnet command is not walked: the catalogue alone says what it grades
+        real = (named.get(sub, set()) if sub in TESTNET
+                else set().union(*(g for c, g in graded.items() if c.split(" --")[0] == sub)))
+        out += [f"{i}: `{sub}` lists it and never grades it" for i in sorted(set(ids) - real)]
+        out += [f"{i}: `{sub}` grades it and does not list it" for i in sorted(real - set(ids))]
+    for command, ids in sorted(graded.items()):
+        sub = command.split(" --")[0]
+        own = ids if command == sub else ids - graded.get(sub, set())   # with a flag: what the flag adds
+        out += [f"{i}: `{command}` grades it and the catalogue does not name that route"
+                for i in sorted(own - named.get(command, set()))]
+    for command in sorted(set(named) - set(graded) - set(TESTNET)):
+        out.append(f"{', '.join(sorted(named[command]))}: the catalogue names `{command}`, which was not walked")
+    return out
 
 
 def walk(catalog: dict[str, Any], facts: dict[str, Any]) -> dict[str, Any]:
@@ -293,6 +326,15 @@ def crash(fault: str) -> Said:
     return probe("crash-server", f"CRASH_FAULT={fault} CRASH_STORE={Path(tempfile.mkdtemp()) / 'store.json'}", paid("--crash"))
 
 
+def full_with(module: str, call: str, path: str = "/paid") -> Said:
+    """probe --full on an example that has no command line of its own: `call` starts it, with f the facilitator, p the port."""
+    port, script = free_port(), Path(tempfile.mkdtemp()) / "start.mjs"
+    script.write_text(f"import * as m from {json.dumps((EXAMPLE / (module + '.js')).as_uri())};\n"
+                      f"const f = process.env.X402_FACILITATOR_URL, p = {port};\nawait m.{call};\n", encoding="utf-8")
+    return command(["x402conf-svm", "probe", "--port", "0", "--resource", f"http://127.0.0.1:{port}{path}", "--full",
+                    "--timeout", "10", "--start", f"node {script}"])
+
+
 # ---------------- servers a command only reads ----------------
 STARTER = """
 const [dist, module, start, fault] = process.argv.slice(1);
@@ -388,6 +430,36 @@ def shop(good: bool) -> Iterator[tuple[str, dict[str, str]]]:
 
 
 @contextmanager
+def wrong_tool() -> Iterator[str]:
+    """An MCP server whose paid tool answers with an offer that breaks P3, P4, P5 and P7: no resource, an amount that is a
+    number, no extra.name, and a payment flow that is not a string."""
+    class Tool(http.server.BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            offer = {"x402Version": 2, "accepts": [{**OFFER, "amount": 25000}, {**OFFER, "extra": {}},
+                                                   {**OFFER, "extra": {**OFFER["extra"], "paymentFlow": 7}}]}
+            raw = json.dumps({"jsonrpc": "2.0", "id": asked.get("id"), "result": {
+                "isError": True, "structuredContent": offer,
+                "content": [{"type": "text", "text": json.dumps(offer)}]}}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def log_message(self, *a: Any) -> None:
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tool)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{srv.server_address[1]}/mcp"
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+@contextmanager
 def fat_header() -> Iterator[str]:
     """A paid URL whose PAYMENT-REQUIRED header is about 11 KB: over P6's 8 KB, and still small enough for Node to read
     (it refuses more than 16 KB, and then nothing of the answer is graded)."""
@@ -461,6 +533,15 @@ def run_all() -> dict[str, Said]:
     for fault in ("", "settle_both", "key_by_payment"):
         job("x402conf-svm probe --retry", probe, "retry-server", f"RETRY_FAULT={fault}", paid("--retry", path="/report"))
     job("x402conf-svm probe --retry", probe, "server", "EXAMPLE_FAULT=serve_unpaid", paid("--retry"))   # R20: not a paywall
+    # --full: one server passes all eight; the stock SDK fails five, and three faulty builds the other three
+    job("x402conf-svm probe --full", probe, "hardened-server", "", paid("--full"))
+    job("x402conf-svm probe --full", probe, "server", "EXAMPLE_FAULT=", paid("--full"))
+    job("x402conf-svm probe --full", full_with, "replica-server", 'startReplicaServer(f, { fault: "check_then_set", port: p })',
+        "/report")
+    for fault in ("serve_after_verify_fail", "empty_tx"):
+        job("x402conf-svm probe --full", full_with, "gap-server", f'startGapServer(f, "{fault}", m.BASE_SEPOLIA, p)')
+    job("x402conf-svm demo", command, ["x402conf-svm", "demo"])
+    job("x402conf demo", command, ["x402conf", "demo", "--json"])
 
     def read(module: str, start: str, fault: str, args: list[str]) -> Said:
         with example(module, start, fault) as url:
@@ -479,22 +560,27 @@ def run_all() -> dict[str, Said]:
 
     def sold(good: bool, flags: list[str]) -> Said:
         with shop(good) as (url, env):
-            return command(["x402conf", "resource", url, *flags], env)
+            named = url.replace("/paid", "/.well-known/x402")
+            return command(["x402conf", "resource", url, *(named if f == "MANIFEST" else f for f in flags)], env)
 
     for good in (True, False):
         job("x402conf resource", sold, good, [])
         job("x402conf resource --well-known", sold, good, ["--well-known"])
+        job("x402conf resource --well-known-url", sold, good, ["--well-known-url", "MANIFEST"])
 
     results: dict[str, Said] = {}
-    with python_builds() as (base, nothing, cases), fat_header() as fat:
+    with python_builds() as (base, nothing, cases), fat_header() as fat, wrong_tool() as tool:
+        job("x402conf-svm mcp", command, ["x402conf-svm", "mcp", "--url", tool, "--tool", "forecast", "--no-initialize"])
         job("x402conf live", command, ["x402conf", "live", base])
         job("x402conf live", command, ["x402conf", "live", nothing])
-        for name in ("x402conf resource", "x402conf-svm resource"):
+        for name in ("x402conf resource", "x402conf-svm resource", "x402conf-svm live"):
             url = ["--url"] if name.startswith("x402conf-svm") else []
             job(name, command, [*name.split(), *url, f"{base}/paid"])
             job(name, command, [*name.split(), *url, fat])
             for c in cases:
-                if c["kind"] == "p":
+                # the Range's P6 header is 20 KB: Node reads no answer over 16 KB, and `live` then ends as a run that
+                # could not complete (exit 2). The header of fat_header above is the P6 case `live` can read.
+                if c["kind"] == "p" and not (name.endswith(" live") and c["id"] == "P6"):
                     job(name, command, [*name.split(), *url, c["url"]])
         for c in cases:
             if c["kind"] == "s":
@@ -507,6 +593,24 @@ def run_all() -> dict[str, Said]:
     return results
 
 
+def listed() -> dict[str, list[str]]:
+    """What each subcommand of both CLIs prints for --list-checks."""
+    from x402conf import cli
+    out = {}
+    for name, subs in (("x402conf", list(cli.RUNS)), ("x402conf-svm", re.findall(r"^  (\w+): \"", ts_runs(), re.M))):
+        for sub in subs:
+            run = ["node", str(CLI)] if name == "x402conf-svm" else [sys.executable, "-m", "x402conf"]
+            r = subprocess.run([*run, sub, "--list-checks"], cwd=ROOT, capture_output=True, text=True, timeout=60, check=True)
+            out[f"{name} {sub}"] = sorted(c["id"] for c in json.loads(r.stdout)["checks"])
+    return out
+
+
+def ts_runs() -> str:
+    """The table --list-checks reads in ts/src/cli.ts."""
+    text = (ROOT / "ts" / "src" / "cli.ts").read_text("utf-8")
+    return text[text.index("const RUNS: Record<string, string> = {"):].split("\n};", 1)[0]
+
+
 def gather(catalog: dict[str, Any]) -> dict[str, Any]:
     refs = {r for c in catalog["checks"] for r in c["controls"] + c["faulty_builds"]}
     tests = {p.name: p.read_text("utf-8") for p in (ROOT / "ts" / "test").glob("*.ts")}
@@ -516,7 +620,7 @@ def gather(catalog: dict[str, Any]) -> dict[str, Any]:
     exports = "".join((ROOT / "ts" / "src" / f).read_text("utf-8") for f in ("index.ts", "testing.ts"))
     return {"proved": proved, "commands": {**run_all(), "x402conf offline": said}, "doubles": doubles,
             "exported": {f for f in FUNCTION.findall(exports) if re.search(rf"export[^;]*\b{f}\b", exports)},
-            "ts_tests": tests}
+            "ts_tests": tests, "listed": listed()}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -524,7 +628,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", help="also write the record here")
     a = ap.parse_args(argv)
     catalog = json.loads((ROOT / "agent" / "catalog.json").read_text("utf-8"))
-    got = walk(catalog, gather(catalog))
+    facts = gather(catalog)
+    got = walk(catalog, facts)
+    got["record"]["listed"] = facts["listed"]
+    got["problems"] += list_problems(catalog, got["record"]["commands"], facts["listed"])
     for p in got["problems"]:
         print(p, file=sys.stderr)
     print(json.dumps(got["record"]["counts"]) + (f"; {len(got['problems'])} problem(s)" if got["problems"] else "; ok"))

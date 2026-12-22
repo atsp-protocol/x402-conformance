@@ -447,12 +447,13 @@ def _pacer(a: argparse.Namespace) -> PG.Pacer:
     return PG.Pacer(a.min_interval, a.max_requests)
 
 
-# XC-294: one convention for every subcommand. RUNS names the checks each one can run, from the catalogue.
+# XC-294: one convention for every subcommand. RUNS names the checks each one grades with the flags it has;
+# tests/test_listed_checks.py holds it against what a run really grades (XC-335).
 RUNS: dict[str, Any] = {
-    "demo": lambda i: i[0] in "SF" or (i[0] == "P" and i not in ("P9", "P10")),
+    "demo": lambda i: i[0] in "SF" and i != "F16" or (i[0] == "P" and i not in ("P9", "P10")),
     "live": lambda i: i[0] == "S" and i != "S5",
     "resource": lambda i: i[0] == "P" or i in ("R16a", "R24"),
-    "offline": lambda i: i[0] == "F" or i == "S5",
+    "offline": lambda i: i[0] == "F" and i != "F16" or i == "S5",   # F16 is graded by a unit test only
     "report": lambda i: False,
     "pr-comment": lambda i: False,
     "devnet": lambda i: i in ("F1", "F2", "F3", "F4", "F5", "F6"),
