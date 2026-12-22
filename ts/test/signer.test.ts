@@ -101,6 +101,7 @@ function paidRuns(u: string, dear: string) {
     probeVerifyFaults: (d: any) => L.probeVerifyFaults(u, d, { network: BASE_SEPOLIA, timeoutMs: 600 }),
     probeIdenticalPayment: (d: any) => L.probeIdenticalPayment(u, d, { network: BASE_SEPOLIA, timeoutMs: 2000 }),
     probeSettlementResponse: (d: any) => L.probeSettlementResponse(u, d, { network: BASE_SEPOLIA, timeoutMs: 2000 }),
+    probeBrowserClient: (d: any) => L.probeBrowserClient(u, d, { network: BASE_SEPOLIA, timeoutMs: 2000 }),
   } as Record<string, (d: any) => Promise<any[]>>;
 }
 /** Exported probes and checks that pay nothing over HTTP with an EIP-3009 payload here, and why. */
@@ -494,6 +495,7 @@ async function offLoopbackRuns(permission?: string) {
 const UNPAID_POST_FIRST = new Set(["probeMcpTransport", "probeBodyBinding"]);
 /** Exported probes that send no payment, and so need no permission off loopback. */
 const SENDS_NO_PAYMENT: Record<string, string> = {
+  probeBrowserClient: "R32 runs on loopback only: for a host off loopback it sends nothing, with or without the permission (post-route.test holds that)",
   probeUnpaidHead: "an unpaid HEAD (live mode's R16a has its own --operator-permission rule)",
   probeMalformedHeader: "malformed payment headers, never a payment or a signature (live mode's R24, GET only)",
   probeUnpaidExecution: "one unpaid GET, never a payment (it needs the server's execution counter)",
