@@ -2,8 +2,11 @@
 // is the hardened example, the stock example sends no CORS header at all.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { probeBrowserClient, BROWSER_ORIGIN } from "../src/browser-client.js";
@@ -102,13 +105,15 @@ async function freePort(): Promise<number> {
   return port;
 }
 async function probeStock(...flags: string[]): Promise<{ code: number | null; ids: string[]; results: any[] }> {
-  const port = await freePort();
-  return new Promise((ok) => execFile(process.execPath, [CLI, "probe", "--resource", `http://127.0.0.1:${port}/paid`, "--port", "0",
-    "--start", `PORT=${port} node ${STOCK}`, ...flags], { timeout: 120_000, maxBuffer: 32 << 20 }, (e, out) => {
-    const results = JSON.parse(out).results as any[];
-    ok({ code: e ? (typeof (e as any).code === "number" ? (e as any).code : null) : 0,
-      ids: results.map((r) => String(r.check).split(" ")[0]), results });
-  }));
+  // the report is read from --out: the started server prints its own line on the same stdout
+  const port = await freePort(), dir = mkdtempSync(join(tmpdir(), "x402c-r32-")), out = join(dir, "run.json");
+  try {
+    const code = await new Promise<number | null>((ok) => execFile(process.execPath, [CLI, "probe", "--resource",
+      `http://127.0.0.1:${port}/paid`, "--port", "0", "--start", `PORT=${port} node ${STOCK}`, "--out", out, ...flags],
+    { timeout: 120_000, maxBuffer: 32 << 20 }, (e) => ok(e ? (typeof (e as any).code === "number" ? (e as any).code : null) : 0)));
+    const results = JSON.parse(readFileSync(out, "utf8")).results as any[];
+    return { code, ids: results.map((r) => String(r.check).split(" ")[0]), results };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 const ELEVEN = ["R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"];
 
