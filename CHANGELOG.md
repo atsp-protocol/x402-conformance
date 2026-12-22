@@ -19,11 +19,6 @@
   report x402_check_payment_required gives (P1-P7, one unpaid GET) as JSON, through the same queue, edge cache and
   outbound guard. /openapi.json describes every hosted HTTP route (OpenAPI 3.1, tools/openapi.py) and is also on the
   project site; the hosted llms.txt names both.
-- XC-313: the hosted surface no longer refuses more than 30 requests a minute from one address, which blocked agents
-  behind a shared one. Fixed answers, the MCP resources among them, come from the edge; bursts wait in the queue; the
-  front Worker spreads load over up to 10 containers. Only clear abuse is limited (more than 600 requests a minute from
-  one client, or a request the outbound guard refuses), and each limit is logged without an address or a URL. The front
-  also waited only 30 seconds for an answer, less than the queue's own 120: a waiting caller is no longer cut off.
 - XC-315: usage counters for the hosted MCP server and the Range: checks run, MCP sessions, tool calls by tool name, Range
   hits and cache hits, as numbers only, kept in a Durable Object of the MCP Worker. GET /stats, README badges and a usage
   page show them. The CLI, the npm package, the Action and the pytest plugin still report nothing.

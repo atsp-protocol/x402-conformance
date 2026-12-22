@@ -74,8 +74,6 @@ every snippet an adopter copies now names `@v2` (XC-297). It closes the release 
 - `agent/catalog.json` holds everything public about each check: the spec text, the fix, how it runs, what it needs and
   the results it can give (XC-324).
 - Packages for three remote app stores, generated from one source (XC-310). None is submitted yet.
-- Many agents behind one address are no longer turned away: the hosted server refuses a client only past 600 requests
-  a minute, and tells it when to try again (XC-313).
 - A recorded walk, on loopback, of all 99 checks on the route each names, against a passing and a faulty build (XC-330).
   Two second routes were not walked: the devnet runner (F1 to F6) and the library function `runConformance` (R0 to R10).
 - The weekly release check no longer takes away a listed project's verified tier (XC-331).
