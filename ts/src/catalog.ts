@@ -400,6 +400,11 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "profile": "security-profile",
   "basis": "HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served"
  },
+ "R32": {
+  "profile": "resilience",
+  "basis": "the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning",
+  "listing": false
+ },
  "R11g": {
   "profile": "security-profile",
   "basis": "a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle"

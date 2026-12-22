@@ -10,6 +10,9 @@ npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start 
 npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --full   # + R12, R16, R17, R18, R23, R27, R28, R30
 npx -y x402-conformance-svm resource --url https://your.api/paid --out answer.json   # P1-P7, P11, P12, P15 (P13 with bazaar; P14 with --method POST --body FILE): one unpaid request, any network
 npx -y x402-conformance-svm live --url https://your.api/paid --out live.json       # P1-P7, P11-P13, P15, R24 (+ R16a with --operator-permission off loopback), 5 s apart
+npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --browser   # + R32: a page in a browser can read the payment (a warning, never a failed run)
+npx -y x402-conformance-svm resource --url https://your.api/paid --out answer.json   # P1-P7: one unpaid GET, any network
+npx -y x402-conformance-svm live --url https://your.api/paid --out live.json       # P1-P7, R24 (+ R16a with --operator-permission off loopback), 5 s apart
 npx -y x402-conformance-svm mcp --url https://your.api/mcp --tool <paid-tool>       # X1, P3-P5, P7: one unpaid tools/call
 npx -y x402-conformance-svm demo                                                     # R0-R10 against a bundled mock, no wallet
 npx -y x402-conformance-svm --help

@@ -74,6 +74,7 @@ flowchart LR
 | `ts/src/same-payment.ts` | R28: concurrent requests carrying the identical signed payment are served at most once and call /settle once |
 | `ts/src/unpaid-execution.ts` | R29: an unpaid request is answered 402 without executing the protected handler (execution counter) |
 | `ts/src/settlement-response.ts` | R30: PAYMENT-RESPONSE is a well-formed SettlementResponse (transaction, network, failure errorReason) |
+| `ts/src/browser-client.ts` | R32, only with `probe --browser` and on loopback: with an Origin header the two payment headers are exposed to a page and a preflight allows PAYMENT-SIGNATURE; fails as a warning |
 | `ts/src/duplicate-headers.ts` | R31: duplicate or conflicting PAYMENT-SIGNATURE headers are refused with a structured 4xx before /settle |
 | `ts/example/gap-server.ts` | hand-rolled loopback paid server behind the double with the faulty builds for R11g, R27 to R31 |
 | `src/x402conf/cli.py` | The `x402conf` command: `live`, `resource` (with `--well-known` for P10, `--malformed-header` for R24 and `--unpaid-head` for R16a), `offline`, `report` (SARIF, JUnit and `--badge`), `demo`, `pr-comment`, `devnet` and `parity` |

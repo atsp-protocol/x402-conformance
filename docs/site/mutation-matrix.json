@@ -540,108 +540,6 @@
    ],
    "profile": "resilience"
   },
-  "P11": {
-   "caught": 2,
-   "faults": [
-    {
-     "caught": true,
-     "how": "tests.test_challenge_checks.Challenge.test_a_body_with_other_terms_than_the_header_fails_p11_as_a_warning: passed (1 run)",
-     "kind": "py",
-     "ref": "py:tests.test_challenge_checks.Challenge.test_a_body_with_other_terms_than_the_header_fails_p11_as_a_warning"
-    },
-    {
-     "caught": true,
-     "how": "a TypeScript test titled 'P11 a body with other terms than the header is a warning' exists under ts/test/ (run by the ts CI job)",
-     "kind": "ts",
-     "ref": "ts:P11 a body with other terms than the header is a warning"
-    }
-   ],
-   "profile": "resilience"
-  },
-  "P12": {
-   "caught": 2,
-   "faults": [
-    {
-     "caught": true,
-     "how": "tests.test_challenge_checks.Challenge.test_a_402_after_more_than_ten_seconds_fails_p12_as_a_warning: passed (1 run)",
-     "kind": "py",
-     "ref": "py:tests.test_challenge_checks.Challenge.test_a_402_after_more_than_ten_seconds_fails_p12_as_a_warning"
-    },
-    {
-     "caught": true,
-     "how": "a TypeScript test titled 'P12 a 402 after more than ten seconds is a warning' exists under ts/test/ (run by the ts CI job)",
-     "kind": "ts",
-     "ref": "ts:P12 a 402 after more than ten seconds is a warning"
-    }
-   ],
-   "profile": "resilience"
-  },
-  "P13": {
-   "caught": 4,
-   "faults": [
-    {
-     "caught": true,
-     "how": "tests.test_bazaar_lint.BazaarLint.test_bodyfields_fails_p13_as_a_warning: passed (1 run)",
-     "kind": "py",
-     "ref": "py:tests.test_bazaar_lint.BazaarLint.test_bodyfields_fails_p13_as_a_warning"
-    },
-    {
-     "caught": true,
-     "how": "tests.test_bazaar_lint.BazaarLint.test_a_nul_escape_in_a_pattern_fails_p13_as_a_warning: passed (1 run)",
-     "kind": "py",
-     "ref": "py:tests.test_bazaar_lint.BazaarLint.test_a_nul_escape_in_a_pattern_fails_p13_as_a_warning"
-    },
-    {
-     "caught": true,
-     "how": "a TypeScript test titled 'P13 bodyFields is a warning' exists under ts/test/ (run by the ts CI job)",
-     "kind": "ts",
-     "ref": "ts:P13 bodyFields is a warning"
-    },
-    {
-     "caught": true,
-     "how": "a TypeScript test titled 'P13 a NUL escape in a pattern is a warning' exists under ts/test/ (run by the ts CI job)",
-     "kind": "ts",
-     "ref": "ts:P13 a NUL escape in a pattern is a warning"
-    }
-   ],
-   "profile": "resilience"
-  },
-  "P14": {
-   "caught": 2,
-   "faults": [
-    {
-     "caught": true,
-     "how": "tests.test_payment_first.DeclaredRequest.test_a_declared_request_answered_400_404_or_405_fails_p14_as_a_warning: passed (1 run)",
-     "kind": "py",
-     "ref": "py:tests.test_payment_first.DeclaredRequest.test_a_declared_request_answered_400_404_or_405_fails_p14_as_a_warning"
-    },
-    {
-     "caught": true,
-     "how": "a TypeScript test titled 'P14 a declared request answered 400 is a warning' exists under ts/test/ (run by the ts CI job)",
-     "kind": "ts",
-     "ref": "ts:P14 a declared request answered 400 is a warning"
-    }
-   ],
-   "profile": "resilience"
-  },
-  "P15": {
-   "caught": 2,
-   "faults": [
-    {
-     "caught": true,
-     "how": "tests.test_token_domain.TokenDomain.test_a_name_or_version_other_than_the_tokens_own_fails_p15: passed (1 run)",
-     "kind": "py",
-     "ref": "py:tests.test_token_domain.TokenDomain.test_a_name_or_version_other_than_the_tokens_own_fails_p15"
-    },
-    {
-     "caught": true,
-     "how": "a TypeScript test titled \"P15 a name other than the token's own fails\" exists under ts/test/ (run by the ts CI job)",
-     "kind": "ts",
-     "ref": "ts:P15 a name other than the token's own fails"
-    }
-   ],
-   "profile": "normative"
-  },
   "P2": {
    "caught": 1,
    "faults": [
@@ -1296,6 +1194,30 @@
    ],
    "profile": "security-profile"
   },
+  "R32": {
+   "caught": 3,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R32 the stock example fails as a warning' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R32 the stock example fails as a warning"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R32 a server that exposes neither header fails as a warning' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R32 a server that exposes neither header fails as a warning"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R32 a preflight that does not allow PAYMENT-SIGNATURE fails as a warning' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R32 a preflight that does not allow PAYMENT-SIGNATURE fails as a warning"
+    }
+   ],
+   "profile": "resilience"
+  },
   "R4": {
    "caught": 2,
    "faults": [
@@ -1603,6 +1525,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "4ba902d696de226b924b161ca4eeffbb334242797b45a10a677bec77ad120702",
+ "generated_from": "875e45d998ac06e471e9193657460da5620c96768f733714c95a2f30d9831174",
  "schema": "x402-conformance.mutation-matrix/1"
 }

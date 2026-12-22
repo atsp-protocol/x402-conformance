@@ -839,6 +839,15 @@
       "status": "active"
     },
     {
+      "id": "R32",
+      "profile": "resilience",
+      "property": "the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning",
+      "basis": "the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning",
+      "first_release": "v2.0.0",
+      "status": "active",
+      "listing": false
+    },
+    {
       "id": "R11g",
       "profile": "security-profile",
       "property": "a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle",

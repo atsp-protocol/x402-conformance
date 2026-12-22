@@ -550,6 +550,16 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                      "headers is refused with a structured 4xx before any /settle, never served",
             "controls": ["ts:R31 control: a server that refuses duplicate payment headers with a structured 400 passes"],
             "faulty": ["ts:R31 catches a server that accepts a conflicting duplicate PAYMENT-SIGNATURE header"]},
+    # XC-351. Only with probe --browser, on loopback. It decides no listing (XC-345).
+    "R32": {"profile": "resilience", "listing": False,
+            "basis": "the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page "
+                     "reads a response header only when the server exposes it, and a preflight must allow "
+                     "PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning",
+            "controls": ["ts:R32 control: the hardened example exposes the payment headers and its preflight allows "
+                         "the payment header"],
+            "faulty": ["ts:R32 the stock example fails as a warning",
+                       "ts:R32 a server that exposes neither header fails as a warning",
+                       "ts:R32 a preflight that does not allow PAYMENT-SIGNATURE fails as a warning"]},
     "R11g": {"profile": "security-profile",
              "basis": "a route priced by POST request body binds the payment to the body it priced: a payment quoted "
                       "for a cheaper body presented with a dearer body is refused before /settle",

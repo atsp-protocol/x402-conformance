@@ -216,6 +216,10 @@ describe("POST route", { concurrency: 2 }, () => {
       assert.deepEqual(o.methods.filter((m) => m !== "GET"), [], `${name} sent an unpaid request other than GET off loopback`);
     }
     for (const name of UNPAID_NON_GET) assertRefused(out.runs[name], name);
+    // R32's preflight is an OPTIONS request, and no permission lifts that: off loopback the probe sends nothing at all.
+    const r32 = out.runs.probeBrowserClient;
+    assert.deepEqual([r32.methods, r32.results.map((r: any) => r.status)], [[], ["unsupported"]], JSON.stringify(r32));
+    assert.match(JSON.stringify(r32.results[0].detail), /runs on loopback only: nothing was sent/);
   });
 
   test("POST route: unpaid send gate: R11c swap challenge off loopback is unsupported before any request without the permission, with no throw, and sends its POST with it", async () => {
@@ -367,12 +371,15 @@ const CLI = "the CLI: its parse refuses a method other than GET off loopback wit
   "without it (the CLI tests)";
 const OWN = "the demo seller on loopback calling its own facilitator double; nothing goes to a host under test";
 const WRAPPER = "a fetch wrapper: it sends only what its caller asks for, and each caller above is gated";
+const LOOPBACK_ONLY = "R32 runs on loopback only: probeBrowserClient answers unsupported for any other host before run() " +
+  "is called, with or without the permission, so its OPTIONS preflight never goes to a host off loopback (the run-time test below)";
 
 /** Every function of ts/src that holds a way to send a request, by file and name: how many ways it names (each
  * fetchNoFollow, fetch or network module it names) and how it is gated. */
 const SENDERS: Record<string, [number, string]> = {
   "abort.ts:payAndDisconnect": [1, ROUTE], "abort.ts:resend": [1, ROUTE], "abort.ts:probeAbortRun": [1, ROUTE],
   "binding.ts:get": [1, GATED + "; the leaf for R11's requests: it refuses any method other than GET without the permission"],
+  "browser-client.ts:probeBrowserClient": [1, LOOPBACK_ONLY], "browser-client.ts:run": [3, LOOPBACK_ONLY],
   "cache.ts:startCache": [1, ROUTE + " (R17's cache on loopback forwards the probe's own requests)"],
   "cache.ts:probeCacheLeakRun": [3, ROUTE],
   "cli.ts:answers": [1, "waits for a server the CLI started itself, with GET"],
@@ -531,6 +538,7 @@ async function offLoopbackSends(permission?: string, only?: string[]) {
     probeSettlementResponse: async () => L.probeSettlementResponse(await via(ex.url), d, { timeoutMs: 4000, ...op }),
     probeUnpaidExecution: async () => L.probeUnpaidExecution(await via(ex.url), { executed: () => 0, timeoutMs: 4000, ...op }),
     probeVerifyFaults: async () => L.probeVerifyFaults(await via(ex.url), d, { timeoutMs: 800, ...op }),
+    probeBrowserClient: async () => L.probeBrowserClient(await via(ex.url), d, { ...t, ...op }),
     probeMcpTransport: async () => L.probeMcpTransport(await tool(), d, { ...t, ...op }),
     probeUnpaidHead: async () => L.probeUnpaidHead(await via(ex.url), { ...t, ...op }),
     probeMalformedHeader: async () => L.probeMalformedHeader(await via(ex.url), { calls: [] } as any, op),

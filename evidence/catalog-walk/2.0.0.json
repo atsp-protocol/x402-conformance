@@ -25,8 +25,6 @@
     "F8",
     "F9",
     "P1",
-    "P11",
-    "P12",
     "P2",
     "P3",
     "P4",
@@ -109,11 +107,6 @@
   "x402conf resource": {
    "passed": [
     "P1",
-    "P11",
-    "P12",
-    "P13",
-    "P14",
-    "P15",
     "P2",
     "P3",
     "P4",
@@ -124,11 +117,6 @@
    ],
    "failed": [
     "P1",
-    "P11",
-    "P12",
-    "P13",
-    "P14",
-    "P15",
     "P2",
     "P3",
     "P4",
@@ -141,8 +129,6 @@
   "x402conf resource --malformed-header": {
    "passed": [
     "P1",
-    "P11",
-    "P12",
     "P2",
     "P3",
     "P4",
@@ -158,8 +144,6 @@
   "x402conf resource --unpaid-head": {
    "passed": [
     "P1",
-    "P11",
-    "P12",
     "P2",
     "P3",
     "P4",
@@ -176,10 +160,6 @@
    "passed": [
     "P1",
     "P10",
-    "P11",
-    "P12",
-    "P13",
-    "P15",
     "P2",
     "P3",
     "P4",
@@ -197,10 +177,6 @@
    "passed": [
     "P1",
     "P10",
-    "P11",
-    "P12",
-    "P13",
-    "P15",
     "P2",
     "P3",
     "P4",
@@ -233,10 +209,6 @@
   "x402conf-svm live": {
    "passed": [
     "P1",
-    "P11",
-    "P12",
-    "P13",
-    "P15",
     "P2",
     "P3",
     "P4",
@@ -248,10 +220,6 @@
    ],
    "failed": [
     "P1",
-    "P11",
-    "P12",
-    "P13",
-    "P15",
     "P2",
     "P3",
     "P4",
@@ -318,6 +286,25 @@
     "R7",
     "R8",
     "R9"
+   ]
+  },
+  "x402conf-svm probe --browser": {
+   "passed": [
+    "R0",
+    "R1",
+    "R10",
+    "R2",
+    "R3",
+    "R32",
+    "R4",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9"
+   ],
+   "failed": [
+    "R32"
    ]
   },
   "x402conf-svm probe --crash": {
@@ -402,11 +389,6 @@
   "x402conf-svm resource": {
    "passed": [
     "P1",
-    "P11",
-    "P12",
-    "P13",
-    "P14",
-    "P15",
     "P2",
     "P3",
     "P4",
@@ -416,11 +398,6 @@
    ],
    "failed": [
     "P1",
-    "P11",
-    "P12",
-    "P13",
-    "P14",
-    "P15",
     "P2",
     "P3",
     "P4",
@@ -831,67 +808,6 @@
     "x402conf resource --well-known-url"
    ],
    "controls": 1,
-   "faulty_builds": 2
-  },
-  {
-   "id": "P11",
-   "result": "ran",
-   "route": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
-   "walked": [
-    "x402conf resource",
-    "x402conf-svm resource",
-    "x402conf-svm live",
-    "x402conf demo"
-   ],
-   "controls": 2,
-   "faulty_builds": 2
-  },
-  {
-   "id": "P12",
-   "result": "ran",
-   "route": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
-   "walked": [
-    "x402conf resource",
-    "x402conf-svm resource",
-    "x402conf-svm live",
-    "x402conf demo"
-   ],
-   "controls": 2,
-   "faulty_builds": 2
-  },
-  {
-   "id": "P13",
-   "result": "ran",
-   "route": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, when the 402 carries the bazaar extension",
-   "walked": [
-    "x402conf resource",
-    "x402conf-svm resource",
-    "x402conf-svm live"
-   ],
-   "controls": 2,
-   "faulty_builds": 4
-  },
-  {
-   "id": "P14",
-   "result": "ran",
-   "route": "`x402conf resource` and `x402conf-svm resource`, with `--method POST --body FILE`",
-   "walked": [
-    "x402conf resource",
-    "x402conf-svm resource"
-   ],
-   "controls": 3,
-   "faulty_builds": 2
-  },
-  {
-   "id": "P15",
-   "result": "ran",
-   "route": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, when an EVM exact offer names a token whose signing name the suite has read from its contract",
-   "walked": [
-    "x402conf resource",
-    "x402conf-svm resource",
-    "x402conf-svm live"
-   ],
-   "controls": 2,
    "faulty_builds": 2
   },
   {
@@ -1382,6 +1298,17 @@
    "faulty_builds": 1
   },
   {
+   "id": "R32",
+   "result": "ran",
+   "route": "`x402conf-svm probe --browser`, Action `browser`, and `probeBrowserClient` from `x402-conformance-svm`",
+   "walked": [
+    "x402conf-svm probe --browser",
+    "probeBrowserClient"
+   ],
+   "controls": 1,
+   "faulty_builds": 3
+  },
+  {
    "id": "R4",
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)",
@@ -1614,8 +1541,8 @@
   }
  ],
  "counts": {
-  "catalogue": 104,
-  "ran": 104,
+  "catalogue": 100,
+  "ran": 100,
   "not_run": 0
  },
  "listed": {
@@ -1641,8 +1568,6 @@
    "F8",
    "F9",
    "P1",
-   "P11",
-   "P12",
    "P2",
    "P3",
    "P4",
@@ -1666,11 +1591,6 @@
   "x402conf resource": [
    "P1",
    "P10",
-   "P11",
-   "P12",
-   "P13",
-   "P14",
-   "P15",
    "P2",
    "P3",
    "P4",
@@ -1741,6 +1661,7 @@
    "R28",
    "R3",
    "R30",
+   "R32",
    "R4",
    "R5",
    "R6",
@@ -1750,11 +1671,6 @@
   ],
   "x402conf-svm resource": [
    "P1",
-   "P11",
-   "P12",
-   "P13",
-   "P14",
-   "P15",
    "P2",
    "P3",
    "P4",
@@ -1764,10 +1680,6 @@
   ],
   "x402conf-svm live": [
    "P1",
-   "P11",
-   "P12",
-   "P13",
-   "P15",
    "P2",
    "P3",
    "P4",

@@ -1,7 +1,7 @@
 # x402 conformance for GitLab CI. In your .gitlab-ci.yml:
 #
 #   include:
-#     - remote: https://raw.githubusercontent.com/atsp-protocol/x402-conformance/v1/ts/ci/gitlab/x402-conformance.gitlab-ci.yml
+#     - remote: https://raw.githubusercontent.com/atsp-protocol/x402-conformance/v2/ts/ci/gitlab/x402-conformance.gitlab-ci.yml
 #   x402-conformance:
 #     variables:
 #       X402_RESOURCE_URL: http://127.0.0.1:4020/paid   # your paid route
@@ -14,7 +14,7 @@
 # Docs: https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md#gitlab-ci-and-other-ci-systems
 
 variables:
-  X402_CONFORMANCE_IMAGE: ghcr.io/atsp-protocol/x402-conformance:1
+  X402_CONFORMANCE_IMAGE: ghcr.io/atsp-protocol/x402-conformance:2
 
 .x402-conformance:
   image:

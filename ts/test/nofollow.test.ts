@@ -244,6 +244,7 @@ describe("nofollow", { concurrency: 4 }, () => {
         probeSettlementResponse: (u, d) => L.probeSettlementResponse(u, d, { timeoutMs: 3000 }),
         probeUnpaidExecution: (u) => L.probeUnpaidExecution(u, { executed: () => 0, timeoutMs: 3000 }),
         probeVerifyFaults: (u, d) => L.probeVerifyFaults(u, d, { timeoutMs: 3000 }),
+        probeBrowserClient: (u, d) => L.probeBrowserClient(u, d, { timeoutMs: 3000 }),
         checkPaymentRequired: (u) => L.checkPaymentRequired(u),
         checkDiscovery: (u) => L.checkDiscovery(u.replace("/paid", ""), { timeoutMs: 3000 }),
         checkA2aMirrorsHttp: (u) => L.checkA2aMirrorsHttp({ httpUrl: u, a2aUrl: u, text: "x" }, { timeoutMs: 3000 }),

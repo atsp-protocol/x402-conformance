@@ -32,7 +32,7 @@ ecosystem. `runConformance` without `via` reports `testing`.
 | [Vercel AI SDK](#vercel-ai-sdk) | `ai-sdk` | `npm i x402-conformance-mcp` |
 | [LangChain and LangGraph](#langchain-and-langgraph) | `langchain` | `npm i x402-conformance-mcp` |
 | [pytest (FastAPI, Flask, any Python server)](#pytest-fastapi-flask-and-any-python-server) | `pytest` | `pip install x402-conformance pytest` |
-| [Docker](#docker) | `docker` | `docker run ghcr.io/atsp-protocol/x402-conformance:1` |
+| [Docker](#docker) | `docker` | `docker run ghcr.io/atsp-protocol/x402-conformance:2` |
 | [GitLab CI and other CI systems](#gitlab-ci-and-other-ci-systems) | `gitlab` | `include: remote: .../ts/ci/gitlab/x402-conformance.gitlab-ci.yml` |
 
 ## Command line
@@ -299,12 +299,13 @@ The same four tools as LangChain `StructuredTool`s, which also work in LangGraph
 One image with the Python CLI, the Node probe and the MCP server (Node 22, Python 3):
 
 ```
-docker run --rm ghcr.io/atsp-protocol/x402-conformance:1 x402conf resource https://your.api/paid
-docker run --rm -v "$PWD:/work" ghcr.io/atsp-protocol/x402-conformance:1 \
+docker run --rm ghcr.io/atsp-protocol/x402-conformance:2 x402conf resource https://your.api/paid
+docker run --rm -v "$PWD:/work" ghcr.io/atsp-protocol/x402-conformance:2 \
   x402conf-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js"
   x402conf-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --full   # also run R12, R16, R17, R18, R23, R27, R28, R30
-docker run -i --rm ghcr.io/atsp-protocol/x402-conformance:1            # no arguments: the MCP server on stdio
-docker run --rm ghcr.io/atsp-protocol/x402-conformance:1 help
+  x402conf-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --browser   # also run R32: can a page in a browser read the payment
+docker run -i --rm ghcr.io/atsp-protocol/x402-conformance:2            # no arguments: the MCP server on stdio
+docker run --rm ghcr.io/atsp-protocol/x402-conformance:2 help
 ```
 
 The image sets `X402CONF_VIA=docker`. It's built from [ts/docker/Dockerfile](../ts/docker/Dockerfile), and CI builds
@@ -315,7 +316,7 @@ it and runs every one of these against the reference and a faulty server.
 <!-- runnable: gitlab -->
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/atsp-protocol/x402-conformance/v1/ts/ci/gitlab/x402-conformance.gitlab-ci.yml
+  - remote: https://raw.githubusercontent.com/atsp-protocol/x402-conformance/v2/ts/ci/gitlab/x402-conformance.gitlab-ci.yml
 x402-conformance:
   variables:
     X402_RESOURCE_URL: http://127.0.0.1:4020/paid   # your paid route

@@ -621,6 +621,9 @@ def run_all() -> dict[str, Said]:
         "/report")
     for fault in ("serve_after_verify_fail", "empty_tx"):
         job("x402conf-svm probe --full", full_with, "gap-server", f'startGapServer(f, "{fault}", m.BASE_SEPOLIA, p)')
+    # --browser: the hardened example answers a page in a browser, the stock SDK sends no CORS header
+    job("x402conf-svm probe --browser", probe, "hardened-server", "", paid("--browser"))
+    job("x402conf-svm probe --browser", probe, "server", "EXAMPLE_FAULT=", paid("--browser"))
     job("x402conf-svm demo", command, ["x402conf-svm", "demo"])
     job("x402conf demo", command, ["x402conf", "demo", "--json"])
 

@@ -6,8 +6,8 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 
 | class | checks |
 |---|---|
-| normative | 48 |
-| hardening | 56 |
+| normative | 47 |
+| hardening | 53 |
 
 ## Checks
 
@@ -56,11 +56,6 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | P7 | normative | `specs/x402-specification-v2.md` line 289 at `0e6e8c55d86b`: V2 6.1: extra.paymentFlow MUST be present when the resolved flow is not authorization (a warning: the upto SVM scheme spec allows omitting it) |
 | P9 | normative | `specs/extensions/bazaar.md` lines 312-323 at `0e6e8c55d86b`: bazaar extension, Schema Validation: schema is JSON Schema Draft 2020-12 with same-document $ref only, and facilitators MUST validate info against schema before cataloging |
 | P10 | hardening | resilience: draft-hawkins-x402-dns-discovery 3.2: resources are HTTPS on the manifest's own host, and a manifest that diverges from the live endpoint is a misconfiguration (a warning; the runtime 402 is authoritative) |
-| P11 | hardening | resilience: No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning) |
-| P12 | hardening | resilience: No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning) |
-| P13 | hardening | resilience: No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): bodyFields is not a field of the pinned extension, which names body and bodyType, and by sellers' reports some validators refuse a NUL escape in a schema pattern (a warning) |
-| P14 | hardening | resilience: No rule in the pinned spec: a seller may refuse an empty or invalid body before it asks for payment. P14 applies only when the caller declares the request, its method and a body: a declared request answered with another 4xx than 402 shows a buyer no price (a warning) |
-| P15 | normative | `specs/schemes/exact/scheme_exact_evm.md` lines 72-73 at `0e6e8c55d86b`: EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract |
 | R0 | normative | `specs/transports-v2/http.md` lines 9-11 at `0e6e8c55d86b`: V2 HTTP transport: an unpaid request gets 402 with PAYMENT-REQUIRED |
 | R1 | normative | `specs/x402-specification-v2.md` line 303 at `0e6e8c55d86b`: V2 7.2: the resource server settles through its facilitator |
 | R2 | normative | `specs/x402-specification-v2.md` lines 589-608 at `0e6e8c55d86b`: F3, F5, F6, F8 and F9 applied to a running resource server |
@@ -103,6 +98,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | R29 | hardening | security-profile: the paywall covers the protected handler: V2 6.1 says at least one check MUST run before the resource executes; an unpaid request must execute it zero times |
 | R30 | normative | `specs/x402-specification-v2.md` lines 246-250 at `0e6e8c55d86b`: V2 5.3.2 SettlementResponse: success carries a non-empty transaction and the network; a failure carries errorReason, and a refused paid request carries no success response |
 | R31 | hardening | security-profile: HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served |
+| R32 | hardening | resilience: the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning |
 | S0 | normative | `specs/x402-specification-v2.md` lines 439-441 at `0e6e8c55d86b`: V2 7.3: GET /supported answers with a SupportedResponse |
 | S1 | normative | `specs/x402-specification-v2.md` lines 477-483 at `0e6e8c55d86b`: V2 7.3.1 SupportedResponse: kinds, extensions, signers; V1 7.3: kinds |
 | S2 | normative | `specs/x402-specification-v2.md` lines 627-629 at `0e6e8c55d86b`: V2 11.1: networks are CAIP-2 |

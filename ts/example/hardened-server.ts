@@ -22,6 +22,9 @@ import { paymentRef } from "../src/crash.js";
 export const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 export const BASE_SEPOLIA = "eip155:84532";
 
+// What lets a page in a browser read a payment (R32): any origin may ask, and the two headers are exposed to it.
+const CORS = { "access-control-allow-origin": "*", "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE" };
+
 interface Payment {
   state: "settling" | "unsure" | "settled";
   ref: string;                       // the nonce or the signature: what the buyer can look up
@@ -68,7 +71,7 @@ export async function startHardenedServer(facilitatorUrl: string, network = DEVN
     // R17: no shared cache may keep an answer of this route, so it is said on every one, here and not in a handler.
     const send = (status: number, headers: Record<string, string>, body: unknown) => {
       res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store",
-        vary: "PAYMENT-SIGNATURE", ...headers });
+        vary: "PAYMENT-SIGNATURE", ...CORS, ...headers });
       res.end(typeof body === "string" ? body : JSON.stringify(body ?? {}));
     };
     // A refusal of a payment that may have moved money names the payment, so that the buyer can look it up.
@@ -82,6 +85,14 @@ export async function startHardenedServer(facilitatorUrl: string, network = DEVN
       res.once("close", () => { if (!res.writableFinished) p.delivered = false; });
       send(200, p.answer!.headers, p.answer!.body);
     };
+
+    // R32: a page in a browser may read the two payment headers, and the preflight it sends before a paid request is
+    // answered here: it allows the payment header. The paywall itself is never reached by an OPTIONS request.
+    if (rq.method === "OPTIONS") {
+      res.writeHead(204, { ...CORS, "access-control-allow-methods": "GET, HEAD, OPTIONS",
+        "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-max-age": "600" });
+      return void res.end();
+    }
 
     const head = rq.method === "HEAD";
     const process402 = (paymentHeader?: string) => {
