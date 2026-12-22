@@ -18,6 +18,7 @@ export const PORT = 8080;
 // answered GET /healthz it is asked, no more often than this, and the caller's request is held.
 export const READY_ASK_MS = 250;
 const READY_ANSWER_MS = 2_000;   // one readiness ask that hangs is given up after this, and the next one is made
+const START_AGAIN_MS = 1_000;    // a container that dies while it starts is started again, no more often than this
 export const START_HEADER = "x-container-start-ms";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -44,24 +45,30 @@ async function withDeadline(promise, ms, message) {
 
 // What this copy of the Worker knows of a container, kept under the Durable Object that owns it: whether its server has
 // answered since the last start (ready), the one wait for a start that is going on, shared by every caller (waiting),
-// whether that wait met a server that was not ready (cold), the last caller's deadline and the time of the last ask.
+// whether that wait met a server that was not ready (cold), and the times of the last start and the last ask.
 const known = new WeakMap();
 
-/** Start the container if it is not running, and ask its server for /healthz until it answers 200. False when the last
- *  caller's deadline has passed; a start that throws is thrown to every caller who waits. */
-async function becomeReady(container, state, env) {
+/** One wait: start the container if it is not running, and ask its server for /healthz until it answers 200. False at
+ *  `end`, which no later caller moves, and false as soon as the container has stopped: whoever still has time then
+ *  begins another wait, which starts it again. A start that throws is thrown to every caller who waits. */
+async function becomeReady(container, state, end, env) {
+  const pause = (until) => sleep(Math.max(1, Math.min(until, end) - Date.now()));
   if (!container.running) {
     state.cold = true;
+    while (Date.now() < Math.min(state.started + START_AGAIN_MS, end)) await pause(state.started + START_AGAIN_MS);
+    if (Date.now() >= end) return false;
+    state.started = Date.now();
     await container.start({ env: { TRUST_PROXY: "cloudflare", ...env }, enableInternet: true });
   }
-  while (Date.now() < state.until) {
-    const early = state.asked + READY_ASK_MS - Date.now();
-    if (early > 0) { await sleep(Math.min(early, Math.max(1, state.until - Date.now()))); continue; }
+  let ran = false;
+  while (Date.now() < end) {
+    if (Date.now() < state.asked + READY_ASK_MS) { await pause(state.asked + READY_ASK_MS); continue; }
     state.asked = Date.now();
-    if (!container.running) continue;
+    if (!container.running) { if (ran) return false; continue; }
+    ran = true;
     try {
       const answer = await withDeadline(container.getTcpPort(PORT).fetch(new Request("http://container/healthz")),
-        Math.min(READY_ANSWER_MS, state.until - state.asked), "no answer to the readiness ask");
+        Math.min(READY_ANSWER_MS, end - state.asked), "no answer to the readiness ask");
       if (answer.status === 200) return true;
     } catch { /* not listening yet: asked again */ }
     state.cold = true;
@@ -72,23 +79,26 @@ async function becomeReady(container, state, env) {
 /** Whether the container's server is ready before `until`, and whether this caller was held for a start. */
 async function ready(container, key, until, env) {
   let state = known.get(key);
-  if (!state) known.set(key, state = { ready: false, waiting: null, cold: false, until: 0, asked: 0 });
-  if (!container.running) state.ready = false;
-  if (state.ready) return { ok: true, held: false };
-  state.until = Math.max(state.until, until);
-  if (!state.waiting) {
-    // A new copy of the Worker does not know that a container has long been ready: its first ask is answered at once,
-    // and that is no start (cold stays false).
-    state.cold = false;
-    state.waiting = becomeReady(container, state, env).then((ok) => (state.ready = ok))
-      .finally(() => { state.waiting = null; state.until = 0; });
-    state.waiting.catch(() => {});   // every caller may have left by the time a start fails
-  }
-  let timer;
-  const late = new Promise((resolve) => { timer = setTimeout(() => resolve(false), Math.max(0, until - Date.now())); });
+  if (!state) known.set(key, state = { ready: false, waiting: null, cold: false, started: 0, asked: 0 });
+  let held = false, timer;
+  const late = new Promise((resolve) => { timer = setTimeout(resolve, Math.max(0, until - Date.now()), false); });
   try {
-    const ok = await Promise.race([state.waiting, late]);
-    return { ok, held: state.cold };
+    do {
+      if (!container.running) state.ready = false;
+      if (state.ready) return { ok: true, held };
+      if (!state.waiting) {
+        // A new copy of the Worker does not know that a container has long been ready: its first ask is answered at
+        // once, and that is no start (cold stays false).
+        state.cold = false;
+        state.waiting = becomeReady(container, state, until, env).then((ok) => (state.ready = ok))
+          .finally(() => { state.waiting = null; });
+        state.waiting.catch(() => {});   // every caller may have left by the time a start fails
+      }
+      const ok = await Promise.race([state.waiting, late]);
+      held ||= state.cold;
+      if (ok) return { ok, held };
+    } while (Date.now() < until);
+    return { ok: false, held };
   } finally {
     clearTimeout(timer);
   }

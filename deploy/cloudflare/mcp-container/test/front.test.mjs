@@ -140,6 +140,12 @@ test("an answer held for a start carries the start header with the milliseconds 
   assert.match(ms, /^[1-9]\d*$/);
   assert.ok(Number(ms) >= 2 * READY_ASK_MS - 10 && Number(ms) <= took, `${ms} of ${took}`);
   assert.equal((await containerFetch(req(), c, long)).headers.get(START_HEADER), null);
+  // the first caller's time ends during the start; the second, who waited too, meets an answer on the next ask
+  const d = cold({ refuse: 2 });
+  const [gone, stayed] = await Promise.all([containerFetch(req(), d, { startTimeoutMs: 400, answerTimeoutMs: 100 }),
+    containerFetch(req(), d, long)]);
+  assert.deepEqual([gone.status, stayed.status], [503, 200]);
+  assert.ok(Number(stayed.headers.get(START_HEADER)) >= 400);
   // a copy of the Worker that does not know the container yet, and finds it ready: nobody was held
   const warm = cold({ running: true });
   const both = await Promise.all([containerFetch(req(), warm, long), containerFetch(req(), warm, long)]);
@@ -178,4 +184,40 @@ test("a container that has stopped is asked for readiness again at its next star
   assert.equal(again.status, 200);
   assert.ok(again.headers.get(START_HEADER));
   assert.deepEqual([c.starts, c.asks.length, c.calls.length], [2, 4, 2]);
+});
+
+test("a container that dies during its start is started again for the callers who still wait", async () => {
+  let starts = 0; const at = [];
+  const c = { running: false, start() { starts += 1; at.push(Date.now()); c.running = true;
+      if (starts === 1) setTimeout(() => { c.running = false; }, 300); },
+    getTcpPort: () => ({ fetch: async (r) => {
+      if (starts < 2 || !c.running) throw new Error("connection refused");
+      return new Response(new URL(r.url).pathname === "/healthz" ? "ok" : "up"); } }) };
+  // a caller every 100 ms, before and after the death, each with 3 s of its own
+  const callers = [];
+  for (let i = 0; i < 8; i++) {
+    callers.push(containerFetch(req(), c, { startTimeoutMs: 3000, answerTimeoutMs: 1000 }));
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  const all = await Promise.all(callers);
+  assert.deepEqual([...new Set(all.map((r) => r.status))], [200]);
+  assert.ok(all.every((r) => Number(r.headers.get(START_HEADER)) > 0));
+  assert.equal(starts, 2);
+  assert.ok(at[1] - at[0] >= 990, "two starts are at least a second apart");
+});
+
+test("a container that dies at every start ends in 503 for each caller, with no more than one start a second", async () => {
+  let starts = 0;
+  const c = { running: false, start() { starts += 1; c.running = true; setTimeout(() => { c.running = false; }, 50); },
+    getTcpPort: () => ({ fetch: async () => { throw new Error("connection refused"); } }) };
+  const t0 = Date.now(); const callers = []; const took = [];
+  for (let i = 0; i < 12; i++) {                 // callers keep coming for longer than one of them may wait
+    const began = Date.now();
+    callers.push(containerFetch(req(), c, { startTimeoutMs: 1200, answerTimeoutMs: 100 })
+      .then((r) => { took.push(Date.now() - began); return r.status; }));
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.deepEqual([...new Set(await Promise.all(callers))], [503]);
+  assert.ok(Math.max(...took) < 1700, `a caller waited ${Math.max(...took)} ms`);
+  assert.ok(starts >= 2 && starts <= 1 + Math.ceil((Date.now() - t0) / 1000), `${starts} starts`);
 });
