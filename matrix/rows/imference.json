@@ -1,0 +1,40 @@
+{
+ "schema": "x402-conformance.matrix-row/1",
+ "slug": "imference",
+ "project": "Imference",
+ "type": "mcp-tool",
+ "repo": "https://github.com/Publikey/Imference-mcp",
+ "site": "https://imference.com",
+ "languages": [
+  "Go",
+  "TypeScript"
+ ],
+ "chains": [
+  "EVM"
+ ],
+ "networks": [
+  "eip155:84532",
+  "eip155:8453"
+ ],
+ "environments": [
+  "mainnet-only"
+ ],
+ "testnet_endpoint": "https://imference.com/ondemand/test/generate",
+ "version": "0.5.2",
+ "contact": "@Publikey",
+ "consent": {
+  "listing": true,
+  "data_license": true,
+  "testnet_only": true,
+  "badge": true,
+  "hook": false,
+  "unpaid_head": false,
+  "maintainer_run": true
+ },
+ "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/510",
+ "evidence": null,
+ "tier": null,
+ "attestation": null,
+ "program_start": null,
+ "program_end": null
+}
