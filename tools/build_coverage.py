@@ -80,6 +80,7 @@ for _i, _fn in LIB.items():
 FULL = ("R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30")
 for _i in FULL:
     RUNS[_i] = f"`x402conf-svm probe --full`, Action `full`, and `{LIB[_i]}` from `x402-conformance-svm`"
+RUNS["R32"] = "`x402conf-svm probe --browser`, Action `browser`, and `probeBrowserClient` from `x402-conformance-svm`"
 for _i in ("U1", "U2", "U3"):
     RUNS[_i] = "library only: `probeUpto` from `x402-conformance-svm`"
 for _i in ("B1", "B2", "B3"):
@@ -140,7 +141,7 @@ for _i in (i for i in RUNS if i.startswith(("R", "W", "U", "B"))):
     ROUTES[_i] = _route(["fault_injected_local"], "your paid route on loopback, using the double as its facilitator",
                         ["GET", "POST"], keys=THROWAWAY)
 for _i in ("R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R11a", "R11b", "R11c", "R11d",
-           "R11e", "R11f", "R14", "R20", "R20a", "R20b", "R20c", *FULL):
+           "R11e", "R11f", "R14", "R20", "R20a", "R20b", "R20c", *FULL, "R32"):
     ROUTES[_i]["kinds"] = ["fault_injected_local", "own_ci"]
 ROUTES["R16a"] = _route(["live_read_only", "hosted"], "a paid URL that answers GET", ["HEAD"], permission=RECORD,
                         hosted=(FULL_TOOL,))
