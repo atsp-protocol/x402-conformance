@@ -1,4 +1,4 @@
-// Clients for the R20b client check. Both use the stock @x402/fetch 2.28.0 wrapper over @x402/core's x402Client, with
+// Clients for the R20b client check. Both use the stock @x402/fetch wrapper over @x402/core's x402Client, with
 // a loopback test signer for the exact scheme (a well-formed payload with a fresh nonce or transaction each time it is
 // asked to pay; nothing holds value). The application's retry policy is the same: wait 1 s for the paid call, then retry once.
 //

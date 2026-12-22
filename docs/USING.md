@@ -351,7 +351,7 @@ devnet, and against a faulty server, which fails.
 ## Quickstarts: clone to a first result
 
 One minimal paid route per framework under [`examples/`](../examples), each on its SDK at a pinned version: Express,
-Hono and Next on `@x402/*` 2.28.0, FastAPI and Flask on the Python SDK 2.25.0, and Go gin on the Go SDK. From a clean
+Hono and Next on `@x402/*` 2.34.0, FastAPI and Flask on the Python SDK 2.25.0, and Go gin on the Go SDK. From a clean
 checkout, one command installs that quickstart's dependencies, starts it on a free port behind the facilitator double,
 runs R0-R10 against it and writes `examples/<framework>/quickstart-result.json`:
 

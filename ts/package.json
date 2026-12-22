@@ -71,19 +71,19 @@
   "dependencies": {
     "@noble/curves": "1.9.7",
     "@noble/hashes": "1.8.0",
-    "@x402/core": "2.28.0"
+    "@x402/core": "2.34.0"
   },
   "devDependencies": {
     "@hono/node-server": "2.1.6",
-    "@solana/kit": "5.5.1",
+    "@solana/kit": "8.6.0",
     "@types/express": "4.17.21",
     "@types/node": "20.17.6",
-    "@x402/evm": "2.28.0",
-    "@x402/express": "2.28.0",
-    "@x402/extensions": "2.28.0",
-    "@x402/fetch": "2.28.0",
-    "@x402/hono": "2.28.0",
-    "@x402/svm": "2.28.0",
+    "@x402/evm": "2.34.0",
+    "@x402/express": "2.34.0",
+    "@x402/extensions": "2.34.0",
+    "@x402/fetch": "2.34.0",
+    "@x402/hono": "2.34.0",
+    "@x402/svm": "2.34.0",
     "express": "4.22.3",
     "hono": "4.13.16",
     "typescript": "5.6.3",
