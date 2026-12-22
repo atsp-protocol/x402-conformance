@@ -28,6 +28,18 @@ class ReadmeBlock(unittest.TestCase):
         self.assertEqual(text.count(M.RSTART), 1)
         self.assertEqual(block_of(text), M.readme_block(rows, ROOT))
 
+    def test_a_listed_project_without_a_run_is_counted_and_named_as_waiting(self) -> None:
+        """The categories count every listed row; the table holds the rows with a run. The block says the difference."""
+        rows, _ = M.load_rows(ROOT)
+        views = M.view(rows, ROOT)
+        waiting = sum(1 for v in views if not v["tier"])
+        block = M.readme_block(rows, ROOT)
+        table = [ln for ln in block.splitlines() if ln.startswith("| [")]
+        self.assertEqual(len(table) + waiting, len(views))
+        said = {0: "first run", 1: "1 of them waits for its first run and is not in the table below."}
+        text = said.get(waiting, f"{waiting} of them wait for their first run and are not in the table below.")
+        (self.assertIn if waiting else self.assertNotIn)(text, block)
+
     def test_an_edited_block_fails_the_check(self) -> None:
         root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, root, True)
