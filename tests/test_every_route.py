@@ -3,6 +3,7 @@ tools/catalog_walk.py (XC-330-AC01); here its rules are shown to fail, on facts 
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import importlib.util
 import json
@@ -110,10 +111,13 @@ class EveryRoute(unittest.TestCase):
     def test_a_started_server_never_gets_a_port_the_system_could_hand_to_the_double(self) -> None:
         with socket.socket() as held:
             first = walk.free_port()
-            held.bind(("127.0.0.1", first + 1))   # one that is taken is passed over
+            for taken in range(first + 1, first + 15):   # hold the next one that can be held: it must be passed over
+                with contextlib.suppress(OSError):
+                    held.bind(("127.0.0.1", taken))
+                    break
             ports = [first, *(walk.free_port() for _ in range(20))]
         self.assertEqual(len(set(ports)), 21)
-        self.assertNotIn(first + 1, ports)
+        self.assertNotIn(taken, ports)
         self.assertLess(max(ports), 32768)
 
 
