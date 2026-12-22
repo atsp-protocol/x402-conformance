@@ -473,24 +473,46 @@ def well_known_url(url: str) -> str:
     return urllib.parse.urlunsplit((u.scheme, u.netloc, "/.well-known/x402", "", ""))
 
 
-def fetch_well_known(url: str, timeout: float = 15, opener: Any = None) -> Json:
+def _origin(url: str) -> tuple[str, str, int | None] | None:
+    try:
+        u = urllib.parse.urlsplit(url)
+        port = u.port or {"http": 80, "https": 443}.get(u.scheme)
+    except ValueError:
+        return None
+    if u.scheme not in ("http", "https") or not u.hostname or u.username is not None or u.password is not None:
+        return None
+    return u.scheme, u.hostname.lower(), port
+
+
+def same_origin(url: str, manifest: str) -> bool:
+    """XC-337: a named manifest is read on the paid URL's own origin only."""
+    a = _origin(url)
+    return a is not None and a == _origin(manifest)
+
+
+def fetch_well_known(url: str, timeout: float = 15, opener: Any = None, at: str | None = None) -> Json:
+    """One GET of the origin's /.well-known/x402, or of `at`, a manifest named in its place on the same origin (XC-337)."""
     from . import pacing
     from .harness import MAX_BYTES, user_agent
 
     pacing.require_http(url)
-    req = urllib.request.Request(well_known_url(url), method="GET",
+    if at is not None and not same_origin(url, at):
+        raise ValueError("the named manifest is on another origin than the paid URL")
+    req = urllib.request.Request(at or well_known_url(url), method="GET",
                                  headers={"accept": "application/json", "user-agent": user_agent()})
+    location: str | None = None
     try:
         with (opener or pacing.urlopen_no_redirect)(req, timeout=timeout) as r:   # XC-142: no redirect followed
             status, body = int(r.status), r.read(MAX_BYTES + 1)
     except urllib.error.HTTPError as e:
         status, body = int(e.code), e.read(MAX_BYTES + 1)
+        location = e.headers.get("Location") if e.headers else None
     doc: Any = None
     try:
         doc = untrusted.loads(body) if status == 200 else None
     except ValueError:
         doc = ValueError
-    return {"url": req.full_url, "status": status, "doc": doc}
+    return {"url": req.full_url, "status": status, "doc": doc, **({"named": True, "location": location} if at else {})}
 
 
 def _same_site(url: str, host: str) -> bool:
@@ -556,6 +578,10 @@ def check_well_known(wk: Json, target: str, offers: list[Any]) -> list[CheckResu
     to grade, and gets no P10 result; the manifest is optional."""
     from .harness import result
 
+    if wk.get("named") and wk["status"] != 200:   # XC-337: a file the caller named is expected to be there
+        why = (f"the named manifest redirects to {str(wk.get('location'))[:200]}: not followed"
+               if 300 <= wk["status"] < 400 else "the named manifest did not answer 200")
+        return [result(P10, False, {"http": wk["status"], "manifest": wk["url"], "problems": [why]}, severity="warning")]
     if wk["status"] == 404 or wk["status"] == 410:
         return []
     probs: list[str] = []
