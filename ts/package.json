@@ -57,10 +57,15 @@
       "types": "./dist/src/testing.d.ts",
       "default": "./dist/src/testing.js"
     },
+    "./stamp": {
+      "types": "./dist/src/stamp.d.ts",
+      "default": "./dist/src/stamp.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
     "dist/src",
+    "src/stamp-keys.json",
     "README.md"
   ],
   "scripts": {
