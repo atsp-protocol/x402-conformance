@@ -616,6 +616,36 @@ def _declared_terms(doc: Json, target: str) -> list[Json]:
     return terms
 
 
+# XC-404: the names under which manifests write a price that P10 does not compare. Only these names are ever repeated.
+PRICE_FIELDS = ("priceUsd", "priceUsdc", "price", "usd", "amountAtomic", "maxAmountRequired")
+_ATOMIC = re.compile(r"[0-9]+")
+
+
+def _atomic(v: Any) -> bool:
+    return isinstance(v, str) and _ATOMIC.fullmatch(v) is not None
+
+
+def _price_note(doc: Json, target: str, matched: list[Json]) -> str:
+    """Why P10 compared no price for the paid URL; `matched` holds the declared terms that match a live offer. It names
+    known fields and never repeats a value of the manifest."""
+    declared = _declared_terms(doc, target)
+    elsewhere = any(_atomic(t.get("amount")) for t in declared)  # comparable, but in terms that match no live offer
+    terms = matched or declared
+    if elsewhere and not matched:
+        return "no price was compared: the terms the manifest declares for this URL match no live offer"
+    entries = [r for r in _list(doc.get("resources")) if isinstance(r, dict)
+               and _strip(str(r.get("url") or r.get("resource") or "")) == _strip(target)]
+    found = [k for k in PRICE_FIELDS if any(k in o for o in [doc, *entries, *terms])]
+    if any("amount" in t for t in terms):
+        found.append("amount")
+    if found:
+        return ("no price was compared: the manifest states one in a form that is not compared (" + ", ".join(found)
+                + "); accepts[].amount as a string of atomic units is")
+    if elsewhere:
+        return "no price was compared: the declared terms that match a live offer state none in accepts[].amount"
+    return "no price was compared: the manifest states none for this URL in accepts[].amount"
+
+
 def check_well_known(wk: Json, target: str, offers: list[Any]) -> list[CheckResult]:
     """P10. `wk` is fetch_well_known's answer; `offers` the live accepts[]. A host with no manifest (404) has nothing
     to grade, and gets no P10 result; the manifest is optional."""
@@ -646,15 +676,22 @@ def check_well_known(wk: Json, target: str, offers: list[Any]) -> list[CheckResu
         probs.append(f"the paid URL {_strip(target)} is not listed in resources")
     live = [a for a in offers if isinstance(a, dict)]
     compared = []
+    priced = False
+    matched: list[Json] = []
     for t in _declared_terms(doc, target):
         keys = [k for k in ("scheme", "network", "asset", "payTo") if isinstance(t.get(k), str)]
         match = [a for a in live if all(str(a.get(k, "")).lower() == str(t[k]).lower() for k in keys)]
         row: Json = {"declared": {k: t[k] for k in keys}, "matches_live_offer": bool(match)}
         if not match:
             probs.append("declared terms " + json.dumps(row["declared"], sort_keys=True) + " match no live offer")
-        elif isinstance(t.get("amount"), str) and re.fullmatch(r"[0-9]+", t["amount"]) \
-                and not any(str(a.get("amount")) == t["amount"] for a in match):
-            probs.append(f"declared amount {t['amount']} differs from the live amount {match[0].get('amount')}")
+        elif _atomic(t.get("amount")):
+            priced = True
+            if not any(str(a.get("amount")) == t["amount"] for a in match):
+                probs.append(f"declared amount {t['amount']} differs from the live amount {match[0].get('amount')}")
+        if match:
+            matched.append(t)
         compared.append(row)
-    return [result(P10, not probs, {"manifest": wk["url"], "listed": len(urls), "terms_compared": compared,
-                                    "problems": probs[:20]}, severity="warning")]
+    detail: Json = {"manifest": wk["url"], "listed": len(urls), "terms_compared": compared, "problems": probs[:20]}
+    if live and not priced:
+        detail["note"] = _price_note(doc, target, matched)
+    return [result(P10, not probs, detail, severity="warning")]
