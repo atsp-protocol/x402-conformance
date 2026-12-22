@@ -279,5 +279,53 @@ console.log(JSON.stringify({ out, reached }));
         self.assertEqual((r["config"], r["refused"]), (None, None), "no paid setting: the paid tier stays off")
 
 
+def http_cors() -> dict[str, str]:
+    """The CORS headers the container sets on every answer, read from its source."""
+    with open(os.path.join(ROOT, "ts", "mcp", "src", "http.ts"), encoding="utf-8") as f:
+        return dict(re.findall(r'res\.setHeader\("(access-control-[a-z-]+)", "([^"]+)"\)', f.read()))
+
+
+CORS_TWICE = """
+const { default: front } = await import("./mcp-container/src/index.js");
+const env = { SUITE_VERSION: "SV", MCP: { getByName: () => ({ fetch: async (req) => new Response(
+  JSON.stringify({ jsonrpc: "2.0", id: JSON.parse(await req.text()).id,
+    result: { content: [{ type: "text", text: "P1 means" }] } }),
+  { status: 200, headers: { "content-type": "application/json", ...FRESH } }) }) } };
+const out = [];
+for (const id of [1, 2]) {
+  const r = await front.fetch(new Request("https://mcp.invalid/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0",
+    id, method: "tools/call", params: { name: "x402_explain_check", arguments: { id: "P1" } } }) }), env, {});
+  out.push({ cache: r.headers.get("x402-conformance-cache"),
+    cors: Object.fromEntries([...r.headers].filter(([k]) => k.startsWith("access-control-"))) });
+}
+console.log(JSON.stringify(out));
+"""
+
+
+class CachedCors(unittest.TestCase):
+    """XC-343: a browser can read a cached MCP answer as it can a fresh one."""
+
+    def twice(self, setup=stub_durable_object) -> list[dict]:
+        return run_node(CORS_TWICE.replace("FRESH", json.dumps(http_cors())), setup)
+
+    def test_a_cached_answer_carries_the_cors_headers_of_a_fresh_one(self) -> None:
+        want = http_cors()
+        self.assertEqual(want["access-control-allow-origin"], "*")
+        self.assertEqual(self.twice(), [{"cache": None, "cors": want}, {"cache": "hit", "cors": want}])
+
+    def test_a_front_without_them_fails(self) -> None:
+        def planted(kit: str) -> None:
+            stub_durable_object(kit)
+            p = os.path.join(kit, "mcp-container", "src", "index.js")
+            with open(p, encoding="utf-8") as f:
+                src = f.read()
+            self.assertEqual(src.count("...CORS, "), 1)
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(src.replace("...CORS, ", ""))
+        fresh, cached = self.twice(planted)
+        self.assertEqual((cached["cache"], cached["cors"]), ("hit", {}))
+        self.assertNotEqual(fresh["cors"], cached["cors"])
+
+
 if __name__ == "__main__":
     unittest.main()
