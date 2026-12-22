@@ -8,8 +8,8 @@ deploy/cloudflare/well-known/openapi.js, the module the front Worker serves at /
     python3 tools/openapi.py           write both
     python3 tools/openapi.py --check   exit 1 when one is missing or stale
 
-The sign-in routes (XC-309, off unless the operator configures them) are not listed: OAuth's own metadata documents
-describe them. tests/test_openapi.py fails when a route in the code is neither here nor one of those.
+The sign-in routes (XC-309) are listed as optional ("x-optional"): they exist only when the operator turns sign-in on
+(XC-338). tests/test_openapi.py fails when a route in the code is not here.
 """
 from __future__ import annotations
 
@@ -31,6 +31,37 @@ def load(root: str, rel: str) -> dict:
 
 def answer(description: str, schema: dict | None = None, kind: str = "application/json") -> dict:
     return {"description": description, "content": {kind: {"schema": schema or {"type": "object"}}}}
+
+
+def sign_in(off: dict, text: dict) -> dict:
+    """The seven routes of ts/mcp/src/oauth.ts (OAUTH_PATHS), served only when the operator turns sign-in on."""
+    refused = answer("An OAuth error: error and error_description")
+    form = {"required": True, "content": {"application/x-www-form-urlencoded": {"schema": {"type": "object"}}}}
+    body = {"required": True, "content": {"application/json": {"schema": {"type": "object"}}}}
+    on = "Served only when sign-in is on. "
+
+    def op(method: str, name: str, summary: str, description: str, responses: dict, **more: object) -> dict:
+        return {method: {"operationId": name, "summary": summary, "description": on + description, "x-optional": True,
+                         **more, "responses": {**responses, "404": off}}}
+
+    resource = "The OAuth protected resource metadata (RFC 9728)"
+    return {
+        "/.well-known/oauth-authorization-server": op("get", "oauthServer", "The OAuth server metadata (RFC 8414)",
+                                                      "Its endpoints and what it supports.", {"200": answer("The metadata")}),
+        "/.well-known/oauth-protected-resource": op("get", "oauthResource", resource, "Which server signs in for /mcp.",
+                                                    {"200": answer("The metadata")}),
+        "/.well-known/oauth-protected-resource/mcp": op("get", "oauthResourceMcp", resource + ", for /mcp",
+                                                        "The same document.", {"200": answer("The metadata")}),
+        "/register": op("post", "oauthRegister", "Register an OAuth client (RFC 7591)",
+                        "Only redirect URIs on the server's allow-list are accepted.",
+                        {"201": answer("The client"), "400": refused}, requestBody=body),
+        "/authorize": op("get", "oauthAuthorize", "Start the sign-in", "Redirects to GitHub.",
+                         {"302": {"description": "To GitHub's sign-in page"}, "400": refused}),
+        "/oauth/callback": op("get", "oauthCallback", "GitHub's answer to the sign-in", "Redirects back to the client.",
+                              {"302": {"description": "To the client's redirect URI"}, "400": refused}),
+        "/token": op("post", "oauthToken", "Exchange a code or a refresh token", "PKCE is required.",
+                     {"200": answer("The tokens"), "400": refused}, requestBody=form),
+    }
 
 
 def document(root: str = ROOT) -> dict:
@@ -95,6 +126,7 @@ def document(root: str = ROOT) -> dict:
                                             {"200": answer("The card"), "404": off}),
         "/.well-known/x402": get("x402Manifest", "The x402 manifest of the paid route",
                                  "Served only when the paid tier is on.", {"200": answer("The manifest"), "404": off}),
+        **sign_in(off, text),
     }
     return {"openapi": "3.1.0",
             "info": {"title": "x402 Conformance, hosted", "version": load(root, "ts/mcp/package.json")["version"],

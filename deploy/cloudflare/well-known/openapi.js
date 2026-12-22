@@ -469,6 +469,262 @@ export default {
      }
     }
    }
+  },
+  "/.well-known/oauth-authorization-server": {
+   "get": {
+    "operationId": "oauthServer",
+    "summary": "The OAuth server metadata (RFC 8414)",
+    "description": "Served only when sign-in is on. Its endpoints and what it supports.",
+    "x-optional": true,
+    "responses": {
+     "200": {
+      "description": "The metadata",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not configured on this deployment",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/.well-known/oauth-protected-resource": {
+   "get": {
+    "operationId": "oauthResource",
+    "summary": "The OAuth protected resource metadata (RFC 9728)",
+    "description": "Served only when sign-in is on. Which server signs in for /mcp.",
+    "x-optional": true,
+    "responses": {
+     "200": {
+      "description": "The metadata",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not configured on this deployment",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/.well-known/oauth-protected-resource/mcp": {
+   "get": {
+    "operationId": "oauthResourceMcp",
+    "summary": "The OAuth protected resource metadata (RFC 9728), for /mcp",
+    "description": "Served only when sign-in is on. The same document.",
+    "x-optional": true,
+    "responses": {
+     "200": {
+      "description": "The metadata",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not configured on this deployment",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/register": {
+   "post": {
+    "operationId": "oauthRegister",
+    "summary": "Register an OAuth client (RFC 7591)",
+    "description": "Served only when sign-in is on. Only redirect URIs on the server's allow-list are accepted.",
+    "x-optional": true,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "The client",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "An OAuth error: error and error_description",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not configured on this deployment",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/authorize": {
+   "get": {
+    "operationId": "oauthAuthorize",
+    "summary": "Start the sign-in",
+    "description": "Served only when sign-in is on. Redirects to GitHub.",
+    "x-optional": true,
+    "responses": {
+     "302": {
+      "description": "To GitHub's sign-in page"
+     },
+     "400": {
+      "description": "An OAuth error: error and error_description",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not configured on this deployment",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/oauth/callback": {
+   "get": {
+    "operationId": "oauthCallback",
+    "summary": "GitHub's answer to the sign-in",
+    "description": "Served only when sign-in is on. Redirects back to the client.",
+    "x-optional": true,
+    "responses": {
+     "302": {
+      "description": "To the client's redirect URI"
+     },
+     "400": {
+      "description": "An OAuth error: error and error_description",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not configured on this deployment",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/token": {
+   "post": {
+    "operationId": "oauthToken",
+    "summary": "Exchange a code or a refresh token",
+    "description": "Served only when sign-in is on. PKCE is required.",
+    "x-optional": true,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The tokens",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "An OAuth error: error and error_description",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not configured on this deployment",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {

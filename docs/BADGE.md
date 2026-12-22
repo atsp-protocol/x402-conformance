@@ -60,5 +60,6 @@ embedded. If the README no longer links your row or badge, your row is flagged "
 
 ## Privacy
 
-Embeds are not counted. The badge is a plain SVG: no tracking
-pixel, no script, no cookie, nothing loaded from another host, and no third-party analytics on the Pages site.
+Embeds are not counted. The badge is a plain SVG: no tracking pixel, no script, no cookie, and nothing loaded from
+another host. The Pages site has no third-party analytics. One of its pages reads from another host: the stats page reads
+the counters of our own hosted service, `mcp.x402conformance.dev/stats`.
