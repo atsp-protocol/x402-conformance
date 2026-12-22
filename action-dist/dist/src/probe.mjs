@@ -12,8 +12,8 @@ var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require
   if (typeof require !== "undefined") return require.apply(this, arguments);
   throw Error('Dynamic require of "' + x + '" is not supported');
 });
-var __esm = (fn, res12) => function __init() {
-  return fn && (res12 = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res12;
+var __esm = (fn, res13) => function __init() {
+  return fn && (res13 = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res13;
 };
 var __commonJS = (cb, mod3) => function __require2() {
   return mod3 || (0, cb[__getOwnPropNames(cb)[0]])((mod3 = { exports: {} }).exports, mod3), mod3.exports;
@@ -16220,12 +16220,12 @@ function rewriteKeyNames(ctx) {
   const rewrites = /* @__PURE__ */ new Map();
   for (const record2 of pendingRecords.get(ctx) ?? []) {
     const seen = ctx.seen.get(record2);
-    const names = (seen?.def ?? seen?.schema)?.propertyNames;
-    if (!names || names === true || rewrites.has(names))
+    const names2 = (seen?.def ?? seen?.schema)?.propertyNames;
+    if (!names2 || names2 === true || rewrites.has(names2))
       continue;
-    const rewritten = stringifyKeyNames(bySchema, names, /* @__PURE__ */ new Set());
-    if (rewritten !== names)
-      rewrites.set(names, rewritten);
+    const rewritten = stringifyKeyNames(bySchema, names2, /* @__PURE__ */ new Set());
+    if (rewritten !== names2)
+      rewrites.set(names2, rewritten);
   }
   if (!rewrites.size)
     return;
@@ -19911,7 +19911,7 @@ function visit(schema, fnOrHandlers) {
     return h2 ? h2(node2, rewritten) : node2;
   };
   const cache = /* @__PURE__ */ new Map();
-  function run2(s5) {
+  function run3(s5) {
     const cached2 = cache.get(s5);
     if (cached2 === RESOLVING) {
       return new $ZodLazy({
@@ -19937,21 +19937,21 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newShape = {};
         for (const k of keys) {
-          const mapped = run2(oldShape[k]);
+          const mapped = run3(oldShape[k]);
           if (mapped !== oldShape[k])
             changed = true;
           newShape[k] = mapped;
         }
         let newCatchall = def.catchall;
         if (def.catchall) {
-          newCatchall = run2(def.catchall);
+          newCatchall = run3(def.catchall);
           if (newCatchall !== def.catchall)
             changed = true;
         }
         return changed ? clone(s5, { ...def, shape: newShape, catchall: newCatchall }) : s5;
       }
       case "array": {
-        const mapped = run2(def.element);
+        const mapped = run3(def.element);
         return mapped === def.element ? s5 : clone(s5, { ...def, element: mapped });
       }
       case "tuple": {
@@ -19959,14 +19959,14 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newItems = [];
         for (const item of oldItems) {
-          const mapped = run2(item);
+          const mapped = run3(item);
           if (mapped !== item)
             changed = true;
           newItems.push(mapped);
         }
         let newRest = def.rest;
         if (def.rest) {
-          newRest = run2(def.rest);
+          newRest = run3(def.rest);
           if (newRest !== def.rest)
             changed = true;
         }
@@ -19974,12 +19974,12 @@ function visit(schema, fnOrHandlers) {
       }
       case "record":
       case "map": {
-        const newKey = run2(def.keyType);
-        const newVal = run2(def.valueType);
+        const newKey = run3(def.keyType);
+        const newVal = run3(def.valueType);
         return newKey === def.keyType && newVal === def.valueType ? s5 : clone(s5, { ...def, keyType: newKey, valueType: newVal });
       }
       case "set": {
-        const newVal = run2(def.valueType);
+        const newVal = run3(def.valueType);
         return newVal === def.valueType ? s5 : clone(s5, { ...def, valueType: newVal });
       }
       case "union": {
@@ -19987,7 +19987,7 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newOptions = [];
         for (const opt of oldOptions) {
-          const mapped = run2(opt);
+          const mapped = run3(opt);
           if (mapped !== opt)
             changed = true;
           newOptions.push(mapped);
@@ -19995,8 +19995,8 @@ function visit(schema, fnOrHandlers) {
         return changed ? clone(s5, { ...def, options: newOptions }) : s5;
       }
       case "intersection": {
-        const newLeft = run2(def.left);
-        const newRight = run2(def.right);
+        const newLeft = run3(def.left);
+        const newRight = run3(def.right);
         return newLeft === def.left && newRight === def.right ? s5 : clone(s5, { ...def, left: newLeft, right: newRight });
       }
       case "optional":
@@ -20008,23 +20008,23 @@ function visit(schema, fnOrHandlers) {
       case "nonoptional":
       case "promise":
       case "success": {
-        const newInner = run2(def.innerType);
+        const newInner = run3(def.innerType);
         return newInner === def.innerType ? s5 : clone(s5, { ...def, innerType: newInner });
       }
       case "pipe": {
-        const newIn = run2(def.in);
-        const newOut = run2(def.out);
+        const newIn = run3(def.in);
+        const newOut = run3(def.out);
         return newIn === def.in && newOut === def.out ? s5 : clone(s5, { ...def, in: newIn, out: newOut });
       }
       case "function": {
-        const newInput = run2(def.input);
-        const newOutput = run2(def.output);
+        const newInput = run3(def.input);
+        const newOutput = run3(def.output);
         return newInput === def.input && newOutput === def.output ? s5 : clone(s5, { ...def, input: newInput, output: newOutput });
       }
       case "lazy": {
         const original = def.getter;
         const { _cachedInner, ...rest } = def;
-        return clone(s5, { ...rest, getter: () => run2(original()) });
+        return clone(s5, { ...rest, getter: () => run3(original()) });
       }
       // A leaf by choice: `parts` are regex fragments, not data positions.
       case "template_literal":
@@ -20055,7 +20055,7 @@ function visit(schema, fnOrHandlers) {
       }
     }
   }
-  return run2(schema);
+  return run3(schema);
 }
 var RESOLVING;
 var init_visit = __esm({
@@ -20801,13 +20801,13 @@ function concatBytes(...arrays) {
     abytes(a4);
     sum += a4.length;
   }
-  const res12 = new Uint8Array(sum);
+  const res13 = new Uint8Array(sum);
   for (let i3 = 0, pad2 = 0; i3 < arrays.length; i3++) {
     const a4 = arrays[i3];
-    res12.set(a4, pad2);
+    res13.set(a4, pad2);
     pad2 += a4.length;
   }
-  return res12;
+  return res13;
 }
 function checkOpts(defaults, opts) {
   if (opts !== void 0 && {}.toString.call(opts) !== "[object Object]")
@@ -20942,9 +20942,9 @@ var init_md = __esm({
       digest() {
         const { buffer, outputLen } = this;
         this.digestInto(buffer);
-        const res12 = buffer.slice(0, outputLen);
+        const res13 = buffer.slice(0, outputLen);
         this.destroy();
-        return res12;
+        return res13;
       }
       _cloneInto(to) {
         to || (to = new this.constructor());
@@ -21500,22 +21500,22 @@ function numberToBytesLE(n2, len) {
   return numberToBytesBE(n2, len).reverse();
 }
 function ensureBytes(title, hex4, expectedLength) {
-  let res12;
+  let res13;
   if (typeof hex4 === "string") {
     try {
-      res12 = hexToBytes(hex4);
+      res13 = hexToBytes(hex4);
     } catch (e6) {
       throw new Error(title + " must be hex string or Uint8Array, cause: " + e6);
     }
   } else if (isBytes(hex4)) {
-    res12 = Uint8Array.from(hex4);
+    res13 = Uint8Array.from(hex4);
   } else {
     throw new Error(title + " must be hex string or Uint8Array");
   }
-  const len = res12.length;
+  const len = res13.length;
   if (typeof expectedLength === "number" && len !== expectedLength)
     throw new Error(title + " of length " + expectedLength + " expected, got " + len);
-  return res12;
+  return res13;
 }
 function equalBytes(a4, b) {
   if (a4.length !== b.length)
@@ -21583,11 +21583,11 @@ function createHmacDrbg(hashLen, qByteLen, hmacFn) {
   const genUntil = (seed, pred) => {
     reset();
     reseed(seed);
-    let res12 = void 0;
-    while (!(res12 = pred(gen2())))
+    let res13 = void 0;
+    while (!(res13 = pred(gen2())))
       reseed();
     reset();
-    return res12;
+    return res13;
   };
   return genUntil;
 }
@@ -21637,12 +21637,12 @@ function mod(a4, b) {
   return result >= _0n2 ? result : b + result;
 }
 function pow2(x, power, modulo) {
-  let res12 = x;
+  let res13 = x;
   while (power-- > _0n2) {
-    res12 *= res12;
-    res12 %= modulo;
+    res13 *= res13;
+    res13 %= modulo;
   }
-  return res12;
+  return res13;
 }
 function invert(number4, modulo) {
   if (number4 === _0n2)
@@ -24460,7 +24460,7 @@ function convertRadix(data, from, to) {
   if (!data.length)
     return [];
   let pos = 0;
-  const res12 = [];
+  const res13 = [];
   const digits = Array.from(data, (d3) => {
     anumber2(d3);
     if (d3 < 0 || d3 >= from)
@@ -24491,13 +24491,13 @@ function convertRadix(data, from, to) {
       else
         done = false;
     }
-    res12.push(carry);
+    res13.push(carry);
     if (done)
       break;
   }
   for (let i3 = 0; i3 < data.length - 1 && data[i3] === 0; i3++)
-    res12.push(0);
-  return res12.reverse();
+    res13.push(0);
+  return res13.reverse();
 }
 function convertRadix2(data, from, to, padding2) {
   aArr(data);
@@ -24512,7 +24512,7 @@ function convertRadix2(data, from, to, padding2) {
   let pos = 0;
   const max = powers[from];
   const mask = powers[to] - 1;
-  const res12 = [];
+  const res13 = [];
   for (const n2 of data) {
     anumber2(n2);
     if (n2 >= max)
@@ -24522,7 +24522,7 @@ function convertRadix2(data, from, to, padding2) {
       throw new Error(`convertRadix2: carry overflow pos=${pos} from=${from}`);
     pos += from;
     for (; pos >= to; pos -= to)
-      res12.push((carry >> pos - to & mask) >>> 0);
+      res13.push((carry >> pos - to & mask) >>> 0);
     const pow = powers[pos];
     if (pow === void 0)
       throw new Error("invalid carry");
@@ -24534,8 +24534,8 @@ function convertRadix2(data, from, to, padding2) {
   if (!padding2 && carry > 0)
     throw new Error(`Non-zero padding: ${carry}`);
   if (padding2 && pos > 0)
-    res12.push(carry >>> 0);
-  return res12;
+    res13.push(carry >>> 0);
+  return res13;
 }
 // @__NO_SIDE_EFFECTS__
 function radix(num2) {
@@ -24580,10 +24580,10 @@ function checksum(len, fn) {
       if (!isBytes2(data))
         throw new Error("checksum.encode: input should be Uint8Array");
       const sum = fn(data).slice(0, len);
-      const res12 = new Uint8Array(data.length + len);
-      res12.set(data);
-      res12.set(sum, data.length);
-      return res12;
+      const res13 = new Uint8Array(data.length + len);
+      res13.set(data);
+      res13.set(sum, data.length);
+      return res13;
     },
     decode(data) {
       if (!isBytes2(data))
@@ -24604,10 +24604,10 @@ var init_esm = __esm({
     gcd = (a4, b) => b === 0 ? a4 : gcd(b, a4 % b);
     radix2carry = /* @__NO_SIDE_EFFECTS__ */ (from, to) => from + (to - gcd(from, to));
     powers = /* @__PURE__ */ (() => {
-      let res12 = [];
+      let res13 = [];
       for (let i3 = 0; i3 < 40; i3++)
-        res12.push(2 ** i3);
-      return res12;
+        res13.push(2 ** i3);
+      return res13;
     })();
     utils = {
       alphabet,
@@ -28208,22 +28208,22 @@ function numberToBytesLE2(n2, len) {
   return numberToBytesBE2(n2, len).reverse();
 }
 function ensureBytes2(title, hex4, expectedLength) {
-  let res12;
+  let res13;
   if (typeof hex4 === "string") {
     try {
-      res12 = hexToBytes3(hex4);
+      res13 = hexToBytes3(hex4);
     } catch (e6) {
       throw new Error(title + " must be hex string or Uint8Array, cause: " + e6);
     }
   } else if (isBytes3(hex4)) {
-    res12 = Uint8Array.from(hex4);
+    res13 = Uint8Array.from(hex4);
   } else {
     throw new Error(title + " must be hex string or Uint8Array");
   }
-  const len = res12.length;
+  const len = res13.length;
   if (typeof expectedLength === "number" && len !== expectedLength)
     throw new Error(title + " of length " + expectedLength + " expected, got " + len);
-  return res12;
+  return res13;
 }
 function concatBytes3(...arrays) {
   let sum = 0;
@@ -28232,13 +28232,13 @@ function concatBytes3(...arrays) {
     abytes2(a4);
     sum += a4.length;
   }
-  const res12 = new Uint8Array(sum);
+  const res13 = new Uint8Array(sum);
   for (let i3 = 0, pad2 = 0; i3 < arrays.length; i3++) {
     const a4 = arrays[i3];
-    res12.set(a4, pad2);
+    res13.set(a4, pad2);
     pad2 += a4.length;
   }
-  return res12;
+  return res13;
 }
 function utf8ToBytes2(str2) {
   if (typeof str2 !== "string")
@@ -28298,11 +28298,11 @@ function createHmacDrbg2(hashLen, qByteLen, hmacFn) {
   const genUntil = (seed, pred) => {
     reset();
     reseed(seed);
-    let res12 = void 0;
-    while (!(res12 = pred(gen2())))
+    let res13 = void 0;
+    while (!(res13 = pred(gen2())))
       reseed();
     reset();
-    return res12;
+    return res13;
   };
   return genUntil;
 }
@@ -28368,12 +28368,12 @@ function mod2(a4, b) {
   return result >= _0n9 ? result : b + result;
 }
 function pow22(x, power, modulo) {
-  let res12 = x;
+  let res13 = x;
   while (power-- > _0n9) {
-    res12 *= res12;
-    res12 %= modulo;
+    res13 *= res13;
+    res13 %= modulo;
   }
-  return res12;
+  return res13;
 }
 function invert2(number4, modulo) {
   if (number4 === _0n9)
@@ -29904,12 +29904,12 @@ function i2osp(value, length) {
   anum(length);
   if (value < 0 || value >= 1 << 8 * length)
     throw new Error("invalid I2OSP input: " + value);
-  const res12 = Array.from({ length }).fill(0);
+  const res13 = Array.from({ length }).fill(0);
   for (let i3 = length - 1; i3 >= 0; i3--) {
-    res12[i3] = value & 255;
+    res13[i3] = value & 255;
     value >>>= 8;
   }
-  return new Uint8Array(res12);
+  return new Uint8Array(res13);
 }
 function strxor(a4, b) {
   const arr = new Uint8Array(a4.length);
@@ -31452,11 +31452,11 @@ var init_legacy = __esm({
     idxLR = /* @__PURE__ */ (() => {
       const L = [Id160];
       const R = [Pi160];
-      const res12 = [L, R];
+      const res13 = [L, R];
       for (let i3 = 0; i3 < 4; i3++)
-        for (let j of res12)
+        for (let j of res13)
           j.push(j[i3].map((k) => Rho160[k]));
-      return res12;
+      return res13;
     })();
     idxL = /* @__PURE__ */ (() => idxLR[0])();
     idxR = /* @__PURE__ */ (() => idxLR[1])();
@@ -62443,6 +62443,11 @@ var CATALOG = {
     "profile": "normative",
     "basis": "SVM exact, Duplicate Settlement Mitigation: duplicate_settlement"
   },
+  "F3a": {
+    "profile": "resilience",
+    "basis": "SVM exact and XRPL exact, Duplicate Settlement Mitigation: duplicate_settlement; V2 9 lists the other reasons. The spec names no reason for a duplicate on other schemes, so a refused duplicate whose reason is missing, unlisted or the one an invalid payment gets is a warning",
+    "listing": false
+  },
   "F4": {
     "profile": "security-profile",
     "basis": "V2 10.1 replay prevention; one memo or nonce, one purchase"
@@ -62675,6 +62680,16 @@ var CATALOG = {
     "profile": "normative",
     "basis": "V2 HTTP transport: PAYMENT-SIGNATURE carries base64-encoded JSON, a base64-encoded PaymentPayload object, whatever the scheme (transports-v2/http.md, the PAYMENT-SIGNATURE header and the header table)"
   },
+  "C10": {
+    "profile": "normative",
+    "basis": 'V2, extensions: "The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info" (x402-specification-v2.md)',
+    "listing": false
+  },
+  "C11": {
+    "profile": "resilience",
+    "basis": "the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning",
+    "listing": false
+  },
   "C7": {
     "profile": "security-profile",
     "basis": "a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening"
@@ -62762,6 +62777,11 @@ var CATALOG = {
   "R31": {
     "profile": "security-profile",
     "basis": "HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served"
+  },
+  "R32": {
+    "profile": "resilience",
+    "basis": "the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning",
+    "listing": false
   },
   "R11g": {
     "profile": "security-profile",
@@ -63979,16 +63999,16 @@ function check402(resp) {
 async function fetch402(url2, opts = {}) {
   refuseRoute(url2, opts);
   const t0 = Date.now();
-  const res12 = await (opts.fetch ?? fetchNoFollow)(url2, {
+  const res13 = await (opts.fetch ?? fetchNoFollow)(url2, {
     ...routeInit(opts, { accept: "application/json", "user-agent": userAgent(opts.via) }),
     signal: AbortSignal.timeout(opts.timeoutMs ?? 15e3)
   });
   const headers = {};
-  res12.headers.forEach((v, k) => {
+  res13.headers.forEach((v, k) => {
     headers[k.toLowerCase()] = v;
   });
-  const buf = Buffer.from(await res12.arrayBuffer()).subarray(0, MAX_BYTES);
-  return { status: res12.status, headers, body: buf.toString("utf8"), url: url2, ms: Date.now() - t0 };
+  const buf = Buffer.from(await res13.arrayBuffer()).subarray(0, MAX_BYTES);
+  return { status: res13.status, headers, body: buf.toString("utf8"), url: url2, ms: Date.now() - t0 };
 }
 async function checkPaymentRequired(url2, opts = {}) {
   const via2 = opts.via ?? "library";
@@ -66196,6 +66216,109 @@ async function probeSettlementResponse(url2, double, opts = {}) {
   })];
 }
 
+// dist/src/browser-client.js
+init_http();
+var R32 = "R32 a client in a browser can read the payment: PAYMENT-REQUIRED and PAYMENT-RESPONSE are exposed to a page, and a preflight allows PAYMENT-SIGNATURE";
+var BROWSER_ORIGIN = "https://app.example";
+var R32_NO_RULE = "the pinned specification gives no rule for this; CORS is the application's to add";
+var res12 = (pass, status, detail) => ({ check: R32, pass, status, severity: "warning", detail: { origin: BROWSER_ORIGIN, ...detail, basis: R32_NO_RULE } });
+var names = (h2, header2, name) => {
+  const listed = (h2.get(header2) ?? "").toLowerCase().split(",").map((x) => x.trim());
+  return listed.includes("*") || listed.includes(name);
+};
+var allowsOrigin = (h2) => ["*", BROWSER_ORIGIN].includes(h2.get("access-control-allow-origin") ?? "");
+var cors = (h2) => Object.fromEntries([
+  "access-control-allow-origin",
+  "access-control-expose-headers",
+  "access-control-allow-headers",
+  "access-control-allow-methods"
+].flatMap((n2) => h2.get(n2) === null ? [] : [[n2, h2.get(n2)]]));
+async function probeBrowserClient(url2, double, opts = {}) {
+  if (!isLoopback(url2)) {
+    return [res12(false, "unsupported", { reason: "R32 sends an OPTIONS request and runs on loopback only: nothing was sent" })];
+  }
+  return tagMethod(await run2(url2, double, opts), opts);
+}
+async function run2(url2, double, opts) {
+  const send4 = opts.fetch ?? fetchNoFollow, t3 = opts.timeoutMs ?? 15e3;
+  const init = routeInit(opts);
+  const page = { Origin: BROWSER_ORIGIN };
+  const unpaid = await send4(url2, { ...routeInit(opts, page), signal: AbortSignal.timeout(t3) }).catch(() => null);
+  await unpaid?.arrayBuffer().catch(() => null);
+  const h2 = unpaid?.headers.get("payment-required");
+  let required2 = null;
+  try {
+    required2 = h2 ? decodePaymentRequiredHeader(h2) : null;
+  } catch {
+    required2 = null;
+  }
+  const accepted = required2?.accepts?.find((a4) => a4.scheme === "exact" && (!opts.network || a4.network === opts.network));
+  if (unpaid?.status !== 402 || !accepted) {
+    return [res12(false, "unsupported", {
+      unpaid_status: unpaid?.status ?? null,
+      error: "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded",
+      ...unpaid && isRedirect(unpaid.status) ? redirectDetail(unpaid.status, unpaid.headers.get("location")) : {}
+    })];
+  }
+  const notPaid = whyNotPaid(accepted, url2, void 0);
+  if (notPaid)
+    return [res12(false, "unsupported", { network: accepted.network, reason: notPaid })];
+  const problems = [];
+  if (!allowsOrigin(unpaid.headers))
+    problems.push("the 402 does not allow the page's origin (Access-Control-Allow-Origin)");
+  if (!names(unpaid.headers, "access-control-expose-headers", "payment-required")) {
+    problems.push("the 402 does not expose PAYMENT-REQUIRED to the page (Access-Control-Expose-Headers)");
+  }
+  const pre = await send4(url2, { method: "OPTIONS", headers: {
+    ...page,
+    "Access-Control-Request-Method": init.method,
+    "Access-Control-Request-Headers": "payment-signature"
+  }, signal: AbortSignal.timeout(t3) }).catch(() => null);
+  await pre?.arrayBuffer().catch(() => null);
+  if (!pre || pre.status < 200 || pre.status > 299) {
+    problems.push(`the preflight (OPTIONS) was answered ${pre?.status ?? "with nothing"}, not 2xx`);
+  } else {
+    if (!allowsOrigin(pre.headers))
+      problems.push("the preflight does not allow the page's origin (Access-Control-Allow-Origin)");
+    if (!names(pre.headers, "access-control-allow-headers", "payment-signature")) {
+      problems.push("the preflight does not allow the header PAYMENT-SIGNATURE (Access-Control-Allow-Headers)");
+    }
+    if (!["GET", "HEAD", "POST"].includes(init.method) && !names(pre.headers, "access-control-allow-methods", init.method.toLowerCase())) {
+      problems.push(`the preflight does not allow the method ${init.method} (Access-Control-Allow-Methods)`);
+    }
+  }
+  double.mode = "reference";
+  const sig = encodePaymentSignatureHeader({
+    x402Version: 2,
+    resource: required2.resource,
+    accepted,
+    payload: freshPayload(accepted)
+  });
+  const paid = await send4(url2, { ...routeInit(opts, { ...page, "PAYMENT-SIGNATURE": sig }), signal: AbortSignal.timeout(t3) }).catch(() => null);
+  await paid?.arrayBuffer().catch(() => null);
+  const served10 = !!paid && paid.status >= 200 && paid.status < 300;
+  const seen = {
+    network: accepted.network,
+    unpaid: { status: unpaid.status, ...cors(unpaid.headers) },
+    preflight: pre ? { status: pre.status, ...cors(pre.headers) } : null,
+    paid: paid ? { status: paid.status, ...cors(paid.headers) } : null
+  };
+  if (!served10) {
+    return [res12(false, "unsupported", {
+      ...seen,
+      problems,
+      reason: "the paid request was not served, so the exposure of PAYMENT-RESPONSE could not be graded"
+    })];
+  }
+  if (!allowsOrigin(paid.headers))
+    problems.push("the paid answer does not allow the page's origin (Access-Control-Allow-Origin)");
+  if (!names(paid.headers, "access-control-expose-headers", "payment-response")) {
+    problems.push("the paid answer does not expose PAYMENT-RESPONSE to the page (Access-Control-Expose-Headers)");
+  }
+  const pass = problems.length === 0;
+  return [res12(pass, pass ? "pass" : "fail", { ...seen, ...pass ? {} : { problems } })];
+}
+
 // dist/src/mock-server.js
 init_http();
 import http5 from "node:http";
@@ -66228,16 +66351,16 @@ async function startMockResource(facilitatorUrl, fault = "", port = 0) {
     maxTimeoutSeconds: 60,
     extra: { feePayer: kind.extra.feePayer }
   };
-  const send4 = (res12, status, headers, body) => {
-    res12.writeHead(status, { "content-type": "application/json", ...headers });
-    res12.end(JSON.stringify(body));
+  const send4 = (res13, status, headers, body) => {
+    res13.writeHead(status, { "content-type": "application/json", ...headers });
+    res13.end(JSON.stringify(body));
   };
-  const server = http5.createServer(async (rq, res12) => {
+  const server = http5.createServer(async (rq, res13) => {
     const url2 = new URL(rq.url ?? "/", "http://127.0.0.1");
     if (url2.pathname !== "/paid")
-      return send4(res12, 404, {}, { error: "not found" });
+      return send4(res13, 404, {}, { error: "not found" });
     const resource = { url: `http://${rq.headers.host}/paid`, description: "x402-conformance demo", mimeType: "application/json" };
-    const challenge3 = (error62) => send4(res12, 402, { "PAYMENT-REQUIRED": encodePaymentRequiredHeader({ x402Version: 2, error: error62, resource, accepts: [requirements] }) }, {});
+    const challenge3 = (error62) => send4(res13, 402, { "PAYMENT-REQUIRED": encodePaymentRequiredHeader({ x402Version: 2, error: error62, resource, accepts: [requirements] }) }, {});
     const header2 = rq.headers["payment-signature"];
     if (typeof header2 !== "string")
       return challenge3("payment required");
@@ -66264,7 +66387,7 @@ async function startMockResource(facilitatorUrl, fault = "", port = 0) {
       s5 = await post(`${base}/settle`, body);
     } catch (e6) {
       if (fault === "serve_on_any_settle")
-        return send4(res12, 200, {}, { content: "paid content" });
+        return send4(res13, 200, {}, { content: "paid content" });
       return challenge3("settlement failed");
     }
     if (s5?.success === true || fault === "serve_on_any_settle") {
@@ -66273,7 +66396,7 @@ async function startMockResource(facilitatorUrl, fault = "", port = 0) {
         pr = { "PAYMENT-RESPONSE": encodePaymentResponseHeader(s5) };
       } catch {
       }
-      return send4(res12, 200, pr, { content: "paid content" });
+      return send4(res13, 200, pr, { content: "paid content" });
     }
     return challenge3("settlement failed");
   });
@@ -66292,7 +66415,7 @@ var VERSION2 = JSON.parse(readFileSync2(new URL("../../package.json", import.met
 var USAGE = `x402conf-svm ${VERSION2}: resource-server checks R0-R11, R14 and R20 for x402 V2 servers (Solana devnet, Base Sepolia)
 
 usage:
-  x402conf-svm probe --resource <url> [binding options] [--retry] [--full] [--port 4402] [--start "<command>"]
+  x402conf-svm probe --resource <url> [binding options] [--retry] [--full] [--browser] [--port 4402] [--start "<command>"]
                      [--network auto|${NETWORKS.join("|")}] [--out file] [--share]
                      [--crash] [--crash-kill "<command>" --crash-restart "<command>"] [--operator-permission REF]
   x402conf-svm probe <binding options> [--port 4402] [--start "<command>"] [--out file] [--share] [--operator-permission REF]
@@ -66321,6 +66444,9 @@ usage:
               R17 (probeCacheLeak), R18 (probePending), R23 (probeAbort), R27 (probeVerifyFaults), R28
               (probeIdenticalPayment) and R30 (probeSettlementResponse). A check whose prerequisite is absent
               (for example R12 on a route that does not declare payment-identifier) is reported unsupported
+  --browser   also run R32 on --resource (loopback only): with an Origin header, PAYMENT-REQUIRED and PAYMENT-RESPONSE
+              are exposed to a page and a preflight (OPTIONS) allows PAYMENT-SIGNATURE. It fails as a warning and
+              never changes the exit code: the specification has no rule for it, and CORS is the application's to add
   --retry     also run R20 on --resource: the client times out before /settle answers and retries, with a fresh
               payment under the same idempotency key (R20a) and with the same signed payment (R20b); the request
               must be paid once and the retry must get the earlier result. R20c grades the fresh-payment retry for
@@ -66391,6 +66517,7 @@ var BOOL = /* @__PURE__ */ new Set([
   "--crash",
   "--retry",
   "--full",
+  "--browser",
   "--no-initialize",
   "--json",
   "--list-checks",
@@ -66398,7 +66525,7 @@ var BOOL = /* @__PURE__ */ new Set([
 ]);
 FLAGS.add("--timeout");
 var RUNS = {
-  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R23 R27 R28 R30",
+  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R23 R27 R28 R30 R32",
   resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P14 P15",
   live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P15 R16a R24",
   mcp: "P3 P4 P5 P7 X1",
@@ -66495,6 +66622,12 @@ ${USAGE}`);
   }
   if (o4.full && !o4.resource) {
     console.error(`x402conf-svm: --full needs --resource
+
+${USAGE}`);
+    return 2;
+  }
+  if (o4.browser && (o4.cmd !== "probe" || !o4.resource)) {
+    console.error(`x402conf-svm: --browser goes with probe --resource
 
 ${USAGE}`);
     return 2;
@@ -66955,6 +67088,11 @@ async function main() {
       results = results.concat(await probeIdenticalPayment(o4.resource, double, fopts));
       results = results.concat(await probeSettlementResponse(o4.resource, double, fopts));
     }
+    if (o4.browser && o4.resource && double) {
+      const offered0 = results.find((r4) => r4.check.startsWith("R0 "))?.detail;
+      const bnet = o4.network && o4.network !== "auto" ? o4.network : offered0?.graded_on;
+      results = results.concat(await probeBrowserClient(o4.resource, double, { network: bnet }));
+    }
     if (exited())
       throw new RunError(`${exited()} during the probe; the results are not trustworthy`);
     if (o4.crash && o4.resource && results.some((r4) => r4.check.startsWith("R1 ") && r4.pass)) {
@@ -66975,7 +67113,7 @@ async function main() {
     console.error(`x402conf-svm: ${doc.error}`);
     return 2;
   }
-  return exitFor(results, !!o4["fail-on-unsupported"], results.some((r4) => !r4.pass && r4.status !== "unsupported" && r4.status !== "not_applicable"));
+  return exitFor(results, !!o4["fail-on-unsupported"], results.some((r4) => !r4.pass && r4.status !== "unsupported" && r4.status !== "not_applicable" && !(r4.severity === "warning" && !decidesListing(checkId(r4.check)))));
 }
 var exitAfterFlush = (c4) => {
   process.stdout.write("", () => {
