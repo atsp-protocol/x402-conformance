@@ -288,6 +288,25 @@
     "R9"
    ]
   },
+  "x402conf-svm probe --browser": {
+   "passed": [
+    "R0",
+    "R1",
+    "R10",
+    "R2",
+    "R3",
+    "R32",
+    "R4",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9"
+   ],
+   "failed": [
+    "R32"
+   ]
+  },
   "x402conf-svm probe --crash": {
    "passed": [
     "R0",
@@ -1279,6 +1298,17 @@
    "faulty_builds": 1
   },
   {
+   "id": "R32",
+   "result": "ran",
+   "route": "`x402conf-svm probe --browser`, Action `browser`, and `probeBrowserClient` from `x402-conformance-svm`",
+   "walked": [
+    "x402conf-svm probe --browser",
+    "probeBrowserClient"
+   ],
+   "controls": 1,
+   "faulty_builds": 3
+  },
+  {
    "id": "R4",
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)",
@@ -1511,8 +1541,8 @@
   }
  ],
  "counts": {
-  "catalogue": 99,
-  "ran": 99,
+  "catalogue": 100,
+  "ran": 100,
   "not_run": 0
  },
  "listed": {
@@ -1631,6 +1661,7 @@
    "R28",
    "R3",
    "R30",
+   "R32",
    "R4",
    "R5",
    "R6",
