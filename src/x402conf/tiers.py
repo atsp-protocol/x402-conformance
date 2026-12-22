@@ -67,6 +67,53 @@ def catalogue() -> list[str]:
     return list(S.CATALOG)
 
 
+# XC-345. A check id decides no listing while its catalogue entry says "listing": False. Every id added after 1.8.0
+# carries that mark until the owner takes it off, after a notice to the listed projects: a project is listed, kept and
+# counted by the checks it agreed to. Every path that makes, refreshes or judges a row reads the mark HERE and nowhere
+# else. A marked check is still run, shown and named to the project; it is only never a reason for or against a row.
+LAST_UNMARKED_RELEASE: Final = (1, 8, 0)
+
+
+def decides_listing(cid: object) -> bool:
+    """False for a check id whose catalogue entry carries the mark; True for every other id, known or not."""
+    entry = S.CATALOG.get(str(cid))
+    return not (isinstance(entry, dict) and entry.get("listing") is False)
+
+
+def for_listing(results: Any) -> dict[str, Any]:
+    """The results that may decide a listing: a mapping of check id to result, without the marked ids."""
+    return {k: v for k, v in results.items() if decides_listing(k)} if isinstance(results, dict) else {}
+
+
+def release_key(tag: object) -> tuple[int, int, int] | None:
+    """(major, minor, patch) of a release tag such as v1.8.0; None for anything else ('unreleased', a missing value)."""
+    m = re.fullmatch(r"v?([0-9]{1,4})\.([0-9]{1,4})\.([0-9]{1,4})", str(tag))
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
+
+
+def unmarked_new_ids(catalog: dict[str, Any], registry_ids: list[dict[str, Any]]) -> list[str]:
+    """The ids that came after 1.8.0 by the registry (docs/check-ids.json: first_release) and lack the mark. An id the
+    registry does not know, or whose first release is not a release yet, is new. Empty in a sound tree."""
+    first = {str(e.get("id")): release_key(e.get("first_release")) for e in registry_ids if isinstance(e, dict)}
+    out = []
+    for cid, entry in catalog.items():
+        k = first.get(cid)
+        if (k is None or k > LAST_UNMARKED_RELEASE) and not (isinstance(entry, dict) and entry.get("listing") is False):
+            out.append(cid)
+    return out
+
+
+def ids_of_release(ids: list[str], tag: object, registry_ids: list[dict[str, Any]]) -> list[str]:
+    """Of ids, those a run signed at release `tag` can hold: the ones first released at or before it. A release adds
+    ids, and a run signed at the release before the pinned one (accepted for 30 days) never had them. With a tag that
+    is no release the list is returned as it is."""
+    at = release_key(tag)
+    if at is None:
+        return list(ids)
+    first = {str(e.get("id")): release_key(e.get("first_release")) for e in registry_ids if isinstance(e, dict)}
+    return [i for i in ids if first.get(i) is not None and first[i] <= at]  # type: ignore[operator]
+
+
 def pinned_checks() -> list[str]:
     """The release pin's check list, when it is a non-empty subset of the live catalogue.
 
@@ -91,7 +138,7 @@ def denominator(results: dict[str, dict[str, Any]], tier: str) -> dict[str, int]
     permission); in tier 2 nothing does."""
     if tier == TIER_MFACILITATOR:
         return _facilitator_counts(results)
-    ids = pinned_checks()
+    ids = [i for i in pinned_checks() if decides_listing(i)]  # XC-345: a marked check is in no count
     scope = [i for i in ids if i in EXTERNAL] if tier == TIER1 else ids
     st = {i: str((results.get(i) or {}).get("status") or "not_run") for i in scope}
     passed = sum(1 for s in st.values() if s in ("pass", "warn"))
@@ -107,7 +154,7 @@ def _facilitator_counts(results: dict[str, dict[str, Any]]) -> dict[str, int]:
     """The facilitator kind: S0-S4 and F15 are graded; every other facilitator check needs the self-hosted run.
     The graded checks count even before the release pin lists them: the run that graded them is the record."""
     pinned = set(pinned_checks())
-    ids = [i for i in catalogue() if i in pinned or i in FACILITATOR_GRADED]
+    ids = [i for i in catalogue() if (i in pinned or i in FACILITATOR_GRADED) and decides_listing(i)]
     st = {i: str((results.get(i) or {}).get("status") or "not_run") for i in FACILITATOR_GRADED}
     passed = sum(1 for s in st.values() if s == "pass")
     # Fail-closed (XC-165): a warning is not a pass, and a graded check left unrun (F15 with no answer graded, XC-255)
