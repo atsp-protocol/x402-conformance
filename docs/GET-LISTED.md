@@ -25,7 +25,7 @@ jobs:
   x402:
     uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
     with:
-      row: your-slug
+      row: example--example-pay
       consent: listing,data_license,testnet_only,badge
       path: .
       type: server
@@ -52,7 +52,7 @@ jobs:
   x402:
     uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
     with:
-      row: your-slug
+      row: example--example-pay
       consent: listing,data_license,testnet_only,badge
       path: .
       type: facilitator
@@ -78,13 +78,14 @@ jobs:
   x402:
     uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
     with:
-      row: your-slug
+      row: example--example-pay
       consent: listing,data_license,testnet_only,badge,unpaid_live
       mode: url
       url: https://your.service/paid
 ```
 
-Replace `your-slug` with the slug of your accepted row and edit the start command, port or URL for your project.
+Replace `example--example-pay` with your own row name: `<owner>--<repo>` in lower case, the name the discovery looks for (a
+project listed through the form keeps that row's name). Then edit the start command, port or URL for your project.
 
 ## Step 2: add the repository topic
 

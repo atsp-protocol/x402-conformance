@@ -8,6 +8,12 @@ about a repository, a check id or a count of failures is printed. A run that doe
 days have passed from the first non-passing run after the row's last passing run (K1), when a removal pull request
 opens with body 'removed: no passing run in 14 days'. A listed repository that lost the topic gets 'removed at the
 project's request'. Nothing merges here; the pull requests carry the 'matrix-row: auto' label and the 24-hour hold.
+
+XC-344: the live half. facts_from_github downloads the signed run.json of the newest run and verifies it with
+tools/attestation.py; open_pr opens only what tools/auto_listing.py finds eligible, from main and with only that row's
+files, and records the labelled head in the comment the merge reads. A proposal the owner closed is not opened again
+for that project (the veto): take the label off the closed pull request to allow a new one. When GitHub cannot be read,
+nothing is proposed and the job says so and fails.
 """
 from __future__ import annotations
 
@@ -16,8 +22,11 @@ import datetime
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+from urllib.parse import quote
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROWS = "matrix/rows"
@@ -29,6 +38,22 @@ REMOVED_TOPIC = "removed at the project's request"
 REMOVED_14 = "removed: no passing run in 14 days"
 CALLER_DEFAULT = ".github/workflows/x402-conformance.yml"
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+ARTIFACT = "x402-conformance-run"
+MAX_ZIP = 5 * 1024 * 1024   # as tools/matrix_freshness.py
+MAX_RUNS = 40               # runs of a listed row read back until one passed
+CONSENTS = ("listing", "data_license", "testnet_only", "badge")
+TYPES = {"server": "merchant-paid-api", "facilitator": "facilitator-self-hosted", "client": "client-wallet"}
+BRANCH = "matrix-discover/"
+GENERATED = ("README.md", "docs/MATRIX.md", "docs/ADOPTION.md", "docs/site/matrix", "docs/site/badge")
+
+
+class Unreadable(Exception):
+    """GitHub did not answer a read that decides something: nothing is proposed from half of the facts."""
+
+
+def _tool(name: str):
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    return __import__(name)
 
 
 class RateLimited(Exception):
@@ -89,6 +114,36 @@ def newest_completed(runs: object, default_branch: str, caller_workflow: str | N
     return max(got, key=lambda r: (str(r.get("updated_at") or r.get("completed_at") or ""), int(r.get("id") or 0)))
 
 
+def newest_per_workflow(runs: list, branch: str) -> list[dict]:
+    """The newest completed run of each workflow file on the default branch, the default caller file first, then by age."""
+    paths = {str(r.get("path") or "") for r in runs if isinstance(r, dict)} - {""}
+    got = [r for r in (newest_completed(runs, branch, p) for p in paths) if r is not None]
+    got.sort(key=lambda r: (str(r.get("updated_at") or ""), int(r.get("id") or 0)), reverse=True)
+    return sorted(got, key=lambda r: str(r.get("path")) != CALLER_DEFAULT)
+
+
+def caller_of(runs: list, facts: dict, branch: str) -> str | None:
+    """The file that calls the suite, for a project without a row: the first of newest_per_workflow whose run left the
+    suite's artifact. A newer run of the project's own tests hides nothing. None when no run left one."""
+    arts = facts.get("artifacts") if isinstance(facts.get("artifacts"), dict) else {}
+    return next((str(r.get("path")) for r in newest_per_workflow(runs, branch) if str(r.get("id")) in arts), None)
+
+
+def load_rows(root: str) -> dict[str, dict]:
+    rows: dict[str, dict] = {}
+    rdir = os.path.join(root, ROWS)
+    for name in sorted(os.listdir(rdir)) if os.path.isdir(rdir) else []:
+        if name.endswith(".json"):
+            try:
+                with open(os.path.join(rdir, name), encoding="utf-8") as f:
+                    doc = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if isinstance(doc, dict) and doc.get("slug"):
+                rows[str(doc["slug"])] = doc
+    return rows
+
+
 def passing(run_json: object) -> bool:
     if not isinstance(run_json, dict):
         return False
@@ -118,7 +173,8 @@ def verified_for(run: dict, facts: dict, slug: str) -> tuple[bool, dict | None, 
     return passing(rj), rj, False
 
 
-def build_row(repo: dict, run_json: dict, slug: str, today: str) -> dict:
+def build_row(repo: dict, run_json: dict, slug: str, today: str, commit: str | None = None,
+              caller: str | None = None) -> dict:
     """A row built only from the signed run.json and the repository's public metadata."""
     owner, name = repo["full_name"].split("/", 1)
     consent = run_json.get("consent") if isinstance(run_json.get("consent"), dict) else {}
@@ -129,15 +185,15 @@ def build_row(repo: dict, run_json: dict, slug: str, today: str) -> dict:
     nets = run_json.get("networks") if isinstance(run_json.get("networks"), list) else []
     return {
         "schema": "x402-conformance.matrix-row/1", "slug": slug, "project": name,
-        "type": str(run_json.get("row_type") or "merchant-paid-api"),
+        "type": str(run_json.get("row_type") or TYPES.get(str(run_json.get("type")), "merchant-paid-api")),
         "repo": str(repo.get("html_url") or f"https://github.com/{repo['full_name']}"), "site": None,
         "languages": [repo["language"]] if isinstance(repo.get("language"), str) and repo.get("language") else [],
         "chains": [], "networks": nets, "environments": ["testnet"],
         "testnet_endpoint": run_json.get("endpoint") if isinstance(run_json.get("endpoint"), str) else None,
-        "version": str(run_json.get("version") or "0.0.0"),
-        "contact": "@" + str(owner)[:39], "consent": consented, "source_issue": None,
+        "version": str(run_json.get("version") or (commit or "0.0.0")[:7]),   # the signed run names no version: the commit
+        "contact": "@" + str(owner)[:39], "consent": consented,
         "evidence": None, "tier": "external-verified", "attestation": f"{OUT}/{slug}.json",
-        "repo_id": repo.get("id"), "caller_workflow": run_json.get("caller_workflow") or CALLER_DEFAULT,
+        "repo_id": repo.get("id"), "caller_workflow": run_json.get("caller_workflow") or caller or CALLER_DEFAULT,
         "program_start": today, "program_end": None,
     }
 
@@ -197,17 +253,10 @@ def discover(root: str, facts: dict, today: str) -> dict:
     repos = facts.get("repos") if isinstance(facts.get("repos"), list) else []
     all_runs = facts.get("runs") if isinstance(facts.get("runs"), dict) else {}
     prs_in = facts.get("open_prs") if isinstance(facts.get("open_prs"), list) else []
-    rdir = os.path.join(root, ROWS)
-    rows: dict[str, dict] = {}
-    if os.path.isdir(rdir):
-        for name in sorted(os.listdir(rdir)):
-            if name.endswith(".json"):
-                try:
-                    doc = json.load(open(os.path.join(rdir, name), encoding="utf-8"))
-                except (OSError, ValueError):
-                    continue
-                if isinstance(doc, dict) and doc.get("slug"):
-                    rows[str(doc["slug"])] = doc
+    rows = load_rows(root)
+    # an open or a closed removal stands; a row's proposal the owner closed is a veto for that project (XC-344)
+    removing = {p.get("slug") for p in prs_in if isinstance(p, dict) and p.get("kind") == "remove"}
+    vetoed = {p.get("slug") for p in prs_in if isinstance(p, dict) and p.get("closed") and p.get("kind") != "remove"}
     seen: set[str] = set()
     prs: list[dict] = []
     for repo in repos:
@@ -223,9 +272,12 @@ def discover(root: str, facts: dict, today: str) -> dict:
         if row is not None and row.get("repo_id") is not None and repo.get("id") is not None \
                 and str(row.get("repo_id")) != str(repo.get("id")):
             continue  # renamed or transferred: never updated by the bot
-        caller = str(row.get("caller_workflow") or CALLER_DEFAULT) if row else None
         runs = all_runs.get(full) if isinstance(all_runs.get(full), list) else []
-        run = newest_completed(runs, str(repo.get("default_branch") or "main"), caller)
+        branch = str(repo.get("default_branch") or "main")
+        caller = str(row.get("caller_workflow") or CALLER_DEFAULT) if row else caller_of(runs, facts, branch)
+        if caller is None:
+            continue
+        run = newest_completed(runs, branch, caller)
         if run is None:
             continue
         ok, rj, expired = verified_for(run, facts, slug)
@@ -242,16 +294,20 @@ def discover(root: str, facts: dict, today: str) -> dict:
             continue
         rid = str(run.get("id"))
         if ok:
+            consent = rj.get("consent") if isinstance(rj.get("consent"), dict) else {}
+            if slug in vetoed or any(consent.get(k) is not True for k in CONSENTS):
+                continue  # never named in a pull request
             recorded = _run_id_from_row(root, row) if row else None
             pr_same = any(isinstance(p, dict) and p.get("slug") == slug and str(p.get("run_id")) == rid for p in prs_in)
             if recorded == rid or pr_same:
                 continue
-            built = build_row(repo, rj, slug, today)
+            built = build_row(repo, rj, slug, today, commit=run.get("head_sha"), caller=run.get("path"))
             if row is not None:
                 for k in ("source_issue", "program_start", "program_end", "program_notice", "release", "evidence"):
                     if row.get(k) is not None and built.get(k) is None:
                         built[k] = row[k]
-            att_doc = {"schema": "x402-conformance.suite-run/1", "slug": slug, "verified_at": today,
+            att_doc = art["doc"] if isinstance(art.get("doc"), dict) else {
+                       "schema": "x402-conformance.suite-run/1", "slug": slug, "verified_at": today,
                        "signer": "suite-workflow", "run": f"{repo.get('html_url')}/actions/runs/{rid}",
                        "run_json": json.dumps(rj, sort_keys=True)}
             prs.append({"kind": "row" if row is None else "update", "slug": slug, "run_id": rid,
@@ -267,7 +323,7 @@ def discover(root: str, facts: dict, today: str) -> dict:
                     days = (datetime.date.fromisoformat(today) - datetime.date.fromisoformat(first_fail)).days
                 except ValueError:
                     days = 0
-                if days >= 14:
+                if days >= 14 and slug not in removing:
                     prs.append({"kind": "remove-14", "slug": slug, "labels": [AUTO], "title": README_TITLE(slug),
                                 "files": {}, "delete": [f"{ROWS}/{slug}.json"], "body": REMOVED_14,
                                 "message": REMOVED_14})
@@ -276,7 +332,9 @@ def discover(root: str, facts: dict, today: str) -> dict:
         m = re.match(r"https://github\.com/([^/]+/[^/]+)/?$", repo_url)
         if not m:
             continue
-        if m.group(1) not in seen and row.get("repo_id") is not None:
+        if m.group(1) in seen or slug in removing or m.group(1) in (facts.get("keeps_topic") or []):
+            continue  # a search that was cut short, or an index that is behind, never removes a row
+        if row.get("repo_id") is not None:
             prs.append({"kind": "remove-topic", "slug": slug, "labels": [AUTO],
                         "title": f"Remove matrix row {slug}: topic removed", "files": {},
                         "delete": [f"{ROWS}/{slug}.json"], "body": REMOVED_TOPIC, "message": REMOVED_TOPIC})
@@ -299,7 +357,11 @@ def main(argv: list[str] | None = None) -> int:
     if a.facts:
         facts = json.load(open(a.facts, encoding="utf-8"))
     elif not a.dry_run:
-        facts = facts_from_github(a.root)
+        try:
+            facts = facts_from_github(a.root)
+        except Unreadable as e:
+            print(f"matrix-discover: {e}; nothing proposed")
+            return 1
     rec = discover(os.path.abspath(a.root), facts, a.today)
     if a.record:
         with open(a.record, "w", encoding="utf-8") as f:
@@ -311,48 +373,194 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def gh_json(path: str):
+    """One GitHub read; None when it failed."""
+    p = subprocess.run(["gh", "api", path], capture_output=True, text=True)
+    try:
+        return json.loads(p.stdout) if p.returncode == 0 else None
+    except ValueError:
+        return None
+
+
+def own_runs(full: str, branch: str) -> list[dict]:
+    """The newest completed runs on the default branch made by the repository itself: never a fork's pull request, whose
+    branch may carry the same name."""
+    d = gh_json(f"repos/{full}/actions/runs?branch={quote(branch, safe='')}&status=completed&per_page=100")
+    if not isinstance(d, dict) or not isinstance(d.get("workflow_runs"), list):
+        raise Unreadable("a repository's runs could not be read")
+    return [r for r in d["workflow_runs"] if isinstance(r, dict) and not str(r.get("event") or "").startswith("pull_request")
+            and (r.get("head_repository") or {}).get("full_name", full) == full]
+
+
+def signed_run(full: str, run: dict, slug: str, root: str) -> dict | None:
+    """The suite's artifact of one run, downloaded and verified: who signed it, the run.json and, when it passed, the
+    record tools/attestation.py writes for a row. None when the run left no such artifact, or one that is too large."""
+    att = _tool("attestation")
+    rid = str(run.get("id"))
+    d = gh_json(f"repos/{full}/actions/runs/{rid}/artifacts?per_page=100")
+    if not isinstance(d, dict) or not isinstance(d.get("artifacts"), list):
+        raise Unreadable("a run's artifacts could not be read")
+    mine = [a for a in d["artifacts"] if isinstance(a, dict) and a.get("name") == ARTIFACT]
+    if not mine:
+        return None
+    if all(a.get("expired") for a in mine):
+        return {"name": ARTIFACT, "expired": True}
+    if any(int(a.get("size_in_bytes") or 0) > MAX_ZIP for a in mine):
+        return None
+    out = {"name": ARTIFACT, "expired": False, "verified": {"ok": False, "signer": None, "run_json": None}}
+    tmp = tempfile.mkdtemp(prefix="x402-disc-")
+    try:
+        p = subprocess.run(["gh", "run", "download", rid, "-R", full, "-n", ARTIFACT, "-D", tmp], capture_output=True)
+        if p.returncode != 0:
+            raise Unreadable("a run's artifact could not be downloaded")
+        f = os.path.join(tmp, "run.json")
+        if os.path.islink(f) or not os.path.isfile(f) or os.path.getsize(f) > att.MAX_RUN:
+            return out
+        try:
+            rj = json.loads(open(f, encoding="utf-8").read())
+        except ValueError:
+            return out
+        row = {"slug": slug, "repo": f"https://github.com/{full}"}
+        doc, _ = att.verify_suite(f, slug, root, None, row=row)
+        if doc is None:   # a run that did not pass is refused there; who signed it still counts for the 14 days
+            pin = json.load(open(os.path.join(root, att.PIN), encoding="utf-8"))
+            signer = att.signer_facts(f, full, att.accepted_entries(pin, att.today_utc()), root).get("signer")
+        else:
+            signer = doc.get("signer")
+            out["doc"] = doc
+        out["verified"] = {"ok": signer == "suite-workflow", "signer": signer, "run_json": rj}
+        return out
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def proposals_on_github() -> list[dict]:
+    """The bot's own proposals that are open, or were closed without a merge (the owner's veto)."""
+    p = subprocess.run(["gh", "pr", "list", "--state", "all", "--label", AUTO, "--limit", "1000", "--json",
+                        "number,state,headRefName,isCrossRepository,body"], capture_output=True, text=True)
+    try:
+        got = json.loads(p.stdout) if p.returncode == 0 else None
+    except ValueError:
+        got = None
+    if not isinstance(got, list):
+        raise Unreadable("our own pull requests could not be read")
+    out = []
+    for x in got:
+        ref = str(x.get("headRefName") or "")
+        if x.get("isCrossRepository") or not ref.startswith(BRANCH) or x.get("state") not in ("OPEN", "CLOSED"):
+            continue
+        m = re.search(r"verified suite run (\d+)", str(x.get("body") or ""))
+        out.append({"slug": ref[len(BRANCH):], "kind": "row" if m else "remove", "run_id": m.group(1) if m else None,
+                    "closed": x["state"] == "CLOSED", "number": x.get("number")})
+    return out
+
+
 def facts_from_github(root: str) -> dict:
-    """Real GitHub reads through gh API (used in the workflow)."""
-    def gh_json(path: str):
-        p = subprocess.run(["gh", "api", path], capture_output=True, text=True)
-        return json.loads(p.stdout) if p.returncode == 0 and p.stdout.strip() else None
+    """Real GitHub reads through gh (used in the workflow)."""
     def client(page: int):
         d = gh_json(f"search/repositories?q=topic:{TOPIC}+is:public&per_page=100&page={page}")
         if d is None:
             raise RateLimited()
         return d
+    rows = load_rows(root)
     repos = search(client)
     runs: dict[str, list] = {}
     artifacts: dict[str, dict] = {}
     for r in repos:
-        rr = gh_json(f"repos/{r['full_name']}/actions/runs?per_page=30")
-        runs[r["full_name"]] = (rr or {}).get("workflow_runs", [])
-    return {"repos": repos, "runs": runs, "artifacts": artifacts}
+        full = r["full_name"]
+        slug = derive_slug(*full.split("/", 1))
+        if slug is None:
+            continue
+        branch = str(r.get("default_branch") or "main")
+        runs[full] = own_runs(full, branch)
+        row = rows.get(slug)
+        if row is None:
+            for run in newest_per_workflow(runs[full], branch)[:MAX_RUNS]:
+                got = signed_run(full, run, slug, root)
+                if got is not None:
+                    artifacts[str(run["id"])] = got
+                    break
+            continue
+        caller = str(row.get("caller_workflow") or CALLER_DEFAULT)
+        mine = sorted((x for x in runs[full] if x.get("path") == caller), key=lambda x: int(x.get("id") or 0), reverse=True)
+        for run in mine[:MAX_RUNS]:   # back to the last run that passed: the 14 days count from the first one after it
+            if str(run.get("id")) == _run_id_from_row(root, row):
+                break
+            got = signed_run(full, run, slug, root)
+            if got is not None:
+                artifacts[str(run["id"])] = got
+                if passing(got.get("verified", {}).get("run_json")):
+                    break
+    # a row that the search did not name loses nothing until its own repository says that the topic is gone
+    named, keeps = {r["full_name"] for r in repos}, []
+    for row in rows.values():
+        m = re.match(r"https://github\.com/([^/]+/[^/]+)/?$", str(row.get("repo") or ""))
+        if m and row.get("repo_id") is not None and m.group(1) not in named:
+            d = gh_json(f"repos/{m.group(1)}")
+            if not isinstance(d, dict) or TOPIC in (d.get("topics") or []):
+                keeps.append(m.group(1))
+    return {"repos": repos, "runs": runs, "artifacts": artifacts, "open_prs": proposals_on_github(), "keeps_topic": keeps}
 
 
-def open_pr(pr: dict, root: str) -> None:
-    """Open the pull request with gh, in a branch of our repository, labelled matrix-row: auto."""
-    branch = f"matrix-discover/{pr['slug']}"
-    files = pr.get("files") or {}
-    for rel, text in files.items():
-        p = os.path.join(root, rel)
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        with open(p, "w", encoding="utf-8") as f:
-            f.write(text)
-    for rel in pr.get("delete") or []:
-        try:
-            os.remove(os.path.join(root, rel))
-        except OSError:
-            pass
-    subprocess.run(["git", "-C", root, "checkout", "-B", branch], capture_output=True)
-    subprocess.run(["git", "-C", root, "add", "-A"], capture_output=True)
-    subprocess.run(["git", "-C", root, "-c", "user.name=mgillr", "-c",
-                    "user.email=36207807+mgillr@users.noreply.github.com", "commit", "-qm",
-                    pr.get("message") or f"Matrix row: {pr['slug']}"], capture_output=True)
-    subprocess.run(["git", "-C", root, "push", "-f", "origin", branch], capture_output=True)
-    body = pr.get("body") or ""
-    subprocess.run(["gh", "pr", "create", "--base", "main", "--head", branch, "--title", pr["title"],
-                    "--body", body, "--label", AUTO], cwd=root, capture_output=True)
+def open_pr(pr: dict, root: str) -> bool:
+    """Open or update one pull request with gh, in a branch of our repository that starts from main and holds only this
+    row's files. A row is opened only when tools/auto_listing.py finds it eligible. False when nothing was opened."""
+    al = _tool("auto_listing")
+    slug, branch = pr["slug"], f"{BRANCH}{pr['slug']}"
+
+    def git(*args: str) -> tuple[int, str]:
+        p = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
+        return p.returncode, p.stdout.strip()
+
+    def gh(*args: str) -> tuple[int, str]:
+        p = subprocess.run(["gh", *args], cwd=root, capture_output=True, text=True)
+        return p.returncode, p.stdout.strip()
+
+    _, base = git("rev-parse", "HEAD")
+    try:
+        if git("checkout", "-q", "-f", "-B", branch, base)[0] != 0:
+            return False
+        for rel, text in (pr.get("files") or {}).items():
+            os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+            with open(os.path.join(root, rel), "w", encoding="utf-8") as f:
+                f.write(text)
+        gone = list(pr.get("delete") or [])
+        for rel in gone + ([f"{OUT}/{slug}.json"] if gone else []):
+            if os.path.isfile(os.path.join(root, rel)):
+                os.remove(os.path.join(root, rel))
+        if subprocess.run([sys.executable, os.path.join(ROOT, "tools", "matrix_rows.py"), "--write", "--root", root],
+                          capture_output=True).returncode != 0:
+            return False
+        if not gone:
+            pin = al.load(os.path.join(root, al.PIN))
+            row, doc = al.check_files(root, slug)
+            if al.eligibility(row, doc, pin, al.pinned_commit(pin, None), root):
+                return False
+        git("add", "-A", "--", ROWS, OUT, *[g for g in GENERATED if os.path.exists(os.path.join(root, g))])
+        if git("diff", "--cached", "--quiet")[0] == 0:
+            return False
+        if git("-c", "user.name=mgillr", "-c", "user.email=36207807+mgillr@users.noreply.github.com", "commit", "-qm",
+               pr.get("message") or f"Matrix row: {slug}")[0] != 0:
+            return False
+        _, head = git("rev-parse", "HEAD")
+        if git("push", "-q", "-f", "origin", branch)[0] != 0:
+            return False
+    finally:
+        git("checkout", "-q", "-f", "--detach", base)
+    rc, num = gh("pr", "list", "--head", branch, "--state", "open", "--json", "number", "--jq", ".[0].number // empty")
+    if rc != 0:
+        return False
+    if num:   # a new head starts the 24 hours again
+        gh("pr", "edit", num, "--title", pr["title"], "--body", pr.get("body") or "")
+        gh("pr", "edit", num, "--remove-label", AUTO)
+    else:
+        if gh("pr", "create", "--base", "main", "--head", branch, "--title", pr["title"], "--body",
+              pr.get("body") or "")[0] != 0:
+            return False
+        _, num = gh("pr", "list", "--head", branch, "--state", "open", "--json", "number", "--jq", ".[0].number // empty")
+    if not num or gh("pr", "edit", num, "--add-label", AUTO)[0] != 0:
+        return False
+    return gh("pr", "comment", num, "--body", al.STAMP + head)[0] == 0
 
 
 if __name__ == "__main__":

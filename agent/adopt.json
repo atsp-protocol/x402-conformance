@@ -203,8 +203,8 @@
       ]
     },
     "ROW_SLUG": {
-      "description": "The matrix row slug the workflow writes into run.json: the repository name in lower case.",
-      "example": "example-pay",
+      "description": "The matrix row slug the workflow writes into run.json: <owner>--<repo> in lower case, the name the hourly discovery looks for. A project listed through the form keeps that row's name.",
+      "example": "example--example-pay",
       "used_by": [
         "template:github-actions.yml"
       ]
