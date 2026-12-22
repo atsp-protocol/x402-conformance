@@ -80,6 +80,12 @@ inputs:
       R23, R27, R28 and R30. Checks whose prerequisite is absent are reported unsupported. Loopback only.
     required: false
     default: "false"
+  browser:
+    description: >-
+      'true' to also run R32 on resource-url: with an Origin header the two payment headers are exposed to a page in a
+      browser, and a preflight allows PAYMENT-SIGNATURE. It fails as a warning and never fails the step. Loopback only.
+    required: false
+    default: "false"
   retry:
     description: >-
       'true' to also check R20 retry double-pay on resource-url: the client times out before /settle answers and
@@ -272,6 +278,7 @@ runs:
         X402C_B_SIWX: ${{ inputs.binding-siwx-urls }}
         X402C_RETRY: ${{ inputs.retry }}
         X402C_FULL: ${{ inputs.full }}
+        X402C_BROWSER: ${{ inputs.browser }}
         X402C_START: ${{ inputs.start }}
         X402C_CRASH: ${{ inputs.crash }}
         X402C_CRASH_KILL: ${{ inputs.crash-kill }}
@@ -298,6 +305,7 @@ runs:
         if [ -n "$X402C_B_SIWX" ]; then args+=(--siwx-cheap "${X402C_B_SIWX%%,*}" --siwx-expensive "${X402C_B_SIWX#*,}"); fi
         if [ "$X402C_RETRY" = "true" ] && [ -n "$X402C_RESOURCE" ]; then args+=(--retry); fi
         if [ "$X402C_FULL" = "true" ] && [ -n "$X402C_RESOURCE" ]; then args+=(--full); fi
+        if [ "$X402C_BROWSER" = "true" ] && [ -n "$X402C_RESOURCE" ]; then args+=(--browser); fi
         if [ -n "$X402C_START" ]; then args+=(--start "$X402C_START"); fi
         if [ "$X402C_CRASH" = "true" ]; then args+=(--crash); fi
         if [ -n "$X402C_CRASH_KILL" ]; then args+=(--crash-kill "$X402C_CRASH_KILL"); fi
