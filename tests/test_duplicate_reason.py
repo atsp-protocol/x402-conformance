@@ -35,9 +35,10 @@ class Says(M.Reference):
         return r
 
 
-def graded(fac: M.Reference) -> tuple[dict[str, Any], dict[str, Any]]:
+def graded(fac: M.Reference) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """The F3 line of a run, and its F3a line: None when the run wrote none."""
     got = {r["check"].split()[0]: r for r in H.check_safety(fac, M.vectors())}
-    return got["F3"], got["F3a"]
+    return got["F3"], got.get("F3a")
 
 
 class DuplicateReason(unittest.TestCase):
@@ -46,8 +47,7 @@ class DuplicateReason(unittest.TestCase):
             with self.subTest(reason=reason):
                 f3, f3a = graded(Says(reason))
                 self.assertTrue(f3["pass"] and f3a["pass"], f3a["detail"])
-                self.assertEqual(f3a["detail"], {"graded": True, "reason": reason, "never_valid_reason": "invalid_payload",
-                                                 "problems": []})
+                self.assertEqual(f3a["detail"], {"reason": reason, "never_valid_reason": "invalid_payload", "problems": []})
         _, f3a = graded(M.Reference())
         self.assertEqual((f3a["pass"], f3a["detail"]["reason"]), (True, S.DUPLICATE_SETTLEMENT))
 
@@ -78,8 +78,9 @@ class DuplicateReason(unittest.TestCase):
                 f3, f3a = graded(fac)
                 self.assertEqual((f3["check"], f3["pass"], f3.get("severity", "error")), (f3_title, f3_passes, "error"))
                 self.assertEqual(set(f3["detail"]), {"first", "second"})
-                if not f3_passes:   # both attempts settled: there is no refused duplicate to read, and F3 says so
-                    self.assertEqual((f3a["pass"], f3a["detail"]["graded"]), (True, False))
+                # both attempts settled: there is no refused duplicate to read, so no F3a line is written at all (a pass
+                # would say the facilitator named the duplicate); everywhere else there is one
+                self.assertEqual(f3a is None, not f3_passes)
         # F3a decides no listing, and it is a check of its own in the catalogue
         self.assertFalse(T.decides_listing("F3a"))
         self.assertTrue(T.decides_listing("F3"))

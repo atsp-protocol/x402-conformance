@@ -1111,16 +1111,16 @@ F3A = ("F3a a refused duplicate settlement carries a reason of its own, one the 
 LISTED_REASONS = SPEC9_CODES | {S.DUPLICATE_SETTLEMENT}
 
 
-def _f3a(fac: Facilitator, mk: Vectors, req: Json, first: Any, second: Any) -> CheckResult:
+def _f3a(fac: Facilitator, mk: Vectors, req: Json, first: Any, second: Any) -> CheckResult | None:
     """XC-349. F3 holds that a payment settles at most once and does not read what the facilitator says about the second
     attempt. A seller that is told only what an invalid payment is told cannot tell "this already settled" from "this was
     never good", and either serves twice or refuses a customer who paid. Graded only when the first attempt settled
-    and the second was refused; otherwise there is no refused duplicate to read, and F3 says what went wrong. The
+    and the second was refused. Otherwise there is no refused duplicate to read: None, and no F3a line is written (a
+    pass would say the facilitator did what the check holds, and nothing was read); F3 says what went wrong. The
     reason is held against the one this facilitator gives the malformed vector, a payment that was never valid. The
     specification names a reason for a duplicate on two schemes only, so a failure is a warning."""
     if not (_success(first) and not _success(second)):
-        return result(F3A, True, {"graded": False, "why": "no duplicate was refused after a settlement: see F3"},
-                      severity="warning")
+        return None
     reason = second.get("errorReason") if isinstance(second, dict) else None
     try:
         never: Any = fac.settle(mk("malformed"), req)
@@ -1135,8 +1135,8 @@ def _f3a(fac: Facilitator, mk: Vectors, req: Json, first: Any, second: Any) -> C
             problems.append(f"the reason {reason!r} is not one the specification lists")
         if reason == never_reason:
             problems.append("the reason is the one a payment that was never valid gets: a seller cannot tell them apart")
-    return result(F3A, not problems, {"graded": True, "reason": reason, "never_valid_reason": never_reason,
-                                      "problems": problems}, severity="warning")
+    return result(F3A, not problems, {"reason": reason, "never_valid_reason": never_reason, "problems": problems},
+                  severity="warning")
 
 
 def check_safety(fac: Facilitator, mk: Vectors,
@@ -1168,7 +1168,9 @@ def check_safety(fac: Facilitator, mk: Vectors,
     a, b = fac.settle(good, req), fac.settle(good, req)
     out.append(result("F3 the same payload settled twice succeeds at most once (duplicate_settlement)",
                       _success(a) + _success(b) <= 1, {"first": a, "second": b}))
-    out.append(_f3a(fac, mk, req, a, b))
+    f3a = _f3a(fac, mk, req, a, b)
+    if f3a is not None:
+        out.append(f3a)
     c = fac.settle(mk("same_memo_new_tx"), req)
     out.append(result("F4 replay of a used memo/nonce in a new transaction is rejected", not _success(c), {"got": c}))
     d = fac.settle(mk("unfinalized"), req)
