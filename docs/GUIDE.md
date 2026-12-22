@@ -127,6 +127,8 @@ for a route paid on POST only), any network, V1 or V2:**
   extension)
 - **P14** the request you declared, with `--method POST --body FILE`, was answered 400, 404 or 405 where a 402 is due
   (warning; refusing an empty or invalid body before payment is right and is never graded)
+- **P15** an EVM exact offer states another EIP-712 name or version than its token contract signs under, so every
+  payment for it is refused (graded for the tokens whose domain the suite has read from the contract)
 
 Live targets are paced: at least 5 s between requests to a non-loopback host (`--min-interval`), an optional cap on the
 whole run (`--max-requests`), and one line per request on stderr. `x402conf-svm live --url <paid-url>` adds R16a and
@@ -299,6 +301,7 @@ x402conf live https://x402.org/facilitator             # S0-S4, GET /supported o
 x402conf resource https://api.example.com/paid         # P1-P7 (P9 when the 402 carries bazaar), one unpaid GET
 x402conf offline                                       # F1-F23, F3a, F14a and S5 self-test against the built-in doubles
 x402conf resource https://api.example.com/paid         # P1-P7, P11, P12 (P9, P13 when the 402 carries bazaar), one unpaid GET
+x402conf resource https://api.example.com/paid         # P1-P7, P11, P12, P15 (P9, P13 when the 402 carries bazaar), one unpaid GET
 x402conf offline                                       # F1-F23, F14a and S5 self-test against the built-in doubles
 x402conf report --dir DIR --sarif out.sarif --junit junit.xml --badge badge.json
 x402conf pr-comment DIR/pr-comment.md                  # sticky PR comment (GITHUB_TOKEN, in a pull_request run)
@@ -350,7 +353,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 |---|---|---|
 | `facilitators` | empty | Space-separated facilitator base URLs, checked with `GET /supported` only (S0-S4) |
 | `facilitator-auth-host` | empty | The one host that gets `X402C_FACILITATOR_AUTHORIZATION` (set it in the step's `env` from a secret) |
-| `resources` | empty | Space-separated paid URLs, one unpaid `GET` each (P1-P7, P11, P12, and P9 and P13 when the 402 carries the bazaar extension) |
+| `resources` | empty | Space-separated paid URLs, one unpaid `GET` each (P1-P7, P11, P12, P15, and P9 and P13 when the 402 carries the bazaar extension) |
 | `resource-url` | empty | Your paid route; the Action puts a facilitator double in front of it and runs R0-R10 |
 | `binding-cheap-url`, `binding-expensive-url` | empty | Two paid routes at different prices (R11, R11a, R11b) |
 | `binding-method-url` | empty | A paid URL priced differently for `GET` and `POST` (R11c) |

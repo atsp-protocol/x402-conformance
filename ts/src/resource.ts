@@ -5,6 +5,7 @@ import { makeReport, userAgent, type CheckResult, type Report, type Via } from "
 
 import { bazaarLint } from "./bazaar-lint.js";
 import { fetchNoFollow } from "./nofollow.js";
+import { domainOf } from "./token-domains.js";
 import { isLoopback } from "./pace.js";
 import { refuseRoute, routeInit, tagMethod, type RouteRequest } from "./probe.js";
 export const P1 = "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)";
@@ -14,6 +15,10 @@ export const P4 = "P4 every accepts[] entry has the required fields with valid t
 export const P5 = "P5 scheme-specific extra fields are present (EVM exact: name and version; SVM exact: feePayer)";
 export const P6 = "P6 the PAYMENT-REQUIRED header fits common client limits (warning above 8 KB, error above 16 KB)";
 export const P7 = "P7 an accepts[] entry whose payment flow is not authorization declares extra.paymentFlow (V2 6.1)";
+// XC-353: the exact scheme on EVM signs a payment over the token contract's own EIP-712 domain, and the offer states
+// that domain's name and version. Graded for the tokens of token-domains.ts, each read from its contract.
+export const P15 = "P15 an EVM exact offer states its token's own EIP-712 domain name and version (EVM exact: extra.name and " +
+  "extra.version; graded for the tokens the suite has read from their contracts)";
 export const HEADER_WARN = 8 * 1024, HEADER_ERROR = 16 * 1024;
 // XC-346: two faults agents report that the pinned spec has no rule for. Each says so, and fails as a warning only.
 export const P11 = "P11 a JSON body sent beside PAYMENT-REQUIRED carries the same terms as the header (the pinned spec leaves " +
@@ -301,6 +306,30 @@ export function declaredRequest(status: number, method?: string, body?: string):
   return r(P14, status === 402, detail, "warning");
 }
 
+/** P15: [the offers graded, those whose name or version is not the token's own]. An offer is graded when it is EVM exact
+ * by EIP-3009 (the default method), states name and version as strings (P5 holds that they are there) and names a token
+ * of the table. Every other offer is left alone: a permit2 or erc7710 offer is not signed over the token's domain, and a
+ * token the table does not hold has no recorded value to hold the offer to. token_domain_findings in harness.py is the
+ * same. */
+export function tokenDomainFindings(accepts: unknown[]): [number, Record<string, unknown>[]] {
+  let graded = 0;
+  const wrong: Record<string, unknown>[] = [];
+  accepts.forEach((a, i) => {
+    if (!obj(a) || a.scheme !== "exact") return;
+    const extra = a.extra;
+    if (!obj(extra) || (extra.assetTransferMethod ?? "eip3009") !== "eip3009") return;
+    const row = domainOf(a.network, a.asset);
+    const name = extra.name, version = extra.version;
+    if (row === null || typeof name !== "string" || typeof version !== "string") return;
+    graded += 1;
+    if (name !== row.name || version !== row.version) {
+      wrong.push({ index: i, network: row.network, asset: row.asset, offered: { name, version },
+        token: { name: row.name, version: row.version }, read_at_block: row.block, read: row.read });
+    }
+  });
+  return [graded, wrong];
+}
+
 export function check402(resp: Answer): CheckResult[] {
   if (resp.status !== 402) {
     const ev = p1Evidence(resp);
@@ -379,6 +408,18 @@ export function check402(resp: Answer): CheckResult[] {
     return pp.length ? [{ index: i, network: a.network ?? null, problems: pp }] : [];
   });
   out.push(r(P5, xb.length === 0, { problems: xb.slice(0, 10) }));
+  const [graded, wrong] = tokenDomainFindings(accepts);
+  if (graded) {   // XC-353: an offer for a token the table does not hold is not graded, so no P15 line is written for it
+    const p15: Record<string, unknown> = { graded, problems: wrong.slice(0, 10) };
+    if (wrong.length) {
+      const w = wrong[0] as any;
+      const q = JSON.stringify;   // both suites quote the four values as JSON strings
+      p15.error = `offer ${w.index} states the EIP-712 domain ${q(w.offered.name)} version ${q(w.offered.version)}; ` +
+        `the token contract ${w.asset} on ${w.network} signs under ${q(w.token.name)} version ${q(w.token.version)}, ` +
+        "so every payment for it is refused";
+    }
+    out.push(r(P15, wrong.length === 0, p15));
+  }
   if (version === 2) {
     const flow: { index: number; problem: string }[] = [];
     (accepts as unknown[]).forEach((a, i) => {

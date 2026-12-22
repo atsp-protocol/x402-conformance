@@ -487,17 +487,19 @@ def fat_header() -> Iterator[str]:
 
 @contextmanager
 def paid_402(body: Callable[[dict[str, Any]], bytes] = lambda offer: b"", first_wait: float = 0.0,
-             extensions: dict[str, Any] | None = None, post: int = 402) -> Iterator[str]:
+             extensions: dict[str, Any] | None = None, post: int = 402,
+             accept: dict[str, Any] | None = None) -> Iterator[str]:
     """A paid URL that answers every GET and HEAD 402 with a sound offer in PAYMENT-REQUIRED, `body(offer)` beside it,
     and its FIRST answer only after `first_wait` seconds (XC-346: the faults of P11 and P12). With `extensions`, the
     offer carries them (XC-347: a bazaar declaration for P13). A POST is answered like a GET, or with the status
-    `post` and no offer (XC-348: the fault of P14 is a 400 to the request the route is declared to take)."""
+    `post` and no offer (XC-348: the fault of P14 is a 400 to the request the route is declared to take). `accept` is
+    the one entry of accepts[] when it is not OFFER (XC-353: the fault of P15)."""
     served = []
 
     class Paid(http.server.BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             url = f"http://127.0.0.1:{self.server.server_address[1]}/paid"  # type: ignore[index]
-            offer = {"x402Version": 2, "resource": {"url": url}, "accepts": [OFFER],
+            offer = {"x402Version": 2, "resource": {"url": url}, "accepts": [accept or OFFER],
                      **({"extensions": extensions} if extensions else {})}
             raw = body(offer)
             if not served:
@@ -552,6 +554,10 @@ BAZAAR_CLEAN = {"bazaar": {"info": {"input": {"type": "http", "method": "GET", "
                            "schema": BAZAAR_SCHEMA}}
 BAZAAR_BODYFIELDS = {"bazaar": {"info": {"input": {"type": "http", "method": "GET", "bodyFields": {"limit": 3}}},
                                 "schema": BAZAAR_SCHEMA}}
+
+
+# XC-353, P15's fault: the offer states the name the same token signs under on another network (Base, not Base Sepolia).
+WRONG_DOMAIN = {**OFFER, "extra": {**OFFER["extra"], "name": "USD Coin"}}
 
 
 def other_terms(offer: dict[str, Any]) -> bytes:
@@ -647,7 +653,8 @@ def run_all() -> dict[str, Said]:
     with python_builds() as (base, nothing, cases), fat_header() as fat, wrong_tool() as tool, \
             paid_402(other_terms) as other, ExitStack() as slow, \
             paid_402(extensions=BAZAAR_CLEAN) as bazaar, paid_402(extensions=BAZAAR_BODYFIELDS) as fields, \
-            paid_402() as takes_post, paid_402(post=400) as refuses_post, declared_body() as request:
+            paid_402() as takes_post, paid_402(post=400) as refuses_post, declared_body() as request, \
+            paid_402(accept=WRONG_DOMAIN) as wrong:
         job("x402conf-svm mcp", command, ["x402conf-svm", "mcp", "--url", tool, "--tool", "forecast", "--no-initialize"])
         job("x402conf live", command, ["x402conf", "live", base])
         job("x402conf live", command, ["x402conf", "live", nothing])
@@ -662,6 +669,7 @@ def run_all() -> dict[str, Said]:
             # XC-347. P13: a clean bazaar declaration, and one with bodyFields
             job(name, command, [*name.split(), *url, bazaar])
             job(name, command, [*name.split(), *url, fields])
+            job(name, command, [*name.split(), *url, wrong])   # XC-353. P15: a signing name that is not the token's own
             # XC-348. P14: the declared POST is answered 402, and it is answered 400. live sends GET only
             if not name.endswith(" live"):
                 job(name, command, [*name.split(), *url, takes_post, "--method", "POST", "--body", request])

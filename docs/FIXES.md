@@ -271,6 +271,17 @@ line. If the route takes another method, answer 405 with an `Allow` header that 
 `ts/example/hardened-server.ts` takes `POST /paid` this way: a body that is no JSON object gets 400, any JSON object
 gets the 402.
 
+## P15
+**What failed.** An EVM `exact` offer in your 402 states an EIP-712 `name` or `version` in `extra` that is not the one
+its token contract signs under. The result names the offer, what it states, and what the contract was read to hold.
+**Why it matters.** The buyer signs the payment over the domain your offer states, and the token contract checks the
+signature against its own. They differ, so every payment for that offer is refused, and nothing tells the buyer why. It
+happens when the name is copied from an example: USDC signs as `USDC` on Base Sepolia and as `USD Coin` on Base.
+**How to fix it.** State the token's own values. Read them from the contract on the network you offer, `name()` and
+`version()`, or take them from the table in `src/x402conf/token_domains.py`, where each row names the block it was read
+at. If you offer on a testnet and on mainnet, set them per network and never share one constant between the two.
+This check fails as an error. It decides no listing in the matrix.
+
 ## F12
 **What failed.** The offline check asked the facilitator to verify a well-formed payment on a network no facilitator
 supports (`x402conf:unsupported`), and one whose asset is an address with no contract code. It answered

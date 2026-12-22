@@ -62791,6 +62791,11 @@ var CATALOG = {
     "profile": "resilience",
     "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning)",
     "listing": false
+  },
+  "P15": {
+    "profile": "normative",
+    "basis": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract",
+    "listing": false
   }
 };
 function decidesListing(id) {
@@ -63528,6 +63533,28 @@ function bazaarLint(pr) {
   return [{ check: P13, pass: probs.length === 0, status: probs.length === 0 ? "pass" : "fail", severity: "warning", detail }];
 }
 
+// dist/src/token-domains.js
+var TOKEN_DOMAINS = [
+  { "network": "eip155:8453", "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "name": "USD Coin", "version": "2", "block": 73720518, "read": "2026-12-22", "separator": "0x02fa7265e7c5d81118673727957699e4d68f74cd74b7db77da710fe8a2c7834f" },
+  { "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e", "name": "USDC", "version": "2", "block": 75063060, "read": "2026-12-22", "separator": "0x71f17a3b2ff373b803d70a5a07c046c1a2bc8e89c09ef722fcb047abe94c9818" },
+  { "network": "eip155:1", "asset": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", "name": "USD Coin", "version": "2", "block": 26685271, "read": "2026-12-22", "separator": "0x06c37168a7db5138defc7866392bb87a741f9b3d104deb5094588ce041cae335" },
+  { "network": "eip155:11155111", "asset": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238", "name": "USDC", "version": "2", "block": 12389037, "read": "2026-12-22", "separator": "0xb90e5057db141a932946e64d09ccb7ffc9b00bd79fec26f698d29af0c83320a6" },
+  { "network": "eip155:10", "asset": "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85", "name": "USD Coin", "version": "2", "block": 161167855, "read": "2026-12-22", "separator": "0x26d9c34bb1a1c312f69c53b2d93b8be20faafba63af2438c6811713c9b1f933f" },
+  { "network": "eip155:11155420", "asset": "0x5fd84259d66Cd46123540766Be93DFE6D43130D7", "name": "USDC", "version": "2", "block": 53065974, "read": "2026-12-22", "separator": "0x09d038a3e46040fc37eb01174dbbcdb7981fbd8eafd9e1a857b1c67805dfb29e" },
+  { "network": "eip155:42161", "asset": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831", "name": "USD Coin", "version": "2", "block": 535636472, "read": "2026-12-22", "separator": "0x08d11903f8419e68b1b8721bcbe2e9fc68569122a77ef18c216f10b3b5112c78" },
+  { "network": "eip155:421614", "asset": "0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d", "name": "USD Coin", "version": "2", "block": 339899116, "read": "2026-12-22", "separator": "0x85944e1292d007732838d6eadfa67589b78ffcededbd4df60488d0af251308bb" },
+  { "network": "eip155:137", "asset": "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359", "name": "USD Coin", "version": "2", "block": 99485973, "read": "2026-12-22", "separator": "0xcaa2ce1a5703ccbe253a34eb3166df60a705c561b44b192061e28f2a985be2ca" },
+  { "network": "eip155:80002", "asset": "0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582", "name": "USDC", "version": "2", "block": 56111905, "read": "2026-12-22", "separator": "0x5cddc98319864e897e4469bd1d13c2288c677047b54b8cca12bd342adb6be9eb" },
+  { "network": "eip155:43114", "asset": "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E", "name": "USD Coin", "version": "2", "block": 103788740, "read": "2026-12-22", "separator": "0xbbea200329a938bc3438984a49cb0732e66d66d7bd59c127abacc1710e77f7b3" },
+  { "network": "eip155:43113", "asset": "0x5425890298aed601595a70AB815c96711a31Bc65", "name": "USD Coin", "version": "2", "block": 63068772, "read": "2026-12-22", "separator": "0xfe9fa105a0e9629446730e544caa6b8d05d8d4fc93451750dc50e2ddd6d374b3" }
+];
+var BY_TOKEN = new Map(TOKEN_DOMAINS.map((r4) => [`${r4.network} ${r4.asset.toLowerCase()}`, r4]));
+function domainOf2(network, asset) {
+  if (typeof network !== "string" || typeof asset !== "string")
+    return null;
+  return BY_TOKEN.get(`${network} ${asset.toLowerCase()}`) ?? null;
+}
+
 // dist/src/resource.js
 var P1 = "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)";
 var P2 = "P2 the PaymentRequired object is present and decodes (V2: base64 JSON in PAYMENT-REQUIRED; V1: JSON body)";
@@ -63536,6 +63563,7 @@ var P4 = "P4 every accepts[] entry has the required fields with valid types (V2 
 var P5 = "P5 scheme-specific extra fields are present (EVM exact: name and version; SVM exact: feePayer)";
 var P6 = "P6 the PAYMENT-REQUIRED header fits common client limits (warning above 8 KB, error above 16 KB)";
 var P7 = "P7 an accepts[] entry whose payment flow is not authorization declares extra.paymentFlow (V2 6.1)";
+var P15 = "P15 an EVM exact offer states its token's own EIP-712 domain name and version (EVM exact: extra.name and extra.version; graded for the tokens the suite has read from their contracts)";
 var HEADER_WARN = 8 * 1024;
 var HEADER_ERROR = 16 * 1024;
 var P11 = "P11 a JSON body sent beside PAYMENT-REQUIRED carries the same terms as the header (the pinned spec leaves the body to the server: a warning)";
@@ -63795,6 +63823,34 @@ function declaredRequest(status, method, body) {
   }
   return r(P14, status === 402, detail, "warning");
 }
+function tokenDomainFindings(accepts) {
+  let graded = 0;
+  const wrong = [];
+  accepts.forEach((a4, i3) => {
+    if (!obj2(a4) || a4.scheme !== "exact")
+      return;
+    const extra = a4.extra;
+    if (!obj2(extra) || (extra.assetTransferMethod ?? "eip3009") !== "eip3009")
+      return;
+    const row = domainOf2(a4.network, a4.asset);
+    const name = extra.name, version3 = extra.version;
+    if (row === null || typeof name !== "string" || typeof version3 !== "string")
+      return;
+    graded += 1;
+    if (name !== row.name || version3 !== row.version) {
+      wrong.push({
+        index: i3,
+        network: row.network,
+        asset: row.asset,
+        offered: { name, version: version3 },
+        token: { name: row.name, version: row.version },
+        read_at_block: row.block,
+        read: row.read
+      });
+    }
+  });
+  return [graded, wrong];
+}
 function check402(resp) {
   if (resp.status !== 402) {
     const ev = p1Evidence(resp);
@@ -63897,6 +63953,16 @@ function check402(resp) {
     return pp.length ? [{ index: i3, network: a4.network ?? null, problems: pp }] : [];
   });
   out.push(r(P5, xb.length === 0, { problems: xb.slice(0, 10) }));
+  const [graded, wrong] = tokenDomainFindings(accepts);
+  if (graded) {
+    const p15 = { graded, problems: wrong.slice(0, 10) };
+    if (wrong.length) {
+      const w2 = wrong[0];
+      const q = JSON.stringify;
+      p15.error = `offer ${w2.index} states the EIP-712 domain ${q(w2.offered.name)} version ${q(w2.offered.version)}; the token contract ${w2.asset} on ${w2.network} signs under ${q(w2.token.name)} version ${q(w2.token.version)}, so every payment for it is refused`;
+    }
+    out.push(r(P15, wrong.length === 0, p15));
+  }
   if (version3 === 2) {
     const flow = [];
     accepts.forEach((a4, i3) => {
@@ -66338,8 +66404,8 @@ var BOOL = /* @__PURE__ */ new Set([
 FLAGS.add("--timeout");
 var RUNS = {
   probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R23 R27 R28 R30",
-  resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P14",
-  live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 R16a R24",
+  resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P14 P15",
+  live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P15 R16a R24",
   mcp: "P3 P4 P5 P7 X1",
   demo: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10"
 };

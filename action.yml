@@ -20,7 +20,7 @@ inputs:
     default: ""
   resources:
     description: >-
-      Space-separated paid URLs to check with one unpaid GET each (P1-P7, P11, P12): the 402 answer and its PaymentRequired, on
+      Space-separated paid URLs to check with one unpaid GET each (P1-P7, P11, P12, P15): the 402 answer and its PaymentRequired, on
       any network, V1 or V2. Nothing is paid.
     required: false
     default: ""
@@ -229,7 +229,7 @@ runs:
         # shellcheck disable=SC2086
         python3 -m x402conf live $X402C_TARGETS --evidence "$X402C_DIR/evidence" > "$X402C_DIR/live.json" \
           || rm -f "$X402C_DIR/live.json"
-    - name: Resource 402 checks P1-P7, P9, P11, P12 and P13 (one unpaid GET per URL)
+    - name: Resource 402 checks P1-P7, P9, P11, P12, P13 and P15 (one unpaid GET per URL)
       if: inputs.resources != ''
       shell: bash
       env:
