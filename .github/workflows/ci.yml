@@ -21,13 +21,41 @@ jobs:
       - run: pip install ruff==0.7.4 mypy==1.13.0 pytest==8.3.5
       - run: ruff check .
       - run: mypy
-  test:
+  test-shard:
+    # XC-333: the Python suite in shards. tools/suite_shards.py computes them from tests/, so every module is in exactly
+    # one; tests/test_suite_shards.py holds this job to it. In one process the suite took 13 of the job's 15 minutes.
     runs-on: ubuntu-latest
-    # The suite grew from ~7 to ~18 minutes (1,100+ tests; the hostile-input fuzz is the
-    # longest). The limit is a wall clock, not a check: every test still has to pass.
-    # Sharding the matrix is the durable fix; this unblocks the cut until then.
-    timeout-minutes: 25
+    timeout-minutes: 15
     strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12", "3.13"]
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ matrix.python }}" }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: examples/go/parity/go.mod, cache-dependency-path: examples/go/parity/go.sum }
+      - run: pip install pyyaml==6.0.2
+      - run: PYTHONPATH=src python tools/suite_shards.py --run ${{ matrix.shard }}/4
+  test:
+    # The one check for the Python suite: it passes only when every shard and every check below passed on every version.
+    needs: [test-shard, test-checks]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every shard and every check passed
+        env:
+          RESULTS: ${{ needs.test-shard.result }} ${{ needs.test-checks.result }}
+        run: echo "$RESULTS"; [ "$RESULTS" = "success success" ]
+  test-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
       matrix:
         python: ["3.10", "3.12", "3.13"]
     steps:
@@ -38,7 +66,6 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: examples/go/parity/go.mod, cache-dependency-path: examples/go/parity/go.sum }
       - run: pip install pyyaml==6.0.2
-      - run: PYTHONPATH=src python -m unittest discover -s tests -v
       - name: README's conformance matrix block equals the generator and lists only passing runs (XC-165)
         run: PYTHONPATH=src python -m unittest -v tests.test_readme_matrix tests.test_passing_only
       - name: The suite pin and the automatic listing (tags fetched)
