@@ -286,10 +286,11 @@ jobs:
 `id-token: write` lets the workflow sign `run.json` in its own job, so the certificate names
 `atsp-protocol/x402-conformance/.github/workflows/conformance.yml@refs/tags/<tag>` as the signer, not a workflow of
 yours. The release tags are annotated, so the certificate's signer digest is the tag object, not the release commit;
-`matrix/queue/suite.json` records each accepted release's commit, tag object and `v1`'s tag object, and a run signed
-at any of them is accepted. After a new release is pinned, runs at the previous one stay accepted for 30 days: that
-holds for a run that called the previous release by its own tag, and for a run made through `@v1` before `v1` moved:
-before it moves `v1`, the release puts the tag name `kept-v1-at-<previous version>` on the tag object `v1` had, and
+`matrix/queue/suite.json` records each accepted release's commit, its tag object and the tag object of its major tag
+(`v2` for a 2.x release, `v1` for 1.8.0), and a run signed at any of them is accepted. After a new release is pinned,
+runs at the previous one stay accepted for 30 days: that holds for a run that called the previous release by its own
+tag, and for a run made through its major tag. 2.0.0 leaves `v1` on 1.8.0. A release that moves a major tag first puts
+the tag name `kept-<major tag>-at-<previous version>` on the tag object it had, and
 `tools/pin_suite.py` records that object for the previous release. Where that tag is missing, such a run is listed from
 the project's next run, and `--check` says which tag is missing. The `consent` line is written into the
 signed run as given; without all four words the row is never listed automatically. The run builds your folder into a

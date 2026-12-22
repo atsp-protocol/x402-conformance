@@ -213,32 +213,62 @@ class WorkflowReference(unittest.TestCase):
         self.assertEqual(wrong_references(call + other + ".8", True), [other + ".8"], "two numbers name no release")
 
 
-# XC-351: a third form names this repository by version, the image: ghcr.io/atsp-protocol/x402-conformance:N. It is held
-# like the two above: the number of the tree's major tag, or one full release (N.N.N). A release moves :N only with its
-# own major, so a page that names the major before runs the release before.
+# XC-342, as amended on 22 Dec 2026: the same repository is named by version in three more forms, and each is held like
+# the two above, to the tree's major tag or to one full release.
+#   the image                    ghcr.io/atsp-protocol/x402-conformance:N (a release moves :N only with its own major,
+#                                so a page that names the major before runs the release before)
+#   the tag alone in backticks   `@vN`, as a page writes it once it has named the Action
+#   a file read at a tag         raw.githubusercontent.com/atsp-protocol/x402-conformance/vN/..., and a blob, tree or raw
+#                                address of github.com at a tag
+# They are read where a reader is told what to run: the pages of the two forms above, the two package pages, the help
+# texts of the Python package and the GitLab template.
 IMAGE = re.compile(r"ghcr\.io/atsp-protocol/x402-conformance:(\d+(?:\.\d+)*)")
+BARE = re.compile(r"`@(v\d+(?:\.\d+)*)`")
+FILE_AT = re.compile(r"(?:raw\.githubusercontent\.com/atsp-protocol/x402-conformance"
+                     r"|github\.com/atsp-protocol/x402-conformance/(?:blob|tree|raw))/(v\d+(?:\.\d+)*)/")
+GITLAB_TEMPLATE = ROOT / "ts" / "ci" / "gitlab" / "x402-conformance.gitlab-ci.yml"
+# The release history is left out for the tag alone: its notes name the tags of their own time, and say on purpose what
+# a caller of the major tag before gets.
+HISTORY = ROOT / "docs" / "RELEASES.md"
 
 
-def image_files() -> list[pathlib.Path]:
-    """Where a reader is told which image to run: the pages of the two forms above, the two package pages, and the
-    help texts of the Python package."""
+def version_files() -> list[pathlib.Path]:
     return (reference_files() + [ROOT / "ts" / "README.md", ROOT / "ts" / "mcp" / "README.md"]
-            + sorted((ROOT / "src" / "x402conf").glob("*.py")))
+            + sorted((ROOT / "src" / "x402conf").glob("*.py")) + [GITLAB_TEMPLATE])
+
+
+def not_this_major(tags: list[str]) -> list[str]:
+    """The tags (vN, vN.N, ...) that are neither the tree's major tag nor a full release."""
+    return [tag for tag in tags if tag != MAJOR and not re.fullmatch(r"v\d+\.\d+\.\d+", tag)]
 
 
 def wrong_images(text: str) -> list[str]:
-    """The image tags in a text that are neither the number of the tree's major tag nor a full release."""
-    return [tag for tag in IMAGE.findall(text) if "v" + tag != MAJOR and not re.fullmatch(r"\d+\.\d+\.\d+", tag)]
+    return [tag[1:] for tag in not_this_major(["v" + n for n in IMAGE.findall(text)])]
 
 
-class ImageReference(unittest.TestCase):
-    def test_every_image_reference_equals_the_major_tags_number_or_names_a_release(self):
+def wrong_bare_tags(text: str) -> list[str]:
+    return not_this_major(BARE.findall(text))
+
+
+def wrong_file_addresses(text: str) -> list[str]:
+    return not_this_major(FILE_AT.findall(text))
+
+
+class OtherForms(unittest.TestCase):
+    def held(self, form: "re.Pattern[str]", wrong, files: list[pathlib.Path], what: str) -> None:
         seen = 0
-        for p in image_files():
+        for p in files:
+            self.assertTrue(p.is_file(), p)
             text = p.read_text(encoding="utf-8", errors="replace")
-            seen += len(IMAGE.findall(text))
-            self.assertEqual(wrong_images(text), [], f"{p.relative_to(ROOT)}: the image tag must be {MAJOR[1:]} or a release")
-        self.assertTrue(seen, "no image reference at all")
+            seen += len(form.findall(text))
+            self.assertEqual(wrong(text), [], f"{p.relative_to(ROOT)}: {what} must be at {MAJOR} or a release")
+        self.assertTrue(seen, f"no {what} at all")
+
+
+class ImageReference(OtherForms):
+    def test_every_image_reference_equals_the_major_tags_number_or_names_a_release(self):
+        self.held(IMAGE, wrong_images, version_files(), "the image's tag")
+        self.assertIn(f":{MAJOR[1:]}\n", GITLAB_TEMPLATE.read_text(encoding="utf-8"), "the template's own image")
 
     def test_a_planted_image_reference_at_another_major_tag_fails(self):
         other = "1" if MAJOR != "v1" else "9"
@@ -249,6 +279,43 @@ class ImageReference(unittest.TestCase):
         for fine in (MAJOR[1:], "1.8.0", TREE_VERSION.lstrip("v")):
             self.assertEqual(wrong_images(run + fine + " help"), [], fine)
         self.assertEqual(wrong_images("docker build -t x402-conformance:ci ."), [], "a local tag is no reference")
+
+
+class BareTag(OtherForms):
+    def test_every_tag_written_alone_equals_the_major_tag_or_names_a_release(self):
+        self.assertIn(HISTORY, version_files(), "the release history is no longer where this test leaves it out")
+        self.held(BARE, wrong_bare_tags, [p for p in version_files() if p != HISTORY], "a tag written alone")
+
+    def test_a_planted_tag_alone_at_another_major_fails(self):
+        other = "v1" if MAJOR != "v1" else "v9"
+        self.assertEqual(wrong_bare_tags(f"pin a release or follow `@{other}`;"), [other])
+        self.assertEqual(wrong_bare_tags(f"follow `@{other}.8`"), [other + ".8"], "two numbers name no release")
+        for fine in (MAJOR, "v1.8.0", TREE_VERSION if TREE_VERSION.startswith("v") else "v" + TREE_VERSION):
+            self.assertEqual(wrong_bare_tags(f"follow `@{fine}`"), [], fine)
+        self.assertEqual(wrong_bare_tags("made with `@main`, and mail me @v1"), [], "a branch, and no backticks")
+
+
+class FileAtATag(OtherForms):
+    def test_every_file_read_at_a_tag_is_read_at_the_major_tag_or_a_release(self):
+        self.held(FILE_AT, wrong_file_addresses, version_files(), "the address of a file read at a tag")
+        # the template and the line that includes it name the same tag, so no reader gets one release's template
+        # with another's image
+        using = (ROOT / "docs" / "USING.md").read_text(encoding="utf-8")
+        at = f"raw.githubusercontent.com/atsp-protocol/x402-conformance/{MAJOR}/ts/ci/gitlab/{GITLAB_TEMPLATE.name}"
+        self.assertIn(at, using, "the guide's include line")
+        self.assertIn(at, GITLAB_TEMPLATE.read_text(encoding="utf-8"), "the template's own address")
+
+    def test_a_planted_file_address_at_another_major_tag_fails(self):
+        other = "v1" if MAJOR != "v1" else "v9"
+        raw = "  - remote: https://raw.githubusercontent.com/atsp-protocol/x402-conformance/"
+        self.assertEqual(wrong_file_addresses(raw + other + "/ts/ci/gitlab/t.yml"), [other])
+        self.assertEqual(wrong_file_addresses(raw + other + ".8/ts/ci/gitlab/t.yml"), [other + ".8"])
+        blob = "https://github.com/atsp-protocol/x402-conformance/blob/"
+        self.assertEqual(wrong_file_addresses(blob + other + "/docs/USING.md"), [other])
+        for fine in (MAJOR, "v1.8.0", "main"):
+            self.assertEqual(wrong_file_addresses(raw + fine + "/ts/ci/gitlab/t.yml"), [], fine)
+            self.assertEqual(wrong_file_addresses(blob + fine + "/docs/USING.md"), [], fine)
+        self.assertEqual(wrong_file_addresses("https://example.com/x402-conformance/" + other + "/a"), [], "another host")
 
 
 if __name__ == "__main__":

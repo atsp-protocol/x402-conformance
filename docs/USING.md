@@ -315,7 +315,7 @@ it and runs every one of these against the reference and a faulty server.
 <!-- runnable: gitlab -->
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/atsp-protocol/x402-conformance/v1/ts/ci/gitlab/x402-conformance.gitlab-ci.yml
+  - remote: https://raw.githubusercontent.com/atsp-protocol/x402-conformance/v2/ts/ci/gitlab/x402-conformance.gitlab-ci.yml
 x402-conformance:
   variables:
     X402_RESOURCE_URL: http://127.0.0.1:4020/paid   # your paid route
