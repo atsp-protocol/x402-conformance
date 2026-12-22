@@ -50,9 +50,9 @@ class TokenDomain(unittest.TestCase):
         for said in ('"USDC"', '"USD Coin"', BASE[1], BASE[0]):     # the message names both values and the token
             self.assertIn(said, p15["detail"]["error"])
         # the name is a seller's text: in the message it is quoted in ASCII, so nothing of it reaches a terminal raw
-        (odd,) = graded(offer(BASE, name="US\u202eDC \U0001f600\ud800"))
-        self.assertIn(r'"US\u202eDC \ud83d\ude00\ud800"', odd["detail"]["error"])
-        self.assertTrue(odd["detail"]["error"].isascii())
+        (odd,) = graded(offer(BASE, name="US\u202eDC \U0001f600\ud800\x7f\x1b"))
+        self.assertIn(r'"US\u202eDC \ud83d\ude00\ud800\u007f\u001b"', odd["detail"]["error"])
+        self.assertTrue(odd["detail"]["error"].isascii() and odd["detail"]["error"].isprintable())
         for other in (offer(BASE_SEPOLIA, name="USD Coin"), offer(BASE_SEPOLIA, version="1"),
                       offer(BASE, name="usd coin"), offer(BASE, name="USD Coin ", version="2"),
                       offer(BASE, name="USD Coin", version="2.0")):
