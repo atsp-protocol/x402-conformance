@@ -53,6 +53,12 @@ keep that in mind before raising the wait. The front Worker waits 180 s for an a
 that is still in the queue. At most two of the four run against one target host (XC-341); the others against it wait in
 the same queue, and checks of other targets go past them.
 
+Cold start (XC-356). An idle container stops, and the first caller after that starts it again. The front Worker holds that
+caller, asks the server inside for `/healthz` until it answers (at most 30 s), and then forwards the request, once. The
+answer carries `X-Container-Start-Ms`, the milliseconds it was held; an answer from a running container carries no such
+header. A container that does not start in that time is a 503 with `Retry-After`. Right after a deploy the first call
+meets a new container: `python3 tools/cold_start_probe.py --live --go` measures it, once.
+
 Volume (XC-313). No caller is refused for volume: fixed answers come from the edge, bursts wait in the queue, and the
 front Worker spreads requests over up to 10 containers (`max_instances`), one more for every 8 in progress. An idle
 container stops, and Cloudflare bills a container only while it runs. One client is limited past 600 requests a minute,

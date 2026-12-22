@@ -1,7 +1,8 @@
 // The front Worker's request logic, kept out of the Durable Object so it can be tested in plain Node.
 //
 // The front answers /healthz itself, without touching the container, and every other request is forwarded to the
-// container behind a bounded wait: a cold or failed container becomes a 503 with Retry-After, never an uncaught throw
+// container behind a bounded wait: a caller who meets a cold container is held until the server inside answers its
+// health check, and a container that does not start or fails becomes a 503 with Retry-After, never an uncaught throw
 // (Cloudflare turns one into error 1101).
 export const START_TIMEOUT_MS = 30_000;
 // Longer than the longest wait in the container's queue (120 s, ts/mcp/src/queue.ts) and the run after it: a caller
@@ -13,6 +14,11 @@ export const POOL = 10;
 export const PER_INSTANCE = 8;
 export const RETRY_AFTER_S = 5;
 export const PORT = 8080;
+// XC-356: "running" is not "listening": the server inside opens its port seconds after the container runs. Until it has
+// answered GET /healthz it is asked, no more often than this, and the caller's request is held.
+export const READY_ASK_MS = 250;
+const READY_ANSWER_MS = 2_000;   // one readiness ask that hangs is given up after this, and the next one is made
+export const START_HEADER = "x-container-start-ms";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -22,17 +28,6 @@ export function unavailable(message) {
     status: 503,
     headers: { "content-type": "application/json", "retry-after": String(RETRY_AFTER_S) },
   });
-}
-
-/** Wait, bounded, until the container reports running. False at the deadline. */
-export async function waitUntilRunning(container, timeoutMs, now = Date.now) {
-  const end = now() + timeoutMs;
-  while (!container.running) {
-    const left = end - now();
-    if (left <= 0) return false;
-    await sleep(Math.min(250, left));
-  }
-  return true;
 }
 
 async function withDeadline(promise, ms, message) {
@@ -47,23 +42,77 @@ async function withDeadline(promise, ms, message) {
   }
 }
 
-/** Forward one request to the container, bounded, and never throw: every failure is a 503 with Retry-After. */
-export async function containerFetch(request, container, { startTimeoutMs = START_TIMEOUT_MS,
-    answerTimeoutMs = ANSWER_TIMEOUT_MS, env = {} } = {}) {
+// What this copy of the Worker knows of a container, kept under the Durable Object that owns it: whether its server has
+// answered since the last start (ready), the one wait for a start that is going on, shared by every caller (waiting),
+// whether that wait met a server that was not ready (cold), the last caller's deadline and the time of the last ask.
+const known = new WeakMap();
+
+/** Start the container if it is not running, and ask its server for /healthz until it answers 200. False when the last
+ *  caller's deadline has passed; a start that throws is thrown to every caller who waits. */
+async function becomeReady(container, state, env) {
+  if (!container.running) {
+    state.cold = true;
+    await container.start({ env: { TRUST_PROXY: "cloudflare", ...env }, enableInternet: true });
+  }
+  while (Date.now() < state.until) {
+    const early = state.asked + READY_ASK_MS - Date.now();
+    if (early > 0) { await sleep(Math.min(early, Math.max(1, state.until - Date.now()))); continue; }
+    state.asked = Date.now();
+    if (!container.running) continue;
+    try {
+      const answer = await withDeadline(container.getTcpPort(PORT).fetch(new Request("http://container/healthz")),
+        Math.min(READY_ANSWER_MS, state.until - state.asked), "no answer to the readiness ask");
+      if (answer.status === 200) return true;
+    } catch { /* not listening yet: asked again */ }
+    state.cold = true;
+  }
+  return false;
+}
+
+/** Whether the container's server is ready before `until`, and whether this caller was held for a start. */
+async function ready(container, key, until, env) {
+  let state = known.get(key);
+  if (!state) known.set(key, state = { ready: false, waiting: null, cold: false, until: 0, asked: 0 });
+  if (!container.running) state.ready = false;
+  if (state.ready) return { ok: true, held: false };
+  state.until = Math.max(state.until, until);
+  if (!state.waiting) {
+    // A new copy of the Worker does not know that a container has long been ready: its first ask is answered at once,
+    // and that is no start (cold stays false).
+    state.cold = false;
+    state.waiting = becomeReady(container, state, env).then((ok) => (state.ready = ok))
+      .finally(() => { state.waiting = null; state.until = 0; });
+    state.waiting.catch(() => {});   // every caller may have left by the time a start fails
+  }
+  let timer;
+  const late = new Promise((resolve) => { timer = setTimeout(() => resolve(false), Math.max(0, until - Date.now())); });
   try {
-    if (!container.running) {
-      await container.start({ env: { TRUST_PROXY: "cloudflare", ...env }, enableInternet: true });
-    }
-    if (!(await waitUntilRunning(container, startTimeoutMs))) {
-      return unavailable("the MCP container did not start in time");
-    }
+    const ok = await Promise.race([state.waiting, late]);
+    return { ok, held: state.cold };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Forward one request to the container, once and bounded, and never throw: every failure is a 503 with Retry-After. */
+export async function containerFetch(request, container, { startTimeoutMs = START_TIMEOUT_MS,
+    answerTimeoutMs = ANSWER_TIMEOUT_MS, env = {}, key = container } = {}) {
+  const arrived = Date.now();
+  try {
+    const { ok, held } = await ready(container, key, arrived + startTimeoutMs, env);
+    if (!ok) return unavailable("the MCP container did not start in time");
+    const waited = Date.now() - arrived;
     const url = new URL(request.url);
     url.protocol = "http:";
     url.host = "container";
     const forwarded = new Request(url, request);
     forwarded.headers.delete("host");
-    return await withDeadline(container.getTcpPort(PORT).fetch(forwarded), answerTimeoutMs,
+    const answer = await withDeadline(container.getTcpPort(PORT).fetch(forwarded), answerTimeoutMs,
       "the MCP container did not answer in time");
+    if (!held) return answer;
+    const told = new Response(answer.body, answer);
+    told.headers.set(START_HEADER, String(Math.max(1, waited)));
+    return told;
   } catch {
     return unavailable("the MCP container is unavailable");
   }

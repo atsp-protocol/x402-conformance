@@ -2,7 +2,8 @@
 // Run: node --test deploy/cloudflare/mcp-container/test/front.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { containerFetch, handleFetch, START_TIMEOUT_MS } from "../src/front.mjs";
+import { containerFetch, handleFetch, READY_ASK_MS, START_HEADER, START_TIMEOUT_MS } from "../src/front.mjs";
+import { MCP_TTL_S, forCache } from "../../edge-cache.js";
 
 const req = (path = "/mcp") => new Request("https://x402conf-mcp.example" + path);
 const fast = { startTimeoutMs: 40, answerTimeoutMs: 40 };
@@ -56,4 +57,125 @@ test("a cold container that starts is forwarded once", async () => {
   const r = await containerFetch(req(), container, fast);
   assert.equal(r.status, 200);
   assert.equal(started, 1);
+});
+
+// XC-356. A container whose server refuses its port `refuse` times after each start, as a listening port that is not
+// open yet does. `asks` holds the time of every readiness ask, `calls` every request that is not one.
+function cold({ refuse = 0, running = false, answer = () => new Response("up") } = {}) {
+  let left = refuse;
+  const c = { running, starts: 0, asks: [], calls: [],
+    start: async () => { c.starts += 1; c.running = true; left = refuse; },
+    stop: () => { c.running = false; },
+    getTcpPort: () => ({ fetch: async (r) => {
+      if (new URL(r.url).pathname === "/healthz") {
+        c.asks.push(Date.now());
+        if (left-- > 0) throw new Error("connection refused");
+        return new Response("ok");
+      }
+      c.calls.push(r.url);
+      return answer(r);
+    } }) };
+  return c;
+}
+const long = { startTimeoutMs: 5000, answerTimeoutMs: 1000 };
+
+test("a cold container whose server refuses its port three times is waited for and the caller is answered 200", async () => {
+  const c = cold({ refuse: 3 });
+  const r = await containerFetch(req(), c, long);
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), "up");
+  assert.equal(c.asks.length, 4);
+});
+
+test("the request of the caller is forwarded once however many readiness asks the start took", async () => {
+  const c = cold({ refuse: 3 });
+  const post = new Request("https://x402conf-mcp.example/mcp", { method: "POST", body: "{}" });
+  assert.equal((await containerFetch(post, c, long)).status, 200);
+  assert.equal(c.calls.length, 1);
+  // three callers of one start: one start, one line of asks, each request forwarded once
+  const d = cold({ refuse: 2 });
+  const all = await Promise.all(["/a", "/b", "/c"].map((p) => containerFetch(req(p), d, long)));
+  assert.deepEqual(all.map((r) => r.status), [200, 200, 200]);
+  assert.deepEqual([d.starts, d.asks.length, d.calls.length, new Set(d.calls).size], [1, 3, 3, 3]);
+});
+
+test("a server that is not ready inside the bounded wait is answered 503 with Retry-After", async () => {
+  const c = cold({ refuse: Infinity });
+  const t0 = Date.now();
+  const r = await containerFetch(req(), c, { startTimeoutMs: 600, answerTimeoutMs: 1000 });
+  assert.equal(r.status, 503);
+  assert.equal(r.headers.get("retry-after"), "5");
+  assert.equal(c.calls.length, 0);
+  assert.ok(Date.now() - t0 >= 590 && Date.now() - t0 < 2000);
+  // a server that answers its health check with anything but 200 is not ready either
+  const calls = [];
+  const starting = { running: true, getTcpPort: () => ({ fetch: async (q) => { calls.push(new URL(q.url).pathname);
+    return new Response("starting", { status: 503 }); } }) };
+  assert.equal((await containerFetch(req(), starting, { startTimeoutMs: 300, answerTimeoutMs: 1000 })).status, 503);
+  assert.deepEqual([...new Set(calls)], ["/healthz"], "the caller's request was not sent to it");
+});
+
+test("a ready container is not asked for readiness again and a failed forward on it is answered 503 at once", async () => {
+  let down = false;
+  const c = cold({ refuse: 1, answer: () => { if (down) throw new Error("down"); return new Response("up"); } });
+  await containerFetch(req(), c, long);
+  const asked = c.asks.length;
+  assert.equal((await containerFetch(req(), c, long)).status, 200);
+  down = true;
+  const t0 = Date.now();
+  const r = await containerFetch(req(), c, long);
+  assert.equal(r.status, 503);
+  assert.equal(r.headers.get("retry-after"), "5");
+  assert.ok(Date.now() - t0 < 200, "it waited for nothing");
+  assert.equal(c.asks.length, asked);
+  assert.equal(c.calls.length, 3);
+});
+
+test("an answer held for a start carries the start header with the milliseconds waited and an answer from a ready container carries none", async () => {
+  const c = cold({ refuse: 2 });
+  const t0 = Date.now();
+  const first = await containerFetch(req(), c, long);
+  const took = Date.now() - t0;
+  const ms = first.headers.get(START_HEADER);
+  assert.match(ms, /^[1-9]\d*$/);
+  assert.ok(Number(ms) >= 2 * READY_ASK_MS - 10 && Number(ms) <= took, `${ms} of ${took}`);
+  assert.equal((await containerFetch(req(), c, long)).headers.get(START_HEADER), null);
+  // a copy of the Worker that does not know the container yet, and finds it ready: nobody was held
+  const warm = cold({ running: true });
+  const both = await Promise.all([containerFetch(req(), warm, long), containerFetch(req(), warm, long)]);
+  assert.deepEqual(both.map((r) => [r.status, r.headers.get(START_HEADER)]), [[200, null], [200, null]]);
+});
+
+test("an answer stored in the edge cache does not carry the start header", async () => {
+  const held = await containerFetch(req(), cold({ refuse: 1 }), long);
+  assert.ok(held.headers.get(START_HEADER));
+  // what index.js stores: the text of the answer under the one header it names, never the answer's own headers
+  const stored = forCache(await held.text(), MCP_TTL_S, { "content-type": "application/json" });
+  assert.equal(stored.headers.get(START_HEADER), null);
+  assert.deepEqual([...stored.headers.keys()].sort(), ["cache-control", "content-type"]);
+});
+
+test("readiness asks are at least 250 ms apart", async () => {
+  assert.equal(READY_ASK_MS, 250);
+  const c = cold({ refuse: 4 });
+  await Promise.all([containerFetch(req(), c, long), containerFetch(req(), c, long)]);
+  // a wait that ended without an answer, and the next caller right after it
+  const d = cold({ refuse: Infinity });
+  const short = { startTimeoutMs: 300, answerTimeoutMs: 100 };
+  await containerFetch(req(), d, short); await containerFetch(req(), d, short);
+  for (const { asks } of [c, d]) {
+    assert.ok(asks.length >= 2);
+    for (let i = 1; i < asks.length; i++) assert.ok(asks[i] - asks[i - 1] >= 249, `${asks[i] - asks[i - 1]} ms`);
+  }
+});
+
+test("a container that has stopped is asked for readiness again at its next start", async () => {
+  const c = cold({ refuse: 1 });
+  await containerFetch(req(), c, long);
+  assert.equal(c.asks.length, 2);
+  c.stop();
+  const again = await containerFetch(req(), c, long);
+  assert.equal(again.status, 200);
+  assert.ok(again.headers.get(START_HEADER));
+  assert.deepEqual([c.starts, c.asks.length, c.calls.length], [2, 4, 2]);
 });
