@@ -456,7 +456,7 @@ def owner_results(r: dict[str, object], root: str) -> tuple[str, dict[str, objec
     st = "current" if pin(root).get("version") and norm(version) == norm(pin(root).get("version")) \
         else "earlier"
     return str(tier), {"counts": T.denominator(res, T.TIER2), "last_run": str(ev.get("ran_on") or "")[:10],
-                       "suite_tag": tag_of(version), "suite_status": st, "na": {},
+                       "suite_tag": tag_of(version), "suite_status": st, "na": {}, "results": res,
                        "evidence": f"{REPO}/blob/main/{rel}"}
 
 
@@ -487,7 +487,7 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
             return T.TIER1, {**url, "counts": counts, "last_run": str(doc.get("verified_at") or "")[:10],
                              "suite_tag": tag_of(a["suite"].get("version")), "suite_status": doc.get("suite_status"),
                              "na": {k: v.get("reason") for k, v in res.items() if v.get("status") == "not_applicable"},
-                             "evidence": f"{REPO}/blob/main/{r['attestation']}"}
+                             "results": res, "evidence": f"{REPO}/blob/main/{r['attestation']}"}
     if r.get("tier") == T.TIER2 and os.path.isfile(att):
         doc = json.load(open(att, encoding="utf-8"))
         a = doc["attestation"]
@@ -495,7 +495,7 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
         return T.TIER2, {"counts": T.denominator(res, T.TIER2), "last_run": str(a.get("generated_at") or "")[:10],
                          "suite_tag": tag_of(a["suite"].get("version")), "suite_status": doc.get("suite_status"),
                          "na": {k: v.get("reason") for k, v in res.items() if v.get("status") == "not_applicable"},
-                         "evidence": f"{REPO}/blob/main/{r['attestation']}"}
+                         "results": res, "evidence": f"{REPO}/blob/main/{r['attestation']}"}
     if run:
         tier = str(r.get("tier")) if r.get("tier") in T.MAINTAINER_TIERS else T.TIER1
         p = os.path.join(root, str(run["run"]))
@@ -520,7 +520,7 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
         return tier, {**extra, "counts": counts, "last_run": str(run.get("run_at") or "")[:10],
                          "suite_tag": tag_of(version), "suite_status": st,
                          "na": {k: v.get("reason") for k, v in res.items() if v.get("status") == "not_applicable"},
-                         "evidence": f"{REPO}/blob/main/{run['run']}"}
+                         "results": res, "evidence": f"{REPO}/blob/main/{run['run']}"}
     return None, {}
 
 
@@ -539,18 +539,28 @@ def how_verified(label: str, tier: object) -> str:
     return "not run yet"
 
 
-def check_list(*, v_slug: str, na: dict[str, object], tier: object, c: dict[str, object]) -> list[dict[str, str]]:
-    del v_slug
+PRIVATE = "private"  # a result the run recorded and this page does not show: it is with the project
+
+
+def check_list(results: object) -> list[dict[str, str]]:
+    """XC-354: one line for every check of the catalogue, from the row's own results, the same results its counts are
+    made from. A check they do not hold reads not_run, and so does every check of a row that has no results: a row says
+    no more than its run. (Until then the list was derived from the tier and the count of failures, so a check no run
+    had recorded read "pass".)
+
+    Passing only (XC-165) holds for every line: none reads fail or warn. A recorded fail or warn reads "private". So
+    does a recorded pass of a check that decides no listing (XC-345): such a check can fail in a row that stays listed,
+    and if only its failures read "private" the word would publish them. not_applicable and not_run read as recorded,
+    for every check."""
+    res = results if isinstance(results, dict) else {}
     out = []
     for cid in T.catalogue():
-        if cid in na:
-            st = "not_applicable"
-        elif tier == T.TIER1 and cid not in T.EXTERNAL:
+        e = res.get(cid)
+        st = e.get("status") if isinstance(e, dict) else None
+        if not isinstance(st, str) or st not in T.STATUSES:
             st = "not_run"
-        elif c.get("failed"):
-            st = "fail"
-        else:
-            st = "pass"
+        elif st not in ("not_applicable", "not_run") and (st != "pass" or not T.decides_listing(cid)):
+            st = PRIVATE
         out.append({"id": cid, "status": st})
     return out
 
@@ -588,7 +598,7 @@ def view(rows: list[dict[str, object]], root: str) -> list[dict[str, object]]:
             "category_label": CATEGORIES.get(str(r["type"]), ("services", "Service providers"))[1],
             "how": how_verified(str(got.get("how") or tier_label_of(r, tier)), tier),
             "attestation": f"{REPO}/blob/main/{r['attestation']}" if r.get("attestation") else None,
-            "checks": check_list(v_slug=r["slug"], na=got.get("na") or {}, tier=tier, c=c),
+            "checks": check_list(got.get("results")),
             **({"client_checks": got["client_checks"]} if "client_checks" in got else {}),
             **({"note": got["note"]} if got.get("note") else {}),
         })
@@ -814,6 +824,9 @@ input,select{{padding:.35rem;max-width:100%;}} img{{max-width:100%;height:auto;}
 <p>Projects that accepted to be listed, opt-in only, in two tiers; checks are mappings to spec text and a listing is
 not a certification. <a href="{FORM}">Add or update your row</a>. Data: <a href="rows.json">rows.json</a>, CC BY 4.0,
 "Optitransfer/x402-conformance", <a href="{REPO}">{REPO}</a>.</p>
+<p>Under each row, Details lists every check of the catalogue as its run recorded it: pass, not_applicable or not_run.
+A line that reads private is a result this page does not show: a check that decides no listing reads so whenever its
+run graded it, whether it passed or not.</p>
 <div class="tabs" role="tablist" aria-label="Project categories">{''.join(tabs)}</div>
 {''.join(panels)}
 <div class="filters">
