@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -404,15 +405,18 @@ def gh_double(argv: list[str]) -> int:
     st = os.environ["GH_DOUBLE"]
     state = _load(st)
     cmd = tuple(argv[:2])
-    if argv[0] == "api":
+    if argv[0] == "api" and argv[1].endswith("/zip"):
+        want = argv[1].split("/")[-2]
+        text = next(a["text"] for got in state["artifacts"].values() for a in got if str(a["id"]) == want)
+        if text is None:   # GitHub does not hand it out
+            return 1
+        with zipfile.ZipFile(sys.stdout.buffer, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("run.json", text)
+    elif argv[0] == "api":
         got = _api(state, argv[1])
         if got is None:
             return 1
         print(json.dumps(got))
-    elif cmd == ("run", "download"):
-        text = next(a["text"] for a in state["artifacts"][argv[2]] if a["name"] == _flag(argv, "-n"))
-        with open(os.path.join(str(_flag(argv, "-D")), "run.json"), "w", encoding="utf-8", newline="") as f:
-            f.write(text)
     elif cmd == ("attestation", "verify"):
         digest = hashlib.sha256(open(argv[2], "rb").read()).hexdigest()
         s = state["signed"].get(digest)
@@ -508,7 +512,7 @@ class World(unittest.TestCase):
             s["search"][0]["items"].append(s["repositories"][full])
         text = json.dumps(self.TA.run_doc(self.commit, **{"row": slug, **run_over}), sort_keys=True)
         self.a_run(s, full, rid, path, day)
-        s["artifacts"][rid] = [{"name": "x402-conformance-run", "expired": expired, "size_in_bytes": size, "text": text}]
+        s["artifacts"][rid] = [{"id": int(rid), "name": "x402-conformance-run", "expired": expired, "size_in_bytes": size, "text": text}]
         if signer:
             s["signed"][hashlib.sha256(text.encode()).hexdigest()] = {"workflow": signer, "commit": self.commit, "run": rid}
         _save(self.env["GH_DOUBLE"], s)
@@ -564,6 +568,18 @@ class LiveReader(World):
             self.project(f"Example/P{i}", str(9001 + i), **over)
         self.assertEqual(self.discover(), "matrix-discover: checked 4 repositories\n")
         self.assertEqual(self.state["prs"], [])
+
+    def test_a_project_that_cannot_be_read_stops_nobody_else(self):
+        bad = {"Example/A-Refused": None, "Example/B-Nested": "[" * 200_000, "Example/C-Bomb": " " * (1 << 27)}
+        for i, full in enumerate(bad):
+            self.project(full, str(9001 + i))
+        self.project("Example/Good", "9100")
+        s = self.state
+        for i, text in enumerate(bad.values()):
+            s["artifacts"][str(9001 + i)][0]["text"] = text
+        self.change(artifacts=s["artifacts"])
+        self.assertEqual(self.discover(), "matrix-discover: checked 4 repositories\n")
+        self.assertEqual([p["head"] for p in self.state["prs"]], ["matrix-discover/example--good"])
 
     def test_a_reader_that_returns_no_artifact_fails(self):
         self.project()

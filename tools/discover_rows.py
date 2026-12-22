@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import io
 import json
 import os
 import re
@@ -26,6 +27,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
+import zlib
 from urllib.parse import quote
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -392,6 +395,17 @@ def own_runs(full: str, branch: str) -> list[dict]:
             and (r.get("head_repository") or {}).get("full_name", full) == full]
 
 
+def run_file(blob: bytes, limit: int) -> bytes | None:
+    """run.json out of the artifact's zip, and nothing else of it: at most limit bytes are ever unpacked. A project's
+    artifact is a stranger's file."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(blob)) as z, z.open("run.json") as f:
+            data = f.read(limit + 1)
+    except (zipfile.BadZipFile, zlib.error, KeyError, EOFError, OSError, RuntimeError, NotImplementedError):
+        return None
+    return data if len(data) <= limit else None
+
+
 def signed_run(full: str, run: dict, slug: str, root: str) -> dict | None:
     """The suite's artifact of one run, downloaded and verified: who signed it, the run.json and, when it passed, the
     record tools/attestation.py writes for a row. None when the run left no such artifact, or one that is too large."""
@@ -403,23 +417,26 @@ def signed_run(full: str, run: dict, slug: str, root: str) -> dict | None:
     mine = [a for a in d["artifacts"] if isinstance(a, dict) and a.get("name") == ARTIFACT]
     if not mine:
         return None
-    if all(a.get("expired") for a in mine):
+    live = [a for a in mine if not a.get("expired")]
+    if not live:
         return {"name": ARTIFACT, "expired": True}
-    if any(int(a.get("size_in_bytes") or 0) > MAX_ZIP for a in mine):
+    art = max(live, key=lambda a: int(a.get("id") or 0))   # a run started again leaves one more
+    if int(art.get("size_in_bytes") or 0) > MAX_ZIP:
         return None
     out = {"name": ARTIFACT, "expired": False, "verified": {"ok": False, "signer": None, "run_json": None}}
     tmp = tempfile.mkdtemp(prefix="x402-disc-")
     try:
-        p = subprocess.run(["gh", "run", "download", rid, "-R", full, "-n", ARTIFACT, "-D", tmp], capture_output=True)
+        p = subprocess.run(["gh", "api", f"repos/{full}/actions/artifacts/{art.get('id')}/zip"], capture_output=True)
         if p.returncode != 0:
             raise Unreadable("a run's artifact could not be downloaded")
-        f = os.path.join(tmp, "run.json")
-        if os.path.islink(f) or not os.path.isfile(f) or os.path.getsize(f) > att.MAX_RUN:
-            return out
+        data = run_file(p.stdout, att.MAX_RUN)
         try:
-            rj = json.loads(open(f, encoding="utf-8").read())
-        except ValueError:
+            rj = json.loads((data or b"").decode("utf-8"))
+        except (ValueError, RecursionError):
             return out
+        f = os.path.join(tmp, "run.json")
+        with open(f, "wb") as fh:
+            fh.write(data or b"")
         row = {"slug": slug, "repo": f"https://github.com/{full}"}
         doc, _ = att.verify_suite(f, slug, root, None, row=row)
         if doc is None:   # a run that did not pass is refused there; who signed it still counts for the 14 days
@@ -455,6 +472,29 @@ def proposals_on_github() -> list[dict]:
     return out
 
 
+def project_facts(full: str, branch: str, slug: str, row: dict | None, root: str) -> tuple[list[dict], dict[str, dict]]:
+    """One project's runs, and the verified artifacts of those that decide something."""
+    runs = own_runs(full, branch)
+    if row is None:
+        for run in newest_per_workflow(runs, branch)[:MAX_RUNS]:
+            got = signed_run(full, run, slug, root)
+            if got is not None:
+                return runs, {str(run["id"]): got}
+        return runs, {}
+    artifacts: dict[str, dict] = {}
+    caller = str(row.get("caller_workflow") or CALLER_DEFAULT)
+    mine = sorted((x for x in runs if x.get("path") == caller), key=lambda x: int(x.get("id") or 0), reverse=True)
+    for run in mine[:MAX_RUNS]:   # back to the last run that passed: the 14 days count from the first one after it
+        if str(run.get("id")) == _run_id_from_row(root, row):
+            break
+        got = signed_run(full, run, slug, root)
+        if got is not None:
+            artifacts[str(run["id"])] = got
+            if passing(got.get("verified", {}).get("run_json")):
+                break
+    return runs, artifacts
+
+
 def facts_from_github(root: str) -> dict:
     """Real GitHub reads through gh (used in the workflow)."""
     def client(page: int):
@@ -471,26 +511,11 @@ def facts_from_github(root: str) -> dict:
         slug = derive_slug(*full.split("/", 1))
         if slug is None:
             continue
-        branch = str(r.get("default_branch") or "main")
-        runs[full] = own_runs(full, branch)
-        row = rows.get(slug)
-        if row is None:
-            for run in newest_per_workflow(runs[full], branch)[:MAX_RUNS]:
-                got = signed_run(full, run, slug, root)
-                if got is not None:
-                    artifacts[str(run["id"])] = got
-                    break
+        try:
+            runs[full], arts = project_facts(full, str(r.get("default_branch") or "main"), slug, rows.get(slug), root)
+        except Unreadable:   # one project that cannot be read is left as it is, and stops nobody else
             continue
-        caller = str(row.get("caller_workflow") or CALLER_DEFAULT)
-        mine = sorted((x for x in runs[full] if x.get("path") == caller), key=lambda x: int(x.get("id") or 0), reverse=True)
-        for run in mine[:MAX_RUNS]:   # back to the last run that passed: the 14 days count from the first one after it
-            if str(run.get("id")) == _run_id_from_row(root, row):
-                break
-            got = signed_run(full, run, slug, root)
-            if got is not None:
-                artifacts[str(run["id"])] = got
-                if passing(got.get("verified", {}).get("run_json")):
-                    break
+        artifacts.update(arts)
     # a row that the search did not name loses nothing until its own repository says that the topic is gone
     named, keeps = {r["full_name"] for r in repos}, []
     for row in rows.values():
