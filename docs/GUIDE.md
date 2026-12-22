@@ -53,7 +53,8 @@ through GitHub's private vulnerability reporting where the project has it. Each 
 published and its fix has shipped. Nothing unpublished is described in this repository or shipped in the suite.
 
 **Full External Assessment.** The hosted MCP surface can sell one paid run on testnets, `x402_full_run` or
-`GET /full-run`. It runs the read-only checks a hosted process can run on one URL: P1-P7, and, when the origin serves a
+`GET /full-run`. It runs the read-only checks a hosted process can run on one URL: P1-P7, P11-P13 and P15
+from one unpaid GET, and, when the origin serves a
 [permission record](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/mcp/README.md#hosted-permission-record),
 R16a and R24, plus D1 for a facilitator that serves one. It is not a run of all the catalogue's checks: the rest need a
 local run or your own CI, which stay free.

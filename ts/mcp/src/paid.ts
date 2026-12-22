@@ -47,9 +47,34 @@ const USDC: Record<string, { asset: string; extra?: Record<string, string> }> = 
   [SOLANA_DEVNET]: { asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU" },
 };
 export const PAID_TOOL = "x402_full_run";
+/** The checks the paid run can grade, by what it needs for them (XC-365): one unpaid GET, a permission record from the
+ * target's origin, a facilitator. The run takes its steps from this list and the sentence below is built from it; a
+ * test holds the first entry to what the GET of the free check returns. P14 is not here: it grades a declared request
+ * that is no GET, and this run sends none. */
+export const ASSESSES = {
+  get: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P15",
+  permission: "R16a R24",
+  facilitator: "D1",
+} as const;
+
+/** Check ids as a reader wants them: "P1-P7, P11-P13 and P15". Three or more in a row become a range. */
+export function spelled(ids: string): string {
+  const parts: string[] = [];
+  const list = ids.split(" ");
+  for (let i = 0; i < list.length;) {
+    const [, family, n] = /^([A-Z]+)(\d+)$/.exec(list[i]) ?? [];
+    let j = i + 1;
+    while (family && j < list.length && list[j] === `${family}${Number(n) + j - i}`) j++;
+    if (j - i > 2) parts.push(`${list[i]}-${list[j - 1]}`); else parts.push(...list.slice(i, j));
+    i = j;
+  }
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+}
+
 /** What the paid run is, in the words every 402 and the hosted x402 manifest use (XC-320): never "all checks". */
-export const ASSESSMENT = "x402 Full External Assessment of one URL, read-only: P1-P7; R16a and R24 with a permission record from its origin; " +
-  "D1 with a facilitator that serves one. Local or self-hosted runs cover the rest.";
+export const ASSESSMENT = `x402 Full External Assessment of one URL, read-only: ${spelled(ASSESSES.get)}; ` +
+  `${spelled(ASSESSES.permission)} with a permission record from its origin; ` +
+  `${spelled(ASSESSES.facilitator)} with a facilitator that serves one. Local or self-hosted runs cover the rest.`;
 
 export interface PaidConfig {
   facilitator: string;
@@ -223,7 +248,7 @@ const failed: PaidCall<unknown>["failed"] = (e) => ({ status: busy(e) ? 503 : 40
 
 const isHttp = (u: string) => { try { return ["http:", "https:"].includes(new URL(u).protocol); } catch { return false; } };
 
-/** The Full External Assessment, the read-only checks the hosted process can run on one URL: P1-P7 from one unpaid GET, plus one GET per origin
+/** The Full External Assessment, the read-only checks the hosted process can run on one URL (ASSESSES): one unpaid GET, plus one GET per origin
  * for its permission record; R16a (an unpaid HEAD), R24 (malformed payment headers) and, with a facilitator base, its
  * discovery endpoints (D1) only when the origin they reach serves a permission record that allows them (XC-318):
  * without one they are not run, with the reason. Free text in operator_permission unlocks nothing. It never pays or signs anything. */
@@ -232,7 +257,7 @@ export async function fullRun(args: { url: string; facilitator?: string; operato
   if (args.facilitator !== undefined && !isHttp(args.facilitator)) throw new Error("facilitator must be an http or https URL");
   const p = await checkPaymentRequired(args.url, { via });
   const results: Result[] = [...(p.results as Result[])];
-  const errors: string[] = p.error ? [`P1-P7: ${p.error}`] : [];
+  const errors: string[] = p.error ? [`${spelled(ASSESSES.get)}: ${p.error}`] : [];
   // A check the record does not allow is not run: no request is sent, and the result says why. The TS report schema
   // has no not_run status, so it is "unsupported" (nothing was graded) with not_run: true and the reason.
   const notRun = (label: string, check: string, reason: string): Result =>
@@ -246,12 +271,16 @@ export async function fullRun(args: { url: string; facilitator?: string; operato
       results.push(...got.map((r) => ({ ...r, detail: { ...(r.detail as object), permission_record: record } })));
     } catch (err) { errors.push(`${check}: ${err instanceof Error ? err.message : String(err)}`); }
   };
+  const steps: Record<string, [string, (ref: string) => Promise<Result[]>]> = {
+    R16a: [R16A, (ref) => probeUnpaidHead(args.url, { operatorPermission: ref } as any)],
+    R24: [R24_LABEL, (ref) => probeMalformedHeader(args.url, { calls: [] }, { operatorPermission: ref })],
+    D1: [D1, (ref) => checkDiscovery(args.facilitator as string, { operatorPermission: ref })],
+  };
   const target = await fetchPermission(args.url);
-  await gated("R16a", R16A, target, (ref) => probeUnpaidHead(args.url, { operatorPermission: ref } as any));
-  await gated("R24", R24_LABEL, target, (ref) => probeMalformedHeader(args.url, { calls: [] }, { operatorPermission: ref }));
+  for (const id of ASSESSES.permission.split(" ")) await gated(id, steps[id][0], target, steps[id][1]);
   if (args.facilitator) {
     const fac = await fetchPermission(args.facilitator);
-    await gated("D1", D1, fac, (ref) => checkDiscovery(args.facilitator as string, { operatorPermission: ref }));
+    for (const id of ASSESSES.facilitator.split(" ")) await gated(id, steps[id][0], fac, steps[id][1]);
   }
   const report = makeReport("resource-402", args.url, results as any, via, errors.length ? errors.join("; ") : undefined);
   return { text: `${explain(report)}\n\n${funnelFooter(report)}\n\n${JSON.stringify(report, null, 1)}`, data: report };
