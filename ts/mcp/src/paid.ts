@@ -28,9 +28,10 @@ import { x402ResourceServer } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { ExactSvmScheme } from "@x402/svm/exact/server";
 import { z } from "zod";
-import { CODE_HEADER, CODE_META, FACILITATOR_TIMEOUT_MS, FIELDS_META, Payments, WatchedFacilitator, callerGone, pay, redeem,
+import { CODE_HEADER, CODE_META, FACILITATOR_TIMEOUT_MS, FIELDS_META, Payments, WatchedFacilitator, callerGone, pay, redeem, unexpected,
   type End, type Limits, type PaidCall } from "./charge.js";
 import { admissionFromEnv, type Admission } from "./admission.js";
+import { payShared, redeemShared, SharedPayments } from "./shared-payments.js";
 import { BusyError, queueFromEnv, targetHost, type RunQueue } from "./queue.js";
 import { BUSY, REFUSAL_META, facts, refusal, sendRefusal } from "./refusal.js";
 import { GATED, R24_LABEL, fetchPermission, notAllowed, type Permission } from "./permission.js";
@@ -212,19 +213,27 @@ let queue: RunQueue = queueFromEnv(process.env);
 export function setRunQueue(q: RunQueue): void { queue = q; }
 let admission: Admission | null = admissionFromEnv(process.env);
 /** Ask this coordinator before every run, or none (the tests set one). */
-export function setAdmission(a: Admission | null): void { admission = a; }
+export function setAdmission(a: Admission | null): void { admission = a; shared = a && new SharedPayments(a); }
+let shared: SharedPayments | null = admission && new SharedPayments(admission);
+/** Which rule holds for paid runs, for the log at the start. */
+export const paymentRule = (): string => shared ? "one coordinator holds every payment for all containers; without its answer no paid run starts"
+  : "no coordinator is set: this container holds its payments by itself";
+const payOnce = <R>(rs: any, payment: any, reqs: any, call: PaidCall<R>) => shared ? payShared(rs, payment, reqs, call, shared) : pay(rs, payment, reqs, call);
+const redeemOnce = <R>(code: string, call: PaidCall<R>) => shared ? redeemShared(code, call, shared) : redeem(code, call);
 /** Run `f`, a check of `url`, in that queue, once the coordinator has a place for it when there is one (XC-357): GET /check and the hosted check tool wait their turn here too (XC-312, XC-341). */
-export const inRunQueue = <T>(url: string, f: () => Promise<T>, stop?: AbortSignal): Promise<T> =>
-  admission ? admission.run(queue, f, targetHost(url), stop) : queue.run(f, targetHost(url), stop);
+export const inRunQueue = <T>(url: string, f: () => Promise<T>, stop?: AbortSignal, paid = false): Promise<T> =>
+  admission ? admission.run(queue, f, targetHost(url), stop, paid) : queue.run(f, targetHost(url), stop);
 /** Every full run, free or paid, MCP or HTTP, waits its turn here (XC-291). */
 // The MCP tool's runs report via "mcp"; the HTTP route's via "http" (XC-303).
-const queuedRun = (args: any, via: Via = "mcp", stop?: AbortSignal) => {
-  const run = () => fullRun(args, via);
-  return isHttp(args.url) ? inRunQueue(args.url, run, stop) : run();   // not an http URL: refused at once, nothing to wait for
+const queuedRun = (args: any, via: Via = "mcp", stop?: AbortSignal, first?: () => Promise<void>) => {
+  const run = async () => { await first?.(); return fullRun(args, via); };
+  return isHttp(args.url) ? inRunQueue(args.url, run, stop, stop !== undefined) : fullRun(args, via);   // not an http URL: refused at once, nothing to wait for
 };
 const busy = (e: unknown) => e instanceof BusyError;
 const BUSY_AGAIN_S = 30;
 const NOT_CHARGED = "the run was not made and nothing was charged";
+/** What did not happen, for a paid request that is refused. Of a payment that may have been charged before, only this request is told. */
+const notDone = (state: string) => state === "unknown" ? "this request made no run and charged nothing; whether the payment was charged before is not known" : NOT_CHARGED;
 const NOT_RUN = "the run was not made";
 /** The answer when a run could not be made: nothing was charged. */
 const failed: PaidCall<unknown>["failed"] = (e) => ({ status: busy(e) ? BUSY : 400, retryAfterS: busy(e) ? BUSY_AGAIN_S : null,
@@ -291,15 +300,22 @@ export function registerPaidTool(mcp: McpServer, tier: PaidTier, caller?: { arri
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, async (args: any, extra: any) => {
+    try { return await called(args, extra); } catch (e) {
+      const { error, ...fields } = unexpected(e, !!(extra?._meta?.["x402/payment"] || extra?._meta?.[CODE_META]));
+      const told = { error, ...fields };
+      return { isError: true, structuredContent: told as any, content: [{ type: "text" as const, text: JSON.stringify(told) }], _meta: { [FIELDS_META]: fields } };
+    }
+  });
+  const called = async (args: any, extra: any): Promise<any> => {
     const code = extra?._meta?.[CODE_META];
     const call: PaidCall<{ text: string }> = { payments: tier.payments, arrived: caller?.arrived ?? Date.now(),
       gone: AbortSignal.any([caller?.gone, extra?.signal].filter((x): x is AbortSignal => !!x)),
-      run: (stop) => queuedRun(args, "mcp", stop), failed };
+      run: (stop, first) => queuedRun(args, "mcp", stop, first), failed };
     const answer = async (end: End<{ text: string }>): Promise<any> => {
       if (end.kind === "gone") return { isError: true, content: [{ type: "text" as const, text: "not charged: the caller left" }] };
       if (end.kind === "offer") return { ...await paymentError(end.error), _meta: { [FIELDS_META]: end.fields } };
       if (end.kind === "told") {
-        const told = { error: end.error, ...end.fields, ...(end.status === BUSY ? facts({ error: end.error, notDone: NOT_CHARGED,
+        const told = { error: end.error, ...end.fields, ...(end.status === BUSY ? facts({ error: end.error, notDone: notDone(end.fields.state),
           retryAfterS: end.fields.retry_after_s ?? BUSY_AGAIN_S }) : {}) };
         return { isError: true, structuredContent: told, content: [{ type: "text" as const, text: JSON.stringify(told) }], _meta: { [FIELDS_META]: end.fields } };
       }
@@ -307,7 +323,7 @@ export function registerPaidTool(mcp: McpServer, tier: PaidTier, caller?: { arri
       return { content: [{ type: "text" as const, text: end.run.text }], ...(end.settled ? { _meta: { "x402/payment-response": {
         success: true, transaction: end.settled.transaction, network: end.settled.network, payer: end.settled.payer } } } : {}) };
     };
-    if (typeof code === "string" && code) return answer(await redeem(code, call));
+    if (typeof code === "string" && code) return answer(await redeemOnce(code, call));
     const payment = extra?._meta?.["x402/payment"];
     if (!payment && typeof args?.url === "string") {
       const project = await freeRunProject(args.url, tier.config.freeRunRecord);
@@ -327,8 +343,8 @@ export function registerPaidTool(mcp: McpServer, tier: PaidTier, caller?: { arri
     }
     const req = rs.findMatchingRequirements(tier.requirements, payment);
     if (!req) return paymentError("The payment does not match an offered requirement");
-    return answer(await pay(rs, payment, req, call));
-  });
+    return answer(await payOnce(rs, payment, req, call));
+  };
 }
 
 /** GET /full-run?url=...: the same full run, sold over x402's HTTP transport behind the same gate. */
@@ -347,12 +363,12 @@ export async function handleFullRun(req: IncomingMessage, res: ServerResponse, t
   const args = { url: q.get("url") ?? "", facilitator: q.get("facilitator") ?? undefined,
     operator_permission: q.get("operator_permission") ?? undefined };
   const call: PaidCall<{ data: unknown }> = { payments: tier.payments, arrived, gone,
-    run: (stop) => queuedRun(args, "http", stop), failed };
+    run: (stop, first) => queuedRun(args, "http", stop, first), failed };
   const answer = async (end: End<{ data: unknown }>): Promise<void> => {
     if (end.kind === "gone") { res.destroy(); return; }
     if (end.kind === "offer") return required(end.error, { error: end.error, ...end.fields });
     if (end.kind === "told" && end.status === BUSY) {
-      return sendRefusal(res, refusal(BUSY, { error: end.error, notDone: NOT_CHARGED, retryAfterS: end.fields.retry_after_s ?? BUSY_AGAIN_S }, { fields: end.fields }));
+      return sendRefusal(res, refusal(BUSY, { error: end.error, notDone: notDone(end.fields.state), retryAfterS: end.fields.retry_after_s ?? BUSY_AGAIN_S }, { fields: end.fields }));
     }
     if (end.kind === "told") return send(end.status, { error: end.error, ...end.fields },
       end.fields.retry_after_s === null ? {} : { "retry-after": String(end.fields.retry_after_s) });
@@ -362,7 +378,7 @@ export async function handleFullRun(req: IncomingMessage, res: ServerResponse, t
     send(200, end.run.data, end.settled ? { "PAYMENT-RESPONSE": encodePaymentResponseHeader(end.settled) } : {});
   };
   const code = req.headers[CODE_HEADER];
-  if (typeof code === "string" && code) return answer(await redeem(code, call));
+  if (typeof code === "string" && code) return answer(await redeemOnce(code, call));
   const header = req.headers["payment-signature"];
   if ((typeof header !== "string" || !header) && args.url) {
     const project = await freeRunProject(args.url, tier.config.freeRunRecord);
@@ -384,5 +400,5 @@ export async function handleFullRun(req: IncomingMessage, res: ServerResponse, t
   }
   const reqs = rs.findMatchingRequirements(tier.requirements, payment);
   if (!reqs) return required("The payment does not match an offered requirement");
-  return answer(await pay(rs, payment, reqs, call));
+  return answer(await payOnce(rs, payment, reqs, call));
 }

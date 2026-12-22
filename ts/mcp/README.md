@@ -66,6 +66,8 @@ JSON body of the route and in `_meta["x402-conformance/payment-state"]` of the t
 - `settled`: the payment was charged. If the result did not reach you, send the same payment again within ten minutes: it
   is refused with a `code`. Send the code instead of a payment, in the header `X402-FREE-RUN-CODE` or as
   `_meta["x402-conformance/free-run-code"]`, for one free run of any URL.
+- The answer to a payment that was sent before can carry `run_id`: the `X-Request-Id` of the request whose run it belongs to.
+  Every answer of the server carries that header.
 - What stays: if you leave, or the container dies, while the settlement is under way, you can be charged without an answer.
   The code is for that, but a container that has restarted, or another one, knows nothing of your payment, and after ten
   minutes it is forgotten. The server cannot know whether an answer arrived, so whoever paid can take the free run. A caller

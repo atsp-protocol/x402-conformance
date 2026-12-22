@@ -5,6 +5,7 @@
 //   ask    {id, target}      may this run start? {state: "run"} or {state: "wait"}; a waiting run asks again (POLL_MS)
 //   renew  {runs: [{id, target}]}   these runs are still in progress; sent every RENEW_MS while there are any
 //   end    {id}              the run has ended, or its caller gave up the wait
+//   claim, keep, settling, ended, take, give   one payment, one run (XC-358, payments.mjs)
 // The front sends {op: "count", caller} for a request before it routes it (XC-359, limits.mjs): {limited, retry_after_s}.
 // Every answer carries the same counts for every container. Without the secret the answer is 404, as for a path that does
 // not exist.
@@ -14,6 +15,7 @@
 // when its lease ends. A coordinator that restarts has forgotten everything: it learns the runs in progress from the next
 // renewals, and until then (RENEW_MS at most) it may let more start than the caps allow.
 import { Limits } from "./limits.mjs";
+import { Payments } from "./payments.mjs";
 
 export const TARGET_CAP = 2;       // ts/mcp/src/queue.ts has the same number; a test holds them equal
 export const LEASE_MS = 30_000;    // a run in progress that nobody renews
@@ -39,8 +41,9 @@ export class Coordinator {
   #waiting = new Map();      // key -> the same, in arrival order: a Map keeps it
   #containers = new Map();   // container -> { cap, until }
   #ended = new Map();        // key -> { until }: a word sent before the end and heard after it brings no run back
-  constructor({ now = Date.now, log = (line) => console.log(line), limits = new Limits({ now, log }) } = {}) {
-    this.now = now; this.log = log; this.limits = limits;
+  constructor({ now = Date.now, log = (line) => console.log(line), limits = new Limits({ now, log }),
+      payments = new Payments({ now }) } = {}) {
+    this.now = now; this.log = log; this.limits = limits; this.payments = payments;
   }
 
   #sweep() {
@@ -113,6 +116,8 @@ export class Coordinator {
     let m = null;
     try { m = await request.json(); } catch { /* answered below */ }
     if (m?.op === "count" && text(m.caller, 64)) return Response.json(await this.limits.count(m.caller));
+    const paid = this.payments.answer(m);
+    if (paid) return Response.json(paid);
     const run = (r) => r && text(r.id, 64) && text(r.target, 253);
     const good = m && text(m.container, 64) && Number.isSafeInteger(m.cap) && m.cap >= 1 && m.cap <= 1_000
       && (m.op === "ask" ? run(m) : m.op === "end" ? text(m.id, 64)

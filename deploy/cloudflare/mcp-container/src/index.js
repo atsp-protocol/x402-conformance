@@ -32,8 +32,9 @@ export class McpContainer extends DurableObject {
     const env = {};
     for (const k of [...PAID, ...OAUTH]) if (typeof this.env[k] === "string" && this.env[k]) env[k] = this.env[k];
     // XC-357: with the deploy's secret every container asks the one coordinator; without it each keeps to its own queue
-    if (this.env.COORDINATOR_SECRET && this.env.MCP_BASE) {
-      env.X402_COORDINATOR_URL = this.env.MCP_BASE + COORDINATOR_PATH;
+    // and holds its payments by itself. A secret without MCP_BASE is handed on alone, and the container does not start with it.
+    if (this.env.COORDINATOR_SECRET) {
+      if (this.env.MCP_BASE) env.X402_COORDINATOR_URL = this.env.MCP_BASE + COORDINATOR_PATH;
       env.X402_COORDINATOR_SECRET = this.env.COORDINATOR_SECRET;
     }
     return containerFetch(request, this.ctx.container, { env, key: this });

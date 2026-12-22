@@ -103,6 +103,7 @@ test("a full run asks the coordinator before it starts and tells it when it has 
   assert.equal(admissionFromEnv({}), null);
   assert.equal(admissionFromEnv({ X402_COORDINATOR_URL: "https://mcp.example/_coordinator" }), null);
   assert.ok(admissionFromEnv({ X402_COORDINATOR_URL: "https://mcp.example/_coordinator", X402_COORDINATOR_SECRET: "s" }));
+  assert.throws(() => admissionFromEnv({ X402_COORDINATOR_SECRET: "s" }), /MCP_BASE/, "a secret that cannot be used stops the start");
   assert.throws(() => admissionFromEnv({ X402_COORDINATOR_URL: "http://mcp.example/", X402_COORDINATOR_SECRET: "s" }), /https/);
 });
 

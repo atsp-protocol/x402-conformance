@@ -9,7 +9,8 @@
 // 4. One payment, one run: a payment that waits or runs is refused when it is sent again.
 // 5. A caller who was charged and got no answer sends the same payment again, gets a code, and the code buys one run.
 //
-// Held in this process's memory and nowhere else: a keyed hash of the payment, one word and the code once it was asked
+// With one coordinator for all containers the same promises are kept over all of them by shared-payments.ts (XC-358).
+// Without one, held in this process's memory and nowhere else: a keyed hash of the payment, one word and the code once it was asked
 // for, until ten minutes after the last try to settle. No payment, payer, URL or result.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac, randomBytes } from "node:crypto";
@@ -27,7 +28,7 @@ export const ANSWER_MARGIN_MS = 10_000;
 export const PAID_TOTAL_MS = FRONT_ANSWER_MS - SETTLE_CALLS * FACILITATOR_TIMEOUT_MS - ANSWER_MARGIN_MS;
 /** How long a payment is held after the last try to settle it. */
 export const HOLD_MS = 600_000;
-const AGAIN_S = 30;
+export const AGAIN_S = 30;
 /** Where the code is sent, never in a URL: a query is written to logs. */
 export const CODE_HEADER = "x402-free-run-code";
 export const CODE_META = "x402-conformance/free-run-code";
@@ -46,8 +47,10 @@ export interface PaymentState {
   retry_after_s: number | null;
   code: string | null;
   valid_until: string | null;
+  /** The id of the run this payment belongs to, when the coordinator told it (XC-358). */
+  run_id?: string;
 }
-const facts = (state: PaymentState["state"], more: Partial<PaymentState> = {}): PaymentState =>
+export const facts = (state: PaymentState["state"], more: Partial<PaymentState> = {}): PaymentState =>
   ({ state, transaction: null, retry_same_payment: false, retry_after_s: null, code: null, valid_until: null, ...more });
 
 export type End<R> =
@@ -81,6 +84,9 @@ function signedPart(payload: any): string {
   return canonical(payload);
 }
 
+/** What a payment is, as text: the network and what its payer signed. Only its keyed hash is ever held or sent. */
+export const paymentText = (payment: any): string => canonical([payment?.accepted?.network, signedPart(payment?.payload)]);
+
 /** What this process holds of the payments it has seen. */
 export class Payments {
   private readonly secret = randomBytes(32);
@@ -89,7 +95,7 @@ export class Payments {
   constructor(limits: Partial<Limits> = {}) { this.limits = { totalMs: PAID_TOTAL_MS, holdMs: HOLD_MS, now: Date.now, ...limits }; }
 
   key(payment: any): string {
-    return createHmac("sha256", this.secret).update(canonical([payment?.accepted?.network, signedPart(payment?.payload)])).digest("hex");
+    return createHmac("sha256", this.secret).update(paymentText(payment)).digest("hex");
   }
   get(key: string): Held | undefined { this.sweep(); return this.held.get(key); }
   start(key: string): void { this.held.set(key, { word: "running", code: null, spent: false, inUse: false, until: Infinity }); }
@@ -120,7 +126,7 @@ export const runStop = new AsyncLocalStorage<AbortSignal>();
 /** What the calls of one settlement said: the SDK hides the first answer when it asks a second time. */
 interface Watch { open: boolean; transaction: string | null }
 const watching = new AsyncLocalStorage<Watch>();
-const txOf = (v: any): string | null => typeof v?.transaction === "string" && /^[0-9A-Za-z]{16,128}$/.test(v.transaction) ? v.transaction : null;
+export const txOf = (v: any): string | null => typeof v?.transaction === "string" && /^[0-9A-Za-z]{16,128}$/.test(v.transaction) ? v.transaction : null;
 
 export class WatchedFacilitator extends HTTPFacilitatorClient {
   override async settle(payload: any, requirements: any): Promise<any> {
@@ -144,7 +150,7 @@ type Settlement = { end: "settled"; answer: any | null; ours: boolean } | { end:
 
 /** Settle once (two calls at most) and say how it ended. `before` is true when an earlier try ended unknown: then no
  * refusal is an end, because a facilitator that settled the payment and does not remember it can refuse the second try. */
-async function settle(server: any, payment: any, reqs: any, before: boolean): Promise<Settlement> {
+export async function settle(server: any, payment: any, reqs: any, before: boolean): Promise<Settlement> {
   const w: Watch = { open: before, transaction: null };
   let answer: any = null, reason: string | null = null, named: string | null = null;   // named: a transaction in the refusal
   try {
@@ -169,10 +175,11 @@ export function callerGone(res: ServerResponse): AbortSignal {
   return c.signal;
 }
 
-const words = {
+export const words = {
   running: "a run for this payment waits or runs, and nothing more was charged: send the same payment again later",
   settled: "settled: this payment was charged and is not charged again. "
     + `Send this code instead of a payment, in the header ${CODE_HEADER} or as _meta["${CODE_META}"], for one free run of any URL`,
+  settledLater: "settled: this payment was charged and is not charged again. Send the same payment again a little later for the code of its free run",
   spent: "settled: this payment was charged, and its free run was taken",
   elsewhere: "settled: the facilitator says that this payment was settled before. It is not charged again, and this server knows no run of it",
   unknown: "the outcome of this payment is not known: do not make a second payment. Look at the transaction or at your "
@@ -180,7 +187,7 @@ const words = {
   late: "not charged: the run did not end in time and was stopped",
   code: "not charged: this code is not known, was used or is too old",
 };
-const iso = (ms: number) => new Date(ms).toISOString();
+export const iso = (ms: number) => new Date(ms).toISOString();
 const running = <R>(): End<R> => ({ kind: "told", status: 409, error: words.running,
   fields: facts("running", { retry_same_payment: true, retry_after_s: AGAIN_S }) });
 const elsewhere = <R>(): End<R> => ({ kind: "told", status: 409, error: words.elsewhere, fields: facts("settled") });
@@ -195,20 +202,34 @@ function withCode<R>(h: Held, transaction: string | null = null): End<R> {
   return { kind: "told", status: 409, error: words.settled, fields: facts("settled", { transaction, code: h.code, valid_until: iso(h.until) }) };
 }
 
+let logError = (line: string): void => { process.stderr.write(`x402-conformance-mcp-http: ${line}\n`); };
+/** Tests only: read what is logged. */
+export function setErrorLogForTests(fn: typeof logError): void { logError = fn; }
+/** The answer when something fails that nobody expected. The caller is told no inner words, and a buyer what to do: with a
+ * payment or a code nobody can say here whether it was charged. The log gets the kind of the error and where it was thrown,
+ * never its message, which can hold the address that was checked. */
+export function unexpected(e: unknown, paid: boolean): PaymentState & { error: string } {
+  const at = e instanceof Error ? /\/([\w.-]+\.js:\d+):\d+\)?$/m.exec(e.stack ?? "")?.[1] : undefined;
+  logError(`paid route: unexpected ${e instanceof Error ? e.name : typeof e} at ${at ?? "an unknown place"}`);
+  return { error: paid ? "the server failed on this request, and whether the payment was charged is not known here: do not make a second one, and send the same payment again later"
+    : "the server failed on this request; nothing was charged",
+    ...facts(paid ? "unknown" : "not_charged", { retry_same_payment: paid, retry_after_s: AGAIN_S }) };
+}
+
 export interface PaidCall<R> {
   payments: Payments;
   /** When the request reached this server. */
   arrived: number;
   gone: AbortSignal;
-  /** The run, in the queue; it must end when the signal fires. */
-  run: (stop: AbortSignal) => Promise<R>;
+  /** The run, in the queue; it must end when the signal fires. `first` is done once it has its place, before the run. */
+  run: (stop: AbortSignal, first?: () => Promise<void>) => Promise<R>;
   /** The answer when the run itself could not be made: busy, or no http URL. */
   failed: (e: unknown) => { status: number; error: string; retryAfterS: number | null };
 }
 
-type Ran<R> = { ok: true; run: R } | { ok: false; end: End<R> };
-async function runInTime<R>(c: PaidCall<R>): Promise<Ran<R>> {
-  const { now, totalMs } = c.payments.limits;
+export type Ran<R> = { ok: true; run: R } | { ok: false; end: End<R> };
+export async function runInTime<R>(c: PaidCall<R>, totalMs = c.payments.limits.totalMs): Promise<Ran<R>> {
+  const { now } = c.payments.limits;
   const left = c.arrived + totalMs - now();
   const late: Ran<R> = { ok: false, end: { kind: "told", status: 504, error: words.late, fields: facts("not_charged", { retry_same_payment: true, retry_after_s: AGAIN_S }) } };
   if (c.gone.aborted) return { ok: false, end: { kind: "gone" } };
@@ -230,6 +251,15 @@ async function runInTime<R>(c: PaidCall<R>): Promise<Ran<R>> {
   } finally { clearTimeout(timer); }
 }
 
+/** Ask the facilitator whether the payment is good; the answer to it when it is not. */
+export async function verify<R>(server: any, payment: any, reqs: any): Promise<End<R> | null> {
+  let v: any;
+  try { v = await server.verifyPayment(payment, reqs); } catch (e: any) { v = { isValid: false, invalidReason: e?.invalidReason ?? (e instanceof Error ? e.message : "verification failed") }; }
+  if (v?.isValid) return null;
+  return SETTLED_ALREADY.has(v?.invalidReason) ? elsewhere()
+    : { kind: "offer", error: `Payment invalid: ${v?.invalidReason ?? "unknown"}`, fields: facts("not_charged") };
+}
+
 /** Answer one payment that matches an offer. */
 export async function pay<R>(server: any, payment: any, reqs: any, c: PaidCall<R>): Promise<End<R>> {
   const p = c.payments, key = p.key(payment);
@@ -241,12 +271,8 @@ export async function pay<R>(server: any, payment: any, reqs: any, c: PaidCall<R
   let done = false;
   try {
     if (!again) {
-      let v: any;
-      try { v = await server.verifyPayment(payment, reqs); } catch (e: any) { v = { isValid: false, invalidReason: e?.invalidReason ?? (e instanceof Error ? e.message : "verification failed") }; }
-      if (!v?.isValid) {
-        return SETTLED_ALREADY.has(v?.invalidReason) ? elsewhere()
-          : { kind: "offer", error: `Payment invalid: ${v?.invalidReason ?? "unknown"}`, fields: facts("not_charged") };
-      }
+      const invalid = await verify<R>(server, payment, reqs);
+      if (invalid) return invalid;
     }
     const ran: Ran<R> | null = again ? null : await runInTime(c);
     if (ran && !ran.ok) return ran.end;

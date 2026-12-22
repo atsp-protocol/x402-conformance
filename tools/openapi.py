@@ -170,7 +170,9 @@ def document(root: str = ROOT) -> dict:
                     "error": text, "state": {"enum": ["not_charged", "running", "settled", "unknown"]},
                     "transaction": {"type": ["string", "null"]}, "retry_same_payment": {"type": "boolean"},
                     "retry_after_s": {"type": ["integer", "null"]}, "code": {"type": ["string", "null"]},
-                    "valid_until": {"type": ["string", "null"], "format": "date-time"}}}}}}
+                    "valid_until": {"type": ["string", "null"], "format": "date-time"},
+                    "run_id": {"type": "string", "description": "The id of the run this payment belongs to, when it is known: "
+                                                                 "the X-Request-Id of the request that started it"}}}}}}
 
 
 def outputs(root: str = ROOT) -> dict[str, str]:

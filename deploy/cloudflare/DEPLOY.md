@@ -75,9 +75,29 @@ stopped and not charged; nor is a caller who has left, as far as the server can 
 failed and never with a new offer. The same payment sent again within ten minutes gets a code, and the code buys one
 free run. Do not raise the front's wait or the facilitator's 15 s alone: a test holds the numbers together.
 
+One payment, one run, in every container (XC-358, ts/mcp/src/shared-payments.ts). With `COORDINATOR_SECRET` set the same
+object holds, for all containers, what each of them held by itself: a keyed hash of the payment, the id of its run, one word
+and the code. Do not set the secret before the privacy page names these four (XC-410).
+
+- A paid run takes its place in the queue first and its payment is verified then, so whoever cannot start before the
+  deadline was asked for nothing. The deadline is the 140 s above, or the offer's `maxTimeoutSeconds` less 40 s when
+  that is earlier.
+- Before a settlement the container asks "may I settle now" and waits for the yes. Without a yes nothing is charged. From the yes on
+  the payment counts as unknown, so a container that dies then leaves a payment that is settled again and never run
+  again.
+- When the object does not answer, a paid request is refused with 503 and that request charges nothing. Whether its payment
+  was charged before is not known then, so the answer says `unknown` and asks for no second payment. Free checks go on.
+- When the object restarts it has forgotten every payment. It hears of a run in progress within 10 s, and of a
+  settlement under way within 2 s. A copy sent in that time can run beside the first, and as a rule only one of the two
+  is allowed to settle; in those 2 s it can happen that both are. Then the chain takes the payment once, and nobody is
+  charged twice. A payment settled before the restart is no longer known here: the facilitator says that it was used,
+  and there is no code for it.
+- Which rule holds is decided once, when a container starts, and is a line in its log that starts with `payments:`. A secret
+  without `MCP_BASE` stops the start.
+
 What stays:
 - A caller who leaves, or a container that dies, while the settlement is under way can still be charged without an
-  answer. The code is for that. A container that has restarted, or another one, knows nothing of the payment.
+  answer. The code is for that. Without the secret, a container that has restarted, or another one, knows nothing of the payment.
 - After the ten minutes the payment is forgotten. A buyer whose outcome was never known can then be offered a new one.
 - The server cannot know whether an answer arrived, so whoever paid can take the free run, needed or not.
 - A caller who hangs up at Cloudflare's edge was not charged, in the one reading there is (22 Dec 2026, f9401e91, test

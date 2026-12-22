@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { CLAIM_MS, HOLD_MS, Payments, SETTLE_MS } from "../src/payments.mjs";
 import { Coordinator, LEASE_MS, PATH, POLL_MS, RENEW_MS, SECRET_HEADER, TARGET_CAP, WAIT_LEASE_MS } from "../src/coordinator.mjs";
 
 const SECRET = "the-secret-of-this-deploy";
@@ -135,4 +136,106 @@ test("no log line of the coordinator holds a target host, and nothing is written
   assert.doesNotMatch(object, /storage|ctx/);
   // and the number of runs against one target is the queue's
   assert.match(readFileSync(new URL("../../../../ts/mcp/src/queue.ts", import.meta.url), "utf8"), new RegExp(`TARGET_CAP = ${TARGET_CAP};`));
+});
+
+// --- XC-358: one payment, one run (src/payments.mjs) ---
+const A = `${"a".repeat(16)} 1`, B = `${"b".repeat(16)} 1`, RUN_A = "1".repeat(32), RUN_B = "2".repeat(32), HASH = "f".repeat(64);
+/** Two containers' words to one coordinator, with the start number each has been told. */
+function paid({ held = new Map() } = {}) {
+  const clock = { t: 1_000_000 };
+  let timers = [];
+  const later = (fn, ms) => { timers = [...timers, { fn, at: clock.t + ms }]; return 1; };
+  const p = new Payments({ now: () => clock.t, later, held });
+  const { epoch } = p.answer({ op: "claim", by: A, hash: HASH, run: RUN_A, epoch: "" });
+  return { p, clock, held, epoch, say: (op, by, more = {}) => p.answer({ op, by, hash: HASH, run: by === A ? RUN_A : RUN_B, epoch, ...more }),
+    advance(ms) { clock.t += ms; const due = timers.filter((x) => x.at <= clock.t); timers = timers.filter((x) => x.at > clock.t); for (const x of due) x.fn(); } };
+}
+
+test("one payment asked for by two containers is admitted once, and the second is told the run id of the first", () => {
+  const k = paid();
+  assert.equal(k.say("claim", A).state, "yours");
+  assert.equal(k.say("claim", A).state, "yours", "the same call asked twice, because its answer was lost, is no second one");
+  assert.deepEqual([k.say("claim", B).state, k.say("claim", B).run], ["running", RUN_A]);
+  assert.equal(k.say("settling", B).state, "no"); assert.equal(k.say("keep", B).state, "no"); assert.equal(k.say("ended", B, { ago_ms: 0, word: "free" }).state, "no");
+  assert.equal(k.say("settling", A).state, "yes");
+  assert.deepEqual([k.say("claim", B).state, k.say("claim", B).run], ["running", RUN_A], "while it is settled too");
+  assert.equal(k.say("ended", A, { ago_ms: 0, word: "settled" }).code, null, "no code before it is asked for");
+  const told = k.say("claim", B);
+  assert.deepEqual([told.state, told.run], ["settled", RUN_A]); assert.match(told.code, /^[0-9a-f]{32}$/);
+  assert.equal(k.say("claim", A).code, told.code, "one payment, one code");
+});
+
+test("a run that its container no longer renews is forgotten, and one that began to settle is unknown", () => {
+  const k = paid();
+  k.say("claim", A);
+  for (let i = 0; i < 10; i++) { k.advance(CLAIM_MS - 1); assert.equal(k.say("keep", A).state, "kept"); }
+  k.advance(CLAIM_MS);
+  assert.equal(k.held.size, 0, "deleted by the timer: nobody asked");
+  assert.equal(k.say("claim", B).state, "yours");
+  assert.equal(k.say("settling", A).state, "no", "the container that was away too long does not settle beside the new holder");
+  assert.equal(k.say("settling", B).state, "yes");
+  k.advance(SETTLE_MS);
+  assert.equal(k.say("claim", A).state, "again", "it died while it settled: settled again, without a run");
+  assert.equal(k.say("claim", B).state, "running");
+  assert.equal(k.say("ended", A, { ago_ms: 0, word: "unknown" }).state, "unknown");
+  k.advance(HOLD_MS - 1); assert.equal(k.held.size, 1);
+  k.advance(1); assert.equal(k.held.size, 0);
+  // the ten minutes are counted from the settlement, however late its outcome is heard
+  k.say("claim", A); k.say("settling", A); k.advance(400_000);
+  assert.equal(k.say("ended", A, { ago_ms: 400_000, word: "settled" }).state, "settled");
+  k.advance(HOLD_MS - 400_000 - 1); assert.equal(k.held.size, 1);
+  k.advance(1); assert.equal(k.held.size, 0);
+  assert.equal(k.say("ended", A, { ago_ms: HOLD_MS, word: "settled" }).state, "none", "and after them nothing is held anew");
+  assert.equal(k.held.size, 0);
+  // a settlement is a fact, whoever tells it and however late
+  k.say("claim", A); k.say("settling", A); k.advance(SETTLE_MS); k.say("claim", B);
+  assert.equal(k.say("ended", A, { ago_ms: 0, word: "settled" }).state, "settled");
+  assert.equal(k.say("ended", B, { ago_ms: 0, word: "unknown" }).state, "settled", "and nothing makes it unknown again");
+});
+
+test("after a restart the first word of the holder comes before a copy, and a copy admitted first keeps the holder from settling", () => {
+  const old = paid(), k = paid();
+  assert.equal(k.p.answer({ op: "keep", by: A, hash: HASH, run: RUN_A, epoch: old.epoch }).state, "rehash", "an old start number changes nothing");
+  assert.equal(k.held.size, 0);
+  assert.notEqual(k.p.answer({ op: "keep", by: A, epoch: "" }).key, old.p.answer({ op: "keep", by: A, epoch: "" }).key);
+  assert.equal(k.say("keep", A).state, "kept");
+  assert.deepEqual([k.say("claim", B).state, k.say("claim", B).run], ["running", RUN_A]);
+  // one that had its yes before the restart comes before a copy that has had none, and is unknown when it dies
+  const n = paid();
+  assert.equal(n.say("claim", B).state, "yours");
+  assert.equal(n.say("keep", A, { settling: true }).state, "kept");
+  assert.equal(n.say("settling", B).state, "no"); assert.deepEqual([n.say("claim", B).state, n.say("claim", B).run], ["running", RUN_A]);
+  n.advance(CLAIM_MS);
+  assert.equal(n.say("claim", B).state, "again");
+  const o = paid();
+  o.say("claim", B); o.say("settling", B);
+  assert.equal(o.say("keep", A, { settling: true }).state, "no", "but not before a copy that settles already");
+  const l = paid();
+  assert.equal(l.say("claim", B).state, "yours");
+  assert.equal(l.say("settling", A).state, "no");
+});
+
+test("a code is taken by one request at a time, comes back when its run was not handed over, and is used up once", () => {
+  const k = paid();
+  k.say("claim", A); k.say("settling", A); k.say("ended", A, { ago_ms: 0, word: "settled" });
+  const { code } = k.say("claim", B);
+  assert.equal(k.say("take", A, { code: "0".repeat(32) }).state, "none");
+  assert.equal(k.say("take", A, { code }).state, "yours"); assert.equal(k.say("take", A, { code }).state, "yours");
+  assert.equal(k.say("take", B, { code }).state, "running"); assert.equal(k.say("give", B, { code, word: "spent" }).state, "none");
+  k.say("give", A, { code, word: "back" });
+  assert.equal(k.say("take", B, { code }).state, "yours");
+  k.advance(CLAIM_MS);
+  assert.equal(k.say("take", A, { code }).state, "yours", "its container is gone: the code is not lost");
+  k.say("give", A, { code, word: "spent" });
+  assert.equal(k.say("take", B, { code }).state, "none"); assert.equal(k.say("claim", B).state, "spent");
+});
+
+test("a payment message with the secret and another form is refused", async () => {
+  const { c, lines } = fresh();
+  const ask = async (body) => { const r = await c.handle(new Request("http://c" + PATH, { method: "POST", headers: { [SECRET_HEADER]: SECRET }, body: JSON.stringify(body) }), SECRET); return [r.status, (await r.json()).state]; };
+  assert.deepEqual(await ask({ op: "claim", by: A, epoch: "" }), [200, "rehash"]);
+  for (const bad of [{ op: "claim", epoch: "" }, { op: "claim", by: "x", epoch: "" }, { op: "take", by: A, code: "x" }, { op: "give", by: A, code: "0".repeat(32), word: "x" }, { op: "constructor", by: A }]) {
+    assert.equal((await ask(bad))[0], 400, JSON.stringify(bad));
+  }
+  assert.ok(lines.every((l) => l === "coordinator: a request with the secret and an unknown form"));
 });

@@ -48,7 +48,7 @@ REFUSALS = {
         ((QUEUE, r"new BusyError\(`busy: "),
          (CHECK, r"e instanceof BusyError\) \{ sendRefusal\(res, refusal\(BUSY, .*retryAfterS: RETRY_AFTER_S"),
          (PAID, r"status: busy\(e\) \? BUSY : 400, retryAfterS: busy\(e\) \? BUSY_AGAIN_S"),
-         (PAID, r"refusal\(BUSY, \{ error: end\.error, notDone: NOT_CHARGED, retryAfterS: "),
+         (PAID, r"refusal\(BUSY, \{ error: end\.error, notDone: notDone\(end\.fields\.state\), retryAfterS: "),
          (PAID, r"error: `not charged: "), (REFUSAL, r"BUSY = 503;"),
          (REFUSAL, r"\"retry-after\": String\(f\.retry_after_s\)"))),
     "a paid run that waited and is not done in time": (

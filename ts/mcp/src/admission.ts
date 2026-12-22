@@ -4,6 +4,7 @@
 // coordinator cannot be reached that queue decides alone, as before, and the service never runs more than it did.
 //
 // The front Worker sets both at the container's start; without them the own queue decides alone:
+// A secret without an address, or with a wrong one, stops the start: which rule holds is decided once and never changes in silence.
 //   X402_COORDINATOR_URL      the coordinator's address
 //   X402_COORDINATOR_SECRET   the deploy's secret; it is sent to that address and nowhere else, and never logged
 import { randomBytes } from "node:crypto";
@@ -45,7 +46,7 @@ export class Admission {
   }
 
   /** One call, outside the run that caused it: a run that is stopped must still be able to say that it has ended. */
-  private call(body: object): Promise<any> {
+  call(body: object): Promise<any> {
     return runStop.exit(async () => {
       const r = await fetch(this.o.url, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(this.o.callMs ?? CALL_MS),
         headers: { "content-type": "application/json", [SECRET_HEADER]: this.o.secret }, body: JSON.stringify({ container: this.container, ...body }) });
@@ -72,18 +73,20 @@ export class Admission {
   }
 
   /** Run `f` when the service has a place for it, then when the own queue has one; BusyError after the queue's longest wait,
-   * both waits together. */
-  async run<T>(queue: RunQueue, f: () => Promise<T>, target: string, stop?: AbortSignal): Promise<T> {
+   * both waits together. A `strict` run, a paid one, does not start on the own queue's word alone (XC-358): it asks also
+   * while the coordinator is left alone, and without an answer it is busy. */
+  async run<T>(queue: RunQueue, f: () => Promise<T>, target: string, stop?: AbortSignal, strict = false): Promise<T> {
     const since = Date.now(), id = String(++this.n), cap = queue.cap;
     const left = () => queue.maxWaitMs - (Date.now() - since);
     let asked = false;
     const end = () => { if (asked && Date.now() >= this.restUntil) void this.call({ op: "end", cap, id }).catch(() => {}); };   // a lost word ends with the lease
-    if (Date.now() >= this.restUntil) {
+    if (strict || Date.now() >= this.restUntil) {
       try {
         for (;;) {
           if (stop?.aborted) throw reason(stop);
           asked = true;
           const a = await this.call({ op: "ask", cap, id, target });
+          if (a?.state === "run" || a?.state === "wait") this.restUntil = 0;   // it is back: it is told the end of this run, too
           if (a?.state === "run") break;
           if (a?.state !== "wait") throw new Error("an unknown answer");
           if (left() <= 0) throw new BusyError(`busy: waited ${queue.maxWaitMs} ms for a free slot; try again`);
@@ -92,6 +95,7 @@ export class Admission {
       } catch (e) {
         if (e instanceof BusyError || stop?.aborted) { end(); throw stop?.aborted ? reason(stop) : e; }
         this.out(e);
+        if (strict) throw new BusyError("busy: paid runs are not taken while the service's one queue does not answer; try again");
       }
     }
     // Told to the coordinator from here on, also when it was out of reach at the start: it learns the run when it is back.
@@ -112,6 +116,7 @@ export class Admission {
 
 export function admissionFromEnv(env: Record<string, string | undefined>): Admission | null {
   const url = (env.X402_COORDINATOR_URL ?? "").trim(), secret = env.X402_COORDINATOR_SECRET ?? "";
+  if (secret && !url) throw new Error("X402_COORDINATOR_SECRET is set and X402_COORDINATOR_URL is not: the front Worker needs MCP_BASE");
   if (!url || !secret) return null;
   const u = new URL(url);
   if (u.protocol !== "https:" && !(u.protocol === "http:" && ["127.0.0.1", "localhost"].includes(u.hostname))) throw new Error("X402_COORDINATOR_URL must be an https URL");

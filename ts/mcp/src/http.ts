@@ -17,9 +17,9 @@ import { request as httpsRequest } from "node:https";
 import type { Via } from "x402-conformance-svm";
 import { AGENT_TOOLS, checkPaymentRequiredTool, isHttp } from "./tools.js";
 import { handleCheck } from "./check-http.js";
-import { callerGone, runStop } from "./charge.js";
+import { CODE_HEADER, callerGone, runStop, unexpected } from "./charge.js";
 import { LIMITED, refusal, requestId, requestIds, sendRefusal } from "./refusal.js";
-import { createPaidTier, handleFullRun, inRunQueue, paidConfigFromEnv, registerPaidTool, type PaidConfig, type PaidTier } from "./paid.js";
+import { createPaidTier, handleFullRun, inRunQueue, paidConfigFromEnv, paymentRule, registerPaidTool, type PaidConfig, type PaidTier } from "./paid.js";
 import { OAUTH_PATHS, bearer, handleOAuth, oauthConfigFromEnv, unauthorized, type OAuthConfig } from "./oauth.js";
 
 // XC-309: OAuth sign-in beside anonymous access, only when the owner configured it (oauthConfigFromEnv). Without it,
@@ -252,9 +252,11 @@ export function clientAddress(req: IncomingMessage, trust = process.env.TRUST_PR
   return req.socket.remoteAddress ?? "unknown";
 }
 
-/** Every request runs under its id: the front Worker's, or one made here. */
+/** Every request runs under its id: the front Worker's, or one made here. Every answer carries it (XC-358). */
 export function handler(req: IncomingMessage, res: ServerResponse): void {
-  requestIds.run(requestId(req.headers["x-request-id"]), () => serve(req, res));
+  const id = requestId(req.headers["x-request-id"]);
+  res.setHeader("x-request-id", id);
+  requestIds.run(id, () => serve(req, res));
 }
 
 function serve(req: IncomingMessage, res: ServerResponse): void {
@@ -283,8 +285,10 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
   if (paidTier && req.method === "GET" && (req.url ?? "").split("?")[0] === "/full-run") {
     const tier = paidTier;
     void handleFullRun(req, res, tier).catch((e: unknown) => {
-      if (!res.headersSent) res.writeHead(500, { "content-type": "application/json" });
-      res.end(JSON.stringify({ error: String(e instanceof Error ? e.message : e) }));
+      const paid = req.headers["payment-signature"] !== undefined || req.headers[CODE_HEADER] !== undefined;
+      const body = unexpected(e, paid);
+      if (!res.headersSent) res.writeHead(500, { "content-type": "application/json", "cache-control": "no-store", "retry-after": String(body.retry_after_s) });
+      res.end(JSON.stringify(body));
     });
     return;
   }
@@ -308,7 +312,9 @@ export function start(port = Number(process.env.PORT ?? 8080)): ReturnType<typeo
   // The paid tier, when configured, is ready before the first request; a misconfigured tier never starts.
   void (async () => {
     setOAuth(oauthConfigFromEnv(process.env));
-    await loadPaidTier(paidConfigFromEnv(process.env));
+    const paid = paidConfigFromEnv(process.env);
+    await loadPaidTier(paid);
+    if (paid) process.stderr.write(`x402-conformance-mcp-http: payments: ${paymentRule()}\n`);
     server.listen(port, "0.0.0.0");
   })().catch((e: unknown) => {
     process.stderr.write(`x402-conformance-mcp-http: startup: ${e instanceof Error ? e.message : String(e)}\n`);

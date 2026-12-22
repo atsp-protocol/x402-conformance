@@ -1010,6 +1010,10 @@ export default {
        "null"
       ],
       "format": "date-time"
+     },
+     "run_id": {
+      "type": "string",
+      "description": "The id of the run this payment belongs to, when it is known: the X-Request-Id of the request that started it"
      }
     }
    }
