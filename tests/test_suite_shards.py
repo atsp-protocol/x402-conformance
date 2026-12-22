@@ -40,6 +40,13 @@ def shard_problems(job: dict[str, Any]) -> list[str]:
         out.append(f"the step runs {runs}")
     if any(k in x for x in [job, *job["steps"]] for k in ("continue-on-error", "if")):
         out.append("a step or the job can be skipped or fail unseen")
+    # a test that starts the built server must find it in its own shard, whichever modules share that shard
+    steps = [s.get("run", "") for s in job["steps"]]
+    built = [i for i, r in enumerate(steps) if all(f"{d} && npm ci --no-audit --no-fund && npm run build" in r
+                                                   for d in ("cd ts", "cd mcp"))]
+    ran = [i for i, r in enumerate(steps) if "tools/suite_shards.py" in r]
+    if not built or not ran or built[0] > ran[0]:
+        out.append("the shard does not build ts and ts/mcp before it runs its tests")
     return out
 
 
@@ -63,6 +70,11 @@ class SuiteShards(unittest.TestCase):
             with self.subTest(planted=key):
                 planted = {**job, "strategy": {"matrix": {**job["strategy"]["matrix"], key: value}}}
                 self.assertNotEqual(shard_problems(planted), [])
+        # a shard that leans on a build another module made: tests/test_oauth.py failed so when a new test file moved it
+        unbuilt = {**job, "steps": [s for s in job["steps"] if "npm run build" not in s.get("run", "")]}
+        self.assertEqual(shard_problems(unbuilt), ["the shard does not build ts and ts/mcp before it runs its tests"])
+        late = {**job, "steps": sorted(job["steps"], key=lambda s: "npm run build" in s.get("run", ""))}
+        self.assertEqual(shard_problems(late), ["the shard does not build ts and ts/mcp before it runs its tests"])
 
     def test_a_module_left_out_of_every_shard_fails(self) -> None:
         split = [shards.shard(i, 4) for i in range(4)]

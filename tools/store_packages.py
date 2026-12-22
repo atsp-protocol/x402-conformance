@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 STORE = Path("store")
 PACKAGES = ("openai", "teams", "connector-directory")
 AGENT_PLUGINS = "https://agent-plugins.org/schemas/1.0.0"
+ROOT_FILES = (".mcp.json", "gemini-extension.json")   # XC-339
 TEAMS_SCHEMA = "https://developer.microsoft.com/json-schemas/teams/v1.30/MicrosoftTeams.schema.json"
 
 
@@ -80,7 +81,7 @@ def intro(m: dict[str, Any], s: dict[str, Any], mcp: str, pages: dict[str, str])
 
 
 def outputs(root: Path = ROOT) -> dict[str, bytes]:
-    """Every file of every package, as path -> bytes."""
+    """Every file of every package and the two files at the root of the repository (ROOT_FILES), as path -> bytes."""
     brand = _brand()
     m, hosts = load(root, "registry/metadata.json"), load(root, "deploy/cloudflare/hosts.json")
     s = m["store"]
@@ -136,7 +137,14 @@ def outputs(root: Path = ROOT) -> dict[str, bytes]:
         "teams/intro.md": intro(m, s, mcp, pages), "teams/color.png": icon[192], "teams/outline.png": outline(brand, mark),
         "connector-directory/listing.json": text(listing), "connector-directory/icon.png": icon[512],
     }
-    return {f"{STORE}/{k}": v for k, v in files.items()}
+    # XC-339: two directories find a server by a file at the root of its repository. Each names the hosted server and
+    # nothing else, from the same values as the packages.
+    root_files = {
+        ".mcp.json": files["openai/mcp.json"],
+        "gemini-extension.json": text({"name": s["slug"], "version": version, "description": m["description"],
+                                       "mcpServers": {s["slug"]: {"httpUrl": mcp}}}),
+    }
+    return {f"{STORE}/{k}": v for k, v in files.items()} | root_files
 
 
 def same(brand: Any, path: str, old: bytes, new: bytes) -> bool:

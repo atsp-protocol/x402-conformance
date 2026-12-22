@@ -39,6 +39,12 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: examples/go/parity/go.mod, cache-dependency-path: examples/go/parity/go.sum }
       - run: pip install pyyaml==6.0.2
+      # Some tests start the built TypeScript server and say "build it first". In one process an earlier module had built
+      # it; a shard may hold such a test without that module, and which shard holds what changes with every new test file.
+      - name: Build what the tests start, so that no shard leans on another module's build
+        run: |
+          cd ts && npm ci --no-audit --no-fund && npm run build
+          cd mcp && npm ci --no-audit --no-fund && npm run build
       - run: PYTHONPATH=src python tools/suite_shards.py --run ${{ matrix.shard }}/4
   test:
     # The one check for the Python suite: it passes only when every shard and every check below passed on every version.

@@ -143,16 +143,31 @@ class TestKeys(unittest.TestCase):
         self.assertNotIn("throwaway keypairs from a directory", row)
 
 
+SITE_HOST = "atsp-protocol.github.io"
+
+
+def read_from_another_host(html: str) -> set[str]:
+    """The addresses (host and first path segment) a page's inline scripts name on a host other than the site's own.
+    The host is compared whole: a host that only begins with the site's name is another host. JSON-LD is data."""
+    reads: set[str] = set()
+    for attrs, code in re.findall(r"<script\b([^>]*)>(.*?)</script\b[^>]*>", html, re.S | re.I):
+        if "application/ld+json" not in attrs.lower():
+            reads |= set(re.findall(r"https?://([a-z0-9.-]+(?:/[a-z0-9._-]+)?)", code, re.I))
+    return {r for r in reads if r.split("/", 1)[0].lower() != SITE_HOST}
+
+
 class BadgeTerms(unittest.TestCase):
     def test_the_badge_terms_name_what_the_site_reads_from_another_host(self):
         terms = " ".join((ROOT / "docs" / "BADGE.md").read_text(encoding="utf-8").split())
-        reads = set()
+        reads: set[str] = set()
         for page in (ROOT / "docs" / "site").rglob("*.html"):
-            for attrs, code in re.findall(r"<script\b([^>]*)>(.*?)</script>", page.read_text(encoding="utf-8"), re.S | re.I):
-                if "application/ld+json" not in attrs.lower():
-                    reads |= set(re.findall(r"https?://([a-z0-9.-]+(?:/[a-z0-9._-]+)?)", code, re.I))
-        reads = {r for r in reads if not r.startswith("atsp-protocol.github.io")}
+            reads |= read_from_another_host(page.read_text(encoding="utf-8"))
         self.assertTrue(reads, "the stats page reads the hosted counters")
+        own = f'<script>fetch("https://{SITE_HOST}/x402-conformance/a.json")</script>'
+        self.assertEqual(read_from_another_host(own), set())
+        for planted in (f'<script>fetch("https://{SITE_HOST}.evil.example/a")</script>',
+                        '<script>fetch("https://evil.example/a")</script >'):
+            self.assertEqual(len(read_from_another_host(planted)), 1, planted)
         for r in reads:
             self.assertIn(r, terms, "docs/BADGE.md names each address the site reads from another host")
 
