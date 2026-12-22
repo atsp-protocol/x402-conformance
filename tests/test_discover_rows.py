@@ -512,7 +512,8 @@ class World(unittest.TestCase):
             s["search"][0]["items"].append(s["repositories"][full])
         text = json.dumps(self.TA.run_doc(self.commit, **{"row": slug, **run_over}), sort_keys=True)
         self.a_run(s, full, rid, path, day)
-        s["artifacts"][rid] = [{"id": int(rid), "name": "x402-conformance-run", "expired": expired, "size_in_bytes": size, "text": text}]
+        s["artifacts"][rid] = [{"id": int(rid), "name": "x402-conformance-run", "expired": expired, "size_in_bytes": size,
+                                "text": text}]
         if signer:
             s["signed"][hashlib.sha256(text.encode()).hexdigest()] = {"workflow": signer, "commit": self.commit, "run": rid}
         _save(self.env["GH_DOUBLE"], s)

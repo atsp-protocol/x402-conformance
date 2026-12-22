@@ -1104,6 +1104,7 @@ class DiscoveredRows(unittest.TestCase):
     """XC-344: a proposal and a removal, as the discovery job opens them, through the merge job as it runs live."""
 
     def setUp(self) -> None:
+        sys.path.insert(0, os.path.join(ROOT, "tests"))   # CI runs this module alone
         import test_discover_rows as W  # noqa: PLC0415 - it builds on this module
         self.w = W.World()
         self.w.setUp()
