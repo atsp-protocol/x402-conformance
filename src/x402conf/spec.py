@@ -58,6 +58,10 @@ EVIDENCE_FORMAT: Final = "x402-conformance-evidence/2"
 _LIVE = "py:tests.test_live.Live."
 _OFF = "py:tests.test_offline.Offline."
 _DISC = "py:tests.test_discovery_pacing.Discovery."
+_CHAL = "py:tests.test_challenge_checks.Challenge."
+_TOKEN = "py:tests.test_token_domain.TokenDomain."
+_LINT = "py:tests.test_bazaar_lint.BazaarLint."
+_DECL = "py:tests.test_payment_first.DeclaredRequest."
 _TS_OK = "ts:the example server passes R0-R10"
 _TS_STOCK = "ts:a stock @x402/express server with default settings passes every check"
 _TS_BIND = "ts:R11 control: the stock @x402/express server passes R11"
@@ -109,12 +113,60 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                      "is authoritative)",
             "controls": [_DISC + "test_p10_manifest_matches_live_offer"],
             "faulty": [_DISC + "test_p10_unlisted_offsite_and_stale_terms", _DISC + "test_p10_atomic_amount_mismatch"]},
+    # XC-346. "listing": False is the mark of XC-345: an id added after 1.8.0 decides no listing.
+    "P11": {"profile": "resilience", "listing": False,
+            "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves "
+                     "the body to the server; a client that reads a body with other terms is misled (a warning)",
+            "controls": [_CHAL + "test_a_body_that_agrees_and_an_answer_without_a_json_body_pass_p11",
+                         "ts:the hardened example passes P11 and P12"],
+            "faulty": [_CHAL + "test_a_body_with_other_terms_than_the_header_fails_p11_as_a_warning",
+                       "ts:P11 a body with other terms than the header is a warning"]},
+    "P12": {"profile": "resilience", "listing": False,
+            "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a "
+                     "client that gives up after 10 seconds never sees a slower one (a warning)",
+            "controls": [_CHAL + "test_a_warning_on_a_new_check_leaves_the_exit_code_as_it_was",
+                         "ts:the hardened example passes P11 and P12"],
+            "faulty": [_CHAL + "test_a_402_after_more_than_ten_seconds_fails_p12_as_a_warning",
+                       "ts:P12 a 402 after more than ten seconds is a warning"]},
+    # XC-347. When the 402 carries the bazaar extension; Python grades P9 beside it. It decides no listing (XC-345).
+    "P13": {"profile": "resilience", "listing": False,
+            "basis": "No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): "
+                     "bodyFields is not a field of the pinned extension, which names body and bodyType, and by "
+                     "sellers' reports some validators refuse a NUL escape in a schema pattern (a warning)",
+            "controls": [_LINT + "test_a_clean_declaration_passes_p13_and_p9_reads_as_before", "ts:P13 control"],
+            "faulty": [_LINT + "test_bodyfields_fails_p13_as_a_warning",
+                       _LINT + "test_a_nul_escape_in_a_pattern_fails_p13_as_a_warning",
+                       "ts:P13 bodyFields is a warning", "ts:P13 a NUL escape in a pattern is a warning"]},
+    # XC-348. Only when the caller declares the request (resource --method POST --body FILE). It decides no listing.
+    "P14": {"profile": "resilience", "listing": False,
+            "basis": "No rule in the pinned spec: a seller may refuse an empty or invalid body before it asks for "
+                     "payment. P14 applies only when the caller declares the request, its method and a body: a "
+                     "declared request answered with another 4xx than 402 shows a buyer no price (a warning)",
+            "controls": [_DECL + "test_a_declared_request_answered_402_passes_p14", "ts:P14 control",
+                         "ts:the hardened example passes P14"],
+            "faulty": [_DECL + "test_a_declared_request_answered_400_404_or_405_fails_p14_as_a_warning",
+                       "ts:P14 a declared request answered 400 is a warning"]},
+    # XC-353. It has spec text and fails as an error; like every id added after 1.8.0 it decides no listing (XC-345).
+    "P15": {"profile": "normative", "listing": False,
+            "basis": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 "
+                     "domain version, both required; a payment signed under another name or version is refused. Graded "
+                     "for the tokens whose domain the suite has read from the contract",
+            "controls": [_TOKEN + "test_the_recorded_name_and_version_pass_p15", "ts:P15 control"],
+            "faulty": [_TOKEN + "test_a_name_or_version_other_than_the_tokens_own_fails_p15",
+                       "ts:P15 a name other than the token's own fails"]},
     "F1": {"profile": "normative", "basis": "V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed",
            "controls": [_OFF + "test_reference_passes_all"], "faulty": ["fault:open_on_malformed", "fault:lenient_amounts"]},
     "F2": {"profile": "normative", "basis": "SVM exact 1.1 and V2 9: an amount below the requirement is rejected",
            "controls": [_OFF + "test_reference_passes_all"], "faulty": ["fault:accept_dust"]},
     "F3": {"profile": "normative", "basis": "SVM exact, Duplicate Settlement Mitigation: duplicate_settlement",
            "controls": [_OFF + "test_reference_passes_all"], "faulty": ["fault:no_dup_cache"]},
+    "F3a": {"profile": "resilience",
+            "basis": "SVM exact and XRPL exact, Duplicate Settlement Mitigation: duplicate_settlement; V2 9 lists the "
+                     "other reasons. The spec names no reason for a duplicate on other schemes, so a refused "
+                     "duplicate whose reason is missing, unlisted or the one an invalid payment gets is a warning",
+            "controls": [_OFF + "test_reference_passes_all"],
+            "faulty": ["fault:dup_same_reason", "fault:dup_no_reason", "fault:dup_unlisted_reason"],
+            "listing": False},
     "F4": {"profile": "security-profile", "basis": "V2 10.1 replay prevention; one memo or nonce, one purchase",
            "controls": [_OFF + "test_reference_passes_all"], "faulty": ["fault:no_memo_check"]},
     "F5": {"profile": "normative", "basis": "V2 9: settlement_pending is non-terminal and MUST carry transaction and "
@@ -362,6 +414,19 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                       "ts:C8 not_base64: a client that sends the header as not base64 fails, naming it, and nothing settles",
                       "ts:C8 not_object: a client that sends the header as base64 but not a JSON object fails, naming it, "
                       "and nothing settles"]},
+    # XC-350. Both decide no listing (XC-345), and neither is among the checks a client row's run grades.
+    "C10": {"profile": "normative", "listing": False,
+            "basis": 'V2, extensions: "The client must include at least the info received; it may append additional '
+                     'info but cannot delete or overwrite existing info" (x402-specification-v2.md)',
+            "controls": ["ts:C10 control: the stock client sends back the extensions it was offered"],
+            "faulty": ["ts:C10 dropped: a client that leaves an offered extension out fails",
+                       "ts:C10 changed: a client that overwrites an offered extension fails"]},
+    "C11": {"profile": "resilience", "listing": False,
+            "basis": "the x402 specification sets no number of payment attempts; a seller that answers 402 to every "
+                     "paid request takes payment after payment from a client with no limit of its own: hardening, "
+                     "reported as a warning",
+            "controls": ["ts:C11 control: the stock client pays at most twice"],
+            "faulty": ["ts:C11 a client that pays on every 402 fails as a warning"]},
     "C7": {"profile": "security-profile",
            "basis": "a client that follows a redirect on its paid request can send the signed payment to an origin "
                     "the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening",
@@ -498,6 +563,16 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                      "headers is refused with a structured 4xx before any /settle, never served",
             "controls": ["ts:R31 control: a server that refuses duplicate payment headers with a structured 400 passes"],
             "faulty": ["ts:R31 catches a server that accepts a conflicting duplicate PAYMENT-SIGNATURE header"]},
+    # XC-351. Only with probe --browser, on loopback. It decides no listing (XC-345).
+    "R32": {"profile": "resilience", "listing": False,
+            "basis": "the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page "
+                     "reads a response header only when the server exposes it, and a preflight must allow "
+                     "PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning",
+            "controls": ["ts:R32 control: the hardened example exposes the payment headers and its preflight allows "
+                         "the payment header"],
+            "faulty": ["ts:R32 the stock example fails as a warning",
+                       "ts:R32 a server that exposes neither header fails as a warning",
+                       "ts:R32 a preflight that does not allow PAYMENT-SIGNATURE fails as a warning"]},
     "R11g": {"profile": "security-profile",
              "basis": "a route priced by POST request body binds the payment to the body it priced: a payment quoted "
                       "for a cheaper body presented with a dearer body is refused before /settle",

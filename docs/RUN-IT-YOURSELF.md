@@ -12,7 +12,7 @@ Try it first against the bundled mock: no project, no wallet, no chain.
 <!-- runnable: cli subst="npx -y x402-conformance-svm=node ts/dist/src/cli.js;pipx run --spec x402-conformance x402conf=python3 -m x402conf" -->
 ```
 npx -y x402-conformance-svm demo                       # R0-R10 against a bundled mock resource server
-pipx run --spec x402-conformance x402conf demo         # S0-S4, P1-P7 and the F1-F23, F14a and S5 self-test against a bundled mock
+pipx run --spec x402-conformance x402conf demo         # S0-S4, P1-P7 and the F1-F23, F3a, F14a and S5 self-test against a bundled mock
 ```
 
 Then your own server, on loopback, behind the facilitator double (Solana devnet or Base Sepolia ids):
@@ -75,8 +75,8 @@ jobs:
 ```
 
 The job summary lists every check and ends with the "Tested with x402-conformance" line and the version. The
-`evidence`, `row`, `attest` and `not-applicable` inputs came in 1.7.0, so pin `@v1.7.0` or follow `@v1`; an attestation
-made with `@main` is listed with the suite version it was tested with until a release is pinned.
+`evidence`, `row`, `attest` and `not-applicable` inputs came in 1.7.0, so every 2.x release has them: follow `@v2`, or
+pin one (`@v2.0.0`); an attestation made with `@main` is listed with the suite version it was tested with until a release is pinned.
 
 ## MCP
 

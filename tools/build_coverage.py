@@ -48,7 +48,7 @@ for _i in ("P1", "P2", "P3", "P4", "P5", "P6", "P7"):
                 "(the demo's own server)")
 for _i in ("F1", "F2", "F3", "F4", "F5", "F6"):
     RUNS[_i] = "`x402conf offline`, `x402conf demo`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)"
-for _i in ("F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "F14a", "F15", "F20", "F21", "F22", "F23"):
+for _i in ("F3a", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "F14a", "F15", "F20", "F21", "F22", "F23"):
     RUNS[_i] = "`x402conf offline`, `x402conf demo`"
 RUNS["F16"] = "`python3 -m unittest tests.test_offline.F16`"
 RUNS["C4"] = "`node --test` on `ts/test/c4-resume.test.ts`"
@@ -56,6 +56,8 @@ RUNS["C5"] = "library only: `checkClientRejectsPaymentRequiredContent` from `x40
 RUNS["C6"] = "library only: `checkClientReportsPrice` from `x402-conformance-svm`, loopback"
 RUNS["C7"] = "library only: `checkClientRedirect` from `x402-conformance-svm`, loopback"
 RUNS["C8"] = "library only: `checkClientHeaderEncoding` from `x402-conformance-svm`, loopback"
+RUNS["C10"] = "library only: `checkClientEchoesExtensions` from `x402-conformance-svm`, loopback"
+RUNS["C11"] = "library only: `checkClientStopsPaying` from `x402-conformance-svm`, loopback"
 for _i in ("R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"):
     RUNS[_i] = ("`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, "
                 "MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)")
@@ -80,6 +82,7 @@ for _i, _fn in LIB.items():
 FULL = ("R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30")
 for _i in FULL:
     RUNS[_i] = f"`x402conf-svm probe --full`, Action `full`, and `{LIB[_i]}` from `x402-conformance-svm`"
+RUNS["R32"] = "`x402conf-svm probe --browser`, Action `browser`, and `probeBrowserClient` from `x402-conformance-svm`"
 for _i in ("U1", "U2", "U3"):
     RUNS[_i] = "library only: `probeUpto` from `x402-conformance-svm`"
 for _i in ("B1", "B2", "B3"):
@@ -90,6 +93,17 @@ RUNS["R24"] = ("`x402conf-svm live` and `x402conf resource --malformed-header` (
                "from `x402-conformance-svm`")
 RUNS["X1"] = "`x402conf-svm mcp` (one unpaid tools/call, paced), and `checkMcpPaymentRequired` from `x402-conformance-svm`"
 RUNS["P9"] = "`x402conf resource`, when the 402 carries the bazaar extension"
+# XC-347: graded wherever P1 is, the hosted tool too, when the 402 carries the bazaar extension (the demo's does not)
+RUNS["P13"] = ("`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest "
+               "`check_payment_required`, MCP `x402_check_payment_required`, when the 402 carries the bazaar extension")
+RUNS["P14"] = "`x402conf resource` and `x402conf-svm resource`, with `--method POST --body FILE`"
+# XC-346: graded from the same one unpaid request as P1 to P7, wherever those run
+for _i in ("P11", "P12"):
+    RUNS[_i] = RUNS["P1"]
+# XC-353: the same one request, read once more; not the demo, whose own route offers on Solana devnet
+RUNS["P15"] = ("`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest "
+               "`check_payment_required`, MCP `x402_check_payment_required`, when an EVM exact offer names a token whose "
+               "signing name the suite has read from its contract")
 RUNS["P10"] = "`x402conf resource --well-known`, or `x402conf resource --well-known-url` for a manifest elsewhere on the origin"
 
 
@@ -129,7 +143,11 @@ for _i in ("S0", "S1", "S2", "S3", "S4"):
 ROUTES["S5"] = _route(["offline_double"], "a facilitator implementation with supported()", [])
 for _i in ("P1", "P2", "P3", "P4", "P5", "P6", "P7"):
     ROUTES[_i] = _route(["live_read_only", "hosted", "own_ci"], "a paid URL", ["GET"], hosted=(CHECK_TOOL, FULL_TOOL))
+for _i in ("P11", "P12"):
+    ROUTES[_i] = dict(ROUTES["P1"])
+ROUTES["P15"] = {**ROUTES["P1"], "needs": "a paid URL with an EVM exact offer for a token the suite has read"}
 ROUTES["P9"] = _route(["live_read_only"], "a paid URL whose 402 carries the bazaar extension", ["GET"])
+ROUTES["P13"] = {**ROUTES["P1"], "needs": "a paid URL whose 402 carries the bazaar extension"}
 ROUTES["P10"] = _route(["live_read_only"], "a paid URL whose host serves /.well-known/x402", ["GET"])
 for _i in (i for i in RUNS if i.startswith("F")):
     ROUTES[_i] = _route(["offline_double"], "a facilitator implementation, or none to run it on the suite's doubles", [])
@@ -140,13 +158,15 @@ for _i in (i for i in RUNS if i.startswith(("R", "W", "U", "B"))):
     ROUTES[_i] = _route(["fault_injected_local"], "your paid route on loopback, using the double as its facilitator",
                         ["GET", "POST"], keys=THROWAWAY)
 for _i in ("R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R11a", "R11b", "R11c", "R11d",
-           "R11e", "R11f", "R14", "R20", "R20a", "R20b", "R20c", *FULL):
+           "R11e", "R11f", "R14", "R20", "R20a", "R20b", "R20c", *FULL, "R32"):
     ROUTES[_i]["kinds"] = ["fault_injected_local", "own_ci"]
 ROUTES["R16a"] = _route(["live_read_only", "hosted"], "a paid URL that answers GET", ["HEAD"], permission=RECORD,
                         hosted=(FULL_TOOL,))
 ROUTES["R24"] = _route(["live_read_only", "hosted"], "a paid URL", ["GET"], permission=RECORD, hosted=(FULL_TOOL,))
 ROUTES["D1"] = _route(["live_read_only", "hosted"], "a facilitator's base URL", ["GET"], permission=RECORD,
                       hosted=(FULL_TOOL,))
+ROUTES["P14"] = _route(["live_read_only"], "a paid URL, with the method and the body the route is declared to take",
+                       ["POST"], permission=OFF_LOOPBACK)
 ROUTES["G1"] = _route(["live_read_only"], "an A2A agent's URL and the HTTP route it mirrors", ["POST", "GET"],
                       permission=OFF_LOOPBACK)
 ROUTES["X1"] = _route(["live_read_only"], "a paid MCP server's Streamable HTTP URL and a tool name", ["POST"],
@@ -158,7 +178,7 @@ for _i in (i for i in RUNS if i.startswith("C")):
 # The statuses a result can carry besides pass and fail.
 #   unsupported     nothing was graded: the target offers nothing this check can grade, or it was not run
 #   not_applicable  the check does not apply to this target
-NOT_APPLICABLE = {"P1", "C2", "C3", "C5", "C6", "C7", "C8"}
+NOT_APPLICABLE = {"P1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11"}
 NEVER_UNSUPPORTED = {i for i in RUNS if i[0] in "SFP"} | {"C4"}
 
 

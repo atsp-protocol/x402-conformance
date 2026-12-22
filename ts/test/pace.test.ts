@@ -103,7 +103,9 @@ test("pace: x402conf-svm live grades P1-P7, R16a and R24, logs every request it 
     const full = await run("--min-interval", "0", "--out", report);
     assert.equal(full.code, 0, full.err);
     const doc = JSON.parse(readFileSync(report, "utf8"));
-    assert.deepEqual(doc.checks.map((c: any) => c.check.split(" ")[0]), ["P1", "P2", "P6", "P3", "P4", "P5", "P7", "R16a", "R24"]);
+    // XC-346: P12 and P11 are graded from the same one GET; XC-353: so is P15, after P5
+    assert.deepEqual(doc.checks.map((c: any) => c.check.split(" ")[0]),
+      ["P1", "P12", "P2", "P6", "P11", "P3", "P4", "P5", "P15", "P7", "R16a", "R24"]);
     assert.ok(doc.checks.every((c: any) => c.pass), JSON.stringify(doc.checks));
     // Two requests are shared: the unpaid GET the P checks grade and R16a's HEAD. R24 sends one request per malformed
     // header it tries, and its own unpaid requests when it reports them. The count is derived from the run, so it

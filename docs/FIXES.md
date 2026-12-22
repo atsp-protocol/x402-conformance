@@ -80,6 +80,18 @@ Mitigation) and answer `duplicate_settlement` on a hit. Make check-and-insert at
 write double-credits under concurrency (see `racy_not_nodup` in the Lean models). Record the key once the outcome is
 final, so a retried `settlement_pending` still reaches its result (F7).
 
+## F3a
+**What failed.** Your facilitator refused the second settlement of a payment that had already settled, which is right,
+and the reason it gave does not say so: there was no reason, or one the specification does not list, or the same reason
+it gives a payment that was never valid. This is a warning, not an error.
+**Why it matters.** A seller reads that reason to decide what to tell its customer. Told only that the payment is
+invalid, it cannot tell "this already settled" from "this was never good": it either serves a second time or turns
+away a customer who paid.
+**How to fix it.** Answer a duplicate with a reason of its own. The SVM and XRPL exact schemes name it,
+`duplicate_settlement` (Duplicate Settlement Mitigation); on other schemes the specification names none, so use that
+one or another reason of V2 section 9 that you give nothing else. Where you can, name the first transaction beside it.
+This check decides no listing in the matrix.
+
 ## F4
 **What failed.** A memo or nonce that was already used settled again in a new transaction.
 **Why it matters.** If your server ties one purchase to one memo, two transactions with the same memo can unlock two
@@ -218,6 +230,57 @@ asset, payTo, or an atomic `amount`) match none of the live offers. It is a warn
 routes or advertises a price or recipient you no longer use, and an off-host entry is ignored by careful consumers.
 **How to fix it.** Generate the manifest from the same route configuration as the payment middleware, list every paid
 URL on your own host, and keep `payTo`, `asset`, `network` and `amount` in step with the 402.
+
+## P11
+**What failed.** Your 402 carries the terms twice, in the `PAYMENT-REQUIRED` header and in a JSON body with `accepts[]`,
+and an offer in the body states another `network`, `asset`, `payTo` or amount than every offer of the header. It is a
+warning: the pinned spec puts the terms in the header and has no rule for the body.
+**Why it matters.** A crawler or a simple client that reads only the body is told a price or a recipient that your
+server does not hold it to. It declines a route it could afford, or signs terms the server then refuses.
+**How to fix it.** Build the body from the same object as the header, or send no terms in the body at all: an empty
+object, or an error message, misleads nobody. A V1 body beside a V2 header must state the same amount and recipient.
+
+## P12
+**What failed.** The unpaid request was answered 402, and the answer took more than 10 seconds. It is a warning: the
+pinned spec sets no time for the 402 (`maxTimeoutSeconds` bounds the payment, not the wait for the challenge).
+**Why it matters.** Many clients and agents stop waiting after 10 seconds. They never see your price and record the
+route as dead, and a catalogue that probes it does the same.
+**How to fix it.** Answer the 402 before any slow work: it needs only the route's price, not the handler. On a host
+that sleeps when idle, keep an instance warm or wake it on a schedule, and measure the first request after an idle hour.
+
+## P13
+**What failed.** The bazaar declaration in your 402 holds one of two known traps: a member named `bodyFields`, in the
+example (`info`) or in your schema's properties, or a NUL escape in a `pattern` of your schema. It is a warning: P9
+holds the example to your own schema, and your schema allows it.
+**Why it matters.** The pinned bazaar extension names the request body's fields `body` and `bodyType`. A catalogue that
+reads the extension's own shape finds no body under `bodyFields` and lists nothing, without an error you would see.
+Some validators refuse a schema whose pattern holds a NUL escape, and the route is left out of the index.
+**How to fix it.** Name the fields `body` and `bodyType`, as the extension does. Write a pattern without a NUL: if the
+point is "no control characters", say which characters are allowed instead.
+
+## P14
+**What failed.** You gave the suite the request your route is declared to take, its method and a body, and the route
+answered that unpaid request with a 400, 404 or 405 where a 402 is due. It is a warning: the spec does not say which
+comes first, the check of the input or the 402.
+**Why it matters.** A buyer's client sends the request your listing or schema describes and expects the price. It gets
+an error with no offer in it, so it cannot pay, and the route looks broken or unpaid to it. Refusing an empty or
+invalid body before you ask for payment is right, and is not what this check grades.
+**How to fix it.** Send the same request yourself, without a payment, and read the answer. If the body is valid by your
+own schema, answer 402 with the offer. If your validation is stricter than the schema you publish, bring the two in
+line. If the route takes another method, answer 405 with an `Allow` header that names it, and list that method.
+`ts/example/hardened-server.ts` takes `POST /paid` this way: a body that is no JSON object gets 400, any JSON object
+gets the 402.
+
+## P15
+**What failed.** An EVM `exact` offer in your 402 states an EIP-712 `name` or `version` in `extra` that is not the one
+its token contract signs under. The result names the offer, what it states, and what the contract was read to hold.
+**Why it matters.** The buyer signs the payment over the domain your offer states, and the token contract checks the
+signature against its own. They differ, so every payment for that offer is refused, and nothing tells the buyer why. It
+happens when the name is copied from an example: USDC signs as `USDC` on Base Sepolia and as `USD Coin` on Base.
+**How to fix it.** State the token's own values. Read them from the contract on the network you offer, `name()` and
+`version()`, or take them from the table in `src/x402conf/token_domains.py`, where each row names the block it was read
+at. If you offer on a testnet and on mainnet, set them per network and never share one constant between the two.
+This check fails as an error. It decides no listing in the matrix.
 
 ## F12
 **What failed.** The offline check asked the facilitator to verify a well-formed payment on a network no facilitator
@@ -439,7 +502,7 @@ after misses every request that arrives in between, and charges each of them.
 id, bound to the payer) before anything is awaited, then let a request that finds a reservation wait for it and serve
 the result with the original `PAYMENT-RESPONSE`. Drop the reservation if the request ends without a settlement, so the
 next one can pay (see `ts/example/replica-server.ts`).
-**In a working server.** [hardened-server.ts, lines 125 to 136](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L125-L136).
+**In a working server.** [hardened-server.ts, lines 148 to 159](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L148-L159).
 
 ## R13
 **What failed.** The same payment-identifier id sent to two replicas of the service, one after the other and then to
@@ -497,7 +560,7 @@ client for headers only, and a client or crawler that probes with `HEAD` pays fo
 **How to fix it.** Match `HEAD` against the `GET` route so the paywall applies, and when a `HEAD` carries a payment
 answer 402 asking the client to retry as `GET`, without calling `/verify` or `/settle`.
 `ts/example/head-server.ts` shows one way to do it.
-**In a working server.** [hardened-server.ts, lines 97 to 102](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L97-L102).
+**In a working server.** [hardened-server.ts, lines 120 to 125](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L120-L125).
 
 ## R16a
 **What failed.** The probe sent an unpaid `HEAD` to your paid `GET` route. Your server neither answered it 402 with a
@@ -543,7 +606,7 @@ is gone for as long as the entry is fresh.
 **How to fix it.** Send `Cache-Control: private, no-store` on every paid response (and `Vary: PAYMENT-SIGNATURE` if
 you want a private cache to key on the payment). Set it in the payment layer, not in each handler, so no route can
 forget it (see `ts/example/cache-server.ts`).
-**In a working server.** [hardened-server.ts, lines 60 to 65](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L60-L65).
+**In a working server.** [hardened-server.ts, lines 71 to 76](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L71-L76).
 
 ## R18
 **What failed.** While a settlement was pending, lost or late, your server served the content before the payment was
@@ -560,7 +623,7 @@ payment; keep retrying the same `/settle` body until it is final (F7). On a time
 served against the payment. When a resend of that payment gets `duplicate_settlement` and you have no record of
 serving it, your own earlier settle completed and only its answer was lost: the payment is final, so serve the content
 once and record it, then refuse a later repeat with the payment named.
-**In a working server.** [hardened-server.ts, lines 138 to 148](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L138-L148).
+**In a working server.** [hardened-server.ts, lines 161 to 171](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L161-L171).
 
 ## R19
 **What failed.** On a route whose offer declares `extra.paymentFlow` `upfront` or `escrow`, your server served the
@@ -707,6 +770,17 @@ Settle before you serve (see `ts/example/preempt-server.ts`).
 **Why it matters.** The V2 HTTP transport defines the header as base64-encoded JSON, a PaymentPayload object, whatever the scheme. A seller that follows the transport cannot read any other form and refuses the payment.
 **How to fix it.** Serialise the PaymentPayload to JSON and base64-encode it with the standard alphabet before you set the header (`encodePaymentSignatureHeader` in `@x402/core/http` does both).
 
+
+## C10
+**What failed.** The route's 402 offered an extension, and the payment your client sent did not carry it, or carried it with a member of its `info` missing or changed. The result says which, and names the extension.
+**Why it matters.** The specification says that a client echoes the extensions it is offered: it "must include at least the info received; it may append additional info but cannot delete or overwrite existing info". A seller builds on getting them back: with `payment-identifier`, for example, a payment without the extension is not deduplicated, and a retry can be charged twice.
+**How to fix it.** Copy `extensions` from the `PaymentRequired` you received into the `PaymentPayload` you send, and add to an extension's `info` without replacing what is there. The stock `@x402/fetch` client does this; a client that builds the payload by hand has to do it itself.
+
+## C11
+**What failed.** The seller answered 402 to every paid request, and your client paid more than twice for one call.
+**Why it matters.** Each 402 after a payment looks like "pay and try again". A client with no limit of its own signs payment after payment for a resource it never gets, to a seller that is broken or dishonest. The specification sets no number of attempts, so C11 is a warning and never fails a run.
+**How to fix it.** Count the payments you sign for one call and stop after the second: return the 402 to your caller, with the seller's reason, and let the caller decide. A fresh payment after one refusal is reasonable; a third is not.
+
 ## C4
 **What failed.** After a settle, the client had not stored its own record, and a resume of the same job signed a second payment.
 **Why it matters.** The job was already settled. A second signature is a second payment for the same job key.
@@ -783,7 +857,7 @@ written, keyed by route and by the payment-identifier `id` or, without one, by t
 payment from that record with the original `PAYMENT-RESPONSE`. A server that cancels the purchase when the client goes
 away must do so before it calls `/settle`; once `/settle` has been called, the record is what makes the abort
 recoverable. `ts/example/retry-server.ts` shows the record.
-**In a working server.** [hardened-server.ts, lines 70 to 76](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L70-L76).
+**In a working server.** [hardened-server.ts, lines 81 to 87](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L81-L87).
 
 ## R24
 **What failed.** The probe sent your paid route payment headers that were not base64, base64 that was not JSON, and
@@ -857,13 +931,13 @@ the result you do return (see `ts/example/mcp-server.ts`).
 **What failed.** After `/verify` timed out, returned a 5xx, a non-JSON or truncated body, dropped the connection or returned `isValid: false`, the server served content, reported a successful `PAYMENT-RESPONSE`, called `/settle`, or executed its handler.
 **Why it matters.** The verification step gates the resource. A failed or incomplete verification must fail closed or the buyer gets content with no confirmed payment.
 **How to fix it.** Treat any `/verify` failure, exception, malformed answer or `isValid: false` as a refusal: answer 402 with a reason, run no handler, call no `/settle`, and emit no success response.
-**In a working server.** [hardened-server.ts, lines 117 to 122](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L117-L122).
+**In a working server.** [hardened-server.ts, lines 140 to 145](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L140-L145).
 
 ## R28
 **What failed.** Concurrent requests carrying the identical signed `PAYMENT-SIGNATURE` were served more than once or called `/settle` more than once.
 **Why it matters.** One signed payment is one grant; a non-atomic check-then-set lets the same payment race through several times.
 **How to fix it.** Reserve the payment key atomically before any await and settle once; serve at most one request and return a conflict/refusal for duplicates.
-**In a working server.** [hardened-server.ts, lines 104 to 115](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L104-L115).
+**In a working server.** [hardened-server.ts, lines 127 to 138](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L127-L138).
 
 ## R29
 **What failed.** An unpaid request executed the protected handler (the execution counter moved) even though the server answered 402.
@@ -874,9 +948,15 @@ the result you do return (see `ts/example/mcp-server.ts`).
 **What failed.** A successful `PAYMENT-RESPONSE` had an empty transaction or a network other than the offer's, a failed settlement reported success, or a failed response carried no `errorReason`.
 **Why it matters.** Clients and reconciliation tooling rely on a well-formed `SettlementResponse` to identify the payment on chain.
 **How to fix it.** Emit `success: true` with the non-empty transaction and the offer's network only when settlement succeeded; on failure emit `success: false` with a non-empty `errorReason`.
-**In a working server.** [hardened-server.ts, lines 150 to 153](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L150-L153).
+**In a working server.** [hardened-server.ts, lines 173 to 176](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L173-L176).
 
 ## R31
 **What failed.** A request with duplicate or conflicting `PAYMENT-SIGNATURE` headers was served or reached `/settle` instead of getting a structured 400/402.
 **Why it matters.** Proxies and app servers may read different copies of a duplicate header, letting an attacker smuggle a second payment or bypass the paywall.
 **How to fix it.** Reject any request with more than one `PAYMENT-SIGNATURE` header with a structured 400 or 402 before verification and settlement.
+
+## R32
+**What failed.** The probe sent what a page in a browser sends: an `Origin` header on the unpaid and on the paid request, and a preflight (`OPTIONS`) before the paid one. Your server did not allow the page's origin, did not expose `PAYMENT-REQUIRED` or `PAYMENT-RESPONSE` in `Access-Control-Expose-Headers`, or its preflight did not allow the header `PAYMENT-SIGNATURE`. The result's `problems` say which.
+**Why it matters.** A browser hides every response header a server does not expose, and blocks a request with a header the preflight did not allow. A server that works from a script then fails for every client that runs in a page: it never sees the price, or its payment is never sent. The x402 specification has no rule for this, so R32 is a warning and never fails a run; CORS is your application's to add: the stock `@x402/express` middleware sets none of these headers.
+**How to fix it.** If pages are meant to call your route: answer `OPTIONS` with 204, `Access-Control-Allow-Origin` and `Access-Control-Allow-Headers: PAYMENT-SIGNATURE` (and the others you take), and send `Access-Control-Allow-Origin` and `Access-Control-Expose-Headers: PAYMENT-REQUIRED, PAYMENT-RESPONSE` on every answer of the route, the 402 included. If no page should call it, leave it as it is: the warning then states what you chose.
+**In a working server.** [hardened-server.ts, lines 89 to 95](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L89-L95).

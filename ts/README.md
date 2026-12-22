@@ -8,8 +8,9 @@ is historical: it grades Base Sepolia too. The double never touches a chain, a k
 ```
 npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --out results.json
 npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --full   # + R12, R16, R17, R18, R23, R27, R28, R30
-npx -y x402-conformance-svm resource --url https://your.api/paid --out answer.json   # P1-P7: one unpaid GET, any network
-npx -y x402-conformance-svm live --url https://your.api/paid --out live.json       # P1-P7, R24 (+ R16a with --operator-permission off loopback), 5 s apart
+npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --browser   # + R32: a page in a browser can read the payment (a warning, never a failed run)
+npx -y x402-conformance-svm resource --url https://your.api/paid --out answer.json   # P1-P7, P11, P12, P15 (P13 with bazaar; P14 with --method POST --body FILE): one unpaid request, any network
+npx -y x402-conformance-svm live --url https://your.api/paid --out live.json       # P1-P7, P11-P13, P15, R24 (+ R16a with --operator-permission off loopback), 5 s apart
 npx -y x402-conformance-svm mcp --url https://your.api/mcp --tool <paid-tool>       # X1, P3-P5, P7: one unpaid tools/call
 npx -y x402-conformance-svm demo                                                     # R0-R10 against a bundled mock, no wallet
 npx -y x402-conformance-svm --help
@@ -127,6 +128,8 @@ them.
 | C6 | `checkClientReportsPrice(client, url, double)` | when you report a 402's price to your caller, report `PAYMENT-REQUIRED`'s amount and network, not a JSON body that disagrees |
 | C7 | `checkClientRedirect(client, url, double, { sameOrigin? })` | send your paid request with redirect 'manual', or drop `PAYMENT-SIGNATURE` before you follow a redirect, so another origin never receives the signed payment |
 | C8 | `checkClientHeaderEncoding(client, url, double)` | send `PAYMENT-SIGNATURE` as base64-encoded JSON, never raw JSON or another encoding |
+| C10 | `checkClientEchoesExtensions(client, url, double)` | send back every extension the route offered, with the info it received unchanged; what you add is no fault |
+| C11 | `checkClientStopsPaying(client, url)` | stop after two payments when the seller answers 402 to every paid request (a warning: the specification sets no number) |
 | W1-W3 | `probeSiwx(url, double)` | on a paid route that declares sign-in-with-x: check `domain` and `uri` against the configured origin, never `Host` (W1); take each nonce once (W2); refuse a stale, future or expired message (W3). Needs `@x402/extensions` and `viem` |
 
 C2 and C3 take `{ signsPayments: false }` for a client that has no payment path by design: if it signs nothing the

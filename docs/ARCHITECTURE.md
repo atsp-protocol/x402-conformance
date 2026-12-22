@@ -12,7 +12,7 @@ flowchart LR
     PROBE[x402conf-svm probe<br/>R0-R11, R14, R20] --> DBL[Facilitator double<br/>loopback, fault modes]
     LIB[x402-conformance-svm library<br/>R12, R13, R15-R19, R16a, R21-R24, C1-C3, C5,<br/>W1-W3, U1-U3, B1-B3, D1, G1, X1, X2] --> DBL
     DBL -->|X402_FACILITATOR_URL| RS[(Your resource server<br/>Solana devnet or Base Sepolia)]
-    CLI --> OFF[Safety checks F1-F23, F14a, S5]
+    CLI --> OFF[Safety checks F1-F23, F3a, F14a, S5]
     OFF --> DOUBLES[Facilitator doubles<br/>Reference + Faulty]
     CLI --> DEVNET[Devnet runner F1-F6<br/>self-hosted or permitted facilitator]
     GUARD[ResourceServerGuard<br/>credit rule] --- OFF
@@ -30,6 +30,7 @@ flowchart LR
 |---|---|
 | `src/x402conf/spec.py` | Identifiers quoted from the x402 V2 spec and the Solana `exact` scheme (CAIP-2 IDs, error codes), and `CATALOG`: the profile, spec basis, controls and faulty builds of every check |
 | `src/x402conf/harness.py` | The checks. `run_live` makes exactly one GET per target (S0-S4); `run_resource` makes one unpaid GET per paid URL (P1-P7, and P9 when the 402 carries the bazaar extension). `check_safety` runs F1 to F6, F10 to F14, F14a, F15 and F20 to F23 against anything that has `verify` and `settle`, F7 to F9 against a double whose simulated chain it can advance between retries, and S5 when the facilitator also has `supported()` |
+| `src/x402conf/token_domains.py` | XC-353: the EIP-712 signing name and version of the token contracts P15 knows, each row read from its contract and recorded with its network, block, day and domain separator; `domain_of` finds a row by network and address |
 | `src/x402conf/mock.py` | The `Reference` double, which behaves as the spec asks, and `Faulty` doubles, each reproducing one known failure. `Chain` is the simulated ledger F7 to F9 advance |
 | `src/x402conf/range.py` | The Range (XC-275): one static, deliberately broken x402 answer per read-only check (P1-P7, S1-S4) at `/range/<id>`, every URL from a base fixed at start, bound to 127.0.0.1 unless told otherwise; no signing, payment or outbound call |
 | `src/x402conf/eip712.py` | EIP-712 typed-data signing with no dependency (Keccak-256, secp256k1 with RFC 6979 nonces, public-key recovery), so F14a can sign a real EIP-3009 authorization with a throwaway key generated per run and the doubles can check it |
@@ -65,6 +66,8 @@ flowchart LR
 | `ts/src/client-status.ts`, `ts/src/client-offers.ts`, `ts/src/client-version.ts` | C1, C2 and C3: a client's handling of a 402, its choice among several offers and its payment version, graded through a recording proxy in front of a paid route |
 | `ts/src/client-content.ts` | C5: a client never delivers a payment-required answer as content: the route's own offer is served back to the client in a 2xx, once per shape (a V2 body, a V1 body, the PAYMENT-REQUIRED header), and the client must surface an error; a fetch wrapper declared `returnsResponse` is graded not_applicable with a warning |
 | `ts/src/client-header.ts` | C8: the PAYMENT-SIGNATURE a client sends is base64-encoded JSON, read through a recording proxy in front of a paid route |
+| `ts/src/client-echo.ts` | C10: the extensions a route offers are in the payment a client sends, with the info it received unchanged, read through a recording proxy |
+| `ts/src/client-repeat.ts` | C11: a client stops paying a seller that answers 402 to every paid request; the proxy never lets a payment through; fails as a warning |
 | `ts/src/client-price.ts` | C6: a client that reports a 402's price reports PAYMENT-REQUIRED's amount and network, read through a recording proxy that makes the body disagree |
 | `ts/src/client-redirect.ts` | C7: after a paid request, a redirect to another origin does not receive PAYMENT-SIGNATURE, read through a recording proxy that answers the paid request with 302 to a second loopback origin |
 | `ts/src/settle-fault.ts` | R25: a server that fails after the facilitator reported a successful settlement names the payment (PAYMENT-RESPONSE or the transaction) or serves the content |
@@ -73,6 +76,7 @@ flowchart LR
 | `ts/src/same-payment.ts` | R28: concurrent requests carrying the identical signed payment are served at most once and call /settle once |
 | `ts/src/unpaid-execution.ts` | R29: an unpaid request is answered 402 without executing the protected handler (execution counter) |
 | `ts/src/settlement-response.ts` | R30: PAYMENT-RESPONSE is a well-formed SettlementResponse (transaction, network, failure errorReason) |
+| `ts/src/browser-client.ts` | R32, only with `probe --browser` and on loopback: with an Origin header the two payment headers are exposed to a page and a preflight allows PAYMENT-SIGNATURE; fails as a warning |
 | `ts/src/duplicate-headers.ts` | R31: duplicate or conflicting PAYMENT-SIGNATURE headers are refused with a structured 4xx before /settle |
 | `ts/example/gap-server.ts` | hand-rolled loopback paid server behind the double with the faulty builds for R11g, R27 to R31 |
 | `src/x402conf/cli.py` | The `x402conf` command: `live`, `resource` (with `--well-known` for P10, `--malformed-header` for R24 and `--unpaid-head` for R16a), `offline`, `report` (SARIF, JUnit and `--badge`), `demo`, `pr-comment`, `devnet` and `parity` |
@@ -91,6 +95,7 @@ flowchart LR
 | `tools/system_map.py` | The system map gate: checks `docs/SYSTEM-MAP.md` has the twelve loop stages, each with existing code paths, unit tests and an end-to-end test that names the stage's main tool or workflow |
 | `tools/check_ids.py` | Writes `docs/check-ids.json` from the catalogue. `--check --since v1.6.0` fails when that registry is stale, when an id published at v1.6.0 is missing, or when that id's property changed without a deprecation entry in `CHANGELOG.md` |
 | `tools/spec_anchors.py` | Checks the normative anchors in `docs/check-ids.json` against `docs/spec-snapshots/` with `--check --offline`, and checks `docs/crosswalk/usenix-2026.json` with `--crosswalk usenix-2026 --check` |
+| `tools/token_domains.py` | XC-353: reads one row of the token-domain table from the token contract itself (chain id, `name()`, `version()` and `DOMAIN_SEPARATOR()` at one block, through an RPC endpoint the maintainer names) and prints it only when the separator recomputes from the four values. `--check` recomputes every row of the table, offline. The only place that asks a chain |
 | `tools/parity_report.py` | Checks a parity run (`--validate`), the vector set (`--coverage`, `--anchors`) and the committed parity evidence (`--check`), and lists each SDK's divergences from the expected outcome and from the other SDKs |
 | `tools/build_coverage.py` | Generates the check table in `docs/COVERAGE.md` from `CATALOG`; holds where each check runs, in words (`RUNS`) and as data (`ROUTES`) |
 | `tools/catalog_walk.py` | XC-330: runs every check of `agent/catalog.json` on the route its `where_it_runs` names, on loopback: a passing build and a faulty one. A command counts for a check only by the result it printed for it on each build, never by its `--list-checks`. A wrong label, a check with no result or a check left unrun without an allowed reason fails it; the record is `evidence/catalog-walk/<version>.json` |
@@ -101,7 +106,7 @@ flowchart LR
 | `tools/agent_e2e.py` | XC-288: a fresh agent walks the entry points (llms.txt, the agent index, the adoption workflow, the MCP registry, the npm record, the stdio package) on loopback doubles of each host that serve the repository files, runs the demo check and stops at each consent gate; writes its transcript to `evidence/agent-e2e/`. |
 | `tools/uptime.py` | XC-314: the uptime monitor of the two hosted surfaces in `deploy/cloudflare/hosts.json`: `/healthz`, an MCP initialize and the Range's P1 case tripping P1. Run every 5 minutes by `.github/workflows/uptime.yml` (issues write, contents read): a failure opens one `uptime` issue, a recovery closes it. Nothing is committed; the site reads the latest run when viewed. |
 | `tools/launch_page.py` | XC-295: writes `docs/LAUNCH.md` only from the published matrix rows that carry a listing consent record (`consent.listing`), and the Range; `--check` fails when the page is stale |
-| `tools/agent_load.py` | XC-304: one live run of 100 simulated agents on the hosted MCP surface (llms.txt, initialize, tools/list, one explain, one check of a Range case each), held under the 30-a-minute limit; stops on another host, more than 5% 5xx or 1000 requests; never a full run; its record in `evidence/agent-load/` |
+| `tools/agent_load.py` | XC-304: one live run of 100 simulated agents on the hosted MCP surface (llms.txt, initialize, tools/list, one explain, one check of a Range case each), held to half of the hosted limit for one client; stops on another host, more than 5% 5xx or 1000 requests; never a full run; its record in `evidence/agent-load/` |
 | `tools/range_worker.py` | The Range as a Cloudflare Worker (XC-279): records `src/x402conf/range.py`'s exact answers for every `/range` path under the public base in `deploy/cloudflare/hosts.json`, into `deploy/cloudflare/range-worker/answers.json`, which the Worker serves unchanged; `--check` fails when the table is stale |
 | `tools/walkthrough/record.py` | XC-311: writes the walkthrough captions and manifest from `tools/walkthrough/script.json`, each step on a host from `deploy/cloudflare/hosts.json`; the video is not built here (needs ffmpeg and a browser) |
 | `tools/legal_pages.py` | XC-306: builds the site's privacy, terms and support pages from `docs/legal/`, only when `approval.json` records the owner's approval of each text's exact bytes, `legal.json` holds the retention period and the support address is passed in from a repository secret. The pages are built in the Pages workflow and never committed |
@@ -134,6 +139,8 @@ flowchart LR
 | `ts/src/binding.ts` | R11: payment-to-request binding on a real resource server (two routes, method, query, encoded path, SIWX) |
 | `ts/src/retry.ts` | R20: retry double-pay. The client times out before `/settle` answers and retries with a fresh payment under the same key (R20a) or the same signed payment (R20b); `checkClientRetry` grades a client's retry |
 | `ts/src/resource.ts` | P1-P7 in Node, a port of `run_resource` that CI checks against the Python CLI |
+| `ts/src/bazaar-lint.ts` | P13 (XC-347): two known traps in a bazaar declaration that a seller's own schema can allow, `bodyFields` and a NUL escape in a schema pattern; a warning, graded beside the 402's other checks when the 402 carries the extension. The port of `bazaar_lint` in `src/x402conf/discovery.py` |
+| `ts/src/token-domains.ts` | XC-353: the same rows as `src/x402conf/token_domains.py`, for P15 in Node; the Python test holds the two files to each other |
 | `ts/src/testing.ts`, `ts/src/report.ts` | `runConformance()`, the vitest and jest matchers, `assertX402Conformance()` and the shared `x402-conformance.report/1` format every entry point writes |
 | `ts/src/mock-server.ts` | The bundled mock resource server behind `x402conf-svm demo` |
 | `ts/src/corpus.ts` | Opt-in `--share`: an anonymised corpus case and a pre-filled issue link; nothing is sent |

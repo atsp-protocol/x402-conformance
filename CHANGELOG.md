@@ -2,6 +2,66 @@
 ## Unreleased
 
 ## 2.0.0 (2026-12-22)
+- XC-304: the 100-agent harness paces itself at half of the hosted limit for one client (300 MCP calls a minute); it was
+  written for the old limit of 30, where the agents never overlapped.
+- XC-304: the one live run of 100 simulated agents on the hosted surface is recorded in evidence/agent-load/: 100 of 100
+  completed, 500 requests in 80 s, no 5xx and no busy answer; p50 208 ms, p95 637 ms, p99 1,001 ms. The hosts ran the
+  build before the nine checks this release adds; the note beside the record says so.
+- XC-342: the 2.0.0 pages named the major tag before in three more forms, and each now names this one. The image:
+  the Docker commands of the guide, of the MCP package's page, of the range's help and of the GitLab template said
+  `ghcr.io/atsp-protocol/x402-conformance:1`, which stays on 1.8.0, and say `:2`. The tag alone: docs/RUN-IT-YOURSELF.md
+  said to follow `@v1` and says `@v2`, and docs/MATRIX.md says which major tag's object the pin records for a release.
+  The address of a file: the GitLab template and the include line of the guide are read at `/v2/`. The test that holds
+  the Action's and the workflow's reference to the major tag holds these three forms too.
+- XC-345: a check id added after 1.8.0 decides no listing by itself. It carries a mark in the catalogue, and every path
+  that makes, refreshes or judges a matrix row reads it in one place: a project is listed, kept and counted by the checks
+  it agreed to, and still sees every result. A run signed at the release before the pinned one is held to that release's
+  own list of checks; it was refused for every check a new release added.
+- XC-346: two new checks on a paid URL's 402, both graded from the one unpaid request that is sent already, both
+  warnings that never change an exit code and decide no listing. P11: a JSON body beside `PAYMENT-REQUIRED` states the
+  same terms as the header. P12: the 402 arrives within 10 seconds. Also: P2 names the header it found in
+  `PAYMENT-REQUIRED`'s place, and P6 reports the header's whole line and all response headers together, its limits
+  unchanged. `x402conf-svm resource` no longer counts a failed warning of a check added after 1.8.0 towards its exit code.
+- XC-347: P13, new: a bazaar declaration is free of two known traps that a seller's own schema can allow, so that P9
+  passes them: a field named `bodyFields`, and a NUL escape in a schema pattern. A warning, graded in both suites and
+  by the hosted check when the 402 carries the extension; it never changes an exit code and decides no listing. P9 is
+  unchanged.
+- XC-348: P14, new: the request a route is declared to take reaches the 402. When the caller declares the request
+  (`resource --method POST --body FILE`, both suites) and it is answered 400, 404 or 405, P14 fails as a warning: a
+  buyer never sees a price. A 400 to an empty or invalid body is not graded, and without a declared request P14 does
+  not apply. No request is added. With no id: R16a notes a 405 that carries no Allow header, its verdict unchanged.
+  `ts/example/hardened-server.ts` now takes `POST /paid` and refuses a body that is no JSON object before payment.
+- XC-349: a new check, F3a. A facilitator that refuses the second settlement of one payment must say why in a way a seller
+  can use: a reason the specification lists, and not the one it gives a payment that was never valid. The specification
+  names that reason for two schemes only, so F3a fails as a warning, and it decides no listing. F3 is unchanged.
+- XC-350: two new client checks, from code: C10 (`checkClientEchoesExtensions`), a client sends back the extensions it was
+  offered, with the info it received unchanged; and C11 (`checkClientStopsPaying`), a client stops paying a seller that
+  answers 402 to every paid request, a warning. Neither decides a listing, and neither is in a client row's run.
+- Breaking: C10 is new and fails as an error, so a client test that calls it can fail where every check passed before:
+  a client that drops or changes an offered extension did so unnoticed (XC-350).
+- XC-351: R32, new: `x402conf-svm probe --browser` (Action input `browser`) checks that a page in a browser can read the
+  payment: the two payment headers are exposed and a preflight allows `PAYMENT-SIGNATURE`. Loopback only. It fails as a
+  warning and never changes the exit code, and a probe without the flag runs the checks it ran before.
+- XC-352: `x402conf-svm live` no longer ends with exit 2 and a stack trace when a 402's headers are larger than Node
+  reads (16 KB). It reports the answer under P6 and exits 1. `x402conf-svm resource` reports P6 for such an answer too,
+  where it reported a failed P1 with only the error's text.
+- XC-353: a new check, P15. An EVM `exact` offer states its token's own EIP-712 domain name and version. The same token
+  signs under different names on different networks (USDC is `USD Coin` on Base and `USDC` on Base Sepolia), and an offer
+  that states the wrong one has every payment refused. P15 holds `extra.name` and `extra.version` against a table of
+  twelve token contracts, each row read from the contract itself and recorded with its block and day
+  (`src/x402conf/token_domains.py`, `tools/token_domains.py`). A token the table does not hold is not graded. Both
+  suites grade it from the one unpaid request that is sent already. It decides no listing.
+- Breaking: P15 is new and fails as an error, so a run can fail on a paid URL where every check passed before:
+  `x402conf-svm resource` and `x402conf-svm live` exit 1, `x402conf resource` exits 1 with `--fail-on-error`, and the
+  Action with `resources` fails the job unless `fail-on-error` is false. It happens on a URL whose offer states another
+  signing name or version than its token contract holds, which no payment could have settled (XC-353).
+- XC-354: the list of checks under a listed project says what its run recorded. Each row of the matrix page has a drawer
+  with one line for every check, and docs/site/matrix/rows.json holds the same list. From 16 December that list was
+  derived from the row's tier and its count of failures, so a check no run had recorded read "pass": three rows listed
+  all 99 checks as pass, and four listed one or two more than their counts. The list is now read from the row's own
+  results, and a check they do not hold reads "not run". No line reads fail or warn: a recorded fail or warn reads
+  "private", and so does a check that decides no listing whenever the run graded it, whether it passed or not. Counts,
+  tiers, the table and the badges were made from the results before and are unchanged.
 - XC-313: the hosted surface no longer refuses more than 30 requests a minute from one address, which blocked agents
   behind a shared one. Fixed answers, the MCP resources among them, come from the edge; bursts wait in the queue; the
   front Worker spreads load over up to 10 containers. Only clear abuse is limited (more than 600 requests a minute from
@@ -156,7 +216,7 @@
 - XC-302: the Safety Index says when a run was partial: complete is false when any check could not be graded, and
   grade_covers says the grade covers only the checks that were graded.
 - XC-304: tools/agent_load.py runs 100 simulated agents once on our hosted surfaces (llms.txt, initialize,
-  tools/list, one explain, one check of a Range case each), held under the 30-a-minute limit; it stops on another
+  tools/list, one explain, one check of a Range case each), held to half of the hosted limit for one client; it stops on another
   host, more than 5% 5xx or 1000 requests, never calls a full run, and waits out 429/503 as busy.
 - The hosted MCP front Worker answers `/healthz` itself and turns a cold, slow or failed container into a `503` with `Retry-After` instead of an uncaught throw (Cloudflare error 1101); a Node test covers the cold and failed container.
 - XC-301: the agent walk runs against the deployed surfaces once a night (tools/agent_e2e.py --live): our hosted
