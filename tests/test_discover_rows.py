@@ -2,17 +2,21 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import os
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path[:0] = [os.path.join(ROOT, "tools"), os.path.join(ROOT, "tests")]
 import discover_rows as D  # noqa: E402
 
 CALLER = ".github/workflows/x402-conformance.yml"
@@ -338,5 +342,323 @@ class CallerWorkflow(unittest.TestCase):
         self.assertEqual(rec2["prs"], [])
 
 
+# XC-344. A stand-in for gh: it answers from one JSON file what the discovery and the merge ask GitHub, and records what they
+# do there. The tools themselves, git, a bare origin and the row files are real; nothing leaves the machine.
+BOT = "github-actions[bot]"
+SIGNER = "atsp-protocol/x402-conformance/.github/workflows/conformance.yml"
+
+
+def _install(folder: str, state: dict) -> dict[str, str]:
+    """Put `gh` on a PATH of its own; the environment to run the tools with."""
+    os.makedirs(folder)
+    exe, st = os.path.join(folder, "gh"), os.path.join(folder, "state.json")
+    with open(exe, "w", encoding="utf-8") as f:
+        f.write(f"#!/bin/sh\nexec '{sys.executable}' -B '{os.path.abspath(__file__)}' \"$@\"\n")
+    os.chmod(exe, 0o755)
+    _save(st, state)
+    return {**os.environ, "PATH": folder + os.pathsep + os.environ["PATH"], "GH_DOUBLE": st, "PYTHONDONTWRITEBYTECODE": "1"}
+
+
+def _load(path: str) -> dict:
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _save(path: str, state: dict) -> None:
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(state, f)
+
+
+def _flag(argv: list[str], *names: str) -> str | None:
+    return next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a in names), None)
+
+
+def _git(state: dict, *args: str) -> str:
+    return subprocess.run(["git", "-C", state["origin"], *args], capture_output=True, text=True).stdout.strip()
+
+
+def _api(state: dict, path: str):
+    if path.startswith("search/repositories"):
+        page = int(path.rsplit("page=", 1)[1])
+        pages = state["search"]
+        return pages[page - 1] if page <= len(pages) else {"items": []}   # null = the read fails
+    bare = path.split("?")[0].split("/")
+    if bare[0] == "repos" and len(bare) == 3:
+        return state["repositories"].get("/".join(bare[1:]))
+    if bare[-1] == "runs":
+        return {"workflow_runs": state["runs"].get("/".join(bare[1:3]), [])}
+    if bare[-1] == "artifacts":
+        return {"artifacts": [{k: v for k, v in a.items() if k != "text"} for a in state["artifacts"].get(bare[-2], [])]}
+    if bare[-1] == "timeline":
+        return next(p["timeline"] for p in state["prs"] if str(p["number"]) == bare[-2])
+    raise SystemExit(f"the double does not know: gh api {path}")
+
+
+def _view(state: dict, p: dict) -> dict:
+    head = _git(state, "rev-parse", p["head"]) or p["oid"]
+    return {"number": p["number"], "state": p["state"], "headRefName": p["head"], "isCrossRepository": False, "body": p["body"],
+            "author": {"login": "app/github-actions"}, "headRefOid": head, "labels": [{"name": n} for n in p["labels"]],
+            "files": [{"path": f} for f in _git(state, "diff", "--name-only", f"main...{head}").splitlines()]}
+
+
+def gh_double(argv: list[str]) -> int:
+    st = os.environ["GH_DOUBLE"]
+    state = _load(st)
+    cmd = tuple(argv[:2])
+    if argv[0] == "api" and argv[1].endswith("/zip"):
+        want = argv[1].split("/")[-2]
+        text = next(a["text"] for got in state["artifacts"].values() for a in got if str(a["id"]) == want)
+        if text is None:   # GitHub does not hand it out
+            return 1
+        with zipfile.ZipFile(sys.stdout.buffer, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("run.json", text)
+    elif argv[0] == "api":
+        got = _api(state, argv[1])
+        if got is None:
+            return 1
+        print(json.dumps(got))
+    elif cmd == ("attestation", "verify"):
+        digest = hashlib.sha256(open(argv[2], "rb").read()).hexdigest()
+        s = state["signed"].get(digest)
+        if s is None or s["workflow"] != _flag(argv, "--signer-workflow") or s["commit"] != _flag(argv, "--signer-digest"):
+            return 1
+        repo = str(_flag(argv, "--repo"))
+        cert = {"issuer": "https://token.actions.githubusercontent.com", "buildSignerURI": f"https://github.com/{s['workflow']}@refs/tags/v1",
+                "buildSignerDigest": s["commit"], "runnerEnvironment": "github-hosted", "sourceRepositoryURI": f"https://github.com/{repo}",
+                "runInvocationURI": f"https://github.com/{repo}/actions/runs/{s['run']}/attempts/1"}
+        statement = {"subject": [{"digest": {"sha256": digest}}]}
+        print(json.dumps([{"verificationResult": {"signature": {"certificate": cert}, "statement": statement}}]))
+    elif cmd == ("repo", "view"):
+        print("atsp-protocol/x402-conformance")
+    elif cmd == ("pr", "list"):
+        want, head, label = _flag(argv, "--state"), _flag(argv, "--head"), _flag(argv, "--label")
+        got = [_view(state, p) for p in state["prs"] if (want == "all" or p["state"].lower() == want)
+               and head in (None, p["head"]) and (label is None or label in p["labels"])]
+        print("\n".join(str(p["number"]) for p in got[:1]) if _flag(argv, "--jq") else json.dumps(got))
+    elif cmd == ("pr", "create"):
+        head = str(_flag(argv, "--head"))
+        state["prs"].append({"number": len(state["prs"]) + 1, "state": "OPEN", "head": head,
+                             "oid": _git(state, "rev-parse", head),
+                             "title": _flag(argv, "--title"), "body": _flag(argv, "--body"), "labels": [], "timeline": []})
+    elif argv[0] == "pr":
+        p = next(x for x in state["prs"] if str(x["number"]) == argv[2])
+        event = {"created_at": state["now"], "actor": {"login": BOT}, "user": {"login": BOT}}
+        if argv[1] == "merge":
+            assert _flag(argv, "--match-head-commit") == _git(state, "rev-parse", p["head"])
+            p["state"] = "MERGED"
+        elif argv[1] == "comment":
+            p["timeline"].append({**event, "event": "commented", "body": _flag(argv, "--body")})
+        elif _flag(argv, "--add-label"):
+            p["labels"].append(_flag(argv, "--add-label"))
+            p["timeline"].append({**event, "event": "labeled", "label": {"name": _flag(argv, "--add-label")}})
+        elif _flag(argv, "--remove-label"):
+            p["labels"] = [n for n in p["labels"] if n != _flag(argv, "--remove-label")]
+        else:
+            p["title"], p["body"] = _flag(argv, "--title"), _flag(argv, "--body")
+    elif cmd != ("workflow", "run"):
+        raise SystemExit(f"the double does not know: gh {' '.join(argv)}")
+    _save(st, state)
+    return 0
+
+
+DAY1, DAY1_LATER, DAY2 = "2026-12-22T08:00:00Z", "2026-12-23T07:59:00Z", "2026-12-23T08:01:00Z"
+
+
+class World(unittest.TestCase):
+    """A scratch copy of the matrix with a bare origin and the double, and the two jobs run as the workflows run them."""
+
+    def setUp(self) -> None:
+        import test_auto_listing as TA  # noqa: PLC0415 - it reads this module back
+        self.TA = TA
+        self.top = tempfile.mkdtemp(prefix="x402-disc-w-")
+        self.addCleanup(shutil.rmtree, self.top, True)
+        made, self.commit = TA.make_root(git=True)
+        self.root, self.origin = os.path.join(self.top, "root"), os.path.join(self.top, "origin.git")
+        shutil.move(made, self.root)
+        os.remove(os.path.join(self.root, "matrix", "rows", f"{TA.SLUG}.json"))
+        self.tool("matrix_rows.py", "--write")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "without the example row")
+        self.git("branch", "-M", "main")
+        subprocess.run(["git", "clone", "-q", "--bare", self.root, self.origin], check=True)
+        self.git("remote", "add", "origin", self.origin)
+        self.env = _install(os.path.join(self.top, "bin"), {
+            "origin": self.origin, "now": DAY1, "search": [{"items": []}], "repositories": {}, "runs": {}, "artifacts": {},
+            "signed": {}, "prs": []})
+
+    def git(self, *args: str, cwd: str | None = None) -> str:
+        return subprocess.run(["git", "-C", cwd or self.root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                              capture_output=True, text=True, check=True).stdout.strip()
+
+    def tool(self, name: str, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, "-B", os.path.join(ROOT, "tools", name), *args, "--root", self.root],
+                              capture_output=True, text=True, env=getattr(self, "env", None), cwd=self.root)
+
+    @property
+    def state(self) -> dict:
+        return _load(self.env["GH_DOUBLE"])
+
+    def change(self, **over: object) -> None:
+        _save(self.env["GH_DOUBLE"], {**self.state, **over})
+
+    def project(self, full: str = "Example/Demo", rid: str = "9001", *, path: str = CALLER, signer: str | None = SIGNER,
+                size: int = 900, expired: bool = False, day: str = "2026-12-21", **run_over: object) -> None:
+        """A public project with the topic, and one more completed run that left the suite's signed artifact."""
+        s, slug = self.state, full.lower().replace("/", "--")
+        if full not in s["repositories"]:
+            s["repositories"][full] = {"full_name": full, "id": 100 + len(s["repositories"]), "private": False, "fork": False,
+                                       "archived": False, "html_url": f"https://github.com/{full}", "default_branch": "main",
+                                       "language": "TypeScript", "topics": ["x402-conformance"]}
+            s["search"][0]["items"].append(s["repositories"][full])
+        text = json.dumps(self.TA.run_doc(self.commit, **{"row": slug, **run_over}), sort_keys=True)
+        self.a_run(s, full, rid, path, day)
+        s["artifacts"][rid] = [{"id": int(rid), "name": "x402-conformance-run", "expired": expired, "size_in_bytes": size,
+                                "text": text}]
+        if signer:
+            s["signed"][hashlib.sha256(text.encode()).hexdigest()] = {"workflow": signer, "commit": self.commit, "run": rid}
+        _save(self.env["GH_DOUBLE"], s)
+
+    @staticmethod
+    def a_run(s: dict, full: str, rid: str, path: str, day: str) -> None:
+        s["runs"].setdefault(full, []).append({
+            "id": int(rid), "status": "completed", "conclusion": "success", "head_branch": "main", "event": "push",
+            "path": path,
+            "head_sha": "c" * 40, "updated_at": f"{day}T10:00:00Z", "head_repository": {"full_name": full}})
+
+    def discover(self, day: str = "2026-12-22") -> str:
+        p = self.tool("discover_rows.py", "--today", day)
+        self.assertEqual((p.returncode, p.stderr), (0, ""), p.stdout)
+        return p.stdout
+
+    def merge(self, now: str) -> str:
+        self.git("fetch", "-q", "origin", "+refs/heads/*:refs/remotes/origin/*")
+        p = self.tool("auto_listing.py", "merge", "--now", now)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        return p.stdout
+
+    def files(self, pr: dict) -> list[str]:
+        return self.git("diff", "--name-only", f"main...{pr['head']}", cwd=self.origin).splitlines()
+
+    def land(self, pr: dict) -> None:
+        """What GitHub does when the bot's merge is accepted, seen again by the next job's checkout."""
+        self.git("fetch", "-q", "origin", pr["head"])
+        self.git("checkout", "-q", "-B", "main", "main")
+        self.git("merge", "-q", "--squash", "FETCH_HEAD")
+        self.git("commit", "-qm", "landed")
+        self.git("fetch", "-q", self.root, "+main:main", cwd=self.origin)
+        self.change(prs=[{**p, "state": "MERGED"} if p["number"] == pr["number"] else p for p in self.state["prs"]])
+
+class LiveReader(World):
+    """XC-344: through the live reader, with a stand-in for gh; the tools, git and the files are real."""
+
+    def test_a_verified_passing_run_becomes_a_proposal_that_passes_the_listing_check(self):
+        self.project()
+        self.assertEqual(self.discover(), "matrix-discover: checked 1 repositories\n")
+        pr, = self.state["prs"]
+        self.assertEqual((pr["title"], pr["labels"], pr["state"]), ("Matrix row: example--demo", ["matrix-row: auto"], "OPEN"))
+        self.git("fetch", "-q", "origin", pr["head"])
+        self.git("checkout", "-q", "--detach", "FETCH_HEAD")
+        got = self.tool("auto_listing.py", "check", "--slug", "example--demo")
+        self.assertEqual((got.returncode, got.stdout), (0, "auto_listing: eligible\n"))
+        self.assertEqual(self.tool("matrix_rows.py", "--check").returncode, 0)
+        self.assertEqual(self.tool("attestation.py", "check").returncode, 0)
+
+    def test_an_unsigned_foreign_expired_or_oversized_artifact_gives_no_proposal(self):
+        for i, over in enumerate(({"signer": None}, {"signer": "Example/P4/.github/workflows/own.yml"}, {"expired": True},
+                                  {"size": D.MAX_ZIP + 1})):
+            self.project(f"Example/P{i}", str(9001 + i), **over)
+        self.assertEqual(self.discover(), "matrix-discover: checked 4 repositories\n")
+        self.assertEqual(self.state["prs"], [])
+
+    def test_a_project_that_cannot_be_read_stops_nobody_else(self):
+        bad = {"Example/A-Refused": None, "Example/B-Nested": "[" * 200_000, "Example/C-Bomb": " " * (1 << 27)}
+        for i, full in enumerate(bad):
+            self.project(full, str(9001 + i))
+        self.project("Example/Good", "9100")
+        s = self.state
+        for i, text in enumerate(bad.values()):
+            s["artifacts"][str(9001 + i)][0]["text"] = text
+        self.change(artifacts=s["artifacts"])
+        self.assertEqual(self.discover(), "matrix-discover: checked 4 repositories\n")
+        self.assertEqual([p["head"] for p in self.state["prs"]], ["matrix-discover/example--good"])
+
+    def test_a_reader_that_returns_no_artifact_fails(self):
+        self.project()
+        real, D.signed_run = D.signed_run, lambda *a: None   # the reader as it stood until 2.0.0
+        self.addCleanup(setattr, D, "signed_run", real)
+        old = {k: os.environ.get(k) for k in ("PATH", "GH_DOUBLE")}
+        def back() -> None:
+            for k, v in old.items():
+                os.environ.pop(k, None)
+                if v is not None:
+                    os.environ[k] = v
+        self.addCleanup(back)
+        os.environ.update({k: self.env[k] for k in old})
+        blind = D.discover(self.root, D.facts_from_github(self.root), "2026-12-22")["prs"]
+        D.signed_run = real
+        seeing = D.discover(self.root, D.facts_from_github(self.root), "2026-12-22")["prs"]
+        self.assertEqual((len(blind), len(seeing)), (0, 1))
+        self.change(search=[None])   # and a GitHub that does not answer is never read as 'nobody has the topic'
+        self.assertEqual(D.facts_from_github(self.root)["repos"], [])
+
+
+class Proposals(World):
+    """XC-344: who is named in a pull request, and what it holds."""
+
+    def test_a_project_without_all_four_consents_is_never_named(self):
+        four = {"listing": True, "data_license": True, "testnet_only": True, "badge": True}
+        for i, k in enumerate(four):
+            self.project(f"Example/No{i}", str(9001 + i), consent={**four, k: False})
+        self.discover()
+        self.assertEqual(self.state["prs"], [])
+        self.assertEqual(self.git("branch", "--list", "matrix-discover/*", cwd=self.origin), "")
+
+    def test_another_workflows_newer_run_does_not_hide_the_suites_run(self):
+        self.project("Example/Demo")
+        self.project("Example/Other", "9002", path=".github/workflows/checks.yml")   # a caller file with another name
+        s = self.state
+        for n, full in enumerate(("Example/Demo", "Example/Other")):
+            self.a_run(s, full, str(9900 + n), ".github/workflows/unit-tests.yml", "2026-12-22")
+        self.change(runs=s["runs"])
+        self.discover()
+        self.assertEqual([p["head"].split("/")[1] for p in self.state["prs"]], ["example--demo", "example--other"])
+        rows = [json.loads(self.git("show", f"{p['head']}:matrix/rows/{p['head'].split('/')[1]}.json", cwd=self.origin))
+                for p in self.state["prs"]]
+        self.assertEqual([r["caller_workflow"] for r in rows], [CALLER, ".github/workflows/checks.yml"])
+
+    def test_two_proposals_in_one_job_hold_only_their_own_files(self):
+        self.project("Example/One", "9001")
+        self.project("Example/Two", "9002")
+        self.discover()
+        for pr, mine, other in zip(self.state["prs"], ("one", "two"), ("two", "one"), strict=True):
+            got = self.files(pr)
+            self.assertIn(f"matrix/rows/example--{mine}.json", got)
+            self.assertFalse([f for f in got if f"example--{other}" in f], got)
+            self.assertNotIn(f"example--{other}", self.git("show", f"{pr['head']}:docs/MATRIX.md", cwd=self.origin))
+
+    def test_a_search_cut_short_removes_nothing(self):
+        self.project()
+        self.discover()
+        self.land(self.state["prs"][0])
+        self.change(search=[None])
+        self.discover()
+        self.assertEqual(len(self.state["prs"]), 1)
+        s = self.state   # the same empty search, and the repository itself says that the topic is gone: that is a removal
+        s["repositories"]["Example/Demo"]["topics"] = []
+        self.change(repositories=s["repositories"])
+        self.discover()
+        self.assertEqual([p["body"] for p in self.state["prs"][1:]], ["removed at the project's request"])
+
+    def test_the_row_name_in_our_steps_is_the_one_the_bot_looks_for(self):
+        want = D.derive_slug("Example", "Example-Pay")
+        adopt = json.loads(Path(ROOT, "agent", "adopt.json").read_text(encoding="utf-8"))
+        self.assertEqual(adopt["placeholders"]["ROW_SLUG"]["example"], want)
+        page = Path(ROOT, "docs", "GET-LISTED.md").read_text(encoding="utf-8")
+        self.assertEqual(set(re.findall(r"^ +row: (\S+)$", page, re.M)), {want})
+        self.assertIn("<owner>--<repo>", page)
+        self.assertIn("<owner>--<repo>", adopt["placeholders"]["ROW_SLUG"]["description"])
+
 if __name__ == "__main__":
+    if "GH_DOUBLE" in os.environ:
+        sys.exit(gh_double(sys.argv[1:]))
     unittest.main()

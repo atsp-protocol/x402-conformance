@@ -119,7 +119,7 @@ STATUS_API = "api.github.com/repos/atsp-protocol/x402-conformance/"
 def script_addresses(html: str) -> list[str]:
     """Every absolute or protocol-relative address in a page's inline scripts, without its scheme. JSON-LD is data."""
     out = []
-    for attrs, code in re.findall(r"<script\b([^>]*)>(.*?)</script>", html, re.I | re.S):
+    for attrs, code in re.findall(r"<script\b([^>]*)>(.*?)</script\b[^>]*>", html, re.I | re.S):
         if "application/ld+json" not in attrs.lower():
             out += re.findall(r"(?:https?:|wss?:|(?<=[\"'`]))//([a-z0-9-]+(?:\.[a-z0-9-]+)+[^\s\"'`<>\\]*)", code, re.I)
     return out
@@ -141,6 +141,10 @@ class NoThirdParty(unittest.TestCase):
             bad = good.replace("</script>", planted + "</script>", 1)
             self.assertNotEqual(bad, good)
             self.assertEqual(len(outside(bad)), 1, planted)
+        # an end tag a browser also accepts, with a space or more before its end, closes the script here too
+        for end in ("</script >", "</SCRIPT\n>", "</script x>"):
+            bad = good.replace("</script>", 'const u = "https://evil.example/x.js";' + end, 1)
+            self.assertEqual(len(outside(bad)), 1, end)
         for fine in ('const u = "https://mcp.x402conformance.dev/stats";',
                      f'const u = "https://{STATUS_API}actions/runs?per_page=1";', "// a comment with a // in it"):
             self.assertEqual(outside(good.replace("</script>", fine + "\n</script>", 1)), [], fine)
