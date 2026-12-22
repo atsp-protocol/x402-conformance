@@ -213,5 +213,165 @@ class WorkflowReference(unittest.TestCase):
         self.assertEqual(wrong_references(call + other + ".8", True), [other + ".8"], "two numbers name no release")
 
 
+# XC-342, as amended on 22 Dec 2026: the same repository is named by version in three more forms, and each is held like
+# the two above, to the tree's major tag or to one full release.
+#   the image                    ghcr.io/atsp-protocol/x402-conformance:N (a release moves :N only with its own major,
+#                                so a page that names the major before runs the release before)
+#   the tag alone in backticks   `@vN`, as a page writes it once it has named the Action
+#   a file read at a tag         raw.githubusercontent.com/atsp-protocol/x402-conformance/vN/..., and a blob, tree or raw
+#                                address of github.com at a tag
+# They are read where a reader is told what to run: the pages of the two forms above, the two package pages, the help
+# texts of the Python package and the GitLab template.
+IMAGE = re.compile(r"ghcr\.io/atsp-protocol/x402-conformance:(\d+(?:\.\d+)*)")
+BARE = re.compile(r"`@(v\d+(?:\.\d+)*)`")
+FILE_AT = re.compile(r"(?:raw\.githubusercontent\.com/atsp-protocol/x402-conformance"
+                     r"|github\.com/atsp-protocol/x402-conformance/(?:blob|tree|raw))/(v\d+(?:\.\d+)*)/")
+GITLAB_TEMPLATE = ROOT / "ts" / "ci" / "gitlab" / "x402-conformance.gitlab-ci.yml"
+# The release history is left out for the tag alone: its notes name the tags of their own time, and say on purpose what
+# a caller of the major tag before gets.
+HISTORY = ROOT / "docs" / "RELEASES.md"
+
+
+def version_files() -> list[pathlib.Path]:
+    return (reference_files() + [ROOT / "ts" / "README.md", ROOT / "ts" / "mcp" / "README.md"]
+            + sorted((ROOT / "src" / "x402conf").glob("*.py")) + [GITLAB_TEMPLATE])
+
+
+def not_this_major(tags: list[str]) -> list[str]:
+    """The tags (vN, vN.N, ...) that are neither the tree's major tag nor a full release."""
+    return [tag for tag in tags if tag != MAJOR and not re.fullmatch(r"v\d+\.\d+\.\d+", tag)]
+
+
+def wrong_images(text: str) -> list[str]:
+    return [tag[1:] for tag in not_this_major(["v" + n for n in IMAGE.findall(text)])]
+
+
+def wrong_bare_tags(text: str) -> list[str]:
+    return not_this_major(BARE.findall(text))
+
+
+def wrong_file_addresses(text: str) -> list[str]:
+    return not_this_major(FILE_AT.findall(text))
+
+
+class OtherForms(unittest.TestCase):
+    def held(self, form: "re.Pattern[str]", wrong, files: list[pathlib.Path], what: str) -> None:
+        seen = 0
+        for p in files:
+            self.assertTrue(p.is_file(), p)
+            text = p.read_text(encoding="utf-8", errors="replace")
+            seen += len(form.findall(text))
+            self.assertEqual(wrong(text), [], f"{p.relative_to(ROOT)}: {what} must be at {MAJOR} or a release")
+        self.assertTrue(seen, f"no {what} at all")
+
+
+class ImageReference(OtherForms):
+    def test_every_image_reference_equals_the_major_tags_number_or_names_a_release(self):
+        self.held(IMAGE, wrong_images, version_files(), "the image's tag")
+        self.assertIn(f":{MAJOR[1:]}\n", GITLAB_TEMPLATE.read_text(encoding="utf-8"), "the template's own image")
+
+    def test_a_planted_image_reference_at_another_major_tag_fails(self):
+        other = "1" if MAJOR != "v1" else "9"
+        run = "docker run --rm ghcr.io/atsp-protocol/x402-conformance:"
+        self.assertEqual(wrong_images(run + other + " help"), [other])
+        self.assertEqual(wrong_images(run + other + "."), [other], "a full stop after the tag is no part of it")
+        self.assertEqual(wrong_images(run + other + ".8 help"), [other + ".8"], "two numbers name no release")
+        for fine in (MAJOR[1:], "1.8.0", TREE_VERSION.lstrip("v")):
+            self.assertEqual(wrong_images(run + fine + " help"), [], fine)
+        self.assertEqual(wrong_images("docker build -t x402-conformance:ci ."), [], "a local tag is no reference")
+
+
+class BareTag(OtherForms):
+    def test_every_tag_written_alone_equals_the_major_tag_or_names_a_release(self):
+        self.assertIn(HISTORY, version_files(), "the release history is no longer where this test leaves it out")
+        self.held(BARE, wrong_bare_tags, [p for p in version_files() if p != HISTORY], "a tag written alone")
+
+    def test_a_planted_tag_alone_at_another_major_fails(self):
+        other = "v1" if MAJOR != "v1" else "v9"
+        self.assertEqual(wrong_bare_tags(f"pin a release or follow `@{other}`;"), [other])
+        self.assertEqual(wrong_bare_tags(f"follow `@{other}.8`"), [other + ".8"], "two numbers name no release")
+        for fine in (MAJOR, "v1.8.0", TREE_VERSION if TREE_VERSION.startswith("v") else "v" + TREE_VERSION):
+            self.assertEqual(wrong_bare_tags(f"follow `@{fine}`"), [], fine)
+        self.assertEqual(wrong_bare_tags("made with `@main`, and mail me @v1"), [], "a branch, and no backticks")
+
+
+class FileAtATag(OtherForms):
+    def test_every_file_read_at_a_tag_is_read_at_the_major_tag_or_a_release(self):
+        self.held(FILE_AT, wrong_file_addresses, version_files(), "the address of a file read at a tag")
+        # the template and the line that includes it name the same tag, so no reader gets one release's template
+        # with another's image
+        using = (ROOT / "docs" / "USING.md").read_text(encoding="utf-8")
+        at = f"raw.githubusercontent.com/atsp-protocol/x402-conformance/{MAJOR}/ts/ci/gitlab/{GITLAB_TEMPLATE.name}"
+        self.assertIn(at, using, "the guide's include line")
+        self.assertIn(at, GITLAB_TEMPLATE.read_text(encoding="utf-8"), "the template's own address")
+
+    def test_a_planted_file_address_at_another_major_tag_fails(self):
+        other = "v1" if MAJOR != "v1" else "v9"
+        raw = "  - remote: https://raw.githubusercontent.com/atsp-protocol/x402-conformance/"
+        self.assertEqual(wrong_file_addresses(raw + other + "/ts/ci/gitlab/t.yml"), [other])
+        self.assertEqual(wrong_file_addresses(raw + other + ".8/ts/ci/gitlab/t.yml"), [other + ".8"])
+        blob = "https://github.com/atsp-protocol/x402-conformance/blob/"
+        self.assertEqual(wrong_file_addresses(blob + other + "/docs/USING.md"), [other])
+        for fine in (MAJOR, "v1.8.0", "main"):
+            self.assertEqual(wrong_file_addresses(raw + fine + "/ts/ci/gitlab/t.yml"), [], fine)
+            self.assertEqual(wrong_file_addresses(blob + fine + "/docs/USING.md"), [], fine)
+        self.assertEqual(wrong_file_addresses("https://example.com/x402-conformance/" + other + "/a"), [], "another host")
+
+
+# The README's family table names every check of the catalogue, family by family. On 22 Dec 2026 a merge of slices that
+# each added an id to one row kept one side, and the P, F and R rows lost nine ids while every test passed.
+FAMILY_ROW = re.compile(r"^\| ([A-Z]) \| [^|]+ \| ([A-Za-z0-9, ]+) \|\s*$", re.M)
+
+
+def family_rows(text: str) -> dict[str, list[str]]:
+    return {letter: [i.strip() for i in ids.split(",")] for letter, ids in FAMILY_ROW.findall(text)}
+
+
+def family_problems(text: str, catalogue: list[str]) -> list[str]:
+    """Where the table and the catalogue differ: a family with no row, an id a row lacks, an id no check has."""
+    rows, out = family_rows(text), []
+    want: dict[str, list[str]] = {}
+    for cid in catalogue:
+        want.setdefault(cid[0], []).append(cid)
+    for letter in sorted(set(want) | set(rows)):
+        have = rows.get(letter)
+        if have is None:
+            out.append(f"{letter}: the catalogue has this family and the table has no row for it")
+            continue
+        lacks = [i for i in want.get(letter, []) if i not in have]
+        extra = [i for i in have if i not in want.get(letter, [])]
+        twice = sorted({i for i in have if have.count(i) > 1})
+        out += [f"{letter}: the row lacks {', '.join(lacks)}"] if lacks else []
+        out += [f"{letter}: the row names {', '.join(extra)}, which no check has"] if extra else []
+        out += [f"{letter}: the row names {', '.join(twice)} twice"] if twice else []
+    return out
+
+
+class FamilyTable(unittest.TestCase):
+    def catalogue(self) -> list[str]:
+        spec = importlib.util.spec_from_file_location("x402conf_spec_for_readme", ROOT / "src" / "x402conf" / "spec.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return list(mod.CATALOG)
+
+    def test_the_readme_family_table_names_exactly_the_catalogues_checks(self):
+        ids = self.catalogue()
+        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertEqual(family_problems(text, ids), [])
+        self.assertEqual(sum(len(v) for v in family_rows(text).values()), len(ids))
+
+    def test_a_row_that_lost_an_id_in_a_merge_fails(self):
+        ids = ["P1", "P2", "P11", "F3", "F3a", "R1"]
+        table = "| P | a paid URL | P1, P2, P11 |\n| F | facilitator | F3, F3a |\n| R | resource server | R1 |\n"
+        self.assertEqual(family_problems(table, ids), [])
+        self.assertEqual(family_problems(table.replace(", P11", ""), ids), ["P: the row lacks P11"])
+        self.assertEqual(family_problems(table.replace("F3, F3a", "F3"), ids), ["F: the row lacks F3a"])
+        self.assertEqual(family_problems(table.replace("| R1 |", "| R1, R99 |"), ids),
+                         ["R: the row names R99, which no check has"])
+        self.assertEqual(family_problems(table.replace("P1, P2", "P1, P1, P2"), ids), ["P: the row names P1 twice"])
+        self.assertEqual(family_problems(table.replace("| R | resource server | R1 |\n", ""), ids),
+                         ["R: the catalogue has this family and the table has no row for it"])
+
+
 if __name__ == "__main__":
     unittest.main()

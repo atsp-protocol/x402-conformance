@@ -121,6 +121,51 @@
       "status": "active"
     },
     {
+      "id": "P11",
+      "profile": "resilience",
+      "property": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning)",
+      "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning)",
+      "first_release": "v2.0.0",
+      "status": "active",
+      "listing": false
+    },
+    {
+      "id": "P12",
+      "profile": "resilience",
+      "property": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning)",
+      "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning)",
+      "first_release": "v2.0.0",
+      "status": "active",
+      "listing": false
+    },
+    {
+      "id": "P13",
+      "profile": "resilience",
+      "property": "No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): bodyFields is not a field of the pinned extension, which names body and bodyType, and by sellers' reports some validators refuse a NUL escape in a schema pattern (a warning)",
+      "basis": "No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): bodyFields is not a field of the pinned extension, which names body and bodyType, and by sellers' reports some validators refuse a NUL escape in a schema pattern (a warning)",
+      "first_release": "v2.0.0",
+      "status": "active",
+      "listing": false
+    },
+    {
+      "id": "P14",
+      "profile": "resilience",
+      "property": "No rule in the pinned spec: a seller may refuse an empty or invalid body before it asks for payment. P14 applies only when the caller declares the request, its method and a body: a declared request answered with another 4xx than 402 shows a buyer no price (a warning)",
+      "basis": "No rule in the pinned spec: a seller may refuse an empty or invalid body before it asks for payment. P14 applies only when the caller declares the request, its method and a body: a declared request answered with another 4xx than 402 shows a buyer no price (a warning)",
+      "first_release": "v2.0.0",
+      "status": "active",
+      "listing": false
+    },
+    {
+      "id": "P15",
+      "profile": "normative",
+      "property": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract",
+      "basis": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract",
+      "first_release": "v2.0.0",
+      "status": "active",
+      "listing": false
+    },
+    {
       "id": "F1",
       "profile": "normative",
       "property": "V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed",
@@ -143,6 +188,15 @@
       "basis": "SVM exact, Duplicate Settlement Mitigation: duplicate_settlement",
       "first_release": "v1.4.0",
       "status": "active"
+    },
+    {
+      "id": "F3a",
+      "profile": "resilience",
+      "property": "SVM exact and XRPL exact, Duplicate Settlement Mitigation: duplicate_settlement; V2 9 lists the other reasons. The spec names no reason for a duplicate on other schemes, so a refused duplicate whose reason is missing, unlisted or the one an invalid payment gets is a warning",
+      "basis": "SVM exact and XRPL exact, Duplicate Settlement Mitigation: duplicate_settlement; V2 9 lists the other reasons. The spec names no reason for a duplicate on other schemes, so a refused duplicate whose reason is missing, unlisted or the one an invalid payment gets is a warning",
+      "first_release": "v2.0.0",
+      "status": "active",
+      "listing": false
     },
     {
       "id": "F4",
@@ -609,6 +663,24 @@
       "status": "active"
     },
     {
+      "id": "C10",
+      "profile": "normative",
+      "property": "V2, extensions: \"The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info\" (x402-specification-v2.md)",
+      "basis": "V2, extensions: \"The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info\" (x402-specification-v2.md)",
+      "first_release": "v2.0.0",
+      "status": "active",
+      "listing": false
+    },
+    {
+      "id": "C11",
+      "profile": "resilience",
+      "property": "the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning",
+      "basis": "the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning",
+      "first_release": "v2.0.0",
+      "status": "active",
+      "listing": false
+    },
+    {
       "id": "C7",
       "profile": "security-profile",
       "property": "a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening",
@@ -785,6 +857,15 @@
       "status": "active"
     },
     {
+      "id": "R32",
+      "profile": "resilience",
+      "property": "the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning",
+      "basis": "the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning",
+      "first_release": "v2.0.0",
+      "status": "active",
+      "listing": false
+    },
+    {
       "id": "R11g",
       "profile": "security-profile",
       "property": "a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle",
@@ -944,6 +1025,17 @@
     {
       "id": "P10",
       "profile": "resilience"
+    },
+    {
+      "id": "P15",
+      "profile": "normative",
+      "anchor": {
+        "spec_file": "specs/schemes/exact/scheme_exact_evm.md",
+        "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+        "line_start": 72,
+        "line_end": 73,
+        "quoted_text_sha256": "913cc340171a474f306af12fa7c457ac15b4308e3d1ea406aabb5316e5df0243"
+      }
     },
     {
       "id": "F1",
@@ -1324,6 +1416,17 @@
         "line_start": 59,
         "line_end": 60,
         "quoted_text_sha256": "0e4f04c9c894790835394128bd598217cd3d28c3b1fcfae3cb38bc0ad065c510"
+      }
+    },
+    {
+      "id": "C10",
+      "profile": "normative",
+      "anchor": {
+        "spec_file": "specs/x402-specification-v2.md",
+        "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+        "line_start": 150,
+        "line_end": 150,
+        "quoted_text_sha256": "2cda3037cf951049ffefae864176e06ef695794064245badff0318b3bde9a24a"
       }
     },
     {

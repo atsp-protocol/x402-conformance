@@ -32,7 +32,7 @@ ecosystem. `runConformance` without `via` reports `testing`.
 | [Vercel AI SDK](#vercel-ai-sdk) | `ai-sdk` | `npm i x402-conformance-mcp` |
 | [LangChain and LangGraph](#langchain-and-langgraph) | `langchain` | `npm i x402-conformance-mcp` |
 | [pytest (FastAPI, Flask, any Python server)](#pytest-fastapi-flask-and-any-python-server) | `pytest` | `pip install x402-conformance pytest` |
-| [Docker](#docker) | `docker` | `docker run ghcr.io/atsp-protocol/x402-conformance:1` |
+| [Docker](#docker) | `docker` | `docker run ghcr.io/atsp-protocol/x402-conformance:2` |
 | [GitLab CI and other CI systems](#gitlab-ci-and-other-ci-systems) | `gitlab` | `include: remote: .../ts/ci/gitlab/x402-conformance.gitlab-ci.yml` |
 
 ## Command line
@@ -43,20 +43,20 @@ them from the docs (see [Examples that CI runs](#examples-that-ci-runs)).
 <!-- runnable: cli subst="npx -y x402-conformance-svm=node ts/dist/src/cli.js;pipx run --spec x402-conformance x402conf=python3 -m x402conf" -->
 ```
 npx -y x402-conformance-svm demo                                     # R0-R10 against a bundled mock server
-pipx run --spec x402-conformance x402conf demo                       # S0-S4, P1-P7 against a bundled mock, then F1-F23, F14a and S5
-pipx run --spec x402-conformance x402conf offline                    # the F1-F23, F14a and S5 self-test on its own
+pipx run --spec x402-conformance x402conf demo                       # S0-S4, P1-P7 against a bundled mock, then F1-F23, F3a, F14a and S5
+pipx run --spec x402-conformance x402conf offline                    # the F1-F23, F3a, F14a and S5 self-test on its own
 npx -y x402-conformance-svm demo --fault serve_on_any_settle         # a faulty server: exits 1 with a fix link per check
 ```
 
 Then your own endpoints:
 
 ```
-x402conf resource https://your.api/paid                              # P1-P7 (and P9), one unpaid GET (Python)
+x402conf resource https://your.api/paid                              # P1-P7, P11, P12, P15 (and P9, P13), one unpaid GET (Python)
 x402conf resource https://your.api/paid --well-known                 # + P10: the origin's /.well-known/x402, one GET
 x402conf resource https://your.api/test/paid --well-known-url https://your.api/test/x402.json   # P10 on that file, not the root one
-npx -y x402-conformance-svm live --url https://your.api/paid --max-requests 16  # P1-P7, R24 (+ R16a, see below)
+npx -y x402-conformance-svm live --url https://your.api/paid --max-requests 16  # P1-P7, P11, P12, P15, R24 (+ R16a, see below)
 x402conf resource https://your.api/paid --well-known --malformed-header      # + R24: twelve unpaid GETs (Python)
-npx -y x402-conformance-svm resource --url https://your.api/paid      # the same P1-P7, in Node
+npx -y x402-conformance-svm resource --url https://your.api/paid      # the same P1-P7, P11, P12 and P15, in Node
 npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --share
 npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --retry  # + R20
 ```
@@ -70,7 +70,8 @@ npx -y x402-conformance-svm resource --url https://your.api/rpc --method POST --
 ```
 
 Each P result's detail then names the method, as does the pacing record; the body is sent but never written to the
-output. Against a third party the live modes are GET only: a method other than GET goes to a host off loopback only
+output. With a body, P14 also reads the answer: the request you declare as the one the route takes must reach the 402,
+and a 400, 404 or 405 to it is a warning. Against a third party the live modes are GET only: a method other than GET goes to a host off loopback only
 with `--operator-permission REF`, a reference to the operator's written permission, which the output records (the
 same rule as R16a's HEAD). A body with GET or HEAD is a usage error, and so is `--method` with `--malformed-header` (R24 sends GET). In
 the library, every server probe takes `method` and `body` in its options (`probe`, `runConformance`, `probeParallel`,
@@ -243,7 +244,9 @@ double)` (R23). A client check takes your client as a function that fetches a UR
 url, double, { networks, maxAmount })` (C2) and `checkClientKeepsV2(client, url, double)` (C3). Since 1.7.1 there are
 three more client checks, each behind a recording proxy on loopback: `checkClientReportsPrice(client, url, double)` (C6;
 here the client returns or throws whatever it hands its caller on a 402), `checkClientRedirect(client, url, double)`
-(C7) and `checkClientHeaderEncoding(client, url, double)` (C8); and one more for your server,
+(C7) and `checkClientHeaderEncoding(client, url, double)` (C8); two more for a client, new in 2.0.0:
+`checkClientEchoesExtensions(client, url, double)` (C10: it sends back the extensions it was offered) and
+`checkClientStopsPaying(client, url)` (C11: it stops paying a seller that never serves; a warning); and one more for your server,
 `probeSettleFault(url, double, { hook })` (R25), where `hook` is a loopback URL of yours that makes the server's next
 step after a settlement fail; without it R25 is reported as unsupported. C2 and C3 take a last
 argument `{ signsPayments: false }` for a client with no payment path by design: if it signs nothing, the result is
@@ -298,12 +301,13 @@ The same four tools as LangChain `StructuredTool`s, which also work in LangGraph
 One image with the Python CLI, the Node probe and the MCP server (Node 22, Python 3):
 
 ```
-docker run --rm ghcr.io/atsp-protocol/x402-conformance:1 x402conf resource https://your.api/paid
-docker run --rm -v "$PWD:/work" ghcr.io/atsp-protocol/x402-conformance:1 \
+docker run --rm ghcr.io/atsp-protocol/x402-conformance:2 x402conf resource https://your.api/paid
+docker run --rm -v "$PWD:/work" ghcr.io/atsp-protocol/x402-conformance:2 \
   x402conf-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js"
   x402conf-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --full   # also run R12, R16, R17, R18, R23, R27, R28, R30
-docker run -i --rm ghcr.io/atsp-protocol/x402-conformance:1            # no arguments: the MCP server on stdio
-docker run --rm ghcr.io/atsp-protocol/x402-conformance:1 help
+  x402conf-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --browser   # also run R32: can a page in a browser read the payment
+docker run -i --rm ghcr.io/atsp-protocol/x402-conformance:2            # no arguments: the MCP server on stdio
+docker run --rm ghcr.io/atsp-protocol/x402-conformance:2 help
 ```
 
 The image sets `X402CONF_VIA=docker`. It's built from [ts/docker/Dockerfile](../ts/docker/Dockerfile), and CI builds
@@ -314,7 +318,7 @@ it and runs every one of these against the reference and a faulty server.
 <!-- runnable: gitlab -->
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/atsp-protocol/x402-conformance/v1/ts/ci/gitlab/x402-conformance.gitlab-ci.yml
+  - remote: https://raw.githubusercontent.com/atsp-protocol/x402-conformance/v2/ts/ci/gitlab/x402-conformance.gitlab-ci.yml
 x402-conformance:
   variables:
     X402_RESOURCE_URL: http://127.0.0.1:4020/paid   # your paid route

@@ -55,8 +55,9 @@ test("live reads an answer inside the limit as before", async () => {
   try {
     const r = await cli("live", "--url", s.url);
     const doc = JSON.parse(r.out), checks = byId(r.out);
-    assert.deepEqual(Object.keys(checks).sort(), ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "R16a", "R24"]);
-    for (const id of ["P1", "P2", "P3", "P4", "P5", "P6", "P7"]) assert.equal(checks[id].pass, true, id);
+    assert.deepEqual(Object.keys(checks).sort(), ["P1", "P11", "P12", "P15", "P2", "P3", "P4", "P5", "P6", "P7", "R16a", "R24"]);
+    // P15 (XC-353) is graded here: the example offers Base Sepolia's USDC, a token of the table
+    for (const id of ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P11", "P12", "P15"]) assert.equal(checks[id].pass, true, id);
     assert.equal(typeof checks.P6.detail.bytes, "number");
     assert.equal(doc.skipped, undefined);
     assert.equal(r.code, Object.values(checks).some((c) => !c.pass && c.severity !== "warning") ? 1 : 0);

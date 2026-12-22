@@ -13,7 +13,7 @@ reads <base>/supported).
 
 It is deployable with the image this package already ships, no new image:
 
-    docker run --rm -p 8080:8080 --entrypoint python3 ghcr.io/atsp-protocol/x402-conformance:1 \\
+    docker run --rm -p 8080:8080 --entrypoint python3 ghcr.io/atsp-protocol/x402-conformance:2 \\
       -m x402conf.range --port 8080
 
 The probe and double cases are not here: they need a facilitator the process can reach on the user's machine, which

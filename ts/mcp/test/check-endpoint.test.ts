@@ -43,9 +43,17 @@ test("GET /check answers the report the MCP check tool gives, from one unpaid GE
   const mcp = JSON.parse(text.slice(text.indexOf('{\n "schema"')));
   assert.equal(http.via, "http");
   assert.equal(mcp.via, "mcp");
-  for (const r of [http, mcp]) { delete r.via; delete r.run_at; }
+  // XC-346. The two reports come from two requests, and P12's detail holds how long its own request took: that
+  // number is left out of the comparison, like the report's time. Each report must hold one, as a number.
+  for (const r of [http, mcp]) {
+    delete r.via; delete r.run_at;
+    const timed = r.results.filter((c: any) => String(c.check).startsWith("P12 "));
+    assert.equal(timed.length, 1, "one P12 result");
+    assert.equal(typeof timed[0].detail.ms, "number");
+    delete timed[0].detail.ms;
+  }
   assert.ok(http.results.length >= 7, "P1 to P7");
-  assert.deepEqual(http, mcp, "the same report, but for the time and the entry point it names");
+  assert.deepEqual(http, mcp, "the same report, but for the times and the entry point it names");
   for (const bad of ["/check", "/check?url=", "/check?url=ftp%3A%2F%2Fa.example%2F", "/check?url=nonsense",
     `/check?url=${encodeURIComponent(url)}&url=${encodeURIComponent(url)}`]) {
     const sentBefore: number = seen.length;

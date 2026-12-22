@@ -8,7 +8,7 @@
                                                                                   GET per malformed value); R16a (one unpaid
                                                                                   HEAD)
     live and resource take --min-interval SECONDS (default 5, live targets only) and --max-requests N
-    x402conf offline                                                F1-F23, F14a and S5 against the reference and faulty doubles
+    x402conf offline                                                F1-F23, F3a, F14a and S5 on the reference and faulty doubles
     x402conf devnet [--faults] [--evidence DIR] ...                  F1-F6 over real /verify and /settle on Solana devnet
     x402conf report [--dir DIR] [--sarif FILE] [--junit FILE] [--fail-on-error]   SARIF 2.1.0 and JUnit XML
 
@@ -450,7 +450,8 @@ def _pacer(a: argparse.Namespace) -> PG.Pacer:
 # XC-294: one convention for every subcommand. RUNS names the checks each one grades with the flags it has;
 # tests/test_listed_checks.py holds it against what a run really grades (XC-335).
 RUNS: dict[str, Any] = {
-    "demo": lambda i: i[0] in "SF" and i != "F16" or (i[0] == "P" and i not in ("P9", "P10")),
+    # P15 (XC-353): the demo's route offers on Solana devnet, and P15 grades EVM offers of the tokens it has read
+    "demo": lambda i: i[0] in "SF" and i != "F16" or (i[0] == "P" and i not in ("P9", "P10", "P13", "P14", "P15")),
     "live": lambda i: i[0] == "S" and i != "S5",
     "resource": lambda i: i[0] == "P" or i in ("R16a", "R24"),
     "offline": lambda i: i[0] == "F" and i != "F16" or i == "S5",   # F16 is graded by a unit test only
@@ -512,7 +513,8 @@ def parser() -> argparse.ArgumentParser:
                                         "Docs: https://github.com/atsp-protocol/x402-conformance")
     ap.add_argument("--version", action="version", version=f"x402conf {__version__}")
     sub = ap.add_subparsers(dest="mode", required=True, metavar="{demo,live,resource,offline,report,pr-comment,devnet,parity}")
-    dm = sub.add_parser("demo", help="run S0-S4, P1-P7 and F1-F23, F14a and S5 against a bundled mock on loopback, no wallet",
+    dm = sub.add_parser("demo",
+                        help="run S0-S4, P1-P7 and F1-F23, F3a, F14a and S5 against a bundled mock on loopback, no wallet",
                         description="A first run with nothing to set up: a bundled mock facilitator and paid route on "
                                     "127.0.0.1, then the offline self-test. No wallet, no chain, well under a minute. "
                                     "--fault shows a failing run and its fix links.")
@@ -569,9 +571,9 @@ def parser() -> argparse.ArgumentParser:
                     help="opt-in: write an anonymised corpus case per URL and print the link to submit a failing one; "
                          "nothing is sent")
     off = sub.add_parser("offline",
-                         help="F1-F23, F14a and S5 against the built-in reference and fault-injected facilitator doubles",
-                   description="Self-test of the suite: F1-F23, F14a and S5 against in-process doubles. Exits 1 unless the "
-                               "reference passes and every fault-injected double is caught. It does not test your code.")
+                         help="F1-F23, F3a, F14a and S5 against the built-in reference and fault-injected facilitator doubles",
+                   description="Self-test of the suite: F1-F23, F3a, F14a and S5 against in-process doubles. Exits 1 unless "
+                               "the reference passes and every fault-injected double is caught. It does not test your code.")
     _convention(off)
     rp = sub.add_parser("report", help="convert results JSON in a directory to SARIF 2.1.0 and JUnit XML",
                         description="Convert live.json, resource-402.json, resource-server.json and offline.json to "

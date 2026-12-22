@@ -75,6 +75,11 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "profile": "normative",
   "basis": "SVM exact, Duplicate Settlement Mitigation: duplicate_settlement"
  },
+ "F3a": {
+  "profile": "resilience",
+  "basis": "SVM exact and XRPL exact, Duplicate Settlement Mitigation: duplicate_settlement; V2 9 lists the other reasons. The spec names no reason for a duplicate on other schemes, so a refused duplicate whose reason is missing, unlisted or the one an invalid payment gets is a warning",
+  "listing": false
+ },
  "F4": {
   "profile": "security-profile",
   "basis": "V2 10.1 replay prevention; one memo or nonce, one purchase"
@@ -307,6 +312,16 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "profile": "normative",
   "basis": "V2 HTTP transport: PAYMENT-SIGNATURE carries base64-encoded JSON, a base64-encoded PaymentPayload object, whatever the scheme (transports-v2/http.md, the PAYMENT-SIGNATURE header and the header table)"
  },
+ "C10": {
+  "profile": "normative",
+  "basis": "V2, extensions: \"The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info\" (x402-specification-v2.md)",
+  "listing": false
+ },
+ "C11": {
+  "profile": "resilience",
+  "basis": "the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning",
+  "listing": false
+ },
  "C7": {
   "profile": "security-profile",
   "basis": "a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening"
@@ -395,9 +410,39 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "profile": "security-profile",
   "basis": "HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served"
  },
+ "R32": {
+  "profile": "resilience",
+  "basis": "the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning",
+  "listing": false
+ },
  "R11g": {
   "profile": "security-profile",
   "basis": "a route priced by POST request body binds the payment to the body it priced: a payment quoted for a cheaper body presented with a dearer body is refused before /settle"
+ },
+ "P11": {
+  "profile": "resilience",
+  "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning)",
+  "listing": false
+ },
+ "P14": {
+  "profile": "resilience",
+  "basis": "No rule in the pinned spec: a seller may refuse an empty or invalid body before it asks for payment. P14 applies only when the caller declares the request, its method and a body: a declared request answered with another 4xx than 402 shows a buyer no price (a warning)",
+  "listing": false
+ },
+ "P13": {
+  "profile": "resilience",
+  "basis": "No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): bodyFields is not a field of the pinned extension, which names body and bodyType, and by sellers' reports some validators refuse a NUL escape in a schema pattern (a warning)",
+  "listing": false
+ },
+ "P12": {
+  "profile": "resilience",
+  "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning)",
+  "listing": false
+ },
+ "P15": {
+  "profile": "normative",
+  "basis": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract",
+  "listing": false
  }
 };
 

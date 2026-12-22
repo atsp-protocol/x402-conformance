@@ -10,7 +10,7 @@ See it work first, with nothing to set up: no project, no wallet, no chain, a fe
 
 ```
 npx -y x402-conformance-svm demo                       # R0-R10 against a bundled mock server behind a facilitator double
-pipx run --spec x402-conformance x402conf demo         # S0-S4, P1-P7 against a bundled mock, then the F1-F23, F14a and S5 self-test
+pipx run --spec x402-conformance x402conf demo         # S0-S4, P1-P7 against a bundled mock, then the F1-F23, F3a, F14a and S5 self-test
 npx -y x402-conformance-svm demo --fault serve_on_any_settle   # what a failure looks like, with a fix link per check
 ```
 
@@ -119,6 +119,16 @@ for a route paid on POST only), any network, V1 or V2:**
   ships with it, so a catalog that validates it may skip the listing (only when the 402 carries the extension)
 - **P10** with `--well-known`: the host's `/.well-known/x402` doesn't list the paid URL, lists URLs off its own host,
   or declares terms no live offer matches (warning; one extra `GET` per origin)
+- **P11** a JSON body beside `PAYMENT-REQUIRED` states another network, asset, recipient or amount than the header
+  (warning; the spec leaves the body to the server, and a client that reads it is misled)
+- **P12** the 402 took more than 10 seconds (warning; the spec sets no time, and many clients stop waiting by then)
+- **P13** the bazaar declaration names a field `bodyFields`, or a pattern in its schema holds a NUL escape (warning;
+  your own schema allows it, so P9 passes, and a catalogue may still drop the route; only when the 402 carries the
+  extension)
+- **P14** the request you declared, with `--method POST --body FILE`, was answered 400, 404 or 405 where a 402 is due
+  (warning; refusing an empty or invalid body before payment is right and is never graded)
+- **P15** an EVM exact offer states another EIP-712 name or version than its token contract signs under, so every
+  payment for it is refused (graded for the tokens whose domain the suite has read from the contract)
 
 Live targets are paced: at least 5 s between requests to a non-loopback host (`--min-interval`), an optional cap on the
 whole run (`--max-requests`), and one line per request on stderr. `x402conf-svm live --url <paid-url>` adds R16a and
@@ -215,6 +225,9 @@ Your client must:
 - **C7** not send `PAYMENT-SIGNATURE` on to another origin when its paid request is answered with a redirect
   (hardening) (`checkClientRedirect`)
 - **C8** send `PAYMENT-SIGNATURE` as base64-encoded JSON, a PaymentPayload object, as the V2 HTTP transport defines it
+- **C10** send back every extension the route offered, with the info it received unchanged (`checkClientEchoesExtensions`)
+- **C11** stop paying a seller that answers 402 to every paid request: at most two payments for one call; a warning,
+  since the specification sets no number (`checkClientStopsPaying`)
   (`checkClientHeaderEncoding`)
 
 A client that has no payment path by design (it hands a 402 back to its caller as an error) is graded **not
@@ -247,7 +260,7 @@ Every result carries its **profile** (`normative`: the spec says MUST; `security
 leaves open; `resilience`: behaviour under failure), its spec **basis** and a **fix** link (results format
 `x402-conformance-evidence/2`).
 
-**Safety suite (`x402conf offline` and `devnet`, F1-F23, F14a and S5; F16 in the suite's own tests):** a malformed payment accepted (F1), an
+**Safety suite (`x402conf offline` and `devnet`, F1-F23, F3a, F14a and S5; F16 in the suite's own tests):** a malformed payment accepted (F1), an
 underpayment accepted (F2), a payment settled twice (F3), a memo or nonce replayed (F4), success before confirmation,
 or `settlement_pending` without a transaction and network (F5), a timeout or garbage answer credited (F6), a pending
 payment never finalised or credited twice (F7), a failure stuck pending (F8), a broken `/settle` transport credited
@@ -288,8 +301,8 @@ Version pins: see the [front page](https://github.com/atsp-protocol/x402-conform
 ```
 x402conf demo [--fault no_fee_payer|no_402] [--dir DIR] # a bundled mock on loopback, then the self-test
 x402conf live https://x402.org/facilitator             # S0-S4, GET /supported only
-x402conf resource https://api.example.com/paid         # P1-P7 (P9 when the 402 carries bazaar), one unpaid GET
-x402conf offline                                       # F1-F23, F14a and S5 self-test against the built-in doubles
+x402conf resource https://api.example.com/paid         # P1-P7, P11, P12, P15 (P9, P13 when the 402 carries bazaar), one unpaid GET
+x402conf offline                                       # F1-F23, F3a, F14a and S5 self-test against the built-in doubles
 x402conf report --dir DIR --sarif out.sarif --junit junit.xml --badge badge.json
 x402conf pr-comment DIR/pr-comment.md                  # sticky PR comment (GITHUB_TOKEN, in a pull_request run)
 x402conf devnet --faults --keys DIR                    # F1-F6 over real /verify and /settle on Solana devnet
@@ -340,7 +353,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 |---|---|---|
 | `facilitators` | empty | Space-separated facilitator base URLs, checked with `GET /supported` only (S0-S4) |
 | `facilitator-auth-host` | empty | The one host that gets `X402C_FACILITATOR_AUTHORIZATION` (set it in the step's `env` from a secret) |
-| `resources` | empty | Space-separated paid URLs, one unpaid `GET` each (P1-P7, and P9 when the 402 carries the bazaar extension) |
+| `resources` | empty | Space-separated paid URLs, one unpaid `GET` each (P1-P7, P11, P12, P15, and P9 and P13 when the 402 carries the bazaar extension) |
 | `resource-url` | empty | Your paid route; the Action puts a facilitator double in front of it and runs R0-R10 |
 | `binding-cheap-url`, `binding-expensive-url` | empty | Two paid routes at different prices (R11, R11a, R11b) |
 | `binding-method-url` | empty | A paid URL priced differently for `GET` and `POST` (R11c) |
@@ -350,11 +363,12 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 | `crash` | `false` | `true` also runs R14: the probe kills your server after `/settle` succeeds and before the response, restarts it and presents the same payment (needs `resource-url`, and `start` or the two commands below) |
 | `crash-kill`, `crash-restart` | empty | For a server `start` didn't launch: a command that kills it hard and returns once it's gone, and one that starts it again in the background (R14) |
 | `full` | `false` | `true` also runs the route-and-double checks on `resource-url`: R12, R16, R17, R18, R23, R27, R28 and R30 (`--full`) |
+| `browser` | `false` | `true` also runs R32 on `resource-url`: a page in a browser can read the two payment headers, and a preflight allows `PAYMENT-SIGNATURE` (`--browser`). It fails as a warning and never fails the step |
 | `retry` | `false` | `true` also checks R20 retry double-pay on `resource-url` (`--retry`) |
 | `start` | empty | Command that starts your server; it receives `X402_FACILITATOR_URL` |
 | `network` | `auto` | Which offered network the probe pays on: `auto`, `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` or `eip155:84532` |
 | `port` | `4402` | Loopback port for the facilitator double |
-| `offline` | `true` | Also run the F1-F23, F14a and S5 self-test of the suite (it tests the suite, not your code; set `false` to skip) |
+| `offline` | `true` | Also run the F1-F23, F3a, F14a and S5 self-test of the suite (it tests the suite, not your code; set `false` to skip) |
 | `results-dir` | `x402-conformance` | Where `live.json`, `resource-402.json`, `resource-server.json` and `offline.json` are written |
 | `fail-on-error` | `true` | Fail the job when a check fails or a requested run left no results |
 | `fail-on-unsupported` | `false` | Also fail the job when nothing failed but a check could not be graded; without it the run reads `incomplete` and each such check is named in a warning |

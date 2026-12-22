@@ -6,8 +6,8 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 
 | class | checks |
 |---|---|
-| normative | 47 |
-| hardening | 52 |
+| normative | 49 |
+| hardening | 59 |
 
 ## Checks
 
@@ -24,10 +24,13 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | C6 | hardening | security-profile: a client that reports the price of a 402 to its caller reports PAYMENT-REQUIRED's amount and network, which is canonical in the V2 HTTP transport, not a JSON body that disagrees with it; reporting a price is not a spec rule, so this is hardening |
 | C7 | hardening | security-profile: a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening |
 | C8 | normative | `specs/transports-v2/http.md` lines 59-60 at `0e6e8c55d86b`: V2 HTTP transport: PAYMENT-SIGNATURE carries base64-encoded JSON, a base64-encoded PaymentPayload object, whatever the scheme (transports-v2/http.md, the PAYMENT-SIGNATURE header and the header table) |
+| C10 | normative | `specs/x402-specification-v2.md` line 150 at `0e6e8c55d86b`: V2, extensions: "The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info" (x402-specification-v2.md) |
+| C11 | hardening | resilience: the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning |
 | D1 | normative | `specs/x402-specification-v2.md` lines 500-514 at `0e6e8c55d86b`: V2 8 and the bazaar extension: GET /discovery/resources returns x402Version, items and pagination (limit, offset, total), GET /discovery/search returns resources; every item has resource, type, x402Version, accepts and lastUpdated (8.3), and limit and the network filter are honoured |
 | F1 | normative | `specs/x402-specification-v2.md` line 600 at `0e6e8c55d86b`: V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed |
 | F2 | normative | `specs/schemes/exact/scheme_exact_svm.md` line 187 at `0e6e8c55d86b`: SVM exact 1.1 and V2 9: an amount below the requirement is rejected |
 | F3 | normative | `specs/schemes/exact/scheme_exact_svm.md` line 366 at `0e6e8c55d86b`: SVM exact, Duplicate Settlement Mitigation: duplicate_settlement |
+| F3a | hardening | resilience: SVM exact and XRPL exact, Duplicate Settlement Mitigation: duplicate_settlement; V2 9 lists the other reasons. The spec names no reason for a duplicate on other schemes, so a refused duplicate whose reason is missing, unlisted or the one an invalid payment gets is a warning |
 | F4 | hardening | security-profile: V2 10.1 replay prevention; one memo or nonce, one purchase |
 | F5 | normative | `specs/x402-specification-v2.md` line 608 at `0e6e8c55d86b`: V2 9: settlement_pending is non-terminal and MUST carry transaction and network |
 | F6 | normative | `specs/schemes/exact/scheme_exact_svm.md` line 214 at `0e6e8c55d86b`: Solana guide: a retry cannot settle or fulfil the same purchase twice; SVM exact: fail closed |
@@ -56,6 +59,11 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | P7 | normative | `specs/x402-specification-v2.md` line 289 at `0e6e8c55d86b`: V2 6.1: extra.paymentFlow MUST be present when the resolved flow is not authorization (a warning: the upto SVM scheme spec allows omitting it) |
 | P9 | normative | `specs/extensions/bazaar.md` lines 312-323 at `0e6e8c55d86b`: bazaar extension, Schema Validation: schema is JSON Schema Draft 2020-12 with same-document $ref only, and facilitators MUST validate info against schema before cataloging |
 | P10 | hardening | resilience: draft-hawkins-x402-dns-discovery 3.2: resources are HTTPS on the manifest's own host, and a manifest that diverges from the live endpoint is a misconfiguration (a warning; the runtime 402 is authoritative) |
+| P11 | hardening | resilience: No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning) |
+| P12 | hardening | resilience: No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning) |
+| P13 | hardening | resilience: No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): bodyFields is not a field of the pinned extension, which names body and bodyType, and by sellers' reports some validators refuse a NUL escape in a schema pattern (a warning) |
+| P14 | hardening | resilience: No rule in the pinned spec: a seller may refuse an empty or invalid body before it asks for payment. P14 applies only when the caller declares the request, its method and a body: a declared request answered with another 4xx than 402 shows a buyer no price (a warning) |
+| P15 | normative | `specs/schemes/exact/scheme_exact_evm.md` lines 72-73 at `0e6e8c55d86b`: EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract |
 | R0 | normative | `specs/transports-v2/http.md` lines 9-11 at `0e6e8c55d86b`: V2 HTTP transport: an unpaid request gets 402 with PAYMENT-REQUIRED |
 | R1 | normative | `specs/x402-specification-v2.md` line 303 at `0e6e8c55d86b`: V2 7.2: the resource server settles through its facilitator |
 | R2 | normative | `specs/x402-specification-v2.md` lines 589-608 at `0e6e8c55d86b`: F3, F5, F6, F8 and F9 applied to a running resource server |
@@ -98,6 +106,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | R29 | hardening | security-profile: the paywall covers the protected handler: V2 6.1 says at least one check MUST run before the resource executes; an unpaid request must execute it zero times |
 | R30 | normative | `specs/x402-specification-v2.md` lines 246-250 at `0e6e8c55d86b`: V2 5.3.2 SettlementResponse: success carries a non-empty transaction and the network; a failure carries errorReason, and a refused paid request carries no success response |
 | R31 | hardening | security-profile: HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served |
+| R32 | hardening | resilience: the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning |
 | S0 | normative | `specs/x402-specification-v2.md` lines 439-441 at `0e6e8c55d86b`: V2 7.3: GET /supported answers with a SupportedResponse |
 | S1 | normative | `specs/x402-specification-v2.md` lines 477-483 at `0e6e8c55d86b`: V2 7.3.1 SupportedResponse: kinds, extensions, signers; V1 7.3: kinds |
 | S2 | normative | `specs/x402-specification-v2.md` lines 627-629 at `0e6e8c55d86b`: V2 11.1: networks are CAIP-2 |

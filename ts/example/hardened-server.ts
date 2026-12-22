@@ -1,5 +1,5 @@
 // A resource server that passes every check of `probe` and `probe --full`, on Solana devnet and Base Sepolia. server.ts
-// is the stock SDK server; this one adds what the stock SDK leaves to you. It serves GET /paid ($0.01).
+// is the stock SDK server; this one adds what the stock SDK leaves to you. It serves GET /paid and POST /paid ($0.01).
 //
 // One record per signed payment decides every answer:
 //   settling   /verify or /settle is running: another request with the same payment is refused
@@ -22,6 +22,9 @@ import { paymentRef } from "../src/crash.js";
 export const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 export const BASE_SEPOLIA = "eip155:84532";
 
+// What lets a page in a browser read a payment (R32): any origin may ask, and the two headers are exposed to it.
+const CORS = { "access-control-allow-origin": "*", "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE" };
+
 interface Payment {
   state: "settling" | "unsure" | "settled";
   ref: string;                       // the nonce or the signature: what the buyer can look up
@@ -35,6 +38,13 @@ interface Payment {
   end: () => void;
 }
 
+/** Whether a POST carries what this route takes: a JSON object, in at most 64 KB. */
+async function takesBody(rq: http.IncomingMessage): Promise<boolean> {
+  let raw = "";
+  for await (const chunk of rq) { raw += chunk; if (raw.length > 65_536) return false; }
+  try { const v = JSON.parse(raw); return typeof v === "object" && v !== null && !Array.isArray(v); } catch { return false; }
+}
+
 export async function startHardenedServer(facilitatorUrl: string, network = DEVNET, port = 0):
     Promise<{ url: string; close(): Promise<void> }> {
   const evm = network === BASE_SEPOLIA;
@@ -42,12 +52,13 @@ export async function startHardenedServer(facilitatorUrl: string, network = DEVN
     .register(network as `${string}:${string}`, evm ? new ExactEvmScheme() : new ExactSvmScheme());
   const payers = new WeakMap<object, string>();
   rs.onAfterVerify(async (ctx: any) => { if (ctx.result?.payer) payers.set(ctx.paymentPayload, ctx.result.payer); });
-  const app = new x402HTTPResourceServer(rs, { "GET /paid": {
+  const paid = {
     accepts: [{ scheme: "exact", network, price: "$0.01",
       payTo: evm ? "0x209693Bc6afc0C5328bA36FaF03C514EF312287C" : "11111111111111111111111111111112" }],
     description: "hardened example", mimeType: "application/json",
     extensions: { [PAYMENT_IDENTIFIER]: declarePaymentIdentifierExtension(false) },
-  } } as any);
+  };
+  const app = new x402HTTPResourceServer(rs, { "GET /paid": paid, "POST /paid": paid } as any);
   await app.initialize();
 
   const payments = new Map<string, Payment>();   // by the signed payload, signature included: a changed copy is another key
@@ -60,7 +71,7 @@ export async function startHardenedServer(facilitatorUrl: string, network = DEVN
     // R17: no shared cache may keep an answer of this route, so it is said on every one, here and not in a handler.
     const send = (status: number, headers: Record<string, string>, body: unknown) => {
       res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store",
-        vary: "PAYMENT-SIGNATURE", ...headers });
+        vary: "PAYMENT-SIGNATURE", ...CORS, ...headers });
       res.end(typeof body === "string" ? body : JSON.stringify(body ?? {}));
     };
     // A refusal of a payment that may have moved money names the payment, so that the buyer can look it up.
@@ -74,6 +85,14 @@ export async function startHardenedServer(facilitatorUrl: string, network = DEVN
       res.once("close", () => { if (!res.writableFinished) p.delivered = false; });
       send(200, p.answer!.headers, p.answer!.body);
     };
+
+    // R32: a page in a browser may read the two payment headers, and the preflight it sends before a paid request is
+    // answered here: it allows the payment header. The paywall itself is never reached by an OPTIONS request.
+    if (rq.method === "OPTIONS") {
+      res.writeHead(204, { ...CORS, "access-control-allow-methods": "GET, HEAD, OPTIONS",
+        "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-max-age": "600" });
+      return void res.end();
+    }
 
     const head = rq.method === "HEAD";
     const process402 = (paymentHeader?: string) => {
@@ -90,6 +109,10 @@ export async function startHardenedServer(facilitatorUrl: string, network = DEVN
 
     let mine: Payment | undefined, key = "";
     try {
+      // P14: a POST's body is judged before any payment is asked, so nobody pays to learn that the input was wrong. A
+      // body this route takes (a JSON object) goes on to the paywall, like a GET.
+      if (rq.method === "POST" && !(await takesBody(rq))) return send(400, {}, { error: "the body must be a JSON object" });
+
       const paymentHeader = header("payment-signature");
       let payload: any;
       try { payload = paymentHeader && decodePaymentSignatureHeader(paymentHeader).payload; } catch { /* the SDK answers it */ }

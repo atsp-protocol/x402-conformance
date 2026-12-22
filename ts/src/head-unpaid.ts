@@ -20,6 +20,9 @@ export function headNeedsPermission(url: string, permission?: string): boolean {
 
 const keepBudget = (e: unknown): null => { if (e instanceof RequestBudgetExceeded) throw e; return null; };
 
+/** XC-348: a note in R16a's detail, never a verdict. */
+export const NO_ALLOW = "the 405 carries no Allow header, so a client cannot learn which methods the route takes (RFC 9110 15.5.6 " +
+  "asks for one)";
 export const R16A = "R16a an unpaid HEAD on a paid route never reaches the handler: 402 with PAYMENT-REQUIRED like GET, "
   + "or refused with 405";
 
@@ -84,6 +87,7 @@ export async function probeUnpaidHead(url: string, opts: UnpaidHeadOptions = {})
   const refused = head?.status === 405 && !paymentResponse;
   const pass = (head?.status === 402 && offers > 0) || refused;
   const mismatch = head?.status === 402 ? bazaarMismatch(getPr, h) : null;
+  const noAllow = head?.status === 405 && !(head.headers.get("allow") ?? "").trim();
   return [{ check: R16A, pass, status: pass ? "pass" : "fail",
     detail: { get_status: getStatus, head_status: head?.status ?? null, head_payment_required: !!h, head_offers: offers,
       ...(head?.status === 405 ? { allow: head.headers.get("allow"), head_payment_response: paymentResponse } : {}),
@@ -91,5 +95,5 @@ export async function probeUnpaidHead(url: string, opts: UnpaidHeadOptions = {})
       ...(head && head.status >= 200 && head.status < 300 ? { error: "an unpaid HEAD reached the protected handler" }
         : !pass ? { error: "the unpaid HEAD was neither answered 402 with a PAYMENT-REQUIRED offer nor refused with 405" }
           : {}),
-      ...(mismatch ? { warnings: [mismatch] } : {}) } }];
+      ...(mismatch ? { warnings: [mismatch] } : noAllow ? { warnings: [{ severity: "warning", warning: NO_ALLOW }] } : {}) } }];
 }

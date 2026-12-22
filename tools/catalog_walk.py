@@ -37,10 +37,11 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -485,6 +486,86 @@ def fat_header() -> Iterator[str]:
 
 
 @contextmanager
+def paid_402(body: Callable[[dict[str, Any]], bytes] = lambda offer: b"", first_wait: float = 0.0,
+             extensions: dict[str, Any] | None = None, post: int = 402,
+             accept: dict[str, Any] | None = None) -> Iterator[str]:
+    """A paid URL that answers every GET and HEAD 402 with a sound offer in PAYMENT-REQUIRED, `body(offer)` beside it,
+    and its FIRST answer only after `first_wait` seconds (XC-346: the faults of P11 and P12). With `extensions`, the
+    offer carries them (XC-347: a bazaar declaration for P13). A POST is answered like a GET, or with the status
+    `post` and no offer (XC-348: the fault of P14 is a 400 to the request the route is declared to take). `accept` is
+    the one entry of accepts[] when it is not OFFER (XC-353: the fault of P15)."""
+    served = []
+
+    class Paid(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            url = f"http://127.0.0.1:{self.server.server_address[1]}/paid"  # type: ignore[index]
+            offer = {"x402Version": 2, "resource": {"url": url}, "accepts": [accept or OFFER],
+                     **({"extensions": extensions} if extensions else {})}
+            raw = body(offer)
+            if not served:
+                time.sleep(first_wait)
+            served.append(self.command)
+            self.send_response(402)
+            self.send_header("PAYMENT-REQUIRED", base64.b64encode(json.dumps(offer).encode()).decode())
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(raw)
+
+        do_HEAD = do_GET
+
+        def do_POST(self) -> None:
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            if post == 402:
+                return self.do_GET()
+            raw = json.dumps({"error": "bad request"}).encode()
+            self.send_response(post)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def log_message(self, *a: Any) -> None:
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Paid)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{srv.server_address[1]}/paid"
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+@contextmanager
+def declared_body() -> Iterator[str]:
+    """XC-348. A file with the body a route is declared to take, for --body."""
+    d = Path(tempfile.mkdtemp())
+    try:
+        (d / "request.json").write_text(json.dumps({"city": "Zurich"}), encoding="utf-8")
+        yield str(d / "request.json")
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+# XC-347. A declaration that is right, and one with bodyFields, which its own schema allows: P9 passes both, P13 names it.
+BAZAAR_CLEAN = {"bazaar": {"info": {"input": {"type": "http", "method": "GET", "queryParams": {"limit": 3}}},
+                           "schema": BAZAAR_SCHEMA}}
+BAZAAR_BODYFIELDS = {"bazaar": {"info": {"input": {"type": "http", "method": "GET", "bodyFields": {"limit": 3}}},
+                                "schema": BAZAAR_SCHEMA}}
+
+
+# XC-353, P15's fault: the offer states the name the same token signs under on another network (Base, not Base Sepolia).
+WRONG_DOMAIN = {**OFFER, "extra": {**OFFER["extra"], "name": "USD Coin"}}
+
+
+def other_terms(offer: dict[str, Any]) -> bytes:
+    """P11's fault: the body repeats the offer at another amount than the header states."""
+    return json.dumps({**offer, "accepts": [{**a, "amount": str(int(a["amount"]) * 2)} for a in offer["accepts"]]}).encode()
+
+
+@contextmanager
 def python_builds() -> Iterator[tuple[str, str, list[dict[str, Any]]]]:
     """The demo's conforming facilitator and paid route, the Range's broken answers, and an address nothing answers."""
     from x402conf import cli
@@ -540,6 +621,9 @@ def run_all() -> dict[str, Said]:
         "/report")
     for fault in ("serve_after_verify_fail", "empty_tx"):
         job("x402conf-svm probe --full", full_with, "gap-server", f'startGapServer(f, "{fault}", m.BASE_SEPOLIA, p)')
+    # --browser: the hardened example answers a page in a browser, the stock SDK sends no CORS header
+    job("x402conf-svm probe --browser", probe, "hardened-server", "", paid("--browser"))
+    job("x402conf-svm probe --browser", probe, "server", "EXAMPLE_FAULT=", paid("--browser"))
     job("x402conf-svm demo", command, ["x402conf-svm", "demo"])
     job("x402conf demo", command, ["x402conf", "demo", "--json"])
 
@@ -569,7 +653,11 @@ def run_all() -> dict[str, Said]:
         job("x402conf resource --well-known-url", sold, good, ["--well-known-url", "MANIFEST"])
 
     results: dict[str, Said] = {}
-    with python_builds() as (base, nothing, cases), fat_header() as fat, wrong_tool() as tool:
+    with python_builds() as (base, nothing, cases), fat_header() as fat, wrong_tool() as tool, \
+            paid_402(other_terms) as other, ExitStack() as slow, \
+            paid_402(extensions=BAZAAR_CLEAN) as bazaar, paid_402(extensions=BAZAAR_BODYFIELDS) as fields, \
+            paid_402() as takes_post, paid_402(post=400) as refuses_post, declared_body() as request, \
+            paid_402(accept=WRONG_DOMAIN) as wrong:
         job("x402conf-svm mcp", command, ["x402conf-svm", "mcp", "--url", tool, "--tool", "forecast", "--no-initialize"])
         job("x402conf live", command, ["x402conf", "live", base])
         job("x402conf live", command, ["x402conf", "live", nothing])
@@ -577,6 +665,18 @@ def run_all() -> dict[str, Said]:
             url = ["--url"] if name.startswith("x402conf-svm") else []
             job(name, command, [*name.split(), *url, f"{base}/paid"])
             job(name, command, [*name.split(), *url, fat])
+            # XC-346. P11: a body with other terms than the header. P12: a 402 that takes more than ten seconds; each
+            # command has a slow route of its own, whose first answer alone is late, so a command waits once.
+            job(name, command, [*name.split(), *url, other])
+            job(name, command, [*name.split(), *url, slow.enter_context(paid_402(first_wait=10.5))])
+            # XC-347. P13: a clean bazaar declaration, and one with bodyFields
+            job(name, command, [*name.split(), *url, bazaar])
+            job(name, command, [*name.split(), *url, fields])
+            job(name, command, [*name.split(), *url, wrong])   # XC-353. P15: a signing name that is not the token's own
+            # XC-348. P14: the declared POST is answered 402, and it is answered 400. live sends GET only
+            if not name.endswith(" live"):
+                job(name, command, [*name.split(), *url, takes_post, "--method", "POST", "--body", request])
+                job(name, command, [*name.split(), *url, refuses_post, "--method", "POST", "--body", request])
             for c in cases:
                 # the Range's P6 header is 20 KB: Node reads no answer over 16 KB, and both TypeScript commands report
                 # that under P6 (XC-352). The header of fat_header above is the P6 case whose size they can measure.

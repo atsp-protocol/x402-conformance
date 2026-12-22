@@ -615,7 +615,8 @@ class ToRow(Case):
         self.assertEqual(doc["robots"], {"url": ROBOTS, "agent": "x402-conformance", "allowed": True, "http": 404,
                                          "reason": "no robots.txt"})
         ids = [c["check"].split(" ")[0] for c in doc["results"][0]["checks"]]
-        self.assertEqual(sorted(ids), ["P1", "P2", "P3", "P4", "P5", "P6", "P7"])
+        # P15 (XC-353) is graded here: the offer names Base Sepolia's USDC, a token of the table
+        self.assertEqual(sorted(ids), ["P1", "P11", "P12", "P15", "P2", "P3", "P4", "P5", "P6", "P7"])
         self.assertTrue(all(c["pass"] is True for c in doc["results"][0]["checks"]))
         row = load(self.root, "matrix", "rows", f"{SLUG}.json")
         self.assertEqual((row["evidence"], row["tier"], row["version"]),
