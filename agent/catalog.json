@@ -3,12 +3,12 @@
   "suite_version": "2.0.0",
   "catalogue_scope": "main: every check in the tree, including the ones not in the latest release",
   "counts": {
-    "total": 101,
-    "released": 101,
+    "total": 102,
+    "released": 102,
     "unreleased": 0,
     "by_profile": {
       "normative": 47,
-      "resilience": 19,
+      "resilience": 20,
       "security-profile": 35
     },
     "by_family": {
@@ -17,7 +17,7 @@
       "D": 1,
       "F": 21,
       "G": 1,
-      "P": 11,
+      "P": 12,
       "R": 42,
       "S": 6,
       "U": 3,
@@ -31,7 +31,7 @@
       "v1.7.0": 22,
       "v1.7.1": 4,
       "v1.8.0": 10,
-      "v2.0.0": 2
+      "v2.0.0": 3
     },
     "with_a_line_anchored_quote": 47
   },
@@ -1967,6 +1967,62 @@
           "own_ci"
         ],
         "needs": "a paid URL",
+        "method": [
+          "GET"
+        ],
+        "network": null,
+        "keys": null,
+        "permission": null,
+        "hosted": [
+          "x402_check_payment_required",
+          "x402_full_run"
+        ]
+      },
+      "statuses": [
+        "pass",
+        "fail"
+      ]
+    },
+    {
+      "id": "P13",
+      "family": "P",
+      "profile": "resilience",
+      "property": "No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): bodyFields is not a field of the pinned extension, which names body and bodyType, and by sellers' reports some validators refuse a NUL escape in a schema pattern (a warning)",
+      "basis": "No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): bodyFields is not a field of the pinned extension, which names body and bodyType, and by sellers' reports some validators refuse a NUL escape in a schema pattern (a warning)",
+      "first_release": "v2.0.0",
+      "released_in": "v2.0.0",
+      "status": "active",
+      "listing": false,
+      "controls": [
+        "py:tests.test_bazaar_lint.BazaarLint.test_a_clean_declaration_passes_p13_and_p9_reads_as_before",
+        "ts:P13 control"
+      ],
+      "faulty_builds": [
+        "py:tests.test_bazaar_lint.BazaarLint.test_bodyfields_fails_p13_as_a_warning",
+        "py:tests.test_bazaar_lint.BazaarLint.test_a_nul_escape_in_a_pattern_fails_p13_as_a_warning",
+        "ts:P13 bodyFields is a warning",
+        "ts:P13 a NUL escape in a pattern is a warning"
+      ],
+      "title": "A bazaar declaration in a 402 is free of two known traps: a member named `bodyFields` in `info` or in the `schema`'s properties, and a NUL escape in a `pattern` of the `schema` (warning)",
+      "spec": {
+        "row": "P13",
+        "tests_that": "A bazaar declaration in a 402 is free of two known traps: a member named `bodyFields` in `info` or in the `schema`'s properties, and a NUL escape in a `pattern` of the `schema` (warning). Emitted only when the 402 carries the bazaar extension, in both suites",
+        "text": "Not a clause of its own: a resilience profile. P9 holds `info` to the schema the seller sends, as the bazaar extension requires, so a seller whose own schema allows a mistake passes P9. The pinned extension names the request body's fields `body` and `bodyType`; `bodyFields` is not one of them, and a catalogue that validates against the extension's own shape drops the route without an error. Sellers also report a NUL escape in a schema pattern that made a directory's indexer refuse one route",
+        "quote": null,
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
+      },
+      "fix": {
+        "text": "**What failed.** The bazaar declaration in your 402 holds one of two known traps: a member named `bodyFields`, in the\nexample (`info`) or in your schema's properties, or a NUL escape in a `pattern` of your schema. It is a warning: P9\nholds the example to your own schema, and your schema allows it.\n**Why it matters.** The pinned bazaar extension names the request body's fields `body` and `bodyType`. A catalogue that\nreads the extension's own shape finds no body under `bodyFields` and lists nothing, without an error you would see.\nSome validators refuse a schema whose pattern holds a NUL escape, and the route is left out of the index.\n**How to fix it.** Name the fields `body` and `bodyType`, as the extension does. Write a pattern without a NUL: if the\npoint is \"no control characters\", say which characters are allowed instead.",
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p13"
+      },
+      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, when the 402 carries the bazaar extension",
+      "route": {
+        "kinds": [
+          "live_read_only",
+          "hosted",
+          "own_ci"
+        ],
+        "needs": "a paid URL whose 402 carries the bazaar extension",
         "method": [
           "GET"
         ],

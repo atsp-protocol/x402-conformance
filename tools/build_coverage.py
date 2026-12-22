@@ -90,6 +90,9 @@ RUNS["R24"] = ("`x402conf-svm live` and `x402conf resource --malformed-header` (
                "from `x402-conformance-svm`")
 RUNS["X1"] = "`x402conf-svm mcp` (one unpaid tools/call, paced), and `checkMcpPaymentRequired` from `x402-conformance-svm`"
 RUNS["P9"] = "`x402conf resource`, when the 402 carries the bazaar extension"
+# XC-347: graded wherever P1 is, the hosted tool too, when the 402 carries the bazaar extension (the demo's does not)
+RUNS["P13"] = ("`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest "
+               "`check_payment_required`, MCP `x402_check_payment_required`, when the 402 carries the bazaar extension")
 # XC-346: graded from the same one unpaid request as P1 to P7, wherever those run
 for _i in ("P11", "P12"):
     RUNS[_i] = RUNS["P1"]
@@ -135,6 +138,7 @@ for _i in ("P1", "P2", "P3", "P4", "P5", "P6", "P7"):
 for _i in ("P11", "P12"):
     ROUTES[_i] = dict(ROUTES["P1"])
 ROUTES["P9"] = _route(["live_read_only"], "a paid URL whose 402 carries the bazaar extension", ["GET"])
+ROUTES["P13"] = {**ROUTES["P1"], "needs": "a paid URL whose 402 carries the bazaar extension"}
 ROUTES["P10"] = _route(["live_read_only"], "a paid URL whose host serves /.well-known/x402", ["GET"])
 for _i in (i for i in RUNS if i.startswith("F")):
     ROUTES[_i] = _route(["offline_double"], "a facilitator implementation, or none to run it on the suite's doubles", [])

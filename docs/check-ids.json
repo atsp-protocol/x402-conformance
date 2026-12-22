@@ -139,6 +139,15 @@
       "listing": false
     },
     {
+      "id": "P13",
+      "profile": "resilience",
+      "property": "No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): bodyFields is not a field of the pinned extension, which names body and bodyType, and by sellers' reports some validators refuse a NUL escape in a schema pattern (a warning)",
+      "basis": "No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): bodyFields is not a field of the pinned extension, which names body and bodyType, and by sellers' reports some validators refuse a NUL escape in a schema pattern (a warning)",
+      "first_release": "v2.0.0",
+      "status": "active",
+      "listing": false
+    },
+    {
       "id": "F1",
       "profile": "normative",
       "property": "V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed",

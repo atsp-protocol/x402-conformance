@@ -404,6 +404,11 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning)",
   "listing": false
  },
+ "P13": {
+  "profile": "resilience",
+  "basis": "No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): bodyFields is not a field of the pinned extension, which names body and bodyType, and by sellers' reports some validators refuse a NUL escape in a schema pattern (a warning)",
+  "listing": false
+ },
  "P12": {
   "profile": "resilience",
   "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning)",

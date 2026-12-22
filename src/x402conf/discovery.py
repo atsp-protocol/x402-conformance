@@ -27,6 +27,10 @@ from .types import CheckResult, Json
 
 P9 = "P9 the bazaar discovery info (info.input and its examples) validates against the schema the endpoint declares"
 P10 = "P10 the /.well-known/x402 manifest lists the paid URL on its own origin and its terms match the live offer"
+# XC-347: P9 holds a declaration to the schema its seller sends, so a seller whose own schema allows a mistake passes.
+P13 = ("P13 a bazaar declaration is free of two known traps: bodyFields, and a NUL escape in a schema pattern (the "
+       "seller's own schema is what the extension makes binding: a warning)")
+LINT_NODES = 20_000   # how much of a declaration the lint walks; past it P13 says that it stopped
 # One schema's budget of work. A schema is the endpoint's, so its size and shape are too: thirty definitions that each
 # refer twice to the next are a few kilobytes and a thousand million steps, and twenty thousand patterns against twenty
 # thousand keys need no slow pattern at all. A step is one visit of a value with a subschema or one comparison with an
@@ -414,6 +418,45 @@ def _external_refs(s: Any, at: str = "") -> list[str]:
         for i, v in enumerate(s):
             out += _external_refs(v, f"{at}/{i}")
     return out
+
+
+# A NUL as a pattern can hold it: the character itself (a JSON "\\u0000" becomes it), or one of the regex escapes for it.
+_NUL = re.compile(r"\x00|(?<!\\)(?:\\\\)*\\(?:x00|u0000|u\{0+\}|0(?![0-9])|c@)")
+
+
+def bazaar_lint(pr: Any) -> list[CheckResult]:
+    """P13 on a decoded PaymentRequired, beside P9: two mistakes that P9 cannot see when the seller's own schema allows
+    them. Emitted only when extensions.bazaar is an object. It walks info and schema with a stack and a budget, never by
+    recursion: the declaration is a stranger's text. bazaar-lint.ts is the same."""
+    from .harness import result
+
+    ext = pr.get("extensions") if isinstance(pr, dict) else None
+    bz = ext.get("bazaar") if isinstance(ext, dict) else None
+    if not isinstance(bz, dict):
+        return []
+    probs: list[str] = []
+    seen = 0
+    stack: list[tuple[str, Any]] = [("info", bz.get("info")), ("schema", bz.get("schema"))]
+    while stack and seen < LINT_NODES:
+        at, v = stack.pop()
+        seen += 1
+        if isinstance(v, dict):
+            for k, x in v.items():
+                here = f"{at}.{k}"[:200]
+                if k == "bodyFields":
+                    probs.append(f"{here}: bodyFields is not a field of the pinned extension, which names body and bodyType")
+                if at.startswith("schema") and k == "pattern" and isinstance(x, str) and _NUL.search(x):
+                    probs.append(f"{here}: the pattern holds a NUL escape, which some validators refuse")
+                if at.startswith("schema") and k == "patternProperties" and isinstance(x, dict):
+                    probs += [f"{here}: a pattern holds a NUL escape, which some validators refuse"
+                              for name in x if isinstance(name, str) and _NUL.search(name)]
+                stack.append((here, x))
+        elif isinstance(v, list):
+            stack += [(f"{at}[{i}]"[:200], x) for i, x in enumerate(v)]
+    detail: Json = {"problems": sorted(probs)[:20]}
+    if stack:
+        detail["stopped_after"] = LINT_NODES
+    return [result(P13, not probs, detail, severity="warning")]
 
 
 def check_bazaar(pr: Any) -> list[CheckResult]:

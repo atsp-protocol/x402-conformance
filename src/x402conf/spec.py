@@ -59,6 +59,7 @@ _LIVE = "py:tests.test_live.Live."
 _OFF = "py:tests.test_offline.Offline."
 _DISC = "py:tests.test_discovery_pacing.Discovery."
 _CHAL = "py:tests.test_challenge_checks.Challenge."
+_LINT = "py:tests.test_bazaar_lint.BazaarLint."
 _TS_OK = "ts:the example server passes R0-R10"
 _TS_STOCK = "ts:a stock @x402/express server with default settings passes every check"
 _TS_BIND = "ts:R11 control: the stock @x402/express server passes R11"
@@ -125,6 +126,15 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                          "ts:the hardened example passes P11 and P12"],
             "faulty": [_CHAL + "test_a_402_after_more_than_ten_seconds_fails_p12_as_a_warning",
                        "ts:P12 a 402 after more than ten seconds is a warning"]},
+    # XC-347. When the 402 carries the bazaar extension; Python grades P9 beside it. It decides no listing (XC-345).
+    "P13": {"profile": "resilience", "listing": False,
+            "basis": "No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): "
+                     "bodyFields is not a field of the pinned extension, which names body and bodyType, and by "
+                     "sellers' reports some validators refuse a NUL escape in a schema pattern (a warning)",
+            "controls": [_LINT + "test_a_clean_declaration_passes_p13_and_p9_reads_as_before", "ts:P13 control"],
+            "faulty": [_LINT + "test_bodyfields_fails_p13_as_a_warning",
+                       _LINT + "test_a_nul_escape_in_a_pattern_fails_p13_as_a_warning",
+                       "ts:P13 bodyFields is a warning", "ts:P13 a NUL escape in a pattern is a warning"]},
     "F1": {"profile": "normative", "basis": "V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed",
            "controls": [_OFF + "test_reference_passes_all"], "faulty": ["fault:open_on_malformed", "fault:lenient_amounts"]},
     "F2": {"profile": "normative", "basis": "SVM exact 1.1 and V2 9: an amount below the requirement is rejected",

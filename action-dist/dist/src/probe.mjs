@@ -189,8 +189,8 @@ function defineLazy(object2, key, getter) {
     configurable: true
   });
 }
-function objectClone(obj3) {
-  return Object.create(Object.getPrototypeOf(obj3), Object.getOwnPropertyDescriptors(obj3));
+function objectClone(obj4) {
+  return Object.create(Object.getPrototypeOf(obj4), Object.getOwnPropertyDescriptors(obj4));
 }
 function assignProp(target, prop, value) {
   Object.defineProperty(target, prop, {
@@ -261,10 +261,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj3, path) {
+function getElementAtPath(obj4, path) {
   if (!path)
-    return obj3;
-  return path.reduce((acc, key) => acc?.[key], obj3);
+    return obj4;
+  return path.reduce((acc, key) => acc?.[key], obj4);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -618,9 +618,9 @@ function parsedType(data) {
       if (Array.isArray(data)) {
         return "array";
       }
-      const obj3 = data;
-      if (obj3 && Object.getPrototypeOf(obj3) !== Object.prototype && "constructor" in obj3 && obj3.constructor) {
-        return obj3.constructor.name;
+      const obj4 = data;
+      if (obj4 && Object.getPrototypeOf(obj4) !== Object.prototype && "constructor" in obj4 && obj4.constructor) {
+        return obj4.constructor.name;
       }
     }
   }
@@ -638,8 +638,8 @@ function issue(...args) {
   }
   return { ...iss };
 }
-function cleanEnum(obj3) {
-  return Object.entries(obj3).filter(([k, _]) => {
+function cleanEnum(obj4) {
+  return Object.entries(obj4).filter(([k, _]) => {
     return Number.isNaN(Number.parseInt(k, 10));
   }).map((el) => el[1]);
 }
@@ -1036,15 +1036,15 @@ function _getMessage() {
 function _setMessage(value) {
   this._zod.message = value;
 }
-function node(obj3, key, make) {
-  if (!Object.prototype.hasOwnProperty.call(obj3, key)) {
+function node(obj4, key, make) {
+  if (!Object.prototype.hasOwnProperty.call(obj4, key)) {
     if (key === "__proto__") {
-      Object.defineProperty(obj3, key, { value: make(), writable: true, enumerable: true, configurable: true });
+      Object.defineProperty(obj4, key, { value: make(), writable: true, enumerable: true, configurable: true });
     } else {
-      obj3[key] = make();
+      obj4[key] = make();
     }
   }
-  return obj3[key];
+  return obj4[key];
 }
 function flattenError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = {};
@@ -34656,22 +34656,22 @@ var require_ast = __commonJS({
         return xml;
       };
       this.phrases = function phrases() {
-        const obj3 = {};
+        const obj4 = {};
         let i3;
         let record2;
         for (i3 = 0; i3 < records.length; i3 += 1) {
           record2 = records[i3];
           if (record2.state === id.SEM_PRE) {
-            if (!Array.isArray(obj3[record2.name])) {
-              obj3[record2.name] = [];
+            if (!Array.isArray(obj4[record2.name])) {
+              obj4[record2.name] = [];
             }
-            obj3[record2.name].push({
+            obj4[record2.name].push({
               index: record2.phraseIndex,
               length: record2.phraseLength
             });
           }
         }
-        return obj3;
+        return obj4;
       };
     };
   }
@@ -34823,28 +34823,28 @@ var require_parser = __commonJS({
       const backRef = function() {
         const stack = [];
         const init = function() {
-          const obj3 = {};
+          const obj4 = {};
           rules.forEach((rule) => {
             if (rule.isBkr) {
-              obj3[rule.lower] = null;
+              obj4[rule.lower] = null;
             }
           });
           if (udts.length > 0) {
             udts.forEach((udt) => {
               if (udt.isBkr) {
-                obj3[udt.lower] = null;
+                obj4[udt.lower] = null;
               }
             });
           }
-          stack.push(obj3);
+          stack.push(obj4);
         };
         const copy = function() {
           const top = stack[stack.length - 1];
-          const obj3 = {};
+          const obj4 = {};
           for (const name in top) {
-            obj3[name] = top[name];
+            obj4[name] = top[name];
           }
-          return obj3;
+          return obj4;
         };
         this.push = function push() {
           stack.push(copy());
@@ -36644,37 +36644,37 @@ var require_trace = __commonJS({
         }
         function display(node3, offset) {
           let name;
-          const obj4 = {};
-          obj4.id = node3.id;
-          obj4.branch = node3.branch;
-          obj4.leftMost = node3.leftMost;
-          obj4.rightMost = node3.rightMost;
+          const obj5 = {};
+          obj5.id = node3.id;
+          obj5.branch = node3.branch;
+          obj5.leftMost = node3.leftMost;
+          obj5.rightMost = node3.rightMost;
           name = node3.state.name ? node3.state.name : "ACTIVE";
-          obj4.state = { id: node3.state.id, name };
+          obj5.state = { id: node3.state.id, name };
           name = node3.op.name ? node3.op.name : "?";
-          obj4.op = { id: node3.op.id, name };
+          obj5.op = { id: node3.op.id, name };
           if (typeof node3.opData === "string") {
-            obj4.opData = node3.opData;
+            obj5.opData = node3.opData;
           } else if (Array.isArray(node3.opData)) {
-            obj4.opData = [];
+            obj5.opData = [];
             for (let i3 = 0; i3 < node3.opData.length; i3 += 1) {
-              obj4.opData[i3] = node3.opData[i3];
+              obj5.opData[i3] = node3.opData[i3];
             }
           } else {
-            obj4.opData = void 0;
+            obj5.opData = void 0;
           }
           if (node3.phrase) {
-            obj4.phrase = { index: node3.phrase.index, length: node3.phrase.length };
+            obj5.phrase = { index: node3.phrase.index, length: node3.phrase.length };
           } else {
-            obj4.phrase = null;
+            obj5.phrase = null;
           }
-          obj4.depth = node3.depth;
-          obj4.children = [];
+          obj5.depth = node3.depth;
+          obj5.children = [];
           for (let i3 = 0; i3 < node3.children.length; i3 += 1) {
             const c4 = i3 !== node3.children.length - 1;
-            obj4.children[i3] = display(node3.children[i3], offset, c4);
+            obj5.children[i3] = display(node3.children[i3], offset, c4);
           }
-          return obj4;
+          return obj5;
         }
         const branch = [];
         let root;
@@ -36731,41 +36731,41 @@ var require_trace = __commonJS({
         root.rightMost = true;
         walk2(root);
         root.branch = 0;
-        const obj3 = {};
-        obj3.string = [];
+        const obj4 = {};
+        obj4.string = [];
         for (let i3 = 0; i3 < chars.length; i3 += 1) {
-          obj3.string[i3] = chars[i3];
+          obj4.string[i3] = chars[i3];
         }
-        obj3.rules = [];
+        obj4.rules = [];
         for (let i3 = 0; i3 < rules.length; i3 += 1) {
-          obj3.rules[i3] = rules[i3].name;
+          obj4.rules[i3] = rules[i3].name;
         }
-        obj3.udts = [];
+        obj4.udts = [];
         for (let i3 = 0; i3 < udts.length; i3 += 1) {
-          obj3.udts[i3] = udts[i3].name;
+          obj4.udts[i3] = udts[i3].name;
         }
-        obj3.id = {};
-        obj3.id.ALT = { id: id.ALT, name: "ALT" };
-        obj3.id.CAT = { id: id.CAT, name: "CAT" };
-        obj3.id.REP = { id: id.REP, name: "REP" };
-        obj3.id.RNM = { id: id.RNM, name: "RNM" };
-        obj3.id.TLS = { id: id.TLS, name: "TLS" };
-        obj3.id.TBS = { id: id.TBS, name: "TBS" };
-        obj3.id.TRG = { id: id.TRG, name: "TRG" };
-        obj3.id.UDT = { id: id.UDT, name: "UDT" };
-        obj3.id.AND = { id: id.AND, name: "AND" };
-        obj3.id.NOT = { id: id.NOT, name: "NOT" };
-        obj3.id.BKR = { id: id.BKR, name: "BKR" };
-        obj3.id.BKA = { id: id.BKA, name: "BKA" };
-        obj3.id.BKN = { id: id.BKN, name: "BKN" };
-        obj3.id.ABG = { id: id.ABG, name: "ABG" };
-        obj3.id.AEN = { id: id.AEN, name: "AEN" };
-        obj3.id.ACTIVE = { id: id.ACTIVE, name: "ACTIVE" };
-        obj3.id.MATCH = { id: id.MATCH, name: "MATCH" };
-        obj3.id.EMPTY = { id: id.EMPTY, name: "EMPTY" };
-        obj3.id.NOMATCH = { id: id.NOMATCH, name: "NOMATCH" };
-        obj3.treeDepth = treeDepth;
-        obj3.leafNodes = leafNodes;
+        obj4.id = {};
+        obj4.id.ALT = { id: id.ALT, name: "ALT" };
+        obj4.id.CAT = { id: id.CAT, name: "CAT" };
+        obj4.id.REP = { id: id.REP, name: "REP" };
+        obj4.id.RNM = { id: id.RNM, name: "RNM" };
+        obj4.id.TLS = { id: id.TLS, name: "TLS" };
+        obj4.id.TBS = { id: id.TBS, name: "TBS" };
+        obj4.id.TRG = { id: id.TRG, name: "TRG" };
+        obj4.id.UDT = { id: id.UDT, name: "UDT" };
+        obj4.id.AND = { id: id.AND, name: "AND" };
+        obj4.id.NOT = { id: id.NOT, name: "NOT" };
+        obj4.id.BKR = { id: id.BKR, name: "BKR" };
+        obj4.id.BKA = { id: id.BKA, name: "BKA" };
+        obj4.id.BKN = { id: id.BKN, name: "BKN" };
+        obj4.id.ABG = { id: id.ABG, name: "ABG" };
+        obj4.id.AEN = { id: id.AEN, name: "AEN" };
+        obj4.id.ACTIVE = { id: id.ACTIVE, name: "ACTIVE" };
+        obj4.id.MATCH = { id: id.MATCH, name: "MATCH" };
+        obj4.id.EMPTY = { id: id.EMPTY, name: "EMPTY" };
+        obj4.id.NOMATCH = { id: id.NOMATCH, name: "NOMATCH" };
+        obj4.treeDepth = treeDepth;
+        obj4.leafNodes = leafNodes;
         let branchesIncomplete;
         if (root.down) {
           if (root.up) {
@@ -36778,16 +36778,16 @@ var require_trace = __commonJS({
         } else {
           branchesIncomplete = "both";
         }
-        obj3.branchesIncomplete = branchesIncomplete;
-        obj3.tree = display(root, root.depth, false);
-        return obj3;
+        obj4.branchesIncomplete = branchesIncomplete;
+        obj4.tree = display(root, root.depth, false);
+        return obj4;
       };
       this.toTree = function(stringify2) {
-        const obj3 = toTreeObj();
+        const obj4 = toTreeObj();
         if (stringify2) {
-          return JSON.stringify(obj3);
+          return JSON.stringify(obj4);
         }
-        return obj3;
+        return obj4;
       };
       this.toHtmlPage = function(mode, caption, title) {
         return utils2.htmlToPage(this.toHtml(mode, caption), title);
@@ -62229,9 +62229,9 @@ async function startDouble(port = 0) {
     }
   };
   const server = http.createServer(async (rq, rs) => {
-    const json3 = (code, obj3) => {
+    const json3 = (code, obj4) => {
       rs.writeHead(code, { "content-type": "application/json" });
-      rs.end(JSON.stringify(obj3));
+      rs.end(JSON.stringify(obj4));
     };
     let data = "";
     for await (const c4 of rq)
@@ -62770,6 +62770,11 @@ var CATALOG = {
   "P11": {
     "profile": "resilience",
     "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning)",
+    "listing": false
+  },
+  "P13": {
+    "profile": "resilience",
+    "basis": "No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): bodyFields is not a field of the pinned extension, which names body and bodyType, and by sellers' reports some validators refuse a NUL escape in a schema pattern (a warning)",
     "listing": false
   },
   "P12": {
@@ -63469,6 +63474,50 @@ function funnelFooter(report) {
   return lines.join("\n");
 }
 
+// dist/src/bazaar-lint.js
+var P13 = "P13 a bazaar declaration is free of two known traps: bodyFields, and a NUL escape in a schema pattern (the seller's own schema is what the extension makes binding: a warning)";
+var LINT_NODES = 2e4;
+var NUL = /\x00|(?<!\\)(?:\\\\)*\\(?:x00|u0000|u\{0+\}|0(?![0-9])|c@)/;
+var obj = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
+var cut = (s5) => Array.from(s5).slice(0, 200).join("");
+function bazaarLint(pr) {
+  const ext = obj(pr) ? pr.extensions : null;
+  const bz = obj(ext) ? ext.bazaar : null;
+  if (!obj(bz))
+    return [];
+  const probs = [];
+  let seen = 0;
+  const stack = [["info", bz.info], ["schema", bz.schema]];
+  while (stack.length && seen < LINT_NODES) {
+    const [at, v] = stack.pop();
+    seen += 1;
+    if (obj(v)) {
+      for (const [k, x] of Object.entries(v)) {
+        const here = cut(`${at}.${k}`);
+        if (k === "bodyFields")
+          probs.push(`${here}: bodyFields is not a field of the pinned extension, which names body and bodyType`);
+        if (at.startsWith("schema") && k === "pattern" && typeof x === "string" && NUL.test(x)) {
+          probs.push(`${here}: the pattern holds a NUL escape, which some validators refuse`);
+        }
+        if (at.startsWith("schema") && k === "patternProperties" && obj(x)) {
+          for (const name of Object.keys(x)) {
+            if (NUL.test(name))
+              probs.push(`${here}: a pattern holds a NUL escape, which some validators refuse`);
+          }
+        }
+        stack.push([here, x]);
+      }
+    } else if (Array.isArray(v)) {
+      v.forEach((x, i3) => stack.push([cut(`${at}[${i3}]`), x]));
+    }
+  }
+  const sorted = [...probs].sort((a4, b) => a4 < b ? -1 : a4 > b ? 1 : 0);
+  const detail = { problems: sorted.slice(0, 20) };
+  if (stack.length)
+    detail.stopped_after = LINT_NODES;
+  return [{ check: P13, pass: probs.length === 0, status: probs.length === 0 ? "pass" : "fail", severity: "warning", detail }];
+}
+
 // dist/src/resource.js
 var P1 = "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)";
 var P2 = "P2 the PaymentRequired object is present and decodes (V2: base64 JSON in PAYMENT-REQUIRED; V1: JSON body)";
@@ -63563,10 +63612,10 @@ function decodeHeader(v) {
     return JSON.parse(Buffer.from(s5, "base64url").toString("utf8"));
   throw new Error("Error");
 }
-var obj = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
+var obj2 = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
 var str = (x) => typeof x === "string" && x.length > 0;
 function acceptProblems(a4, version3) {
-  if (!obj(a4))
+  if (!obj2(a4))
     return ["entry is not an object"];
   const p4 = [];
   const amountKey = version3 === 2 ? "amount" : "maxAmountRequired";
@@ -63579,7 +63628,7 @@ function acceptProblems(a4, version3) {
   const mts = a4.maxTimeoutSeconds;
   if (!(typeof mts === "number" && Number.isInteger(mts) && mts > 0))
     p4.push("maxTimeoutSeconds must be a positive integer");
-  if ("extra" in a4 && a4.extra !== null && a4.extra !== void 0 && !obj(a4.extra))
+  if ("extra" in a4 && a4.extra !== null && a4.extra !== void 0 && !obj2(a4.extra))
     p4.push("extra must be an object");
   if (version3 === 2 && typeof a4.network === "string" && !CAIP2.test(a4.network))
     p4.push("network is not CAIP-2");
@@ -63593,7 +63642,7 @@ function acceptProblems(a4, version3) {
 function extraProblems(a4) {
   const net = String(a4.network ?? "");
   const extra = a4.extra ?? {};
-  if (a4.scheme !== "exact" || !obj(extra))
+  if (a4.scheme !== "exact" || !obj2(extra))
     return [];
   if (net.startsWith("eip155:") || EVM_V1.has(net)) {
     const method = extra.assetTransferMethod ?? "eip3009";
@@ -63616,7 +63665,7 @@ function p1Evidence(resp) {
   let x402 = false;
   try {
     const b = JSON.parse(resp.body);
-    x402 = obj(b) && "x402Version" in b && (Array.isArray(b.accepts) || "error" in b);
+    x402 = obj2(b) && "x402Version" in b && (Array.isArray(b.accepts) || "error" in b);
   } catch {
   }
   return {
@@ -63648,15 +63697,15 @@ function hsts(resp) {
 }
 var AS_SENT_MAX = 64;
 function asSent(v) {
-  const cut = (s5) => Array.from(s5).slice(0, AS_SENT_MAX).join("");
+  const cut2 = (s5) => Array.from(s5).slice(0, AS_SENT_MAX).join("");
   if (typeof v === "string")
-    return cut(v);
+    return cut2(v);
   if (v !== null && typeof v === "object")
-    return cut(JSON.stringify(v));
+    return cut2(JSON.stringify(v));
   return v === void 0 ? null : v;
 }
 function offerTerms(a4, version3) {
-  if (!obj(a4))
+  if (!obj2(a4))
     return null;
   const amount = version3 === 1 && "maxAmountRequired" in a4 ? a4.maxAmountRequired : a4.amount;
   return { network: a4.network ?? null, asset: a4.asset ?? null, payTo: a4.payTo ?? null, amount: amount ?? null };
@@ -63683,7 +63732,7 @@ function sameTerm(field, x, y) {
   return x === y;
 }
 function bodyAgainstHeader(body, header2) {
-  const offers = obj(body) ? body.accepts : null;
+  const offers = obj2(body) ? body.accepts : null;
   if (!Array.isArray(offers) || !offers.length) {
     return [true, { compared: 0, note: body === null || body === void 0 ? "no JSON body" : "the body states no accepts[]" }];
   }
@@ -63704,11 +63753,11 @@ function bodyAgainstHeader(body, header2) {
       if (!other.length)
         break;
     }
-    const cut = (t3, fields) => Object.fromEntries(fields.map((f4) => [f4, asSent(t3[f4])]));
+    const cut2 = (t3, fields) => Object.fromEntries(fields.map((f4) => [f4, asSent(t3[f4])]));
     if (best === null)
-      differing.push({ index: i3, fields: [...TERMS], body: cut(mine, TERMS), header: null });
+      differing.push({ index: i3, fields: [...TERMS], body: cut2(mine, TERMS), header: null });
     else if (best[0].length)
-      differing.push({ index: i3, fields: best[0], body: cut(mine, best[0]), header: cut(best[1], best[0]) });
+      differing.push({ index: i3, fields: best[0], body: cut2(mine, best[0]), header: cut2(best[1], best[0]) });
   });
   const detail = { compared, body_x402Version: bv ?? null, header_x402Version: hv ?? null };
   if (differing.length) {
@@ -63748,14 +63797,14 @@ function check402(resp) {
     } catch {
       body = null;
     }
-    if (obj(body) && body.x402Version === 1) {
+    if (obj2(body) && body.x402Version === 1) {
       where = "JSON body (V1)";
       pr = body;
     } else
       err = "no PAYMENT-REQUIRED header, and the body is not a V1 PaymentRequired";
   }
   const found = !hv && where === null ? otherChallengeHeaders(resp.headers) : [];
-  out.push(r(P2, obj(pr), { found_in: where, error: err, ...found.length ? { found_instead: found } : {} }));
+  out.push(r(P2, obj2(pr), { found_in: where, error: err, ...found.length ? { found_instead: found } : {} }));
   if (hv) {
     const size2 = Buffer.byteLength(hv, "utf8");
     const line = Buffer.byteLength("PAYMENT-REQUIRED: ", "utf8") + size2;
@@ -63768,7 +63817,7 @@ function check402(resp) {
       all_headers_bytes: block
     }, size2 > HEADER_ERROR ? "error" : "warning"));
   }
-  if (!obj(pr))
+  if (!obj2(pr))
     return out;
   if (hv) {
     let beside = null;
@@ -63785,7 +63834,7 @@ function check402(resp) {
   const probs = [];
   if (version3 !== 1 && version3 !== 2)
     probs.push(`x402Version is ${JSON.stringify(version3) ?? "None"}, not 1 or 2`);
-  if (version3 === 2 && !(obj(pr.resource) && typeof pr.resource.url === "string"))
+  if (version3 === 2 && !(obj2(pr.resource) && typeof pr.resource.url === "string"))
     probs.push("resource.url missing (V2 ResourceInfo)");
   if (version3 === 2 && where !== "PAYMENT-REQUIRED header")
     probs.push("V2 carries PaymentRequired in the PAYMENT-REQUIRED header");
@@ -63797,8 +63846,8 @@ function check402(resp) {
     return out;
   const entries = accepts.map((a4, i3) => ({
     index: i3,
-    scheme: obj(a4) ? a4.scheme ?? null : null,
-    network: obj(a4) ? a4.network ?? null : null,
+    scheme: obj2(a4) ? a4.scheme ?? null : null,
+    network: obj2(a4) ? a4.network ?? null : null,
     problems: acceptProblems(a4, version3)
   }));
   const akey = version3 === 2 ? "amount" : "maxAmountRequired";
@@ -63806,11 +63855,11 @@ function check402(resp) {
     if (!e6.problems.length)
       return [];
     const a4 = accepts[i3];
-    return [{ ...e6, amount: obj(a4) ? asSent(a4[akey]) : null, asset: obj(a4) ? asSent(a4.asset) : null }];
+    return [{ ...e6, amount: obj2(a4) ? asSent(a4[akey]) : null, asset: obj2(a4) ? asSent(a4.asset) : null }];
   });
   const p4 = { accepts: entries.length, problems: bad.slice(0, 10) };
   const warns = accepts.flatMap((a4, i3) => {
-    if (!obj(a4))
+    if (!obj2(a4))
       return [];
     const [, w2] = amountFinding(a4, version3 === 2 ? "amount" : "maxAmountRequired", version3);
     return w2 ? [{ index: i3, network: a4.network ?? null, severity: "warning", warning: w2 }] : [];
@@ -63819,7 +63868,7 @@ function check402(resp) {
     p4.warnings = warns.slice(0, 10);
   out.push(r(P4, bad.length === 0, p4));
   const xb = accepts.flatMap((a4, i3) => {
-    if (!obj(a4))
+    if (!obj2(a4))
       return [];
     const pp = extraProblems(a4);
     return pp.length ? [{ index: i3, network: a4.network ?? null, problems: pp }] : [];
@@ -63828,9 +63877,9 @@ function check402(resp) {
   if (version3 === 2) {
     const flow = [];
     accepts.forEach((a4, i3) => {
-      if (!obj(a4))
+      if (!obj2(a4))
         return;
-      const extra = obj(a4.extra) ? a4.extra : {};
+      const extra = obj2(a4.extra) ? a4.extra : {};
       const pf = extra.paymentFlow;
       if (pf !== void 0 && pf !== null && !str(pf)) {
         flow.push({ index: i3, problem: "extra.paymentFlow is present but not a non-empty string" });
@@ -63840,6 +63889,7 @@ function check402(resp) {
     });
     out.push(r(P7, flow.length === 0, { problems: flow.slice(0, 10) }, "warning"));
   }
+  out.push(...bazaarLint(pr));
   return out;
 }
 async function fetch402(url2, opts = {}) {
@@ -64543,21 +64593,21 @@ async function unpaidToolCall(target, opts = {}) {
 
 // dist/src/mcp-seller.js
 var OFFER_CHECKS = /* @__PURE__ */ new Set([P3, P4, P5, P7]);
-var obj2 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+var obj3 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 function offerOf(a4) {
   const r4 = a4?.result;
-  if (obj2(r4?.structuredContent))
+  if (obj3(r4?.structuredContent))
     return r4.structuredContent;
   try {
     const p4 = JSON.parse(r4?.content?.[0]?.text ?? "");
-    return obj2(p4) ? p4 : null;
+    return obj3(p4) ? p4 : null;
   } catch {
     return null;
   }
 }
 function checkMcpOffer(pr) {
   const header2 = Buffer.from(JSON.stringify(pr), "utf8").toString("base64");
-  return check402({ status: 402, headers: { "payment-required": header2 }, body: "" }).filter((c4) => OFFER_CHECKS.has(c4.check)).map((c4) => ({ ...c4, detail: { transport: "mcp", ...obj2(c4.detail) ? c4.detail : { value: c4.detail } } }));
+  return check402({ status: 402, headers: { "payment-required": header2 }, body: "" }).filter((c4) => OFFER_CHECKS.has(c4.check)).map((c4) => ({ ...c4, detail: { transport: "mcp", ...obj3(c4.detail) ? c4.detail : { value: c4.detail } } }));
 }
 async function checkMcpSeller(target, opts = {}) {
   const { results, answer } = await unpaidToolCall(target, opts);
@@ -66261,8 +66311,8 @@ var BOOL = /* @__PURE__ */ new Set([
 FLAGS.add("--timeout");
 var RUNS = {
   probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R23 R27 R28 R30",
-  resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12",
-  live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 R16a R24",
+  resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13",
+  live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 R16a R24",
   mcp: "P3 P4 P5 P7 X1",
   demo: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10"
 };

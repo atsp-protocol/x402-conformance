@@ -486,15 +486,18 @@ def fat_header() -> Iterator[str]:
 
 
 @contextmanager
-def paid_402(body: Callable[[dict[str, Any]], bytes] = lambda offer: b"", first_wait: float = 0.0) -> Iterator[str]:
+def paid_402(body: Callable[[dict[str, Any]], bytes] = lambda offer: b"", first_wait: float = 0.0,
+             extensions: dict[str, Any] | None = None) -> Iterator[str]:
     """A paid URL that answers every GET and HEAD 402 with a sound offer in PAYMENT-REQUIRED, `body(offer)` beside it,
-    and its FIRST answer only after `first_wait` seconds (XC-346: the faults of P11 and P12)."""
+    and its FIRST answer only after `first_wait` seconds (XC-346: the faults of P11 and P12). With `extensions`, the
+    offer carries them (XC-347: a bazaar declaration for P13)."""
     served = []
 
     class Paid(http.server.BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             url = f"http://127.0.0.1:{self.server.server_address[1]}/paid"  # type: ignore[index]
-            offer = {"x402Version": 2, "resource": {"url": url}, "accepts": [OFFER]}
+            offer = {"x402Version": 2, "resource": {"url": url}, "accepts": [OFFER],
+                     **({"extensions": extensions} if extensions else {})}
             raw = body(offer)
             if not served:
                 time.sleep(first_wait)
@@ -519,6 +522,13 @@ def paid_402(body: Callable[[dict[str, Any]], bytes] = lambda offer: b"", first_
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+# XC-347. A declaration that is right, and one with bodyFields, which its own schema allows: P9 passes both, P13 names it.
+BAZAAR_CLEAN = {"bazaar": {"info": {"input": {"type": "http", "method": "GET", "queryParams": {"limit": 3}}},
+                           "schema": BAZAAR_SCHEMA}}
+BAZAAR_BODYFIELDS = {"bazaar": {"info": {"input": {"type": "http", "method": "GET", "bodyFields": {"limit": 3}}},
+                                "schema": BAZAAR_SCHEMA}}
 
 
 def other_terms(offer: dict[str, Any]) -> bytes:
@@ -612,7 +622,8 @@ def run_all() -> dict[str, Said]:
 
     results: dict[str, Said] = {}
     with python_builds() as (base, nothing, cases), fat_header() as fat, wrong_tool() as tool, \
-            paid_402(other_terms) as other, ExitStack() as slow:
+            paid_402(other_terms) as other, ExitStack() as slow, \
+            paid_402(extensions=BAZAAR_CLEAN) as bazaar, paid_402(extensions=BAZAAR_BODYFIELDS) as fields:
         job("x402conf-svm mcp", command, ["x402conf-svm", "mcp", "--url", tool, "--tool", "forecast", "--no-initialize"])
         job("x402conf live", command, ["x402conf", "live", base])
         job("x402conf live", command, ["x402conf", "live", nothing])
@@ -624,6 +635,9 @@ def run_all() -> dict[str, Said]:
             # command has a slow route of its own, whose first answer alone is late, so a command waits once.
             job(name, command, [*name.split(), *url, other])
             job(name, command, [*name.split(), *url, slow.enter_context(paid_402(first_wait=10.5))])
+            # XC-347. P13: a clean bazaar declaration, and one with bodyFields
+            job(name, command, [*name.split(), *url, bazaar])
+            job(name, command, [*name.split(), *url, fields])
             for c in cases:
                 # the Range's P6 header is 20 KB: Node reads no answer over 16 KB, and both TypeScript commands report
                 # that under P6 (XC-352). The header of fat_header above is the P6 case whose size they can measure.

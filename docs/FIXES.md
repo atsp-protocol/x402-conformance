@@ -236,6 +236,16 @@ route as dead, and a catalogue that probes it does the same.
 **How to fix it.** Answer the 402 before any slow work: it needs only the route's price, not the handler. On a host
 that sleeps when idle, keep an instance warm or wake it on a schedule, and measure the first request after an idle hour.
 
+## P13
+**What failed.** The bazaar declaration in your 402 holds one of two known traps: a member named `bodyFields`, in the
+example (`info`) or in your schema's properties, or a NUL escape in a `pattern` of your schema. It is a warning: P9
+holds the example to your own schema, and your schema allows it.
+**Why it matters.** The pinned bazaar extension names the request body's fields `body` and `bodyType`. A catalogue that
+reads the extension's own shape finds no body under `bodyFields` and lists nothing, without an error you would see.
+Some validators refuse a schema whose pattern holds a NUL escape, and the route is left out of the index.
+**How to fix it.** Name the fields `body` and `bodyType`, as the extension does. Write a pattern without a NUL: if the
+point is "no control characters", say which characters are allowed instead.
+
 ## F12
 **What failed.** The offline check asked the facilitator to verify a well-formed payment on a network no facilitator
 supports (`x402conf:unsupported`), and one whose asset is an address with no contract code. It answered

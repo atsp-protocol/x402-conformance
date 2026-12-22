@@ -26,7 +26,7 @@ from typing import Any, cast
 from . import __version__, eip712, pacing
 from . import mock as M
 from . import spec as S
-from .discovery import P10, check_bazaar, check_well_known, fetch_well_known, same_origin, well_known_url
+from .discovery import P10, bazaar_lint, check_bazaar, check_well_known, fetch_well_known, same_origin, well_known_url
 from .mock import Chain, Vectors
 from .pacing import RequestBudgetExceeded
 from .types import CheckResult, Facilitator, Json, Severity
@@ -615,6 +615,7 @@ def check_402(resp: Json) -> list[CheckResult]:
         # A warning: the upto SVM scheme spec says paymentFlow may be omitted, while V2 6.1 says it MUST be present.
         out.append(result(P7, not flow, {"problems": flow[:10]}, severity="warning"))
     out += check_bazaar(pr)
+    out += bazaar_lint(pr)
     return out
 
 

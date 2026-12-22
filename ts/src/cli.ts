@@ -131,8 +131,8 @@ FLAGS.add("--timeout");
  * and held against what a run really grades, in tests/test_listed_checks.py and tools/catalog_walk.py (XC-335). */
 const RUNS: Record<string, string> = {
   probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R23 R27 R28 R30",
-  resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12",
-  live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 R16a R24",
+  resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13",
+  live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 R16a R24",
   mcp: "P3 P4 P5 P7 X1",
   demo: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10",
 };

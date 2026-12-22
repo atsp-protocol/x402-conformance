@@ -7,7 +7,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | class | checks |
 |---|---|
 | normative | 47 |
-| hardening | 54 |
+| hardening | 55 |
 
 ## Checks
 
@@ -58,6 +58,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | P10 | hardening | resilience: draft-hawkins-x402-dns-discovery 3.2: resources are HTTPS on the manifest's own host, and a manifest that diverges from the live endpoint is a misconfiguration (a warning; the runtime 402 is authoritative) |
 | P11 | hardening | resilience: No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning) |
 | P12 | hardening | resilience: No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning) |
+| P13 | hardening | resilience: No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): bodyFields is not a field of the pinned extension, which names body and bodyType, and by sellers' reports some validators refuse a NUL escape in a schema pattern (a warning) |
 | R0 | normative | `specs/transports-v2/http.md` lines 9-11 at `0e6e8c55d86b`: V2 HTTP transport: an unpaid request gets 402 with PAYMENT-REQUIRED |
 | R1 | normative | `specs/x402-specification-v2.md` line 303 at `0e6e8c55d86b`: V2 7.2: the resource server settles through its facilitator |
 | R2 | normative | `specs/x402-specification-v2.md` lines 589-608 at `0e6e8c55d86b`: F3, F5, F6, F8 and F9 applied to a running resource server |

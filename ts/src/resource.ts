@@ -3,6 +3,7 @@
 // answers and fails if they ever disagree.
 import { makeReport, userAgent, type CheckResult, type Report, type Via } from "./report.js";
 
+import { bazaarLint } from "./bazaar-lint.js";
 import { fetchNoFollow } from "./nofollow.js";
 import { isLoopback } from "./pace.js";
 import { refuseRoute, routeInit, tagMethod, type RouteRequest } from "./probe.js";
@@ -375,6 +376,7 @@ export function check402(resp: Answer): CheckResult[] {
     // A warning: the upto SVM scheme spec lets paymentFlow be omitted, while V2 6.1 says it MUST be present.
     out.push(r(P7, flow.length === 0, { problems: flow.slice(0, 10) }, "warning"));
   }
+  out.push(...bazaarLint(pr));   // P13 (XC-347), when the 402 carries the bazaar extension
   return out;
 }
 

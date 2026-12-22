@@ -576,6 +576,36 @@
    ],
    "profile": "resilience"
   },
+  "P13": {
+   "caught": 4,
+   "faults": [
+    {
+     "caught": true,
+     "how": "tests.test_bazaar_lint.BazaarLint.test_bodyfields_fails_p13_as_a_warning: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_bazaar_lint.BazaarLint.test_bodyfields_fails_p13_as_a_warning"
+    },
+    {
+     "caught": true,
+     "how": "tests.test_bazaar_lint.BazaarLint.test_a_nul_escape_in_a_pattern_fails_p13_as_a_warning: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_bazaar_lint.BazaarLint.test_a_nul_escape_in_a_pattern_fails_p13_as_a_warning"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'P13 bodyFields is a warning' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:P13 bodyFields is a warning"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'P13 a NUL escape in a pattern is a warning' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:P13 a NUL escape in a pattern is a warning"
+    }
+   ],
+   "profile": "resilience"
+  },
   "P2": {
    "caught": 1,
    "faults": [
@@ -1537,6 +1567,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "beb4cff1c94b8c8eab9eb2f12f30424426adca9ce4b3b235d9bc02ef1dce13c3",
+ "generated_from": "1ec8d1462d95ae8bf927b441356e95dbf17d3458f15874b982d9d718e717e037",
  "schema": "x402-conformance.mutation-matrix/1"
 }

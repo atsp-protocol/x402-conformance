@@ -2,6 +2,7 @@ export { startDouble, doubleTransaction, MODES, NETWORKS, DEVNET, BASE_SEPOLIA, 
   type Double, type Mode, type Network } from "./double.js";
 export { probe, type Result, type Result as CheckResult, type Status, type ProbeOptions } from "./probe.js";
 export { check402, checkPaymentRequired, fetch402, P1, P2, P3, P4, P5, P6, P7, P11, P12, type Answer } from "./resource.js";
+export { bazaarLint, P13 } from "./bazaar-lint.js";
 export { makeReport, normalise, passed, explain, userAgent, checkId, fixUrl, LINKS, REPO, REPORT_SCHEMA, VERSION, VIAS,
   type Report, type Via, type Kind, type Severity } from "./report.js";
 export { anonymise, scrub, shareUrl, funnelFooter, CASE_SCHEMA, type CorpusCase, type Stack } from "./corpus.js";
