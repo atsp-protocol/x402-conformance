@@ -439,7 +439,7 @@ after misses every request that arrives in between, and charges each of them.
 id, bound to the payer) before anything is awaited, then let a request that finds a reservation wait for it and serve
 the result with the original `PAYMENT-RESPONSE`. Drop the reservation if the request ends without a settlement, so the
 next one can pay (see `ts/example/replica-server.ts`).
-**In a working server.** [hardened-server.ts, lines 125 to 136](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L125-L136).
+**In a working server.** [hardened-server.ts, lines 136 to 147](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L136-L147).
 
 ## R13
 **What failed.** The same payment-identifier id sent to two replicas of the service, one after the other and then to
@@ -497,7 +497,7 @@ client for headers only, and a client or crawler that probes with `HEAD` pays fo
 **How to fix it.** Match `HEAD` against the `GET` route so the paywall applies, and when a `HEAD` carries a payment
 answer 402 asking the client to retry as `GET`, without calling `/verify` or `/settle`.
 `ts/example/head-server.ts` shows one way to do it.
-**In a working server.** [hardened-server.ts, lines 97 to 102](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L97-L102).
+**In a working server.** [hardened-server.ts, lines 108 to 113](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L108-L113).
 
 ## R16a
 **What failed.** The probe sent an unpaid `HEAD` to your paid `GET` route. Your server neither answered it 402 with a
@@ -543,7 +543,7 @@ is gone for as long as the entry is fresh.
 **How to fix it.** Send `Cache-Control: private, no-store` on every paid response (and `Vary: PAYMENT-SIGNATURE` if
 you want a private cache to key on the payment). Set it in the payment layer, not in each handler, so no route can
 forget it (see `ts/example/cache-server.ts`).
-**In a working server.** [hardened-server.ts, lines 60 to 65](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L60-L65).
+**In a working server.** [hardened-server.ts, lines 63 to 68](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L63-L68).
 
 ## R18
 **What failed.** While a settlement was pending, lost or late, your server served the content before the payment was
@@ -560,7 +560,7 @@ payment; keep retrying the same `/settle` body until it is final (F7). On a time
 served against the payment. When a resend of that payment gets `duplicate_settlement` and you have no record of
 serving it, your own earlier settle completed and only its answer was lost: the payment is final, so serve the content
 once and record it, then refuse a later repeat with the payment named.
-**In a working server.** [hardened-server.ts, lines 138 to 148](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L138-L148).
+**In a working server.** [hardened-server.ts, lines 149 to 159](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L149-L159).
 
 ## R19
 **What failed.** On a route whose offer declares `extra.paymentFlow` `upfront` or `escrow`, your server served the
@@ -783,7 +783,7 @@ written, keyed by route and by the payment-identifier `id` or, without one, by t
 payment from that record with the original `PAYMENT-RESPONSE`. A server that cancels the purchase when the client goes
 away must do so before it calls `/settle`; once `/settle` has been called, the record is what makes the abort
 recoverable. `ts/example/retry-server.ts` shows the record.
-**In a working server.** [hardened-server.ts, lines 70 to 76](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L70-L76).
+**In a working server.** [hardened-server.ts, lines 73 to 79](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L73-L79).
 
 ## R24
 **What failed.** The probe sent your paid route payment headers that were not base64, base64 that was not JSON, and
@@ -857,13 +857,13 @@ the result you do return (see `ts/example/mcp-server.ts`).
 **What failed.** After `/verify` timed out, returned a 5xx, a non-JSON or truncated body, dropped the connection or returned `isValid: false`, the server served content, reported a successful `PAYMENT-RESPONSE`, called `/settle`, or executed its handler.
 **Why it matters.** The verification step gates the resource. A failed or incomplete verification must fail closed or the buyer gets content with no confirmed payment.
 **How to fix it.** Treat any `/verify` failure, exception, malformed answer or `isValid: false` as a refusal: answer 402 with a reason, run no handler, call no `/settle`, and emit no success response.
-**In a working server.** [hardened-server.ts, lines 117 to 122](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L117-L122).
+**In a working server.** [hardened-server.ts, lines 128 to 133](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L128-L133).
 
 ## R28
 **What failed.** Concurrent requests carrying the identical signed `PAYMENT-SIGNATURE` were served more than once or called `/settle` more than once.
 **Why it matters.** One signed payment is one grant; a non-atomic check-then-set lets the same payment race through several times.
 **How to fix it.** Reserve the payment key atomically before any await and settle once; serve at most one request and return a conflict/refusal for duplicates.
-**In a working server.** [hardened-server.ts, lines 104 to 115](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L104-L115).
+**In a working server.** [hardened-server.ts, lines 115 to 126](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L115-L126).
 
 ## R29
 **What failed.** An unpaid request executed the protected handler (the execution counter moved) even though the server answered 402.
@@ -874,7 +874,7 @@ the result you do return (see `ts/example/mcp-server.ts`).
 **What failed.** A successful `PAYMENT-RESPONSE` had an empty transaction or a network other than the offer's, a failed settlement reported success, or a failed response carried no `errorReason`.
 **Why it matters.** Clients and reconciliation tooling rely on a well-formed `SettlementResponse` to identify the payment on chain.
 **How to fix it.** Emit `success: true` with the non-empty transaction and the offer's network only when settlement succeeded; on failure emit `success: false` with a non-empty `errorReason`.
-**In a working server.** [hardened-server.ts, lines 150 to 153](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L150-L153).
+**In a working server.** [hardened-server.ts, lines 161 to 164](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L161-L164).
 
 ## R31
 **What failed.** A request with duplicate or conflicting `PAYMENT-SIGNATURE` headers was served or reached `/settle` instead of getting a structured 400/402.

@@ -18,6 +18,7 @@ export { probeBodyBinding, R11G, type BodyBindingOptions } from "./body-binding.
 export { probeIdenticalPayment, R28, type SamePaymentOptions } from "./same-payment.js";
 export { probeUnpaidExecution, R29, type UnpaidExecutionOptions } from "./unpaid-execution.js";
 export { probeSettlementResponse, R30, type SettlementResponseOptions } from "./settlement-response.js";
+export { probeBrowserClient, R32, type BrowserOptions, type BrowserResult } from "./browser-client.js";
 export { probeDuplicateHeaders, R31, type DuplicateHeaderOptions } from "./duplicate-headers.js";
 export { checkClientHeaderEncoding, headerCause, C8, type HeaderClient, type HeaderCause } from "./client-header.js";
 export { checkClientOfferPolicy, notApplicable, type OfferPolicy, type OfferClient, type ClientSigningOptions }

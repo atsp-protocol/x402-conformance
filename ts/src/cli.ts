@@ -32,6 +32,7 @@ import { probeAbort } from "./abort.js";
 import { probeVerifyFaults } from "./verify-faults.js";
 import { probeIdenticalPayment } from "./same-payment.js";
 import { probeSettlementResponse } from "./settlement-response.js";
+import { probeBrowserClient } from "./browser-client.js";
 import { CATALOG, EVIDENCE_FORMAT, checkId, label } from "./catalog.js";
 import { provenance } from "./provenance.js";
 import { MOCK_FAULTS, startMockResource } from "./mock-server.js";
@@ -43,7 +44,7 @@ export const VERSION: string = JSON.parse(readFileSync(new URL("../../package.js
 const USAGE = `x402conf-svm ${VERSION}: resource-server checks R0-R11, R14 and R20 for x402 V2 servers (Solana devnet, Base Sepolia)
 
 usage:
-  x402conf-svm probe --resource <url> [binding options] [--retry] [--full] [--port 4402] [--start "<command>"]
+  x402conf-svm probe --resource <url> [binding options] [--retry] [--full] [--browser] [--port 4402] [--start "<command>"]
                      [--network auto|${NETWORKS.join("|")}] [--out file] [--share]
                      [--crash] [--crash-kill "<command>" --crash-restart "<command>"] [--operator-permission REF]
   x402conf-svm probe <binding options> [--port 4402] [--start "<command>"] [--out file] [--share] [--operator-permission REF]
@@ -72,6 +73,9 @@ usage:
               R17 (probeCacheLeak), R18 (probePending), R23 (probeAbort), R27 (probeVerifyFaults), R28
               (probeIdenticalPayment) and R30 (probeSettlementResponse). A check whose prerequisite is absent
               (for example R12 on a route that does not declare payment-identifier) is reported unsupported
+  --browser   also run R32 on --resource (loopback only): with an Origin header, PAYMENT-REQUIRED and PAYMENT-RESPONSE
+              are exposed to a page and a preflight (OPTIONS) allows PAYMENT-SIGNATURE. It fails as a warning and
+              never changes the exit code: the specification has no rule for it, and CORS is the application's to add
   --retry     also run R20 on --resource: the client times out before /settle answers and retries, with a fresh
               payment under the same idempotency key (R20a) and with the same signed payment (R20b); the request
               must be paid once and the retry must get the earlier result. R20c grades the fresh-payment retry for
@@ -123,7 +127,7 @@ const BINDING = ["cheap", "expensive", "by-method", "by-query", "param", "siwx-c
 const FLAGS = new Set(["--resource", "--port", "--start", "--out", "--network", "--url", "--crash-kill", "--crash-restart",
   "--min-interval", "--max-requests", "--tool", "--arguments", "--operator-permission", "--method", "--body",
   ...BINDING.map((b) => `--${b}`)]);
-const BOOL = new Set(["--share", "--crash", "--retry", "--full", "--no-initialize", "--json", "--list-checks",
+const BOOL = new Set(["--share", "--crash", "--retry", "--full", "--browser", "--no-initialize", "--json", "--list-checks",
   "--fail-on-unsupported"]);
 FLAGS.add("--timeout");
 
@@ -199,6 +203,9 @@ function parse(argv: string[]): Record<string, string> | number {
   }
   if (o.full && o.cmd !== "probe") { console.error(`x402conf-svm: --full goes with probe\n\n${USAGE}`); return 2; }
   if (o.full && !o.resource) { console.error(`x402conf-svm: --full needs --resource\n\n${USAGE}`); return 2; }
+  if (o.browser && (o.cmd !== "probe" || !o.resource)) {
+    console.error(`x402conf-svm: --browser goes with probe --resource\n\n${USAGE}`); return 2;
+  }
   if (o.cmd === "probe" && (o["min-interval"] || o["max-requests"])) {
     console.error("x402conf-svm: --min-interval and --max-requests go with resource, live or mcp (probe runs on loopback)");
     return 2;
@@ -536,6 +543,12 @@ async function main(): Promise<number> {
       results = results.concat(await probeIdenticalPayment(o.resource, double, fopts));
       results = results.concat(await probeSettlementResponse(o.resource, double, fopts));
     }
+    // R32 runs only when it is asked for (XC-351): a run without the flag has the checks it had before.
+    if (o.browser && o.resource && double) {
+      const offered0 = results.find((r) => r.check.startsWith("R0 "))?.detail as any;
+      const bnet = (o.network && o.network !== "auto" ? o.network : offered0?.graded_on) as string | undefined;
+      results = results.concat(await probeBrowserClient(o.resource, double, { network: bnet }));
+    }
     if (exited()) throw new RunError(`${exited()} during the probe; the results are not trustworthy`);
     // R14 runs last: it kills and restarts the server. Only on a server R1 showed is wired to the double.
     if (o.crash && o.resource && results.some((r) => r.check.startsWith("R1 ") && r.pass)) {
@@ -554,8 +567,10 @@ async function main(): Promise<number> {
   if (doc.error) { console.error(`x402conf-svm: ${doc.error}`); return 2; }
   // A failure outranks "unsupported": a run in which any check failed exits 1, whatever else could not be graded (XC-140).
   // With nothing failed, an unsupported check exits 3 only with --fail-on-unsupported (XC-294).
+  // A check that fails as a warning (R32, which no rule of the specification covers) never changes the exit code.
   return exitFor(results, !!o["fail-on-unsupported"],
-    results.some((r) => !r.pass && r.status !== "unsupported" && r.status !== "not_applicable"));
+    results.some((r) => !r.pass && r.status !== "unsupported" && r.status !== "not_applicable"
+      && (r as { severity?: string }).severity !== "warning"));
 }
 
 // Exit only once stdout and stderr have flushed. On macOS a pipe is written asynchronously, and process.exit() drops
