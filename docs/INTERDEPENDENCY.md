@@ -1673,8 +1673,8 @@ graph LR
 | usage-tests | test | `tests/test_stats.py` | XC-315: the hosted usage counters' eight tests |
 | legal-pages | code | `tools/legal_pages.py`; `docs/legal/**` | XC-306: the privacy, terms and support texts, the record of their approval, and the tool that builds the pages |
 | legal-pages-tests | test | `tests/test_legal_pages.py` | the legal pages' five tests |
-| store-packages | code | `tools/store_packages.py`; `store/**` | XC-310: the packages for the remote app stores, generated from the shared metadata, the hosted address and the icons |
-| store-packages-tests | test | `tests/test_store_packages.py` | the store packages' four tests |
+| store-packages | code | `tools/store_packages.py`; `store/**`; `.mcp.json`; `gemini-extension.json` | XC-310: the packages for the remote app stores, generated from the shared metadata, the hosted address and the icons; XC-339: the two agent config files at the root, from the same generator |
+| store-packages-tests | test | `tests/test_store_packages.py` | the store packages' six tests |
 | brand | code | `tools/brand_icons.py`; `docs/site/brand/**` | XC-307: the square mark, the record of its approval, and the icons rendered from it |
 | brand-tests | test | `tests/test_brand_icons.py` | the icon set's three tests |
 | changelog-fragments | code | `tools/changelog.py`; `changes/**` | XC-299: changelog fragments, assembled at release, and the gate for source changes without one |

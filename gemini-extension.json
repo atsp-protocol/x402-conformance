@@ -1,0 +1,10 @@
+{
+ "name": "x402-conformance",
+ "version": "2.0.0",
+ "description": "x402 conformance: validate a 402 answer, prove a server never serves before settlement.",
+ "mcpServers": {
+  "x402-conformance": {
+   "httpUrl": "https://mcp.x402conformance.dev/mcp"
+  }
+ }
+}
