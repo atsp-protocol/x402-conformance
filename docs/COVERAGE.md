@@ -10,10 +10,10 @@ anchor) or hardening (beyond the spec, with the reason), and gives the count of 
 
 <!-- generated from src/x402conf/spec.py by tools/build_coverage.py; edit RUNS there, not this block -->
 
-## Checks: 103 in the catalogue
+## Checks: 104 in the catalogue
 
 - **S**: Facilitator, `GET /supported` (S0 to S4 live; S5 offline): S0, S1, S2, S3, S4, S5 (6 checks)
-- **P**: Any paid URL's 402 answer, one unpaid GET: P1, P2, P3, P4, P5, P6, P7, P9, P10, P11, P12, P13, P14 (13 checks)
+- **P**: Any paid URL's 402 answer, one unpaid GET: P1, P2, P3, P4, P5, P6, P7, P9, P10, P11, P12, P13, P14, P15 (14 checks)
 - **F**: Facilitator safety, against doubles offline and on devnet: F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F14a, F15, F16, F20, F21, F22, F23 (21 checks)
 - **D**: A facilitator's discovery API (Bazaar), GET only: D1 (1 checks)
 - **R**: Resource server behind the facilitator double: R0, R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R11a, R11b, R11c, R11d, R11e, R11f, R11g, R12, R13, R14, R15, R16, R16a, R17, R18, R19, R20, R20a, R20b, R20c, R21, R22, R23, R24, R25, R27, R28, R29, R30, R31 (42 checks)
@@ -24,7 +24,7 @@ anchor) or hardening (beyond the spec, with the reason), and gives the count of 
 - **B**: The batch-settlement scheme on a paid route and its redemption runs, behind the scheme double: B1, B2, B3 (3 checks)
 - **X**: Paid MCP tools, over the MCP transport (JSON-RPC over Streamable HTTP): X1, X2 (2 checks)
 
-By profile: 47 normative (the spec says MUST), 35 security
+By profile: 48 normative (the spec says MUST), 35 security
 profile (a hardening rule the spec leaves open), 21 resilience (behaviour under failure).
 Every check has at least one control that passes and one faulty build it catches, and CI runs every one of them
 (`tests/test_offline.py`, `ts/test/`).
@@ -78,6 +78,7 @@ Every check has at least one control that passes and one faulty build it catches
 | P12 | resilience | No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning) | `x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server) | 2 | 2 |
 | P13 | resilience | No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): bodyFields is not a field of the pinned extension, which names body and bodyType, and by sellers' reports some validators refuse a NUL escape in a schema pattern (a warning) | `x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, when the 402 carries the bazaar extension | 2 | 4 |
 | P14 | resilience | No rule in the pinned spec: a seller may refuse an empty or invalid body before it asks for payment. P14 applies only when the caller declares the request, its method and a body: a declared request answered with another 4xx than 402 shows a buyer no price (a warning) | `x402conf resource` and `x402conf-svm resource`, with `--method POST --body FILE` | 3 | 2 |
+| P15 | normative | EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract | `x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, when an EVM exact offer names a token whose signing name the suite has read from its contract | 2 | 2 |
 | R0 | normative | V2 HTTP transport: an unpaid request gets 402 with PAYMENT-REQUIRED | `x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server) | 2 | 1 |
 | R1 | normative | V2 7.2: the resource server settles through its facilitator | `x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server) | 2 | 1 |
 | R2 | normative | F3, F5, F6, F8 and F9 applied to a running resource server | `x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server) | 2 | 2 |

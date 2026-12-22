@@ -3,11 +3,11 @@
   "suite_version": "2.0.0",
   "catalogue_scope": "main: every check in the tree, including the ones not in the latest release",
   "counts": {
-    "total": 103,
-    "released": 103,
+    "total": 104,
+    "released": 104,
     "unreleased": 0,
     "by_profile": {
-      "normative": 47,
+      "normative": 48,
       "resilience": 21,
       "security-profile": 35
     },
@@ -17,7 +17,7 @@
       "D": 1,
       "F": 21,
       "G": 1,
-      "P": 13,
+      "P": 14,
       "R": 42,
       "S": 6,
       "U": 3,
@@ -31,9 +31,9 @@
       "v1.7.0": 22,
       "v1.7.1": 4,
       "v1.8.0": 10,
-      "v2.0.0": 4
+      "v2.0.0": 5
     },
-    "with_a_line_anchored_quote": 47
+    "with_a_line_anchored_quote": 48
   },
   "route_kinds": {
     "live_read_only": "unpaid requests to a public URL; nothing is paid or signed",
@@ -2083,6 +2083,70 @@
         "keys": null,
         "permission": "off loopback: --operator-permission, the operator's written permission",
         "hosted": []
+      },
+      "statuses": [
+        "pass",
+        "fail"
+      ]
+    },
+    {
+      "id": "P15",
+      "family": "P",
+      "profile": "normative",
+      "property": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract",
+      "basis": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract",
+      "first_release": "v2.0.0",
+      "released_in": "v2.0.0",
+      "status": "active",
+      "listing": false,
+      "controls": [
+        "py:tests.test_token_domain.TokenDomain.test_the_recorded_name_and_version_pass_p15",
+        "ts:P15 control"
+      ],
+      "faulty_builds": [
+        "py:tests.test_token_domain.TokenDomain.test_a_name_or_version_other_than_the_tokens_own_fails_p15",
+        "ts:P15 a name other than the token's own fails"
+      ],
+      "title": "An EVM exact offer (EIP-3009, the default method) that names a token whose EIP-712 domain the suite has read from the contract states that domain's own `name` and `version` in `extra`",
+      "spec": {
+        "row": "P15",
+        "tests_that": "An EVM exact offer (EIP-3009, the default method) that names a token whose EIP-712 domain the suite has read from the contract states that domain's own `name` and `version` in `extra`. An offer for a token the table does not hold, a permit2 or erc7710 offer, and an offer without the two strings (P5) are not graded",
+        "text": "EVM exact: `extra.name` is the token contract's \"EIP-712 domain name\" and `extra.version` its \"EIP-712 domain version\"; a payment is signed over that domain, and the contract refuses a signature made under another. The table is `src/x402conf/token_domains.py`, each row read from its contract at a recorded block",
+        "quote": {
+          "text": "- `extra.name` (required): The EIP-712 domain name of the token contract. Used for `transferWithAuthorization` signature construction.\n- `extra.version` (required): The EIP-712 domain version of the token contract. Used for `transferWithAuthorization` signature construction.",
+          "sha256": "913cc340171a474f306af12fa7c457ac15b4308e3d1ea406aabb5316e5df0243",
+          "file": "specs/schemes/exact/scheme_exact_evm.md",
+          "snapshot": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+          "lines": [
+            72,
+            73
+          ],
+          "url": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/spec-snapshots/0e6e8c55d86b4f14234fb6e49a4052074fb93e57/specs/schemes/exact/scheme_exact_evm.md#L72-L73"
+        },
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
+      },
+      "fix": {
+        "text": "**What failed.** An EVM `exact` offer in your 402 states an EIP-712 `name` or `version` in `extra` that is not the one\nits token contract signs under. The result names the offer, what it states, and what the contract was read to hold.\n**Why it matters.** The buyer signs the payment over the domain your offer states, and the token contract checks the\nsignature against its own. They differ, so every payment for that offer is refused, and nothing tells the buyer why. It\nhappens when the name is copied from an example: USDC signs as `USDC` on Base Sepolia and as `USD Coin` on Base.\n**How to fix it.** State the token's own values. Read them from the contract on the network you offer, `name()` and\n`version()`, or take them from the table in `src/x402conf/token_domains.py`, where each row names the block it was read\nat. If you offer on a testnet and on mainnet, set them per network and never share one constant between the two.\nThis check fails as an error. It decides no listing in the matrix.",
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p15"
+      },
+      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, when an EVM exact offer names a token whose signing name the suite has read from its contract",
+      "route": {
+        "kinds": [
+          "live_read_only",
+          "hosted",
+          "own_ci"
+        ],
+        "needs": "a paid URL with an EVM exact offer for a token the suite has read",
+        "method": [
+          "GET"
+        ],
+        "network": null,
+        "keys": null,
+        "permission": null,
+        "hosted": [
+          "x402_check_payment_required",
+          "x402_full_run"
+        ]
       },
       "statuses": [
         "pass",

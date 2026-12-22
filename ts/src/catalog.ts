@@ -418,6 +418,11 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "profile": "resilience",
   "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning)",
   "listing": false
+ },
+ "P15": {
+  "profile": "normative",
+  "basis": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract",
+  "listing": false
  }
 };
 

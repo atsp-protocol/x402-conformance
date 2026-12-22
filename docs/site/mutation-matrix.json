@@ -624,6 +624,24 @@
    ],
    "profile": "resilience"
   },
+  "P15": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "tests.test_token_domain.TokenDomain.test_a_name_or_version_other_than_the_tokens_own_fails_p15: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_token_domain.TokenDomain.test_a_name_or_version_other_than_the_tokens_own_fails_p15"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled \"P15 a name other than the token's own fails\" exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:P15 a name other than the token's own fails"
+    }
+   ],
+   "profile": "normative"
+  },
   "P2": {
    "caught": 1,
    "faults": [
@@ -1585,6 +1603,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "8d53d54112ded175db362838e9eaddea356ecd902cc3708fa0675bcbcc70e091",
+ "generated_from": "4ba902d696de226b924b161ca4eeffbb334242797b45a10a677bec77ad120702",
  "schema": "x402-conformance.mutation-matrix/1"
 }

@@ -59,6 +59,7 @@ _LIVE = "py:tests.test_live.Live."
 _OFF = "py:tests.test_offline.Offline."
 _DISC = "py:tests.test_discovery_pacing.Discovery."
 _CHAL = "py:tests.test_challenge_checks.Challenge."
+_TOKEN = "py:tests.test_token_domain.TokenDomain."
 _LINT = "py:tests.test_bazaar_lint.BazaarLint."
 _DECL = "py:tests.test_payment_first.DeclaredRequest."
 _TS_OK = "ts:the example server passes R0-R10"
@@ -145,6 +146,14 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                          "ts:the hardened example passes P14"],
             "faulty": [_DECL + "test_a_declared_request_answered_400_404_or_405_fails_p14_as_a_warning",
                        "ts:P14 a declared request answered 400 is a warning"]},
+    # XC-353. It has spec text and fails as an error; like every id added after 1.8.0 it decides no listing (XC-345).
+    "P15": {"profile": "normative", "listing": False,
+            "basis": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 "
+                     "domain version, both required; a payment signed under another name or version is refused. Graded "
+                     "for the tokens whose domain the suite has read from the contract",
+            "controls": [_TOKEN + "test_the_recorded_name_and_version_pass_p15", "ts:P15 control"],
+            "faulty": [_TOKEN + "test_a_name_or_version_other_than_the_tokens_own_fails_p15",
+                       "ts:P15 a name other than the token's own fails"]},
     "F1": {"profile": "normative", "basis": "V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed",
            "controls": [_OFF + "test_reference_passes_all"], "faulty": ["fault:open_on_malformed", "fault:lenient_amounts"]},
     "F2": {"profile": "normative", "basis": "SVM exact 1.1 and V2 9: an amount below the requirement is rejected",

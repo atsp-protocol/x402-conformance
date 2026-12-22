@@ -157,6 +157,15 @@
       "listing": false
     },
     {
+      "id": "P15",
+      "profile": "normative",
+      "property": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract",
+      "basis": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract",
+      "first_release": "v2.0.0",
+      "status": "active",
+      "listing": false
+    },
+    {
       "id": "F1",
       "profile": "normative",
       "property": "V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed",
@@ -980,6 +989,17 @@
     {
       "id": "P10",
       "profile": "resilience"
+    },
+    {
+      "id": "P15",
+      "profile": "normative",
+      "anchor": {
+        "spec_file": "specs/schemes/exact/scheme_exact_evm.md",
+        "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+        "line_start": 72,
+        "line_end": 73,
+        "quoted_text_sha256": "913cc340171a474f306af12fa7c457ac15b4308e3d1ea406aabb5316e5df0243"
+      }
     },
     {
       "id": "F1",

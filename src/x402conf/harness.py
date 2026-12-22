@@ -29,6 +29,7 @@ from . import spec as S
 from .discovery import P10, bazaar_lint, check_bazaar, check_well_known, fetch_well_known, same_origin, well_known_url
 from .mock import Chain, Vectors
 from .pacing import RequestBudgetExceeded
+from .token_domains import domain_of
 from .types import CheckResult, Facilitator, Json, Severity
 from .untrusted import loads
 
@@ -196,6 +197,10 @@ P4 = "P4 every accepts[] entry has the required fields with valid types (V2 5.1.
 P5 = "P5 scheme-specific extra fields are present (EVM exact: name and version; SVM exact: feePayer)"
 P6 = "P6 the PAYMENT-REQUIRED header fits common client limits (warning above 8 KB, error above 16 KB)"
 P7 = "P7 an accepts[] entry whose payment flow is not authorization declares extra.paymentFlow (V2 6.1)"
+# XC-353: the exact scheme on EVM signs a payment over the token contract's own EIP-712 domain, and the offer states
+# that domain's name and version. Graded for the tokens of token_domains.py, each read from its contract.
+P15 = ("P15 an EVM exact offer states its token's own EIP-712 domain name and version (EVM exact: extra.name and "
+       "extra.version; graded for the tokens the suite has read from their contracts)")
 HEADER_WARN, HEADER_ERROR = 8 * 1024, 16 * 1024
 # XC-346: two faults agents report that the pinned spec has no rule for. Each says so, and fails as a warning only.
 P11 = ("P11 a JSON body sent beside PAYMENT-REQUIRED carries the same terms as the header (the pinned spec leaves "
@@ -528,6 +533,33 @@ def declared_request(status: int, method: str, body: bytes | None) -> CheckResul
     return result(P14, status == 402, detail, severity="warning")
 
 
+def token_domain_findings(accepts: list[Any]) -> tuple[int, list[Json]]:
+    """P15: (the offers graded, those whose name or version is not the token's own). An offer is graded when it is EVM
+    exact by EIP-3009 (the default method), states name and version as strings (P5 holds that they are there) and names
+    a token of the table. Every other offer is left alone: a permit2 or erc7710 offer is not signed over the token's
+    domain, and a token the table does not hold has no recorded value to hold the offer to. resource.ts
+    tokenDomainFindings is the same."""
+    graded = 0
+    wrong: list[Json] = []
+    for i, a in enumerate(accepts):
+        if not isinstance(a, dict) or a.get("scheme") != "exact":
+            continue
+        extra = a.get("extra")
+        if not isinstance(extra, dict) or extra.get("assetTransferMethod", "eip3009") != "eip3009":
+            continue
+        row = domain_of(a.get("network"), a.get("asset"))
+        name, version = extra.get("name"), extra.get("version")
+        if row is None or not isinstance(name, str) or not isinstance(version, str):
+            continue
+        graded += 1
+        if (name, version) != (row["name"], row["version"]):
+            wrong.append({"index": i, "network": row["network"], "asset": row["asset"],
+                          "offered": {"name": name, "version": version},
+                          "token": {"name": row["name"], "version": row["version"]},
+                          "read_at_block": row["block"], "read": row["read"]})
+    return graded, wrong
+
+
 def check_402(resp: Json) -> list[CheckResult]:
     out: list[CheckResult] = []
     status = resp["status"]
@@ -618,6 +650,18 @@ def check_402(resp: Json) -> list[CheckResult]:
     xb = [{"index": i, "network": a.get("network"), "problems": pp} for i, a in enumerate(accepts)
           if isinstance(a, dict) and (pp := _extra_problems(a))]
     out.append(result(P5, not xb, {"problems": xb[:10]}))
+    graded, wrong = token_domain_findings(accepts)
+    if graded:   # XC-353: an offer for a token the table does not hold is not graded, so no P15 line is written for it
+        p15: Json = {"graded": graded, "problems": wrong[:10]}
+        if wrong:
+            w = wrong[0]
+
+            def q(v: str) -> str:   # both suites quote the four values as JSON strings
+                return json.dumps(v, ensure_ascii=False)
+            p15["error"] = (f"offer {w['index']} states the EIP-712 domain {q(w['offered']['name'])} version "
+                            f"{q(w['offered']['version'])}; the token contract {w['asset']} on {w['network']} signs under "
+                            f"{q(w['token']['name'])} version {q(w['token']['version'])}, so every payment for it is refused")
+        out.append(result(P15, not wrong, p15))
     if version == 2:
         flow = []
         for i, a in enumerate(accepts):

@@ -97,6 +97,10 @@ RUNS["P14"] = "`x402conf resource` and `x402conf-svm resource`, with `--method P
 # XC-346: graded from the same one unpaid request as P1 to P7, wherever those run
 for _i in ("P11", "P12"):
     RUNS[_i] = RUNS["P1"]
+# XC-353: the same one request, read once more; not the demo, whose own route offers on Solana devnet
+RUNS["P15"] = ("`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest "
+               "`check_payment_required`, MCP `x402_check_payment_required`, when an EVM exact offer names a token whose "
+               "signing name the suite has read from its contract")
 RUNS["P10"] = "`x402conf resource --well-known`, or `x402conf resource --well-known-url` for a manifest elsewhere on the origin"
 
 
@@ -138,6 +142,7 @@ for _i in ("P1", "P2", "P3", "P4", "P5", "P6", "P7"):
     ROUTES[_i] = _route(["live_read_only", "hosted", "own_ci"], "a paid URL", ["GET"], hosted=(CHECK_TOOL, FULL_TOOL))
 for _i in ("P11", "P12"):
     ROUTES[_i] = dict(ROUTES["P1"])
+ROUTES["P15"] = {**ROUTES["P1"], "needs": "a paid URL with an EVM exact offer for a token the suite has read"}
 ROUTES["P9"] = _route(["live_read_only"], "a paid URL whose 402 carries the bazaar extension", ["GET"])
 ROUTES["P13"] = {**ROUTES["P1"], "needs": "a paid URL whose 402 carries the bazaar extension"}
 ROUTES["P10"] = _route(["live_read_only"], "a paid URL whose host serves /.well-known/x402", ["GET"])

@@ -6,7 +6,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 
 | class | checks |
 |---|---|
-| normative | 47 |
+| normative | 48 |
 | hardening | 56 |
 
 ## Checks
@@ -60,6 +60,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | P12 | hardening | resilience: No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning) |
 | P13 | hardening | resilience: No rule beyond the seller's own schema, which the bazaar extension makes binding (P9): bodyFields is not a field of the pinned extension, which names body and bodyType, and by sellers' reports some validators refuse a NUL escape in a schema pattern (a warning) |
 | P14 | hardening | resilience: No rule in the pinned spec: a seller may refuse an empty or invalid body before it asks for payment. P14 applies only when the caller declares the request, its method and a body: a declared request answered with another 4xx than 402 shows a buyer no price (a warning) |
+| P15 | normative | `specs/schemes/exact/scheme_exact_evm.md` lines 72-73 at `0e6e8c55d86b`: EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract |
 | R0 | normative | `specs/transports-v2/http.md` lines 9-11 at `0e6e8c55d86b`: V2 HTTP transport: an unpaid request gets 402 with PAYMENT-REQUIRED |
 | R1 | normative | `specs/x402-specification-v2.md` line 303 at `0e6e8c55d86b`: V2 7.2: the resource server settles through its facilitator |
 | R2 | normative | `specs/x402-specification-v2.md` lines 589-608 at `0e6e8c55d86b`: F3, F5, F6, F8 and F9 applied to a running resource server |
