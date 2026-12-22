@@ -9,8 +9,9 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { checkMcpPaymentRequired, checkPaymentRequired, probe, probeMcpTransport, startDouble } from "x402-conformance-svm";
 import { HOSTED_TOOLS, handler, installGuard, loadPaidTier, setPaidTier } from "../src/http.js";
-import { BASE_SEPOLIA, PAID_NETWORKS, PAID_TOOL, SOLANA_DEVNET, clearFreeRunCache, createPaidTier, freeRunProject,
-  paidConfigFromEnv } from "../src/paid.js";
+import { ASSESSES, ASSESSMENT, BASE_SEPOLIA, PAID_NETWORKS, PAID_TOOL, SOLANA_DEVNET, clearFreeRunCache, createPaidTier,
+  freeRunProject, fullRun, paidConfigFromEnv, spelled } from "../src/paid.js";
+import { PERMISSION_PATH } from "../src/permission.js";
 
 // Test inputs only: well-formed addresses that receive nothing; the operator sets the real ones at deploy.
 const EVM_TO = "0x209693Bc6afc0C5328bA36FaF03C514EF312287C";
@@ -167,6 +168,64 @@ test("XC-281 self-check: GET /full-run passes P1-P7 and the paid-route checks ag
       assert.ok(rs.some((r: any) => r.pass && r.status === "pass"), `${network}: the probe graded nothing`);
     } finally { await h.stop(); await d.close(); }
   }
+});
+
+// --- what the assessment says it grades is what its run grades (XC-365) ---
+/** Every check id a text names, its ranges written out. */
+function idsIn(text: string): string[] {
+  const ids = new Set(text.match(/\b[PRD]\d+[a-z]?\b/g) ?? []);
+  for (const [, f, lo, hi] of text.matchAll(/\b([A-Z])(\d+)-\1(\d+)\b/g)) for (let n = Number(lo); n <= Number(hi); n++) ids.add(`${f}${n}`);
+  return [...ids].sort();
+}
+/** The checks that stand on one side only: graded and not described, described and not graded. */
+const apart = (graded: string[], text: string) => ({ undescribed: graded.filter((i) => !idsIn(text).includes(i)),
+  ungraded: idsIn(text).filter((i) => !graded.includes(i)) });
+/** The ids a real run grades on a target that lets every check of the run be graded: the paid route's own 402 (EVM USDC,
+ * a bazaar declaration), a permission record for all three gated checks, and a facilitator on the same origin. */
+async function gradedByARun(): Promise<string[]> {
+  globalThis.fetch = clientFetch;
+  const d = await startDouble(0);
+  setPaidTier(await createPaidTier(paidConfigFromEnv(env({ X402_PAID_FACILITATOR: d.url, X402_PAID_NETWORKS: BASE_SEPOLIA }))!));
+  const s = createServer((q, r) => {
+    if (q.url !== PERMISSION_PATH) { handler(q, r); return; }
+    r.writeHead(200, { "content-type": "application/json" });
+    r.end(JSON.stringify({ origin, checks: { R16a: ["HEAD"], R24: ["GET"], D1: ["GET"] }, purpose: "XC-365",
+      authorised_by: "this test", expires: new Date(Date.now() + 3_600_000).toISOString() }));
+  });
+  await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+  const origin = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+  try {
+    const { data } = await fullRun({ url: `${origin}/full-run`, facilitator: origin }, "mcp");
+    const rows = data.results as { check: string; detail: any }[];
+    assert.deepEqual(rows.filter((r) => r.detail?.not_run).map((r) => r.check), [], "nothing was left out for want of a record");
+    return [...new Set(rows.map((r) => r.check.split(" ")[0]))].sort();
+  } finally {
+    setPaidTier(null);
+    s.closeAllConnections();
+    await new Promise((ok) => s.close(() => ok(null)));
+    await d.close();
+  }
+}
+
+test("the assessment's description names exactly the checks its run can grade", async () => {
+  const graded = await gradedByARun();
+  assert.deepEqual(apart(graded, ASSESSMENT), { undescribed: [], ungraded: [] });
+  assert.deepEqual(Object.values(ASSESSES).flatMap((v) => v.split(" ")).sort(), graded, "the list the sentence is built from");
+  assert.equal(spelled("P1 P2 P3 P5 P6 R16a"), "P1-P3, P5, P6 and R16a");
+  assert.equal(spelled("D1"), "D1");
+});
+
+test("a check the run grades and the description does not name fails", async () => {
+  const graded = await gradedByARun();
+  assert.deepEqual(apart([...graded, "P16"], ASSESSMENT), { undescribed: ["P16"], ungraded: [] }, "a check added to the run alone");
+  for (const id of graded) {
+    const without = `x: ${graded.filter((i) => i !== id).join(" ")}`;
+    assert.deepEqual(apart(graded, without), { undescribed: [id], ungraded: [] }, `${id} taken out of the description`);
+  }
+  assert.deepEqual(apart(graded, `${ASSESSMENT} P14`), { undescribed: [], ungraded: ["P14"] }, "a check the run cannot grade");
+  // the sentence that stood here until 2.0.0
+  const old = "P1-P7; R16a and R24 with a permission record from its origin; D1 with a facilitator that serves one";
+  assert.deepEqual(apart(graded, old).undescribed, ["P11", "P12", "P13", "P15"]);
 });
 
 // --- the six-month free-run window (XC-97 terms; the owner, 19 Dec 2026) ---
