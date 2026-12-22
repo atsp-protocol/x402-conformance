@@ -7,7 +7,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | class | checks |
 |---|---|
 | normative | 47 |
-| hardening | 52 |
+| hardening | 53 |
 
 ## Checks
 
@@ -28,6 +28,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | F1 | normative | `specs/x402-specification-v2.md` line 600 at `0e6e8c55d86b`: V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed |
 | F2 | normative | `specs/schemes/exact/scheme_exact_svm.md` line 187 at `0e6e8c55d86b`: SVM exact 1.1 and V2 9: an amount below the requirement is rejected |
 | F3 | normative | `specs/schemes/exact/scheme_exact_svm.md` line 366 at `0e6e8c55d86b`: SVM exact, Duplicate Settlement Mitigation: duplicate_settlement |
+| F3a | hardening | resilience: SVM exact and XRPL exact, Duplicate Settlement Mitigation: duplicate_settlement; V2 9 lists the other reasons. The spec names no reason for a duplicate on other schemes, so a refused duplicate whose reason is missing, unlisted or the one an invalid payment gets is a warning |
 | F4 | hardening | security-profile: V2 10.1 replay prevention; one memo or nonce, one purchase |
 | F5 | normative | `specs/x402-specification-v2.md` line 608 at `0e6e8c55d86b`: V2 9: settlement_pending is non-terminal and MUST carry transaction and network |
 | F6 | normative | `specs/schemes/exact/scheme_exact_svm.md` line 214 at `0e6e8c55d86b`: Solana guide: a retry cannot settle or fulfil the same purchase twice; SVM exact: fail closed |

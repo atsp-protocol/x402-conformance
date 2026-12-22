@@ -145,6 +145,15 @@
       "status": "active"
     },
     {
+      "id": "F3a",
+      "profile": "resilience",
+      "property": "SVM exact and XRPL exact, Duplicate Settlement Mitigation: duplicate_settlement; V2 9 lists the other reasons. The spec names no reason for a duplicate on other schemes, so a refused duplicate whose reason is missing, unlisted or the one an invalid payment gets is a warning",
+      "basis": "SVM exact and XRPL exact, Duplicate Settlement Mitigation: duplicate_settlement; V2 9 lists the other reasons. The spec names no reason for a duplicate on other schemes, so a refused duplicate whose reason is missing, unlisted or the one an invalid payment gets is a warning",
+      "first_release": "v2.0.0",
+      "status": "active",
+      "listing": false
+    },
+    {
       "id": "F4",
       "profile": "security-profile",
       "property": "V2 10.1 replay prevention; one memo or nonce, one purchase",

@@ -75,6 +75,11 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "profile": "normative",
   "basis": "SVM exact, Duplicate Settlement Mitigation: duplicate_settlement"
  },
+ "F3a": {
+  "profile": "resilience",
+  "basis": "SVM exact and XRPL exact, Duplicate Settlement Mitigation: duplicate_settlement; V2 9 lists the other reasons. The spec names no reason for a duplicate on other schemes, so a refused duplicate whose reason is missing, unlisted or the one an invalid payment gets is a warning",
+  "listing": false
+ },
  "F4": {
   "profile": "security-profile",
   "basis": "V2 10.1 replay prevention; one memo or nonce, one purchase"
