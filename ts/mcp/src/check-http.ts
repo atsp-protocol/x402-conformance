@@ -20,7 +20,7 @@ export async function handleCheck(req: IncomingMessage, res: ServerResponse): Pr
   try { ok = urls.length === 1 && ["http:", "https:"].includes(new URL(urls[0]).protocol); } catch { /* not a URL */ }
   if (!ok) { send(400, { error: "give one url parameter, an http or https URL: /check?url=<a paid URL>" }); return; }
   try {
-    send(200, await inRunQueue(() => checkPaymentRequired(urls[0], { via: "http" })));
+    send(200, await inRunQueue(urls[0], () => checkPaymentRequired(urls[0], { via: "http" })));
   } catch (e) {
     if (e instanceof BusyError) { send(503, { error: e.message }, { "retry-after": String(RETRY_AFTER_S) }); return; }
     send(500, { error: "the check could not be run" });

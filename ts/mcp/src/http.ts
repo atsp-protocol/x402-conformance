@@ -14,9 +14,10 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { createServer } from "./server.js";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { AGENT_TOOLS } from "./tools.js";
+import type { Via } from "x402-conformance-svm";
+import { AGENT_TOOLS, checkPaymentRequiredTool, isHttp } from "./tools.js";
 import { handleCheck } from "./check-http.js";
-import { createPaidTier, handleFullRun, paidConfigFromEnv, registerPaidTool, type PaidConfig, type PaidTier } from "./paid.js";
+import { createPaidTier, handleFullRun, inRunQueue, paidConfigFromEnv, registerPaidTool, type PaidConfig, type PaidTier } from "./paid.js";
 import { OAUTH_PATHS, bearer, handleOAuth, oauthConfigFromEnv, unauthorized, type OAuthConfig } from "./oauth.js";
 
 // XC-309: OAuth sign-in beside anonymous access, only when the owner configured it (oauthConfigFromEnv). Without it,
@@ -26,7 +27,9 @@ export function setOAuth(cfg: OAuthConfig | null): void { oauth = cfg; }
 
 // The hosted set: the read-only agent tools except x402_demo, which starts a server on loopback that this process
 // would then have to reach, and the outbound guard refuses every loopback address (a hosted demo is not a live run).
-export const HOSTED_TOOLS = AGENT_TOOLS.filter((t) => t.name !== "x402_demo");
+// The one that sends requests to a target waits its turn, as GET /check does (XC-341).
+export const HOSTED_TOOLS = AGENT_TOOLS.filter((t) => t.name !== "x402_demo").map((t) => t.name !== checkPaymentRequiredTool.name ? t
+  : { ...t, run: (args: any, via: Via) => isHttp(args.url) ? inRunQueue(args.url, () => t.run(args, via)) : t.run(args, via) });
 
 // The real fetch, captured here: installGuard replaces the global, so the guard must never call the global itself.
 let send: (url: URL, init: any) => Promise<Response> = nodeSend;

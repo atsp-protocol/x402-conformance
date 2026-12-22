@@ -50,7 +50,8 @@ Full runs wait in one queue (XC-291) at its defaults, 4 at once and 120 s at mos
 from here. The paid path verifies a payment before the run waits, so the longest wait plus the longest run must stay
 under the offer's maxTimeoutSeconds (300 s, the @x402/core default), or the settlement can fail after the work is done:
 keep that in mind before raising the wait. The front Worker waits 180 s for an answer, so it never cuts off a caller
-that is still in the queue.
+that is still in the queue. At most two of the four run against one target host (XC-341); the others against it wait in
+the same queue, and checks of other targets go past them.
 
 Volume (XC-313). No caller is refused for volume: fixed answers come from the edge, bursts wait in the queue, and the
 front Worker spreads requests over up to 10 containers (`max_instances`), one more for every 8 in progress. An idle
