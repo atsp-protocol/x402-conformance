@@ -157,5 +157,46 @@ class BadgeTerms(unittest.TestCase):
             self.assertIn(r, terms, "docs/BADGE.md names each address the site reads from another host")
 
 
+# XC-342: a reference to this repository names it in two forms: the Action (x402-conformance@vN) and the reusable
+# workflow (x402-conformance/.github/workflows/conformance.yml@vN). Each equals the tree's major tag, or names one full
+# release on purpose (vN.N.N).
+REFERENCE = re.compile(r"x402-conformance(/\.github/workflows/conformance\.yml)?@(v\d+(?:\.\d+)*)")
+
+
+def reference_files() -> list[pathlib.Path]:
+    files = [ROOT / "README.md", ROOT / "AGENTS.md"]
+    files += [p for p in (ROOT / "docs").rglob("*") if p.is_file() and p.suffix in (".md", ".html", ".txt", ".yml")]
+    files += [p for p in (ROOT / "kits").rglob("*") if p.is_file() and p.suffix in (".md", ".yml", ".txt")]
+    return files
+
+
+def wrong_references(text: str, workflow_form: bool) -> list[str]:
+    """The tags of one form in a text that are neither the tree's major tag nor a full release."""
+    return [tag for form, tag in REFERENCE.findall(text)
+            if bool(form) == workflow_form and tag != MAJOR and not re.fullmatch(r"v\d+\.\d+\.\d+", tag)]
+
+
+class WorkflowReference(unittest.TestCase):
+    def test_every_reference_of_the_workflow_form_equals_the_major_tag_or_names_a_release(self):
+        seen = 0
+        for p in reference_files():
+            text = p.read_text(encoding="utf-8", errors="replace")
+            seen += sum(1 for form, _ in REFERENCE.findall(text) if form)
+            for workflow_form in (True, False):
+                wrong = wrong_references(text, workflow_form)
+                self.assertEqual(wrong, [], f"{p.relative_to(ROOT)}: must be {MAJOR} or a release")
+        self.assertTrue(seen, "no reference of the workflow's form at all")
+
+    def test_a_planted_workflow_reference_at_another_major_tag_fails(self):
+        other = "v1" if MAJOR != "v1" else "v9"
+        call = "uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@"
+        self.assertEqual(wrong_references(call + other, True), [other])
+        self.assertEqual(wrong_references(call + other, False), [], "the Action's form is counted apart")
+        self.assertEqual(wrong_references("uses: atsp-protocol/x402-conformance@" + other, False), [other])
+        for fine in (MAJOR, "v1.8.0", TREE_VERSION if TREE_VERSION.startswith("v") else "v" + TREE_VERSION):
+            self.assertEqual(wrong_references(call + fine, True), [], fine)
+        self.assertEqual(wrong_references(call + other + ".8", True), [other + ".8"], "two numbers name no release")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -261,7 +261,7 @@ your own code or your own testnet endpoint.
 ### Listed automatically
 
 A row skips the hand review only when the project's own CI ran the suite's reusable workflow and every check that
-workflow grades passed. Call it from a job in your repository, at `@v1` or at the pinned release tag:
+workflow grades passed. Call it from a job in your repository, at `@v2` or at the pinned release tag:
 
 ```yaml
 jobs:
@@ -270,7 +270,7 @@ jobs:
       contents: read
       id-token: write
       attestations: write
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1   # or @<release tag>
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2   # or @<release tag>
     with:
       row: <your row slug>
       consent: listing,data_license,testnet_only,badge
@@ -302,7 +302,7 @@ A service that runs only in production, mainnet included, can be listed from its
 without a payment. Call the same workflow with `mode: url`:
 
 ```yaml
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1   # or @<release tag>
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2   # or @<release tag>
     with:
       row: <your row slug>
       mode: url
