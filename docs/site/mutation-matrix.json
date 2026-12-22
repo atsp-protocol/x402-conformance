@@ -1152,6 +1152,24 @@
    ],
    "profile": "security-profile"
   },
+  "R20d": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R20d catches a server that marks a payment as used before it is verified and refuses it for good' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R20d catches a server that marks a payment as used before it is verified and refuses it for good"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R20d catches a server that serves the second try from its record although nothing was settled' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R20d catches a server that serves the second try from its record although nothing was settled"
+    }
+   ],
+   "profile": "resilience"
+  },
   "R21": {
    "caught": 2,
    "faults": [
@@ -1681,6 +1699,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "5bebe1785a3ba8bce425271e28e974654e8a7354971baf520a580dc81f27db1e",
+ "generated_from": "679411df388a8ed48564c2713cb715a202cc600a5f33bc6b63dc852080ff2a19",
  "schema": "x402-conformance.mutation-matrix/1"
 }

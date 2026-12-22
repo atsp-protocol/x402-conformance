@@ -980,7 +980,7 @@ def url_self_run(row: str, url: str, out: Path, env: dict[str, str], runner: Cal
     files = {"resource-402.json": {"results": [{"target": url, "checks": got.get("checks") or []}]}}
     doc = {"schema": RUN_SCHEMA, "row": row, "consent": consent, "type": "server", "mode": "url", "url": url,
            "networks": got.get("networks") or [], "requests": got.get("requests") or [],
-           "offer": got.get("offer") or {},
+           "offer": got.get("offer") or {}, "recipients": got.get("recipients") or [],
            "results": results_map("server", files, got.get("offer") or {}, AL.graded_url(consent)),
            "suite": suite_ident()}
     ident = run_ident(env, time.time() if started is None else started)

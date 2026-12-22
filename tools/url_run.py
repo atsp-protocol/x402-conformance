@@ -19,9 +19,9 @@ GITHUB_REPOSITORY (the runner's default variable: in a called workflow, the call
    to any host but the URL's own (a facilitator named in the offer is never contacted); no redirect is followed (the
    3xx is recorded with its Location). Every request goes through the suite's pacer: at most 8, at least 5 s apart.
 4. P1-P7 and P9 are graded on the 402 from the GET, or from the consented POST for a route that answers 402 only to
-   POST; P10 on the manifest. run.json records mode 'url', the URL, the networks the offer names and every request
-   (time, method, URL, status). Mainnet network ids are recorded as they are: url mode is the only mode that accepts
-   them (tools/auto_listing.py grades that).
+   POST; P10 on the manifest. run.json records mode 'url', the URL, the networks the offer names, the recipients of the
+   offers (XC-399) and every request (time, method, URL, status). Mainnet network ids are recorded as they are: url mode
+   is the only mode that accepts them (tools/auto_listing.py grades that).
 """
 from __future__ import annotations
 
@@ -233,6 +233,16 @@ def _offers(resp: dict[str, Any]) -> list[Any]:
     return acc if isinstance(acc, list) else []
 
 
+def _recipients(resp: dict[str, Any]) -> list[dict[str, str]]:
+    """Who the live offers pay, on which network (XC-399): read from the 402 that is graded, with no request of its own."""
+    out: list[dict[str, str]] = []
+    for a in _entries(_payment_required(resp)):
+        r = {"network": a.get("network"), "payTo": a.get("payTo")}
+        if all(isinstance(v, str) and v for v in r.values()) and r not in out:
+            out.append(r)  # type: ignore[arg-type]
+    return out
+
+
 def run(url: str, *, consent: set[str], repository: str, opener: Callable[..., Any] | None = None,
         resolve: Resolver = system_resolve, pacer: Pacer | None = None) -> dict[str, Any]:
     pacer = pacer or Pacer(MIN_INTERVAL, MAX_REQUESTS)
@@ -240,7 +250,7 @@ def run(url: str, *, consent: set[str], repository: str, opener: Callable[..., A
         # a caller's own limits may only lower the cap and raise the interval
         raise ValueError(f"url mode runs at most {MAX_REQUESTS} requests, at least {MIN_INTERVAL:g} s apart")
     doc: dict[str, Any] = {"mode": "url", "url": url, "networks": [], "consent": sorted(consent), "results": {},
-                           "checks": [], "offer": {},
+                           "checks": [], "offer": {}, "recipients": [],
                            "requests": pacer.requests, "eligible": False,
                            "ownership": {"proven": False, "result": "not checked"},
                            "post": {"status": "not_run", "reason": "no unpaid_post consent"}}
@@ -295,6 +305,7 @@ def run(url: str, *, consent: set[str], repository: str, opener: Callable[..., A
         # 4. grading: P1-P7 and P9 on the 402, P10 on the manifest; the raw checks are kept for the listing
         doc["networks"] = _networks(resp)
         doc["offer"] = _offer(resp)
+        doc["recipients"] = _recipients(resp)
         on_402 = harness.check_402(resp)
         on_manifest = check_well_known({"url": well_known_url(url), "status": wk["status"], "doc": manifest}, url,
                                        _offers(resp))

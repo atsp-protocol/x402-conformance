@@ -37,7 +37,7 @@ function terms(env) {
 // The paid tier is on only when its facilitator is set and its terms are whole (ts/mcp/src/paid.ts registers the
 // x402_full_run tool and serves /full-run only then). In free mode nothing here names the assessment.
 // The paid run in the words its 402 uses (ts/mcp/src/paid.ts ASSESSMENT; tests/test_assessment_name.py holds them equal).
-const ASSESSMENT = "x402 Full External Assessment of one URL, read-only: P1-P7; R16a and R24 with a permission record from its origin; " +
+const ASSESSMENT = "x402 Full External Assessment of one URL, read-only: P1-P7, P11-P13 and P15; R16a and R24 with a permission record from its origin; " +
   "D1 with a facilitator that serves one. Local or self-hosted runs cover the rest.";
 const paidOn = (env) => Boolean(String(env.X402_PAID_FACILITATOR ?? "").trim()) && terms(env) !== null;
 

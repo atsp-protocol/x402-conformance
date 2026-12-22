@@ -280,6 +280,11 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "profile": "security-profile",
   "basis": "payment-identifier: a retry re-signed under an id the server has already settled is refused (409, or a 4xx naming the id) or gets the original result, and is never settled again"
  },
+ "R20d": {
+  "profile": "resilience",
+  "basis": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+  "listing": false
+ },
  "R21": {
   "profile": "security-profile",
   "basis": "EVM exact Permit2: the signed transfer names the x402ExactPermit2Proxy as spender, so anyone holding it can submit it first; a server grants only on a settlement it made, and a spent nonce never unlocks the resource again"

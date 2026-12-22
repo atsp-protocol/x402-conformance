@@ -84,7 +84,7 @@
    "get": {
     "operationId": "fullRun",
     "summary": "The paid x402 Full External Assessment of one URL, testnets only",
-    "description": "Served only when the paid tier is on. P1-P7; R16a and R24 with a permission record from the URL's origin; D1 with a facilitator that serves one. Local or self-hosted runs cover the rest.",
+    "description": "Served only when the paid tier is on. P1-P7, P11-P13 and P15; R16a and R24 with a permission record from the URL's origin; D1 with a facilitator that serves one. Local or self-hosted runs cover the rest.",
     "parameters": [
      {
       "name": "url",

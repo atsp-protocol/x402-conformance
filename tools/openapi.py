@@ -93,8 +93,9 @@ def document(root: str = ROOT) -> dict:
                        "400": answer("The url parameter is missing, repeated or not an http or https URL", error),
                        "429": limited, "503": busy}, parameters=[url]),
         "/full-run": get("fullRun", "The paid x402 Full External Assessment of one URL, testnets only",
-                         "Served only when the paid tier is on. P1-P7; R16a and R24 with a permission record from the "
-                         "URL's origin; D1 with a facilitator that serves one. Local or self-hosted runs cover the rest.",
+                         "Served only when the paid tier is on. P1-P7, P11-P13 and P15; R16a and R24 with a "
+                         "permission record from the URL's origin; D1 with a facilitator that serves one. Local or "
+                         "self-hosted runs cover the rest.",
                          {"200": answer("The report, after the payment settled", ref),
                           "400": answer("Not charged: the run could not be made", state),
                           "402": answer("Payment required: the PAYMENT-REQUIRED header holds the terms. Nothing was charged"),

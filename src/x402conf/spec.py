@@ -356,6 +356,17 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                           "ts:R20c control: the stock @x402/express server with an idempotency record"],
              "faulty": ["ts:R20c settle_both: a server that settles the re-signed retry",
                         "ts:R20c key_by_payment: a record keyed by the payment"]},
+    # XC-408. The ground is the two faulty builds, not a rule of the specification.
+    "R20d": {"profile": "resilience", "listing": False,
+             "basis": "no rule in the pinned spec for a payment sent again after a verification without an answer: a "
+                      "payment that was never taken is still good, and work is not given away for it (a warning)",
+             "controls": ["ts:R20d control: the stock express server serves and settles a payment whose first try never "
+                          "reached the settlement",
+                          "ts:R20d control: a server with a record that keeps only settled payments passes"],
+             "faulty": ["ts:R20d catches a server that marks a payment as used before it is verified and refuses it for "
+                        "good",
+                        "ts:R20d catches a server that serves the second try from its record although nothing was "
+                        "settled"]},
     "R21": {"profile": "security-profile",
             "basis": "EVM exact Permit2: the signed transfer names the x402ExactPermit2Proxy as spender, so anyone holding "
             "it can submit it first; a server grants only on a settlement it made, and a spent nonce never unlocks "

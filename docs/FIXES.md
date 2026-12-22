@@ -230,6 +230,8 @@ asset, payTo, or an atomic `amount`) match none of the live offers. It is a warn
 routes or advertises a price or recipient you no longer use, and an off-host entry is ignored by careful consumers.
 **How to fix it.** Generate the manifest from the same route configuration as the payment middleware, list every paid
 URL on your own host, and keep `payTo`, `asset`, `network` and `amount` in step with the 402.
+State the amount in atomic units in `accepts[].amount` and it is compared; a price written in another way is not, and a
+`note` in the result says so.
 
 ## P11
 **What failed.** Your 402 carries the terms twice, in the `PAYMENT-REQUIRED` header and in a JSON body with `accepts[]`,
@@ -676,6 +678,17 @@ with an id in the record and a different payment, return the recorded result wit
 refuse it with 409 and an error that names the id. Either way, do it before the payment middleware runs, so the retry
 never reaches `/settle`. R20a stays strict: a 409 refusal passes R20c and still fails R20a, because the client loses the
 result it paid for. To pass both, return the recorded result to a same-id retry from the same payer (R20a above).
+
+## R20d
+**What failed.** The first try of a payment got no answer from `/verify`, so nothing was served and nothing was settled.
+The buyer sent the same signed payment again, and your server refused it, or served it without settling it, or did not
+name the settlement in its answer. It is a warning: the pinned specification has no rule for this case.
+**Why it matters.** The payment was never taken, so it is still good. A server that marked it as used before it was
+verified leaves the buyer with a payment nobody will accept; a server that answers from a record of tries, not of
+settlements, gives its work away.
+**How to fix it.** Write the idempotency record after the settlement succeeded, never before the verification. While a
+payment is being worked on, hold it with a reservation and drop the reservation when the verification or the settlement
+fails. A second try then runs as a first one: verify, serve, settle once, and answer with `PAYMENT-RESPONSE`.
 
 ## U1
 **What failed.** Your `upto` route asked the facilitator to settle more than the maximum the client signed: the
