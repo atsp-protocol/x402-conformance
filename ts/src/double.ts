@@ -93,6 +93,33 @@ export class PortInUseError extends Error {
   }
 }
 
+/** The port a resource on this machine listens on; null for a host elsewhere, whose ports the double cannot take. */
+export function localPort(resource: string): number | null {
+  try {
+    const u = new URL(resource);
+    if (!["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(u.hostname)) return null;
+    return Number(u.port || (u.protocol === "https:" ? 443 : 80));
+  } catch { return null; }
+}
+
+/** startDouble, never on the port of the resource (XC-334): with port 0 the system may hand out just that one while the
+ * resource's server is not up yet, and the double would answer in its place. The wrong one is held until another is up. */
+export async function startDoubleBeside(resource: string, port = 0, start: (port: number) => Promise<Double> = startDouble): Promise<Double> {
+  const taken = localPort(resource);
+  const wrong: Double[] = [];
+  try {
+    for (let i = 0; i < 20; i++) {
+      const d = await start(port);
+      if (taken === null || Number(new URL(d.url).port) !== taken) return d;
+      wrong.push(d);
+      if (port !== 0) break;
+    }
+    throw new Error(`the facilitator double got port ${taken}, the resource's own`);
+  } finally {
+    for (const d of wrong) await d.close();
+  }
+}
+
 export async function startDouble(port = 0): Promise<Double> {
   const settled = new Set<string>();
   const held = new Set<http.ServerResponse>();

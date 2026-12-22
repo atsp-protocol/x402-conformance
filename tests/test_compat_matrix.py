@@ -1,6 +1,8 @@
 """tools/compat_matrix.py: the committed matrix matches the evidence, and each way a row can drift from its evidence
 is caught: a hand-edited table row, a row with no SHA256SUMS, a tampered run.json and a stale JSON."""
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -178,6 +180,82 @@ class RowFormat(unittest.TestCase):
         from matrix_rows import own_text
         md = own_text(open(os.path.join(ROOT, "docs", "MATRIX.md"), encoding="utf-8").read())
         self.assertNotRegex(md, r"(?i)\bcertified\b|\boverall score\b|\branking\b|\branked\b")
+
+
+def _wrong_versions(workflow: str, pinned: str) -> tuple[list[str], list[str]]:
+    """The rows a matrix workflow starts, and those whose server runs on other packages than their name says. A server
+    started from ts/dist has the packages ts/package.json pins; one started in $RUNNER_TEMP/<folder> has those that
+    folder's own npm install names; a Python one has the pip-pinned SDK."""
+    rows, wrong = [], []
+    pip = re.search(r'pip install "x402\[[^]]*\]==([\d.]+)"', workflow)
+    for row, start in re.findall(r'^ +([a-z]+-\d+\.\d+\.\d+)\) +port=\d+; start="([^"]*)"', workflow, re.M):
+        stack, _, version = row.rpartition("-")
+        rows.append(row)
+        own = re.match(r"cd \$RUNNER_TEMP/(\S+) && PORT=\$port node (\w+)-server\.mjs$", start)
+        if own:
+            folder = re.escape(own.group(1))
+            block = re.search(rf'cd "\$RUNNER_TEMP/{folder}"\n(.*\n)+?.*cp "\S+/{own.group(2)}-server\.js"', workflow)
+            found = dict(re.findall(r"@x402/([a-z]+)@(\S+)", block.group(0) if block else ""))
+            ok = own.group(2) == stack and set(found) == {stack, "core", "svm", "evm"} and set(found.values()) == {version}
+        elif f"node ts/dist/example/{stack}-server.js" in start:
+            ok = version == pinned
+        else:
+            ok = f"python examples/python/{stack}_server.py" in start and pip is not None and pip.group(1) == version
+        if not ok:
+            wrong.append(row)
+    return rows, wrong
+
+
+class RowVersions(unittest.TestCase):
+    """XC-316: a row is named after the version it ran on, so in both workflows it starts on that version's packages."""
+
+    def setUp(self) -> None:
+        self.flows = {}
+        for name in ("impl-matrix.yml", "compat-matrix.yml"):
+            with open(os.path.join(ROOT, ".github", "workflows", name), encoding="utf-8") as f:
+                self.flows[name] = f.read()
+        with open(os.path.join(ROOT, "ts", "package.json"), encoding="utf-8") as f:
+            self.pinned = json.load(f)["devDependencies"]["@x402/express"]
+
+    def test_every_row_starts_on_the_version_in_its_name(self) -> None:
+        for name, text in self.flows.items():
+            with self.subTest(name):
+                rows, wrong = _wrong_versions(text, self.pinned)
+                self.assertEqual(wrong, [])
+                self.assertIn(f"express-{self.pinned}", rows)
+                self.assertEqual(sorted(rows), sorted(n for n in os.listdir(os.path.join(ROOT, "evidence", "impl-matrix"))
+                                                      if re.match(r"(express|hono|fastapi|flask)-[\d.]+$", n)))
+        listed = re.search(r"row: \[(.*)\]", self.flows["impl-matrix.yml"])
+        assert listed
+        self.assertEqual(sorted(listed.group(1).split(", ")), sorted(_wrong_versions(self.flows["impl-matrix.yml"], "")[0]))
+
+    def test_the_weekly_job_leaves_a_listed_projects_row_alone(self) -> None:
+        import yaml
+        steps = yaml.safe_load(self.flows["compat-matrix.yml"])["jobs"]["regenerate"]["steps"]
+        script = next(s["run"] for s in steps if s.get("name") == "Probe every row again")
+        with tempfile.TemporaryDirectory() as tmp:
+            for row, text in (("a-listed-one", "Listed with the project's consent: https://github.com/x/y/issues/1\n"),
+                              ("ours-1.0.0", "a row of the implementation matrix\n")):
+                os.makedirs(os.path.join(tmp, "evidence", "impl-matrix", row))
+                with open(os.path.join(tmp, "evidence", "impl-matrix", row, "README.md"), "w", encoding="utf-8") as f:
+                    f.write(text)
+            p = subprocess.run(["bash", "-e", "-c", script], cwd=tmp, capture_output=True, text=True, timeout=60)
+        self.assertIn("a-listed-one: listed, kept as it is", p.stdout)
+        self.assertEqual(p.returncode, 1)   # a row of our own without a start command still stops the job
+        self.assertIn("no start command for ours-1.0.0", p.stdout)
+
+    def test_a_planted_row_on_other_packages_fails(self) -> None:
+        for name, text in self.flows.items():
+            for what, planted in (
+                    ("starts on the pinned packages", re.sub(r'(express-2\.28\.0\) port=\d+; start=)"[^"]*"',
+                     r'\1"PORT=$port node ts/dist/example/express-server.js"', text)),
+                    ("one package of another version", text.replace("@x402/express@2.28.0 @x402/core@2.28.0",
+                                                                    "@x402/express@2.28.0 @x402/core@2.34.0")),
+                    ("another row's folder", text.replace("cd $RUNNER_TEMP/express-2.28.0 &&",
+                                                          "cd $RUNNER_TEMP/express-2.27.0 &&"))):
+                with self.subTest(f"{name}: {what}"):
+                    self.assertNotEqual(planted, text)
+                    self.assertEqual(_wrong_versions(planted, self.pinned)[1], ["express-2.28.0"])
 
 
 if __name__ == "__main__":

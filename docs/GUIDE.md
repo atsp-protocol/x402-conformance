@@ -349,7 +349,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 | `binding-siwx-urls` | empty | Two paid sign-in-with-x routes, cheap first, comma-separated, Base Sepolia (R11f) |
 | `crash` | `false` | `true` also runs R14: the probe kills your server after `/settle` succeeds and before the response, restarts it and presents the same payment (needs `resource-url`, and `start` or the two commands below) |
 | `crash-kill`, `crash-restart` | empty | For a server `start` didn't launch: a command that kills it hard and returns once it's gone, and one that starts it again in the background (R14) |
-| `full` | `false` | `true` also runs the library-only route-and-double checks on `resource-url`: R12, R16, R17, R18, R23, R27, R28 and R30 (`--full`) |
+| `full` | `false` | `true` also runs the route-and-double checks on `resource-url`: R12, R16, R17, R18, R23, R27, R28 and R30 (`--full`) |
 | `retry` | `false` | `true` also checks R20 retry double-pay on `resource-url` (`--retry`) |
 | `start` | empty | Command that starts your server; it receives `X402_FACILITATOR_URL` |
 | `network` | `auto` | Which offered network the probe pays on: `auto`, `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` or `eip155:84532` |

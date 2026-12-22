@@ -2,7 +2,7 @@
 // extension, and uses the facilitator named by X402_FACILITATOR_URL.
 //
 //   ""              the control: the stock @x402/express middleware (x402HTTPResourceServer and
-//                   paymentMiddlewareFromHTTPServer, 2.28.0) with a durable idempotency record, on the pattern of the
+//                   paymentMiddlewareFromHTTPServer) with a durable idempotency record, on the pattern of the
 //                   upstream payment-identifier example. The record is written in onAfterSettle, keyed by the request
 //                   (route and payment-identifier id, bound to the payer where the payload names one) and holds the
 //                   result and its settlement. onProtectedRequest serves a retry with a known key from the record,

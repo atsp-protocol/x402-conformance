@@ -259,6 +259,8 @@ def client_kit_files(slug: str) -> dict[str, str]:
         "# against its own seller and facilitator doubles. It lists nothing, pays nothing and reads no secret.",
         "name: x402-conformance", "on:", "  push:", f"    branches: [{k['default_branch']}]", "  release:",
         "    types: [published]", "  schedule:", '    - cron: "41 4 * * 2"', "  workflow_dispatch:", "jobs:", "  x402:",
+        # the called workflow signs its own result; GitHub does not start it from a job that grants less (XC-332)
+        "    permissions:", "      contents: read", "      id-token: write", "      attestations: write",
         f"    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@{tag}", "    with:",
         f"      row: {k['row']}", f"      path: {k['path']}", "      type: client", "      runtime: node",
         f"      start: {CLIENT_BIN}", '      port: "4020"', "      route: /paid", ""])
@@ -272,7 +274,9 @@ def client_kit_files(slug: str) -> dict[str, str]:
         "network at all, against the suite's own seller and facilitator doubles inside its container, with a throwaway "
         "key made there. `run.mjs` uses @x402/fetch exactly as `examples/typescript/clients/fetch` does, mapped to the "
         "suite's client run contract: the URL is the last argument, the key comes from X402_CLIENT_KEY, and the answer "
-        "is one JSON line. It never pays and reads no secret.",
+        "is one JSON line. It never pays and reads no secret. The workflow file grants `id-token: write` and "
+        "`attestations: write` because the called workflow signs its own result; it can read this repository and not "
+        "change it.",
         "",
         "## What it does not do",
         "",

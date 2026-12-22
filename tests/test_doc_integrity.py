@@ -134,5 +134,84 @@ class DocIntegrity(unittest.TestCase):
         self.assertEqual(latest.group(1), TREE_VERSION)
 
 
+class TestKeys(unittest.TestCase):
+    def test_the_threat_model_names_where_each_test_key_comes_from(self):
+        text = (ROOT / "docs" / "THREAT-MODEL.md").read_text(encoding="utf-8")
+        row = next(line for line in text.splitlines() if line.startswith("| T7 "))
+        self.assertIn("the probes make theirs in memory", row)
+        self.assertIn("only the devnet runner reads its keypairs from a directory outside the repository", row)
+        self.assertNotIn("throwaway keypairs from a directory", row)
+
+
+SITE_HOST = "atsp-protocol.github.io"
+
+
+def read_from_another_host(html: str) -> set[str]:
+    """The addresses (host and first path segment) a page's inline scripts name on a host other than the site's own.
+    The host is compared whole: a host that only begins with the site's name is another host. JSON-LD is data."""
+    reads: set[str] = set()
+    for attrs, code in re.findall(r"<script\b([^>]*)>(.*?)</script\b[^>]*>", html, re.S | re.I):
+        if "application/ld+json" not in attrs.lower():
+            reads |= set(re.findall(r"https?://([a-z0-9.-]+(?:/[a-z0-9._-]+)?)", code, re.I))
+    return {r for r in reads if r.split("/", 1)[0].lower() != SITE_HOST}
+
+
+class BadgeTerms(unittest.TestCase):
+    def test_the_badge_terms_name_what_the_site_reads_from_another_host(self):
+        terms = " ".join((ROOT / "docs" / "BADGE.md").read_text(encoding="utf-8").split())
+        reads: set[str] = set()
+        for page in (ROOT / "docs" / "site").rglob("*.html"):
+            reads |= read_from_another_host(page.read_text(encoding="utf-8"))
+        self.assertTrue(reads, "the stats page reads the hosted counters")
+        own = f'<script>fetch("https://{SITE_HOST}/x402-conformance/a.json")</script>'
+        self.assertEqual(read_from_another_host(own), set())
+        for planted in (f'<script>fetch("https://{SITE_HOST}.evil.example/a")</script>',
+                        '<script>fetch("https://evil.example/a")</script >'):
+            self.assertEqual(len(read_from_another_host(planted)), 1, planted)
+        for r in reads:
+            self.assertIn(r, terms, "docs/BADGE.md names each address the site reads from another host")
+
+
+# XC-342: a reference to this repository names it in two forms: the Action (x402-conformance@vN) and the reusable
+# workflow (x402-conformance/.github/workflows/conformance.yml@vN). Each equals the tree's major tag, or names one full
+# release on purpose (vN.N.N).
+REFERENCE = re.compile(r"x402-conformance(/\.github/workflows/conformance\.yml)?@(v\d+(?:\.\d+)*)")
+
+
+def reference_files() -> list[pathlib.Path]:
+    files = [ROOT / "README.md", ROOT / "AGENTS.md"]
+    files += [p for p in (ROOT / "docs").rglob("*") if p.is_file() and p.suffix in (".md", ".html", ".txt", ".yml")]
+    files += [p for p in (ROOT / "kits").rglob("*") if p.is_file() and p.suffix in (".md", ".yml", ".txt")]
+    return files
+
+
+def wrong_references(text: str, workflow_form: bool) -> list[str]:
+    """The tags of one form in a text that are neither the tree's major tag nor a full release."""
+    return [tag for form, tag in REFERENCE.findall(text)
+            if bool(form) == workflow_form and tag != MAJOR and not re.fullmatch(r"v\d+\.\d+\.\d+", tag)]
+
+
+class WorkflowReference(unittest.TestCase):
+    def test_every_reference_of_the_workflow_form_equals_the_major_tag_or_names_a_release(self):
+        seen = 0
+        for p in reference_files():
+            text = p.read_text(encoding="utf-8", errors="replace")
+            seen += sum(1 for form, _ in REFERENCE.findall(text) if form)
+            for workflow_form in (True, False):
+                wrong = wrong_references(text, workflow_form)
+                self.assertEqual(wrong, [], f"{p.relative_to(ROOT)}: must be {MAJOR} or a release")
+        self.assertTrue(seen, "no reference of the workflow's form at all")
+
+    def test_a_planted_workflow_reference_at_another_major_tag_fails(self):
+        other = "v1" if MAJOR != "v1" else "v9"
+        call = "uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@"
+        self.assertEqual(wrong_references(call + other, True), [other])
+        self.assertEqual(wrong_references(call + other, False), [], "the Action's form is counted apart")
+        self.assertEqual(wrong_references("uses: atsp-protocol/x402-conformance@" + other, False), [other])
+        for fine in (MAJOR, "v1.8.0", TREE_VERSION if TREE_VERSION.startswith("v") else "v" + TREE_VERSION):
+            self.assertEqual(wrong_references(call + fine, True), [], fine)
+        self.assertEqual(wrong_references(call + other + ".8", True), [other + ".8"], "two numbers name no release")
+
+
 if __name__ == "__main__":
     unittest.main()

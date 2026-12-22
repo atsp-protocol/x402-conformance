@@ -48,6 +48,8 @@ def copy(tmp: str) -> Path:
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / rel, root / rel)
     shutil.copytree(ROOT / "store", root / "store")
+    for rel in packages.ROOT_FILES:
+        shutil.copy(ROOT / rel, root / rel)
     return root
 
 
@@ -167,6 +169,45 @@ class StorePackages(unittest.TestCase):
         served = [{k: t.get(k) for k in keys} for t in json.loads(p.stdout)]
         described = json.loads((ROOT / "registry/metadata.json").read_text(encoding="utf-8"))["store"]["hosted_tools"]
         self.assertEqual(described, served, "registry/metadata.json store.hosted_tools differs from the server's tools/list")
+
+
+class RootFiles(unittest.TestCase):
+    """XC-339: .mcp.json and gemini-extension.json at the root name the hosted server and nothing else."""
+
+    def test_both_root_files_hold_only_values_from_metadata_and_hosts(self) -> None:
+        m = json.loads((ROOT / "registry/metadata.json").read_text(encoding="utf-8"))
+        hosts = json.loads((ROOT / "deploy/cloudflare/hosts.json").read_text(encoding="utf-8"))
+        hosted = hosts["mcp_base"] + "/mcp"
+        known = strings(m) | {hosted}
+        want = packages.outputs(ROOT)
+        self.assertEqual(set(packages.ROOT_FILES), {rel for rel in want if "/" not in rel})
+        for rel in packages.ROOT_FILES:
+            raw = (ROOT / rel).read_bytes()
+            self.assertEqual(raw, want[rel], f"{rel} is not what the generator writes")
+            doc = json.loads(raw)
+            self.assertEqual(strings(doc) - known - FORMAT - {doc.get("version")}, set(), rel)
+            servers = doc["mcpServers"]
+            self.assertEqual(list(servers), [m["store"]["slug"]], rel)
+            (server,) = servers.values()
+            self.assertEqual([v for k, v in server.items() if k in ("url", "httpUrl")], [hosted], rel)
+            self.assertLessEqual(set(server), {"type", "url", "httpUrl"}, f"{rel} starts nothing on the user's machine")
+            self.assertIsNone(re.search(rb"workers\.dev|[\w.+-]+@[\w-]+\.[a-z]{2,}", raw), rel)
+
+    def test_the_check_fails_on_a_planted_stale_root_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = copy(tmp)
+            self.assertEqual(run(root, "--check")[0], 0)
+            for rel in packages.ROOT_FILES:
+                p = root / rel
+                good = p.read_bytes()
+                p.write_bytes(good.replace(b"x402conformance.dev", b"example.test", 1))
+                rc, out = run(root, "--check")
+                self.assertEqual(rc, 1)
+                self.assertIn(f"{rel} is stale", out)
+                p.unlink()
+                self.assertIn(f"{rel} is missing", run(root, "--check")[1])
+                p.write_bytes(good)
+            self.assertEqual(run(root, "--check")[0], 0)
 
 
 if __name__ == "__main__":

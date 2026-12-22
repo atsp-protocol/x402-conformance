@@ -550,7 +550,7 @@ def rules(pr: dict[str, object], now: datetime.datetime, *, demo_hold: bool = Fa
         extra = [f for f in files if f not in allowed_paths(slug)]
         if extra:
             bad.append(f"it changes {len(extra)} path(s) outside the row's files")
-        if f"{OUT}/{slug}.json" not in files:
+        if f"{OUT}/{slug}.json" not in files and not pr.get("removes"):
             bad.append("it carries no verified attestation for the row")
     if pr.get("author") != BOT:
         bad.append(f"it was not opened by {BOT}")
@@ -595,6 +595,19 @@ def head_tree(pr: dict[str, object], root: str, slug: str) -> str | None:
         with open(os.path.join(d, path), "wb") as f:
             f.write(data)
     return d
+
+
+def removal_due(slug: str, root: str, facts: object = None) -> bool:
+    """XC-344: whether tools/discover_rows.py, asked again now, still finds that this row has to go (the topic is gone, or
+    14 days without a passing run). The label and the hold alone never remove a row."""
+    import discover_rows as D  # noqa: PLC0415
+    try:
+        got = facts if isinstance(facts, dict) else D.facts_from_github(root)
+    except D.Unreadable:
+        return False
+    day = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    prs = D.discover(root, {**got, "open_prs": []}, str(got.get("today") or day))["prs"]
+    return any(p["slug"] == slug and str(p["kind"]).startswith("remove") for p in prs)
 
 
 def outside_block(md: bytes, start: str, end: str) -> bytes | None:
@@ -679,8 +692,11 @@ def live_facts(root: str) -> dict[str, object]:
                and (e.get("label") or {}).get("name") == AUTO]
         stamps = [e for e in events if isinstance(e, dict) and e.get("event") == "commented"
                   and (e.get("user") or {}).get("login") == BOT and str(e.get("body", "")).startswith(STAMP)]
+        head, changed = str(p.get("headRefOid") or ""), [f.get("path") for f in p.get("files") or [] if isinstance(f, dict)]
+        gone = [f for f in changed if str(f).startswith(f"{ROWS}/") and git(["cat-file", "-e", head], root)[0] == 0
+                and git(["cat-file", "-e", f"{head}:{f}"], root)[0] != 0]
         facts.append({
-            "number": n,
+            "number": n, "removes": bool(gone),
             "author": BOT if login in ("app/github-actions", BOT) else login,
             "head_repository": base if p.get("isCrossRepository") is False else "fork",
             "base_repository": base,
@@ -724,16 +740,24 @@ def cmd_merge(argv: list[str], root: str) -> int:
                 try:
                     hpin = load(os.path.join(tree, PIN))
                     assert isinstance(hpin, dict)
-                    row, doc = check_files(tree, slug)
                     commit = pinned_commit(hpin, None)
-                    why = eligibility(row, doc, hpin, commit, tree)
+                    if pr.get("removes"):   # XC-344: the row's files are gone at the head, and the reason still holds
+                        for gone in (f"{ROWS}/{slug}.json", f"{OUT}/{slug}.json", f"docs/site/badge/{slug}.svg"):
+                            if os.path.isfile(os.path.join(tree, gone)):
+                                os.remove(os.path.join(tree, gone))
+                        row, doc = {}, {}
+                        due = removal_due(slug, root, pr.get("discover") if offline else None)
+                        why = [] if due else ["the row is not due for removal any more"]
+                    else:
+                        row, doc = check_files(tree, slug)
+                        why = eligibility(row, doc, hpin, commit, tree)
                     if why:
                         bad.append(f"eligibility recomputed at the head fails ({len(why)} reason(s))")
                         bad += [f"  {w}" for w in why]
                     else:
                         bad += ci_checks(tree)
                         bad += outside_generated(root, tree)
-                        if not bad and not offline and not reverify(doc, row, commit, root):  # type: ignore[arg-type]
+                        if not bad and not offline and not pr.get("removes") and not reverify(doc, row, commit, root):  # type: ignore[arg-type]
                             bad.append("the committed run's signature does not verify at the pinned commit")
                 finally:
                     shutil.rmtree(tree, ignore_errors=True)

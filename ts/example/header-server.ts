@@ -2,7 +2,7 @@
 // caller, and records every request's payment headers in `seen`, with the value as it reached the server.
 //
 // The route advertises x402 V2, V1 or both:
-//   "v2"    the stock @x402/express paymentMiddleware (2.28.0), which reads only PAYMENT-SIGNATURE
+//   "v2"    the stock @x402/express paymentMiddleware, which reads only PAYMENT-SIGNATURE
 //   "v1"    a V1 route built here, because the stock middleware serves V2 only: the unpaid 402 is a V1 JSON body
 //           (x402Version 1, error, accepts), and X-PAYMENT is decoded with a shape check. Anything malformed gets the
 //           same 402 body. PAYMENT-SIGNATURE is ignored, as a V1 server does.
@@ -86,8 +86,8 @@ export async function startHeaderServer(facilitatorUrl: string, fault: HeaderFau
     if (route === "both") {
       app.use("/paid", (req, res, next) => {
         const json = res.json.bind(res);
-        // the stock middleware's 402 body is {}; this route also advertises V1 in it
-        res.json = ((b: unknown) => json(res.statusCode === 402 && !!b && typeof b === "object" && !Object.keys(b).length
+        // the stock middleware's 402 body holds no offer ({}, or an error since 2.29.0); this route advertises V1 in it
+        res.json = ((b: unknown) => json(res.statusCode === 402 && !!b && typeof b === "object" && !("accepts" in b)
           ? v1Body(req, "payment required") : b)) as typeof res.json;
         const h = req.header("x-payment");
         if (h !== undefined && !v1Shape(h)) return void res.status(402).json(v1Body(req, "invalid X-PAYMENT header"));

@@ -11,6 +11,10 @@ on:
   workflow_dispatch:
 jobs:
   x402:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
     with:
       row: fetch-client

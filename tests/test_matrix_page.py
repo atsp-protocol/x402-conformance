@@ -110,7 +110,45 @@ class Columns(unittest.TestCase):
         self.assertLess(html.index("newer-row"), html.index('id="' + str(vs[0]["slug"]) + '"'))
 
 
+# XC-338: the only absolute addresses a page's own script may hold: the project's hosts, and the one address of GitHub's
+# API that the status line of XC-314 reads.
+OWN_HOSTS = ("atsp-protocol.github.io", "mcp.x402conformance.dev", "range.x402conformance.dev")
+STATUS_API = "api.github.com/repos/atsp-protocol/x402-conformance/"
+
+
+def script_addresses(html: str) -> list[str]:
+    """Every absolute or protocol-relative address in a page's inline scripts, without its scheme. JSON-LD is data."""
+    out = []
+    for attrs, code in re.findall(r"<script\b([^>]*)>(.*?)</script\b[^>]*>", html, re.I | re.S):
+        if "application/ld+json" not in attrs.lower():
+            out += re.findall(r"(?:https?:|wss?:|(?<=[\"'`]))//([a-z0-9-]+(?:\.[a-z0-9-]+)+[^\s\"'`<>\\]*)", code, re.I)
+    return out
+
+
+def outside(html: str) -> list[str]:
+    return [a for a in script_addresses(html)
+            if re.split(r"[/:?#]", a)[0].lower() not in OWN_HOSTS and not a.startswith(STATUS_API)]
+
+
 class NoThirdParty(unittest.TestCase):
+    def test_an_outside_address_held_in_a_variable_fails(self):
+        for f in glob.glob(os.path.join(ROOT, "docs", "site", "**", "*.html"), recursive=True):
+            self.assertEqual(outside(Path(f).read_text(encoding="utf-8")), [], f)
+        good = page_html()
+        for planted in ('const u = "https://evil.example/x.js"; fetch(u);', "let h = '//cdn.example.net/a';",
+                        "const s = `wss://evil.example/live`;", 'const a = "https://api.github.com/repos/other/repo/runs";',
+                        'const m = "https://mcp.x402conformance.dev.evil.example/stats";'):
+            bad = good.replace("</script>", planted + "</script>", 1)
+            self.assertNotEqual(bad, good)
+            self.assertEqual(len(outside(bad)), 1, planted)
+        # an end tag a browser also accepts, with a space or more before its end, closes the script here too
+        for end in ("</script >", "</SCRIPT\n>", "</script x>"):
+            bad = good.replace("</script>", 'const u = "https://evil.example/x.js";' + end, 1)
+            self.assertEqual(len(outside(bad)), 1, end)
+        for fine in ('const u = "https://mcp.x402conformance.dev/stats";',
+                     f'const u = "https://{STATUS_API}actions/runs?per_page=1";', "// a comment with a // in it"):
+            self.assertEqual(outside(good.replace("</script>", fine + "\n</script>", 1)), [], fine)
+
     def test_no_page_loads_scripts_styles_fonts_images_or_frames_from_another_origin(self):
         for f in glob.glob(os.path.join(ROOT, "docs", "site", "**", "*.html"), recursive=True):
             text = Path(f).read_text(encoding="utf-8")

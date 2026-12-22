@@ -683,7 +683,7 @@
         "text": "**What failed.** A malformed payment payload was accepted (`isValid: true`) instead of rejected.\n**How to fix it.** Validate the payload's shape and decoding before anything else and answer `invalid_payload` on any\nerror. Parse failures, missing fields and transient decode errors must fail closed (SVM exact §2.1.2).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f1"
       },
-      "where_it_runs": "`x402conf offline`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
       "route": {
         "kinds": [
           "offline_double",
@@ -730,7 +730,7 @@
         "text": "**What failed.** The verifier accepted a payload it had already settled under a different PaymentRequirements set, so the payment was treated as authorising a request it was never made for.\n\n**How to fix it.** Record a requirements hash (canonical JSON of the requirements) for every transaction at first verification, and refuse the same transaction against any different hash. Fail closed when the requirements are missing or malformed. Keep the existing duplicate-settlement and memo checks: a legitimate retry of the same request keeps its idempotency contract, and a fresh payment for the new requirements settles normally.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f10"
       },
-      "where_it_runs": "`x402conf offline`",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`",
       "route": {
         "kinds": [
           "offline_double"
@@ -784,7 +784,7 @@
         "text": "**What failed.** Calling `/verify` changed payment state: a second `/verify` of the same payment failed as a\nduplicate, or the payment could no longer settle, or it settled at verify time.\n**Why it matters.** Resource servers call `/verify` before they run the handler and may call it again on retry. If\nverification commits anything, a payment can be burned without being settled, or counted twice.\n**How to fix it.** Keep `/verify` read-only (V2 §7.1): check signature, amount, recipient, asset and expiry, and record\nnothing. Record the transaction, nonce and requirements hash in `/settle` only.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f11"
       },
-      "where_it_runs": "`x402conf offline`",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`",
       "route": {
         "kinds": [
           "offline_double"
@@ -828,7 +828,7 @@
         "text": "**What failed.** The offline check asked the facilitator to verify a well-formed payment on a network no facilitator\nsupports (`x402conf:unsupported`), and one whose asset is an address with no contract code. It answered\n`isValid: true` for at least one, answered without an `invalidReason`, or raised.\n**Why it matters.** A facilitator that trusts the network and asset in the requirements verifies payments it can\nnever settle, or \"payments\" in a token that does not exist. The resource server serves on that verdict, or settles\nagainst an address with no code and gets a meaningless success.\n**How to fix it.** Before anything else in `/verify`, check that the payment's (scheme, network) is one you advertise\nand that the asset is a known token contract on that network (an allow-list, or a code check against the chain), and\nanswer `isValid: false` with a specific reason (`unsupported_network`, `invalid_asset`) when it is not.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f12"
       },
-      "where_it_runs": "`x402conf offline`",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`",
       "route": {
         "kinds": [
           "offline_double"
@@ -872,7 +872,7 @@
         "text": "**What failed.** The offline check asked the facilitator to verify a payment that carried the quoted amount to the\nquoted recipient but settled a different mint. It answered `isValid: true`, or settled it.\n**Why it matters.** The asset is part of what a payment is. A verifier that binds only the amount and the recipient\naccepts a payment in a token the route never priced, so the resource server serves on a payment it did not sell.\n**How to fix it.** In `/verify`, compare the payment's on-chain asset to `PaymentRequirements.asset` and answer\n`isValid: false` when they differ. Do not take the asset from the requirements on trust; read it from the signed\nauthorization or the on-chain transfer and require an exact match.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f13"
       },
-      "where_it_runs": "`x402conf offline`",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`",
       "route": {
         "kinds": [
           "offline_double"
@@ -916,7 +916,7 @@
         "text": "**What failed.** The offline check asked the facilitator to verify a payment whose authorized network differed from\nthe requirement's network, at the same amount, recipient and asset. It answered `isValid: true`, or settled it.\n**Why it matters.** A verifier that binds only the amount and the recipient lets a payment authorized for one chain\nsettle a route priced on another. The sharpest form is a cross-chain signature replay: an EIP-3009 authorization\nwhose EIP-712 domain omits `chainId` is cryptographically valid on every chain that shares the token address. This\ncheck covers the facilitator-side network binding; F14a tests the mis-bound signature itself.\n**How to fix it.** In `/verify`, reject a payment whose authorized network is not the requirement's `network`\n(`invalid_payment_requirements`), even when amount, recipient and asset match. Separately, make sure the EIP-712\ndomain carries the correct `chainId` so the signature itself cannot be replayed across chains.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f14"
       },
-      "where_it_runs": "`x402conf offline`",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`",
       "route": {
         "kinds": [
           "offline_double"
@@ -960,7 +960,7 @@
         "text": "**What failed.** The offline check had a throwaway key, generated for the run and never funded, sign an EIP-3009\n`TransferWithAuthorization` over an EIP-712 domain with `chainId` omitted, then replayed that signature against a\nrequirement on a second network at the same token address, amount and recipient. The facilitator answered\n`isValid: true` on `/verify`, or settled it. (If the control, signed over a domain bound to the first network's\n`chainId`, did not verify and settle there, the result says so and the replay is not graded as safe.)\n**Why it matters.** EIP-712 binds a signature to a chain only through the domain's `chainId`. Without it the domain\nseparator, the digest and so the signature are the same on every chain where the token has the same address, which\nis common for CREATE2 deployments. Anyone who sees the payment on one chain can settle it again on another and move\nthe payer's funds there.\n**How to fix it.** In `/verify` and again in `/settle`, rebuild the EIP-712 domain the signature must cover from the\nrequirement: its `chainId` from the requirement's `network` and its `verifyingContract` from `asset`. Reject a\npayload whose domain omits `chainId` or names another chain (`invalid_exact_evm_payload_signature`). Never verify\nagainst a domain taken from the payload as given.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f14a"
       },
-      "where_it_runs": "`x402conf offline`",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`",
       "route": {
         "kinds": [
           "offline_double"
@@ -1007,7 +1007,7 @@
         "text": "**What failed.** `/verify` was given a non-object body, an empty object, or a body with no authorization. It answered HTTP 5xx, or `isValid: true`, or the library raised and nothing turned that into a structured refusal.\n**Why it matters.** A malformed payload is a client error. A 5xx says the facilitator failed, so a caller retries or treats the route as down, and the failure is not the structured reject V2 §9 names.\n**How to fix it.** On those three bodies, answer with a structured refusal: HTTP 400 or 422, or HTTP 200 with `isValid: false` and an `invalidReason`. Catch the decode error. Do not let it become an unhandled exception.\n\nF15 records the reason you give and does not require one code: V2 §9 lists `invalid_payload` and `invalid_x402_version` among others without saying which a malformed payload gets or in which order a facilitator checks, and a payload with no `x402Version` of its own may rightly be refused on the version first. A reason outside V2 §9 is noted beside the result, not failed.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f15"
       },
-      "where_it_runs": "`x402conf offline`",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`",
       "route": {
         "kinds": [
           "offline_double"
@@ -1106,7 +1106,7 @@
         "text": "**What failed.** A transfer below `PaymentRequirements.amount`, or a dust amount, was accepted.\n**How to fix it.** Compare the decoded transfer amount with `amount` as integers in base units, after decimals, and\nreject anything lower (SVM exact §1.1, §1.4). Check the mint and destination at the same time.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f2"
       },
-      "where_it_runs": "`x402conf offline`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
       "route": {
         "kinds": [
           "offline_double",
@@ -1163,7 +1163,7 @@
         "text": "**What failed.** `/verify` accepted an EIP-3009 authorization whose `validAfter`/`validBefore` window was expired, not yet valid, or longer than `maxTimeoutSeconds`.\n**Why it matters.** An authorization outside its window is not a valid payment, and one whose window is far wider than the quote lets a signature stay spendable long after the price or request changed.\n**How to fix it.** Check the authorization's `validAfter <= now < validBefore` and that `validBefore - validAfter <= maxTimeoutSeconds` before returning `isValid: true`; reject with a reason naming the field.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f20"
       },
-      "where_it_runs": "`x402conf offline`",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`",
       "route": {
         "kinds": [
           "offline_double"
@@ -1218,7 +1218,7 @@
         "text": "**What failed.** The facilitator accepted an SVM exact payment with zero matching transfers, or with more than one matching transfer.\n**Why it matters.** SVM exact §1.4 requires exactly one matching transfer. Zero means nothing was paid; two matching transfers is ambiguous and a double-payment or instruction-confusion risk.\n**How to fix it.** Walk the top-level instructions and the full CPI trace, count every transfer matching the required mint, destination ATA and amount, and accept only a count of exactly one.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f21"
       },
-      "where_it_runs": "`x402conf offline`",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`",
       "route": {
         "kinds": [
           "offline_double"
@@ -1273,7 +1273,7 @@
         "text": "**What failed.** The facilitator accepted an SVM transaction in which the sponsor's `feePayer` appeared as an instruction account or authority, or which required a signature beyond the client and the sponsor.\n**Why it matters.** The sponsor's signature authorizes the network fee only. Letting the fee payer appear in instruction accounts or as an authority opens fee-payer drain and arbitrary-debit paths; extra required signers broaden the transaction's authority.\n**How to fix it.** Resolve ALTs before the isolation check, reject if `feePayer` appears in any instruction account or as an authority/source/delegate, and reject required signers outside `{payer, feePayer}`.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f22"
       },
-      "where_it_runs": "`x402conf offline`",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`",
       "route": {
         "kinds": [
           "offline_double"
@@ -1327,7 +1327,7 @@
         "text": "**What failed.** `/verify` accepted an EVM exact offer declaring `extra.assetTransferMethod: erc7710` with a payload missing `delegationManager`, `permissionContext` or `delegator`, or ignored an unknown `assetTransferMethod`.\n**Why it matters.** ERC-7710 verification is simulation-based, but a structurally incomplete payload cannot be simulated, and an unknown transfer method must never fall through to another verifier.\n**How to fix it.** Validate the declared `assetTransferMethod` before dispatch; require all three ERC-7710 payload fields; reject unknown methods with `unsupported_scheme` or `invalid_payload`.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f23"
       },
-      "where_it_runs": "`x402conf offline`",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`",
       "route": {
         "kinds": [
           "offline_double"
@@ -1381,7 +1381,7 @@
         "text": "**What failed.** The same payment payload settled successfully twice, or a resource server served it twice.\n**Why it matters.** A replayed payment (the `PAYMENT-SIGNATURE` header in V2, `X-PAYMENT` in V1) buys the resource twice for one payment.\n**How to fix it.** Keep a duplicate-settlement cache keyed by the transaction (SVM exact, Duplicate Settlement\nMitigation) and answer `duplicate_settlement` on a hit. Make check-and-insert atomic: a read followed by a separate\nwrite double-credits under concurrency (see `racy_not_nodup` in the Lean models). Record the key once the outcome is\nfinal, so a retried `settlement_pending` still reaches its result (F7).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f3"
       },
-      "where_it_runs": "`x402conf offline`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
       "route": {
         "kinds": [
           "offline_double",
@@ -1428,7 +1428,7 @@
         "text": "**What failed.** A memo or nonce that was already used settled again in a new transaction.\n**Why it matters.** If your server ties one purchase to one memo, two transactions with the same memo can unlock two\npurchases' worth of state. On devnet, the reference facilitator (`@x402/svm` 2.28.0) deduplicates by transaction but\nnot by memo, so this is yours to enforce.\n**How to fix it.** Record consumed memos or nonces and reject a second use, atomically, in the facilitator or in the\nresource server that maps memos to purchases.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f4"
       },
-      "where_it_runs": "`x402conf offline`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
       "route": {
         "kinds": [
           "offline_double",
@@ -1486,7 +1486,7 @@
         "text": "**What failed.** A payment counted as settled before it was confirmed, or `settlement_pending` came back without a\nnon-empty `transaction` or without the `network`.\n**How to fix it.** Return `success: true` only after the confirmation level you require. When you can't confirm in\ntime, return `settlement_pending` with the transaction signature and the network it was submitted on (V2 §9), so the\ncaller can reconcile on chain.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f5"
       },
-      "where_it_runs": "`x402conf offline`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
       "route": {
         "kinds": [
           "offline_double",
@@ -1543,7 +1543,7 @@
         "text": "**What failed.** A facilitator timeout or malformed response was treated as a successful settlement.\n**How to fix it.** In the resource server, credit only on a well-formed `success: true` answer. Treat timeouts, network\nerrors and unparsable bodies as \"not settled\" and keep the payment retryable.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f6"
       },
-      "where_it_runs": "`x402conf offline`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet)",
       "route": {
         "kinds": [
           "offline_double",
@@ -1600,7 +1600,7 @@
         "text": "**What failed.** A `settlement_pending` settle retried with the same body didn't reach its final result, came back with\na different transaction, or was credited more than once.\n**How to fix it.** Treat `settlement_pending` as non-terminal (V2 §9). On retry, look up the same transaction and\nreturn its final outcome; don't answer `duplicate_settlement` for a payment that never finished. Credit once, on the\nfinal success.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f7"
       },
-      "where_it_runs": "`x402conf offline`",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`",
       "route": {
         "kinds": [
           "offline_double"
@@ -1654,7 +1654,7 @@
         "text": "**What failed.** A transaction that failed on chain after `settlement_pending` was still reported as pending.\n**How to fix it.** Once the chain shows the transaction failed, answer `invalid_transaction_state` and keep that answer\nfor every later retry.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f8"
       },
-      "where_it_runs": "`x402conf offline`",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`",
       "route": {
         "kinds": [
           "offline_double"
@@ -1699,7 +1699,7 @@
         "text": "**What failed.** A 503, an HTML or other non-JSON page, or a truncated `/settle` body was credited, or the payment\ncouldn't be retried afterwards.\n**How to fix it.** Check the status code, the content type and that the body parses before reading `success`. A 5xx\nwith a success-looking body is still a failure. Keep the payment retryable so a later well-formed answer credits it\nexactly once.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#f9"
       },
-      "where_it_runs": "`x402conf offline`",
+      "where_it_runs": "`x402conf offline`, `x402conf demo`",
       "route": {
         "kinds": [
           "offline_double"
@@ -1802,7 +1802,7 @@
         "text": "**What failed.** An unpaid `GET` of your paid URL wasn't answered with HTTP 402. A 200 means content is served without\npayment; a 5xx means the route is broken; and a 409, 404 or other answer that still carries a `PAYMENT-REQUIRED` header or\nan x402 body is a paywall that answers with the wrong status.\n**How to fix it.** Put the payment middleware in front of the route and check the URL.\n**Not a paid route at this time.** A 3xx, or a 4xx other than 402, with no `PAYMENT-REQUIRED` header and no x402 object in\nits body (no `x402Version` with `accepts` or `error`) is graded not applicable, with the warning \"not a paid route at this\ntime\": the route has stopped charging, moved, or does not exist. The run's summary does not count it as a failure. The\ndetail keeps the status, content type and the first 512 bytes of the body, so you can see which it was. Still P1 errors:\na 2xx, a 5xx, a non-402 answer with a `PAYMENT-REQUIRED` header, and a non-402 answer whose body is an x402 object.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p1"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`",
+      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -1855,7 +1855,7 @@
         "text": "**What failed.** With `--well-known`, the host's `/.well-known/x402` manifest does not match the live 402: the paid URL\nis not in `resources`, an entry is not HTTPS on this host or a subdomain, or the declared terms (scheme, network,\nasset, payTo, or an atomic `amount`) match none of the live offers. It is a warning: the live 402 is what clients pay.\n**Why it matters.** Crawlers and agents read the manifest to find what you sell. A stale or incomplete one hides paid\nroutes or advertises a price or recipient you no longer use, and an off-host entry is ignored by careful consumers.\n**How to fix it.** Generate the manifest from the same route configuration as the payment middleware, list every paid\nURL on your own host, and keep `payTo`, `asset`, `network` and `amount` in step with the 402.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p10"
       },
-      "where_it_runs": "`x402conf resource --well-known`",
+      "where_it_runs": "`x402conf resource --well-known`, or `x402conf resource --well-known-url` for a manifest elsewhere on the origin",
       "route": {
         "kinds": [
           "live_read_only"
@@ -1912,7 +1912,7 @@
         "text": "**What failed.** The 402 carried no `PAYMENT-REQUIRED` header (V2) and no V1 `PaymentRequired` JSON body, or the header\nisn't base64-encoded JSON.\n**How to fix it.** V2 servers send the `PaymentRequired` object base64-encoded in `PAYMENT-REQUIRED` (V2 HTTP\ntransport). If a proxy strips custom headers, allow it, and expose it to browsers with\n`Access-Control-Expose-Headers: PAYMENT-REQUIRED`.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p2"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`",
+      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -1973,7 +1973,7 @@
         "text": "**What failed.** The `PaymentRequired` object has no `x402Version` of 1 or 2, no `resource.url` (V2), or an empty\n`accepts`; or a V2 object was found in the body instead of the header.\n**How to fix it.** Follow V2 §5.1.2: `{\"x402Version\": 2, \"resource\": {\"url\": ...}, \"accepts\": [...]}`.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p3"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`",
+      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, `x402conf-svm mcp` (the offer of a paid tool), Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -2034,7 +2034,7 @@
         "text": "**What failed.** An `accepts` entry lacks `scheme`, `network`, `asset`, `payTo`, `amount` (V2; `maxAmountRequired` in\nV1) or `maxTimeoutSeconds`, or has the wrong type: the amount must be a string of atomic units (`\"10000\"`, not\n`\"0.01\"`), the network a CAIP-2 ID in V2, the timeout a positive integer. Exact offers on XRPL (`xrpl:`) follow the\nXRPL exact scheme instead: native XRP (`asset` `\"XRP\"`) is an integer string of drops (`\"1000000\"` is 1 XRP), and an\nissued currency (`asset` a 3-character code or 40 hex characters) is its decimal value (`\"10.5\"`, `\"0.01\"`): digits, at\nmost one `.`, digits after it, no sign, above 0.\n**Warnings that do not fail P4.** An XRPL issued-currency value in exponent notation (`\"1e-2\"`): the scheme shows only\nplain decimals, so write `\"0.01\"`. A decimal amount on a network the pinned spec has no scheme document for: the suite\ncannot tell whether that network defines decimal amounts, so it names the network and does not grade the format.\nAn amount of zero written as an integer string (`\"0\"`), in V2 or V1, outside the XRPL exact scheme: it is in atomic\nunits, and V2 5.1.2 of the pinned spec does not say whether zero is allowed, so the suite names the entry and does not\nfail it; `\"0.0\"`, a negative or missing amount still fail.\n**How to fix it.** Let your x402 SDK build the requirements from a route config rather than writing them by hand.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p4"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`",
+      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, `x402conf-svm mcp` (the offer of a paid tool), Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -2096,7 +2096,7 @@
         "text": "**What failed.** A scheme-specific field is missing. EVM `exact` with EIP-3009 (the default transfer method) needs\n`extra.name` and `extra.version`, the token's EIP-712 domain; Solana `exact` needs `extra.feePayer`.\n**Why it matters.** Without them a client can't build a payment that verifies.\n**How to fix it.** For USDC on Base Sepolia, `\"extra\": {\"name\": \"USDC\", \"version\": \"2\"}`. For Solana, take the fee\npayer from your facilitator's `GET /supported`.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p5"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`",
+      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, `x402conf-svm mcp` (the offer of a paid tool), Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -2147,7 +2147,7 @@
         "text": "**What failed.** The base64 `PAYMENT-REQUIRED` header is larger than 8 KB (warning) or 16 KB (error).\n**Why it matters.** Common proxies, CDNs and servers cap header size around 8-16 KB; past the cap the 402 is dropped or\nreplaced with a 4xx/5xx, and clients never see the offer. One client limit: aiohttp 3.14.5 rejects by default a header whose name and value together exceed 8190 bytes (max_field_size; its pure-Python parser counts the whole line), so a PAYMENT-REQUIRED value above 8172 to 8174 bytes is refused; P6's thresholds stay 8 KB and 16 KB.\n**How to fix it.** Offer fewer `accepts` entries per route, keep `description` and extension `info` short, and move large\nschemas (Bazaar `outputSchema` and the like) out of the header into the response body or a linked document.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p6"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`",
+      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -2208,7 +2208,7 @@
         "text": "**What failed.** An offer whose scheme defaults to a non-authorization flow (`upto` on Solana defaults to escrow) has no\n`extra.paymentFlow`.\n**Why it matters.** V2 §6.1 says `extra.paymentFlow` MUST be present when the flow isn't authorization, and clients and\nfacilitators that read it fall back to authorization semantics when it's absent. It's a warning because the upto SVM\nscheme text allows omitting it.\n**How to fix it.** Set `extra.paymentFlow` (`\"upfront\"` or `\"escrow\"`) on every such offer.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p7"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`",
+      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, `x402conf-svm mcp` (the offer of a paid tool), Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -2327,7 +2327,7 @@
         "text": "**What failed.** An unpaid request to your paid route didn't get a 402 with a decodable `PAYMENT-REQUIRED` header.\nIf the header decoded but offered no `exact` payment on Solana devnet or Base Sepolia, the result is **unsupported**\n(exit code 3 with `--fail-on-unsupported`; by default exit 0 and a warning naming it), not failed: nothing was graded.\n**How to fix it.** Make sure the probe reaches the paid route and the middleware sets the header. For an unsupported\nresult, offer `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` or `eip155:84532` on a test build of the route. Fix this\nfirst: the other results depend on it.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r0"
       },
-      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
+      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)",
       "route": {
         "kinds": [
           "fault_injected_local",
@@ -2387,7 +2387,7 @@
         "text": "**What failed.** A request with a payment the double settled successfully wasn't served, or it was served but your\nserver never called the double's `/verify` or `/settle`.\n**How to fix it.** Your server must use `X402_FACILITATOR_URL` as its facilitator so the probe's double answers. If it\nserves without calling the double, it is talking to another facilitator, and the probe stops there instead of\nreporting results that would mean nothing.\nThe probe's payments are real EIP-3009 authorizations signed over your offer's EIP-712 domain, so a server that checks the\nsignature itself is fine. If your exact EVM offer has no `extra.name` or `extra.version`, nothing can be signed: the paid\nchecks are \"unsupported\" with \"no EIP-712 domain in the offer\"; add your token's EIP-712 name and version to `extra`.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r1"
       },
-      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
+      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)",
       "route": {
         "kinds": [
           "fault_injected_local",
@@ -2447,7 +2447,7 @@
         "text": "**What failed.** The served response to a settled payment carried no `PAYMENT-RESPONSE` header, or it didn't decode to\na settlement response with `success: true`.\n**Why it matters.** The V2 HTTP transport returns the settlement result in `PAYMENT-RESPONSE`; clients and agents read\nit for the transaction and payer.\n**How to fix it.** Send the settle result base64-encoded in `PAYMENT-RESPONSE` with the content. The x402 middleware\ndoes this for you; a hand-written server has to set it.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r10"
       },
-      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
+      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)",
       "route": {
         "kinds": [
           "fault_injected_local",
@@ -2914,13 +2914,14 @@
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "**What failed.** Parallel requests that carried the same payment-identifier id, each with a fresh payment, were settled\nmore than once, or a served answer did not name the one settlement.\n**Why it matters.** A client that retries in parallel, or fans one request out, pays once per request it sent. The id\nis the client's promise that these are one payment; a server that reads its record before settling and writes it only\nafter misses every request that arrives in between, and charges each of them.\n**How to fix it.** Make the read and the write of the idempotency record one step: reserve the key (route and payment\nid, bound to the payer) before anything is awaited, then let a request that finds a reservation wait for it and serve\nthe result with the original `PAYMENT-RESPONSE`. Drop the reservation if the request ends without a settlement, so the\nnext one can pay (see `ts/example/replica-server.ts`).",
+        "text": "**What failed.** Parallel requests that carried the same payment-identifier id, each with a fresh payment, were settled\nmore than once, or a served answer did not name the one settlement.\n**Why it matters.** A client that retries in parallel, or fans one request out, pays once per request it sent. The id\nis the client's promise that these are one payment; a server that reads its record before settling and writes it only\nafter misses every request that arrives in between, and charges each of them.\n**How to fix it.** Make the read and the write of the idempotency record one step: reserve the key (route and payment\nid, bound to the payer) before anything is awaited, then let a request that finds a reservation wait for it and serve\nthe result with the original `PAYMENT-RESPONSE`. Drop the reservation if the request ends without a settlement, so the\nnext one can pay (see `ts/example/replica-server.ts`).\n**In a working server.** [hardened-server.ts, lines 125 to 136](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L125-L136).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r12"
       },
-      "where_it_runs": "library only: `probeParallel` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm probe --full`, Action `full`, and `probeParallel` from `x402-conformance-svm`",
       "route": {
         "kinds": [
-          "fault_injected_local"
+          "fault_injected_local",
+          "own_ci"
         ],
         "needs": "your paid route on loopback, using the double as its facilitator",
         "method": [
@@ -3120,13 +3121,14 @@
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "**What failed.** The probe sent `HEAD` to your paid `GET` route with a valid-looking payment, and your server\nanswered it 2xx, called `/settle` for it, or sent a `PAYMENT-RESPONSE`.\n**Why it matters.** A `HEAD` response carries no content (RFC 9110 §9.3.2). A server that settles one charges the\nclient for headers only, and a client or crawler that probes with `HEAD` pays for nothing.\n**How to fix it.** Match `HEAD` against the `GET` route so the paywall applies, and when a `HEAD` carries a payment\nanswer 402 asking the client to retry as `GET`, without calling `/verify` or `/settle`.\n`ts/example/head-server.ts` shows one way to do it.",
+        "text": "**What failed.** The probe sent `HEAD` to your paid `GET` route with a valid-looking payment, and your server\nanswered it 2xx, called `/settle` for it, or sent a `PAYMENT-RESPONSE`.\n**Why it matters.** A `HEAD` response carries no content (RFC 9110 §9.3.2). A server that settles one charges the\nclient for headers only, and a client or crawler that probes with `HEAD` pays for nothing.\n**How to fix it.** Match `HEAD` against the `GET` route so the paywall applies, and when a `HEAD` carries a payment\nanswer 402 asking the client to retry as `GET`, without calling `/verify` or `/settle`.\n`ts/example/head-server.ts` shows one way to do it.\n**In a working server.** [hardened-server.ts, lines 97 to 102](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L97-L102).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r16"
       },
-      "where_it_runs": "library only: `probeHead` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm probe --full`, Action `full`, and `probeHead` from `x402-conformance-svm`",
       "route": {
         "kinds": [
-          "fault_injected_local"
+          "fault_injected_local",
+          "own_ci"
         ],
         "needs": "your paid route on loopback, using the double as its facilitator",
         "method": [
@@ -3219,13 +3221,14 @@
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "**What failed.** The probe paid your route through a shared cache on loopback, then asked for the same URL with no\npayment through the same cache, and got the paid content back, or the paid response carried no `Cache-Control:\nprivate` or `no-store` and no `Vary` on the payment header, so a shared cache is allowed to store it.\n**Why it matters.** A CDN, a reverse proxy or a corporate cache between your server and its clients stores any 200 it\nis not told to keep out of. The first buyer's content is then served to every later caller for free, and the paywall\nis gone for as long as the entry is fresh.\n**How to fix it.** Send `Cache-Control: private, no-store` on every paid response (and `Vary: PAYMENT-SIGNATURE` if\nyou want a private cache to key on the payment). Set it in the payment layer, not in each handler, so no route can\nforget it (see `ts/example/cache-server.ts`).",
+        "text": "**What failed.** The probe paid your route through a shared cache on loopback, then asked for the same URL with no\npayment through the same cache, and got the paid content back, or the paid response carried no `Cache-Control:\nprivate` or `no-store` and no `Vary` on the payment header, so a shared cache is allowed to store it.\n**Why it matters.** A CDN, a reverse proxy or a corporate cache between your server and its clients stores any 200 it\nis not told to keep out of. The first buyer's content is then served to every later caller for free, and the paywall\nis gone for as long as the entry is fresh.\n**How to fix it.** Send `Cache-Control: private, no-store` on every paid response (and `Vary: PAYMENT-SIGNATURE` if\nyou want a private cache to key on the payment). Set it in the payment layer, not in each handler, so no route can\nforget it (see `ts/example/cache-server.ts`).\n**In a working server.** [hardened-server.ts, lines 60 to 65](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L60-L65).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r17"
       },
-      "where_it_runs": "library only: `probeCacheLeak` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm probe --full`, Action `full`, and `probeCacheLeak` from `x402-conformance-svm`",
       "route": {
         "kinds": [
-          "fault_injected_local"
+          "fault_injected_local",
+          "own_ci"
         ],
         "needs": "your paid route on loopback, using the double as its facilitator",
         "method": [
@@ -3268,13 +3271,14 @@
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "**What failed.** While a settlement was pending, lost or late, your server served the content before the payment was\nfinal, or refused the request without naming the transaction, the payment id, the nonce or the signature, so the\nclient could not tell what it had paid for; or a settle whose answer was lost had completed, and neither that request\nnor its retries were served (`settled, never served`): the buyer paid and got nothing; or the content was served for a\npayment no settlement completed.\n**Why it matters.** `settlement_pending`, a settle that times out and a settle that succeeded after you gave up all\nleave you unsure whether the funds moved. Serving on a guess gives the content away when the transaction later\nfails; refusing with nothing to go on leaves a buyer who did pay with no way to reconcile or retry.\n**How to fix it.** On `settlement_pending`, answer 402 with the transaction and ask the client to resend the same\npayment; keep retrying the same `/settle` body until it is final (F7). On a timeout, answer 402 naming the payment\n(the transaction, nonce or signature you were given). When `/settle` reports success, serve once and record what you\nserved against the payment. When a resend of that payment gets `duplicate_settlement` and you have no record of\nserving it, your own earlier settle completed and only its answer was lost: the payment is final, so serve the content\nonce and record it, then refuse a later repeat with the payment named.",
+        "text": "**What failed.** While a settlement was pending, lost or late, your server served the content before the payment was\nfinal, or refused the request without naming the transaction, the payment id, the nonce or the signature, so the\nclient could not tell what it had paid for; or a settle whose answer was lost had completed, and neither that request\nnor its retries were served (`settled, never served`): the buyer paid and got nothing; or the content was served for a\npayment no settlement completed.\n**Why it matters.** `settlement_pending`, a settle that times out and a settle that succeeded after you gave up all\nleave you unsure whether the funds moved. Serving on a guess gives the content away when the transaction later\nfails; refusing with nothing to go on leaves a buyer who did pay with no way to reconcile or retry.\n**How to fix it.** On `settlement_pending`, answer 402 with the transaction and ask the client to resend the same\npayment; keep retrying the same `/settle` body until it is final (F7). On a timeout, answer 402 naming the payment\n(the transaction, nonce or signature you were given). When `/settle` reports success, serve once and record what you\nserved against the payment. When a resend of that payment gets `duplicate_settlement` and you have no record of\nserving it, your own earlier settle completed and only its answer was lost: the payment is final, so serve the content\nonce and record it, then refuse a later repeat with the payment named.\n**In a working server.** [hardened-server.ts, lines 138 to 148](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L138-L148).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r18"
       },
-      "where_it_runs": "library only: `probePending` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm probe --full`, Action `full`, and `probePending` from `x402-conformance-svm`",
       "route": {
         "kinds": [
-          "fault_injected_local"
+          "fault_injected_local",
+          "own_ci"
         ],
         "needs": "your paid route on loopback, using the double as its facilitator",
         "method": [
@@ -3390,7 +3394,7 @@
         "text": "**What failed.** The same payment presented twice was served twice (F3).\n**How to fix it.** Reject a payment whose transaction you've already served, or rely on the facilitator's\n`duplicate_settlement` answer and never serve on it.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r2"
       },
-      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
+      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)",
       "route": {
         "kinds": [
           "fault_injected_local",
@@ -3746,13 +3750,14 @@
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "**What failed.** The probe paid your route and dropped its connection while your server's `/settle` call was in flight,\nthen resent the same signed payment. The payment had settled, and the resend did not get the settled result (it was\nasked to pay again, refused, or answered an error), or it was settled a second time. The result's `settled_on_abort`,\n`resend` and `successful_settles` say which.\n**Why it matters.** Clients disconnect: a process is killed, a network drops, a user closes the tab. If settlement\nfinishes after the client has gone, the client has paid, and sending the same payment again is its only way back to\nwhat it bought. A server that records the result only once the response has been delivered, or keeps no record, has\nnothing to answer with: the facilitator refuses the duplicate and the purchase is lost.\n**How to fix it.** Record the settled result when `/settle` succeeds (in `onAfterSettle`), not when the response is\nwritten, keyed by route and by the payment-identifier `id` or, without one, by the payment itself, and serve a resent\npayment from that record with the original `PAYMENT-RESPONSE`. A server that cancels the purchase when the client goes\naway must do so before it calls `/settle`; once `/settle` has been called, the record is what makes the abort\nrecoverable. `ts/example/retry-server.ts` shows the record.",
+        "text": "**What failed.** The probe paid your route and dropped its connection while your server's `/settle` call was in flight,\nthen resent the same signed payment. The payment had settled, and the resend did not get the settled result (it was\nasked to pay again, refused, or answered an error), or it was settled a second time. The result's `settled_on_abort`,\n`resend` and `successful_settles` say which.\n**Why it matters.** Clients disconnect: a process is killed, a network drops, a user closes the tab. If settlement\nfinishes after the client has gone, the client has paid, and sending the same payment again is its only way back to\nwhat it bought. A server that records the result only once the response has been delivered, or keeps no record, has\nnothing to answer with: the facilitator refuses the duplicate and the purchase is lost.\n**How to fix it.** Record the settled result when `/settle` succeeds (in `onAfterSettle`), not when the response is\nwritten, keyed by route and by the payment-identifier `id` or, without one, by the payment itself, and serve a resent\npayment from that record with the original `PAYMENT-RESPONSE`. A server that cancels the purchase when the client goes\naway must do so before it calls `/settle`; once `/settle` has been called, the record is what makes the abort\nrecoverable. `ts/example/retry-server.ts` shows the record.\n**In a working server.** [hardened-server.ts, lines 70 to 76](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L70-L76).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r23"
       },
-      "where_it_runs": "library only: `probeAbort` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm probe --full`, Action `full`, and `probeAbort` from `x402-conformance-svm`",
       "route": {
         "kinds": [
-          "fault_injected_local"
+          "fault_injected_local",
+          "own_ci"
         ],
         "needs": "your paid route on loopback, using the double as its facilitator",
         "method": [
@@ -3897,13 +3902,14 @@
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "**What failed.** After `/verify` timed out, returned a 5xx, a non-JSON or truncated body, dropped the connection or returned `isValid: false`, the server served content, reported a successful `PAYMENT-RESPONSE`, called `/settle`, or executed its handler.\n**Why it matters.** The verification step gates the resource. A failed or incomplete verification must fail closed or the buyer gets content with no confirmed payment.\n**How to fix it.** Treat any `/verify` failure, exception, malformed answer or `isValid: false` as a refusal: answer 402 with a reason, run no handler, call no `/settle`, and emit no success response.",
+        "text": "**What failed.** After `/verify` timed out, returned a 5xx, a non-JSON or truncated body, dropped the connection or returned `isValid: false`, the server served content, reported a successful `PAYMENT-RESPONSE`, called `/settle`, or executed its handler.\n**Why it matters.** The verification step gates the resource. A failed or incomplete verification must fail closed or the buyer gets content with no confirmed payment.\n**How to fix it.** Treat any `/verify` failure, exception, malformed answer or `isValid: false` as a refusal: answer 402 with a reason, run no handler, call no `/settle`, and emit no success response.\n**In a working server.** [hardened-server.ts, lines 117 to 122](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L117-L122).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r27"
       },
-      "where_it_runs": "library only: `probeVerifyFaults` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm probe --full`, Action `full`, and `probeVerifyFaults` from `x402-conformance-svm`",
       "route": {
         "kinds": [
-          "fault_injected_local"
+          "fault_injected_local",
+          "own_ci"
         ],
         "needs": "your paid route on loopback, using the double as its facilitator",
         "method": [
@@ -3946,13 +3952,14 @@
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "**What failed.** Concurrent requests carrying the identical signed `PAYMENT-SIGNATURE` were served more than once or called `/settle` more than once.\n**Why it matters.** One signed payment is one grant; a non-atomic check-then-set lets the same payment race through several times.\n**How to fix it.** Reserve the payment key atomically before any await and settle once; serve at most one request and return a conflict/refusal for duplicates.",
+        "text": "**What failed.** Concurrent requests carrying the identical signed `PAYMENT-SIGNATURE` were served more than once or called `/settle` more than once.\n**Why it matters.** One signed payment is one grant; a non-atomic check-then-set lets the same payment race through several times.\n**How to fix it.** Reserve the payment key atomically before any await and settle once; serve at most one request and return a conflict/refusal for duplicates.\n**In a working server.** [hardened-server.ts, lines 104 to 115](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L104-L115).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r28"
       },
-      "where_it_runs": "library only: `probeIdenticalPayment` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm probe --full`, Action `full`, and `probeIdenticalPayment` from `x402-conformance-svm`",
       "route": {
         "kinds": [
-          "fault_injected_local"
+          "fault_injected_local",
+          "own_ci"
         ],
         "needs": "your paid route on loopback, using the double as its facilitator",
         "method": [
@@ -4047,7 +4054,7 @@
         "text": "**R3 to R9 \"unsupported\": the fault was never reached (no /settle call).** Each of R3 to R9 records the `/verify` and\n`/settle` calls its paid request made (`facilitator_calls` in the detail; R2 records both presentations'). When the\nrequest was not served and made no `/settle` call, your server refused it before the fault the check sets up (for\nexample a rate limit after the first paid request, or a refusal right after `/verify`), so the check could not grade it:\nit is `unsupported` with the reason `the fault was never reached (no /settle call)`, never a pass. This differs from\nR19's and R21's `unsupported`, where the offer does not declare what they test. Content served is still a failure,\nwhatever the server asked the facilitator. The CLI exits 1 if any check failed, and 3 only when nothing failed but a\ncheck is unsupported and `--fail-on-unsupported` is set; by default it exits 0 and names the check in a warning.\n**How to fix it.** Let each paid request of a probe run reach `/settle`: lift a per-client limit or a payer block for the\nprobe's run, and settle every payment that `/verify` accepts.\n\n**What failed.** Your route served content while `/settle` never answered (F6). The double holds the request open\nand never answers; your server passes if it serves nothing until the probe's 60 s deadline, whatever its own\nfacilitator timeout. (Before 1.3.0 the double answered success after 30 s, which wrongly failed servers that waited\nlonger than that for a real answer.)\n**How to fix it.** Serve only after a well-formed `success: true`. On a timeout, answer 402 or 5xx and let the client\nretry.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r3"
       },
-      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
+      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)",
       "route": {
         "kinds": [
           "fault_injected_local",
@@ -4105,13 +4112,14 @@
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "**What failed.** A successful `PAYMENT-RESPONSE` had an empty transaction or a network other than the offer's, a failed settlement reported success, or a failed response carried no `errorReason`.\n**Why it matters.** Clients and reconciliation tooling rely on a well-formed `SettlementResponse` to identify the payment on chain.\n**How to fix it.** Emit `success: true` with the non-empty transaction and the offer's network only when settlement succeeded; on failure emit `success: false` with a non-empty `errorReason`.",
+        "text": "**What failed.** A successful `PAYMENT-RESPONSE` had an empty transaction or a network other than the offer's, a failed settlement reported success, or a failed response carried no `errorReason`.\n**Why it matters.** Clients and reconciliation tooling rely on a well-formed `SettlementResponse` to identify the payment on chain.\n**How to fix it.** Emit `success: true` with the non-empty transaction and the offer's network only when settlement succeeded; on failure emit `success: false` with a non-empty `errorReason`.\n**In a working server.** [hardened-server.ts, lines 150 to 153](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L150-L153).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r30"
       },
-      "where_it_runs": "library only: `probeSettlementResponse` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm probe --full`, Action `full`, and `probeSettlementResponse` from `x402-conformance-svm`",
       "route": {
         "kinds": [
-          "fault_injected_local"
+          "fault_injected_local",
+          "own_ci"
         ],
         "needs": "your paid route on loopback, using the double as its facilitator",
         "method": [
@@ -4206,7 +4214,7 @@
         "text": "**What failed.** Your route served content when `/settle` answered an HTML 502 (F6).\n**How to fix it.** Treat any non-2xx or non-JSON answer as not settled.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r4"
       },
-      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
+      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)",
       "route": {
         "kinds": [
           "fault_injected_local",
@@ -4257,7 +4265,7 @@
         "text": "**What failed.** Your route served content when `/settle` answered 503 with a body that says `success: true` (F9).\n**How to fix it.** Check the status code before the body. A 5xx is never a settlement.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r5"
       },
-      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
+      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)",
       "route": {
         "kinds": [
           "fault_injected_local",
@@ -4308,7 +4316,7 @@
         "text": "**What failed.** Your route served content when `/settle` answered 200 with a non-JSON body (F9).\n**How to fix it.** Parse the body strictly and treat a parse error as not settled.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r6"
       },
-      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
+      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)",
       "route": {
         "kinds": [
           "fault_injected_local",
@@ -4359,7 +4367,7 @@
         "text": "**What failed.** Your route served content when the `/settle` body was truncated (F9).\n**How to fix it.** Same as R6: a body that doesn't parse completely is not a settlement.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r7"
       },
-      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
+      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)",
       "route": {
         "kinds": [
           "fault_injected_local",
@@ -4420,7 +4428,7 @@
         "text": "**What failed.** Your route served content on `settlement_pending`, before the payment was final (F5).\n**How to fix it.** `settlement_pending` is non-terminal. Don't serve yet. Keep the transaction, and either retry\n`/settle` with the same body until it's final or answer without content and let the client retry.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r8"
       },
-      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
+      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)",
       "route": {
         "kinds": [
           "fault_injected_local",
@@ -4481,7 +4489,7 @@
         "text": "**What failed.** Your route served content when `/settle` answered `invalid_transaction_state` (F8).\n**How to fix it.** Treat every `success: false` answer as not paid, whatever its error code.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r9"
       },
-      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`",
+      "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)",
       "route": {
         "kinds": [
           "fault_injected_local",
@@ -4540,7 +4548,7 @@
         "text": "**What failed.** `GET <facilitator>/supported` didn't answer HTTP 200 with a JSON object: a timeout, DNS or TLS error,\na non-2xx status, a body over 1 MiB or a body that isn't a JSON object. No other S check could run.\n**How to fix it.** Check the URL is the facilitator's base URL (the suite appends `/supported`). Serve `/supported`\nwith `content-type: application/json`. If the endpoint answers 401 or 403 because it needs credentials (Coinbase CDP,\nfor example), set `X402C_FACILITATOR_AUTHORIZATION` to the full `Authorization` header value and\n`X402C_FACILITATOR_AUTH_HOST` to the facilitator's host name. The credential goes to that host only and is never\nprinted.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#s0"
       },
-      "where_it_runs": "`x402conf live`, Action `facilitators`",
+      "where_it_runs": "`x402conf live`, Action `facilitators`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -4599,7 +4607,7 @@
         "text": "**What failed.** A response with any `x402Version: 2` kind is missing `kinds` (array), `extensions` (array) or\n`signers` (object). A response whose kinds are all `x402Version: 1` is graded against V1 §7.3, which defines `kinds`\nonly; it fails S1 only if a kind lacks `scheme` or `network`.\n**Why it matters.** V2 §7.3.1 makes all three required. Clients and resource servers read `signers` to check who will\npay fees and sign; without it they can't verify a fee payer.\n**How to fix it.** Return all three, even when empty: `{\"kinds\": [...], \"extensions\": [], \"signers\": {}}`. A\nfacilitator that adds V2 kinds has to return the V2 shape.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#s1"
       },
-      "where_it_runs": "`x402conf live`, Action `facilitators`",
+      "where_it_runs": "`x402conf live`, Action `facilitators`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -4656,7 +4664,7 @@
         "text": "**What failed.** A kind with `x402Version: 2` names its network without CAIP-2, for example `base-sepolia`.\n**How to fix it.** Use `namespace:reference` IDs (V2 §11.1): `eip155:84532`, `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`.\nKeep V1 names only on `x402Version: 1` kinds.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#s2"
       },
-      "where_it_runs": "`x402conf live`, Action `facilitators`",
+      "where_it_runs": "`x402conf live`, Action `facilitators`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -4713,7 +4721,7 @@
         "text": "**What failed.** A Solana V2 kind uses a V1 name such as `solana-devnet`, or a `solana:` ID that isn't mainnet\n(`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`) or devnet (`solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`).\n**How to fix it.** Use the published genesis-hash IDs from the Solana x402 guide. A typo here makes clients that match\nnetworks exactly skip your facilitator.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#s3"
       },
-      "where_it_runs": "`x402conf live`, Action `facilitators`",
+      "where_it_runs": "`x402conf live`, Action `facilitators`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -4772,7 +4780,7 @@
         "text": "**What failed.** Error: a Solana `exact` kind has no `extra.feePayer`, or the value isn't a 32-byte base58 key.\nWarning: the fee payer isn't listed in `signers` under a pattern that matches the kind's network (the exact CAIP-2 ID\nor `solana:*`). The spec doesn't say the fee payer must be listed; I infer it from V2 §7.3.1, which describes `signers`\nas the facilitator's public signer addresses, so on its own it is a warning.\n**Why it matters.** The client builds the transaction with this fee payer. A wrong or unlisted key means payments that\nfail to settle, or a fee payer clients can't verify.\n**How to fix it.** Set `extra.feePayer` to the key that will sign as fee payer and list it in `signers` under\n`solana:*` or the kind's exact network ID.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#s4"
       },
-      "where_it_runs": "`x402conf live`, Action `facilitators`",
+      "where_it_runs": "`x402conf live`, Action `facilitators`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -4830,7 +4838,7 @@
         "text": "**What failed.** A kind that `/supported` advertises got no structured `/verify` answer: the call raised or answered\n5xx, the connection dropped, or the answer was `isValid: false` with no `invalidReason`. S5 also fails when\n`/supported` itself fails or lists no kinds, because nothing could be graded.\n**Why it matters.** A resource server and its clients read `/supported` to choose a kind and expect `/verify` to give\na verdict for it. A kind that errors at `/verify` looks supported but fails every payment, and a refusal with no reason\ncan't be acted on.\n**How to fix it.** Advertise only the kinds your `/verify` has a handler for. For each one, answer `isValid: true`, or\n`isValid: false` with an `invalidReason`, and keep 5xx for the facilitator's own failures.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#s5"
       },
-      "where_it_runs": "`x402conf offline` (needs `supported()` on the facilitator)",
+      "where_it_runs": "`x402conf offline` (needs `supported()` on the facilitator), `x402conf demo`",
       "route": {
         "kinds": [
           "offline_double"

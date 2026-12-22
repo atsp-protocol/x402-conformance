@@ -15,7 +15,7 @@ var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require
 var __esm = (fn, res12) => function __init() {
   return fn && (res12 = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res12;
 };
-var __commonJS = (cb, mod3) => function __require3() {
+var __commonJS = (cb, mod3) => function __require2() {
   return mod3 || (0, cb[__getOwnPropNames(cb)[0]])((mod3 = { exports: {} }).exports, mod3), mod3.exports;
 };
 var __export = (target, all) => {
@@ -20442,17 +20442,17 @@ var init_zod = __esm({
   }
 });
 
-// node_modules/@x402/core/dist/esm/chunk-N4QXZG2Z.mjs
-var NonEmptyString, Any, OptionalAny, NetworkSchemaV1, NetworkSchemaV2, NetworkSchema, PRINTABLE_ASCII_REGEX, ResourceInfoSchema, PaymentRequirementsV1Schema, PaymentRequiredV1Schema, PaymentPayloadV1Schema, PaymentRequirementsV2Schema, PaymentRequiredV2Schema, PaymentPayloadV2Schema, PaymentRequirementsSchema, PaymentRequiredSchema, PaymentPayloadSchema;
-var init_chunk_N4QXZG2Z = __esm({
-  "node_modules/@x402/core/dist/esm/chunk-N4QXZG2Z.mjs"() {
+// node_modules/@x402/core/dist/esm/chunk-Z7WXFCST.mjs
+var NonEmptyString, Any, OptionalAny, NetworkSchemaV1, NetworkSchemaV2, NetworkSchema, PRINTABLE_ASCII_REGEX, ResourceInfoSchema, PaymentRequirementsV1Schema, maxPaymentAccepts, PaymentRequiredV1Schema, PaymentPayloadV1Schema, PaymentRequirementsV2Schema, PaymentRequiredV2Schema, PaymentPayloadV2Schema, PaymentRequirementsSchema, PaymentRequiredSchema, PaymentPayloadSchema;
+var init_chunk_Z7WXFCST = __esm({
+  "node_modules/@x402/core/dist/esm/chunk-Z7WXFCST.mjs"() {
     init_zod();
     init_zod();
     NonEmptyString = external_exports.string().min(1);
-    Any = external_exports.record(external_exports.unknown());
-    OptionalAny = external_exports.record(external_exports.unknown()).optional().nullable();
+    Any = external_exports.record(external_exports.string(), external_exports.unknown());
+    OptionalAny = external_exports.record(external_exports.string(), external_exports.unknown()).optional().nullable();
     NetworkSchemaV1 = NonEmptyString;
-    NetworkSchemaV2 = external_exports.string().min(3).refine((val) => val.includes(":"), {
+    NetworkSchemaV2 = external_exports.string().regex(/^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$/, {
       message: "Network must be in CAIP-2 format (e.g., 'eip155:84532')"
     });
     NetworkSchema = external_exports.union([NetworkSchemaV1, NetworkSchemaV2]);
@@ -20479,10 +20479,11 @@ var init_chunk_N4QXZG2Z = __esm({
       asset: NonEmptyString,
       extra: OptionalAny
     });
+    maxPaymentAccepts = 1024;
     PaymentRequiredV1Schema = external_exports.object({
       x402Version: external_exports.literal(1),
       error: external_exports.string().optional(),
-      accepts: external_exports.array(PaymentRequirementsV1Schema).min(1)
+      accepts: external_exports.array(PaymentRequirementsV1Schema).min(1).max(maxPaymentAccepts)
     });
     PaymentPayloadV1Schema = external_exports.object({
       x402Version: external_exports.literal(1),
@@ -20503,7 +20504,7 @@ var init_chunk_N4QXZG2Z = __esm({
       x402Version: external_exports.literal(2),
       error: external_exports.string().nullish().transform((v) => v ?? void 0),
       resource: ResourceInfoSchema,
-      accepts: external_exports.array(PaymentRequirementsV2Schema).min(1),
+      accepts: external_exports.array(PaymentRequirementsV2Schema).min(1).max(maxPaymentAccepts),
       extensions: OptionalAny
     });
     PaymentPayloadV2Schema = external_exports.object({
@@ -20534,13 +20535,13 @@ var init_chunk_VE37GDG2 = __esm({
   }
 });
 
-// node_modules/@x402/core/dist/esm/chunk-MA7F3CLI.mjs
-var init_chunk_MA7F3CLI = __esm({
-  "node_modules/@x402/core/dist/esm/chunk-MA7F3CLI.mjs"() {
+// node_modules/@x402/core/dist/esm/chunk-2JTDTAJB.mjs
+var init_chunk_2JTDTAJB = __esm({
+  "node_modules/@x402/core/dist/esm/chunk-2JTDTAJB.mjs"() {
   }
 });
 
-// node_modules/@x402/core/dist/esm/chunk-XW2CWVLZ.mjs
+// node_modules/@x402/core/dist/esm/chunk-5NZ5Y6ZH.mjs
 function safeBase64Encode(data) {
   if (typeof globalThis !== "undefined" && typeof globalThis.btoa === "function") {
     const bytes = new TextEncoder().encode(data);
@@ -20562,19 +20563,13 @@ function safeBase64Decode(data) {
   return Buffer.from(data, "base64").toString("utf-8");
 }
 var Base64EncodedRegex;
-var init_chunk_XW2CWVLZ = __esm({
-  "node_modules/@x402/core/dist/esm/chunk-XW2CWVLZ.mjs"() {
+var init_chunk_5NZ5Y6ZH = __esm({
+  "node_modules/@x402/core/dist/esm/chunk-5NZ5Y6ZH.mjs"() {
     Base64EncodedRegex = /^[A-Za-z0-9+/]*={0,2}$/;
   }
 });
 
-// node_modules/@x402/core/dist/esm/chunk-BJTO5JO5.mjs
-var init_chunk_BJTO5JO5 = __esm({
-  "node_modules/@x402/core/dist/esm/chunk-BJTO5JO5.mjs"() {
-  }
-});
-
-// node_modules/@x402/core/dist/esm/chunk-FV2JN4FK.mjs
+// node_modules/@x402/core/dist/esm/chunk-RW7RPMXT.mjs
 function encodePaymentSignatureHeader(paymentPayload) {
   return safeBase64Encode(JSON.stringify(paymentPayload));
 }
@@ -20582,7 +20577,10 @@ function decodePaymentSignatureHeader(paymentSignatureHeader) {
   if (!Base64EncodedRegex.test(paymentSignatureHeader)) {
     throw new Error("Invalid payment signature header");
   }
-  return JSON.parse(safeBase64Decode(paymentSignatureHeader));
+  return requireDecodedJsonObject(
+    JSON.parse(safeBase64Decode(paymentSignatureHeader)),
+    "Payment signature header"
+  );
 }
 function encodePaymentRequiredHeader(paymentRequired) {
   return safeBase64Encode(JSON.stringify(paymentRequired));
@@ -20591,7 +20589,10 @@ function decodePaymentRequiredHeader(paymentRequiredHeader) {
   if (!Base64EncodedRegex.test(paymentRequiredHeader)) {
     throw new Error("Invalid payment required header");
   }
-  return JSON.parse(safeBase64Decode(paymentRequiredHeader));
+  return requireDecodedJsonObject(
+    JSON.parse(safeBase64Decode(paymentRequiredHeader)),
+    "Payment required header"
+  );
 }
 function encodePaymentResponseHeader(paymentResponse) {
   const buyerFacing = { ...paymentResponse };
@@ -20602,16 +20603,19 @@ function decodePaymentResponseHeader(paymentResponseHeader) {
   if (!Base64EncodedRegex.test(paymentResponseHeader)) {
     throw new Error("Invalid payment response header");
   }
-  return JSON.parse(safeBase64Decode(paymentResponseHeader));
+  return requireDecodedJsonObject(
+    JSON.parse(safeBase64Decode(paymentResponseHeader)),
+    "Payment response header"
+  );
 }
-var verifyResponseSchema, settleResponseSchema, supportedKindSchema, supportedResponseSchema;
-var init_chunk_FV2JN4FK = __esm({
-  "node_modules/@x402/core/dist/esm/chunk-FV2JN4FK.mjs"() {
-    init_chunk_N4QXZG2Z();
+var MAX_CONTROL_PLANE_RESPONSE_BYTES, verifyResponseSchema, settleResponseSchema, supportedKindSchema, supportedResponseSchema, AFTER_SETTLE_ABORTED, requireDecodedJsonObject;
+var init_chunk_RW7RPMXT = __esm({
+  "node_modules/@x402/core/dist/esm/chunk-RW7RPMXT.mjs"() {
+    init_chunk_Z7WXFCST();
     init_chunk_VE37GDG2();
-    init_chunk_MA7F3CLI();
-    init_chunk_XW2CWVLZ();
-    init_chunk_BJTO5JO5();
+    init_chunk_2JTDTAJB();
+    init_chunk_5NZ5Y6ZH();
+    MAX_CONTROL_PLANE_RESPONSE_BYTES = 1 << 20;
     verifyResponseSchema = external_exports.object({
       isValid: external_exports.boolean(),
       invalidReason: external_exports.string().nullish().transform((v) => v ?? void 0),
@@ -20644,18 +20648,24 @@ var init_chunk_FV2JN4FK = __esm({
       extensions: external_exports.array(external_exports.string()).default([]),
       signers: external_exports.record(external_exports.string(), external_exports.array(external_exports.string())).default({})
     });
+    AFTER_SETTLE_ABORTED = Symbol.for("x402.afterSettleAborted");
+    requireDecodedJsonObject = (value, headerLabel) => {
+      if (typeof value !== "object" || value === null || Array.isArray(value)) {
+        throw new Error(`${headerLabel} must decode to a JSON object`);
+      }
+      return value;
+    };
   }
 });
 
 // node_modules/@x402/core/dist/esm/http/index.mjs
 var init_http = __esm({
   "node_modules/@x402/core/dist/esm/http/index.mjs"() {
-    init_chunk_FV2JN4FK();
-    init_chunk_N4QXZG2Z();
+    init_chunk_RW7RPMXT();
+    init_chunk_Z7WXFCST();
     init_chunk_VE37GDG2();
-    init_chunk_MA7F3CLI();
-    init_chunk_XW2CWVLZ();
-    init_chunk_BJTO5JO5();
+    init_chunk_2JTDTAJB();
+    init_chunk_5NZ5Y6ZH();
   }
 });
 
@@ -26843,8 +26853,7 @@ var require_nacl_fast = __commonJS({
 // node_modules/@x402/core/dist/esm/utils/index.mjs
 var init_utils3 = __esm({
   "node_modules/@x402/core/dist/esm/utils/index.mjs"() {
-    init_chunk_XW2CWVLZ();
-    init_chunk_BJTO5JO5();
+    init_chunk_5NZ5Y6ZH();
   }
 });
 
@@ -40398,7 +40407,7 @@ var init_siwe = __esm({
   }
 });
 
-// node_modules/@x402/extensions/dist/esm/chunk-7HYFQDVS.mjs
+// node_modules/@x402/extensions/dist/esm/chunk-FBRMV2AJ.mjs
 function extractSolanaChainReference(chainId) {
   const [, reference] = chainId.split(":");
   return reference;
@@ -41128,12 +41137,9 @@ function wrapFetchWithSIWx(fetch2, signer) {
     if (clonedRequest.headers.has(SIGN_IN_WITH_X)) {
       throw new Error("SIWX authentication already attempted");
     }
-    const paymentNetwork = paymentRequired.accepts?.[0]?.network;
-    if (!paymentNetwork) {
-      return response;
-    }
+    const expectedSignatureType = isSolanaSigner(signer) ? "ed25519" : "eip191";
     const matchingChain = siwxExtension.supportedChains.find(
-      (chain2) => chain2.chainId === paymentNetwork
+      (chain2) => chain2.type === expectedSignatureType
     );
     if (!matchingChain) {
       return response;
@@ -41154,8 +41160,8 @@ function wrapFetchWithSIWx(fetch2, signer) {
   };
 }
 var import_tweetnacl, SIGN_IN_WITH_X, SIWxPayloadSchema, SOLANA_MAINNET, SOLANA_DEVNET, SOLANA_TESTNET, DEFAULT_MAX_AGE_MS, InMemorySIWxStorage;
-var init_chunk_7HYFQDVS = __esm({
-  "node_modules/@x402/extensions/dist/esm/chunk-7HYFQDVS.mjs"() {
+var init_chunk_FBRMV2AJ = __esm({
+  "node_modules/@x402/extensions/dist/esm/chunk-FBRMV2AJ.mjs"() {
     init_zod();
     init_ed25519();
     init_esm();
@@ -41179,7 +41185,7 @@ var init_chunk_7HYFQDVS = __esm({
       expirationTime: external_exports.string().optional(),
       notBefore: external_exports.string().optional(),
       requestId: external_exports.string().optional(),
-      resources: external_exports.array(external_exports.string()).optional(),
+      resources: external_exports.array(external_exports.string()).max(1024).optional(),
       signatureScheme: external_exports.enum(["eip191", "eip1271", "eip6492", "siws"]).optional(),
       signature: external_exports.string()
     });
@@ -41258,7 +41264,7 @@ __export(sign_in_with_x_exports, {
 });
 var init_sign_in_with_x = __esm({
   "node_modules/@x402/extensions/dist/esm/sign-in-with-x/index.mjs"() {
-    init_chunk_7HYFQDVS();
+    init_chunk_FBRMV2AJ();
   }
 });
 
@@ -62179,6 +62185,34 @@ var PortInUseError = class extends Error {
     this.port = port;
   }
 };
+function localPort(resource) {
+  try {
+    const u4 = new URL(resource);
+    if (!["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(u4.hostname))
+      return null;
+    return Number(u4.port || (u4.protocol === "https:" ? 443 : 80));
+  } catch {
+    return null;
+  }
+}
+async function startDoubleBeside(resource, port = 0, start = startDouble) {
+  const taken = localPort(resource);
+  const wrong = [];
+  try {
+    for (let i3 = 0; i3 < 20; i3++) {
+      const d3 = await start(port);
+      if (taken === null || Number(new URL(d3.url).port) !== taken)
+        return d3;
+      wrong.push(d3);
+      if (port !== 0)
+        break;
+    }
+    throw new Error(`the facilitator double got port ${taken}, the resource's own`);
+  } finally {
+    for (const d3 of wrong)
+      await d3.close();
+  }
+}
 async function startDouble(port = 0) {
   const settled2 = /* @__PURE__ */ new Set();
   const held = /* @__PURE__ */ new Set();
@@ -66020,7 +66054,7 @@ usage:
               it again and present the same payment. With --start the probe kills and restarts that command itself
   --crash-kill, --crash-restart  for a server --start did not launch: a command that kills it hard and returns once
               it is gone, and one that starts it again in the background and returns (R14)
-  --full      also run the library-only route-and-double checks on --resource: R12 (probeParallel), R16 (probeHead),
+  --full      also run these route-and-double checks on --resource: R12 (probeParallel), R16 (probeHead),
               R17 (probeCacheLeak), R18 (probePending), R23 (probeAbort), R27 (probeVerifyFaults), R28
               (probeIdenticalPayment) and R30 (probeSettlementResponse). A check whose prerequisite is absent
               (for example R12 on a route that does not declare payment-identifier) is reported unsupported
@@ -66101,14 +66135,15 @@ var BOOL = /* @__PURE__ */ new Set([
 ]);
 FLAGS.add("--timeout");
 var RUNS = {
-  probe: (id) => /^R\d/.test(id),
-  resource: (id) => /^P\d/.test(id),
-  live: (id) => /^P\d/.test(id) || id === "R16a" || id === "R24",
-  mcp: (id) => id === "X1" || ["P3", "P4", "P5", "P7"].includes(id),
-  demo: (id) => /^R(10|[0-9])$/.test(id)
+  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R23 R27 R28 R30",
+  resource: "P1 P2 P3 P4 P5 P6 P7",
+  live: "P1 P2 P3 P4 P5 P6 P7 R16a R24",
+  mcp: "P3 P4 P5 P7 X1",
+  demo: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10"
 };
 function listChecks(cmd) {
-  const checks = Object.entries(CATALOG).filter(([id]) => RUNS[cmd](id)).map(([id, c4]) => ({ id, profile: c4.profile, basis: c4.basis }));
+  const runs = RUNS[cmd].split(" ");
+  const checks = Object.entries(CATALOG).filter(([id]) => runs.includes(id)).map(([id, c4]) => ({ id, profile: c4.profile, basis: c4.basis }));
   return JSON.stringify({ command: cmd, checks }, null, 1);
 }
 function exitFor(results, failOnUnsupported, failed) {
@@ -66564,6 +66599,11 @@ async function main() {
     return mcpMain(o4);
   const binding = bindingTargets(o4);
   const resource = o4.resource ?? binding?.cheap ?? binding?.byMethod ?? binding?.byQuery?.[0] ?? binding?.siwx?.cheap ?? binding?.parameterised?.replace("{id}", "1") ?? "";
+  const port = Number(o4.port ?? "4402"), own2 = localPort(resource);
+  if (port !== 0 && port === own2) {
+    console.error(`x402conf-svm: --port ${port} is the port of the resource ${resource}: the facilitator double needs one of its own; give another with --port, or --port 0 for any free one. Nothing was started.`);
+    return 2;
+  }
   const doc = {
     tool: `x402-conformance-svm ${VERSION2}`,
     evidence: EVIDENCE_FORMAT,
@@ -66584,11 +66624,12 @@ async function main() {
       throw new RunError(`something is already answering at ${resource} before --start ran; refusing to probe a server this run did not start. Stop it or use a free port.`);
     }
     try {
-      double = await startDouble(Number(o4.port ?? "4402"));
+      double = await startDoubleBeside(resource, port);
     } catch (e6) {
       throw new RunError(e6 instanceof PortInUseError ? e6.message : `facilitator double failed to start: ${e6}`);
     }
     doc.facilitator_double = double.url;
+    const ports = `(resource port ${own2 ?? (new URL(resource).port || "default")}, facilitator double port ${new URL(double.url).port})`;
     const env = { ...process.env, X402_FACILITATOR_URL: double.url };
     if (o4.start) {
       server = new SpawnedServer(o4.start, env);
@@ -66597,15 +66638,15 @@ async function main() {
     let up = false;
     for (let i3 = 0; i3 < 60 && !up; i3++) {
       if (exited())
-        throw new RunError(`${exited()} before it answered at ${resource}`);
+        throw new RunError(`${exited()} before it answered at ${resource} ${ports}`);
       up = await answers(resource, 2e3);
       if (!up)
         await new Promise((ok) => setTimeout(ok, 1e3));
     }
     if (exited())
-      throw new RunError(`${exited()} before it answered at ${resource}`);
+      throw new RunError(`${exited()} before it answered at ${resource} ${ports}`);
     if (!up)
-      throw new RunError(`no answer from ${resource} within 60 s`);
+      throw new RunError(`no answer from ${resource} within 60 s ${ports}`);
     const net = o4.network;
     if (o4.resource)
       results = await probe(o4.resource, double, {
@@ -66614,6 +66655,9 @@ async function main() {
         operatorPermission,
         ...o4.timeout !== void 0 ? { deadlineMs: timeoutMs(o4, 6e4) } : {}
       });
+    if (results.some((r4) => r4.check.startsWith("R0 ") && !r4.pass && r4.status !== "unsupported")) {
+      console.error(`x402conf-svm: R0 failed at ${resource} ${ports}`);
+    }
     if (binding) {
       const offered = results.find((r4) => r4.check.startsWith("R0"))?.detail;
       const bnet = o4.network && o4.network !== "auto" ? o4.network : offered?.network;

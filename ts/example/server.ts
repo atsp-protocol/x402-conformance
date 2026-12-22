@@ -1,6 +1,9 @@
 // An example resource server on @x402/core's x402HTTPResourceServer with the exact scheme on Solana devnet (@x402/svm)
 // or, with EXAMPLE_NETWORK=eip155:84532, Base Sepolia (@x402/evm).
 // It serves GET /paid only after processSettlement reports success. X402_FACILITATOR_URL names its facilitator.
+// It is the stock SDK, on purpose, and shows what the stock SDK does. Under probe --full it fails R16, R17, R18, R23, R28:
+// a paid HEAD is settled, the paid answer may be kept by a shared cache, a payment whose settlement is unsure or whose
+// client went away is lost, and one payment sent many times at once is sent to /settle each time. hardened-server.ts passes them.
 // EXAMPLE_FAULT shows what the probe catches:
 //   serve_after_verify   serves once /verify passes and settles afterwards, ignoring the outcome
 //   serve_on_any_settle  calls /settle but serves whatever it answers or throws

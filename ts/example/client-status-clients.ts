@@ -1,7 +1,7 @@
-// Clients for the C1 check. Each pays through @x402/core 2.28.0's x402Client with a loopback test signer for the exact
+// Clients for the C1 check. Each pays through @x402/core's x402Client with a loopback test signer for the exact
 // scheme (a well-formed payload with a fresh nonce or transaction each time it is asked to pay; nothing holds value).
 //
-//   stockClient          the stock @x402/fetch 2.28.0 wrapper: it pays a 402 and retries
+//   stockClient          the stock @x402/fetch wrapper: it pays a 402 and retries
 //   decliningClient      the same wrapper with a payment policy that declines any offer above its budget: it does not
 //                        pay, and its promise rejects with the payment error
 //   statusCheckedClient  a client with its own status check, set to accept every status, and a payment step:

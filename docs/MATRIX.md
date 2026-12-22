@@ -232,9 +232,11 @@ The suite's own reference baseline, not listings: stock example servers at pinne
 | <a id="row-a2a-live-node"></a>a2a-live-node | testnet | a2a-live | node | `None` | 10/10 | 0 | [2026-12-16](../evidence/impl-matrix/a2a-live-node/run.json) | [`83dc1f1cb614`](../evidence/impl-matrix/a2a-live-node/SHA256SUMS) | [listed](https://atsp-protocol.github.io/x402-conformance/matrix/#a2a-live-node) | [rerun](#rerun-or-get-listed) | [propose a check](https://github.com/atsp-protocol/x402-conformance/issues/new?template=check-proposal.yml) |
 | <a id="row-express-2.27.0"></a>express-2.27.0 | devnet | express | 2.27.0 | `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` | 11/11 | 0 | [2026-10-24](../evidence/impl-matrix/express-2.27.0/run.json) | [`4cb84a761d1f`](../evidence/impl-matrix/express-2.27.0/SHA256SUMS) | baseline | [rerun](#rerun-or-get-listed) | [propose a check](https://github.com/atsp-protocol/x402-conformance/issues/new?template=check-proposal.yml) |
 | <a id="row-express-2.28.0"></a>express-2.28.0 | devnet | express | 2.28.0 | `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` | 11/11 | 0 | [2026-10-24](../evidence/impl-matrix/express-2.28.0/run.json) | [`dc7730d56b44`](../evidence/impl-matrix/express-2.28.0/SHA256SUMS) | baseline | [rerun](#rerun-or-get-listed) | [propose a check](https://github.com/atsp-protocol/x402-conformance/issues/new?template=check-proposal.yml) |
+| <a id="row-express-2.34.0"></a>express-2.34.0 | devnet | express | 2.34.0 | `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` | 11/11 | 0 | [2026-12-22](../evidence/impl-matrix/express-2.34.0/run.json) | [`1c4397289df8`](../evidence/impl-matrix/express-2.34.0/SHA256SUMS) | baseline | [rerun](#rerun-or-get-listed) | [propose a check](https://github.com/atsp-protocol/x402-conformance/issues/new?template=check-proposal.yml) |
 | <a id="row-fastapi-2.25.0"></a>fastapi-2.25.0 | devnet | fastapi | 2.25.0 | `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` | 11/11 | 0 | [2026-10-23](../evidence/impl-matrix/fastapi-2.25.0/run.json) | [`de0969cd88e4`](../evidence/impl-matrix/fastapi-2.25.0/SHA256SUMS) | baseline | [rerun](#rerun-or-get-listed) | [propose a check](https://github.com/atsp-protocol/x402-conformance/issues/new?template=check-proposal.yml) |
 | <a id="row-flask-2.25.0"></a>flask-2.25.0 | devnet | flask | 2.25.0 | `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` | 11/11 | 0 | [2026-10-23](../evidence/impl-matrix/flask-2.25.0/run.json) | [`eae4e6e5f705`](../evidence/impl-matrix/flask-2.25.0/SHA256SUMS) | baseline | [rerun](#rerun-or-get-listed) | [propose a check](https://github.com/atsp-protocol/x402-conformance/issues/new?template=check-proposal.yml) |
 | <a id="row-hono-2.28.0"></a>hono-2.28.0 | devnet | hono | 2.28.0 | `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` | 11/11 | 0 | [2026-10-24](../evidence/impl-matrix/hono-2.28.0/run.json) | [`892b9a4a29d0`](../evidence/impl-matrix/hono-2.28.0/SHA256SUMS) | baseline | [rerun](#rerun-or-get-listed) | [propose a check](https://github.com/atsp-protocol/x402-conformance/issues/new?template=check-proposal.yml) |
+| <a id="row-hono-2.34.0"></a>hono-2.34.0 | devnet | hono | 2.34.0 | `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` | 11/11 | 0 | [2026-12-22](../evidence/impl-matrix/hono-2.34.0/run.json) | [`226baa1d5cfe`](../evidence/impl-matrix/hono-2.34.0/SHA256SUMS) | baseline | [rerun](#rerun-or-get-listed) | [propose a check](https://github.com/atsp-protocol/x402-conformance/issues/new?template=check-proposal.yml) |
 
 <!-- compat-matrix:end -->
 
@@ -261,7 +263,7 @@ your own code or your own testnet endpoint.
 ### Listed automatically
 
 A row skips the hand review only when the project's own CI ran the suite's reusable workflow and every check that
-workflow grades passed. Call it from a job in your repository, at `@v1` or at the pinned release tag:
+workflow grades passed. Call it from a job in your repository, at `@v2` or at the pinned release tag:
 
 ```yaml
 jobs:
@@ -270,7 +272,7 @@ jobs:
       contents: read
       id-token: write
       attestations: write
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1   # or @<release tag>
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2   # or @<release tag>
     with:
       row: <your row slug>
       consent: listing,data_license,testnet_only,badge
@@ -302,7 +304,11 @@ A service that runs only in production, mainnet included, can be listed from its
 without a payment. Call the same workflow with `mode: url`:
 
 ```yaml
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1   # or @<release tag>
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2   # or @<release tag>
     with:
       row: <your row slug>
       mode: url
@@ -341,6 +347,9 @@ later release must name it. Listed automatically means the hourly `matrix-auto-m
 - the eligibility, recomputed from the files at that head, still passes.
 
 I veto any of them with `matrix-row: hold` or by closing the pull request. Anything else stays on the hand path.
+A proposal of the hourly discovery that I close is not opened again for that project until the label is taken off it. A
+removal goes the same way: 24 hours, and the reason (the topic is gone, or 14 days without a passing run) is read again
+before it is merged.
 
 A row is listed only with consent recorded in the issue or the PR, and only from a run that passed every check it ran.
 A failing check goes to the project privately; the matrix never shows it.

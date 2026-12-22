@@ -1,0 +1,44 @@
+# x402-conformance in CI and in the public matrix, generated from agent/adopt.json.
+# The job x402 is the check you already have. The job listing is the project owner's yes to the four consents its pull
+# request's description names first. To stay out of the matrix, delete the consent line below before you merge.
+name: x402-conformance
+on:
+  push:
+    branches: [<DEFAULT_BRANCH>]
+  release:
+    types: [published]
+  schedule:
+    - cron: "41 4 * * 2"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  x402:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the project
+        run: |
+          <INSTALL_COMMAND>
+      - uses: atsp-protocol/x402-conformance@v2
+        with:
+          resource-url: <LOCAL_PAID_URL>
+          start: <START_COMMAND>
+  listing:
+    # The called workflow signs its own result, so it needs these three; GitHub refuses the call without them.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
+    with:
+      row: <ROW_SLUG>
+      consent: listing,data_license,testnet_only,badge
+      path: <SERVER_PATH>
+      type: server
+      runtime: <RUNTIME>
+      start: <CI_START_COMMAND>
+      port: "<PORT>"
+      route: <ROUTE>
+      mode: container

@@ -23,20 +23,32 @@ jobs:
         run: python3 tools/compat_matrix.py --check
       - name: Build the probe and the stock TypeScript examples
         run: cd ts && npm ci --no-audit --no-fund && npx tsc -p .
-      - name: The stock Python SDK and the 2.27.0 Express packages, pinned
+      - name: The stock Python SDK, and each earlier @x402 version in a project of its own, pinned
         run: |
           pip install "x402[fastapi,flask,evm,svm]==2.25.0" uvicorn==0.38.0 flask==3.1.3
-          mkdir -p "$RUNNER_TEMP/x402-2.27.0" && cd "$RUNNER_TEMP/x402-2.27.0"
+          mkdir -p "$RUNNER_TEMP/express-2.27.0" && cd "$RUNNER_TEMP/express-2.27.0"
           npm init -y >/dev/null
           npm install --no-audit --no-fund @x402/express@2.27.0 @x402/core@2.27.0 @x402/svm@2.27.0 @x402/evm@2.27.0 express@4.22.3
           cp "$GITHUB_WORKSPACE/ts/dist/example/express-server.js" express-server.mjs
+          mkdir -p "$RUNNER_TEMP/express-2.28.0" && cd "$RUNNER_TEMP/express-2.28.0"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund @x402/express@2.28.0 @x402/core@2.28.0 @x402/svm@2.28.0 @x402/evm@2.28.0 express@4.22.3
+          cp "$GITHUB_WORKSPACE/ts/dist/example/express-server.js" express-server.mjs
+          mkdir -p "$RUNNER_TEMP/hono-2.28.0" && cd "$RUNNER_TEMP/hono-2.28.0"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund @x402/hono@2.28.0 @x402/core@2.28.0 @x402/svm@2.28.0 @x402/evm@2.28.0 hono@4.13.13 @hono/node-server@2.1.6
+          cp "$GITHUB_WORKSPACE/ts/dist/example/hono-server.js" hono-server.mjs
       - name: Probe every row again
         run: |
           for row in $(ls evidence/impl-matrix); do
+            # a listed project's row is that project's own evidence: nothing here can start its server
+            if grep -q "^Listed with the project's consent:" "evidence/impl-matrix/$row/README.md"; then echo "$row: listed, kept as it is"; continue; fi
             case "$row" in
-              express-2.28.0) port=47501; start="PORT=$port node ts/dist/example/express-server.js" ;;
-              express-2.27.0) port=47505; start="cd $RUNNER_TEMP/x402-2.27.0 && PORT=$port node express-server.mjs" ;;
-              hono-2.28.0)    port=47502; start="PORT=$port node ts/dist/example/hono-server.js" ;;
+              express-2.34.0) port=47501; start="PORT=$port node ts/dist/example/express-server.js" ;;
+              express-2.28.0) port=47506; start="cd $RUNNER_TEMP/express-2.28.0 && PORT=$port node express-server.mjs" ;;
+              express-2.27.0) port=47505; start="cd $RUNNER_TEMP/express-2.27.0 && PORT=$port node express-server.mjs" ;;
+              hono-2.34.0)    port=47502; start="PORT=$port node ts/dist/example/hono-server.js" ;;
+              hono-2.28.0)    port=47507; start="cd $RUNNER_TEMP/hono-2.28.0 && PORT=$port node hono-server.mjs" ;;
               fastapi-2.25.0) port=47503; start="PORT=$port python examples/python/fastapi_server.py" ;;
               flask-2.25.0)   port=47504; start="PORT=$port python examples/python/flask_server.py" ;;
               *) echo "no start command for $row"; exit 1 ;;

@@ -53,6 +53,7 @@ Then your own endpoints:
 ```
 x402conf resource https://your.api/paid                              # P1-P7 (and P9), one unpaid GET (Python)
 x402conf resource https://your.api/paid --well-known                 # + P10: the origin's /.well-known/x402, one GET
+x402conf resource https://your.api/test/paid --well-known-url https://your.api/test/x402.json   # P10 on that file, not the root one
 npx -y x402-conformance-svm live --url https://your.api/paid --max-requests 16  # P1-P7, R24 (+ R16a, see below)
 x402conf resource https://your.api/paid --well-known --malformed-header      # + R24: twelve unpaid GETs (Python)
 npx -y x402-conformance-svm resource --url https://your.api/paid      # the same P1-P7, in Node
@@ -351,7 +352,7 @@ devnet, and against a faulty server, which fails.
 ## Quickstarts: clone to a first result
 
 One minimal paid route per framework under [`examples/`](../examples), each on its SDK at a pinned version: Express,
-Hono and Next on `@x402/*` 2.28.0, FastAPI and Flask on the Python SDK 2.25.0, and Go gin on the Go SDK. From a clean
+Hono and Next on `@x402/*` 2.34.0, FastAPI and Flask on the Python SDK 2.25.0, and Go gin on the Go SDK. From a clean
 checkout, one command installs that quickstart's dependencies, starts it on a free port behind the facilitator double,
 runs R0-R10 against it and writes `examples/<framework>/quickstart-result.json`:
 

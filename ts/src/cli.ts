@@ -13,7 +13,7 @@
 // exited or never answered); 3 nothing failed but a check is unsupported (the server offers no network the probe can
 // grade, or R3-R9 never reached their fault). A failed check exits 1 whatever else is unsupported (XC-140).
 import { readFileSync, writeFileSync } from "node:fs";
-import { NETWORKS, PortInUseError, startDouble, type Network } from "./double.js";
+import { localPort, NETWORKS, PortInUseError, startDouble, startDoubleBeside, type Network } from "./double.js";
 import { probe, type Result } from "./probe.js";
 import { anonymise, funnelFooter, shareUrl } from "./corpus.js";
 import { makeReport, VIAS, type Kind, type Via } from "./report.js";
@@ -68,7 +68,7 @@ usage:
               it again and present the same payment. With --start the probe kills and restarts that command itself
   --crash-kill, --crash-restart  for a server --start did not launch: a command that kills it hard and returns once
               it is gone, and one that starts it again in the background and returns (R14)
-  --full      also run the library-only route-and-double checks on --resource: R12 (probeParallel), R16 (probeHead),
+  --full      also run these route-and-double checks on --resource: R12 (probeParallel), R16 (probeHead),
               R17 (probeCacheLeak), R18 (probePending), R23 (probeAbort), R27 (probeVerifyFaults), R28
               (probeIdenticalPayment) and R30 (probeSettlementResponse). A check whose prerequisite is absent
               (for example R12 on a route that does not declare payment-identifier) is reported unsupported
@@ -127,17 +127,19 @@ const BOOL = new Set(["--share", "--crash", "--retry", "--full", "--no-initializ
   "--fail-on-unsupported"]);
 FLAGS.add("--timeout");
 
-/** The checks each subcommand can run, from the catalogue (XC-294): what --list-checks prints. */
-const RUNS: Record<string, (id: string) => boolean> = {
-  probe: (id) => /^R\d/.test(id),
-  resource: (id) => /^P\d/.test(id),
-  live: (id) => /^P\d/.test(id) || id === "R16a" || id === "R24",
-  mcp: (id) => id === "X1" || ["P3", "P4", "P5", "P7"].includes(id),
-  demo: (id) => /^R(10|[0-9])$/.test(id),
+/** The checks each subcommand grades with the flags it has: what --list-checks prints (XC-294). They are named one by one
+ * and held against what a run really grades, in tests/test_listed_checks.py and tools/catalog_walk.py (XC-335). */
+const RUNS: Record<string, string> = {
+  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R23 R27 R28 R30",
+  resource: "P1 P2 P3 P4 P5 P6 P7",
+  live: "P1 P2 P3 P4 P5 P6 P7 R16a R24",
+  mcp: "P3 P4 P5 P7 X1",
+  demo: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10",
 };
 
 export function listChecks(cmd: string): string {
-  const checks = Object.entries(CATALOG).filter(([id]) => RUNS[cmd](id))
+  const runs = RUNS[cmd].split(" ");
+  const checks = Object.entries(CATALOG).filter(([id]) => runs.includes(id))
     .map(([id, c]) => ({ id, profile: c.profile, basis: c.basis }));
   return JSON.stringify({ command: cmd, checks }, null, 1);
 }
@@ -463,6 +465,13 @@ async function main(): Promise<number> {
   const binding = bindingTargets(o) as BindingTargets | null;
   const resource = o.resource ?? binding?.cheap ?? binding?.byMethod ?? binding?.byQuery?.[0] ?? binding?.siwx?.cheap
     ?? binding?.parameterised?.replace("{id}", "1") ?? "";
+  // XC-334: the double and the resource never share a port, or the double would answer in the resource's place.
+  const port = Number(o.port ?? "4402"), own = localPort(resource);
+  if (port !== 0 && port === own) {
+    console.error(`x402conf-svm: --port ${port} is the port of the resource ${resource}: the facilitator double needs one of ` +
+      "its own; give another with --port, or --port 0 for any free one. Nothing was started.");
+    return 2;
+  }
   const doc: Record<string, unknown> = { tool: `x402-conformance-svm ${VERSION}`, evidence: EVIDENCE_FORMAT, provenance: provenance(VERSION),
     versions: { "x402-conformance-svm": VERSION, node: process.versions.node }, run_at: new Date().toISOString(),
     resource: o.resource ?? null, ...(binding ? { binding } : {}),
@@ -479,11 +488,12 @@ async function main(): Promise<number> {
         "this run did not start. Stop it or use a free port.");
     }
     try {
-      double = await startDouble(Number(o.port ?? "4402"));
+      double = await startDoubleBeside(resource, port);
     } catch (e) {
       throw new RunError(e instanceof PortInUseError ? e.message : `facilitator double failed to start: ${e}`);
     }
     doc.facilitator_double = double.url;
+    const ports = `(resource port ${own ?? (new URL(resource).port || "default")}, facilitator double port ${new URL(double.url).port})`;
     const env = { ...process.env, X402_FACILITATOR_URL: double.url };
     if (o.start) {
       server = new SpawnedServer(o.start, env);
@@ -491,15 +501,18 @@ async function main(): Promise<number> {
     }
     let up = false;
     for (let i = 0; i < 60 && !up; i++) {
-      if (exited()) throw new RunError(`${exited()} before it answered at ${resource}`);
+      if (exited()) throw new RunError(`${exited()} before it answered at ${resource} ${ports}`);
       up = await answers(resource, 2000);
       if (!up) await new Promise((ok) => setTimeout(ok, 1000));
     }
-    if (exited()) throw new RunError(`${exited()} before it answered at ${resource}`);
-    if (!up) throw new RunError(`no answer from ${resource} within 60 s`);
+    if (exited()) throw new RunError(`${exited()} before it answered at ${resource} ${ports}`);
+    if (!up) throw new RunError(`no answer from ${resource} within 60 s ${ports}`);
     const net = o.network as Network | "auto" | undefined;
     if (o.resource) results = await probe(o.resource, double, { network: net, via: via(), operatorPermission,
       ...(o.timeout !== undefined ? { deadlineMs: timeoutMs(o, 60_000) } : {}) });
+    if (results.some((r) => r.check.startsWith("R0 ") && !r.pass && r.status !== "unsupported")) {
+      console.error(`x402conf-svm: R0 failed at ${resource} ${ports}`);
+    }
     if (binding) {
       const offered = results.find((r) => r.check.startsWith("R0"))?.detail as any;
       const bnet = (o.network && o.network !== "auto" ? o.network : offered?.network) as string | undefined;

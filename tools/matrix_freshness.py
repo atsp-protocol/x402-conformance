@@ -23,7 +23,8 @@ Two tiers (XC-98), a backstop for the notify hook:
 
 Free run program: a row whose program started five months ago or more and has no program_notice gets one (today),
 and its slug, contact, issue and program_end are written as a JSON line to --notices FILE; the workflow opens the
-renewal heads-up issue from it. After program_end the row stays listed with its last result and goes stale
+renewal heads-up issue from it. A row without a contact gets no notice: the run names it, so that the owner writes to
+the project by hand. After program_end the row stays listed with its last result and goes stale
 (tools/matrix_rows.py); nothing is deleted.
 
 --facts FILE replaces the API with a JSON object {slug: {latest, latest_commit, default_branch_commit, attest, readme}}
@@ -237,11 +238,14 @@ def main(argv: list[str]) -> int:
                                  facts.get("default_branch_commit"), today)  # type: ignore[arg-type]
         row["release"]["readme_badge"] = readme_badge(facts.get("readme"), str(row["slug"]))
         start = row.get("program_start")
-        if start and not row.get("program_notice") and today >= add_months(str(start), 5):
+        owed = start and not row.get("program_notice") and today >= add_months(str(start), 5)
+        if owed and not row.get("contact"):  # an owner-added row may have none: named each week until it is done (XC-336)
+            print(f"{row['slug']}: a program notice is owed by hand: the row has no contact")
+        elif owed:
             row["program_notice"] = today
             if opt.get("--notices"):
                 with open(opt["--notices"], "a", encoding="utf-8") as f:
-                    f.write(json.dumps({"slug": row["slug"], "contact": row["contact"], "issue": row["source_issue"],
+                    f.write(json.dumps({"slug": row["slug"], "contact": row["contact"], "issue": row.get("source_issue"),
                                         "program_end": row.get("program_end")}) + "\n")
         with open(p, "w", encoding="utf-8") as f:
             json.dump(row, f, indent=1, ensure_ascii=False)

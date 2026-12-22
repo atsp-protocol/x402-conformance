@@ -43,6 +43,7 @@ from . import harness as H
 from . import mock as M
 from . import pacing as PG
 from . import spec as S
+from .discovery import same_origin
 
 DOCS = "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/"
 REPO = "https://github.com/atsp-protocol/x402-conformance"
@@ -446,12 +447,13 @@ def _pacer(a: argparse.Namespace) -> PG.Pacer:
     return PG.Pacer(a.min_interval, a.max_requests)
 
 
-# XC-294: one convention for every subcommand. RUNS names the checks each one can run, from the catalogue.
+# XC-294: one convention for every subcommand. RUNS names the checks each one grades with the flags it has;
+# tests/test_listed_checks.py holds it against what a run really grades (XC-335).
 RUNS: dict[str, Any] = {
-    "demo": lambda i: i[0] in "SF" or (i[0] == "P" and i not in ("P9", "P10")),
+    "demo": lambda i: i[0] in "SF" and i != "F16" or (i[0] == "P" and i not in ("P9", "P10")),
     "live": lambda i: i[0] == "S" and i != "S5",
     "resource": lambda i: i[0] == "P" or i in ("R16a", "R24"),
-    "offline": lambda i: i[0] == "F" or i == "S5",
+    "offline": lambda i: i[0] == "F" and i != "F16" or i == "S5",   # F16 is graded by a unit test only
     "report": lambda i: False,
     "pr-comment": lambda i: False,
     "devnet": lambda i: i in ("F1", "F2", "F3", "F4", "F5", "F6"),
@@ -544,6 +546,9 @@ def parser() -> argparse.ArgumentParser:
     rs.add_argument("--fail-on-error", action="store_true", help=fe)
     rs.add_argument("--well-known", action="store_true",
                     help="also GET each origin's /.well-known/x402 once and check it against the live 402 (P10)")
+    rs.add_argument("--well-known-url", metavar="URL",
+                    help="P10 on this manifest in place of the root file, which is then not requested; on the paid URL's "
+                         "own origin only, and a redirect of it is reported, never followed")
     rs.add_argument("--malformed-header", action="store_true",
                     help=f"also R24: one unpaid GET per malformed PAYMENT-SIGNATURE value "
                          f"({len(EXT.MALFORMED_HEADERS)} values), after a 402")
@@ -1039,10 +1044,17 @@ def main(argv: list[str] | None = None) -> int:
             except OSError as e:
                 print(f"x402conf resource: --body {a.body} could not be read: {e.strerror}", file=sys.stderr)
                 return 2
+        if a.well_known_url is not None:
+            other = [t for t in a.targets if not same_origin(t, a.well_known_url)]
+            if other:
+                print(f"x402conf resource: --well-known-url {a.well_known_url} is not on the origin of {', '.join(other)}; "
+                      "nothing was sent", file=sys.stderr)
+                return 2
         manifests: dict[str, Any] = {}
         rruns = [H.run_resource(t, opener=pacer.wrap(), well_known=a.well_known, manifests=manifests,
                                 unpaid_head=a.unpaid_head, malformed_header=a.malformed_header,
                                 operator_permission=a.operator_permission, method=method, body=body,
+                                well_known_at=a.well_known_url,
                                 timeout=TIMEOUT or 15)
                  for t in a.targets]
         for r in rruns:  # XC-133: an R24 cut short keeps its cases; the run still says what the budget left unsent

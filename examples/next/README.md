@@ -1,4 +1,4 @@
-# Quickstart: Next (@x402/next 2.28.0, App Router API route)
+# Quickstart: Next (@x402/next 2.34.0, App Router API route)
 
 The smallest paid route on this stack: one `GET` at $0.001 on Solana devnet (set `EXAMPLE_NETWORK=eip155:84532` for Base Sepolia). It reads its facilitator from `X402_FACILITATOR_URL`; its port is the one `next dev -p` names (4020 below).
 
