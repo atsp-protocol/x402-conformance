@@ -26,7 +26,7 @@ from typing import Any, cast
 from . import __version__, eip712, pacing
 from . import mock as M
 from . import spec as S
-from .discovery import P10, check_bazaar, check_well_known, fetch_well_known, well_known_url
+from .discovery import P10, check_bazaar, check_well_known, fetch_well_known, same_origin, well_known_url
 from .mock import Chain, Vectors
 from .pacing import RequestBudgetExceeded
 from .types import CheckResult, Facilitator, Json, Severity
@@ -520,14 +520,18 @@ def offers_of(resp: Json) -> list[Any]:
 
 def run_resource(url: str, *, timeout: float = 15, opener: Opener | None = None, well_known: bool = False,
                  manifests: dict[str, Json] | None = None, unpaid_head: bool = False, malformed_header: bool = False,
-                 operator_permission: str | None = None, method: str = "GET", body: bytes | None = None) -> Json:
+                 operator_permission: str | None = None, method: str = "GET", body: bytes | None = None,
+                 well_known_at: str | None = None) -> Json:
     """One unpaid GET (P1-P7, and P9 when the 402 carries the bazaar extension). With well_known, also one GET of the
-    origin's /.well-known/x402 (P10), shared through `manifests` by every target on the same origin. With
+    origin's /.well-known/x402 (P10), shared through `manifests` by every target on the same origin; with
+    well_known_at, that file of the same origin is read in its place and the root file is not requested (XC-337). With
     malformed_header, R24 (one unpaid GET per MALFORMED_HEADERS value); with unpaid_head, R16a (one unpaid
     HEAD), which off loopback is sent only with operator_permission and is skipped without it (external.py).
     With method (and body) for a route paid on POST only (XC-145), the one request uses them and each P result's
     detail names the method; a GET run's results are unchanged."""
     method = method.upper()
+    if well_known_at is not None and not same_origin(url, well_known_at):
+        raise UsageError(f"the manifest {well_known_at} is not on the origin of {url}")
     mode = "resource-GET-only" if method == "GET" else "resource-unpaid"
     try:
         r = fetch_402(url, timeout=timeout, opener=opener, method=method, body=body,
@@ -546,8 +550,9 @@ def run_resource(url: str, *, timeout: float = 15, opener: Opener | None = None,
     out = {"target": url, "mode": mode, "http": r["status"], "ms": r["ms"], "checks": checks}
     if method != "GET":
         out["method"] = method
-    if well_known and r["status"] == 402:
-        out["checks"] += well_known_checks(url, offers_of(r), timeout=timeout, opener=opener, manifests=manifests)
+    if (well_known or well_known_at) and r["status"] == 402:
+        out["checks"] += well_known_checks(url, offers_of(r), timeout=timeout, opener=opener, manifests=manifests,
+                                           at=well_known_at)
     if (unpaid_head or malformed_header) and r["status"] == 402:
         from . import external as X
         skipped: list[str] = []
@@ -570,12 +575,12 @@ def run_resource(url: str, *, timeout: float = 15, opener: Opener | None = None,
 
 
 def well_known_checks(url: str, offers: list[Any], *, timeout: float = 15, opener: Opener | None = None,
-                      manifests: dict[str, Json] | None = None) -> list[CheckResult]:
+                      manifests: dict[str, Json] | None = None, at: str | None = None) -> list[CheckResult]:
     cache = manifests if manifests is not None else {}
-    key = well_known_url(url)
+    key = at or well_known_url(url)
     if key not in cache:
         try:
-            cache[key] = fetch_well_known(url, timeout=timeout, opener=opener)   # XC-142
+            cache[key] = fetch_well_known(url, timeout=timeout, opener=opener, at=at)   # XC-142
         except RequestBudgetExceeded as e:
             cache[key] = {"url": key, "status": 0, "doc": None, "skipped": str(e)}
         except Exception as e:  # noqa: BLE001
