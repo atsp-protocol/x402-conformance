@@ -13,7 +13,7 @@
 // exited or never answered); 3 nothing failed but a check is unsupported (the server offers no network the probe can
 // grade, or R3-R9 never reached their fault). A failed check exits 1 whatever else is unsupported (XC-140).
 import { readFileSync, writeFileSync } from "node:fs";
-import { NETWORKS, PortInUseError, startDouble, type Network } from "./double.js";
+import { localPort, NETWORKS, PortInUseError, startDouble, startDoubleBeside, type Network } from "./double.js";
 import { probe, type Result } from "./probe.js";
 import { anonymise, funnelFooter, shareUrl } from "./corpus.js";
 import { makeReport, VIAS, type Kind, type Via } from "./report.js";
@@ -463,6 +463,13 @@ async function main(): Promise<number> {
   const binding = bindingTargets(o) as BindingTargets | null;
   const resource = o.resource ?? binding?.cheap ?? binding?.byMethod ?? binding?.byQuery?.[0] ?? binding?.siwx?.cheap
     ?? binding?.parameterised?.replace("{id}", "1") ?? "";
+  // XC-334: the double and the resource never share a port, or the double would answer in the resource's place.
+  const port = Number(o.port ?? "4402"), own = localPort(resource);
+  if (port !== 0 && port === own) {
+    console.error(`x402conf-svm: --port ${port} is the port of the resource ${resource}: the facilitator double needs one of ` +
+      "its own; give another with --port, or --port 0 for any free one. Nothing was started.");
+    return 2;
+  }
   const doc: Record<string, unknown> = { tool: `x402-conformance-svm ${VERSION}`, evidence: EVIDENCE_FORMAT, provenance: provenance(VERSION),
     versions: { "x402-conformance-svm": VERSION, node: process.versions.node }, run_at: new Date().toISOString(),
     resource: o.resource ?? null, ...(binding ? { binding } : {}),
@@ -479,11 +486,12 @@ async function main(): Promise<number> {
         "this run did not start. Stop it or use a free port.");
     }
     try {
-      double = await startDouble(Number(o.port ?? "4402"));
+      double = await startDoubleBeside(resource, port);
     } catch (e) {
       throw new RunError(e instanceof PortInUseError ? e.message : `facilitator double failed to start: ${e}`);
     }
     doc.facilitator_double = double.url;
+    const ports = `(resource port ${own ?? (new URL(resource).port || "default")}, facilitator double port ${new URL(double.url).port})`;
     const env = { ...process.env, X402_FACILITATOR_URL: double.url };
     if (o.start) {
       server = new SpawnedServer(o.start, env);
@@ -491,15 +499,18 @@ async function main(): Promise<number> {
     }
     let up = false;
     for (let i = 0; i < 60 && !up; i++) {
-      if (exited()) throw new RunError(`${exited()} before it answered at ${resource}`);
+      if (exited()) throw new RunError(`${exited()} before it answered at ${resource} ${ports}`);
       up = await answers(resource, 2000);
       if (!up) await new Promise((ok) => setTimeout(ok, 1000));
     }
-    if (exited()) throw new RunError(`${exited()} before it answered at ${resource}`);
-    if (!up) throw new RunError(`no answer from ${resource} within 60 s`);
+    if (exited()) throw new RunError(`${exited()} before it answered at ${resource} ${ports}`);
+    if (!up) throw new RunError(`no answer from ${resource} within 60 s ${ports}`);
     const net = o.network as Network | "auto" | undefined;
     if (o.resource) results = await probe(o.resource, double, { network: net, via: via(), operatorPermission,
       ...(o.timeout !== undefined ? { deadlineMs: timeoutMs(o, 60_000) } : {}) });
+    if (results.some((r) => r.check.startsWith("R0 ") && !r.pass && r.status !== "unsupported")) {
+      console.error(`x402conf-svm: R0 failed at ${resource} ${ports}`);
+    }
     if (binding) {
       const offered = results.find((r) => r.check.startsWith("R0"))?.detail as any;
       const bnet = (o.network && o.network !== "auto" ? o.network : offered?.network) as string | undefined;
