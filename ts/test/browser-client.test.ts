@@ -13,6 +13,7 @@ import { probeBrowserClient, BROWSER_ORIGIN } from "../src/browser-client.js";
 import { startDouble } from "../src/double.js";
 import { startHardenedServer } from "../example/hardened-server.js";
 import { startExample } from "../example/server.js";
+import { fetchNoFollow } from "../src/nofollow.js";
 
 type Started = { url: string; close(): Promise<void> };
 
@@ -29,7 +30,7 @@ function behind(change: (method: string, headers: Record<string, string>) => voi
     const front = http.createServer(async (rq, rs) => {
       const headers: Record<string, string> = {};
       for (const [k, v] of Object.entries(rq.headers)) if (typeof v === "string" && k !== "host" && k !== "connection") headers[k] = v;
-      const up = await fetch(new URL(rq.url ?? "/", inner.url), { method: rq.method, headers, redirect: "manual" });
+      const up = await fetchNoFollow(new URL(rq.url ?? "/", inner.url), { method: rq.method, headers });
       const out: Record<string, string> = {};
       up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
       change(rq.method ?? "GET", out);
