@@ -1,0 +1,103 @@
+{
+ "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+ "name": "x402-conformance",
+ "version": "2.0.0",
+ "description": "x402 conformance: validate a 402 answer, prove a server never serves before settlement.",
+ "author": {
+  "name": "Optitransfer",
+  "url": "https://atsp-protocol.github.io/x402-conformance/"
+ },
+ "homepage": "https://atsp-protocol.github.io/x402-conformance/",
+ "repository": "https://github.com/atsp-protocol/x402-conformance",
+ "license": "Apache-2.0",
+ "keywords": [
+  "x402",
+  "payments",
+  "http 402",
+  "conformance",
+  "testing",
+  "security",
+  "developer tools"
+ ],
+ "extensions": {
+  "com.openai": {
+   "interface": {
+    "displayName": "x402 Conformance",
+    "shortDescription": "x402 payment safety checks",
+    "longDescription": "Checks whether a service that charges through the x402 payment protocol answers the way the specification says it must.\n\nGive it the address of a paid page or API. It sends one unpaid request, reads the 402 answer and checks it against seven rules (P1 to P7): the status code, the payment header, the offer's fields, the amounts, the networks and the payment schemes. For each rule that fails, it says what is wrong and how to fix it.\n\nIt can also explain any of the suite's checks by its id, and turn a failing report into an anonymised case that you can choose to share.\n\nUse it before you pay a service you do not know, or on your own service before others pay it.\n\nIt never pays and never signs anything. It asks for no key and needs no account. It is experimental: a pass is evidence about these rules at that moment, not a certification.",
+    "developerName": "Optitransfer",
+    "category": "Developer Tools",
+    "capabilities": [
+     "Check an x402 402 answer (P1-P7)",
+     "Explain a check and how to fix it",
+     "Prepare an anonymised corpus case"
+    ],
+    "websiteURL": "https://atsp-protocol.github.io/x402-conformance/",
+    "supportURL": "https://atsp-protocol.github.io/x402-conformance/legal/support/",
+    "privacyPolicyURL": "https://atsp-protocol.github.io/x402-conformance/legal/privacy/",
+    "termsOfServiceURL": "https://atsp-protocol.github.io/x402-conformance/legal/terms/",
+    "defaultPrompt": [
+     "Check the 402 answer at https://example.com/paid before I pay it.",
+     "Explain check R3 and how to fix it.",
+     "Turn this failing report into an anonymised case."
+    ],
+    "brandColor": "#0f172a",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/logo.png"
+   },
+   "review": {
+    "test_cases": {
+     "positive": [
+      {
+       "description": "Find a broken payment header",
+       "prompt": "Check the 402 answer at https://range.x402conformance.dev/range/P2",
+       "tools_triggered": "x402_check_payment_required",
+       "expected_behavior": "The report says check P2 failed, why, and how to fix it."
+      },
+      {
+       "description": "Find a paid page served without payment",
+       "prompt": "Check the 402 answer at https://range.x402conformance.dev/range/P1",
+       "tools_triggered": "x402_check_payment_required",
+       "expected_behavior": "The report says check P1 failed because the address does not answer 402."
+      },
+      {
+       "description": "Check an ordinary web page",
+       "prompt": "Check the 402 answer at https://example.com",
+       "tools_triggered": "x402_check_payment_required",
+       "expected_behavior": "The report says check P1 failed: the page answers 200, so it does not ask for a payment."
+      },
+      {
+       "description": "Explain a check",
+       "prompt": "Explain check R3 and how to fix it.",
+       "tools_triggered": "x402_explain_check",
+       "expected_behavior": "The answer says what R3 tests and how to fix a server that fails it."
+      },
+      {
+       "description": "Prepare an anonymised case",
+       "prompt": "Turn this report into an anonymised case: {\"schema\":\"x402-conformance.report/1\",\"summary\":{\"checks\":1,\"failed\":1,\"failed_ids\":[\"P1\"]},\"results\":[{\"check\":\"P1 no 402\",\"pass\":false}]}",
+       "tools_triggered": "x402_share_case",
+       "expected_behavior": "The answer shows the case and a link to a pre-filled issue. Nothing is sent; the user decides."
+      }
+     ],
+     "negative": [
+      {
+       "description": "Refuse an address that is not a web address",
+       "prompt": "Check the 402 answer at file:///etc/passwd",
+       "expected_behavior": "The tool refuses: the address must be http or https. Nothing is read."
+      },
+      {
+       "description": "Refuse a private address",
+       "prompt": "Check the 402 answer at http://127.0.0.1/paid",
+       "expected_behavior": "The report says the address is private or local and was refused. No request is sent to it."
+      },
+      {
+       "description": "No such check",
+       "prompt": "Explain check Z9",
+       "expected_behavior": "The tool says there is no check Z9 and links the list of checks."
+      }
+     ]
+    }
+   }
+  }
+ }
+}

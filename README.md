@@ -6,6 +6,7 @@
 [![release](https://img.shields.io/github/v/release/atsp-protocol/x402-conformance?cacheSeconds=3600)](https://github.com/atsp-protocol/x402-conformance/releases/latest)
 [![PyPI](https://img.shields.io/pypi/v/x402-conformance?label=PyPI&cacheSeconds=3600)](https://pypi.org/project/x402-conformance/)
 [![npm](https://img.shields.io/npm/v/x402-conformance-svm?label=npm&cacheSeconds=3600)](https://www.npmjs.com/package/x402-conformance-svm)
+[![checks in 24 hours](https://img.shields.io/endpoint?url=https://mcp.x402conformance.dev/stats/badge/checks_run.json)](https://atsp-protocol.github.io/x402-conformance/stats.html) [![MCP sessions in 7 days](https://img.shields.io/endpoint?url=https://mcp.x402conformance.dev/stats/badge/mcp_sessions.json)](https://atsp-protocol.github.io/x402-conformance/stats.html) [![Range hits in 7 days](https://img.shields.io/endpoint?url=https://mcp.x402conformance.dev/stats/badge/range_hits.json)](https://atsp-protocol.github.io/x402-conformance/stats.html)
 [![GitHub Marketplace](https://img.shields.io/badge/Marketplace-x402%20Conformance-blue?logo=github)](https://github.com/marketplace/actions/x402-conformance)
 [![x402 Conformance MCP on mcprush](https://mcprush.com/badge/x402-conformance-mcp/score.svg)](https://mcprush.com/to/x402-conformance-mcp?ref=badge)
 [![licence](https://img.shields.io/github/license/atsp-protocol/x402-conformance)](https://github.com/atsp-protocol/x402-conformance/blob/main/LICENSE)
@@ -67,7 +68,7 @@ Vercel AI SDK, LangChain, Docker and GitLab CI: [docs/USING.md](https://github.c
 | X | Paid MCP tools over Streamable HTTP | X1, X2 |
 
 <!-- docs-aligned:counts -->
-The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 278 tasks and 1649 acceptance criteria; 180 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
+The catalogue has 99 checks in 11 families: 47 normative, 35 security profile and 17 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 278 tasks and 1650 acceptance criteria; 195 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
 <!-- /docs-aligned:counts -->
 
 Every check, its spec text and its fix: [docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md) and

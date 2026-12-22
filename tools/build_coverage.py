@@ -87,6 +87,80 @@ RUNS["P9"] = "`x402conf resource`, when the 402 carries the bazaar extension"
 RUNS["P10"] = "`x402conf resource --well-known`"
 
 
+# How a check runs, for agent/catalog.json (XC-324). RUNS above says where, in words; ROUTES says the same as data:
+#   kinds       the ways it can run (KINDS)
+#   needs       what the caller gives it
+#   method      the HTTP methods it sends to the target
+#   network     the network it settles on, if any
+#   keys        the key it signs with, if any
+#   permission  when it needs the target operator's permission, and in what form
+#   hosted      the hosted service's tools that run it
+# tests/test_full_catalog.py holds this against RUNS and against the code; a check with no entry fails the build.
+KINDS = {
+    "live_read_only": "unpaid requests to a public URL; nothing is paid or signed",
+    "hosted": "the hosted MCP server runs it on a public URL",
+    "offline_double": "against the suite's own doubles, with no network",
+    "fault_injected_local": "against your code on loopback, behind a double that injects the fault",
+    "testnet_paid": "with real settlement on a public testnet",
+    "own_ci": "in the target's own CI, with the GitHub Action",
+}
+CHECK_TOOL, FULL_TOOL = "x402_check_payment_required", "x402_full_run"
+THROWAWAY = "a throwaway test key the suite makes; it holds nothing"
+RECORD = ("hosted: only when the target's origin serves /.well-known/x402-conformance-permission.json allowing it; "
+          "your own run off loopback: --operator-permission")
+OFF_LOOPBACK = "off loopback: --operator-permission, the operator's written permission"
+
+
+def _route(kinds: list[str], needs: str, method: list[str], network: str | None = None, keys: str | None = None,
+           permission: str | None = None, hosted: tuple[str, ...] = ()) -> dict[str, object]:
+    return {"kinds": kinds, "needs": needs, "method": method, "network": network, "keys": keys,
+            "permission": permission, "hosted": list(hosted)}
+
+
+ROUTES: dict[str, dict[str, object]] = {}
+for _i in ("S0", "S1", "S2", "S3", "S4"):
+    ROUTES[_i] = _route(["live_read_only", "own_ci"], "a facilitator's base URL", ["GET"])
+ROUTES["S5"] = _route(["offline_double"], "a facilitator implementation with supported()", [])
+for _i in ("P1", "P2", "P3", "P4", "P5", "P6", "P7"):
+    ROUTES[_i] = _route(["live_read_only", "hosted", "own_ci"], "a paid URL", ["GET"], hosted=(CHECK_TOOL, FULL_TOOL))
+ROUTES["P9"] = _route(["live_read_only"], "a paid URL whose 402 carries the bazaar extension", ["GET"])
+ROUTES["P10"] = _route(["live_read_only"], "a paid URL whose host serves /.well-known/x402", ["GET"])
+for _i in (i for i in RUNS if i.startswith("F")):
+    ROUTES[_i] = _route(["offline_double"], "a facilitator implementation, or none to run it on the suite's doubles", [])
+for _i in ("F1", "F2", "F3", "F4", "F5", "F6"):
+    ROUTES[_i] = _route(["offline_double", "testnet_paid"], "a facilitator implementation, or a facilitator on Solana devnet",
+                        ["POST"], network="Solana devnet, for the testnet run only", keys=THROWAWAY)
+for _i in (i for i in RUNS if i.startswith(("R", "W", "U", "B"))):
+    ROUTES[_i] = _route(["fault_injected_local"], "your paid route on loopback, using the double as its facilitator",
+                        ["GET", "POST"], keys=THROWAWAY)
+for _i in ("R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R11a", "R11b", "R11c", "R11d",
+           "R11e", "R11f", "R14", "R20", "R20a", "R20b", "R20c"):
+    ROUTES[_i]["kinds"] = ["fault_injected_local", "own_ci"]
+ROUTES["R16a"] = _route(["live_read_only", "hosted"], "a paid URL that answers GET", ["HEAD"], permission=RECORD,
+                        hosted=(FULL_TOOL,))
+ROUTES["R24"] = _route(["live_read_only", "hosted"], "a paid URL", ["GET"], permission=RECORD, hosted=(FULL_TOOL,))
+ROUTES["D1"] = _route(["live_read_only", "hosted"], "a facilitator's base URL", ["GET"], permission=RECORD,
+                      hosted=(FULL_TOOL,))
+ROUTES["G1"] = _route(["live_read_only"], "an A2A agent's URL and the HTTP route it mirrors", ["POST", "GET"],
+                      permission=OFF_LOOPBACK)
+ROUTES["X1"] = _route(["live_read_only"], "a paid MCP server's Streamable HTTP URL and a tool name", ["POST"],
+                      permission=OFF_LOOPBACK)
+ROUTES["X2"] = _route(["fault_injected_local"], "your paid MCP server on loopback", ["POST"], keys=THROWAWAY)
+for _i in (i for i in RUNS if i.startswith("C")):
+    ROUTES[_i] = _route(["fault_injected_local"], "your x402 client, called against a loopback server", [], keys=THROWAWAY)
+
+# The statuses a result can carry besides pass and fail.
+#   unsupported     nothing was graded: the target offers nothing this check can grade, or it was not run
+#   not_applicable  the check does not apply to this target
+NOT_APPLICABLE = {"P1", "C2", "C3", "C5", "C6", "C7", "C8"}
+NEVER_UNSUPPORTED = {i for i in RUNS if i[0] in "SFP"} | {"C4"}
+
+
+def statuses(i: str) -> list[str]:
+    return (["pass", "fail"] + ([] if i in NEVER_UNSUPPORTED else ["unsupported"])
+            + (["not_applicable"] if i in NOT_APPLICABLE else []))
+
+
 def key(i: str) -> tuple[str, int, str]:
     m = re.match(r"([A-Z]+)(\d+)([a-z]?)", i)
     assert m, i

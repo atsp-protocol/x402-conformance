@@ -1,7 +1,7 @@
 # Deploying the hosted Range and MCP surface on Cloudflare (owner only)
 
-No seat logs in, deploys or holds a Cloudflare token. The owner runs every command below in his own shell. Commands
-marked NOT RUN have not been run by anyone yet.
+Deploys run from the owner's logged-in machine, by the owner or on their word. No token is in any file of this
+repository. Each section's heading says when it was last run.
 
 ## Preconditions
 1. The Range (XC-275) and the hosted MCP surface (XC-274) are merged, each with its second read and CI green.
@@ -12,6 +12,11 @@ marked NOT RUN have not been run by anyone yet.
 
 ## 0. Once: log in, in your own shell (run by the owner, 20 Dec 2026)
     npx wrangler login
+
+## Order
+Deploy the MCP Worker (section 2) before the Range (section 1): the Range counts its hits in a class of the MCP Worker
+(XC-315, `UsageStats` in stats.js), and a binding to a class that is not deployed yet is refused. The counters need no
+token and no setting. `GET /stats` on the MCP host shows them. NOT RUN with the counters yet.
 
 ## 1. The Range (a plain Worker, static answers) (run by the owner, 20 Dec 2026)
     cd deploy/cloudflare/range-worker && npx wrangler deploy
@@ -24,7 +29,7 @@ Run on 20 Dec 2026 from main af3351b1: Worker version 6eab2427-a51b-4d1c-af7d-47
 https://x402conf-range.ledgerguard-global.workers.dev; `GET /range` 200; verify.sh against it: 11/11, P6's large header
 included, so no case is local-only.
 
-## 2. The hosted MCP surface (Containers) (NOT RUN)
+## 2. The hosted MCP surface (Containers) (deployed 20 Dec 2026)
 The paid tier (XC-281) is off unless you set its settings on the Worker; the Worker passes each one to the container
 at start (mcp-container/src/index.js, PAID). Your settings, never committed: Base Sepolia only (Solana devnet stays
 off until you give a devnet address, so no SVM line), the public address from hosts.json, and the price of one full
@@ -69,6 +74,10 @@ Then:
     npx wrangler deploy
     npx wrangler containers list
     curl -fsS "$(python3 -c "import json;print(json.load(open('../hosts.json'))['mcp_base'])")/healthz"
+
+    curl -fsS "$(python3 -c "import json;print(json.load(open('../hosts.json'))['mcp_base'])")/stats"
+
+`/stats` answers the usage counters as JSON, all 0 on the first deploy.
 
 `/healthz` is answered by the front Worker itself, without waiting for the container, so it stays a
 `200 ok` even while the container is cold or failed; `/mcp` is the one that needs the container, and answers

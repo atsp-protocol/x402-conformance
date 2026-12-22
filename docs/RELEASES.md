@@ -18,7 +18,7 @@ signed tag `mcp-v1.6.1` (the `v1.6.0` commit plus the publish scripts), with its
 
 | release | published | tag commit | PyPI `x402-conformance` | npm `x402-conformance-svm` | npm `x402-conformance-mcp` | GHCR image |
 |---|---|---|---|---|---|---|
-| [2.0.0](#200) | 2026-12-20 | the `v2.0.0` tag | 2.0.0 | 2.0.0 | 2.0.0 | `2.0.0`, `2`, `latest` |
+| [2.0.0](#200) | 2026-12-22 | the `v2.0.0` tag | 2.0.0 | 2.0.0 | 2.0.0 | `2.0.0`, `2`, `latest` |
 | [1.8.0](#180) | 2026-12-19 | the `v1.8.0` tag | 1.8.0 | 1.8.0 | 1.8.0 | `1.8.0`, `1` |
 | [1.7.2](#172) | 2026-12-16 | the `v1.7.2` tag | 1.7.2 | 1.7.2 | 1.7.2 | `1.7.2` |
 | [1.7.1](#171) | 2026-12-15 | the `v1.7.1` tag | 1.7.1 | 1.7.1 | 1.7.1 | `1.7.1` |
@@ -42,7 +42,7 @@ runs the latest 1.x release.
 
 ## 2.0.0
 
-Published 2026-12-20. A major release, because one default changes: a run in which nothing failed but a check could not
+Published 2026-12-22. A major release, because one default changes: a run in which nothing failed but a check could not
 be graded (unsupported) now exits 0, names each such check in a warning, and the Action's `result` reads `incomplete`;
 `--fail-on-unsupported` (the Action input `fail-on-unsupported`) keeps the old exit 3 (XC-294). So the release makes a
 new major tag, `v2`, and leaves `v1` on 1.8.0: a project calling `@v1` keeps 1.8's behaviour until it moves to `@v2`, and
@@ -53,11 +53,30 @@ every snippet an adopter copies now names `@v2` (XC-297). It closes the release 
 - The hosted Range and MCP surface on Cloudflare (XC-275, XC-279), their discovery files (XC-277), edge caching of
   answers that are the same for every caller (XC-290), the paid Full External
   Assessment on testnets (XC-281, XC-320) with a queue (XC-291).
+- `GET /check?url=` on the hosted surface: the free P1-P7 check for callers that do not speak MCP, and `/openapi.json`,
+  which describes every hosted HTTP route (XC-312).
+- Usage counters for both hosted surfaces, as numbers only, with a public usage page (XC-315). Nothing you run on your
+  own machine or in your own CI reports anything.
+- The agent adoption path is tested end to end, from llms.txt to an open pull request that waits for the user (XC-329).
+- The hosted service sends a target only unpaid GETs unless the target's own origin serves a permission record (XC-318),
+  and reads at most 1 MiB of an answer (XC-317).
+- An agent takes an adoption up to the opened pull request. The merge and the listing are the user's own acts, on any
+  wording (XC-289); the agent index, llms.txt, AGENTS.md, the README and the skill name the hosted addresses (XC-305).
+- Off unless the owner configures it: sign-in on the hosted MCP server for stores that require it (XC-309). An uptime
+  check of both hosted surfaces runs every 5 minutes (XC-314).
+- Changelog entries are one file per change, assembled at release (XC-299); a square mark and its icon set (XC-307).
 - F16 now passes only a refusal for a network reason (XC-255): a grading change for facilitators that refused the
   signed payment for another reason.
 - The lean README with the earlier sections in docs/GUIDE.md (XC-292), the launch page (XC-295), client mode in the
   reusable workflow (XC-298) and the agent workflow's start command (XC-300). CHANGELOG.md's 2.0.0 section lists
   every change.
+- Privacy, terms and support pages on the project site (XC-306).
+- `agent/catalog.json` holds everything public about each check: the spec text, the fix, how it runs, what it needs and
+  the results it can give (XC-324).
+- Packages for three remote app stores, generated from one source (XC-310). None is submitted yet.
+- A recorded walk, on loopback, of all 99 checks on the route each names, against a passing and a faulty build (XC-330).
+  Two second routes were not walked: the devnet runner (F1 to F6) and the library function `runConformance` (R0 to R10).
+- The weekly release check no longer takes away a listed project's verified tier (XC-331).
 
 ## 1.8.0
 

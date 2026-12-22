@@ -271,7 +271,7 @@ class Pass(unittest.TestCase):
             self.assertIs(row["consent"][k], True)
         self.assertEqual(row["tier"], "maintainer-package")
         ev = json.loads((self.root / "evidence/owner-add/demo/evidence.json").read_text())
-        self.assertEqual(ev["row_sha256"], O.sha256_canonical(row))
+        self.assertEqual(ev["row_sha256"], O.row_sha256(row))
         payload = json.loads((self.root / "evidence/owner-add/demo/payload.json").read_text())
         self.assertEqual(payload["payloadType"], "application/vnd.x402conf.owner-add")
         self.assertEqual(payload["payload_sha256"], O.sha256_canonical(ev))

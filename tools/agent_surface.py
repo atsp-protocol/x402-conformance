@@ -24,6 +24,7 @@ import json
 import os
 import re
 import sys
+from typing import Any
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = "https://github.com/atsp-protocol/x402-conformance"
@@ -130,8 +131,9 @@ CONSENT = {
         "why": "It changes your repository, so I ask before writing anything.",
     },
     "ci-run": {
-        "question": "May I add a CI workflow that runs on your pushes and pull requests (it uses your runner minutes)?",
-        "why": "The workflow runs in your CI on every push and pull request.",
+        "question": "May I add a CI workflow that runs on pushes to your default branch, on releases and weekly (it uses "
+                    "your runner minutes)?",
+        "why": "Once you merge it, the workflow runs in your CI on those events. It does not run on pull requests.",
     },
     "listing-by-merge": {
         "question": "None: the agent asks nothing. The user's merge of the pull request is the yes.",
@@ -155,12 +157,85 @@ def _templates(root: str, tag: str) -> dict[str, str]:
     return out
 
 
+def spec_table(text: str) -> dict[str, dict[str, str]]:
+    """docs/SPEC.md's rows by check id. A row for a range (R0-R10) or a family (R11, R20) also covers its members that
+    have no row of their own."""
+    rows = {}
+    for line in text.splitlines():
+        cells = [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line)]
+        if len(cells) == 6 and re.fullmatch(r"[A-Z]\d+[a-z]?(-[A-Z]\d+)?", cells[1]):
+            rows[cells[1]] = {"row": cells[1], "property": cells[2], "text": cells[3], "test": cells[4]}
+    return rows
+
+
+def spec_row(rows: dict[str, dict[str, str]], check_id: str) -> dict[str, str]:
+    if check_id in rows:
+        return rows[check_id]
+    fam, num = re.match(r"([A-Z]+)(\d+)", check_id).groups()  # type: ignore[union-attr]
+    for name, row in rows.items():
+        m = re.fullmatch(r"([A-Z])(\d+)-[A-Z](\d+)", name)
+        if m and m.group(1) == fam and int(m.group(2)) <= int(num) <= int(m.group(3)):
+            return row
+    if fam + num in rows:
+        return rows[fam + num]
+    raise SystemExit(f"agent_surface: {check_id} has no row in docs/SPEC.md")
+
+
+def title(check_id: str, row: dict[str, str], prop: str) -> str:
+    """One sentence that says what the check asks: the first of its own docs/SPEC.md row, or, for a check that shares a
+    row, its property in docs/check-ids.json."""
+    if row["row"] != check_id:
+        return prop
+    return re.split(r"(?<=[\w`)\"'])\. (?=[A-Z`])", row["property"], maxsplit=1)[0]
+
+
+def fix_sections(text: str) -> dict[str, str]:
+    """docs/FIXES.md by check id: the exact text of each section, without its heading."""
+    parts = re.split(r"^## (\S+)[ \t]*$", text, flags=re.M)
+    return {parts[i]: parts[i + 1].strip("\n") for i in range(1, len(parts), 2)}
+
+
+def _read(root: str, path: str) -> str:
+    with open(os.path.join(root, path), encoding="utf-8") as f:
+        return f.read()
+
+
+def _full(root: str, check_id: str, prop: str, anchor: dict[str, object] | None, rows: dict[str, dict[str, str]],
+          fixes: dict[str, str], cov: Any) -> dict[str, object]:
+    """The public fields of one check beyond its catalogue entry, each from the file that owns it (XC-324)."""
+    row = spec_row(rows, check_id)
+    if check_id not in fixes:
+        raise SystemExit(f"agent_surface: {check_id} has no section in docs/FIXES.md")
+    quoted = None
+    if anchor:
+        spec_anchors = importlib.import_module("spec_anchors")
+        a: dict[str, Any] = dict(anchor)
+        quoted = {"text": spec_anchors.anchored_text(root, a), "sha256": a["quoted_text_sha256"], "file": a["spec_file"],
+                  "snapshot": a["upstream_commit"], "lines": [a["line_start"], a["line_end"]],
+                  "url": f"{REPO}/blob/main/docs/spec-snapshots/{a['upstream_commit']}/{a['spec_file']}"
+                         f"#L{a['line_start']}-L{a['line_end']}"}
+    return {
+        "title": title(check_id, row, prop),
+        "spec": {"row": row["row"], "tests_that": row["property"], "text": row["text"], "quote": quoted,
+                 "docs": f"{REPO}/blob/main/docs/SPEC.md"},
+        "fix": {"text": fixes[check_id], "docs": f"{REPO}/blob/main/docs/FIXES.md#{check_id.lower()}"},
+        "where_it_runs": cov.RUNS[check_id],
+        "route": cov.ROUTES[check_id],
+        "statuses": cov.statuses(check_id),
+    }
+
+
 def _catalog(root: str) -> tuple[dict[str, object], dict[str, object]]:
     sys.path.insert(0, os.path.join(root, "src"))
     spec = importlib.import_module("x402conf.spec")
     version = importlib.import_module("x402conf").__version__
     with open(os.path.join(root, "docs", "check-ids.json"), encoding="utf-8") as f:
-        ids = {e["id"]: e for e in json.load(f)["ids"]}
+        registry = json.load(f)
+    ids = {e["id"]: e for e in registry["ids"]}
+    anchors = {e["id"]: e.get("anchor") for e in registry["checks"]}
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    cov = importlib.import_module("build_coverage")
+    rows, fixes = spec_table(_read(root, "docs/SPEC.md")), fix_sections(_read(root, "docs/FIXES.md"))
     checks = []
     for check_id in sorted(spec.CATALOG, key=lambda i: (re.match(r"[A-Z]+", i).group(0), i)):
         entry = ids.get(check_id)
@@ -178,6 +253,7 @@ def _catalog(root: str) -> tuple[dict[str, object], dict[str, object]]:
             "status": entry["status"],
             "controls": cat.get("controls", []),
             "faulty_builds": cat.get("faulty", []),
+            **_full(root, check_id, entry["property"], anchors.get(check_id), rows, fixes, cov),
         })
     profiles: dict[str, int] = {}
     families: dict[str, int] = {}
@@ -188,13 +264,15 @@ def _catalog(root: str) -> tuple[dict[str, object], dict[str, object]]:
         releases[c["released_in"]] = releases.get(c["released_in"], 0) + 1
     unreleased = releases.pop("unreleased", 0)
     catalog = {
-        "schema": "x402-conformance.check-catalog/1",
+        "schema": "x402-conformance.check-catalog/2",
         "suite_version": version,
         "catalogue_scope": "main: every check in the tree, including the ones not in the latest release",
         "counts": {"total": len(checks), "released": len(checks) - unreleased, "unreleased": unreleased,
                    "by_profile": dict(sorted(profiles.items())),
                    "by_family": dict(sorted(families.items())),
-                   "by_first_release": dict(sorted(releases.items()))},
+                   "by_first_release": dict(sorted(releases.items())),
+                   "with_a_line_anchored_quote": sum(1 for c in checks if c["spec"]["quote"])},
+        "route_kinds": cov.KINDS,
         "checks": checks,
     }
     return catalog, {"version": version, "catalog": spec.CATALOG}
@@ -271,8 +349,8 @@ def _steps() -> list[dict[str, object]]:
         {
             "id": "register-ci",
             "title": "Register the CI workflow",
-            "goal": "Add the GitHub Actions workflow that runs the suite on every push and pull request, "
-                    "on a branch, as a pull request.",
+            "goal": "Add, on a branch and as a pull request, the GitHub Actions workflow that runs the suite on every push to "
+                    "the default branch, on releases and weekly.",
             "requires_consent": True,
             "consent": ["repo-write", "ci-run"],
             "preconditions": ["The user said yes to repo-write and ci-run.",
@@ -303,12 +381,15 @@ def _steps() -> list[dict[str, object]]:
             "preconditions": ["register-ci is done and its pull request exists."],
             "consumes": ["PR_NUMBER"],
             "commands": [
+                ["gh", "pr", "view", "<PR_NUMBER>", "--json", "statusCheckRollup,url"],
                 ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state,mergedBy,mergeCommit,url"],
             ],
             "writes": [],
             "verify": {"command": ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state", "--jq", ".state"],
                        "expect": {"exit_code": 0, "stdout_equals": "MERGED"}},
-            "notes": ["Tell the user the pull request is theirs to merge, and what merging grants (its first lines).",
+            "notes": ["Read the pull request's checks first and tell the user their result: they are the project's own CI. The "
+                      "x402 workflow is not among them, it first runs after the merge (watch-the-ci-run).",
+                      "Tell the user the pull request is theirs to merge, and what merging grants (its first lines).",
                       "mergedBy must be a user account: not a [bot], not an auto-merge, and not the agent's own login "
                       "(`gh api user --jq .login`). A merge no person made is no yes: then no topic, CI only, and the "
                       "user is told why.",
@@ -567,7 +648,7 @@ def _index(version: str, catalog: dict[str, object], tag: str, hosted: dict[str,
         "machine_readable": {
             "adoption_workflow": "agent/adopt.json",
             "check_catalog": "agent/catalog.json",
-            "schemas": {"adoption": "agent/schemas/adopt.schema.json"},
+            "schemas": {"adoption": "agent/schemas/adopt.schema.json", "catalog": "agent/schemas/catalog.schema.json"},
             "templates": {name: TEMPLATE_FILES[name][0] for name in TEMPLATE_FILES},
             "llms_txt": "docs/site/llms.txt",
             "agents_md": "AGENTS.md",
@@ -619,7 +700,8 @@ Apache-2.0. Repository: {REPO}
 - [agent/index.json]({SITE}/agent/index.json): everything an agent needs, in one file.
 - [agent/adopt.json]({SITE}/agent/adopt.json): the adoption workflow: a pull request
   that adds CI; listing only when the user merges it, as its description says.
-- [agent/catalog.json]({SITE}/agent/catalog.json): every check, its profile, spec basis and where it runs.
+- [agent/catalog.json]({SITE}/agent/catalog.json): every check in full: its spec text and source, its fix, how
+  it runs, what it needs and the results it can give; also at the MCP resources x402://agent/catalog and x402://checks/{{id}}.
 - [agent/schemas/adopt.schema.json]({SITE}/agent/schemas/adopt.schema.json): the workflow's JSON Schema.
 - [AGENTS.md]({SITE}/agent/AGENTS.md): how an agent should work in this repository.
 
@@ -662,6 +744,10 @@ def build(root: str = ROOT) -> dict[str, str]:
     for path, doc in files.items():
         text = doc if isinstance(doc, str) else json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
         out[path] = text
+    # the hosted front's copy, as a module: plain Node and the Worker's bundler load it the same way
+    out["deploy/cloudflare/well-known/catalog.js"] = (
+        "// Generated by tools/agent_surface.py from agent/catalog.json; do not edit.\nexport default "
+        + json.dumps(catalog, ensure_ascii=False, separators=(",", ":")) + ";\n")
     for path in ADOPTER_FILES + tuple(p for p, _ in TEMPLATE_FILES.values()):
         full = os.path.join(root, path)
         if not os.path.isfile(full):  # a partial checkout (--root) may hold only the generator's inputs

@@ -202,6 +202,4 @@ not anyone's code.
 
 ## Not covered
 
-- The implementation matrix with Flask, Next and Go rows, framework quickstarts, docs examples run by CI, the
-  compatibility matrix and the mutation matrix with the false-positive register: XC-48 (XC-19, XC-26 to XC-29).
 - Certification: a pass is evidence about one property on one day. The badge says "tested with".

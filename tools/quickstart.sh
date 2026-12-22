@@ -23,32 +23,53 @@ if [ ! -f ts/dist/src/cli.js ]; then
 fi
 dir=examples/$fw
 route=paid
-port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
 case "$fw" in
   express|hono)
     say "npm ci in $dir"
     (cd "$dir" && npm ci --no-audit --no-fund --silent)
-    start="PORT=$port node $dir/server.mjs" ;;
+    start="node $dir/server.mjs" ;;
   next)
     say "npm ci in $dir"
     (cd "$dir" && npm ci --no-audit --no-fund --silent)
     route=api/paid
-    start="cd $dir && npx next dev -p $port -H 127.0.0.1" ;;
+    start="cd $dir && npx next dev -H 127.0.0.1" ;;
   fastapi|flask)
     say "venv and pip install in $dir"
     python3 -m venv "$dir/.venv"
     "$dir/.venv/bin/pip" install -q --disable-pip-version-check -r "$dir/requirements.txt"
-    start="PORT=$port $dir/.venv/bin/python $dir/server.py" ;;
+    start="$dir/.venv/bin/python $dir/server.py" ;;
   go)
     say "go build in $dir"
     (cd "$dir" && go build -o quickstart-server .)
-    start="PORT=$port $dir/quickstart-server" ;;
+    start="$dir/quickstart-server" ;;
 esac
-say "installed in $(( $(date +%s) - t0 )) s; probing http://127.0.0.1:$port/$route"
+installed=$(( $(date +%s) - t0 ))
+# Two free ports, for the quickstart and for the probe's facilitator double, picked only now and held together, so they
+# differ. They lie below the range the system hands out by itself (32768 and up on Linux, 49152 on macOS): a port from
+# that range could go to the double, which starts first and would then answer in the quickstart's place (a false R0).
+ports=$(python3 -c '
+import random, socket
+held = []
+for port in random.sample(range(22000, 32000), 200):
+    s = socket.socket()
+    try:
+        s.bind(("127.0.0.1", port))
+    except OSError:
+        continue
+    held.append(s)
+    if len(held) == 2:
+        break
+else:
+    raise SystemExit("no two free ports between 22000 and 32000")
+print(*(s.getsockname()[1] for s in held))')
+port=${ports% *}
+double=${ports#* }
+range=$(cat /proc/sys/net/ipv4/ip_local_port_range 2>/dev/null | tr '\t' ' ')
+say "installed in $installed s; probing http://127.0.0.1:$port/$route, facilitator double on $double (the system's own ports: ${range:-not read})"
 out=$dir/quickstart-result.json
 log=$dir/quickstart-probe.log
 rc=0
-node ts/dist/src/cli.js probe --resource "http://127.0.0.1:$port/$route" --port 0 --start "$start" --out "$out" >"$log" 2>&1 || rc=$?
+node ts/dist/src/cli.js probe --resource "http://127.0.0.1:$port/$route" --port "$double" --start "export PORT=$port; $start" --out "$out" >"$log" 2>&1 || rc=$?
 elapsed=$(( $(date +%s) - t0 ))
 [ "$rc" = 0 ] || { say "the probe exited $rc; its last lines:"; tail -n 8 "$log"; }
 # The result must exist, every check must have passed, and the run must have fit the budget.

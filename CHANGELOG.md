@@ -1,5 +1,47 @@
 # Changelog
 ## Unreleased
+
+## 2.0.0 (2026-12-22)
+- XC-26: the framework quickstarts pick their two ports together, right before the probe starts and outside the range the
+  system hands out by itself, so the probe's own facilitator double can no longer take the server's port and fail R0.
+- XC-330: the catalogue walk gives each server it starts a port outside the range the system hands out by itself, so the
+  probe's own facilitator double can no longer take that port and answer in the server's place.
+- XC-299: changelog fragments. A pull request adds changes/<name>.md, one entry naming its task, in place of a line in
+  CHANGELOG.md; tools/changelog.py assembles them at release, and CI fails a source change that adds none unless a
+  commit says 'Changelog: none - <reason>'.
+- XC-306: privacy, terms and support pages on the project site, built by tools/legal_pages.py only from texts whose exact
+  bytes the owner approved; the support address comes from a repository secret and is never committed.
+- XC-307: a square mark and its icons at 512, 192 and 48 pixels (docs/site/brand/), rendered by tools/brand_icons.py only
+  from the mark whose exact bytes the owner approved.
+- XC-310: packages for the remote app stores (OpenAI plugin, Microsoft Teams, connector directory listing) in store/, written by
+  tools/store_packages.py from registry/metadata.json, the hosted address and the approved icons. Nothing is submitted.
+- XC-312: GET /check?url=<paid URL> on the hosted surface, the free check for callers that do not speak MCP. It answers the
+  report x402_check_payment_required gives (P1-P7, one unpaid GET) as JSON, through the same queue, edge cache and
+  outbound guard. /openapi.json describes every hosted HTTP route (OpenAPI 3.1, tools/openapi.py) and is also on the
+  project site; the hosted llms.txt names both.
+- XC-315: usage counters for the hosted MCP server and the Range: checks run, MCP sessions, tool calls by tool name, Range
+  hits and cache hits, as numbers only, kept in a Durable Object of the MCP Worker. GET /stats, README badges and a usage
+  page show them. The CLI, the npm package, the Action and the pytest plugin still report nothing.
+- XC-321: the exit read of the 2.0.0 docs. ROADMAP names every shipped check and the right number of adopting projects;
+  COVERAGE no longer lists finished work as not covered; GUIDE and RELEASES say what 2.0.0 changes; the deploy page says
+  the hosted MCP server is deployed. Three tests hold the first three.
+- XC-324: agent/catalog.json is the full public catalogue. Each of the 99 checks carries its title, its docs/SPEC.md text
+  and, where line numbers are recorded, the quoted spec lines with their source; its docs/FIXES.md section; how it runs
+  (live, hosted, offline double, local fault injection, testnet, own CI), which hosted tool runs it, what it needs and
+  the results it can give. Generated, versioned by agent/schemas/catalog.schema.json, and served as the same bytes by
+  the MCP server and at /agent/catalog.json on the hosted host.
+- XC-329: one test follows the whole adoption path as an agent would, from llms.txt to an open pull request, on a scratch
+  repository that records every write, and shows that the run stops before the merge and the listing. Following it found
+  two faults in agent/adopt.json, now fixed: the consent question said the workflow runs on pull requests (it runs on
+  pushes to the default branch, on releases and weekly), and no step read the pull request's checks before handing it over.
+- XC-330: every check of the public catalogue is walked on the route the catalogue names. tools/catalog_walk.py runs each
+  on loopback against a passing build and a faulty one, and fails on a wrong label or a check left unrun. A command counts
+  only by the result it printed for the check, never by what it lists; the record, evidence/catalog-walk/2.0.0.json, holds
+  what each command passed and failed.
+- XC-331: a release refresh keeps an owner-added row's verified tier. The evidence of an owner-added row is bound to the
+  row without its release block, in tools/owner_add.py, tools/matrix_rows.py and tools/verify-owner-add.mjs, so the
+  release facts the weekly matrix check writes leave the tier, the counts and the badge as they are; any other change to
+  the row still unbinds the evidence. verify-owner-add.mjs gains --row-hash FILE.
 - XC-301 follow-up: the live agent walk sends the suite's own User-Agent (x402-conformance/<version>), as the CLI and
   the probe do; with Python's default one, Cloudflare's browser check refused it (error 1010).
 - XC-314: an uptime monitor on both hosted surfaces. Every 5 minutes, tools/uptime.py checks healthz, an MCP
@@ -8,8 +50,6 @@
 - XC-309: optional sign-in on the hosted MCP surface, for stores that require it: OAuth 2.1 with PKCE S256, dynamic
   client registration, both metadata documents, GitHub as the identity provider, one read-only scope. Anonymous
   read-only access stays the default; nothing is stored or logged; redirect URIs are an exact allow-list.
-
-## 2.0.0 (2026-12-20)
 - XC-320: the paid hosted run is called the Full External Assessment in every text that describes it, and each says
   which checks it runs (P1-P7; R16a, R24 and D1 with a permission record) and that local or self-hosted runs cover the
   rest. The tool name x402_full_run and GET /full-run are unchanged.

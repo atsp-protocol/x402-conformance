@@ -4,6 +4,7 @@
 //     by path and a digest of the Range's answer table, so a new table is never served an old answer; 300 s.
 //   the MCP surface: tools/call of x402_explain_check (keyed by check id) and of x402_check_payment_required (keyed by
 //     target URL), each with the suite version, 60 s; the result only, re-stamped with each caller's JSON-RPC id.
+//   GET /check (XC-312): the report, keyed by target URL and suite version, 60 s, under the check tool's own rule.
 // Never cached: an isError result, a check whose target did not itself answer 402 (a 429, a 5xx, a refusal or a network
 // error), the paid full run, anything that is not tools/call, and any answer that is not HTTP 200 from the origin.
 
@@ -33,6 +34,19 @@ export async function mcpKey(msg, suiteVersion) {
   return new Request(`${KEY_HOST}/mcp/${encodeURIComponent(suiteVersion)}/${name}/${await sha256Hex(value)}`);
 }
 
+/** The cache key of GET /check for one request URL, or null when it does not ask about exactly one target. */
+export async function checkKey(requestUrl, suiteVersion) {
+  const urls = new URL(requestUrl).searchParams.getAll("url");
+  if (urls.length !== 1 || !urls[0] || !suiteVersion) return null;
+  return new Request(`${KEY_HOST}/check/${encodeURIComponent(suiteVersion)}/${await sha256Hex(urls[0])}`);
+}
+
+/** Whether a check's report may be kept for every caller: the target itself answered 402, not a 429, a 5xx or a refusal. */
+export function reportCacheable(report) {
+  const p1 = report?.results?.find((r) => typeof r.check === "string" && r.check.startsWith("P1 "));
+  return p1?.detail?.http === 402;
+}
+
 /** The report a check tool's text ends with, or null. */
 export function reportOf(text) {
   const i = typeof text === "string" ? text.indexOf('{\n "schema": "x402-conformance.report/1"') : -1;
@@ -45,9 +59,7 @@ export function mcpCacheable(name, result) {
   if (!result || typeof result !== "object" || result.isError === true) return false;
   if (name === "x402_explain_check") return true;
   if (name === "x402_check_payment_required") {
-    const report = reportOf(result.content?.[0]?.text);
-    const p1 = report?.results?.find((r) => typeof r.check === "string" && r.check.startsWith("P1 "));
-    return p1?.detail?.http === 402;   // the target itself answered 402: not a 429, a 5xx or a refusal
+    return reportCacheable(reportOf(result.content?.[0]?.text));
   }
   return false;
 }
