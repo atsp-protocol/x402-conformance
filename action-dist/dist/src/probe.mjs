@@ -15,7 +15,7 @@ var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require
 var __esm = (fn, res12) => function __init() {
   return fn && (res12 = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res12;
 };
-var __commonJS = (cb, mod3) => function __require3() {
+var __commonJS = (cb, mod3) => function __require2() {
   return mod3 || (0, cb[__getOwnPropNames(cb)[0]])((mod3 = { exports: {} }).exports, mod3), mod3.exports;
 };
 var __export = (target, all) => {
@@ -20442,17 +20442,17 @@ var init_zod = __esm({
   }
 });
 
-// node_modules/@x402/core/dist/esm/chunk-N4QXZG2Z.mjs
-var NonEmptyString, Any, OptionalAny, NetworkSchemaV1, NetworkSchemaV2, NetworkSchema, PRINTABLE_ASCII_REGEX, ResourceInfoSchema, PaymentRequirementsV1Schema, PaymentRequiredV1Schema, PaymentPayloadV1Schema, PaymentRequirementsV2Schema, PaymentRequiredV2Schema, PaymentPayloadV2Schema, PaymentRequirementsSchema, PaymentRequiredSchema, PaymentPayloadSchema;
-var init_chunk_N4QXZG2Z = __esm({
-  "node_modules/@x402/core/dist/esm/chunk-N4QXZG2Z.mjs"() {
+// node_modules/@x402/core/dist/esm/chunk-Z7WXFCST.mjs
+var NonEmptyString, Any, OptionalAny, NetworkSchemaV1, NetworkSchemaV2, NetworkSchema, PRINTABLE_ASCII_REGEX, ResourceInfoSchema, PaymentRequirementsV1Schema, maxPaymentAccepts, PaymentRequiredV1Schema, PaymentPayloadV1Schema, PaymentRequirementsV2Schema, PaymentRequiredV2Schema, PaymentPayloadV2Schema, PaymentRequirementsSchema, PaymentRequiredSchema, PaymentPayloadSchema;
+var init_chunk_Z7WXFCST = __esm({
+  "node_modules/@x402/core/dist/esm/chunk-Z7WXFCST.mjs"() {
     init_zod();
     init_zod();
     NonEmptyString = external_exports.string().min(1);
-    Any = external_exports.record(external_exports.unknown());
-    OptionalAny = external_exports.record(external_exports.unknown()).optional().nullable();
+    Any = external_exports.record(external_exports.string(), external_exports.unknown());
+    OptionalAny = external_exports.record(external_exports.string(), external_exports.unknown()).optional().nullable();
     NetworkSchemaV1 = NonEmptyString;
-    NetworkSchemaV2 = external_exports.string().min(3).refine((val) => val.includes(":"), {
+    NetworkSchemaV2 = external_exports.string().regex(/^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$/, {
       message: "Network must be in CAIP-2 format (e.g., 'eip155:84532')"
     });
     NetworkSchema = external_exports.union([NetworkSchemaV1, NetworkSchemaV2]);
@@ -20479,10 +20479,11 @@ var init_chunk_N4QXZG2Z = __esm({
       asset: NonEmptyString,
       extra: OptionalAny
     });
+    maxPaymentAccepts = 1024;
     PaymentRequiredV1Schema = external_exports.object({
       x402Version: external_exports.literal(1),
       error: external_exports.string().optional(),
-      accepts: external_exports.array(PaymentRequirementsV1Schema).min(1)
+      accepts: external_exports.array(PaymentRequirementsV1Schema).min(1).max(maxPaymentAccepts)
     });
     PaymentPayloadV1Schema = external_exports.object({
       x402Version: external_exports.literal(1),
@@ -20503,7 +20504,7 @@ var init_chunk_N4QXZG2Z = __esm({
       x402Version: external_exports.literal(2),
       error: external_exports.string().nullish().transform((v) => v ?? void 0),
       resource: ResourceInfoSchema,
-      accepts: external_exports.array(PaymentRequirementsV2Schema).min(1),
+      accepts: external_exports.array(PaymentRequirementsV2Schema).min(1).max(maxPaymentAccepts),
       extensions: OptionalAny
     });
     PaymentPayloadV2Schema = external_exports.object({
@@ -20534,13 +20535,13 @@ var init_chunk_VE37GDG2 = __esm({
   }
 });
 
-// node_modules/@x402/core/dist/esm/chunk-MA7F3CLI.mjs
-var init_chunk_MA7F3CLI = __esm({
-  "node_modules/@x402/core/dist/esm/chunk-MA7F3CLI.mjs"() {
+// node_modules/@x402/core/dist/esm/chunk-2JTDTAJB.mjs
+var init_chunk_2JTDTAJB = __esm({
+  "node_modules/@x402/core/dist/esm/chunk-2JTDTAJB.mjs"() {
   }
 });
 
-// node_modules/@x402/core/dist/esm/chunk-XW2CWVLZ.mjs
+// node_modules/@x402/core/dist/esm/chunk-5NZ5Y6ZH.mjs
 function safeBase64Encode(data) {
   if (typeof globalThis !== "undefined" && typeof globalThis.btoa === "function") {
     const bytes = new TextEncoder().encode(data);
@@ -20562,19 +20563,13 @@ function safeBase64Decode(data) {
   return Buffer.from(data, "base64").toString("utf-8");
 }
 var Base64EncodedRegex;
-var init_chunk_XW2CWVLZ = __esm({
-  "node_modules/@x402/core/dist/esm/chunk-XW2CWVLZ.mjs"() {
+var init_chunk_5NZ5Y6ZH = __esm({
+  "node_modules/@x402/core/dist/esm/chunk-5NZ5Y6ZH.mjs"() {
     Base64EncodedRegex = /^[A-Za-z0-9+/]*={0,2}$/;
   }
 });
 
-// node_modules/@x402/core/dist/esm/chunk-BJTO5JO5.mjs
-var init_chunk_BJTO5JO5 = __esm({
-  "node_modules/@x402/core/dist/esm/chunk-BJTO5JO5.mjs"() {
-  }
-});
-
-// node_modules/@x402/core/dist/esm/chunk-FV2JN4FK.mjs
+// node_modules/@x402/core/dist/esm/chunk-RW7RPMXT.mjs
 function encodePaymentSignatureHeader(paymentPayload) {
   return safeBase64Encode(JSON.stringify(paymentPayload));
 }
@@ -20582,7 +20577,10 @@ function decodePaymentSignatureHeader(paymentSignatureHeader) {
   if (!Base64EncodedRegex.test(paymentSignatureHeader)) {
     throw new Error("Invalid payment signature header");
   }
-  return JSON.parse(safeBase64Decode(paymentSignatureHeader));
+  return requireDecodedJsonObject(
+    JSON.parse(safeBase64Decode(paymentSignatureHeader)),
+    "Payment signature header"
+  );
 }
 function encodePaymentRequiredHeader(paymentRequired) {
   return safeBase64Encode(JSON.stringify(paymentRequired));
@@ -20591,7 +20589,10 @@ function decodePaymentRequiredHeader(paymentRequiredHeader) {
   if (!Base64EncodedRegex.test(paymentRequiredHeader)) {
     throw new Error("Invalid payment required header");
   }
-  return JSON.parse(safeBase64Decode(paymentRequiredHeader));
+  return requireDecodedJsonObject(
+    JSON.parse(safeBase64Decode(paymentRequiredHeader)),
+    "Payment required header"
+  );
 }
 function encodePaymentResponseHeader(paymentResponse) {
   const buyerFacing = { ...paymentResponse };
@@ -20602,16 +20603,19 @@ function decodePaymentResponseHeader(paymentResponseHeader) {
   if (!Base64EncodedRegex.test(paymentResponseHeader)) {
     throw new Error("Invalid payment response header");
   }
-  return JSON.parse(safeBase64Decode(paymentResponseHeader));
+  return requireDecodedJsonObject(
+    JSON.parse(safeBase64Decode(paymentResponseHeader)),
+    "Payment response header"
+  );
 }
-var verifyResponseSchema, settleResponseSchema, supportedKindSchema, supportedResponseSchema;
-var init_chunk_FV2JN4FK = __esm({
-  "node_modules/@x402/core/dist/esm/chunk-FV2JN4FK.mjs"() {
-    init_chunk_N4QXZG2Z();
+var MAX_CONTROL_PLANE_RESPONSE_BYTES, verifyResponseSchema, settleResponseSchema, supportedKindSchema, supportedResponseSchema, AFTER_SETTLE_ABORTED, requireDecodedJsonObject;
+var init_chunk_RW7RPMXT = __esm({
+  "node_modules/@x402/core/dist/esm/chunk-RW7RPMXT.mjs"() {
+    init_chunk_Z7WXFCST();
     init_chunk_VE37GDG2();
-    init_chunk_MA7F3CLI();
-    init_chunk_XW2CWVLZ();
-    init_chunk_BJTO5JO5();
+    init_chunk_2JTDTAJB();
+    init_chunk_5NZ5Y6ZH();
+    MAX_CONTROL_PLANE_RESPONSE_BYTES = 1 << 20;
     verifyResponseSchema = external_exports.object({
       isValid: external_exports.boolean(),
       invalidReason: external_exports.string().nullish().transform((v) => v ?? void 0),
@@ -20644,18 +20648,24 @@ var init_chunk_FV2JN4FK = __esm({
       extensions: external_exports.array(external_exports.string()).default([]),
       signers: external_exports.record(external_exports.string(), external_exports.array(external_exports.string())).default({})
     });
+    AFTER_SETTLE_ABORTED = Symbol.for("x402.afterSettleAborted");
+    requireDecodedJsonObject = (value, headerLabel) => {
+      if (typeof value !== "object" || value === null || Array.isArray(value)) {
+        throw new Error(`${headerLabel} must decode to a JSON object`);
+      }
+      return value;
+    };
   }
 });
 
 // node_modules/@x402/core/dist/esm/http/index.mjs
 var init_http = __esm({
   "node_modules/@x402/core/dist/esm/http/index.mjs"() {
-    init_chunk_FV2JN4FK();
-    init_chunk_N4QXZG2Z();
+    init_chunk_RW7RPMXT();
+    init_chunk_Z7WXFCST();
     init_chunk_VE37GDG2();
-    init_chunk_MA7F3CLI();
-    init_chunk_XW2CWVLZ();
-    init_chunk_BJTO5JO5();
+    init_chunk_2JTDTAJB();
+    init_chunk_5NZ5Y6ZH();
   }
 });
 
@@ -26843,8 +26853,7 @@ var require_nacl_fast = __commonJS({
 // node_modules/@x402/core/dist/esm/utils/index.mjs
 var init_utils3 = __esm({
   "node_modules/@x402/core/dist/esm/utils/index.mjs"() {
-    init_chunk_XW2CWVLZ();
-    init_chunk_BJTO5JO5();
+    init_chunk_5NZ5Y6ZH();
   }
 });
 
@@ -40398,7 +40407,7 @@ var init_siwe = __esm({
   }
 });
 
-// node_modules/@x402/extensions/dist/esm/chunk-7HYFQDVS.mjs
+// node_modules/@x402/extensions/dist/esm/chunk-FBRMV2AJ.mjs
 function extractSolanaChainReference(chainId) {
   const [, reference] = chainId.split(":");
   return reference;
@@ -41128,12 +41137,9 @@ function wrapFetchWithSIWx(fetch2, signer) {
     if (clonedRequest.headers.has(SIGN_IN_WITH_X)) {
       throw new Error("SIWX authentication already attempted");
     }
-    const paymentNetwork = paymentRequired.accepts?.[0]?.network;
-    if (!paymentNetwork) {
-      return response;
-    }
+    const expectedSignatureType = isSolanaSigner(signer) ? "ed25519" : "eip191";
     const matchingChain = siwxExtension.supportedChains.find(
-      (chain2) => chain2.chainId === paymentNetwork
+      (chain2) => chain2.type === expectedSignatureType
     );
     if (!matchingChain) {
       return response;
@@ -41154,8 +41160,8 @@ function wrapFetchWithSIWx(fetch2, signer) {
   };
 }
 var import_tweetnacl, SIGN_IN_WITH_X, SIWxPayloadSchema, SOLANA_MAINNET, SOLANA_DEVNET, SOLANA_TESTNET, DEFAULT_MAX_AGE_MS, InMemorySIWxStorage;
-var init_chunk_7HYFQDVS = __esm({
-  "node_modules/@x402/extensions/dist/esm/chunk-7HYFQDVS.mjs"() {
+var init_chunk_FBRMV2AJ = __esm({
+  "node_modules/@x402/extensions/dist/esm/chunk-FBRMV2AJ.mjs"() {
     init_zod();
     init_ed25519();
     init_esm();
@@ -41179,7 +41185,7 @@ var init_chunk_7HYFQDVS = __esm({
       expirationTime: external_exports.string().optional(),
       notBefore: external_exports.string().optional(),
       requestId: external_exports.string().optional(),
-      resources: external_exports.array(external_exports.string()).optional(),
+      resources: external_exports.array(external_exports.string()).max(1024).optional(),
       signatureScheme: external_exports.enum(["eip191", "eip1271", "eip6492", "siws"]).optional(),
       signature: external_exports.string()
     });
@@ -41258,7 +41264,7 @@ __export(sign_in_with_x_exports, {
 });
 var init_sign_in_with_x = __esm({
   "node_modules/@x402/extensions/dist/esm/sign-in-with-x/index.mjs"() {
-    init_chunk_7HYFQDVS();
+    init_chunk_FBRMV2AJ();
   }
 });
 

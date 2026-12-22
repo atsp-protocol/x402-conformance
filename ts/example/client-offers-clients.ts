@@ -1,4 +1,4 @@
-// Clients for the C2 check. Each uses the stock @x402/fetch 2.28.0 wrapper over @x402/core's x402Client, with the
+// Clients for the C2 check. Each uses the stock @x402/fetch wrapper over @x402/core's x402Client, with the
 // loopback test signer for the exact scheme from the R20b clients (a well-formed payload, nothing holds value). The
 // policy is the client's own configuration: its networks and its maximum per payment in atomic units.
 //

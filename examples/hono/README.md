@@ -1,4 +1,4 @@
-# Quickstart: Hono (@x402/hono 2.28.0)
+# Quickstart: Hono (@x402/hono 2.34.0)
 
 The smallest paid route on this stack: one `GET` at $0.001 on Solana devnet (set `EXAMPLE_NETWORK=eip155:84532` for Base Sepolia). It reads its facilitator from `X402_FACILITATOR_URL` and its port from `PORT`.
 

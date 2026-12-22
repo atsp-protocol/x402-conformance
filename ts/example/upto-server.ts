@@ -4,7 +4,8 @@
 // work; ?units=N says how much work the request does. The control meters the work, caps the charge at the authorised
 // maximum, settles it through setSettlementOverrides' amount after the handler runs, and returns the SDK's
 // PAYMENT-RESPONSE. UPTO_FAULT shows what U1-U3 catch:
-//   no_cap        charges the metered amount even when it is above the maximum the client signed (U1)
+//   no_cap        charges the metered amount even when it is above the maximum the client signed (U1). @x402/core refuses
+//                 such an amount since 2.29.0, so this build raises the maximum it hands the SDK
 //   report_max    settles the metered amount but reports the authorised maximum in PAYMENT-RESPONSE (U2)
 //   upfront_flow  writes its own 402 whose upto offer declares extra.paymentFlow "upfront" (U3); the SDK refuses to
 //                 build that offer, so this build edits the PAYMENT-REQUIRED header the SDK wrote
@@ -78,7 +79,8 @@ export async function startUptoServer(facilitatorUrl: string, fault: UptoFault =
       const metered = units * UNIT_PRICE;
       const max = BigInt(r.paymentRequirements.amount);
       const charge = fault === "no_cap" || metered <= max ? metered : max;
-      const s: any = await app.processSettlement(r.paymentPayload, r.paymentRequirements, r.declaredExtensions, undefined,
+      const allowed = fault === "no_cap" ? { ...r.paymentRequirements, amount: String(charge) } : r.paymentRequirements;
+      const s: any = await app.processSettlement(r.paymentPayload, allowed, r.declaredExtensions, undefined,
         { amount: String(charge) }, r.beforeHandlerSettlement);
       if (!s?.success) return send(402, {}, { error: String(s?.errorReason ?? "settlement failed") });
       const headers: Record<string, string> = { ...(s.headers ?? {}) };

@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        row: [express-2.28.0, express-2.27.0, hono-2.28.0, fastapi-2.25.0, flask-2.25.0]
+        row: [express-2.34.0, express-2.28.0, express-2.27.0, hono-2.34.0, hono-2.28.0, fastapi-2.25.0, flask-2.25.0]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,16 +30,32 @@ jobs:
       - name: The stock Express example on the 2.27.0 packages, in a project of their own
         if: matrix.row == 'express-2.27.0'
         run: |
-          mkdir -p "$RUNNER_TEMP/x402-2.27.0" && cd "$RUNNER_TEMP/x402-2.27.0"
+          mkdir -p "$RUNNER_TEMP/express-2.27.0" && cd "$RUNNER_TEMP/express-2.27.0"
           npm init -y >/dev/null
           npm install --no-audit --no-fund @x402/express@2.27.0 @x402/core@2.27.0 @x402/svm@2.27.0 @x402/evm@2.27.0 express@4.22.3
           cp "$GITHUB_WORKSPACE/ts/dist/example/express-server.js" express-server.mjs
+      - name: The stock Express example on the 2.28.0 packages, in a project of their own
+        if: matrix.row == 'express-2.28.0'
+        run: |
+          mkdir -p "$RUNNER_TEMP/express-2.28.0" && cd "$RUNNER_TEMP/express-2.28.0"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund @x402/express@2.28.0 @x402/core@2.28.0 @x402/svm@2.28.0 @x402/evm@2.28.0 express@4.22.3
+          cp "$GITHUB_WORKSPACE/ts/dist/example/express-server.js" express-server.mjs
+      - name: The stock Hono example on the 2.28.0 packages, in a project of their own
+        if: matrix.row == 'hono-2.28.0'
+        run: |
+          mkdir -p "$RUNNER_TEMP/hono-2.28.0" && cd "$RUNNER_TEMP/hono-2.28.0"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund @x402/hono@2.28.0 @x402/core@2.28.0 @x402/svm@2.28.0 @x402/evm@2.28.0 hono@4.13.13 @hono/node-server@2.1.6
+          cp "$GITHUB_WORKSPACE/ts/dist/example/hono-server.js" hono-server.mjs
       - name: Probe the row
         run: |
           case "${{ matrix.row }}" in
-            express-2.28.0) port=47501; start="PORT=$port node ts/dist/example/express-server.js" ;;
-            express-2.27.0) port=47505; start="cd $RUNNER_TEMP/x402-2.27.0 && PORT=$port node express-server.mjs" ;;
-            hono-2.28.0)    port=47502; start="PORT=$port node ts/dist/example/hono-server.js" ;;
+            express-2.34.0) port=47501; start="PORT=$port node ts/dist/example/express-server.js" ;;
+            express-2.28.0) port=47506; start="cd $RUNNER_TEMP/express-2.28.0 && PORT=$port node express-server.mjs" ;;
+            express-2.27.0) port=47505; start="cd $RUNNER_TEMP/express-2.27.0 && PORT=$port node express-server.mjs" ;;
+            hono-2.34.0)    port=47502; start="PORT=$port node ts/dist/example/hono-server.js" ;;
+            hono-2.28.0)    port=47507; start="cd $RUNNER_TEMP/hono-2.28.0 && PORT=$port node hono-server.mjs" ;;
             fastapi-2.25.0) port=47503; start="PORT=$port python examples/python/fastapi_server.py" ;;
             flask-2.25.0)   port=47504; start="PORT=$port python examples/python/flask_server.py" ;;
           esac
