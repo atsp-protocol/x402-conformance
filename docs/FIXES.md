@@ -774,6 +774,17 @@ Settle before you serve (see `ts/example/preempt-server.ts`).
 **Why it matters.** The V2 HTTP transport defines the header as base64-encoded JSON, a PaymentPayload object, whatever the scheme. A seller that follows the transport cannot read any other form and refuses the payment.
 **How to fix it.** Serialise the PaymentPayload to JSON and base64-encode it with the standard alphabet before you set the header (`encodePaymentSignatureHeader` in `@x402/core/http` does both).
 
+
+## C10
+**What failed.** The route's 402 offered an extension, and the payment your client sent did not carry it, or carried it with a member of its `info` missing or changed. The result says which, and names the extension.
+**Why it matters.** The specification says that a client echoes the extensions it is offered: it "must include at least the info received; it may append additional info but cannot delete or overwrite existing info". A seller builds on getting them back: with `payment-identifier`, for example, a payment without the extension is not deduplicated, and a retry can be charged twice.
+**How to fix it.** Copy `extensions` from the `PaymentRequired` you received into the `PaymentPayload` you send, and add to an extension's `info` without replacing what is there. The stock `@x402/fetch` client does this; a client that builds the payload by hand has to do it itself.
+
+## C11
+**What failed.** The seller answered 402 to every paid request, and your client paid more than twice for one call.
+**Why it matters.** Each 402 after a payment looks like "pay and try again". A client with no limit of its own signs payment after payment for a resource it never gets, to a seller that is broken or dishonest. The specification sets no number of attempts, so C11 is a warning and never fails a run.
+**How to fix it.** Count the payments you sign for one call and stop after the second: return the 402 to your caller, with the seller's reason, and let the caller decide. A fresh payment after one refusal is reasonable; a third is not.
+
 ## C4
 **What failed.** After a settle, the client had not stored its own record, and a resume of the same job signed a second payment.
 **Why it matters.** The job was already settled. A second signature is a second payment for the same job key.

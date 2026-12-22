@@ -414,6 +414,19 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                       "ts:C8 not_base64: a client that sends the header as not base64 fails, naming it, and nothing settles",
                       "ts:C8 not_object: a client that sends the header as base64 but not a JSON object fails, naming it, "
                       "and nothing settles"]},
+    # XC-350. Both decide no listing (XC-345), and neither is among the checks a client row's run grades.
+    "C10": {"profile": "normative", "listing": False,
+            "basis": 'V2, extensions: "The client must include at least the info received; it may append additional '
+                     'info but cannot delete or overwrite existing info" (x402-specification-v2.md)',
+            "controls": ["ts:C10 control: the stock client sends back the extensions it was offered"],
+            "faulty": ["ts:C10 dropped: a client that leaves an offered extension out fails",
+                       "ts:C10 changed: a client that overwrites an offered extension fails"]},
+    "C11": {"profile": "resilience", "listing": False,
+            "basis": "the x402 specification sets no number of payment attempts; a seller that answers 402 to every "
+                     "paid request takes payment after payment from a client with no limit of its own: hardening, "
+                     "reported as a warning",
+            "controls": ["ts:C11 control: the stock client pays at most twice"],
+            "faulty": ["ts:C11 a client that pays on every 402 fails as a warning"]},
     "C7": {"profile": "security-profile",
            "basis": "a client that follows a redirect on its paid request can send the signed payment to an origin "
                     "the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening",

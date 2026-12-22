@@ -5,7 +5,7 @@
   "docs/check-ids.json"
  ],
  "counts": {
-  "normative": 47,
+  "normative": 48,
   "hardening": 53
  },
  "rows": [
@@ -108,6 +108,28 @@
    },
    "reason": null,
    "property": "V2 HTTP transport: PAYMENT-SIGNATURE carries base64-encoded JSON, a base64-encoded PaymentPayload object, whatever the scheme (transports-v2/http.md, the PAYMENT-SIGNATURE header and the header table)"
+  },
+  {
+   "id": "C10",
+   "class": "normative",
+   "profile": "normative",
+   "anchor": {
+    "spec_file": "specs/x402-specification-v2.md",
+    "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+    "line_start": 150,
+    "line_end": 150,
+    "quoted_text_sha256": "2cda3037cf951049ffefae864176e06ef695794064245badff0318b3bde9a24a"
+   },
+   "reason": null,
+   "property": "V2, extensions: \"The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info\" (x402-specification-v2.md)"
+  },
+  {
+   "id": "C11",
+   "class": "hardening",
+   "profile": "resilience",
+   "anchor": null,
+   "reason": "resilience: the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning",
+   "property": "the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning"
   },
   {
    "id": "D1",
@@ -898,14 +920,6 @@
    "anchor": null,
    "reason": "security-profile: HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served",
    "property": "HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served"
-  },
-  {
-   "id": "R32",
-   "class": "hardening",
-   "profile": "resilience",
-   "anchor": null,
-   "reason": "resilience: the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning",
-   "property": "the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning"
   },
   {
    "id": "S0",

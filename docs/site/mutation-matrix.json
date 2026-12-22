@@ -60,6 +60,36 @@
    ],
    "profile": "security-profile"
   },
+  "C10": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C10 dropped: a client that leaves an offered extension out fails' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C10 dropped: a client that leaves an offered extension out fails"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C10 changed: a client that overwrites an offered extension fails' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C10 changed: a client that overwrites an offered extension fails"
+    }
+   ],
+   "profile": "normative"
+  },
+  "C11": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C11 a client that pays on every 402 fails as a warning' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C11 a client that pays on every 402 fails as a warning"
+    }
+   ],
+   "profile": "resilience"
+  },
   "C2": {
    "caught": 2,
    "faults": [
@@ -1194,30 +1224,6 @@
    ],
    "profile": "security-profile"
   },
-  "R32": {
-   "caught": 3,
-   "faults": [
-    {
-     "caught": true,
-     "how": "a TypeScript test titled 'R32 the stock example fails as a warning' exists under ts/test/ (run by the ts CI job)",
-     "kind": "ts",
-     "ref": "ts:R32 the stock example fails as a warning"
-    },
-    {
-     "caught": true,
-     "how": "a TypeScript test titled 'R32 a server that exposes neither header fails as a warning' exists under ts/test/ (run by the ts CI job)",
-     "kind": "ts",
-     "ref": "ts:R32 a server that exposes neither header fails as a warning"
-    },
-    {
-     "caught": true,
-     "how": "a TypeScript test titled 'R32 a preflight that does not allow PAYMENT-SIGNATURE fails as a warning' exists under ts/test/ (run by the ts CI job)",
-     "kind": "ts",
-     "ref": "ts:R32 a preflight that does not allow PAYMENT-SIGNATURE fails as a warning"
-    }
-   ],
-   "profile": "resilience"
-  },
   "R4": {
    "caught": 2,
    "faults": [
@@ -1525,6 +1531,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "875e45d998ac06e471e9193657460da5620c96768f733714c95a2f30d9831174",
+ "generated_from": "aabb53472396e7e22b5088340ca93fd6e752471694fbf1032495b909e9e02832",
  "schema": "x402-conformance.mutation-matrix/1"
 }

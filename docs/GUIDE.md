@@ -225,6 +225,9 @@ Your client must:
 - **C7** not send `PAYMENT-SIGNATURE` on to another origin when its paid request is answered with a redirect
   (hardening) (`checkClientRedirect`)
 - **C8** send `PAYMENT-SIGNATURE` as base64-encoded JSON, a PaymentPayload object, as the V2 HTTP transport defines it
+- **C10** send back every extension the route offered, with the info it received unchanged (`checkClientEchoesExtensions`)
+- **C11** stop paying a seller that answers 402 to every paid request: at most two payments for one call; a warning,
+  since the specification sets no number (`checkClientStopsPaying`)
   (`checkClientHeaderEncoding`)
 
 A client that has no payment path by design (it hands a 402 back to its caller as an error) is graded **not

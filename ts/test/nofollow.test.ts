@@ -27,6 +27,8 @@ import { checkClientRejectsPaymentRequiredContent } from "../src/client-content.
 import { checkClientReportsPrice } from "../src/client-price.js";
 import { checkClientRedirect } from "../src/client-redirect.js";
 import { checkClientHeaderEncoding } from "../src/client-header.js";
+import { checkClientEchoesExtensions } from "../src/client-echo.js";
+import { checkClientStopsPaying } from "../src/client-repeat.js";
 import { checkPaymentRequired, fetch402 } from "../src/resource.js";
 import { probeMalformedHeader } from "../src/header.js";
 import { McpSession } from "../src/mcp-transport.js";
@@ -258,6 +260,8 @@ describe("nofollow", { concurrency: 4 }, () => {
         checkClientRedirect: (u, d) => L.checkClientRedirect(c, u, d),
         checkClientHeaderEncoding: (u, d) => L.checkClientHeaderEncoding(c, u, d),
         checkClientRetry: (u, d) => L.checkClientRetry(c, u, d, { settleDelayMs: 300 }),
+        checkClientEchoesExtensions: (u, d) => L.checkClientEchoesExtensions(c, u, d),
+        checkClientStopsPaying: (u) => L.checkClientStopsPaying(c, u),
       };
       const EXEMPT: Record<string, string> = {
         checkId: "a helper that reads a check's id from its name; it sends nothing",
@@ -299,6 +303,8 @@ describe("nofollow", { concurrency: 4 }, () => {
     ["C6", "all", 1, (u, d) => checkClientReportsPrice(noFollowClient, u, d)],
     ["C7", "all", 1, (u, d) => checkClientRedirect(noFollowClient, u, d)],
     ["C8", "all", 1, (u, d) => checkClientHeaderEncoding(noFollowClient, u, d)],
+    ["C10", "all", 1, (u, d) => checkClientEchoesExtensions(noFollowClient, u, d)],
+    ["C11", "all", 1, (u) => checkClientStopsPaying(noFollowClient, u)],
   ];
   for (const [name, mode, min, run] of clients) {
     test(`nofollow: client ${name}: the check's upstream requests send nothing to a 302's Location`, async () => {

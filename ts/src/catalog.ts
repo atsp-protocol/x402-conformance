@@ -312,6 +312,16 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "profile": "normative",
   "basis": "V2 HTTP transport: PAYMENT-SIGNATURE carries base64-encoded JSON, a base64-encoded PaymentPayload object, whatever the scheme (transports-v2/http.md, the PAYMENT-SIGNATURE header and the header table)"
  },
+ "C10": {
+  "profile": "normative",
+  "basis": "V2, extensions: \"The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info\" (x402-specification-v2.md)",
+  "listing": false
+ },
+ "C11": {
+  "profile": "resilience",
+  "basis": "the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning",
+  "listing": false
+ },
  "C7": {
   "profile": "security-profile",
   "basis": "a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening"
