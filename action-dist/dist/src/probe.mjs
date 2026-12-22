@@ -63953,7 +63953,7 @@ function check402(resp) {
     const p15 = { graded, problems: wrong.slice(0, 10) };
     if (wrong.length) {
       const w2 = wrong[0];
-      const q = JSON.stringify;
+      const q = (s5) => JSON.stringify(s5).replace(/[\u007f-\uffff]/g, (c4) => "\\u" + c4.charCodeAt(0).toString(16).padStart(4, "0"));
       p15.error = `offer ${w2.index} states the EIP-712 domain ${q(w2.offered.name)} version ${q(w2.offered.version)}; the token contract ${w2.asset} on ${w2.network} signs under ${q(w2.token.name)} version ${q(w2.token.version)}, so every payment for it is refused`;
     }
     out.push(r(P15, wrong.length === 0, p15));
