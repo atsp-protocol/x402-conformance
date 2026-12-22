@@ -17,7 +17,7 @@ import { localPort, NETWORKS, PortInUseError, startDouble, startDoubleBeside, ty
 import { probe, type Result } from "./probe.js";
 import { anonymise, funnelFooter, shareUrl } from "./corpus.js";
 import { makeReport, VIAS, type Kind, type Via } from "./report.js";
-import { check402, checkPaymentRequired, fetch402 } from "./resource.js";
+import { check402, checkPaymentRequired, fetch402, headersTooLarge, unreadable } from "./resource.js";
 import { createPacedFetch, DEFAULT_MIN_INTERVAL_MS, isLoopback, RequestBudgetExceeded, type PacedFetch } from "./pace.js";
 import { headNeedsPermission, probeUnpaidHead } from "./head-unpaid.js";
 import { liveRequestCount, MALFORMED_HEADERS, probeMalformedHeader } from "./header.js";
@@ -357,9 +357,20 @@ async function liveMain(o: Record<string, string>): Promise<number> {
   const skipped: string[] = [];
   const head = !headNeedsPermission(o.url, o["operator-permission"]);
   try {
-    const answer = await fetch402(o.url, { via: via(), fetch: f, timeoutMs: timeoutMs(o, 15_000) });
-    results = check402(answer) as Result[];
-    if (answer.status === 402) {
+    let answer: Awaited<ReturnType<typeof fetch402>> | null = null;
+    try {
+      answer = await fetch402(o.url, { via: via(), fetch: f, timeoutMs: timeoutMs(o, 15_000) });
+    } catch (e) {
+      // XC-352: headers too large for Node are a result under P6, as resource reports them; any other failure of the
+      // first request ends the run as before.
+      if (!headersTooLarge(e)) throw e;
+      results = unreadable(e) as Result[];
+      skipped.push("R16a and R24: the unpaid GET could not be read (its headers are larger than Node reads)");
+    }
+    if (answer) results = check402(answer) as Result[];
+    if (!answer) {
+      // nothing more can be graded: every further request would get the same headers
+    } else if (answer.status === 402) {
       if (head) {
         results.push(...await probeUnpaidHead(o.url, { fetch: f, unpaidGetStatus: answer.status,
           operatorPermission: o["operator-permission"] }));
