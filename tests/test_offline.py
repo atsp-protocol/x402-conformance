@@ -449,7 +449,7 @@ class Offline(unittest.TestCase):
         emitted |= {"C2"}
         emitted |= {"C1"}
         emitted |= {"R23"}
-        emitted |= {"R15"}
+        emitted |= {"R15", "R33"}
         emitted |= {"R16"}
         emitted |= {"R16a"}
         emitted |= {"R12", "R13"}

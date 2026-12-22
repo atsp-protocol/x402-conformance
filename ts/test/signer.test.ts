@@ -96,6 +96,7 @@ function paidRuns(u: string, dear: string) {
     probeCacheLeak: (d: any) => L.probeCacheLeak(u, d, { network: BASE_SEPOLIA, timeoutMs: 4000 }),
     probeAbort: (d: any) => L.probeAbort(u, d, { network: BASE_SEPOLIA, settleStartMs: 1500 } as any),
     probeDelivery: (d: any) => L.probeDelivery({ error: u }, d, { network: BASE_SEPOLIA, timeoutMs: 4000 }),
+    probeRefusedOrder: (d: any) => L.probeRefusedOrder(u, d, { network: BASE_SEPOLIA, timeoutMs: 4000 }),
     probeStatus: (d: any) => L.probeStatus({ paid: { url: u, status: 200 } } as any, d, { network: BASE_SEPOLIA, timeoutMs: 4000 }),
     probeBinding: (d: any) => L.probeBinding({ cheap: u, expensive: dear }, d, BASE_SEPOLIA),
     probeVerifyFaults: (d: any) => L.probeVerifyFaults(u, d, { network: BASE_SEPOLIA, timeoutMs: 600 }),
@@ -456,6 +457,7 @@ async function offLoopbackRuns(permission?: string) {
     probeCacheLeak: async () => L.probeCacheLeak(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
     probeAbort: async () => L.probeAbort(await via(cheap.url), d, { network: BASE_SEPOLIA, settleStartMs: 1500, ...op } as any),
     probeDelivery: async () => L.probeDelivery({ error: await via(cheap.url) }, d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
+    probeRefusedOrder: async () => L.probeRefusedOrder(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
     probeStatus: async () => L.probeStatus({ paid: { url: await via(cheap.url), status: 200 } } as any, d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
     // probeBinding stops after a refused R11 control, so each of its three paid paths runs on its own.
     probeBinding: async () => L.probeBinding({ cheap: await via(cheap.url), expensive: await via(dear.url) }, d, BASE_SEPOLIA, op),

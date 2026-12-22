@@ -1458,6 +1458,16 @@
    "faulty_builds": 3
   },
   {
+   "id": "R33",
+   "result": "ran",
+   "route": "library only: `probeRefusedOrder` from `x402-conformance-svm`",
+   "walked": [
+    "probeRefusedOrder"
+   ],
+   "controls": 2,
+   "faulty_builds": 2
+  },
+  {
    "id": "R4",
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)",
@@ -1690,8 +1700,8 @@
   }
  ],
  "counts": {
-  "catalogue": 109,
-  "ran": 109,
+  "catalogue": 110,
+  "ran": 110,
   "not_run": 0
  },
  "listed": {

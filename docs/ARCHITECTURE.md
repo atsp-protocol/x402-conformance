@@ -75,6 +75,7 @@ flowchart LR
 | `ts/src/client-price.ts` | C6: a client that reports a 402's price reports PAYMENT-REQUIRED's amount and network, read through a recording proxy that makes the body disagree |
 | `ts/src/client-redirect.ts` | C7: after a paid request, a redirect to another origin does not receive PAYMENT-SIGNATURE, read through a recording proxy that answers the paid request with 302 to a second loopback origin |
 | `ts/src/settle-fault.ts` | R25: a server that fails after the facilitator reported a successful settlement names the payment (PAYMENT-RESPONSE or the transaction) or serves the content |
+| `ts/src/refused-order.ts` | R33 (XC-403): an order that the seller's handler refuses with a 4xx other than 402 is not charged, or the answer names the transaction; a warning that decides no listing |
 | `ts/src/verify-faults.ts` | R27: /verify timeout, 5xx, non-JSON, truncated, dropped or refused answers must fail closed (no content, no success PAYMENT-RESPONSE, no /settle, no handler execution) |
 | `ts/src/body-binding.ts` | R11g: a payment quoted for a cheaper POST request body presented with a dearer body is refused before /settle |
 | `ts/src/same-payment.ts` | R28: concurrent requests carrying the identical signed payment are served at most once and call /settle once |
