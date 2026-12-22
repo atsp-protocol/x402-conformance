@@ -140,7 +140,7 @@ class DocIntegrity(unittest.TestCase):
 REFERENCE = re.compile(r"x402-conformance(/\.github/workflows/conformance\.yml)?@(v\d+(?:\.\d+)*)")
 
 
-def reference_files() -> list[Path]:
+def reference_files() -> list[pathlib.Path]:
     files = [ROOT / "README.md", ROOT / "AGENTS.md"]
     files += [p for p in (ROOT / "docs").rglob("*") if p.is_file() and p.suffix in (".md", ".html", ".txt", ".yml")]
     files += [p for p in (ROOT / "kits").rglob("*") if p.is_file() and p.suffix in (".md", ".yml", ".txt")]
@@ -160,7 +160,8 @@ class WorkflowReference(unittest.TestCase):
             text = p.read_text(encoding="utf-8", errors="replace")
             seen += sum(1 for form, _ in REFERENCE.findall(text) if form)
             for workflow_form in (True, False):
-                self.assertEqual(wrong_references(text, workflow_form), [], f"{p.relative_to(ROOT)}: must be {MAJOR} or a release")
+                wrong = wrong_references(text, workflow_form)
+                self.assertEqual(wrong, [], f"{p.relative_to(ROOT)}: must be {MAJOR} or a release")
         self.assertTrue(seen, "no reference of the workflow's form at all")
 
     def test_a_planted_workflow_reference_at_another_major_tag_fails(self):

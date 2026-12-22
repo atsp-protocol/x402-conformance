@@ -261,7 +261,7 @@ your own code or your own testnet endpoint.
 ### Listed automatically
 
 A row skips the hand review only when the project's own CI ran the suite's reusable workflow and every check that
-workflow grades passed. Call it from a job in your repository, at `@v1` or at the pinned release tag:
+workflow grades passed. Call it from a job in your repository, at `@v2` or at the pinned release tag:
 
 ```yaml
 jobs:
