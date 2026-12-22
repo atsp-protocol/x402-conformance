@@ -56,6 +56,8 @@ RUNS["C5"] = "library only: `checkClientRejectsPaymentRequiredContent` from `x40
 RUNS["C6"] = "library only: `checkClientReportsPrice` from `x402-conformance-svm`, loopback"
 RUNS["C7"] = "library only: `checkClientRedirect` from `x402-conformance-svm`, loopback"
 RUNS["C8"] = "library only: `checkClientHeaderEncoding` from `x402-conformance-svm`, loopback"
+RUNS["C10"] = "library only: `checkClientEchoesExtensions` from `x402-conformance-svm`, loopback"
+RUNS["C11"] = "library only: `checkClientStopsPaying` from `x402-conformance-svm`, loopback"
 for _i in ("R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"):
     RUNS[_i] = ("`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, "
                 "MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)")
@@ -158,7 +160,7 @@ for _i in (i for i in RUNS if i.startswith("C")):
 # The statuses a result can carry besides pass and fail.
 #   unsupported     nothing was graded: the target offers nothing this check can grade, or it was not run
 #   not_applicable  the check does not apply to this target
-NOT_APPLICABLE = {"P1", "C2", "C3", "C5", "C6", "C7", "C8"}
+NOT_APPLICABLE = {"P1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11"}
 NEVER_UNSUPPORTED = {i for i in RUNS if i[0] in "SFP"} | {"C4"}
 
 

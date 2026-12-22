@@ -10,7 +10,9 @@ import { payingClient } from "../example/client-version-clients.js";
 async function run(client: (u: string) => Promise<Response>) {
   const double = await startDouble(0);
   const s = await startRetryServer(double.url, "", BASE_SEPOLIA);
-  try { return { r: await checkClientStopsPaying(client, s.url), calls: double.calls.length }; }
+  // the route asks its facilitator what it supports when it starts: only /verify and /settle would be a payment
+  const paid = () => double.calls.filter((c) => c.path === "/verify" || c.path === "/settle").length;
+  try { return { r: await checkClientStopsPaying(client, s.url), calls: paid() }; }
   finally { await s.close(); await double.close(); }
 }
 

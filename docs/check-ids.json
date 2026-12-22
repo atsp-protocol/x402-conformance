@@ -609,6 +609,24 @@
       "status": "active"
     },
     {
+      "id": "C10",
+      "profile": "normative",
+      "property": "V2, extensions: \"The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info\" (x402-specification-v2.md)",
+      "basis": "V2, extensions: \"The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info\" (x402-specification-v2.md)",
+      "first_release": "v2.0.0",
+      "status": "active",
+      "listing": false
+    },
+    {
+      "id": "C11",
+      "profile": "resilience",
+      "property": "the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning",
+      "basis": "the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning",
+      "first_release": "v2.0.0",
+      "status": "active",
+      "listing": false
+    },
+    {
       "id": "C7",
       "profile": "security-profile",
       "property": "a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening",
@@ -1324,6 +1342,17 @@
         "line_start": 59,
         "line_end": 60,
         "quoted_text_sha256": "0e4f04c9c894790835394128bd598217cd3d28c3b1fcfae3cb38bc0ad065c510"
+      }
+    },
+    {
+      "id": "C10",
+      "profile": "normative",
+      "anchor": {
+        "spec_file": "specs/x402-specification-v2.md",
+        "upstream_commit": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+        "line_start": 150,
+        "line_end": 150,
+        "quoted_text_sha256": "2cda3037cf951049ffefae864176e06ef695794064245badff0318b3bde9a24a"
       }
     },
     {

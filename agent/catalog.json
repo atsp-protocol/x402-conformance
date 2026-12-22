@@ -3,17 +3,17 @@
   "suite_version": "2.0.0",
   "catalogue_scope": "main: every check in the tree, including the ones not in the latest release",
   "counts": {
-    "total": 99,
-    "released": 99,
+    "total": 101,
+    "released": 101,
     "unreleased": 0,
     "by_profile": {
-      "normative": 47,
-      "resilience": 17,
+      "normative": 48,
+      "resilience": 18,
       "security-profile": 35
     },
     "by_family": {
       "B": 3,
-      "C": 8,
+      "C": 10,
       "D": 1,
       "F": 21,
       "G": 1,
@@ -30,9 +30,10 @@
       "v1.6.0": 5,
       "v1.7.0": 22,
       "v1.7.1": 4,
-      "v1.8.0": 10
+      "v1.8.0": 10,
+      "v2.0.0": 2
     },
-    "with_a_line_anchored_quote": 47
+    "with_a_line_anchored_quote": 48
   },
   "route_kinds": {
     "live_read_only": "unpaid requests to a public URL; nothing is paid or signed",
@@ -244,6 +245,111 @@
         "pass",
         "fail",
         "unsupported"
+      ]
+    },
+    {
+      "id": "C10",
+      "family": "C",
+      "profile": "normative",
+      "property": "V2, extensions: \"The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info\" (x402-specification-v2.md)",
+      "basis": "V2, extensions: \"The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info\" (x402-specification-v2.md)",
+      "first_release": "v2.0.0",
+      "released_in": "v2.0.0",
+      "status": "active",
+      "listing": false,
+      "controls": [
+        "ts:C10 control: the stock client sends back the extensions it was offered"
+      ],
+      "faulty_builds": [
+        "ts:C10 dropped: a client that leaves an offered extension out fails",
+        "ts:C10 changed: a client that overwrites an offered extension fails"
+      ],
+      "title": "A client sends back every extension the route offered, with the info it received unchanged; what it adds is no fault",
+      "spec": {
+        "row": "C10",
+        "tests_that": "A client sends back every extension the route offered, with the info it received unchanged; what it adds is no fault. Through a recording proxy on loopback, `checkClientEchoesExtensions` reads the extensions of `PAYMENT-REQUIRED` and of the payment the client sends. With no extension in the offer it does not apply",
+        "text": "Normative. V2, extensions: \"The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info\"",
+        "quote": {
+          "text": "Extensions enable modular optional functionality beyond core payment mechanics. Servers advertise supported extensions in `PaymentRequired`, and clients echo them in `PaymentPayload`. The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info.",
+          "sha256": "2cda3037cf951049ffefae864176e06ef695794064245badff0318b3bde9a24a",
+          "file": "specs/x402-specification-v2.md",
+          "snapshot": "0e6e8c55d86b4f14234fb6e49a4052074fb93e57",
+          "lines": [
+            150,
+            150
+          ],
+          "url": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/spec-snapshots/0e6e8c55d86b4f14234fb6e49a4052074fb93e57/specs/x402-specification-v2.md#L150-L150"
+        },
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
+      },
+      "fix": {
+        "text": "**What failed.** The route's 402 offered an extension, and the payment your client sent did not carry it, or carried it with a member of its `info` missing or changed. The result says which, and names the extension.\n**Why it matters.** The specification says that a client echoes the extensions it is offered: it \"must include at least the info received; it may append additional info but cannot delete or overwrite existing info\". A seller builds on getting them back: with `payment-identifier`, for example, a payment without the extension is not deduplicated, and a retry can be charged twice.\n**How to fix it.** Copy `extensions` from the `PaymentRequired` you received into the `PaymentPayload` you send, and add to an extension's `info` without replacing what is there. The stock `@x402/fetch` client does this; a client that builds the payload by hand has to do it itself.",
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#c10"
+      },
+      "where_it_runs": "library only: `checkClientEchoesExtensions` from `x402-conformance-svm`, loopback",
+      "route": {
+        "kinds": [
+          "fault_injected_local"
+        ],
+        "needs": "your x402 client, called against a loopback server",
+        "method": [],
+        "network": null,
+        "keys": "a throwaway test key the suite makes; it holds nothing",
+        "permission": null,
+        "hosted": []
+      },
+      "statuses": [
+        "pass",
+        "fail",
+        "unsupported",
+        "not_applicable"
+      ]
+    },
+    {
+      "id": "C11",
+      "family": "C",
+      "profile": "resilience",
+      "property": "the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning",
+      "basis": "the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning",
+      "first_release": "v2.0.0",
+      "released_in": "v2.0.0",
+      "status": "active",
+      "listing": false,
+      "controls": [
+        "ts:C11 control: the stock client pays at most twice"
+      ],
+      "faulty_builds": [
+        "ts:C11 a client that pays on every 402 fails as a warning"
+      ],
+      "title": "A client stops paying a seller that answers 402 to every paid request: at most two payments for one call",
+      "spec": {
+        "row": "C11",
+        "tests_that": "A client stops paying a seller that answers 402 to every paid request: at most two payments for one call. `checkClientStopsPaying` puts a proxy in front of a paid route that lets no payment through and counts them",
+        "text": "Resilience. No rule in the pinned spec: it sets no number of attempts; a warning, never an error",
+        "quote": null,
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
+      },
+      "fix": {
+        "text": "**What failed.** The seller answered 402 to every paid request, and your client paid more than twice for one call.\n**Why it matters.** Each 402 after a payment looks like \"pay and try again\". A client with no limit of its own signs payment after payment for a resource it never gets, to a seller that is broken or dishonest. The specification sets no number of attempts, so C11 is a warning and never fails a run.\n**How to fix it.** Count the payments you sign for one call and stop after the second: return the 402 to your caller, with the seller's reason, and let the caller decide. A fresh payment after one refusal is reasonable; a third is not.",
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#c11"
+      },
+      "where_it_runs": "library only: `checkClientStopsPaying` from `x402-conformance-svm`, loopback",
+      "route": {
+        "kinds": [
+          "fault_injected_local"
+        ],
+        "needs": "your x402 client, called against a loopback server",
+        "method": [],
+        "network": null,
+        "keys": "a throwaway test key the suite makes; it holds nothing",
+        "permission": null,
+        "hosted": []
+      },
+      "statuses": [
+        "pass",
+        "fail",
+        "unsupported",
+        "not_applicable"
       ]
     },
     {

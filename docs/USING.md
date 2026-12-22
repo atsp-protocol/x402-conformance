@@ -243,7 +243,9 @@ double)` (R23). A client check takes your client as a function that fetches a UR
 url, double, { networks, maxAmount })` (C2) and `checkClientKeepsV2(client, url, double)` (C3). Since 1.7.1 there are
 three more client checks, each behind a recording proxy on loopback: `checkClientReportsPrice(client, url, double)` (C6;
 here the client returns or throws whatever it hands its caller on a 402), `checkClientRedirect(client, url, double)`
-(C7) and `checkClientHeaderEncoding(client, url, double)` (C8); and one more for your server,
+(C7) and `checkClientHeaderEncoding(client, url, double)` (C8); two more for a client, new in 2.0.0:
+`checkClientEchoesExtensions(client, url, double)` (C10: it sends back the extensions it was offered) and
+`checkClientStopsPaying(client, url)` (C11: it stops paying a seller that never serves; a warning); and one more for your server,
 `probeSettleFault(url, double, { hook })` (R25), where `hook` is a loopback URL of yours that makes the server's next
 step after a settlement fail; without it R25 is reported as unsupported. C2 and C3 take a last
 argument `{ signsPayments: false }` for a client with no payment path by design: if it signs nothing, the result is

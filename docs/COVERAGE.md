@@ -10,7 +10,7 @@ anchor) or hardening (beyond the spec, with the reason), and gives the count of 
 
 <!-- generated from src/x402conf/spec.py by tools/build_coverage.py; edit RUNS there, not this block -->
 
-## Checks: 99 in the catalogue
+## Checks: 101 in the catalogue
 
 - **S**: Facilitator, `GET /supported` (S0 to S4 live; S5 offline): S0, S1, S2, S3, S4, S5 (6 checks)
 - **P**: Any paid URL's 402 answer, one unpaid GET: P1, P2, P3, P4, P5, P6, P7, P9, P10 (9 checks)
@@ -18,14 +18,14 @@ anchor) or hardening (beyond the spec, with the reason), and gives the count of 
 - **D**: A facilitator's discovery API (Bazaar), GET only: D1 (1 checks)
 - **R**: Resource server behind the facilitator double: R0, R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R11a, R11b, R11c, R11d, R11e, R11f, R11g, R12, R13, R14, R15, R16, R16a, R17, R18, R19, R20, R20a, R20b, R20c, R21, R22, R23, R24, R25, R27, R28, R29, R30, R31 (42 checks)
 - **G**: An A2A agent's paid skill, against the HTTP route it mirrors: G1 (1 checks)
-- **C**: Client, through a recording proxy: C1, C2, C3, C4, C5, C6, C7, C8 (8 checks)
+- **C**: Client, through a recording proxy: C1, C2, C3, C4, C5, C6, C7, C8, C10, C11 (10 checks)
 - **W**: Sign-in-with-x on a paid route, behind the facilitator double: W1, W2, W3 (3 checks)
 - **U**: The upto scheme on a paid route, behind the scheme double: U1, U2, U3 (3 checks)
 - **B**: The batch-settlement scheme on a paid route and its redemption runs, behind the scheme double: B1, B2, B3 (3 checks)
 - **X**: Paid MCP tools, over the MCP transport (JSON-RPC over Streamable HTTP): X1, X2 (2 checks)
 
-By profile: 47 normative (the spec says MUST), 35 security
-profile (a hardening rule the spec leaves open), 17 resilience (behaviour under failure).
+By profile: 48 normative (the spec says MUST), 35 security
+profile (a hardening rule the spec leaves open), 18 resilience (behaviour under failure).
 Every check has at least one control that passes and one faulty build it catches, and CI runs every one of them
 (`tests/test_offline.py`, `ts/test/`).
 
@@ -42,6 +42,8 @@ Every check has at least one control that passes and one faulty build it catches
 | C6 | security-profile | a client that reports the price of a 402 to its caller reports PAYMENT-REQUIRED's amount and network, which is canonical in the V2 HTTP transport, not a JSON body that disagrees with it; reporting a price is not a spec rule, so this is hardening | library only: `checkClientReportsPrice` from `x402-conformance-svm`, loopback | 1 | 2 |
 | C7 | security-profile | a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening | library only: `checkClientRedirect` from `x402-conformance-svm`, loopback | 2 | 1 |
 | C8 | normative | V2 HTTP transport: PAYMENT-SIGNATURE carries base64-encoded JSON, a base64-encoded PaymentPayload object, whatever the scheme (transports-v2/http.md, the PAYMENT-SIGNATURE header and the header table) | library only: `checkClientHeaderEncoding` from `x402-conformance-svm`, loopback | 1 | 3 |
+| C10 | normative | V2, extensions: "The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info" (x402-specification-v2.md) | library only: `checkClientEchoesExtensions` from `x402-conformance-svm`, loopback | 1 | 2 |
+| C11 | resilience | the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning | library only: `checkClientStopsPaying` from `x402-conformance-svm`, loopback | 1 | 1 |
 | D1 | normative | V2 8 and the bazaar extension: GET /discovery/resources returns x402Version, items and pagination (limit, offset, total), GET /discovery/search returns resources; every item has resource, type, x402Version, accepts and lastUpdated (8.3), and limit and the network filter are honoured | library only: `checkDiscovery` from `x402-conformance-svm` (GET only) | 1 | 2 |
 | F1 | normative | V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed | `x402conf offline`, `x402conf demo`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet) | 1 | 2 |
 | F2 | normative | SVM exact 1.1 and V2 9: an amount below the requirement is rejected | `x402conf offline`, `x402conf demo`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet) | 1 | 1 |

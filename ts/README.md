@@ -127,6 +127,8 @@ them.
 | C6 | `checkClientReportsPrice(client, url, double)` | when you report a 402's price to your caller, report `PAYMENT-REQUIRED`'s amount and network, not a JSON body that disagrees |
 | C7 | `checkClientRedirect(client, url, double, { sameOrigin? })` | send your paid request with redirect 'manual', or drop `PAYMENT-SIGNATURE` before you follow a redirect, so another origin never receives the signed payment |
 | C8 | `checkClientHeaderEncoding(client, url, double)` | send `PAYMENT-SIGNATURE` as base64-encoded JSON, never raw JSON or another encoding |
+| C10 | `checkClientEchoesExtensions(client, url, double)` | send back every extension the route offered, with the info it received unchanged; what you add is no fault |
+| C11 | `checkClientStopsPaying(client, url)` | stop after two payments when the seller answers 402 to every paid request (a warning: the specification sets no number) |
 | W1-W3 | `probeSiwx(url, double)` | on a paid route that declares sign-in-with-x: check `domain` and `uri` against the configured origin, never `Host` (W1); take each nonce once (W2); refuse a stale, future or expired message (W3). Needs `@x402/extensions` and `viem` |
 
 C2 and C3 take `{ signsPayments: false }` for a client that has no payment path by design: if it signs nothing the
