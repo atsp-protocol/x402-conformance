@@ -100,14 +100,22 @@ def outcomes(doc: object) -> list[str]:
         if na_ok and st == "not_applicable":  # the reader keeps a probe's not_applicable; an external check has none
             return "na"
         return "pass" if (ok is True and st in (None, "pass")) or (st == "pass" and "pass" not in c) else "other"
+    src = os.path.join(ROOT, "src")
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    from x402conf.tiers import decides_listing
+
+    def counts(c: object) -> bool:   # XC-345: a check that decides no listing is no outcome of the run
+        name = str(c.get("id") or c.get("check") or "") if isinstance(c, dict) else ""
+        return decides_listing(name.split()[0] if name.split() else "")
     results = doc.get("results")
     for r in results if isinstance(results, list) else ["-"]:
         if isinstance(r, dict) and "checks" in r:
             checks = r.get("checks")
             if not isinstance(checks, list) or (r.get("error") and not checks):
                 out.append("other")
-            out += [one(c, False) for c in checks] if isinstance(checks, list) else []
-        else:
+            out += [one(c, False) for c in checks if counts(c)] if isinstance(checks, list) else []
+        elif counts(r):
             out.append(one(r, True))
     return out
 

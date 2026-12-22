@@ -260,6 +260,7 @@ def _catalog(root: str) -> tuple[dict[str, object], dict[str, object]]:
             "first_release": entry["first_release"],
             "released_in": entry["first_release"],
             "status": entry["status"],
+            **({"listing": False} if cat.get("listing") is False else {}),   # XC-345: it decides no listing
             "controls": cat.get("controls", []),
             "faulty_builds": cat.get("faulty", []),
             **_full(root, check_id, entry["property"], anchors.get(check_id), rows, fixes, cov),

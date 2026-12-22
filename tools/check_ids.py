@@ -149,6 +149,7 @@ def make_entry(cid: str, meta: dict[str, Any], first: str, status: str) -> dict[
         "basis": basis,
         "first_release": first,
         "status": status,
+        **({"listing": False} if meta.get("listing") is False else {}),   # XC-345: it decides no listing
     }
 
 

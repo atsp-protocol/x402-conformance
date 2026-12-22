@@ -153,6 +153,7 @@ def passing(run_json: object) -> bool:
     res = run_json.get("results")
     if not isinstance(res, dict) or not res:
         return False
+    res = _tool("attestation").T.for_listing(res)   # XC-345: a check that decides no listing is not read here
     statuses = [e.get("status") if isinstance(e, dict) else None for e in res.values()]
     if any(s not in ("pass", "not_applicable", "not_run") for s in statuses):
         return False

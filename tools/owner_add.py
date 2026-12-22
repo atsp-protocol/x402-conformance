@@ -314,7 +314,7 @@ def package_run(o: dict[str, str], private: Path, cl: dict[str, Any]) -> dict[st
     for r in doc.get("results") if isinstance(doc.get("results"), list) else []:
         for c in (r.get("checks") if isinstance(r, dict) and isinstance(r.get("checks"), list) else [r]):
             got = outcomes({"results": [{"checks": [c]} if c is not r else c]})
-            if got != ["na"]:
+            if got and got != ["na"]:   # XC-345: outcomes() leaves out a check that decides no listing
                 cid = str(c.get("check") or c.get("id") or "") if isinstance(c, dict) else ""
                 checks.append({"id": cid.split()[0] if cid else "?", "pass": got == ["pass"]})
     return {"passed": MR.all_passed(doc), "checks": checks, "suite": {"version": suite_version(suite)},

@@ -351,6 +351,11 @@ A proposal of the hourly discovery that I close is not opened again for that pro
 removal goes the same way: 24 hours, and the reason (the topic is gone, or 14 days without a passing run) is read again
 before it is merged.
 
+A check added after 1.8.0 decides no listing until I say otherwise, after a notice to the listed projects. It is run and
+its result is shown to the project like any other; it is no reason for or against a row, a tier or a count
+(`"listing": false` in its entry of `docs/check-ids.json`). A run signed at the release before the pinned one is held to
+the checks that release had.
+
 A row is listed only with consent recorded in the issue or the PR, and only from a run that passed every check it ran.
 A failing check goes to the project privately; the matrix never shows it.
 
