@@ -23,12 +23,44 @@ export const START_HEADER = "x-container-start-ms";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** A 503 an MCP client can retry, with the reason in the body. */
-export function unavailable(message) {
-  return new Response(JSON.stringify({ error: message }), {
-    status: 503,
-    headers: { "content-type": "application/json", "retry-after": String(RETRY_AFTER_S) },
+// Every 429 and 503 of the front is built by `refusal` (XC-360): whether anything ran, when to come back, and an id to quote,
+// in the JSON body and as headers. The server inside has the same function in ts/mcp/src/refusal.ts, and
+// ts/mcp/test/refusal.test.ts holds the two equal.
+const FORM = /^[0-9a-f]{32}$/;
+const HEADER = "x-request-id";
+
+/** The id a request came with when it has the form, else sixteen random bytes. It holds nothing of the caller and decides
+ *  nothing: it is never read to count, to admit or to identify. */
+export const requestId = (sent) => typeof sent === "string" && FORM.test(sent) ? sent
+  : [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+/** The same request with an id in X-Request-Id: the one it has, or a new one. */
+export function withRequestId(request) {
+  const id = requestId(request.headers.get(HEADER));
+  if (request.headers.get(HEADER) === id) return request;
+  const named = new Request(request);
+  named.headers.set(HEADER, id);
+  return named;
+}
+export const idOf = (request) => requestId(request.headers.get(HEADER));
+
+/** One refusal. `ran` is false when nothing ran, and null when the request was passed on and no answer came back. */
+export function refusal(status, { error, notDone, ran = false, retryAfterS, id = requestId() }, more = {}) {
+  const f = { ran, not_done: notDone, retry_after_s: retryAfterS, request_id: id };
+  return new Response(JSON.stringify({ ...(more.rpc === undefined ? { error }
+    : { jsonrpc: "2.0", error: { code: more.rpc, message: error, data: f }, id: null }), ...more.fields, ...f }), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store", "retry-after": String(retryAfterS),
+      [HEADER]: id, "x-ran": ran === null ? "unknown" : "false", ...more.headers },
   });
+}
+
+/** A 503 a client can retry. `passed` says that the request had gone to the container: then nobody here can
+ *  say whether it ran, and the answer does not claim it. */
+export function unavailable(message, { id, passed = false } = {}) {
+  return refusal(503, { error: message, id, retryAfterS: RETRY_AFTER_S, ran: passed ? null : false,
+    notDone: passed ? "the request was passed on and no answer came back: it is not known whether it ran. After a paid request send the "
+      + "same payment again, never a second one" : "the request was not passed on: no tool was called, no check was run and nothing was charged" });
 }
 
 async function withDeadline(promise, ms, message) {
@@ -109,17 +141,20 @@ async function ready(container, key, until, env) {
  *  and charges nobody for an answer that nobody gets (XC-405). */
 export async function containerFetch(request, container, { startTimeoutMs = START_TIMEOUT_MS,
     answerTimeoutMs = ANSWER_TIMEOUT_MS, env = {}, key = container } = {}) {
-  const arrived = Date.now();
+  const arrived = Date.now(), id = idOf(request);
+  let passed = false;
   const givenUp = new AbortController();
   try {
     const { ok, held } = await ready(container, key, arrived + startTimeoutMs, env);
-    if (!ok) return unavailable("the MCP container did not start in time");
+    if (!ok) return unavailable("the MCP container did not start in time", { id });
     const waited = Date.now() - arrived;
     const url = new URL(request.url);
     url.protocol = "http:";
     url.host = "container";
     const forwarded = new Request(new Request(url, request), { signal: AbortSignal.any([request.signal, givenUp.signal]) });
     forwarded.headers.delete("host");
+    forwarded.headers.set("x-request-id", id);
+    passed = true;
     const answer = await withDeadline(container.getTcpPort(PORT).fetch(forwarded), answerTimeoutMs,
       "the MCP container did not answer in time");
     if (!held) return answer;
@@ -128,7 +163,7 @@ export async function containerFetch(request, container, { startTimeoutMs = STAR
     return told;
   } catch {
     givenUp.abort();
-    return unavailable("the MCP container is unavailable");
+    return unavailable("the MCP container is unavailable", { id, passed });
   }
 }
 
@@ -137,7 +172,8 @@ let inProgress = 0;   // in this copy of the Worker
 export const instanceFor = (n) => `pool-${Math.floor(n / PER_INSTANCE) % POOL}`;
 
 /** The front Worker: health from the Worker itself, everything else through the container, never an uncaught throw. */
-export async function handleFetch(request, env, opts = {}) {
+export async function handleFetch(asked, env, opts = {}) {
+  const request = withRequestId(asked);
   if (new URL(request.url).pathname === "/healthz") {
     return new Response("ok", { status: 200, headers: { "content-type": "text/plain" } });
   }
@@ -145,7 +181,7 @@ export async function handleFetch(request, env, opts = {}) {
   try {
     return await env.MCP.getByName(name).fetch(request);
   } catch {
-    return unavailable("the MCP container is unavailable");
+    return unavailable("the MCP container is unavailable", { id: idOf(request), passed: true });
   } finally {
     inProgress--;
   }

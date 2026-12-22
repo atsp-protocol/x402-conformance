@@ -15,6 +15,8 @@ QUEUE = "ts/mcp/src/queue.ts"
 HTTP = "ts/mcp/src/http.ts"
 PAID = "ts/mcp/src/paid.ts"
 CHECK = "ts/mcp/src/check-http.ts"
+REFUSAL = "ts/mcp/src/refusal.ts"
+CHARGE = "ts/mcp/src/charge.ts"
 
 # What the page says, with N for its number, and the constant behind it: (file, pattern, divisor).
 NUMBERS = (
@@ -38,14 +40,21 @@ REFUSALS = {
         (r"\*\*Busy\.\*\*", r"`/check` and `/full-run` answer `503` with `Retry-After`", r"an error that says `busy`",
          r"told that it was not charged"),
         ((QUEUE, r"new BusyError\(`busy: "),
-         (CHECK, r"e instanceof BusyError\) \{ send\(503, .*\"retry-after\""),
-         (PAID, r"send\(503, \{ error: `not charged: .*\"retry-after\""))),
+         (CHECK, r"e instanceof BusyError\) \{ sendRefusal\(res, refusal\(BUSY, .*retryAfterS: RETRY_AFTER_S"),
+         (PAID, r"status: busy\(e\) \? BUSY : 400, retryAfterS: busy\(e\) \? BUSY_AGAIN_S"),
+         (PAID, r"refusal\(BUSY, \{ error: end\.error, notDone: NOT_CHARGED, retryAfterS: "),
+         (PAID, r"error: `not charged: "), (REFUSAL, r"BUSY = 503;"),
+         (REFUSAL, r"\"retry-after\": String\(f\.retry_after_s\)"))),
+    "a paid run that waited and is not done in time": (
+        (r"not done within its whole time", r"`504`, not charged"),
+        ((CHARGE, r"status: 504, error: words\.late"), (CHARGE, r"late: \"not charged: "))),
     "a client past the limit": (
         (r"\*\*Too many requests\.\*\*", r"answered `429` with `Retry-After`"),
-        ((HTTP, r"writeHead\(429, .*\"retry-after\""),)),
+        ((HTTP, r"sendRefusal\(res, refusal\(LIMITED, "), (HTTP, r"retryAfterS: 60 \}"), (REFUSAL, r"LIMITED = 429;"))),
     "a container that does not start or answer": (
         (r"\*\*No container\.\*\*", r"is answered `503` with `Retry-After`"),
-        ((FRONT, r"status: 503"), (FRONT, r"\"retry-after\": String\(RETRY_AFTER_S\)"),
+        ((FRONT, r"refusal\(503, \{ error: message, id, retryAfterS: RETRY_AFTER_S"),
+         (FRONT, r"\"retry-after\": String\(retryAfterS\)"),
          (FRONT, r"the MCP container did not start in time"), (FRONT, r"answerTimeoutMs,"))),
 }
 # A sentence that promises that nobody is refused, in the words the page had and in others.

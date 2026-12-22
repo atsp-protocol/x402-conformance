@@ -74,7 +74,8 @@ nothing; exit 1 means that somebody was charged for nothing.
 Cold start (XC-356). An idle container stops, and the first caller after that starts it again. The front Worker holds that
 caller, asks the server inside for `/healthz` until it answers (at most 30 s), and then forwards the request, once. The
 answer carries `X-Container-Start-Ms`, the milliseconds it was held; an answer from a running container carries no such
-header. A container that does not start in that time is a 503 with `Retry-After`. Right after a deploy the first call
+header. A container that does not start in that time is a 503 with `Retry-After`. Every 429 and 503 says whether anything
+ran, when to come back and an id (XC-360, ts/mcp/README.md); the id holds nothing of the caller and is written to no log. Right after a deploy the first call
 meets a new container: `python3 tools/cold_start_probe.py --live --go` measures it, once. On 22 Dec 2026, at
 c68ee97e: 200 in 1.87 s, held 1,610 ms, no retry; five warm calls in 0.13 to 0.15 s (evidence/cold-start/).
 
@@ -87,7 +88,8 @@ them against one target host; the others wait in arrival order, 120 s at the lon
 A caller is refused in these ways, and in no other for volume:
 
 - **Busy.** A check that waited 120 s for its turn is not run. `/check` and `/full-run` answer `503` with `Retry-After`,
-  the MCP tools an error that says `busy`; a paid one is told that it was not charged.
+  the MCP tools an error that says `busy`; a paid one is told that it was not charged. A paid run that got
+  its turn late and is not done within its whole time is stopped: `504`, not charged.
 - **Too many requests.** One client past 600 requests a minute is answered `429` with `Retry-After`. The count is kept in
   each container, and the GET stream an MCP client opens has a count of its own.
 - **No container.** A request that meets a container which does not start within 30 s, fails, or has not answered after

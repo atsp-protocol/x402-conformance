@@ -69,9 +69,12 @@ def document(root: str = ROOT) -> dict:
     ref, error = {"$ref": "#/components/schemas/Report"}, {"$ref": "#/components/schemas/Error"}
     state = {"$ref": "#/components/schemas/PaymentState"}
     text = {"type": "string"}
-    limited = answer("More than the allowed requests a minute from one address; retry after Retry-After seconds")
-    busy = answer("No slot came free in time, or the service is starting; retry after Retry-After seconds", error)
-    unread = answer("The counters cannot be read now; retry after Retry-After seconds", error)
+    refused = {"$ref": "#/components/schemas/Refusal"}
+    limited = answer("More than the allowed requests a minute from one address. Nothing ran; retry after Retry-After seconds",
+                     refused)
+    busy = answer("No slot came free in time, or the service is starting or did not answer. ran says whether anything ran; "
+                  "retry after Retry-After seconds", refused)
+    unread = answer("The counters cannot be read now; retry after Retry-After seconds", refused)
     url = {"name": "url", "in": "query", "required": True, "schema": {"type": "string", "format": "uri"},
            "description": "The paid URL, http or https. Percent-encode it."}
 
@@ -97,8 +100,9 @@ def document(root: str = ROOT) -> dict:
                           "403": answer("The free-run code is not known, was used or is too old", state),
                           "409": answer("This payment waits or runs, was settled, or has an outcome that is not known. No new "
                                         "offer: read state, and never make a second payment on unknown", state),
-                          "429": limited, "503": answer("Not charged: no slot came free in time, or the service is starting; "
-                                                        "retry after Retry-After seconds", error),
+                          "429": limited,
+                          "503": answer("No slot came free in time (not charged), or the service is starting or did not "
+                                        "answer. ran says whether anything ran; retry after Retry-After seconds", refused),
                           "504": answer("Not charged: the run did not end in time and was stopped", state)},
                          parameters=[url, {"name": "PAYMENT-SIGNATURE", "in": "header", "required": False, "schema": text,
                                            "description": "The signed payment, base64 JSON"},
@@ -150,6 +154,16 @@ def document(root: str = ROOT) -> dict:
             "paths": paths,
             "components": {"schemas": {"Report": report, "Error": {
                 "type": "object", "required": ["error"], "properties": {"error": {"type": "string"}}},
+                "Refusal": {"type": "object", "required": ["error", "ran", "not_done", "retry_after_s",
+                                                            "request_id"], "properties": {
+                    "error": {"description": "In words; on a JSON-RPC answer the error object, with the same facts in "
+                                             "its data"},
+                    "ran": {"enum": [False, None], "description": "false: nothing ran. null: the request was passed on and no "
+                                                                  "answer came back, so it is not known. Also in X-Ran"},
+                    "not_done": {"type": "string", "description": "What did not happen, in words"},
+                    "retry_after_s": {"type": "integer", "description": "Seconds; also in Retry-After"},
+                    "request_id": {"type": "string", "pattern": "^[0-9a-f]{32}$", "description": "An id to quote; also in "
+                                   "X-Request-Id. Send your own in that form and it is used. It holds nothing of the caller"}}},
                 "PaymentState": {"type": "object", "required": ["error", "state", "transaction", "retry_same_payment",
                                                                  "retry_after_s", "code", "valid_until"], "properties": {
                     "error": text, "state": {"enum": ["not_charged", "running", "settled", "unknown"]},

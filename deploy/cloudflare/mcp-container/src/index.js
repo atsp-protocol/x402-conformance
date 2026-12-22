@@ -7,7 +7,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { CORS, MCP_TTL_S, checkKey, forCache, mcpCacheable, mcpKey, reportCacheable } from "../../edge-cache.js";
 import { wellKnown } from "../../well-known/well-known.js";
-import { containerFetch, handleFetch, unavailable } from "./front.mjs";
+import { containerFetch, handleFetch, idOf, refusal, unavailable, withRequestId } from "./front.mjs";
 import { Counters, event, mcpEvents, record, statsAnswer } from "../../stats.js";
 import catalog from "../../well-known/catalog.js";
 
@@ -65,13 +65,17 @@ export default {
   // The discovery files (XC-277) and read-only results that are the same for every caller (XC-290) are answered here;
   // everything else, /healthz and the paid full run included, goes through handleFetch (front.mjs, #410). Any failure
   // here is the same 503 with Retry-After, never an uncaught throw.
-  async fetch(request, env, ctx) {
+  async fetch(asked, env, ctx) {
+    const request = withRequestId(asked);
     try {
       if (request.method === "GET") {
         const path = new URL(request.url).pathname;
         const w = wellKnown(path, env, catalog);
         if (w) return w;
         const s = await statsAnswer(path, env);
+        // counters that cannot be read are a refusal like any other (XC-360): built by the one function
+        if (s?.status === 503) return refusal(503, { error: "the counters cannot be read now", notDone: "the counters were not read",
+          retryAfterS: 60, id: idOf(request) }, { headers: { "access-control-allow-origin": "*" } });
         if (s) return s;
         if (path === "/check") return await check(request, env, ctx);
         const res = await handleFetch(request, env);
@@ -105,7 +109,7 @@ export default {
       }
       return new Response(text, { status: res.status, headers: res.headers });
     } catch {
-      return unavailable("the MCP front could not answer");
+      return unavailable("the MCP front could not answer", { id: idOf(request), passed: true });
     }
   },
 };

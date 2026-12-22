@@ -7,12 +7,13 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { checkPaymentRequired } from "x402-conformance-svm";
 import { inRunQueue } from "./paid.js";
 import { BusyError } from "./queue.js";
+import { BUSY, refusal, sendRefusal } from "./refusal.js";
 
 const RETRY_AFTER_S = 5;
 
 export async function handleCheck(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const send = (status: number, body: unknown, headers: Record<string, string> = {}) => {
-    res.writeHead(status, { "content-type": "application/json", ...headers });
+  const send = (status: number, body: unknown) => {
+    res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(body));
   };
   const urls = new URL(req.url ?? "/", "http://route.invalid").searchParams.getAll("url");
@@ -22,7 +23,7 @@ export async function handleCheck(req: IncomingMessage, res: ServerResponse): Pr
   try {
     send(200, await inRunQueue(urls[0], () => checkPaymentRequired(urls[0], { via: "http" })));
   } catch (e) {
-    if (e instanceof BusyError) { send(503, { error: e.message }, { "retry-after": String(RETRY_AFTER_S) }); return; }
+    if (e instanceof BusyError) { sendRefusal(res, refusal(BUSY, { error: e.message, notDone: "the check was not run", retryAfterS: RETRY_AFTER_S })); return; }
     send(500, { error: "the check could not be run" });
   }
 }
