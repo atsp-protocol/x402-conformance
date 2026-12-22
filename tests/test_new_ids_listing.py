@@ -77,6 +77,13 @@ class Mark(unittest.TestCase):
         import check_ids  # noqa: PLC0415
         self.assertEqual(check_ids.make_entry(NEW, marked[NEW], "v2.0.0", "active").get("listing"), False)
         self.assertNotIn("listing", check_ids.make_entry("P1", S.CATALOG["P1"], "v1.4.0", "active"))
+        # and the versioned schema of the agent catalogue allows that key, false, and nothing else new
+        from x402conf.discovery import Validator  # noqa: PLC0415
+        one = json.loads((ROOT / "agent/schemas/catalog.schema.json").read_text())["properties"]["checks"]["items"]
+        known = json.loads((ROOT / "agent/catalog.json").read_text())["checks"][0]
+        for more, valid in (({}, True), ({"listing": False}, True), ({"listing": True}, False), ({"decides": False}, False)):
+            with self.subTest(entry=more):
+                self.assertEqual(Validator(one).validate({**known, **more}) == [], valid)
 
 
 class EveryPath(unittest.TestCase):
