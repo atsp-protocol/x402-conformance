@@ -271,7 +271,7 @@ def versions(root: str, at: str | None = None) -> dict[str, str]:
 # (id, kind, globs, what). The first component whose glob matches a file owns it, so specific ones come first.
 COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("interdeps", "code", ("tools/interdeps.py",), "this map's generator, drift check and PR gate"),
-    ("governance", "doc", ("GOVERNANCE.md", "tools/check_ids.py"),
+    ("governance", "doc", ("GOVERNANCE.md", "tools/check_ids.py", "tools/check_admission.py"),
      "how the project is run, and the tool that writes and checks the stable check-id registry"),
     ("spec-anchors", "code", ("tools/spec_anchors.py",),
      "pins each normative check id to a line of the vendored upstream spec and checks the USENIX crosswalk"),

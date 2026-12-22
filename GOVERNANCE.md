@@ -14,7 +14,7 @@ Proposals belong in issues and in Discussions. Work is binding only as a Proofli
 
 ## Adding or changing a check
 
-A check is admitted only when it meets the bar in [docs/ROADMAP.md](docs/ROADMAP.md#how-i-decide-what-goes-in) ("How I decide what goes in"). That bar applies to every proposal.
+A check is admitted only when it meets the bar in [docs/ROADMAP.md](docs/ROADMAP.md#how-i-decide-what-goes-in) ("How I decide what goes in"). That bar applies to every proposal. [docs/CHECK-ADMISSION.md](docs/CHECK-ADMISSION.md) names the six parts a new check needs, and CI refuses one that lacks a part.
 
 ## Check ids
 
