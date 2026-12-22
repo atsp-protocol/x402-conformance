@@ -23,7 +23,7 @@ export interface ToolOutput { text: string; data: unknown }
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const isLoopback = (u: string) => { try { return LOOPBACK.has(new URL(u).hostname); } catch { return false; } };
-const isHttp = (u: string) => { try { return ["http:", "https:"].includes(new URL(u).protocol); } catch { return false; } };
+export const isHttp = (u: string) => { try { return ["http:", "https:"].includes(new URL(u).protocol); } catch { return false; } };
 
 function out(report: Report): ToolOutput {
   return { text: `${explain(report)}\n\n${funnelFooter(report)}\n\n${JSON.stringify(report, null, 1)}`, data: report };

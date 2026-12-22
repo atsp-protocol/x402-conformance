@@ -20,6 +20,9 @@ the target. Errors and refusals are never cached.
 a log or a file by our code, and it is gone from memory at the latest when the service restarts. Cloudflare, which
 hosts the service, processes requests on our behalf and keeps its own short-lived operational logs.
 
+**The site you check.** While checks of a site run or wait their turn, we hold its host name in memory, so that it never gets too many
+requests at once. It is not written to a log, and it is gone when the last of those checks is done.
+
 **Usage counts.** We count checks run, MCP sessions, tool calls by tool name, Range hits and cache hits. A count holds
 no URL, no address and no identity.
 

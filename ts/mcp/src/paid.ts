@@ -28,7 +28,7 @@ import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { ExactSvmScheme } from "@x402/svm/exact/server";
 import { z } from "zod";
-import { BusyError, queueFromEnv, type RunQueue } from "./queue.js";
+import { BusyError, queueFromEnv, targetHost, type RunQueue } from "./queue.js";
 import { GATED, R24_LABEL, fetchPermission, notAllowed, type Permission } from "./permission.js";
 import {
   checkDiscovery, checkPaymentRequired, D1, explain, funnelFooter, makeReport, probeMalformedHeader, probeUnpaidHead,
@@ -203,11 +203,14 @@ export async function freeRunProject(target: string, record: string, now = Date.
 let queue: RunQueue = queueFromEnv(process.env);
 /** Replace the full-run queue (the tests set a small cap). */
 export function setRunQueue(q: RunQueue): void { queue = q; }
-/** Run `f` in that queue: GET /check waits its turn here too (XC-312). */
-export const inRunQueue = <T>(f: () => Promise<T>): Promise<T> => queue.run(f);
+/** Run `f`, a check of `url`, in that queue: GET /check and the hosted check tool wait their turn here too (XC-312, XC-341). */
+export const inRunQueue = <T>(url: string, f: () => Promise<T>): Promise<T> => queue.run(f, targetHost(url));
 /** Every full run, free or paid, MCP or HTTP, waits its turn here (XC-291). */
 // The MCP tool's runs report via "mcp"; the HTTP route's via "http" (XC-303).
-const queuedRun = (args: any, via: Via = "mcp") => queue.run(() => fullRun(args, via));
+const queuedRun = (args: any, via: Via = "mcp") => {
+  const run = () => fullRun(args, via);
+  return isHttp(args.url) ? inRunQueue(args.url, run) : run();   // not an http URL: refused at once, nothing to wait for
+};
 const busy = (e: unknown) => e instanceof BusyError;
 
 const isHttp = (u: string) => { try { return ["http:", "https:"].includes(new URL(u).protocol); } catch { return false; } };
