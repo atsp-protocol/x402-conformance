@@ -70,7 +70,8 @@ def document(root: str = ROOT) -> dict:
     state = {"$ref": "#/components/schemas/PaymentState"}
     text = {"type": "string"}
     refused = {"$ref": "#/components/schemas/Refusal"}
-    limited = answer("More than the allowed requests a minute from one address. Nothing ran; retry after Retry-After seconds",
+    limited = answer("More than the allowed requests a minute from one address, or to the whole service. Nothing ran; "
+                     "retry after Retry-After seconds",
                      refused)
     busy = answer("No slot came free in time, or the service is starting or did not answer. ran says whether anything ran; "
                   "retry after Retry-After seconds", refused)

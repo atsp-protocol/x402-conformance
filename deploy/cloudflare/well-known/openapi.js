@@ -59,7 +59,7 @@ export default {
       }
      },
      "429": {
-      "description": "More than the allowed requests a minute from one address. Nothing ran; retry after Retry-After seconds",
+      "description": "More than the allowed requests a minute from one address, or to the whole service. Nothing ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
@@ -178,7 +178,7 @@ export default {
       }
      },
      "429": {
-      "description": "More than the allowed requests a minute from one address. Nothing ran; retry after Retry-After seconds",
+      "description": "More than the allowed requests a minute from one address, or to the whole service. Nothing ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
@@ -237,7 +237,7 @@ export default {
       }
      },
      "429": {
-      "description": "More than the allowed requests a minute from one address. Nothing ran; retry after Retry-After seconds",
+      "description": "More than the allowed requests a minute from one address, or to the whole service. Nothing ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {

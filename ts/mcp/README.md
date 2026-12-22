@@ -38,7 +38,7 @@ HTTP route.
 
 ### When the hosted server refuses
 
-A 429 (more than 600 requests a minute from one address) and a 503 (no slot came free, the service is starting, or it did not
+A 429 (more than 600 requests a minute from one address, or 6,000 to the whole service) and a 503 (no slot came free, the service is starting, or it did not
 answer) carry the same facts in the JSON body and as headers. On a JSON-RPC answer they are in `error.data` too, and on a tool's
 "busy" result in `_meta["x402-conformance/refusal"]`.
 

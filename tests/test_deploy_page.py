@@ -9,6 +9,8 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRONT = "deploy/cloudflare/mcp-container/src/front.mjs"
+ROUTE = "deploy/cloudflare/mcp-container/src/route.mjs"
+LIMITS = "deploy/cloudflare/mcp-container/src/limits.mjs"
 CONFIG = "deploy/cloudflare/mcp-container/wrangler.jsonc"
 EDGE = "deploy/cloudflare/edge-cache.js"
 QUEUE = "ts/mcp/src/queue.ts"
@@ -30,6 +32,10 @@ NUMBERS = (
     (r"in arrival order, N s at the longest", QUEUE, r"X402_FULL_RUN_MAX_WAIT_MS, ([\d_]+)\)", 1000),
     (r"A check that waited N s for its turn is not run", QUEUE, r"X402_FULL_RUN_MAX_WAIT_MS, ([\d_]+)\)", 1000),
     (r"One client past N requests a minute", HTTP, r"MAX_PER_WINDOW = (\d+);", 1),
+    (r"One client past N requests a minute", LIMITS, r"export const MAX_PER_WINDOW = (\d+);", 1),
+    (r"everybody past N requests a minute to the whole service", LIMITS, r"SERVICE_MAX_PER_WINDOW = ([\d_]+);", 1),
+    (r"its network, the first N bits", LIMITS, r"the first (\d+) bits, however it is written", 1),
+    (r"does not answer within N s", ROUTE, r"COUNT_TIMEOUT_MS = ([\d_]+);", 1000),
     (r"does not start within N s", FRONT, r"START_TIMEOUT_MS = ([\d_]+);", 1000),
     (r"has not answered after N s", FRONT, r"ANSWER_TIMEOUT_MS = ([\d_]+);", 1000),
     (r"\(a run waited N s or more\)", QUEUE, r"SLOW_WAIT_MS = ([\d_]+);", 1000),
@@ -51,6 +57,10 @@ REFUSALS = {
     "a client past the limit": (
         (r"\*\*Too many requests\.\*\*", r"answered `429` with `Retry-After`"),
         ((HTTP, r"sendRefusal\(res, refusal\(LIMITED, "), (HTTP, r"retryAfterS: 60 \}"), (REFUSAL, r"LIMITED = 429;"))),
+    "a client or a service past the limit, in the front": (
+        (r"everybody past \d+ requests a minute to the whole service", r"a limited one reaches no container"),
+        ((ROUTE, r"return refusal\(429, "), (ROUTE, r"retryAfterS: told\.retry_after_s"),
+         (LIMITS, r"return refused\(\"service\", all\)"))),
     "a container that does not start or answer": (
         (r"\*\*No container\.\*\*", r"is answered `503` with `Retry-After`"),
         ((FRONT, r"refusal\(503, \{ error: message, id, retryAfterS: RETRY_AFTER_S"),

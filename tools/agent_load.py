@@ -3,7 +3,7 @@
 
 Each agent walks the real agent path, once: GET <mcp_base>/llms.txt, MCP initialize, tools/list, one
 x402_explain_check, and one x402_check_payment_required of a Range case at <range_base>/range/<id>. The agents start
-together. The hosted surface limits one client only past 600 requests a minute, counted in each container (XC-313); a
+together. The hosted surface limits one client only past 600 requests a minute, counted for the whole service (XC-359); a
 shared limiter holds the MCP calls to half of that, so the run shows that every agent completes correctly, not raw
 throughput. The seven Range cases and the explain answers are cached at the edge for a minute, so most answers come
 from there: the run says how many, and shows little of the queue behind them.
@@ -38,7 +38,7 @@ AGENTS = 100
 REQUEST_CAP = 1000
 MAX_5XX_SHARE = 0.05
 MIN_FOR_5XX_RULE = 20          # the 5xx share is judged once this many answers are in
-MCP_PER_MINUTE = 300           # half of the hosted 600 a minute for one client, which each container counts alone
+MCP_PER_MINUTE = 300           # half of the hosted 600 a minute for one client
 MAX_RETRY_AFTER_S = 120
 CASES = ("P1", "P2", "P3", "P4", "P5", "P6", "P7")
 FORBIDDEN = ("x402_full_run", "/full-run")

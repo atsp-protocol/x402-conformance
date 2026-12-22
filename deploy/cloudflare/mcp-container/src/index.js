@@ -8,7 +8,8 @@ import { DurableObject } from "cloudflare:workers";
 import { CORS, MCP_TTL_S, checkKey, forCache, mcpCacheable, mcpKey, reportCacheable } from "../../edge-cache.js";
 import { wellKnown } from "../../well-known/well-known.js";
 import { Coordinator, PATH as COORDINATOR_PATH } from "./coordinator.mjs";
-import { containerFetch, handleFetch, idOf, refusal, unavailable, withRequestId } from "./front.mjs";
+import { containerFetch, idOf, refusal, unavailable, withRequestId } from "./front.mjs";
+import { route } from "./route.mjs";
 import { Counters, event, mcpEvents, record, statsAnswer } from "../../stats.js";
 import catalog from "../../well-known/catalog.js";
 
@@ -59,7 +60,7 @@ async function check(request, env, ctx) {
   const hit = key && await caches.default.match(key);
   if (hit) record(env, ctx, [event("cache_hits")]);
   if (hit) return new Response(await hit.text(), { status: 200, headers: { ...CHECK_HEADERS, "x402-conformance-cache": "hit" } });
-  const res = await handleFetch(request, env);
+  const res = await route(request, env);
   if (res.status === 200) record(env, ctx, [event("checks_run")]);
   if (!key || res.status !== 200) return res;
   const text = await res.text();
@@ -74,8 +75,8 @@ async function check(request, env, ctx) {
 
 export default {
   // The discovery files (XC-277) and read-only results that are the same for every caller (XC-290) are answered here;
-  // everything else, /healthz and the paid full run included, goes through handleFetch (front.mjs, #410). Any failure
-  // here is the same 503 with Retry-After, never an uncaught throw.
+  // everything else, /healthz and the paid full run included, goes through route (route.mjs, XC-359) to handleFetch
+  // (front.mjs, #410). Any failure here is the same 503 with Retry-After, never an uncaught throw.
   async fetch(asked, env, ctx) {
     const request = withRequestId(asked);
     try {
@@ -94,12 +95,12 @@ export default {
           retryAfterS: 60, id: idOf(request) }, { headers: { "access-control-allow-origin": "*" } });
         if (s) return s;
         if (path === "/check") return await check(request, env, ctx);
-        const res = await handleFetch(request, env);
+        const res = await route(request, env);
         // the paid run over plain HTTP; a 402 or a failure is not a check run
         if (path === "/full-run" && res.status === 200) record(env, ctx, [event("checks_run")]);
         return res;
       }
-      if (request.method !== "POST") return await handleFetch(request, env);
+      if (request.method !== "POST") return await route(request, env);
       const body = await request.text();
       let msg = null;
       try { msg = JSON.parse(body); } catch { /* not JSON: the container answers it */ }
@@ -112,7 +113,7 @@ export default {
             { status: 200, headers: { "content-type": "application/json", ...CORS, "x402-conformance-cache": "hit" } });
         }
       }
-      const res = await handleFetch(new Request(request.url, { method: "POST", headers: request.headers, body }), env);
+      const res = await route(new Request(request.url, { method: "POST", headers: request.headers, body }), env);
       const isJson = res.status === 200 && (res.headers.get("content-type") ?? "").includes("application/json");
       if (isJson) record(env, ctx, res.clone().text().then((t) => mcpEvents(msg, parsed(t))));
       if (!key || !isJson) return res;

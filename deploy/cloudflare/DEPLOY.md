@@ -113,12 +113,21 @@ A caller is refused in these ways, and in no other for volume:
 - **Busy.** A check that waited 120 s for its turn is not run. `/check` and `/full-run` answer `503` with `Retry-After`,
   the MCP tools an error that says `busy`; a paid one is told that it was not charged. A paid run that got
   its turn late and is not done within its whole time is stopped: `504`, not charged.
-- **Too many requests.** One client past 600 requests a minute is answered `429` with `Retry-After`. The count is kept in
-  each container, and the GET stream an MCP client opens has a count of its own.
+- **Too many requests.** One client past 600 requests a minute is answered `429` with `Retry-After`, and so is everybody
+  past 6000 requests a minute to the whole service (XC-359). The GET stream an MCP client opens has a count of its own.
+  With `COORDINATOR_SECRET` set the front Worker asks the coordinator before it routes a request, and a limited one
+  reaches no container. The counts are in memory only, under a hash whose key is new at every start, for one minute.
+  What a caller is refused past its own limit takes nothing from the others. An `IPv6` caller is its network, the first
+  64 bits. Whoever has ten `IPv4` addresses, or ten such networks, can still use up the service's limit alone, and then
+  everybody is refused until the minute ends. To switch the ceiling off, delete `COORDINATOR_SECRET`: containers started
+  after that ask nobody, and the one admission (XC-357) goes off with it. Without the secret, or when the coordinator
+  does not answer within 1 s, each container counts for itself as before, and nobody for the service. What the edge
+  answers from its cache is not counted. Each request that is not costs one more call, to the coordinator's object.
 - **No container.** A request that meets a container which does not start within 30 s, fails, or has not answered after
   180 s, is answered `503` with `Retry-After`.
 
-Every `429` limit is a line in the container's log that starts with `limited:`, with no address and no URL. An idle
+Every `429` limit is a line that starts with `limited:`, once a minute for a caller, with no address and no URL: in the front
+Worker's log, or in the container's when that one decided. An idle
 container stops, and Cloudflare bills a container only while it runs. When the log shows `slow queue:` lines (a run waited
 10 s or more), give each container a larger size: add `"instance_type": "basic"` (then `"standard-1"`) beside
 `max_instances` and deploy again. Larger sizes cost more while they run:

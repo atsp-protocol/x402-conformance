@@ -63,7 +63,7 @@ export function unavailable(message, { id, passed = false } = {}) {
       + "same payment again, never a second one" : "the request was not passed on: no tool was called, no check was run and nothing was charged" });
 }
 
-async function withDeadline(promise, ms, message) {
+export async function withDeadline(promise, ms, message) {
   let timer;
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => reject(new Error(message)), ms);
