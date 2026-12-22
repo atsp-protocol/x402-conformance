@@ -1,0 +1,104 @@
+"""XC-333: the Python suite runs in shards in CI, and no test module can be left out of them. The shards are computed from
+tests/ (tools/suite_shards.py); here that split, and the workflow that runs it, are held to it."""
+
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+_spec = importlib.util.spec_from_file_location("suite_shards", ROOT / "tools" / "suite_shards.py")
+shards = importlib.util.module_from_spec(_spec)  # type: ignore[arg-type]
+_spec.loader.exec_module(shards)  # type: ignore[union-attr]
+
+PYTHONS = {"3.10", "3.12", "3.13"}
+
+
+def jobs() -> dict[str, Any]:
+    return dict(yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text("utf-8"))["jobs"])
+
+
+def shard_problems(job: dict[str, Any]) -> list[str]:
+    """Why this job would not run every shard on every Python version."""
+    matrix = job["strategy"]["matrix"]
+    out = [f"the matrix has '{k}', which can drop or add a cell" for k in ("exclude", "include") if k in matrix]
+    if set(matrix["python"]) != PYTHONS:
+        out.append(f"Python versions {matrix['python']}")
+    runs = [s["run"] for s in job["steps"] if "tools/suite_shards.py" in s.get("run", "")]
+    n = len(matrix["shard"])
+    if matrix["shard"] != list(range(n)):
+        out.append(f"shards {matrix['shard']}")
+    if runs != [f"PYTHONPATH=src python tools/suite_shards.py --run ${{{{ matrix.shard }}}}/{n}"]:
+        out.append(f"the step runs {runs}")
+    if any(k in x for x in [job, *job["steps"]] for k in ("continue-on-error", "if")):
+        out.append("a step or the job can be skipped or fail unseen")
+    return out
+
+
+class SuiteShards(unittest.TestCase):
+    def test_every_test_module_runs_in_exactly_one_shard(self) -> None:
+        found = {p.stem for p in (ROOT / "tests").rglob("test_*.py")}   # not the tool's own list
+        for n in (1, 4, 7):
+            split = [shards.shard(i, n) for i in range(n)]
+            self.assertEqual(sorted(m for s in split for m in s), sorted(found))
+            self.assertEqual(shards.problems(split), [])
+        n = len(jobs()["test-shard"]["strategy"]["matrix"]["shard"])
+        self.assertTrue(all(shards.shard(i, n) for i in range(n)), "an empty shard")
+        for bad in ("4/4", "-1/4", "0/0", "1", "a/b"):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                shards.parse(bad)
+
+    def test_every_python_version_runs_every_shard(self) -> None:
+        job = jobs()["test-shard"]
+        self.assertEqual(shard_problems(job), [])
+        for key, value in (("shard", [0, 1, 2]), ("python", ["3.12"]), ("exclude", [{"python": "3.10", "shard": 1}])):
+            with self.subTest(planted=key):
+                planted = {**job, "strategy": {"matrix": {**job["strategy"]["matrix"], key: value}}}
+                self.assertNotEqual(shard_problems(planted), [])
+
+    def test_a_module_left_out_of_every_shard_fails(self) -> None:
+        split = [shards.shard(i, 4) for i in range(4)]
+        gone = split[2].pop()
+        self.assertEqual(shards.problems(split), [f"{gone}: in no shard"])
+        split[0].append(split[1][0])
+        self.assertIn(f"{split[1][0]}: in 2 shards", shards.problems(split))
+        # a new module needs no list to be edited; one that holds no test, or cannot be imported, fails its shard
+        with tempfile.TemporaryDirectory() as d:
+            one = "import unittest\nclass A(unittest.TestCase):\n    def test_a(self): pass\n"
+            for name, text, code in (("test_new", one, 0), ("test_empty", "x = 1\n", 1),
+                                     ("test_broken", "import no_such_module_here\n", 1)):
+                Path(d, f"{name}.py").write_text(text, "utf-8")
+                with mock.patch.object(shards, "TESTS", Path(d)):
+                    self.assertEqual(shards.shard(0, 1), [name])
+                r = subprocess.run([sys.executable, str(ROOT / "tools/suite_shards.py"), "--run", "0/1", "--tests", d],
+                                   capture_output=True, text=True, timeout=60)
+                self.assertEqual(r.returncode, code, r.stderr[-400:])
+                Path(d, f"{name}.py").unlink()
+
+    def test_one_check_waits_for_every_shard(self) -> None:
+        all_jobs = jobs()
+        gate = all_jobs["test"]
+        self.assertNotIn("strategy", gate, "one check, not one per version")
+        self.assertEqual(set(gate["needs"]), {"test-shard", "test-checks"})
+        self.assertEqual(gate["if"], "${{ always() }}", "a skipped check would count as passed")
+        step, = gate["steps"]
+        self.assertEqual(step["env"], {"RESULTS": "${{ needs.test-shard.result }} ${{ needs.test-checks.result }}"})
+        for results, code in (("success success", 0), ("failure success", 1), ("success failure", 1),
+                              ("cancelled success", 1), ("success skipped", 1), ("", 1)):
+            with self.subTest(results):
+                r = subprocess.run(["bash", "-e", "-c", step["run"]], env={"RESULTS": results, "PATH": "/usr/bin:/bin"},
+                                   capture_output=True, timeout=30)
+                self.assertEqual(r.returncode != 0, code != 0)
+        self.assertIn("test", all_jobs["vv-shard"]["needs"])
+
+
+if __name__ == "__main__":
+    unittest.main()

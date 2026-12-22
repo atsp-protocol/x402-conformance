@@ -333,7 +333,7 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("proposals", "contract", ("docs/proposals/**",), "proposed, unsigned contract addenda"),
     ("claims", "data", ("vv/claims.json",), "the tasks claimed done"),
     ("vv", "code", ("tools/vv.py", "tools/verify-sig.mjs", "tools/name_guard.mjs", "tools/no_follow_guard.py", "vv/costs.json",
-              "tools/suite_times.py"),
+              "tools/suite_shards.py", "tools/suite_times.py"),
      "the V&V runner, its shard costs and the signature check"),
     ("doc-examples", "code", ("tools/doc_examples.py",),
      "the runnable docs examples: the fences marked in the docs, run against the bundled mock in CI"),
