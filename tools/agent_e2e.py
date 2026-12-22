@@ -254,7 +254,7 @@ def _finish(steps: list[dict[str, Any]], gates: list[str], check: dict[str, Any]
 #   (2) the one-grant leg stops at the opened pull request on a scratch repository of ours (a loopback GitHub API
 #       double) and shows that the workflow holds no merge command; no token here can merge anything;
 #   (3) the walk fails if any live request leaves our own deployed hosts (deploy/cloudflare/hosts.json).
-# Live requests are spaced (LIVE_SPACING_S) and few, well under the hosted 30-a-minute limit.
+# Live requests are spaced (LIVE_SPACING_S) and few, far under the hosted limit of 600 a minute for one client (XC-313).
 
 LIVE_SCHEMA = "x402-conformance.agent-e2e-live/1"
 LIVE_SPACING_S = 5.0

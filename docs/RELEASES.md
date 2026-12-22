@@ -74,9 +74,42 @@ every snippet an adopter copies now names `@v2` (XC-297). It closes the release 
 - `agent/catalog.json` holds everything public about each check: the spec text, the fix, how it runs, what it needs and
   the results it can give (XC-324).
 - Packages for three remote app stores, generated from one source (XC-310). None is submitted yet.
-- A recorded walk, on loopback, of all 99 checks on the route each names, against a passing and a faulty build (XC-330).
+- A recorded walk, on loopback, of all 108 checks on the route each names, against a passing and a faulty build (XC-330).
   Two second routes were not walked: the devnet runner (F1 to F6) and the library function `runConformance` (R0 to R10).
 - The weekly release check no longer takes away a listed project's verified tier (XC-331).
+- Many agents behind one address are no longer turned away: the hosted server refuses a client only past 600 requests
+  a minute, and tells it when to try again (XC-313). It runs at most two checks against one site at a time, and more of
+  them wait their turn (XC-341). A cached MCP answer can be read by a browser, like a fresh one (XC-343).
+- The suite's TypeScript packages are on `@x402/*` 2.34.0. In the implementation matrix the 2.28.0 rows stay on 2.28.0,
+  and 2.34.0 has rows of its own (XC-316).
+- Adoption begins with CI only: the plain Action with `contents: read`; a public listing is a second pull request, only if
+  you want one (XC-332). The listing examples carry the permissions the called workflow needs, which were missing since
+  1.8.0, and `docs/MATRIX.md` names `@v2` (XC-342). The hourly discovery of listing runs works; before, it proposed no
+  row (XC-344).
+- `--list-checks` names exactly the checks a command grades, and the catalogue names `probe --full` for its eight checks
+  (XC-335). `x402conf resource --well-known-url` reads a manifest that is not at the root of the host (XC-337).
+  `x402conf-svm probe --port 0` never puts its facilitator double on the resource's own port (XC-334).
+- A hardened example server, `ts/example/hardened-server.ts`, passes every check of `probe --full` on both testnets; the
+  stock example names the five it fails (XC-340).
+- `.mcp.json` and `gemini-extension.json` at the root of the repository, generated like the store packages (XC-339).
+  `openapi.json` describes the sign-in routes too, and three texts say exactly what holds (XC-338).
+- The weekly matrix run keeps the tier of a row the owner added, and goes on at a row without a contact (XC-336). CI runs
+  the Python suite in shards, each with its own build (XC-333).
+- Nine new checks: P11 and P12 on the body and the time of a 402 (XC-346), P13 on a bazaar declaration (XC-347), P14
+  on the request a route is declared to take (XC-348), P15 on the signing name and version an EVM offer states for its
+  token (XC-353), F3a on the reason a refused second settlement carries (XC-349), C10 and C11 for clients (XC-350), and
+  R32 for a page in a browser (XC-351). A check added after 1.8.0 decides no listing by itself (XC-345). Two of the nine
+  fail as errors, so a run that was green can turn red: C10, for a client that drops or changes an extension it was
+  offered, and P15, for an offer that states another signing name or version than its token contract holds. The other
+  seven fail as warnings.
+- `x402conf-svm live` reports a 402 whose headers are larger than Node reads under P6, where it ended with a stack
+  trace (XC-352).
+- The matrix page's list of checks under a listed project says what the project's run recorded, and no line of it reads
+  fail or warn (XC-354).
+- Every page of the release names the new major in each form it is written in: the Action, the workflow, the Docker
+  image, the tag alone and a file read at a tag (XC-342).
+- One live run of 100 simulated agents on the hosted surface: every agent completed, with no 5xx and no busy answer
+  (XC-304).
 
 ## 1.8.0
 
