@@ -1,0 +1,73 @@
+{
+ "schema": "x402-conformance.owner-add-evidence/1",
+ "slug": "inamprotocol",
+ "mode": "live",
+ "version": "0.47.0",
+ "tier": "maintainer-live",
+ "consent_date": "2026-12-15",
+ "ran_on": "2026-12-22",
+ "suite": {
+  "commit": "f6780cd1e3a68427920f60d28cf52a2f4f814a3a",
+  "version": "2.0.0"
+ },
+ "checks": [
+  {
+   "id": "P1",
+   "pass": true
+  },
+  {
+   "id": "P10",
+   "pass": true
+  },
+  {
+   "id": "P11",
+   "pass": true
+  },
+  {
+   "id": "P13",
+   "pass": true
+  },
+  {
+   "id": "P15",
+   "pass": true
+  },
+  {
+   "id": "P2",
+   "pass": true
+  },
+  {
+   "id": "P3",
+   "pass": true
+  },
+  {
+   "id": "P4",
+   "pass": true
+  },
+  {
+   "id": "P5",
+   "pass": true
+  },
+  {
+   "id": "P6",
+   "pass": true
+  },
+  {
+   "id": "P7",
+   "pass": true
+  },
+  {
+   "id": "P9",
+   "pass": true
+  }
+ ],
+ "passed": true,
+ "requests": 2,
+ "url": "https://api.inamprotocol.org/v1/x402/check?target=0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+ "findings_fixed": {
+  "count": 3,
+  "fixed_in": [
+   "0.46.0"
+  ]
+ },
+ "row_sha256": "de99a102db030abcf76b9272edc515293009ac5619a91b2956ed0adae2901944"
+}
