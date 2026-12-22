@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { containerFetch, handleFetch, START_TIMEOUT_MS } from "../src/front.mjs";
 
 const req = (path = "/mcp") => new Request("https://x402conf-mcp.example" + path);
-const fast = { startTimeoutMs: 40, answerTimeoutMs: 40 };
+const fast = { startTimeoutMs: 40 };
 
 test("the default bounded wait is finite", () => {
   assert.ok(Number.isFinite(START_TIMEOUT_MS) && START_TIMEOUT_MS > 0);

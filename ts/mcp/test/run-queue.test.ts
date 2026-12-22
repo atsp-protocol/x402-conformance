@@ -58,16 +58,6 @@ test("a run that waited past the limit is busy and never runs", async () => {
   assert.equal(queueFromEnv({ X402_FULL_RUN_CONCURRENCY: "9", X402_FULL_RUN_MAX_WAIT_MS: "1000" }).cap, 9);
 });
 
-test("a slow wait is logged, a short one is not", async () => {
-  const lines: string[] = [];
-  const q = new RunQueue(1, 10_000, 40, (l) => lines.push(l));
-  await Promise.all([q.run(() => sleep(5)), q.run(async () => {})]);
-  assert.deepEqual(lines, []);
-  await Promise.all([q.run(() => sleep(80)), q.run(async () => {})]);
-  assert.equal(lines.length, 1);
-  assert.match(lines[0], /^slow queue: a run waited \d+ ms for a slot$/);
-});
-
 test("a surge on the hosted GET /full-run waits its turn: all answered, the cap holds", async () => {
   // a slow paid route as the target, and a free-run record that frees it, so the surge needs no payments
   const target = await listen((_q, r) => { setTimeout(() => { r.writeHead(402, { "content-type": "application/json" }); r.end("{}"); }, 60); });

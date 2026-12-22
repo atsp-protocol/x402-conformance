@@ -4,11 +4,9 @@
 //     by path and a digest of the Range's answer table, so a new table is never served an old answer; 300 s.
 //   the MCP surface: tools/call of x402_explain_check (keyed by check id) and of x402_check_payment_required (keyed by
 //     target URL), each with the suite version, 60 s; the result only, re-stamped with each caller's JSON-RPC id.
-//   resources/read of an x402:// resource, resources/list and resources/templates/list (XC-313): files of the package,
-//     the same for every caller; 60 s.
 //   GET /check (XC-312): the report, keyed by target URL and suite version, 60 s, under the check tool's own rule.
 // Never cached: an isError result, a check whose target did not itself answer 402 (a 429, a 5xx, a refusal or a network
-// error), the paid full run, any other MCP method, and any answer that is not HTTP 200 from the origin.
+// error), the paid full run, anything that is not tools/call, and any answer that is not HTTP 200 from the origin.
 
 export const RANGE_TTL_S = 300;
 export const MCP_TTL_S = 60;
@@ -25,29 +23,15 @@ export function rangeKey(path, tableDigest) {
   return new Request(`${KEY_HOST}/range/${tableDigest.slice(0, 16)}${path}`);
 }
 
-const RESOURCE_METHODS = ["resources/read", "resources/list", "resources/templates/list"];
-
-/** What a cacheable JSON-RPC message asks for, as [kind, value], or null when it must not be cached. */
-function asked(msg) {
-  if (RESOURCE_METHODS.includes(msg.method)) {
-    if (msg.method !== "resources/read") return msg.params?.cursor === undefined ? [msg.method, "all"] : null;
-    const uri = msg.params?.uri;
-    return typeof uri === "string" && uri.startsWith("x402://") ? [msg.method, uri] : null;
-  }
-  if (msg.method !== "tools/call") return null;
+/** The MCP cache key for one JSON-RPC message, or null when it must not be cached. */
+export async function mcpKey(msg, suiteVersion) {
+  if (!msg || typeof msg !== "object" || Array.isArray(msg) || msg.method !== "tools/call") return null;
   const name = msg.params?.name;
   const field = Object.prototype.hasOwnProperty.call(MCP_CACHEABLE, name) ? MCP_CACHEABLE[name] : null;
   const value = field ? msg.params?.arguments?.[field] : undefined;
-  return typeof value === "string" && value ? [name, value] : null;
-}
-
-/** The MCP cache key for one JSON-RPC message, or null when it must not be cached. */
-export async function mcpKey(msg, suiteVersion) {
-  if (!msg || typeof msg !== "object" || Array.isArray(msg) || !suiteVersion) return null;
-  const what = asked(msg);
-  if (!what) return null;
+  if (typeof value !== "string" || !value || !suiteVersion) return null;
   if (msg.params?._meta && Object.keys(msg.params._meta).length) return null;   // anything a payment could ride on
-  return new Request(`${KEY_HOST}/mcp/${encodeURIComponent(suiteVersion)}/${what[0]}/${await sha256Hex(what[1])}`);
+  return new Request(`${KEY_HOST}/mcp/${encodeURIComponent(suiteVersion)}/${name}/${await sha256Hex(value)}`);
 }
 
 /** The cache key of GET /check for one request URL, or null when it does not ask about exactly one target. */
@@ -70,11 +54,9 @@ export function reportOf(text) {
   try { return JSON.parse(text.slice(i)); } catch { return null; }
 }
 
-/** Whether the result of an MCP message that has a cache key may be kept for every caller. */
-export function mcpCacheable(msg, result) {
+/** Whether an MCP tools/call result may be cached for every caller. */
+export function mcpCacheable(name, result) {
   if (!result || typeof result !== "object" || result.isError === true) return false;
-  if (RESOURCE_METHODS.includes(msg.method)) return true;   // an unknown resource is a JSON-RPC error: it has no result
-  const name = msg.params?.name;
   if (name === "x402_explain_check") return true;
   if (name === "x402_check_payment_required") {
     return reportCacheable(reportOf(result.content?.[0]?.text));

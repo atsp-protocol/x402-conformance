@@ -99,7 +99,7 @@ export default {
       const text = await res.text();
       let out = null;
       try { out = JSON.parse(text); } catch { /* answered as is */ }
-      if (out && mcpCacheable(msg, out.result)) {
+      if (out && mcpCacheable(msg.params.name, out.result)) {
         const put = caches.default.put(key, forCache(JSON.stringify(out.result), MCP_TTL_S, { "content-type": "application/json" }));
         if (ctx?.waitUntil) ctx.waitUntil(put); else await put;
       }
