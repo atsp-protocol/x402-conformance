@@ -215,6 +215,25 @@ class EveryPath(unittest.TestCase):
                                  (before[T.TIER2]["failed"] + 1, before[T.TIER2]["catalogue"] + 1))
 
 
+    def test_the_pages_example_row_counts_as_a_listed_row_with_its_results_would(self) -> None:
+        """The matrix page shows one illustrative row. Its 'needs self-hosted' number is the number a listed row with
+        the same results gets from the one place that counts (tiers.denominator), so a check that decides no listing is
+        in neither. At the 2.0.0 pin the example counted every pinned check, the nine marked ones too: 97, where a listed
+        row said 88."""
+        ex = M.EXAMPLE
+        na = set(ex["na_reasons"])
+        results = {i: {"status": "not_applicable" if i in na else "pass"} for i in T.EXTERNAL}
+        real = T.denominator(results, T.TIER1)
+        self.assertEqual((real["passed"], real["not_applicable"]), (ex["checks_passed"], ex["not_applicable"]),
+                         "the example's results are no longer the eleven external checks: mend this test's own row")
+        self.assertEqual(ex["needs_self_hosted"], real["needs_self_hosted"])
+        # and it is what the page and its data say
+        with open(ROOT / "docs" / "site" / "matrix" / "rows.json", encoding="utf-8") as h:
+            self.assertEqual(json.load(h)["example"]["needs_self_hosted"], real["needs_self_hosted"])
+        with open(ROOT / "docs" / "MATRIX.md", encoding="utf-8") as h:
+            self.assertIn(f"/ {real['needs_self_hosted']} needs self-hosted", h.read())
+
+
 class ReleaseBefore(unittest.TestCase):
     def test_a_run_signed_at_the_release_before_is_held_to_that_releases_list(self) -> None:
         root, commit = TA.make_root()   # a copy of the tree without git history, as the merge check's own copy is
