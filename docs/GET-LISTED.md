@@ -3,11 +3,18 @@
 The matrix is opt-in only: a project is listed, with its results and badge, only after it consents and a run passes
 every check it ran. The fastest route is your own CI calling the reusable workflow.
 
+**Only want the checks in your CI?** Then you need nothing on this page. Use the Action,
+`uses: atsp-protocol/x402-conformance@v2`, with `resource-url` and `start`: it needs `contents: read` and lists nothing. A
+ready workflow file is [agent/templates/github-actions.yml](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/templates/github-actions.yml).
+
 ## Step 1: add the workflow
 
 Save one of these as `.github/workflows/x402-conformance.yml`. Each calls
 `atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2` on pushes to your default branch, on each
 release, weekly, and on demand.
+
+Keep the `permissions` block. The called workflow signs its own result, which is how the matrix knows the run is real,
+and GitHub does not start it from a job that leaves the block out. It gives the run no way to change your code.
 
 Resource server in container mode:
 
@@ -23,6 +30,10 @@ on:
   workflow_dispatch:
 jobs:
   x402:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
     with:
       row: your-slug
@@ -50,6 +61,10 @@ on:
   workflow_dispatch:
 jobs:
   x402:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
     with:
       row: your-slug
@@ -76,6 +91,10 @@ on:
   workflow_dispatch:
 jobs:
   x402:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
     with:
       row: your-slug

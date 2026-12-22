@@ -15,8 +15,10 @@
     },
     "templates": {
       "github-actions.yml": "agent/templates/github-actions.yml",
+      "github-actions-listing.yml": "agent/templates/github-actions-listing.yml",
       "matrix-row-issue.md": "agent/templates/matrix-row-issue.md",
-      "pull-request.md": "agent/templates/pull-request.md"
+      "pull-request.md": "agent/templates/pull-request.md",
+      "pull-request-listing.md": "agent/templates/pull-request-listing.md"
     },
     "llms_txt": "docs/site/llms.txt",
     "agents_md": "AGENTS.md",
