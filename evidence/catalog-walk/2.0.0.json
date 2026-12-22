@@ -18,6 +18,7 @@
     "F22",
     "F23",
     "F3",
+    "F3a",
     "F4",
     "F5",
     "F6",
@@ -74,6 +75,7 @@
     "F22",
     "F23",
     "F3",
+    "F3a",
     "F4",
     "F5",
     "F6",
@@ -97,6 +99,7 @@
     "F22",
     "F23",
     "F3",
+    "F3a",
     "F4",
     "F5",
     "F6",
@@ -723,6 +726,17 @@
    },
    "controls": 1,
    "faulty_builds": 1
+  },
+  {
+   "id": "F3a",
+   "result": "ran",
+   "route": "`x402conf offline`, `x402conf demo`",
+   "walked": [
+    "x402conf offline",
+    "x402conf demo"
+   ],
+   "controls": 1,
+   "faulty_builds": 3
   },
   {
    "id": "F4",
@@ -1614,8 +1628,8 @@
   }
  ],
  "counts": {
-  "catalogue": 104,
-  "ran": 104,
+  "catalogue": 105,
+  "ran": 105,
   "not_run": 0
  },
  "listed": {
@@ -1634,6 +1648,7 @@
    "F22",
    "F23",
    "F3",
+   "F3a",
    "F4",
    "F5",
    "F6",
@@ -1696,6 +1711,7 @@
    "F22",
    "F23",
    "F3",
+   "F3a",
    "F4",
    "F5",
    "F6",
