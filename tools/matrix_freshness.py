@@ -154,6 +154,8 @@ def suite_ingest(row: dict[str, object], facts: dict[str, object], root: str, to
     res = rj.get("results") if isinstance(rj, dict) else None
     if not isinstance(res, dict) or not res:
         return ""
+    import attestation as A  # noqa: PLC0415 - tools/ is on the path
+    res = A.T.for_listing(res)   # XC-345: a check that decides no listing does not stop a refresh
     if any(not isinstance(e, dict) or e.get("status") not in ("pass", "not_applicable", "not_run") for e in res.values()):
         return ""
     if "pass" not in [e.get("status") for e in res.values() if isinstance(e, dict)]:
