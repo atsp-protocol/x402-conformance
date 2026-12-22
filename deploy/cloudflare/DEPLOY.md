@@ -79,13 +79,26 @@ ran, when to come back and an id (XC-360, ts/mcp/README.md); the id holds nothin
 meets a new container: `python3 tools/cold_start_probe.py --live --go` measures it, once. On 22 Dec 2026, at
 c68ee97e: 200 in 1.87 s, held 1,610 ms, no retry; five warm calls in 0.13 to 0.15 s (evidence/cold-start/).
 
-Volume (XC-313). No caller is refused for volume: fixed answers come from the edge, bursts wait in the queue, and the
-front Worker spreads requests over up to 10 containers (`max_instances`), one more for every 8 in progress. An idle
-container stops, and Cloudflare bills a container only while it runs. One client is limited past 600 requests a minute,
-counted in each container (the GET stream an MCP client opens has a count of its own); every limit is a line in the container's log that starts with `limited:`, with no address and
-no URL. When the log shows `slow queue:` lines (a run waited 10 s or more), give each container a larger size: add
-`"instance_type": "basic"` (then `"standard-1"`) beside `max_instances` and deploy again. Larger sizes cost more while
-they run: https://developers.cloudflare.com/containers/pricing/
+Volume (XC-313, XC-361). A burst waits before anybody is refused, and past the limits below a caller is refused and told
+so. Fixed answers come from the edge and reach no container: a Range answer is kept for 300 s, a cached answer of the
+MCP host for 60 s. The front Worker spreads the other requests over up to 10 containers (`max_instances`), one more for
+every 8 in progress. In each container 4 checks of a URL, the paid assessment included, run at once, and at most 2 of
+them against one target host; the others wait in arrival order, 120 s at the longest.
+
+A caller is refused in these ways, and in no other for volume:
+
+- **Busy.** A check that waited 120 s for its turn is not run. `/check` and `/full-run` answer `503` with `Retry-After`,
+  the MCP tools an error that says `busy`; a paid one is told that it was not charged.
+- **Too many requests.** One client past 600 requests a minute is answered `429` with `Retry-After`. The count is kept in
+  each container, and the GET stream an MCP client opens has a count of its own.
+- **No container.** A request that meets a container which does not start within 30 s, fails, or has not answered after
+  180 s, is answered `503` with `Retry-After`.
+
+Every `429` limit is a line in the container's log that starts with `limited:`, with no address and no URL. An idle
+container stops, and Cloudflare bills a container only while it runs. When the log shows `slow queue:` lines (a run waited
+10 s or more), give each container a larger size: add `"instance_type": "basic"` (then `"standard-1"`) beside
+`max_instances` and deploy again. Larger sizes cost more while they run:
+https://developers.cloudflare.com/containers/pricing/
 
 Sign-in (XC-309) is off unless you set its settings; anonymous read-only access is the default either way. Some
 remote stores need sign-in. To turn it on, create a GitHub OAuth app (GitHub, Settings, Developer settings, OAuth
