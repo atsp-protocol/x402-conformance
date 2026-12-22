@@ -302,7 +302,27 @@ export async function checkPaymentRequired(url: string,
   try {
     return makeReport("resource-402", url, tagMethod(check402(await fetch402(url, opts)) as any, opts) as any, via);
   } catch (e) {
-    const msg = String(e instanceof Error ? e.message : e).slice(0, 200);
-    return makeReport("resource-402", url, [r(P1, false, { error: msg })], via);
+    return makeReport("resource-402", url, unreadable(e), via);
   }
+}
+
+/** XC-352: Node reads no response whose headers are larger than 16 KB in all: fetch fails before a status is seen
+ * (UND_ERR_HEADERS_OVERFLOW), and so does node:http, which the hosted guard sends with (HPE_HEADER_OVERFLOW). */
+export function headersTooLarge(e: unknown): boolean {
+  for (let x: any = e, depth = 0; x && depth < 4; x = x.cause, depth++) {
+    if (x.code === "UND_ERR_HEADERS_OVERFLOW" || x.code === "HPE_HEADER_OVERFLOW") return true;
+  }
+  return false;
+}
+
+/** What an answer that could not be read is graded as. Headers too large for Node are P6's own subject, the limit its
+ * error line names: one failed P6, and no failed P1, since nothing says that the route did not answer 402. Any other
+ * failure is a failed P1 with the error's text, as before. */
+export function unreadable(e: unknown): CheckResult[] {
+  if (headersTooLarge(e)) {
+    return [r(P6, false, { bytes: null, warn_above: HEADER_WARN, error_above: HEADER_ERROR,
+      error: "the response headers are larger than Node reads (16 KB in all), so a Node client cannot read this answer; "
+        + "the size of PAYMENT-REQUIRED itself could not be measured" })];
+  }
+  return [r(P1, false, { error: String(e instanceof Error ? e.message : e).slice(0, 200) })];
 }
