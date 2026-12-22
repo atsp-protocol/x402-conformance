@@ -62,14 +62,19 @@ What stays:
   answer. The code is for that. A container that has restarted, or another one, knows nothing of the payment.
 - After the ten minutes the payment is forgotten. A buyer whose outcome was never known can then be offered a new one.
 - The server cannot know whether an answer arrived, so whoever paid can take the free run, needed or not.
-- NOT KNOWN: whether a caller who hangs up at Cloudflare's edge is seen inside the container. It was shown in one process
-  and with the image only. In Cloudflare's own runtime, run on one machine (workerd, 22 Dec 2026), the container did NOT
-  see it before the front's own limit, and the flags enable_request_signal and request_signal_passthrough changed
-  nothing. So such a caller may be charged; the code is for that too. Read it once after the deploy, with test money, and
-  put the result here.
+- A caller who hangs up at Cloudflare's edge was not charged, in the one reading there is (22 Dec 2026, f9401e91, test
+  money): the paid request went out at 21:25:29 UTC, the caller, a Node client over HTTP/1.1, was gone 5 s later, and when
+  the payment ended at 21:30:29 the token's own contract had it unused. A run of that address takes about 15 s and by
+  the code is charged when nobody sees the caller leave. NOT KNOWN is the reason: the reading shows the outcome, not that the server saw
+  the caller go, and in Cloudflare's runtime on one machine (workerd) it did not. So such a caller may still be charged,
+  and the code is for that.
 
 `python3 tools/paid_front_image.py` shows it with the real image and the front's own code, on a network that reaches
 nothing; exit 1 means that somebody was charged for nothing.
+
+After a deploy the old container goes on answering for a minute or more. Before you read anything live, ask for something
+that only the new version answers, until it does so several times in a row. On 22 Dec 2026 a made-up
+`X402-FREE-RUN-CODE` on `GET /full-run` was still answered 402 by the old version three times, and then 403 by the new one.
 
 Cold start (XC-356). An idle container stops, and the first caller after that starts it again. The front Worker holds that
 caller, asks the server inside for `/healthz` until it answers (at most 30 s), and then forwards the request, once. The
