@@ -1,12 +1,12 @@
 // The owner's manual add (XC-217): checks a row written by tools/owner_add.py and signed by the owner, in the same way
 // as tools/verify-sig.mjs checks the contract. The envelope evidence/owner-add/<slug>/evidence.dsse.json is DSSE with
 // payloadType application/vnd.x402conf.owner-add; its payload is the sha256 of the canonical evidence.json, and the
-// evidence binds the row by row_sha256 (the canonical matrix/rows/<slug>.json without its release block). Verified
+// evidence binds the row by row_sha256 (the canonical matrix/rows/<slug>.json without `release` and `program_notice`). Verified
 // against guard/owner.pub.
 //
 //   node tools/verify-owner-add.mjs <slug>...       verify each slug's envelope, evidence and row; exit 0 all valid
 //   node tools/verify-owner-add.mjs --hash FILE      print sha256 of FILE's canonical JSON (the Python side's check)
-//   node tools/verify-owner-add.mjs --row-hash FILE  print the hash a row's evidence is bound to (the row without `release`)
+//   node tools/verify-owner-add.mjs --row-hash FILE  print the hash a row's evidence is bound to (the row without those two)
 //   node tools/verify-owner-add.mjs --self-test      a throwaway key made in memory, never the owner's
 // Prints one JSON line per slug. Exit 0 valid, 1 invalid, 3 unsigned (awaiting the owner's signature).
 import crypto from 'node:crypto';
@@ -22,9 +22,9 @@ const canonical = (v) => {
       : JSON.stringify(v);
 };
 const sha = (obj) => crypto.createHash('sha256').update(canonical(obj), 'utf8').digest('hex');
-// XC-331: the evidence binds the row without its `release` block, the public release facts the weekly freshness run
+// XC-331, XC-336: the evidence binds the row without `release` and `program_notice`, what the weekly freshness run
 // writes into the row afterwards (the same rule as row_sha256 in tools/owner_add.py). Any other change unbinds it.
-const UNBOUND_ROW_KEYS = ['release'];
+const UNBOUND_ROW_KEYS = ['release', 'program_notice'];
 const rowSha = (row) => sha((row && typeof row === 'object' && !Array.isArray(row))
   ? Object.fromEntries(Object.entries(row).filter(([k]) => !UNBOUND_ROW_KEYS.includes(k))) : row);
 const pae = (t, b) => Buffer.concat([Buffer.from(`DSSEv1 ${Buffer.byteLength(t)} `), Buffer.from(t), Buffer.from(` ${b.length} `), b]);
@@ -77,6 +77,7 @@ function selfTest() {
     ['refuses a changed evidence file', check(row, { ...evidence, checks: [{ id: 'P1', pass: true }, { id: 'P2', pass: true }] }, env, publicKey).code === 1],
     ['refuses a changed row', check({ ...row, slug: 'other' }, evidence, env, publicKey).code === 1],
     ['accepts a row that only gained release facts', check({ ...row, release: { latest: 'v2.0.0', checked_at: '2026-12-21' } }, evidence, env, publicKey).code === 0],
+    ['accepts a row that only gained a program notice', check({ ...row, program_notice: '2027-05-20' }, evidence, env, publicKey).code === 0],
     ['refuses release facts beside another change', check({ ...row, release: { latest: 'v2.0.0' }, note: 'x' }, evidence, env, publicKey).code === 1],
     ['refuses a failing run, even signed', (() => { const ev = { ...evidence, passed: false }; return check(row, ev, sign(sha(ev), privateKey), publicKey).code === 1; })()],
     ['unsigned waits', check(row, evidence, null, publicKey).code === 3],
