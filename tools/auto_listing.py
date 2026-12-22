@@ -247,6 +247,17 @@ def run_identity(run: dict[str, object], attested: object) -> str | None:
     return None if (blk["id"], blk["attempt"]) == (m.group(1), m.group(2)) else R_OTHER_RUN
 
 
+def registry_ids(root: str) -> list[dict[str, object]]:
+    """The check-id registry of the tree at root (docs/check-ids.json): every id with its first release. Empty when it
+    cannot be read, and then no id is known to belong to an earlier release."""
+    try:
+        got = load(os.path.join(root, "docs", "check-ids.json"))
+    except (OSError, ValueError):
+        return []
+    ids = got.get("ids") if isinstance(got, dict) else got
+    return [e for e in ids if isinstance(e, dict)] if isinstance(ids, list) else []
+
+
 def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, root: str) -> list[str]:
     """Every reason the row is not eligible for the automatic path; empty when it is."""
     import attestation as A  # noqa: PLC0415
@@ -325,8 +336,16 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
     elif run.get("type") != kind:
         bad.append(f"the attested run graded another row type than this row's ({kind})")
     ids = [str(c) for c in (pin.get("checks") or [])]
+    # XC-345: a run signed at the release before the pinned one never had the ids the pinned release added. Such an id
+    # is not "missing" from it; a result it does carry is judged like any other. Without the registry nothing is excused.
+    # And an id that decides no listing (x402conf.tiers) is no reason for or against a row.
+    later: set[str] = set()
+    if matched and matched.get("tag") != pin.get("tag"):
+        known = registry_ids(root)
+        later = set(ids) - set(A.T.ids_of_release(ids, matched.get("tag"), known)) if known else set()
+    ids = [c for c in ids if A.T.decides_listing(c)]
     graded = graded_url(run.get("consent")) if run.get("mode") == "url" else GRADED.get(str(kind), frozenset())
-    res = run.get("results") if isinstance(run.get("results"), dict) else {}
+    res = A.T.for_listing(run.get("results"))
     na = derived_na(str(kind), run.get("offer"), ids)
     ran = 0
     failed = False
@@ -344,6 +363,8 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
         elif (st == "not_run" and cid not in na and cid not in graded
               and e.get("reason") == R_SELF_HOSTED):  # type: ignore[union-attr]
             continue  # outside what the package run grades: shown as needing the self-hosted run
+        elif e is None and cid in later:
+            continue  # the release this run was signed at did not have the check yet
         else:
             missing.append(cid)
     extra = sorted(set(res) - set(ids))  # type: ignore[arg-type]

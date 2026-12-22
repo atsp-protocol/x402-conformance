@@ -99,7 +99,7 @@ def passing(att: object) -> str:
     res = att.get("results") if isinstance(att, dict) else None
     if not isinstance(res, dict):
         return ""  # not an attestation: structure() refuses it
-    st = [e.get("status") if isinstance(e, dict) else None for e in res.values()]
+    st = [e.get("status") if isinstance(e, dict) else None for e in T.for_listing(res).values()]   # XC-345
     if any(s not in ("pass", "not_applicable", "not_run") for s in st):
         return NOT_LISTED
     return "" if "pass" in st else NO_RUN
@@ -127,6 +127,8 @@ def structure(att: object, row: dict[str, object], pin: dict[str, object]) -> tu
     res = att.get("results") if isinstance(att.get("results"), dict) else {}
     missing: list[str] = []
     for cid in pin.get("checks") or []:  # type: ignore[union-attr]
+        if not T.decides_listing(cid):
+            continue  # XC-345: an attestation made before the id existed lacks it, and a later one is not judged by it
         e = res.get(cid)  # type: ignore[union-attr]
         st = e.get("status") if isinstance(e, dict) else None
         if st not in T.STATUSES or st == "not_run":

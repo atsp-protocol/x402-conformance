@@ -625,9 +625,13 @@ class Report(unittest.TestCase):
 
     def test_ts_catalog_matches_spec_catalog(self):
         src = open(os.path.join(os.path.dirname(__file__), "..", "ts", "src", "catalog.ts")).read()
-        body = src.split("CATALOG: Record<string, { profile: string; basis: string }> = ", 1)[1].split(";\n", 1)[0]
-        want = {k: {"profile": v["profile"], "basis": v["basis"]} for k, v in S.CATALOG.items()}
+        head = "CATALOG: Record<string, { profile: string; basis: string; listing?: false }> = "
+        body = src.split(head, 1)[1].split(";\n", 1)[0]
+        # XC-345: the mark that an id decides no listing is the same in both catalogues
+        want = {k: {"profile": v["profile"], "basis": v["basis"], **({"listing": False} if v.get("listing") is False else {})}
+                for k, v in S.CATALOG.items()}
         self.assertEqual(json.loads(body), want)
+        self.assertIn("export function decidesListing(id: string): boolean", src)
         self.assertIn(f'EVIDENCE_FORMAT = "{S.EVIDENCE_FORMAT}"', src)
 
     def test_demo_passes_in_under_60_seconds_with_no_wallet(self):

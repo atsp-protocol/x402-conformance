@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import threading
 import unittest
 from collections import Counter
@@ -174,6 +175,16 @@ class Harness(unittest.TestCase):
             self.assertEqual(r["busy"], 30, status)
             self.assertEqual(r["five_xx_share"], 0.0, f"{status} is busy, never counted as 5xx")
             self.assertGreater(r["busy_share"], 0)
+
+    def test_the_live_pace_is_half_of_what_the_hosted_surface_allows_one_client(self) -> None:
+        # the limit is the server's own number, read from its source: a pace written for an older limit is seen here
+        src = (ROOT / "ts" / "mcp" / "src" / "http.ts").read_text("utf-8")
+        limit, = re.findall(r"^export const MAX_PER_WINDOW = (\d+);", src, re.M)
+        window, = re.findall(r"^const WINDOW_MS = ([\d_]+);", src, re.M)
+        self.assertEqual(int(window.replace("_", "")), 60_000)
+        self.assertEqual(agent_load.MCP_PER_MINUTE * 2, int(limit))
+        gaps = agent_load.Limiter(agent_load.MCP_PER_MINUTE).gap
+        self.assertAlmostEqual(gaps, 60.0 / (int(limit) / 2))
 
 
 if __name__ == "__main__":
