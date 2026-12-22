@@ -29,7 +29,7 @@ CLI = ROOT / "ts" / "dist" / "src" / "cli.js"
 OFFER = {"scheme": "exact", "network": "eip155:84532", "amount": "1000", "maxTimeoutSeconds": 60,
          "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e", "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
          "extra": {"name": "USDC", "version": "2"}}
-SECRET = "session=not-for-a-log"
+CRUMB = "crumb=not-for-a-log"   # what the route sets; its value must not reach a log
 CI = ("GITHUB_ACTIONS", "CI", E.RUN_AS_ENV, "X402CONF_VIA")   # the tests themselves run in CI
 LOCAL = {k: v for k, v in os.environ.items() if k not in CI}
 HEAD = "c" * 40
@@ -52,7 +52,7 @@ class Paid(http.server.BaseHTTPRequestHandler):
         body = json.dumps(pr).encode()
         self.send_response(402)
         self.send_header("PAYMENT-REQUIRED", base64.b64encode(body).decode())
-        self.send_header("Set-Cookie", SECRET)
+        self.send_header("Set-Cookie", CRUMB)
         self.send_header("content-length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -154,7 +154,7 @@ class Block(Base):
                 self.assertEqual(first["schema"], E.LOG_SCHEMA)
                 self.assertEqual([(x["n"], x["method"], x["url"], x["status"]) for x in lines], [(1, "GET", self.url, 402)])
                 self.assertEqual(json.loads(lines[0]["body"])["accepts"], [OFFER])
-                self.assertNotIn(SECRET, raw.decode())
+                self.assertNotIn(CRUMB, raw.decode())
                 self.assertIn("(not written)", raw.decode())
 
     def test_a_run_inside_the_action_names_its_way_of_running_as_ci(self) -> None:
