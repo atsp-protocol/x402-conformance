@@ -38,6 +38,8 @@ jobs:
         with: { python-version: "${{ matrix.python }}" }
       - uses: actions/setup-go@v5
         with: { go-version-file: examples/go/parity/go.mod, cache-dependency-path: examples/go/parity/go.sum }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
       - run: pip install pyyaml==6.0.2
       # Some tests start the built TypeScript server and say "build it first". In one process an earlier module had built
       # it; a shard may hold such a test without that module, and which shard holds what changes with every new test file.

@@ -47,6 +47,11 @@ def shard_problems(job: dict[str, Any]) -> list[str]:
     ran = [i for i, r in enumerate(steps) if "tools/suite_shards.py" in r]
     if not built or not ran or built[0] > ran[0]:
         out.append("the shard does not build ts and ts/mcp before it runs its tests")
+    # on the Node the other building jobs pin, not on whatever the runner brings that day
+    node = [i for i, s in enumerate(job["steps"]) if str(s.get("uses", "")).startswith("actions/setup-node@")
+            and str((s.get("with") or {}).get("node-version")) == "20"]
+    if built and (not node or node[0] > built[0]):
+        out.append("the shard builds on a Node that is not pinned")
     return out
 
 
@@ -75,6 +80,8 @@ class SuiteShards(unittest.TestCase):
         self.assertEqual(shard_problems(unbuilt), ["the shard does not build ts and ts/mcp before it runs its tests"])
         late = {**job, "steps": sorted(job["steps"], key=lambda s: "npm run build" in s.get("run", ""))}
         self.assertEqual(shard_problems(late), ["the shard does not build ts and ts/mcp before it runs its tests"])
+        unpinned = {**job, "steps": [s for s in job["steps"] if "setup-node" not in str(s.get("uses", ""))]}
+        self.assertEqual(shard_problems(unpinned), ["the shard builds on a Node that is not pinned"])
 
     def test_a_module_left_out_of_every_shard_fails(self) -> None:
         split = [shards.shard(i, 4) for i in range(4)]
