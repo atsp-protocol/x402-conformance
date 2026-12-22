@@ -213,5 +213,43 @@ class WorkflowReference(unittest.TestCase):
         self.assertEqual(wrong_references(call + other + ".8", True), [other + ".8"], "two numbers name no release")
 
 
+# XC-351: a third form names this repository by version, the image: ghcr.io/atsp-protocol/x402-conformance:N. It is held
+# like the two above: the number of the tree's major tag, or one full release (N.N.N). A release moves :N only with its
+# own major, so a page that names the major before runs the release before.
+IMAGE = re.compile(r"ghcr\.io/atsp-protocol/x402-conformance:(\d+(?:\.\d+)*)")
+
+
+def image_files() -> list[pathlib.Path]:
+    """Where a reader is told which image to run: the pages of the two forms above, the two package pages, and the
+    help texts of the Python package."""
+    return (reference_files() + [ROOT / "ts" / "README.md", ROOT / "ts" / "mcp" / "README.md"]
+            + sorted((ROOT / "src" / "x402conf").glob("*.py")))
+
+
+def wrong_images(text: str) -> list[str]:
+    """The image tags in a text that are neither the number of the tree's major tag nor a full release."""
+    return [tag for tag in IMAGE.findall(text) if "v" + tag != MAJOR and not re.fullmatch(r"\d+\.\d+\.\d+", tag)]
+
+
+class ImageReference(unittest.TestCase):
+    def test_every_image_reference_equals_the_major_tags_number_or_names_a_release(self):
+        seen = 0
+        for p in image_files():
+            text = p.read_text(encoding="utf-8", errors="replace")
+            seen += len(IMAGE.findall(text))
+            self.assertEqual(wrong_images(text), [], f"{p.relative_to(ROOT)}: the image tag must be {MAJOR[1:]} or a release")
+        self.assertTrue(seen, "no image reference at all")
+
+    def test_a_planted_image_reference_at_another_major_tag_fails(self):
+        other = "1" if MAJOR != "v1" else "9"
+        run = "docker run --rm ghcr.io/atsp-protocol/x402-conformance:"
+        self.assertEqual(wrong_images(run + other + " help"), [other])
+        self.assertEqual(wrong_images(run + other + "."), [other], "a full stop after the tag is no part of it")
+        self.assertEqual(wrong_images(run + other + ".8 help"), [other + ".8"], "two numbers name no release")
+        for fine in (MAJOR[1:], "1.8.0", TREE_VERSION.lstrip("v")):
+            self.assertEqual(wrong_images(run + fine + " help"), [], fine)
+        self.assertEqual(wrong_images("docker build -t x402-conformance:ci ."), [], "a local tag is no reference")
+
+
 if __name__ == "__main__":
     unittest.main()

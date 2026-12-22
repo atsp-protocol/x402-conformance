@@ -15,7 +15,7 @@ touches mainnet; its probes sign test payments with a throwaway key that holds n
 ```
 
 The same server runs from the Docker image, which starts it on stdio when given no arguments:
-`{ "mcpServers": { "x402-conformance": { "command": "docker", "args": ["run", "-i", "--rm", "ghcr.io/atsp-protocol/x402-conformance:1"] } } }`.
+`{ "mcpServers": { "x402-conformance": { "command": "docker", "args": ["run", "-i", "--rm", "ghcr.io/atsp-protocol/x402-conformance:2"] } } }`.
 `npx -y x402-conformance-mcp --version` prints the version, and `--help` prints the client config and a link to docs/USING.md.
 
 | tool | arguments | what it does |
