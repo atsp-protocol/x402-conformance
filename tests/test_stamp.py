@@ -91,12 +91,13 @@ class Stamp(unittest.TestCase):
         self.assertEqual(U._recipients({"headers": {}, "body": json.dumps(body).encode()}), [one])
 
     def test_no_private_key_is_in_the_tree(self) -> None:
-        planted = (b"-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIAAAAAAA", b'{"kty":"OKP","d":"' + b"A" * 43 + b'"}')
+        # put together here, so that this file itself holds nothing that looks like a key
+        planted = (b"-----BEGIN " + b"PRIVATE KEY-----\n" + b"A" * 28, b'{"kty":"OKP","d":"' + b"A" * 43 + b'"}')
         self.assertTrue(all(PRIVATE.search(p) for p in planted), "the pattern finds one")
         files = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True).stdout.split(b"\0")
         paths = [ROOT / f.decode() for f in files if f]
         found = [str(p.relative_to(ROOT)) for p in paths if p.is_file() and PRIVATE.search(p.read_bytes())]
-        self.assertEqual(found, ["tests/test_stamp.py"] if PRIVATE.search(Path(__file__).read_bytes()) else [])
+        self.assertEqual(found, [])
         keys = json.loads((ROOT / "ts/src/stamp-keys.json").read_text("utf-8"))
         for k in keys["keys"]:
             self.assertEqual(set(k), {"kid", "x", "from", "until"}, "public members only")
