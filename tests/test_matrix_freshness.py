@@ -197,5 +197,75 @@ class VerifiedTier(unittest.TestCase):
                 self.assertEqual(node.stdout.strip(), O.row_sha256(row), "Python and Node disagree on the row hash")
                 self.assertEqual(O.row_sha256(row), ev["row_sha256"], "the row hash is not the one the evidence holds")
 
+
+class OwnerRowNotices(unittest.TestCase):
+    """XC-336: five months after a row's start the weekly run may date a program notice in it."""
+    LATER = "2027-05-20"
+
+    def setUp(self):
+        self.root = owner_tree()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.path = Path(self.root, "matrix", "rows", f"{OWNER_SLUG}.json")
+        self.row = rows_in(self.root)[OWNER_SLUG]
+
+    def node(self, *args):
+        import subprocess  # noqa: PLC0415
+        return subprocess.run(["node", str(REPO_ROOT / "tools/verify-owner-add.mjs"), *args], cwd=self.root,
+                              capture_output=True, text=True)
+
+    def test_a_program_notice_keeps_an_owner_added_rows_tier_counts_and_badge(self):
+        before = shown(self.row, self.root)
+        self.assertEqual(before[0], "maintainer-live")
+        noticed = {**self.row, "program_notice": self.LATER}
+        self.assertEqual(shown(noticed, self.root), before)
+        self.path.write_text(json.dumps(noticed, indent=1) + "\n")
+        self.assertEqual(self.node(OWNER_SLUG).returncode, 0, "the Node check refuses a row that only gained a notice")
+
+    def test_a_run_with_notices_names_a_row_without_a_contact_and_goes_on(self):
+        from unittest import mock  # noqa: PLC0415
+
+        rows = rows_in(self.root)
+        self.assertFalse(self.row.get("contact"))
+        facts = {slug: {"latest": "v99.0.0", "default_branch_commit": "a" * 40, "readme": ""} for slug in rows}
+        fp, notices = Path(self.root, "facts.json"), Path(self.root, "notices.jsonl")
+        fp.write_text(json.dumps(facts))
+        for _week in (1, 2):
+            out = io.StringIO()
+            with mock.patch.object(F.subprocess, "run", return_value=mock.Mock(returncode=0)), contextlib.redirect_stdout(out):
+                self.assertEqual(F.main(["--root", self.root, "--today", self.LATER, "--facts", str(fp),
+                                         "--notices", str(notices)]), 0)
+            self.assertIn(f"{OWNER_SLUG}: a program notice is owed by hand", out.getvalue(), "named every week")
+        after = rows_in(self.root)
+        self.assertFalse(after[OWNER_SLUG].get("program_notice"), "nobody was told: no date")
+        sent = [json.loads(line)["slug"] for line in notices.read_text().splitlines()]
+        due = sorted(s for s, r in rows.items() if r.get("contact") and r.get("program_start") and not r.get("program_notice")
+                     and F.add_months(str(r["program_start"]), 5) <= self.LATER)
+        later = [s for s in rows if s > OWNER_SLUG]
+        self.assertTrue(later)
+        self.assertTrue(all(after[s]["release"]["latest"] == "v99.0.0" for s in later), "the run went on after it")
+        self.assertEqual(sorted(sent), due, "each row with a contact gets one notice, once")
+        self.assertEqual(shown(after[OWNER_SLUG], self.root), shown(self.row, self.root))
+
+    def test_any_other_change_to_the_row_still_unbinds_its_evidence(self):
+        import matrix_rows as M  # noqa: PLC0415
+
+        for name, change in (("version", {"version": "9.9.9"}), ("program_end", {"program_end": "2030-01-01"}),
+                             ("program_start", {"program_start": "2026-01-01"}), ("a new field", {"notice": self.LATER})):
+            with self.subTest(change=name):
+                changed = {**self.row, "program_notice": self.LATER, **change}
+                self.assertIsNone(M.owner_results(changed, self.root))
+                self.path.write_text(json.dumps(changed, indent=1) + "\n")
+                self.assertEqual(self.node(OWNER_SLUG).returncode, 1, "the Node check accepts it")
+
+    def test_the_python_and_node_checks_compute_the_same_row_hash(self):
+        import owner_add as O  # noqa: PLC0415
+
+        ev = json.loads(Path(self.root, "evidence", "owner-add", OWNER_SLUG, "evidence.json").read_text())
+        noticed = {**self.row, "program_notice": self.LATER, "release": {"latest": "v9"}}
+        self.path.write_text(json.dumps(noticed, indent=1) + "\n")
+        self.assertEqual(self.node("--row-hash", str(self.path)).stdout.strip(), O.row_sha256(noticed))
+        self.assertEqual(O.row_sha256(noticed), ev["row_sha256"])
+
+
 if __name__ == "__main__":
     unittest.main()
