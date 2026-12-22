@@ -62185,6 +62185,34 @@ var PortInUseError = class extends Error {
     this.port = port;
   }
 };
+function localPort(resource) {
+  try {
+    const u4 = new URL(resource);
+    if (!["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(u4.hostname))
+      return null;
+    return Number(u4.port || (u4.protocol === "https:" ? 443 : 80));
+  } catch {
+    return null;
+  }
+}
+async function startDoubleBeside(resource, port = 0, start = startDouble) {
+  const taken = localPort(resource);
+  const wrong = [];
+  try {
+    for (let i3 = 0; i3 < 20; i3++) {
+      const d3 = await start(port);
+      if (taken === null || Number(new URL(d3.url).port) !== taken)
+        return d3;
+      wrong.push(d3);
+      if (port !== 0)
+        break;
+    }
+    throw new Error(`the facilitator double got port ${taken}, the resource's own`);
+  } finally {
+    for (const d3 of wrong)
+      await d3.close();
+  }
+}
 async function startDouble(port = 0) {
   const settled2 = /* @__PURE__ */ new Set();
   const held = /* @__PURE__ */ new Set();
@@ -66026,7 +66054,7 @@ usage:
               it again and present the same payment. With --start the probe kills and restarts that command itself
   --crash-kill, --crash-restart  for a server --start did not launch: a command that kills it hard and returns once
               it is gone, and one that starts it again in the background and returns (R14)
-  --full      also run the library-only route-and-double checks on --resource: R12 (probeParallel), R16 (probeHead),
+  --full      also run these route-and-double checks on --resource: R12 (probeParallel), R16 (probeHead),
               R17 (probeCacheLeak), R18 (probePending), R23 (probeAbort), R27 (probeVerifyFaults), R28
               (probeIdenticalPayment) and R30 (probeSettlementResponse). A check whose prerequisite is absent
               (for example R12 on a route that does not declare payment-identifier) is reported unsupported
@@ -66107,14 +66135,15 @@ var BOOL = /* @__PURE__ */ new Set([
 ]);
 FLAGS.add("--timeout");
 var RUNS = {
-  probe: (id) => /^R\d/.test(id),
-  resource: (id) => /^P\d/.test(id),
-  live: (id) => /^P\d/.test(id) || id === "R16a" || id === "R24",
-  mcp: (id) => id === "X1" || ["P3", "P4", "P5", "P7"].includes(id),
-  demo: (id) => /^R(10|[0-9])$/.test(id)
+  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R23 R27 R28 R30",
+  resource: "P1 P2 P3 P4 P5 P6 P7",
+  live: "P1 P2 P3 P4 P5 P6 P7 R16a R24",
+  mcp: "P3 P4 P5 P7 X1",
+  demo: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10"
 };
 function listChecks(cmd) {
-  const checks = Object.entries(CATALOG).filter(([id]) => RUNS[cmd](id)).map(([id, c4]) => ({ id, profile: c4.profile, basis: c4.basis }));
+  const runs = RUNS[cmd].split(" ");
+  const checks = Object.entries(CATALOG).filter(([id]) => runs.includes(id)).map(([id, c4]) => ({ id, profile: c4.profile, basis: c4.basis }));
   return JSON.stringify({ command: cmd, checks }, null, 1);
 }
 function exitFor(results, failOnUnsupported, failed) {
@@ -66570,6 +66599,11 @@ async function main() {
     return mcpMain(o4);
   const binding = bindingTargets(o4);
   const resource = o4.resource ?? binding?.cheap ?? binding?.byMethod ?? binding?.byQuery?.[0] ?? binding?.siwx?.cheap ?? binding?.parameterised?.replace("{id}", "1") ?? "";
+  const port = Number(o4.port ?? "4402"), own2 = localPort(resource);
+  if (port !== 0 && port === own2) {
+    console.error(`x402conf-svm: --port ${port} is the port of the resource ${resource}: the facilitator double needs one of its own; give another with --port, or --port 0 for any free one. Nothing was started.`);
+    return 2;
+  }
   const doc = {
     tool: `x402-conformance-svm ${VERSION2}`,
     evidence: EVIDENCE_FORMAT,
@@ -66590,11 +66624,12 @@ async function main() {
       throw new RunError(`something is already answering at ${resource} before --start ran; refusing to probe a server this run did not start. Stop it or use a free port.`);
     }
     try {
-      double = await startDouble(Number(o4.port ?? "4402"));
+      double = await startDoubleBeside(resource, port);
     } catch (e6) {
       throw new RunError(e6 instanceof PortInUseError ? e6.message : `facilitator double failed to start: ${e6}`);
     }
     doc.facilitator_double = double.url;
+    const ports = `(resource port ${own2 ?? (new URL(resource).port || "default")}, facilitator double port ${new URL(double.url).port})`;
     const env = { ...process.env, X402_FACILITATOR_URL: double.url };
     if (o4.start) {
       server = new SpawnedServer(o4.start, env);
@@ -66603,15 +66638,15 @@ async function main() {
     let up = false;
     for (let i3 = 0; i3 < 60 && !up; i3++) {
       if (exited())
-        throw new RunError(`${exited()} before it answered at ${resource}`);
+        throw new RunError(`${exited()} before it answered at ${resource} ${ports}`);
       up = await answers(resource, 2e3);
       if (!up)
         await new Promise((ok) => setTimeout(ok, 1e3));
     }
     if (exited())
-      throw new RunError(`${exited()} before it answered at ${resource}`);
+      throw new RunError(`${exited()} before it answered at ${resource} ${ports}`);
     if (!up)
-      throw new RunError(`no answer from ${resource} within 60 s`);
+      throw new RunError(`no answer from ${resource} within 60 s ${ports}`);
     const net = o4.network;
     if (o4.resource)
       results = await probe(o4.resource, double, {
@@ -66620,6 +66655,9 @@ async function main() {
         operatorPermission,
         ...o4.timeout !== void 0 ? { deadlineMs: timeoutMs(o4, 6e4) } : {}
       });
+    if (results.some((r4) => r4.check.startsWith("R0 ") && !r4.pass && r4.status !== "unsupported")) {
+      console.error(`x402conf-svm: R0 failed at ${resource} ${ports}`);
+    }
     if (binding) {
       const offered = results.find((r4) => r4.check.startsWith("R0"))?.detail;
       const bnet = o4.network && o4.network !== "auto" ? o4.network : offered?.network;

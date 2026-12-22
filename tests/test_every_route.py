@@ -53,7 +53,7 @@ class EveryRoute(unittest.TestCase):
     def test_a_planted_wrong_route_label_fails_the_walk(self) -> None:
         self.assertEqual(self.problems(), [])
         for cid, label in (("P1", "`x402conf live`"),                                          # another command
-                           ("R31", "`x402conf-svm probe`"),                                    # it lists R31, never grades it
+                           ("R31", "`x402conf-svm probe`"),                                    # it never grades R31
                            ("R12", "`x402conf-svm probe`"),
                            ("R20a", "`x402conf-svm probe`"),                                   # the flag is part of the route
                            ("F16", "`x402conf offline`"),

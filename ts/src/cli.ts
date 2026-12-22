@@ -68,7 +68,7 @@ usage:
               it again and present the same payment. With --start the probe kills and restarts that command itself
   --crash-kill, --crash-restart  for a server --start did not launch: a command that kills it hard and returns once
               it is gone, and one that starts it again in the background and returns (R14)
-  --full      also run the library-only route-and-double checks on --resource: R12 (probeParallel), R16 (probeHead),
+  --full      also run these route-and-double checks on --resource: R12 (probeParallel), R16 (probeHead),
               R17 (probeCacheLeak), R18 (probePending), R23 (probeAbort), R27 (probeVerifyFaults), R28
               (probeIdenticalPayment) and R30 (probeSettlementResponse). A check whose prerequisite is absent
               (for example R12 on a route that does not declare payment-identifier) is reported unsupported
@@ -127,17 +127,19 @@ const BOOL = new Set(["--share", "--crash", "--retry", "--full", "--no-initializ
   "--fail-on-unsupported"]);
 FLAGS.add("--timeout");
 
-/** The checks each subcommand can run, from the catalogue (XC-294): what --list-checks prints. */
-const RUNS: Record<string, (id: string) => boolean> = {
-  probe: (id) => /^R\d/.test(id),
-  resource: (id) => /^P\d/.test(id),
-  live: (id) => /^P\d/.test(id) || id === "R16a" || id === "R24",
-  mcp: (id) => id === "X1" || ["P3", "P4", "P5", "P7"].includes(id),
-  demo: (id) => /^R(10|[0-9])$/.test(id),
+/** The checks each subcommand grades with the flags it has: what --list-checks prints (XC-294). They are named one by one
+ * and held against what a run really grades, in tests/test_listed_checks.py and tools/catalog_walk.py (XC-335). */
+const RUNS: Record<string, string> = {
+  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R23 R27 R28 R30",
+  resource: "P1 P2 P3 P4 P5 P6 P7",
+  live: "P1 P2 P3 P4 P5 P6 P7 R16a R24",
+  mcp: "P3 P4 P5 P7 X1",
+  demo: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10",
 };
 
 export function listChecks(cmd: string): string {
-  const checks = Object.entries(CATALOG).filter(([id]) => RUNS[cmd](id))
+  const runs = RUNS[cmd].split(" ");
+  const checks = Object.entries(CATALOG).filter(([id]) => runs.includes(id))
     .map(([id, c]) => ({ id, profile: c.profile, basis: c.basis }));
   return JSON.stringify({ command: cmd, checks }, null, 1);
 }
