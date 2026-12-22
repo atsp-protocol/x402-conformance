@@ -21,6 +21,11 @@ project has its private result, and its badge turns grey and reads "not listed".
 project again. A listing means the checks its run exercised passed. Checks are mappings to spec text, and a listing is
 not a certification of x402 conformance.
 
+Under each row the Pages matrix lists every check of the catalogue as that row's run recorded it: `pass`,
+`not_applicable`, or `not_run` for a check the run did not record. A line that reads `private` is a result the page
+does not show. Every check that decides no listing reads so whatever its result, so the word says nothing about what
+the run found.
+
 ## Tiers
 
 | tier | what runs | where | who runs it | badge |

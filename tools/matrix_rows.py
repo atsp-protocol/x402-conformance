@@ -539,17 +539,28 @@ def how_verified(label: str, tier: object) -> str:
     return "not run yet"
 
 
+PRIVATE = "private"  # a result the run recorded and this page does not show: it is with the project
+
+
 def check_list(results: object) -> list[dict[str, str]]:
-    """XC-354: one line for every check of the catalogue, saying what the row's own results recorded for it, the same
-    results its counts are made from. A check they do not hold reads not_run, and so does every check of a row that has
-    no results: a row says no more than its run. (Until then the list was derived from the tier and the count of
-    failures, so a check no run had recorded read "pass".)"""
+    """XC-354: one line for every check of the catalogue, from the row's own results, the same results its counts are
+    made from. A check they do not hold reads not_run, and so does every check of a row that has no results: a row says
+    no more than its run. (Until then the list was derived from the tier and the count of failures, so a check no run
+    had recorded read "pass".)
+
+    Passing only (XC-165) holds for every line: none reads fail or warn. A result that is not a pass reads "private".
+    So does every result of a check that decides no listing (XC-345), a pass too: such a check can fail in a row that
+    stays listed, and if only its failures read "private" the word would publish them."""
     res = results if isinstance(results, dict) else {}
     out = []
     for cid in T.catalogue():
         e = res.get(cid)
         st = e.get("status") if isinstance(e, dict) else None
-        out.append({"id": cid, "status": st if isinstance(st, str) and st in T.STATUSES else "not_run"})
+        if not isinstance(st, str) or st not in T.STATUSES:
+            st = "not_run"
+        elif st not in ("not_applicable", "not_run") and (st != "pass" or not T.decides_listing(cid)):
+            st = PRIVATE
+        out.append({"id": cid, "status": st})
     return out
 
 
@@ -812,6 +823,9 @@ input,select{{padding:.35rem;max-width:100%;}} img{{max-width:100%;height:auto;}
 <p>Projects that accepted to be listed, opt-in only, in two tiers; checks are mappings to spec text and a listing is
 not a certification. <a href="{FORM}">Add or update your row</a>. Data: <a href="rows.json">rows.json</a>, CC BY 4.0,
 "Optitransfer/x402-conformance", <a href="{REPO}">{REPO}</a>.</p>
+<p>Under each row, Details lists every check of the catalogue as its run recorded it: pass, not_applicable or not_run.
+A line that reads private is a result this page does not show. Every check that decides no listing reads so, whatever
+its result.</p>
 <div class="tabs" role="tablist" aria-label="Project categories">{''.join(tabs)}</div>
 {''.join(panels)}
 <div class="filters">

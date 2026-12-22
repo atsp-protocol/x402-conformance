@@ -5,8 +5,9 @@ holds the same list. From 16 Dec 2026 that list was derived from the row's tier 
 run had recorded read "pass". The list is made from the results the row's counts are made from: a recorded check reads
 its recorded status, every other check reads not_run.
 
-The comparison is over the checks a count covers: the release pin's checks that decide a listing. A check that decides
-no listing is in no count, so its line is left out of the comparison; its line still says what the run recorded."""
+Passing only holds for every line: none reads fail or warn. A result that is not a pass reads "private", and so does
+every result of a check that decides no listing, a pass too: such a check is in no count, and it can fail in a row that
+stays listed, so its line must say nothing about what the run found."""
 from __future__ import annotations
 
 import json
@@ -16,6 +17,7 @@ import sys
 import tempfile
 import unittest
 from typing import Any
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -30,10 +32,19 @@ PASSED = ("P1", "P2", "P3", "P5")          # what the run of a built row recorde
 KINDS = ("none", "owner", "suite-run", "self-hosted", "queue", "facilitator", "client")
 
 
+MARKED = "P99"   # a check that decides no listing, planted for one test: no row's count holds it
+WORDS = {"pass", "not_applicable", "not_run", M.PRIVATE}     # all a public line may read
+
+
 def passes(checks: list[dict[str, str]]) -> int:
-    """The lines that read pass, among the checks a count covers."""
-    counted = set(T.pinned_checks())
-    return sum(1 for c in checks if c["status"] == "pass" and c["id"] in counted and T.decides_listing(c["id"]))
+    """The lines that read pass. No line may read anything but the four words."""
+    assert {c["status"] for c in checks} <= WORDS, sorted({c["status"] for c in checks} - WORDS)
+    return sum(1 for c in checks if c["status"] == "pass")
+
+
+def marked() -> Any:
+    """The catalogue with one more check, marked as deciding no listing (XC-345)."""
+    return mock.patch.dict(T.S.CATALOG, {MARKED: {"profile": "resilience", "basis": "planted", "listing": False}})
 
 
 def derived_before(v: dict[str, Any]) -> list[dict[str, str]]:
@@ -57,15 +68,16 @@ def write(root: str, rel: str, doc: object) -> None:
         json.dump(doc, h)
 
 
-def recorded() -> dict[str, dict[str, str]]:
+def recorded(**more: str) -> dict[str, dict[str, str]]:
     """A whole run as an attestation holds it: four passes, one check not applicable, the rest not run."""
     res = {cid: {"status": "not_run", "reason": "not requested in this workflow"} for cid in T.catalogue()}
     res.update({cid: {"status": "pass"} for cid in PASSED})
     res["P4"] = {"status": "not_applicable", "reason": "the endpoint offers no SVM network"}
+    res.update({cid: {"status": st} for cid, st in more.items()})
     return res
 
 
-def built(root: str, kind: str) -> dict[str, Any]:
+def built(root: str, kind: str, **more: str) -> dict[str, Any]:
     """One accepted row of each kind tools/matrix_rows.py reads results for, with the evidence it reads them from."""
     row: dict[str, Any] = {
         "schema": "x402-conformance.matrix-row/1", "slug": SLUG, "project": "Example Pay", "type": "sdk",
@@ -89,7 +101,7 @@ def built(root: str, kind: str) -> dict[str, Any]:
         row.update(tier=T.TIER2, attestation=f"matrix/attestations/{SLUG}.json")
         write(root, row["attestation"],
               {"suite_status": "current",
-               "attestation": {"results": recorded(), "suite": suite, "generated_at": "2026-12-20T10:00:00Z"}})
+               "attestation": {"results": recorded(**more), "suite": suite, "generated_at": "2026-12-20T10:00:00Z"}})
     elif kind in ("queue", "facilitator", "client"):   # a run the maintainers made, read from its run.json
         row["evidence"] = RUN
         write(root, M.COMPAT, {"rows": [{"row": RUN.rsplit("/", 1)[-1], "run": f"{RUN}/run.json",
@@ -149,8 +161,10 @@ class CheckList(unittest.TestCase):
                              "P10": "pass", "R1": {"pass": True}, "not-a-check": {"status": "pass"}})
         self.assertEqual([c["id"] for c in said], T.catalogue())
         status = {c["id"]: c["status"] for c in said}
+        # passing only: a warning and a failure are never a line of the public list
         self.assertEqual({k: status[k] for k in ("P1", "P4", "P6", "P7")},
-                         {"P1": "pass", "P4": "not_applicable", "P6": "warn", "P7": "fail"})
+                         {"P1": "pass", "P4": "not_applicable", "P6": M.PRIVATE, "P7": M.PRIVATE})
+        self.assertFalse({"fail", "warn"} & set(status.values()))
         # a status the suite does not write, an entry that is no result, and a check with no entry: none reads pass
         self.assertEqual({status[k] for k in ("P9", "P10", "R1")}, {"not_run"})
         self.assertEqual({s for k, s in status.items() if k not in ("P1", "P4", "P6", "P7")}, {"not_run"})
@@ -165,6 +179,21 @@ class CheckList(unittest.TestCase):
         self.assertEqual((whole["P4"], whole["P6"], whole["R1"]), ("not_applicable", "not_run", "not_run"))
         queue = {c["id"]: c["status"] for c in self.view_of("queue")["checks"]}
         self.assertEqual({queue[k] for k in T.catalogue() if k not in T.EXTERNAL}, {"not_run"})
+        # a check that decides no listing: whatever its run found reads the one word, so the word tells nothing
+        with marked():
+            self.assertFalse(T.decides_listing(MARKED))
+            for found, reads in (("pass", M.PRIVATE), ("fail", M.PRIVATE), ("warn", M.PRIVATE),
+                                 ("not_applicable", "not_applicable"), ("not_run", "not_run")):
+                said = {c["id"]: c["status"] for c in M.check_list({MARKED: {"status": found}, "P1": {"status": "pass"}})}
+                self.assertEqual((said[MARKED], said["P1"]), (reads, "pass"), found)
+            # and in a row that stays listed although that check failed: its count and its other lines are as before
+            for found in ("fail", "warn", "pass"):
+                root = os.path.join(self.root, f"marked-{found}")
+                got = M.view([built(root, "self-hosted", **{MARKED: found})], root)
+                self.assertEqual(len(got), 1, "a check that decides no listing took the row off the page")
+                lines = {c["id"]: c["status"] for c in got[0]["checks"]}
+                self.assertEqual((lines[MARKED], got[0]["checks_passed"], passes(got[0]["checks"])), (M.PRIVATE, 4, 4))
+                self.assertFalse({"fail", "warn"} & set(lines.values()))
 
     def test_the_list_as_it_was_derived_before_fails(self) -> None:
         wrong = {}
@@ -173,8 +202,7 @@ class CheckList(unittest.TestCase):
             before = passes(derived_before(v))
             if before != (v["checks_passed"] or 0):
                 wrong[kind] = (before, v["checks_passed"])
-        # only a first-tier run that recorded every external check it did not mark came out right before
-        everything = len([c for c in T.pinned_checks() if T.decides_listing(c)])
+        everything = len(T.catalogue())    # before, every check a row did not mark not applicable read pass
         self.assertEqual(wrong, {"none": (everything, None), "owner": (everything, 4), "self-hosted": (everything - 1, 4),
                                  "suite-run": (len(T.EXTERNAL) - 1, 4), "queue": (len(T.EXTERNAL) - 2, 4),
                                  "facilitator": (everything - self.na("facilitator"), len(T.FACILITATOR_GRADED)),
