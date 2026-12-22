@@ -89,6 +89,7 @@ For some projects the suite checks did not apply yet; those runs used my own cas
 | RugShield | 5 routes on getrugshield.com: /v1/token-risk, /v1/risk-panel, /v1/tx-guard (15 December); /v1/verdict (21 December); /v1/preflight (22 December) | 15, 21 and 22 December 2026 |
 | @connskill/mcp-growth-services | npm @connskill/mcp-growth-services 0.3.4 (its MCP server and its Base payment client), tested with my own cases; no suite check counted (the suite's client checks use a plain-HTTP seller on loopback, which this package's payment client does not accept) | 10 December 2026 |
 | SmartFlow Observatory (smartflowproai.com) | verify.smartflowproai.com (/keys/order, /keys, /audit) and api.smartflowproai.com/.well-known/x402 | 10 December 2026 |
+| Allotr | facilitator.allotr.xyz and facilitator-testnet.allotr.xyz (/supported), and /verify on the testnet host | 17 and 19 December 2026 |
 
 ## Listed matrix projects
 
