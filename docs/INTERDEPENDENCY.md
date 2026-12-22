@@ -301,6 +301,7 @@ graph LR
   XC_352["XC-352<br/>A 402 header too large for Node is a result, not..."]
   XC_353["XC-353<br/>P15: an offer names the token's own signing name..."]
   XC_354["XC-354<br/>The list of checks under a listed project says w..."]
+  XC_355["XC-355<br/>Two count badges on the README: projects on the..."]
   XC_M1["XC-M1<br/>M1 Devnet runner: F1-F6 over real x402 V2 /verif..."]
   XC_M2["XC-M2<br/>M2 Facilitator matrix: >= 3 devnet facilitator r..."]
   XC_M3["XC-M3<br/>M3 Lean models: timeouts, settlement_pending rec..."]
@@ -867,6 +868,7 @@ graph LR
   XC_335 --> XC_352
   XC_345 --> XC_353
   XC_354 --> XC_353
+  XC_354 --> XC_355
   XC_05 --> XC_M1
   XC_05 --> XC_M2
   XC_05 --> XC_M3
@@ -1396,7 +1398,8 @@ Green boxes are done, plain boxes signed and open, round dashed boxes proposed.
 | XC-351 R32: a client in a browser can read the payment | implement | done | XC-335, XC-340, XC-345, XC-354 | - | R-DELIV | 4 (command 3, scope 1) | `AGENTS.md`; `CHANGELOG.md`; `README.md`; `action-dist/**`; `action.yml`; `agent/**`; `changes/**`; `corpus/cases/**`; `deploy/cloudflare/well-known/catalog.js`; `docs/**`; `docs/ARCHITECTURE.md`; `docs/INTERDEPENDENCY.md`; `evidence/catalog-walk/**`; `skills/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `tools/interdeps.py`; `ts/README.md`; `ts/example/**`; `ts/mcp/**`; `ts/src/**`; `ts/test/**` |
 | XC-352 A 402 header too large for Node is a result, not a crash | implement | done | XC-335 | - | R-DELIV | 3 (command 2, scope 1) | `CHANGELOG.md`; `action-dist/**`; `changes/**`; `docs/ARCHITECTURE.md`; `docs/FIXES.md`; `docs/INTERDEPENDENCY.md`; `docs/USING.md`; `evidence/catalog-walk/**`; `tests/test_every_route.py`; `tests/test_listed_checks.py`; `tools/catalog_walk.py`; `tools/interdeps.py`; `ts/README.md`; `ts/src/**`; `ts/test/**` |
 | XC-353 P15: an offer names the token's own signing name and version | implement | done | XC-345, XC-354 | - | R-DELIV | 5 (command 4, scope 1) | `AGENTS.md`; `CHANGELOG.md`; `README.md`; `action-dist/**`; `action.yml`; `agent/**`; `changes/**`; `corpus/cases/**`; `deploy/cloudflare/well-known/catalog.js`; `docs/**`; `docs/ARCHITECTURE.md`; `docs/INTERDEPENDENCY.md`; `evidence/catalog-walk/**`; `skills/**`; `src/x402conf/**`; `tests/**`; `tools/**`; `tools/interdeps.py`; `ts/README.md`; `ts/example/**`; `ts/mcp/**`; `ts/src/**`; `ts/test/**` |
-| XC-354 The list of checks under a listed project says what its run recorded | implement | done | - | XC-346, XC-347, XC-348, XC-349, XC-350, XC-351, XC-353 | R-DELIV | 3 (command 2, scope 1) | `CHANGELOG.md`; `README.md`; `changes/**`; `docs/ARCHITECTURE.md`; `docs/INTERDEPENDENCY.md`; `docs/MATRIX.md`; `docs/site/matrix/**`; `tests/test_check_list.py`; `tests/test_matrix_page.py`; `tests/test_matrix_rows.py`; `tools/interdeps.py`; `tools/matrix_rows.py` |
+| XC-354 The list of checks under a listed project says what its run recorded | implement | done | - | XC-346, XC-347, XC-348, XC-349, XC-350, XC-351, XC-353, XC-355 | R-DELIV | 3 (command 2, scope 1) | `CHANGELOG.md`; `README.md`; `changes/**`; `docs/ARCHITECTURE.md`; `docs/INTERDEPENDENCY.md`; `docs/MATRIX.md`; `docs/site/matrix/**`; `tests/test_check_list.py`; `tests/test_matrix_page.py`; `tests/test_matrix_rows.py`; `tools/interdeps.py`; `tools/matrix_rows.py` |
+| XC-355 Two count badges on the README: projects on the matrix, rows on the adoption page | implement | signed | XC-354 | - | R-DELIV | 4 (command 3, scope 1) | `CHANGELOG.md`; `README.md`; `changes/**`; `docs/ARCHITECTURE.md`; `docs/BADGE.md`; `docs/INTERDEPENDENCY.md`; `docs/site/badge/**`; `tests/test_badge_line.py`; `tests/test_count_badges.py`; `tests/test_readme_front_page.py`; `tools/interdeps.py`; `tools/matrix_rows.py` |
 | XC-M1 M1 Devnet runner: F1-F6 over real x402 V2 /verify and /settle on Solana devnet | implement | done | XC-05 | XC-51 | R-GRANT | 5 (command 1, file_exists 1, grep 1, pushed 1, scope 1) | `src/x402conf/devnet/**`; `tests/test_devnet.py`; `evidence/devnet/**` |
 | XC-M2 M2 Facilitator matrix: >= 3 devnet facilitator reports, with operator permission | verify | signed | XC-05 | - | R-GRANT | 4 (command 1, grep 1, pushed 1, scope 1) | `evidence/matrix/**`; `docs/MATRIX.md` |
 | XC-M3 M3 Lean models: timeouts, settlement_pending reconciliation, concurrent settles | verify | done | XC-05 | XC-24 | R-GRANT | 4 (file_exists 1, grep 1, pushed 1, scope 1) | `lean/X402Conformance/Pending.lean` |
