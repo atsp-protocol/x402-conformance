@@ -28,7 +28,7 @@ npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start 
 ```
 
 In CI: `uses: atsp-protocol/x402-conformance@v2` with `resource-url` and `start` ([the Action](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#github-action)).
-Exit codes: `0` nothing failed; `1` a check failed (`x402conf live` and `resource`: only with `--fail-on-error`); `2` usage or run
+Exit codes: `0` nothing failed; `1` a check failed (`x402conf live`, `resource` and `report`: only with `--fail-on-error`); `2` usage or run
 error; `3` nothing failed, but a check is unsupported (only with `--fail-on-unsupported`; by default the run reads incomplete, exits 0 and a warning names it; [all of them](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#cli)).
 
 ## Install
