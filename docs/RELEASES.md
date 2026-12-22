@@ -77,7 +77,7 @@ every snippet an adopter copies now names `@v2` (XC-297). It closes the release 
 - Many agents behind one address are no longer turned away: the hosted server refuses a client only past 600 requests
   a minute, and tells it when to try again (XC-313).
 - A recorded walk, on loopback, of all 99 checks on the route each names, against a passing and a faulty build (XC-330).
-  The devnet runner, a second route of F1 to F6, was not walked.
+  Two second routes were not walked: the devnet runner (F1 to F6) and the library function `runConformance` (R0 to R10).
 - The weekly release check no longer takes away a listed project's verified tier (XC-331).
 
 ## 1.8.0
