@@ -64,7 +64,8 @@ first. Set it once, before the deploy that brings it; it is random and nobody ne
 - A container that dies gives its places back after 30 s. An object that restarts learns the runs in progress within 10 s,
   and until then may let more start than the caps allow.
 - When the object cannot be reached, each container's own queue decides, as without the secret, and a log line that
-  starts with `coordinator:` says so.
+  starts with `coordinator:` says so. For that time the caps hold in each container only: free checks can go two
+  from each of up to ten containers against one target. A paid run does not start then (XC-358).
 - Each run or check that is not answered from the edge costs two more requests to the Worker, and one more a second while it
   waits. To switch it off: `npx wrangler secret delete COORDINATOR_SECRET`, and containers started after that ask nobody.
 

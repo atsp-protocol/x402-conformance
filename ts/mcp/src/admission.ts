@@ -87,7 +87,14 @@ export class Admission {
           asked = true;
           const a = await this.call({ op: "ask", cap, id, target });
           if (a?.state === "run" || a?.state === "wait") this.restUntil = 0;   // it is back: it is told the end of this run, too
-          if (a?.state === "run") break;
+          if (Number.isSafeInteger(a?.renew_ms) && a.renew_ms >= 10) this.renewMs = a.renew_ms;
+          if (a?.state === "run") {
+            // The place is this run's from now on, also while the own queue still holds it back: a place that nobody renews
+            // is given to somebody else, and then both would run.
+            this.runs.set(id, target);
+            this.renewLater(cap);
+            break;
+          }
           if (a?.state !== "wait") throw new Error("an unknown answer");
           if (left() <= 0) throw new BusyError(`busy: waited ${queue.maxWaitMs} ms for a free slot; try again`);
           await sleep(Math.min(left(), Number.isSafeInteger(a.ask_again_ms) ? Math.max(5, a.ask_again_ms) : 1_000), stop);

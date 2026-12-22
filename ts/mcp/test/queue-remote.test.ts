@@ -10,7 +10,7 @@ import { setAdmission, setRunQueue } from "../src/paid.js";
 import { BusyError, RunQueue, TARGET_CAP } from "../src/queue.js";
 
 const at = (p: string) => new URL(`../../../../deploy/cloudflare/mcp-container/src/${p}`, import.meta.url).href;
-const { Coordinator } = await import(at("coordinator.mjs"));
+const { Coordinator, LEASE_MS } = await import(at("coordinator.mjs"));
 const SECRET = "a-secret-for-the-test";
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const servers: Server[] = [];
@@ -24,7 +24,9 @@ after(() => { setAdmission(null); for (const s of servers) { s.closeAllConnectio
 
 /** The coordinator behind HTTP, as the front serves it; `fault` makes it answer otherwise. */
 async function coordinator() {
-  const c = new Coordinator(), said: any[] = [], state: { fault: "" | "hang" | "500" | "junk" } = { fault: "" };
+  const clock = { t: 0 }, fresh = () => new Coordinator({ now: () => Date.now() + clock.t, log: () => {} });
+  let c = fresh();
+  const said: any[] = [], state: { fault: "" | "hang" | "500" | "junk" } = { fault: "" };
   const url = await listen(async (q, r) => {
     const parts: Buffer[] = [];
     for await (const x of q) parts.push(x as Buffer);
@@ -38,7 +40,7 @@ async function coordinator() {
     if (body.renew_ms) body.renew_ms = 20;
     r.writeHead(a.status, { "content-type": "application/json" }).end(JSON.stringify(body));
   });
-  return { c, url, said, state, ops: () => said.map((m) => m.op) };
+  return { get c() { return c; }, clock, restart: () => { c = fresh(); }, url, said, state, ops: () => said.map((m) => m.op) };
 }
 const HOST = "shop.example";
 
@@ -143,4 +145,40 @@ test("with the coordinator out of reach the container's own queue decides, and a
   await waits;
   assert.equal(ran, true); assert.equal(lines.length, 2);
   await Promise.all(held);
+});
+
+test("a run that has its place and waits in the own queue keeps the place, however long, and gives it back in every way out", async () => {
+  const k = await coordinator(), one = new Admission({ url: k.url, secret: SECRET, log: () => {} }), q = new RunQueue(2, 5_000);
+  let open = () => {}, now = 0, peak = 0;
+  const shut = new Promise<void>((ok) => { open = ok; }), run = async () => { peak = Math.max(peak, ++now); await sleep(40); now--; };
+  // the own queue is full with runs the coordinator never heard of, as after a time in which it was away
+  const own = [q.run(() => shut), q.run(() => shut)], held = [one.run(q, run, HOST), one.run(q, run, HOST)];
+  while (k.c.counts().running < 2) await sleep(5);
+  // others, over more than two leases, and over a restart of the coordinator
+  const others = [0, 1].map(() => new Admission({ url: k.url, secret: SECRET, log: () => {} }).run(new RunQueue(4, 5_000), run, HOST));
+  const leases = async () => { for (let i = 0; i < 8; i++) { k.clock.t += LEASE_MS / 3; await sleep(60); assert.equal(k.c.counts().running, 2, `after ${i + 1} thirds of a lease`); assert.equal(now, 0, "nobody else has started"); } };
+  await leases();
+  k.restart();
+  await sleep(80);
+  await leases();
+  open();
+  await Promise.all([...own, ...held, ...others]);
+  assert.equal(peak, TARGET_CAP, "never more than the cap against one target");
+  await sleep(40);
+  assert.deepEqual([k.c.counts().running, k.c.counts().waiting], [0, 0]);
+  // the ways out while it waits inside: its caller leaves, and its longest wait is over
+  let free = () => {};
+  const full = new Promise<void>((ok) => { free = ok; }), s = new RunQueue(2, 1_500), mine = [s.run(() => full), s.run(() => full)], stop = new AbortController();
+  const never = async () => assert.fail("it never starts");
+  const leaves = assert.rejects(one.run(s, never, HOST, stop.signal), /the caller left/);
+  const busy = assert.rejects(one.run(s, never, "other.example"), (e: Error) => e instanceof BusyError);
+  while (k.c.counts().running < 2) await sleep(5);
+  stop.abort(new Error("the caller left"));
+  await leaves; await busy;
+  await sleep(60);
+  assert.equal(k.c.counts().running, 0, "both places are free again");
+  const said = k.said.length;
+  await sleep(100);
+  assert.equal(k.said.length, said, "and nobody renews them any more");
+  free(); await Promise.all(mine);
 });
