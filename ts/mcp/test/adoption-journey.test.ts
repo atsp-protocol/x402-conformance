@@ -130,8 +130,9 @@ test("with the request accepted the run opens one pull request in the scratch re
   assert.deepEqual(changed, [".github/workflows/x402-conformance.yml"], "the pull request adds one file: no report, no draft");
   const yml = j.repo.remote.get(pr.head)!.get(changed[0])!;
   assert.match(yml, /branches: \[main\]/);
-  assert.match(yml, /uses: atsp-protocol\/x402-conformance\/\.github\/workflows\/conformance\.yml@v\d+/);
-  assert.match(pr.body, /^\*\*Merging this pull request is your yes to four things\./, "the consents come first");
+  assert.match(yml, /uses: atsp-protocol\/x402-conformance@v\d+/);
+  assert.doesNotMatch(yml, /consent|id-token/, "the first pull request asks for no listing (XC-332)");
+  assert.match(pr.body, /^\*\*This pull request adds a check to your CI\. It does not list your project/, "it says so first");
   assert.deepEqual(j.checks, [{ name: "unit tests", status: "COMPLETED", conclusion: "SUCCESS" }], "the pull request's checks were read");
   assert.deepEqual(j.done, ["inspect-project", "run-the-demo", "check-your-paid-route", "probe-your-server", "register-ci"]);
 });

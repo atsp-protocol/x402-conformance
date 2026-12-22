@@ -20,10 +20,15 @@ pre{background:#f6f8fa;padding:.8rem;overflow-x:auto} code{font-size:.9em} nav a
 <h1>Get listed in the x402-conformance matrix</h1>
 <p>The matrix is opt-in only: a project is listed, with its results and badge, only after it consents and a run passes</p>
 <p>every check it ran. The fastest route is your own CI calling the reusable workflow.</p>
+<p><strong>Only want the checks in your CI?</strong> Then you need nothing on this page. Use the Action,</p>
+<p><code>uses: atsp-protocol/x402-conformance@v2</code>, with <code>resource-url</code> and <code>start</code>: it needs <code>contents: read</code> and lists nothing. A</p>
+<p>ready workflow file is <a href="https://github.com/atsp-protocol/x402-conformance/blob/main/agent/templates/github-actions.yml">agent/templates/github-actions.yml</a>.</p>
 <h2>Step 1: add the workflow</h2>
 <p>Save one of these as <code>.github/workflows/x402-conformance.yml</code>. Each calls</p>
 <p><code>atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2</code> on pushes to your default branch, on each</p>
 <p>release, weekly, and on demand.</p>
+<p>Keep the <code>permissions</code> block. The called workflow signs its own result, which is how the matrix knows the run is real,</p>
+<p>and GitHub does not start it from a job that leaves the block out. It gives the run no way to change your code.</p>
 <p>Resource server in container mode:</p>
 <pre><code>yaml
 
@@ -48,6 +53,14 @@ on:
 jobs:
 
   x402:
+
+    permissions:
+
+      contents: read
+
+      id-token: write
+
+      attestations: write
 
     uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
 
@@ -96,6 +109,14 @@ jobs:
 
   x402:
 
+    permissions:
+
+      contents: read
+
+      id-token: write
+
+      attestations: write
+
     uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
 
     with:
@@ -140,6 +161,14 @@ on:
 jobs:
 
   x402:
+
+    permissions:
+
+      contents: read
+
+      id-token: write
+
+      attestations: write
 
     uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2
 

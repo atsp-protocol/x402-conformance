@@ -302,6 +302,10 @@ A service that runs only in production, mainnet included, can be listed from its
 without a payment. Call the same workflow with `mode: url`:
 
 ```yaml
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2   # or @<release tag>
     with:
       row: <your row slug>

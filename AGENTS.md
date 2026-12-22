@@ -12,8 +12,8 @@ It is written in Python (`src/x402conf`) and TypeScript (`ts`), and it is Apache
 
 Start with [`agent/index.json`](agent/index.json). Everything there is for agents, not people:
 
-- [`agent/adopt.json`](agent/adopt.json): the adoption workflow, step by step: a pull request that adds CI, and a
-  listing only when the user merges it.
+- [`agent/adopt.json`](agent/adopt.json): the adoption workflow, step by step: a pull request that adds the
+  checks to CI, and a second one for a public listing, only if the user wants it.
 - [`agent/catalog.json`](agent/catalog.json): every check, its profile, its spec basis, and where it runs.
 - [`agent/schemas/adopt.schema.json`](agent/schemas/adopt.schema.json): the workflow's JSON Schema.
 - [`agent/templates/`](agent/templates): the files the workflow writes into a user's project.
@@ -30,11 +30,14 @@ Follow `agent/adopt.json` in order. Its commands are argv arrays, never shell st
 placeholders filled from the user's answers.
 
 The user's request to adopt covers your own steps: inspecting the project, the demo, the checks, a branch, the
-workflow file and the pull request. Ask nothing more for those. The listing is not yours to grant: the user's merge
-of that pull request is their one yes to the four consents its description names first (listing, data_license,
-testnet_only, badge), and deleting the consent line before merging means CI without a listing. After the merge, read
-who merged it (a user account, not a bot, not you) and the workflow file on the default branch (the consent line still
-there); only then add the repository topic `x402-conformance`. Otherwise CI only, and tell the user why.
+workflow file and the pull request. Ask nothing more for those. That pull request adds a CI check and nothing else: it
+lists nothing, and the adoption is complete once the check has run.
+
+A public listing is a separate path, for a user who asks for it. Say once that the matrix exists; no answer is a no. The
+listing is not yours to grant: the user's merge of the listing pull request is their one yes to the four consents its
+description names first (listing, data_license, testnet_only, badge). After that merge, read who merged it (a user
+account, not a bot, not you) and the workflow file on the default branch (the consent line still there); only then add
+the repository topic `x402-conformance`. Otherwise CI only, and tell the user why.
 
 Never:
 

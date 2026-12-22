@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import os
 import re
@@ -146,8 +147,8 @@ class AgentSurface(unittest.TestCase):
 
     def test_the_workflow_template_is_a_valid_workflow(self) -> None:
         # it calls the reusable workflow with the consent line, and passes only inputs conformance.yml declares
-        doc = yaml.safe_load(self.adopt["templates"]["github-actions.yml"]["content"])
-        job = doc["jobs"]["x402"]
+        doc = yaml.safe_load(self.adopt["templates"]["github-actions-listing.yml"]["content"])   # XC-332: the listing path
+        job = doc["jobs"]["listing"]
         tag = agent_surface.major_tag(agent_surface.tree_version())  # XC-297
         self.assertEqual(job["uses"], f"atsp-protocol/x402-conformance/.github/workflows/conformance.yml@{tag}")
         self.assertEqual(job["with"]["consent"], "listing,data_license,testnet_only,badge")
@@ -246,13 +247,13 @@ class AgentSurface(unittest.TestCase):
         self.assertIn("--admin", text)
 
     def test_the_pull_request_description_names_the_four_consents_and_the_opt_out_first(self) -> None:
-        body = self.adopt["templates"]["pull-request.md"]["content"]
+        body = self.adopt["templates"]["pull-request-listing.md"]["content"]   # XC-332: the listing path
         head = body.split("## ", 1)[0]  # everything before the first section heading
         for word in ("listing", "data_license", "testnet_only", "badge", "CC BY 4.0", "testnet"):
             self.assertIn(word, head)
         self.assertIn("delete the consent line", body.splitlines()[0])
-        writes = [w["template"] for w in self.steps["register-ci"]["writes"]]
-        self.assertIn("pull-request.md", writes)
+        writes = [w["template"] for w in self.steps["open-the-listing-pull-request"]["writes"]]
+        self.assertIn("pull-request-listing.md", writes)
 
     def test_the_topic_comes_after_who_merged_and_the_default_branch_read(self) -> None:
         ids = [s["id"] for s in self.adopt["steps"]]
@@ -339,16 +340,223 @@ class HostedSurfaces(unittest.TestCase):
         shutil.copytree(os.path.join(ROOT, "agent", "templates"), os.path.join(tmp, "agent", "templates"))
 
 
+FOUR = "listing,data_license,testnet_only,badge"
+CALL = re.compile(r"^(?P<indent> *)uses: (?:atsp-protocol/x402-conformance|\.)/\.github/workflows/conformance\.yml", re.M)
+
+
+def _asked() -> dict[str, str]:
+    """The permissions the called workflow's own job asks for, read from it."""
+    with open(os.path.join(ROOT, ".github", "workflows", "conformance.yml"), encoding="utf-8") as f:
+        job, = yaml.safe_load(f)["jobs"].values()
+    return dict(job["permissions"])
+
+
+def _refused_calls(text: str) -> list[int]:
+    """The lines on which an example calls the reusable workflow without granting exactly what its job asks for, in the
+    calling job or for the whole workflow. A called workflow can take no more than its caller grants, so GitHub refuses
+    such a call before it starts. A fragment that begins inside the job must show the block too: people paste it."""
+    asked, bad, lines = _asked(), [], text.split("\n")
+    for m in CALL.finditer(text):
+        at, indent = text.count("\n", 0, m.start()), m.group("indent")
+
+        def inside(i: int, indent: str = indent) -> bool:
+            return lines[i].startswith(indent) and not lines[i].startswith("```") or not lines[i].strip()
+        first = last = at
+        while first and inside(first - 1):
+            first -= 1
+        while last + 1 < len(lines) and inside(last + 1):
+            last += 1
+        granted = yaml.safe_load("\n".join(ln[len(indent):] for ln in lines[first:last + 1])).get("permissions")
+        if granted is None:   # the job says nothing, so it has what the workflow grants, if the example shows that
+            start = first
+            while start and not lines[start - 1].startswith("```"):
+                start -= 1
+            top = re.search(r"^permissions:\n((?:  .*\n)+)", "\n".join(lines[start:first]) + "\n", re.M)
+            granted = yaml.safe_load(top.group(1)) if top else None
+        if granted != asked:
+            bad.append(at + 1)
+    return bad
+
+
+class CiOnlyPath(unittest.TestCase):
+    """XC-332: a project gets the checks in its CI and is asked for nothing else; the listing is a second pull request."""
+
+    def setUp(self) -> None:
+        self.adopt = json.loads(agent_surface.build(ROOT)["agent/adopt.json"])
+        self.steps = {s["id"]: s for s in self.adopt["steps"]}
+        self.templates = {n: t["content"] for n, t in self.adopt["templates"].items()}
+
+    def test_the_first_path_is_ci_only_and_asks_no_listing_consent(self) -> None:
+        order = [s.get("path") for s in self.adopt["steps"]]
+        self.assertEqual(set(order), {"ci", "listing", "end"})
+        self.assertEqual(order, sorted(order, key=["ci", "listing", "end"].index), "the CI path comes first, whole")
+        first = [s for s in self.adopt["steps"] if s["path"] == "ci"]
+        ids = [s["id"] for s in first]
+        self.assertLess(ids.index("register-ci"), ids.index("wait-for-the-users-merge"))
+        self.assertEqual(ids[-1], "watch-the-ci-run")
+        self.assertEqual({k for s in first for k in s.get("consent", [])}, {"repo-write", "ci-run"})
+        said = json.dumps(first)
+        self.assertNotIn("add-topic", said)
+        self.assertNotIn(FOUR, said)
+        # what the user merges says so before anything else, and asks for nothing
+        self.assertEqual([w["template"] for w in self.steps["register-ci"]["writes"]],
+                         ["github-actions.yml", "pull-request.md"])
+        body = self.templates["pull-request.md"]
+        self.assertRegex(body.splitlines()[0], r"does not list your project")
+        for word in ("your yes", "CC BY", "data_license", "consent line"):
+            self.assertNotIn(word, body)
+
+    def test_the_ci_only_workflow_carries_no_consent_line(self) -> None:
+        text = self.templates["github-actions.yml"]
+        for word in ("consent", "id-token", "attestations", "secrets", "conformance.yml@", "<ROW_SLUG>"):
+            self.assertNotIn(word, text)
+        doc = yaml.safe_load(text)
+        self.assertEqual(doc["permissions"], {"contents": "read"})
+        job, = doc["jobs"].values()
+        self.assertNotIn("permissions", job)
+        step = job["steps"][-1]
+        tag = agent_surface.major_tag(agent_surface.tree_version())
+        self.assertEqual(step["uses"], f"atsp-protocol/x402-conformance@{tag}")
+        with open(os.path.join(ROOT, "action.yml"), encoding="utf-8") as f:
+            self.assertLessEqual(set(step["with"]), set(yaml.safe_load(f)["inputs"]))
+        self.assertEqual((step["with"]["resource-url"], step["with"]["start"]), ("<LOCAL_PAID_URL>", "<START_COMMAND>"))
+
+    def test_the_listing_is_a_separate_path_with_its_four_consents_unchanged(self) -> None:
+        listing = [s["id"] for s in self.adopt["steps"] if s["path"] == "listing"]
+        self.assertEqual(listing, ["open-the-listing-pull-request", "wait-for-the-listing-merge", "read-the-default-branch",
+                                   "add-the-topic", "listed"])
+        opened = self.steps["open-the-listing-pull-request"]
+        self.assertIn("The user asked for a public listing", opened["preconditions"][0])
+        self.assertEqual([w["template"] for w in opened["writes"]], ["github-actions-listing.yml", "pull-request-listing.md"])
+        # the four consents, as the pull request of 2.0.0's first form named them
+        head = self.templates["pull-request-listing.md"].split("## ", 1)[0]
+        self.assertTrue(head.startswith("**Merging this pull request is your yes to four things."))
+        self.assertEqual(re.findall(r"^\d\. \*\*(\w+):\*\*", head, re.M), FOUR.split(","))
+        self.assertIn(f"delete the consent line (`consent: {FOUR}`)", head)
+        # the listing adds a job; the project keeps the checks it already has, and the call can start
+        jobs = yaml.safe_load(self.templates["github-actions-listing.yml"])["jobs"]
+        self.assertEqual(jobs["x402"], yaml.safe_load(self.templates["github-actions.yml"])["jobs"]["x402"])
+        self.assertEqual(jobs["listing"]["with"]["consent"], FOUR)
+        self.assertEqual(_refused_calls(self.templates["github-actions-listing.yml"]), [])
+
+
+    def test_the_listing_branch_starts_from_the_merged_check(self) -> None:
+        # the step's own git commands, in a clone that has not seen the first pull request's merge on the server
+        path = ".github/workflows/x402-conformance.yml"
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t",
+                   "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t",
+                   "GIT_COMMITTER_EMAIL": "t@example.invalid"}
+
+            def git(where: str, *args: str) -> str:
+                return subprocess.run(["git", *args], cwd=os.path.join(tmp, where), env=env, check=True, capture_output=True,
+                                      text=True, timeout=60).stdout
+
+            def put(where: str, template: str) -> None:
+                full = os.path.join(tmp, where, path)
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                with open(full, "w", encoding="utf-8") as f:
+                    f.write(self.templates[template])
+            git(".", "init", "-q", "--bare", "-b", "main", "server")
+            git(".", "clone", "-q", "server", "github")
+            git("github", "switch", "-q", "-c", "main")
+            git("github", "commit", "-q", "--allow-empty", "-m", "a project")
+            git("github", "push", "-q", "origin", "main")
+            git(".", "clone", "-q", "server", "agent")
+            put("github", "github-actions.yml")
+            git("github", "add", "-A")
+            git("github", "commit", "-q", "-m", "the first pull request, merged")
+            git("github", "push", "-q", "origin", "main")
+            step = self.steps["open-the-listing-pull-request"]
+            fill = {"<LISTING_BRANCH>": "list", "<DEFAULT_BRANCH>": "main", "origin/<DEFAULT_BRANCH>": "origin/main"}
+            commands = [[fill.get(a, a) for a in c[1:]] for c in step["commands"] if c[0] == "git"]
+            at = [c[0] for c in commands].index("add")
+            for c in commands[:at]:
+                git("agent", *c)
+            put("agent", "github-actions-listing.yml")
+            for c in commands[at:]:
+                git("agent", *c)
+            git("github", "fetch", "-q", "origin")
+            git("github", "merge", "-q", "--no-ff", "-m", "the listing pull request", "origin/list")   # a conflict fails here
+            with open(os.path.join(tmp, "github", path), encoding="utf-8") as f:
+                self.assertEqual(f.read(), self.templates["github-actions-listing.yml"])
+
+
+class CallerPermissions(unittest.TestCase):
+    """XC-332: every example that calls the reusable workflow can start. They could not from 1.8.0 on: nothing here
+    started one as a project does, and our own end-to-end run granted what the examples left out."""
+
+    def setUp(self) -> None:
+        with open(os.path.join(ROOT, "agent", "templates", "github-actions-listing.yml"), encoding="utf-8") as f:
+            self.good = f.read()
+        block = re.search(r"    permissions:\n(?:      .*\n)+", self.good)
+        assert block
+        self.block = block.group(0)
+
+    def test_every_example_that_calls_the_workflow_grants_what_its_job_asks_for(self) -> None:
+        found = {}
+        for folder in ("agent", "docs", "kits"):
+            for d, _, names in os.walk(os.path.join(ROOT, folder)):
+                for name in names:
+                    path = os.path.join(d, name)
+                    rel = os.path.relpath(path, ROOT)
+                    # records of what was once proposed, signed or run are not examples to copy
+                    if rel.startswith(tuple(os.path.join("docs", x) for x in ("proposals", "reports", "spike", "VV.md"))) \
+                            or not name.endswith((".md", ".yml", ".txt", ".html")):
+                        continue
+                    with open(path, encoding="utf-8") as f:
+                        text = f.read()
+                    if name.endswith(".html"):   # the generated page: a yaml block opens differently and doubles its lines
+                        text = html.unescape(text).replace("<pre><code>yaml\n", "```\n")
+                        text = re.sub(r"\n\n(?= *\S)", "\n", text)
+                    if CALL.search(text):
+                        found[rel] = len(CALL.findall(text))
+                        self.assertEqual(_refused_calls(text), [], rel)
+        for name, t in json.loads(agent_surface.build(ROOT)["agent/adopt.json"])["templates"].items():
+            self.assertEqual(_refused_calls(t["content"]), [], name)
+        self.assertEqual(found, {"agent/templates/github-actions-listing.yml": 1, "docs/GET-LISTED.md": 3, "docs/MATRIX.md": 2,
+                                 "docs/RUN-IT-YOURSELF.md": 1, "docs/site/get-listed/index.html": 3, "kits/fetch/ci.yml": 1},
+                         "an example was added or lost: is it read here?")
+
+    def test_an_example_planted_without_the_permissions_fails(self) -> None:
+        self.assertEqual(_refused_calls(self.good), [])
+        top = "permissions:\n  contents: read\n"
+        self.assertIn(top, self.good)
+        for what, text in (("no block", self.good.replace(self.block, "")),   # the workflow's own contents: read is left
+                           ("no attestations", self.good.replace("      attestations: write\n", "")),
+                           ("no contents", self.good.replace(self.block, self.block.replace("      contents: read\n", ""))),
+                           ("write-all", self.good.replace(self.block, "    permissions: write-all\n")),
+                           ("a fragment without it", "```yaml\n" + self.good[self.good.index(
+                               "    uses: atsp-protocol/x402-conformance/"):] + "```\n")):
+            with self.subTest(what):
+                self.assertEqual(len(_refused_calls(text)), 1)
+        # granted once, for the whole workflow: GitHub accepts it, so it is no fault
+        whole = self.good.replace(self.block, "").replace(top, "permissions:\n" + "".join(
+            f"  {k}: {v}\n" for k, v in _asked().items()))
+        self.assertEqual(_refused_calls(whole), [])
+
+    def test_the_ci_only_workflow_grants_contents_read_and_nothing_else(self) -> None:
+        with open(os.path.join(ROOT, "agent", "templates", "github-actions.yml"), encoding="utf-8") as f:
+            text = f.read()
+        doc = yaml.safe_load(text)
+        self.assertEqual(doc["permissions"], {"contents": "read"})
+        self.assertFalse([j for j in doc["jobs"].values() if "permissions" in j])
+        self.assertIsNone(CALL.search(text))
+
+
 class AdoptFacilitator(unittest.TestCase):
     """XC-300: the CI template runs the server in the suite's container, which passes it no environment, so the
     adoption's start command names the server's own facilitator; the local probe's start command keeps its double."""
 
     def setUp(self) -> None:
         self.adopt = json.load(open(os.path.join(ROOT, "agent", "adopt.json"), encoding="utf-8"))
-        self.ci = open(os.path.join(ROOT, "agent", "templates", "github-actions.yml"), encoding="utf-8").read()
+        # XC-332: only the listing job runs the server in the suite's container; the CI-only workflow starts it with the
+        # probe, which does pass it X402_FACILITATOR_URL
+        listing = open(os.path.join(ROOT, "agent", "templates", "github-actions-listing.yml"), encoding="utf-8").read()
+        self.ci = "jobs:\n" + listing[listing.index("  listing:\n"):]
 
     def test_the_start_command_gives_the_server_its_own_facilitator(self) -> None:
-        start = yaml.safe_load(self.ci)["jobs"]["x402"]["with"]["start"]
+        start = yaml.safe_load(self.ci)["jobs"]["listing"]["with"]["start"]
         self.assertEqual(start, "<CI_START_COMMAND>", "the CI template has its own start placeholder")
         desc, example = agent_surface.PLACEHOLDERS["CI_START_COMMAND"]
         self.assertIn("passes it no environment", desc)
@@ -364,7 +572,7 @@ class AdoptFacilitator(unittest.TestCase):
         self.assertIn("X402_FACILITATOR_URL", agent_surface.PLACEHOLDERS["START_COMMAND"][0])
 
     def test_the_pull_request_text_names_the_servers_call_to_its_facilitator(self) -> None:
-        pr = open(os.path.join(ROOT, "agent", "templates", "pull-request.md"), encoding="utf-8").read()
+        pr = open(os.path.join(ROOT, "agent", "templates", "pull-request-listing.md"), encoding="utf-8").read()
         self.assertIn("your server itself reaches the public testnet facilitator its start command names", pr)
 
 if __name__ == "__main__":
