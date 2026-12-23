@@ -130,6 +130,8 @@ for a route paid on POST only), any network, V1 or V2:**
   (warning; refusing an empty or invalid body before payment is right and is never graded)
 - **P15** an EVM exact offer states another EIP-712 name or version than its token contract signs under, so every
   payment for it is refused (graded for the tokens whose domain the suite has read from the contract)
+- **P17** with `--advertised FILE`, alone: an address in your own list of what you advertise doesn't answer 402 with the
+  terms the list gives ([ADVERTISED.md](ADVERTISED.md))
 
 Live targets are paced: at least 5 s between requests to a non-loopback host (`--min-interval`), an optional cap on the
 whole run (`--max-requests`), and one line per request on stderr. `x402conf-svm live --url <paid-url>` adds R16a and

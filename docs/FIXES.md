@@ -284,6 +284,16 @@ happens when the name is copied from an example: USDC signs as `USDC` on Base Se
 at. If you offer on a testnet and on mainnet, set them per network and never share one constant between the two.
 This check fails as an error. It decides no listing in the matrix.
 
+## P17
+**What failed.** An address in your own list of what you advertise did not answer with a 402 that has the terms in the list. The
+result names the row, and what was wrong: the status, the terms that differ, or that no answer came.
+**Why it matters.** A buyer comes with what you advertise. A 404 ends the visit; another price or another recipient is refused by a
+careful client; and a 200 gives the work away.
+**How to fix it.** Decide which of the two is right. If the server is, change what you advertise, in every place that has it, and the
+list with it. If the list is, bring the address back, for example by giving the short address the same route and price as the full
+one, or put the price right. When a row answers 200, look at what stands in front of your server: a proxy that rewrites an address
+after the payment check serves it unpaid. [ADVERTISED.md](ADVERTISED.md) says how the list is made.
+
 ## F12
 **What failed.** The offline check asked the facilitator to verify a well-formed payment on a network no facilitator
 supports (`x402conf:unsupported`), and one whose asset is an address with no contract code. It answered

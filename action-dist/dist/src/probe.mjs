@@ -62821,6 +62821,11 @@ var CATALOG = {
     "profile": "normative",
     "basis": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract",
     "listing": false
+  },
+  "P17": {
+    "profile": "resilience",
+    "basis": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no rule. Graded only from the seller's own list: each address it advertises answers 402, and one live offer has the network, asset, payTo and amount it advertises",
+    "listing": false
   }
 };
 function decidesListing(id) {
@@ -62839,7 +62844,7 @@ import { writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
 // dist/src/catalogue-hash.js
-var CATALOGUE_SHA256 = "bbb3faead82324dc9d05246ea731d2bf09539cc44e604a910ad1d502bed8339c";
+var CATALOGUE_SHA256 = "2538f97b06c7aba37b6eb9c19f8d6ddc6cd92e6a231902abfcfd19046256d6c0";
 
 // dist/src/nofollow.js
 var fetchNoFollow = (input2, init = {}) => (

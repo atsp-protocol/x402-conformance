@@ -38,6 +38,7 @@ from typing import Any, Final
 from xml.sax.saxutils import quoteattr
 
 from . import __version__
+from . import advertised as AD
 from . import evidence as EV
 from . import external as EXT
 from . import harness as H
@@ -449,6 +450,37 @@ def _pacing_args(p: argparse.ArgumentParser) -> None:
                         "reported as skipped")
 
 
+def _advertised(a: argparse.Namespace, pacer: PG.Pacer, stamp: str) -> int:
+    """resource --advertised FILE (P17, XC-406): the whole list is read and accepted before the first request."""
+    other = [n for n, v in (("a PAID_URL", a.targets), ("--method", a.method.upper() != "GET"), ("--body", a.body is not None),
+                            ("--well-known", a.well_known), ("--well-known-url", a.well_known_url),
+                            ("--malformed-header", a.malformed_header), ("--unpaid-head", a.unpaid_head),
+                            ("--share", a.share)) if v]
+    if other:
+        print(f"x402conf resource: --advertised runs the list alone and does not go with {', '.join(other)}; nothing was "
+              "sent", file=sys.stderr)
+        return 2
+    try:
+        with open(a.advertised, "rb") as f:
+            origins, rows = AD.read(f.read())
+    except (OSError, AD.ListRefused) as e:
+        print(f"x402conf resource: --advertised {a.advertised}: {e}; nothing was sent", file=sys.stderr)
+        return 2
+    reqlog = EV.RequestLog() if a.log else None
+    send = pacer.wrap(reqlog.wrap(PG.urlopen_no_redirect) if reqlog else None)
+    run = AD.run(origins, rows, timeout=TIMEOUT or 15, opener=send)
+    written = reqlog.write(a.log) if reqlog else None
+    options = {k: v for k, v in (("advertised", len(rows)), ("timeout", TIMEOUT), ("max_requests", pacer.max_requests)) if v}
+    run["evidence"] = make_report("resource-402", run["target"], run["checks"], options=options, log=written)["evidence"]
+    print(json.dumps({"tool": f"x402-conformance {__version__}", **_evidence(), "run_at": stamp, "mode": run["mode"],
+                      "via": H.via(), "links": LINKS, "results": [run], "pacing": pacer.summary()}, indent=1, sort_keys=True))
+    unsup = unsupported_ids(run["checks"])
+    code = 1 if a.fail_on_error and not run["checks"][0]["pass"] else 3 if unsup and a.fail_on_unsupported else 0
+    for line in AD.lines_of(run):   # the count stands last
+        print(line, file=sys.stderr)
+    return code
+
+
 def _pacer(a: argparse.Namespace) -> PG.Pacer:
     return PG.Pacer(a.min_interval, a.max_requests)
 
@@ -457,7 +489,7 @@ def _pacer(a: argparse.Namespace) -> PG.Pacer:
 # tests/test_listed_checks.py holds it against what a run really grades (XC-335).
 RUNS: dict[str, Any] = {
     # P15 (XC-353): the demo's route offers on Solana devnet, and P15 grades EVM offers of the tokens it has read
-    "demo": lambda i: i[0] in "SF" and i != "F16" or (i[0] == "P" and i not in ("P9", "P10", "P13", "P14", "P15")),
+    "demo": lambda i: i[0] in "SF" and i != "F16" or (i[0] == "P" and i not in ("P9", "P10", "P13", "P14", "P15", "P17")),
     "live": lambda i: i[0] == "S" and i != "S5",
     "resource": lambda i: i[0] == "P" or i in ("R16a", "R24"),
     "offline": lambda i: i[0] == "F" and i != "F16" or i == "S5",   # F16 is graded by a unit test only
@@ -572,6 +604,9 @@ def parser() -> argparse.ArgumentParser:
     rs.add_argument("--operator-permission", metavar="REF", default=None,
                     help="reference to the operator's written permission for requests other than GET off loopback "
                          "(for example the row's consent issue URL); recorded in the results")
+    rs.add_argument("--advertised", metavar="FILE", default=None,
+                    help="P17 alone: one unpaid GET for each address in your own list of what you advertise, held against "
+                         "the terms the list gives (docs/ADVERTISED.md); takes no PAID_URL")
     _pacing_args(rs)
     rs.add_argument("--log", metavar="FILE", default=None,
                     help="also write each request and its answer to FILE, one JSON line each, and put the file's sha256 "
@@ -1037,7 +1072,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.list_checks:
         print(list_checks(a.mode))
         return 0
-    if a.mode in ("live", "resource") and not a.targets:
+    if a.mode in ("live", "resource") and not a.targets and getattr(a, "advertised", None) is None:
         ap.error(f"{a.mode} needs at least one URL")  # exits 2, as before
     if a.mode == "pr-comment" and not a.file:
         ap.error("pr-comment needs FILE")
@@ -1061,6 +1096,8 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as e:
             print(f"x402conf {a.mode}: {e}", file=sys.stderr)
             return 2
+    if a.mode == "resource" and a.advertised is not None:
+        return _advertised(a, pacer, stamp)
     if a.mode == "resource":
         method = a.method.upper()
         body: bytes | None = None

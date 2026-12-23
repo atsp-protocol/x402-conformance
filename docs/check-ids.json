@@ -166,6 +166,15 @@
       "listing": false
     },
     {
+      "id": "P17",
+      "profile": "resilience",
+      "property": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no rule. Graded only from the seller's own list: each address it advertises answers 402, and one live offer has the network, asset, payTo and amount it advertises",
+      "basis": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no rule. Graded only from the seller's own list: each address it advertises answers 402, and one live offer has the network, asset, payTo and amount it advertises",
+      "first_release": "unreleased",
+      "status": "active",
+      "listing": false
+    },
+    {
       "id": "F1",
       "profile": "normative",
       "property": "V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed",

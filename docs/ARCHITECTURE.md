@@ -87,6 +87,7 @@ flowchart LR
 | `src/x402conf/cli.py` | The `x402conf` command: `live`, `resource` (with `--well-known` for P10, `--malformed-header` for R24 and `--unpaid-head` for R16a), `offline`, `report` (SARIF, JUnit and `--badge`), `demo`, `pr-comment`, `devnet` and `parity` |
 | `src/x402conf/discovery.py` | P9 and P10: the bazaar discovery `info` in a 402 against the schema it ships with, and the host's `/.well-known/x402` manifest against the live 402 |
 | `src/x402conf/external.py` | R16a and R24 from outside the project's stack, the Python ports of `ts/src/head-unpaid.ts` and `ts/src/header.ts`, for `x402conf resource` and the tier-1 queue |
+| `src/x402conf/advertised.py` | P17 (XC-406): reads a seller's own list of what it advertises, refuses a list it may not run before anything is sent, and grades one unpaid GET for each row |
 | `src/x402conf/pacing.py` | Pacing for live targets: at least 5 s between requests off loopback (`--min-interval`), an optional cap (`--max-requests`) and one log line per request |
 | `src/x402conf/evidence.py` | The `evidence` object of a report, the `--log` writer, and `x402conf evidence verify`, which reads files and nothing else |
 | `src/x402conf/source_commit.py` | The commit this copy was built from, or None; never another repository's |
@@ -148,6 +149,7 @@ flowchart LR
 | `tools/no_follow_guard.py` | Every `fetch` in `ts/src` sends with redirect `manual` and the global `fetch` is never used as a value; `--plant` checks the guard rejects both (XC-156) |
 | `vv/claims.json` | The contract tasks claimed as done; `tools/vv.py` fails CI if any of them misses a mandatory criterion |
 | `vv/costs.json` | Each task's median seconds from CI shard receipts, which `tools/vv.py --shard` uses to balance the shards (XC-126) |
+| `examples/advertised/` | The worked example of `docs/ADVERTISED.md`: a list of three rows and the stand-in seller it passes against |
 | `examples/python/` | A stock x402 Python SDK FastAPI server that the pytest plugin test runs |
 | `action.yml` | The GitHub Action: live, 402, resource-server and offline checks, a job summary, SARIF and JUnit, a badge file and an opt-in sticky pull request comment (`pr-comment`). It fails closed when a requested run leaves no results, and runs the probe on a pinned Node that never goes on the caller's PATH |
 | `ts/src/binding.ts` | R11: payment-to-request binding on a real resource server (two routes, method, query, encoded path, SIWX) |

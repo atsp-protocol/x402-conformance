@@ -117,6 +117,7 @@
     "P13",
     "P14",
     "P15",
+    "P17",
     "P2",
     "P3",
     "P4",
@@ -132,6 +133,7 @@
     "P13",
     "P14",
     "P15",
+    "P17",
     "P2",
     "P3",
     "P4",
@@ -950,6 +952,16 @@
    "faulty_builds": 2
   },
   {
+   "id": "P17",
+   "result": "ran",
+   "route": "`x402conf resource`, with `--advertised FILE`",
+   "walked": [
+    "x402conf resource"
+   ],
+   "controls": 1,
+   "faulty_builds": 2
+  },
+  {
    "id": "P2",
    "result": "ran",
    "route": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
@@ -1700,8 +1712,8 @@
   }
  ],
  "counts": {
-  "catalogue": 110,
-  "ran": 110,
+  "catalogue": 111,
+  "ran": 111,
   "not_run": 0
  },
  "listed": {
@@ -1758,6 +1770,7 @@
    "P13",
    "P14",
    "P15",
+   "P17",
    "P2",
    "P3",
    "P4",

@@ -23,6 +23,12 @@
       "what": "the adoption workflow, `agent/adopt.json`"
     },
     {
+      "file": "agent/schemas/advertised.schema.json",
+      "format": "x402-conformance.advertised",
+      "version": 1,
+      "what": "what a seller advertises, the seller's own file"
+    },
+    {
       "file": "agent/schemas/catalog.schema.json",
       "format": "x402-conformance.check-catalog",
       "version": 2,
