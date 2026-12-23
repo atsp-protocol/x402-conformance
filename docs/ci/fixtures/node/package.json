@@ -1,0 +1,20 @@
+{
+  "name": "x402-conformance-first-time-node",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@x402/core": "2.34.0",
+    "@x402/evm": "2.34.0",
+    "@x402/express": "2.34.0",
+    "@x402/svm": "2.34.0",
+    "express": "4.22.3",
+    "@solana/kit": "8.6.0"
+  },
+  "overrides": {
+    "zod": "4.6.6",
+    "ws": "8.23.3"
+  }
+}

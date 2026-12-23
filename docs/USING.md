@@ -574,8 +574,17 @@ x402-conformance:
 The job runs `x402-conformance ci` in the image and publishes JUnit to the merge request. The same command works in
 any CI system that runs containers (Jenkins, CircleCI, Buildkite, Bitbucket, Drone); it reads `X402_RESOURCE_URL`,
 `X402_START`, `X402_RESOURCES`, `X402_NETWORK`, `X402_PORT`, `X402_RESULTS_DIR` and `X402_SHARE`, and
-`docker run ... help` lists them. Results land in `x402-conformance/` with `junit.xml` and SARIF. CI runs the
-template's script inside the image, as GitLab would, against a passing and a faulty server.
+`docker run ... help` lists them. As one line, for a Node project:
+
+```
+docker run --rm -v "$PWD:/work" -e X402_RESOURCE_URL=http://127.0.0.1:4020/paid -e X402_START="npm ci && node server.js" ghcr.io/atsp-protocol/x402-conformance:2 ci
+```
+
+`X402_START` installs what your server needs when the job hasn't: the server has 60 s to answer, installing included.
+Results land in `x402-conformance/` with `junit.xml` and SARIF. CI runs the template's script inside the image, as GitLab
+would, against a passing and a faulty server. Every CI system and stack named on this page has a row in
+[`docs/ci/first-time.json`](ci/first-time.json): once a week each one is run on a small project, where it must pass, and
+again with a planted fault, where it must fail.
 
 ## pytest: FastAPI, Flask and any Python server
 
