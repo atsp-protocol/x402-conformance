@@ -545,9 +545,11 @@ def fetch_well_known(url: str, timeout: float = 15, opener: Any = None, at: str 
     req = urllib.request.Request(at or well_known_url(url), method="GET",
                                  headers={"accept": "application/json", "user-agent": user_agent()})
     location: str | None = None
+    kind = ""
     try:
         with (opener or pacing.urlopen_no_redirect)(req, timeout=timeout) as r:   # XC-142: no redirect followed
             status, body = int(r.status), r.read(MAX_BYTES + 1)
+            kind = str((getattr(r, "headers", None) or {}).get("Content-Type") or "")
     except urllib.error.HTTPError as e:
         status, body = int(e.code), e.read(MAX_BYTES + 1)
         location = e.headers.get("Location") if e.headers else None
@@ -558,7 +560,54 @@ def fetch_well_known(url: str, timeout: float = 15, opener: Any = None, at: str 
         doc = ValueError
     return {"url": req.full_url, "status": status, "doc": doc,
             "sha256": hashlib.sha256(body).hexdigest() if status == 200 else None,
+            **({"html": True} if status == 200 and not isinstance(doc, dict) and _is_html(kind, body) else {}),
             **({"named": True, "location": location} if at else {})}
+
+
+def _is_html(content_type: str, body: bytes) -> bool:
+    """A page for a person: its type says so, or its first bytes do (XC-423)."""
+    return (content_type.split(";")[0].strip().lower() in ("text/html", "application/xhtml+xml")
+            or body[:200].lstrip(b"\xef\xbb\xbf \t\r\n").lower().startswith((b"<!doctype html", b"<html")))
+
+
+def manifests_asked(runs: list[Json], manifests: dict[str, Json], at: str | None = None) -> list[Json]:
+    """XC-423: one entry for each manifest a run with --well-known was to read; paid addresses of one origin share one.
+    `status` is there only when an answer came, `read` says whether P10 had a manifest in hand, and `reason` says why
+    not. It restates what the run did: nothing is requested here, and no verdict comes from it."""
+    out: dict[str, Json] = {}
+    for run in runs:
+        key = at or well_known_url(run["target"])
+        wk = manifests.get(key)
+        if wk is None:
+            why = ("the request cap was reached before the paid address was asked" if run.get("skipped") and "http" not in run
+                   else "the paid address gave no answer" if "http" not in run
+                   else f"the paid address answered {run['http']}, not 402")
+            out.setdefault(key, {"manifest": key, "read": False, "reason": f"not requested: {why}"})
+        elif wk.get("skipped"):
+            out[key] = {"manifest": key, "read": False, "reason": "not requested: the request cap was reached"}
+        elif wk.get("error"):
+            out[key] = {"manifest": key, "read": False, "reason": f"no answer came: {wk['error']}"}
+        else:
+            read = isinstance(wk["doc"], dict)
+            out[key] = {"manifest": key, "status": wk["status"], "read": read,
+                        **({} if read else {"reason": "an HTML page came, no manifest" if wk.get("html")
+                                            else "what came is no JSON object" if wk["status"] == 200
+                                            else f"the address answered {wk['status']}"})}
+    return list(out.values())
+
+
+def manifest_lines(entries: list[Json], graded: set[str]) -> list[str]:
+    """One line for a person for each manifest that was not read and of which P10 said nothing. `graded`: the manifests
+    P10 gave a result for; that result says already what was wrong."""
+    out = []
+    for e in entries:
+        if e["read"] or e["manifest"] in graded:
+            continue
+        head = f"no manifest was read at {e['manifest']} ({e['reason']}), so P10 graded nothing."
+        out.append(head if e["reason"].startswith("not requested") else head +
+                   " No manifest is owed. If this seller has one at another address of the same origin, name it with "
+                   "--well-known-url URL; some sellers serve /.well-known/x402.json. No other address was asked.")
+    return out
 
 
 def _same_site(url: str, host: str) -> bool:
@@ -666,7 +715,9 @@ def check_well_known(wk: Json, target: str, offers: list[Any]) -> list[CheckResu
         return [result(P10, False, {"http": wk["status"], "problems": ["the manifest URL answered neither 200 nor 404"]},
                        severity="warning")]
     if not isinstance(doc, dict):
-        return [result(P10, False, {"http": 200, "problems": ["the manifest is not a JSON object"]}, severity="warning")]
+        why = ("the manifest is not JSON: the address answered an HTML page" if wk.get("html")
+               else "the manifest is not a JSON object")
+        return [result(P10, False, {"http": 200, "problems": [why]}, severity="warning")]
     host = urllib.parse.urlsplit(target).hostname or ""
     v = doc.get("x402Version")
     if v is not None and v not in (1, 2):

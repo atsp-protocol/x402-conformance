@@ -119,7 +119,10 @@ for a route paid on POST only), any network, V1 or V2:**
 - **P9** the bazaar discovery `info` in the 402 (the `info.input` example) doesn't validate against the `schema` that
   ships with it, so a catalog that validates it may skip the listing (only when the 402 carries the extension)
 - **P10** with `--well-known`: the host's `/.well-known/x402` doesn't list the paid URL, lists URLs off its own host,
-  or declares terms no live offer matches (warning; one extra `GET` per origin)
+  or declares terms no live offer matches (warning; one extra `GET` per origin). Only that one address is asked. A 404
+  there is no fault, since no manifest is owed, and P10 grades nothing; the run says so in a line and in its `manifests`
+  list. Some sellers serve `/.well-known/x402.json`: name a manifest at another address of the same origin with
+  `--well-known-url URL`
 - **P11** a JSON body beside `PAYMENT-REQUIRED` states another network, asset, recipient or amount than the header
   (warning; the spec leaves the body to the server, and a client that reads it is misled)
 - **P12** the 402 took more than 10 seconds (warning; the spec sets no time, and many clients stop waiting by then)

@@ -46,7 +46,7 @@ from . import mock as M
 from . import pacing as PG
 from . import spec as S
 from .buyer_facts import buyer_facts
-from .discovery import same_origin
+from .discovery import manifest_lines, manifests_asked, same_origin, well_known_url
 
 DOCS = "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/"
 REPO = "https://github.com/atsp-protocol/x402-conformance"
@@ -1173,7 +1173,13 @@ def main(argv: list[str] | None = None) -> int:
                                facts=r.get("buyer_facts")) for r in rruns]
         for r, rep in zip(rruns, reports, strict=True):  # "evidence" at the top names the results format, so it stands here
             r["evidence"], r["buyer_facts"] = rep["evidence"], rep["buyer_facts"]
-        extra = {"method": method, "operator_permission": a.operator_permission} if method != "GET" else {}
+        extra: dict[str, Any] = ({"method": method, "operator_permission": a.operator_permission} if method != "GET" else {})
+        if a.well_known or a.well_known_url:   # XC-423: a manifest that was asked for and not found is said, not passed over
+            extra["manifests"] = manifests_asked(rruns, manifests, a.well_known_url)
+            graded = {a.well_known_url or well_known_url(r["target"]) for r in rruns for c in r.get("checks", [])
+                      if c["check"].split()[0] == "P10" and c.get("status") != "not_run"}
+            for line in manifest_lines(extra["manifests"], graded):
+                print(f"x402conf resource: {line}", file=sys.stderr)
         print(json.dumps({"tool": f"x402-conformance {__version__}", **_evidence(), "run_at": stamp,
                           "mode": mode, "via": H.via(), "links": LINKS, "results": rruns, **extra,
                           "pacing": pacer.summary()},
