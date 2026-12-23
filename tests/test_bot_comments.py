@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -77,7 +78,7 @@ class BotComments(unittest.TestCase):
             for d in ("tools", "matrix", "src"):
                 shutil.copytree(ROOT / d, t / "repo" / d, ignore=shutil.ignore_patterns("__pycache__", "node_modules"))
             slug = next(p.stem for p in sorted((t / "repo" / "matrix" / "rows").glob("*.json"))
-                        if "github.com" in json.loads(p.read_text(encoding="utf-8")).get("repo", ""))
+                        if urlparse(json.loads(p.read_text(encoding="utf-8")).get("repo") or "").hostname == "github.com")
             (t / "bin").mkdir()
             (t / "bin" / "gh").write_text(GH, encoding="utf-8")
             (t / "bin" / "gh").chmod(0o755)
