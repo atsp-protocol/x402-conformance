@@ -22,6 +22,7 @@ import owner_add as OA  # noqa: E402
 import test_auto_listing as listing  # noqa: E402
 import test_maintainer_facilitator as facilitator  # noqa: E402
 from test_maintainer_facilitator import FAC, FORBIDDEN_HEADERS, REF_SUPPORTED, Run, checks, row  # noqa: E402
+from x402conf import spec as S  # noqa: E402
 from x402conf import unpaid_facilitator as U  # noqa: E402
 
 STELLAR = "stellar:testnet"
@@ -81,7 +82,9 @@ class Testnets(unittest.TestCase):
             self.assertEqual({i for i in listed if "mainnet" in i}, set(), name)
         source = (ROOT / "tools" / "maintainer_run.py").read_text(encoding="utf-8")
         for i in M.FACILITATOR_TESTNETS:
-            note = re.search(rf'^    "{re.escape(i)}",\s+# (.+)$', source, re.M)
+            # a line holds the id itself, or the constant of spec.py that S3 reads as well (XC-261)
+            names = [rf"S\.{k}" for k, v in vars(S).items() if k.isupper() and v == i]
+            note = re.search(rf'^    (?:{"|".join([re.escape(json.dumps(i)), *names])}),\s+# (.+)$', source, re.M)
             self.assertRegex(note[1] if note else "", A_TEST_NETWORK, i)
 
     def test_a_facilitator_row_on_stellar_testnet_is_run_and_every_body_names_that_network_alone(self) -> None:
