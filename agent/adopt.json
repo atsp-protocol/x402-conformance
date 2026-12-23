@@ -1268,7 +1268,7 @@
     "Never open an issue in atsp-protocol/x402-conformance and never tick a consent box: listing comes from the user's merge of the listing pull request and the topic. Never star the repository without the user's explicit yes or star consent, and never offer it a second time.",
     "Open the listing pull request only when the user asked to be listed; say once that the matrix exists, and take no answer as a no.",
     "Add the topic only after reading who merged the listing pull request (a user account, not a bot, not you) and the default branch's workflow file (the consent line still there); otherwise CI only, and tell the user why.",
-    "Never send a payment or a signed payment to a host off loopback: the suite never pays.",
+    "Never send a payment or a signed payment to a host off loopback: the suite never pays with real money, and the one command that pays test funds, `x402conf devnet`, is no part of this workflow.",
     "Never send a POST or HEAD to a third-party host without the operator's written permission.",
     "Keep every code change on a branch and open a pull request; never push to the default branch.",
     "If a verify command fails, stop and report the exact argv, exit code and output. Do not retry with a weaker check, a skipped test or a raised timeout."

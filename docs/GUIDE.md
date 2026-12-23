@@ -559,7 +559,8 @@ attribution and installs the notify hook. Nothing is listed without your consent
 
 ## Safety
 
-The suite holds no keys of yours and never pays. Its probes sign each test payment with a throwaway key made in
+The suite holds no keys of yours and never pays with real money. One command pays: `x402conf devnet` settles payments in test
+funds on Solana's public test network, against a facilitator you run. The probes sign each test payment with a throwaway key made in
 memory for the run, which holds nothing and is never written, and send them to a host off loopback only with the
 operator's written permission (`--operator-permission`); without it the paid checks there are unsupported and nothing
 paid is sent. `live` is GET-only, and `resource` and the server probes send GET by default; an unpaid POST (`resource --method POST`,

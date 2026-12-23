@@ -887,7 +887,8 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
             "Add the topic only after reading who merged the listing pull request (a user account, not a bot, not you) and "
             "the default branch's "
             "workflow file (the consent line still there); otherwise CI only, and tell the user why.",
-            "Never send a payment or a signed payment to a host off loopback: the suite never pays.",
+            "Never send a payment or a signed payment to a host off loopback: the suite never pays with real money, and the "
+            "one command that pays test funds, `x402conf devnet`, is no part of this workflow.",
             "Never send a POST or HEAD to a third-party host without the operator's written permission.",
             "Keep every code change on a branch and open a pull request; never push to the default branch.",
             "If a verify command fails, stop and report the exact argv, exit code and output. Do not retry "

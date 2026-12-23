@@ -57,7 +57,8 @@ A check is added only when it meets all of these. This is the quality bar, and i
 - **Reproducible evidence.** Pinned versions, lockfile hashes, the raw exchange and a hash of the results, so anyone
   can rerun it and get the same answer.
 - **No financial risk.** Payment checks run on loopback doubles, local chains and testnets only, and a live service,
-  mainnet included, gets unpaid requests only. The suite never signs a real payment and never pays.
+  mainnet included, gets unpaid requests only. The suite never signs a real payment and never pays with real money;
+  its one command that pays, `x402conf devnet`, uses test funds on Solana's public test network.
 
 ### Three profiles, reported separately
 
