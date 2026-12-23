@@ -31,8 +31,8 @@
   "facilitator_operator": true
  },
  "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/540",
- "evidence": null,
- "tier": null,
+ "evidence": "evidence/impl-matrix/sui-facilitator-uig-studios",
+ "tier": "maintainer-facilitator",
  "attestation": null,
  "program_start": null,
  "program_end": null,

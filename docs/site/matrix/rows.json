@@ -77,6 +77,589 @@
  },
  "rows": [
   {
+   "slug": "sui-facilitator-uig-studios",
+   "project": "Sui Facilitator (UIG Studios)",
+   "type": "facilitator-hosted",
+   "repo": "https://github.com/DrVelvetFog/sui-x402-facilitator",
+   "site": null,
+   "languages": [
+    "TypeScript"
+   ],
+   "chains": [
+    "Sui"
+   ],
+   "networks": [
+    "sui:testnet"
+   ],
+   "environment": "testnet",
+   "tier": "maintainer-facilitator",
+   "tier_label": "Maintainer-verified (facilitator)",
+   "version": "0.1.0+f382028",
+   "contact": "@DrVelvetFog",
+   "suite_tag": "v2.1.0",
+   "suite_status": "earlier",
+   "checks_passed": 4,
+   "checks_applicable": 4,
+   "exercised": 4,
+   "not_applicable": 74,
+   "needs_self_hosted": 21,
+   "na_reasons": {
+    "S3": "no Solana kind of x402 version 2 for this check was advertised, so there was nothing to grade",
+    "S4": "no Solana kind of x402 version 2 for this check was advertised, so there was nothing to grade",
+    "P1": "the row is a facilitator: resource-server checks do not apply",
+    "P2": "the row is a facilitator: resource-server checks do not apply",
+    "P3": "the row is a facilitator: resource-server checks do not apply",
+    "P4": "the row is a facilitator: resource-server checks do not apply",
+    "P5": "the row is a facilitator: resource-server checks do not apply",
+    "P6": "the row is a facilitator: resource-server checks do not apply",
+    "P7": "the row is a facilitator: resource-server checks do not apply",
+    "P9": "the row is a facilitator: resource-server checks do not apply",
+    "P10": "the row is a facilitator: resource-server checks do not apply",
+    "P11": "the row is a facilitator: resource-server checks do not apply",
+    "P12": "the row is a facilitator: resource-server checks do not apply",
+    "P13": "the row is a facilitator: resource-server checks do not apply",
+    "P14": "the row is a facilitator: resource-server checks do not apply",
+    "P15": "the row is a facilitator: resource-server checks do not apply",
+    "P17": "the row is a facilitator: resource-server checks do not apply",
+    "R0": "the row is a facilitator: resource-server checks do not apply",
+    "R1": "the row is a facilitator: resource-server checks do not apply",
+    "R2": "the row is a facilitator: resource-server checks do not apply",
+    "R3": "the row is a facilitator: resource-server checks do not apply",
+    "R4": "the row is a facilitator: resource-server checks do not apply",
+    "R5": "the row is a facilitator: resource-server checks do not apply",
+    "R6": "the row is a facilitator: resource-server checks do not apply",
+    "R7": "the row is a facilitator: resource-server checks do not apply",
+    "R8": "the row is a facilitator: resource-server checks do not apply",
+    "R9": "the row is a facilitator: resource-server checks do not apply",
+    "R10": "the row is a facilitator: resource-server checks do not apply",
+    "R11": "the row is a facilitator: resource-server checks do not apply",
+    "R11a": "the row is a facilitator: resource-server checks do not apply",
+    "R11b": "the row is a facilitator: resource-server checks do not apply",
+    "R11c": "the row is a facilitator: resource-server checks do not apply",
+    "R11d": "the row is a facilitator: resource-server checks do not apply",
+    "R11e": "the row is a facilitator: resource-server checks do not apply",
+    "R11f": "the row is a facilitator: resource-server checks do not apply",
+    "W1": "the row is a facilitator: resource-server checks do not apply",
+    "W2": "the row is a facilitator: resource-server checks do not apply",
+    "W3": "the row is a facilitator: resource-server checks do not apply",
+    "R12": "the row is a facilitator: resource-server checks do not apply",
+    "R13": "the row is a facilitator: resource-server checks do not apply",
+    "R14": "the row is a facilitator: resource-server checks do not apply",
+    "R15": "the row is a facilitator: resource-server checks do not apply",
+    "R16": "the row is a facilitator: resource-server checks do not apply",
+    "R16a": "the row is a facilitator: resource-server checks do not apply",
+    "D1": "the row is a facilitator: resource-server checks do not apply",
+    "G1": "the row is a facilitator: resource-server checks do not apply",
+    "R17": "the row is a facilitator: resource-server checks do not apply",
+    "R18": "the row is a facilitator: resource-server checks do not apply",
+    "R19": "the row is a facilitator: resource-server checks do not apply",
+    "R20": "the row is a facilitator: resource-server checks do not apply",
+    "R20a": "the row is a facilitator: resource-server checks do not apply",
+    "R20b": "the row is a facilitator: resource-server checks do not apply",
+    "R20c": "the row is a facilitator: resource-server checks do not apply",
+    "R20d": "the row is a facilitator: resource-server checks do not apply",
+    "R21": "the row is a facilitator: resource-server checks do not apply",
+    "C3": "client checks apply to clients and wallets, not to this row",
+    "C2": "client checks apply to clients and wallets, not to this row",
+    "C1": "client checks apply to clients and wallets, not to this row",
+    "C4": "client checks apply to clients and wallets, not to this row",
+    "C5": "client checks apply to clients and wallets, not to this row",
+    "C6": "client checks apply to clients and wallets, not to this row",
+    "C8": "client checks apply to clients and wallets, not to this row",
+    "C10": "client checks apply to clients and wallets, not to this row",
+    "C11": "client checks apply to clients and wallets, not to this row",
+    "C12": "client checks apply to clients and wallets, not to this row",
+    "C7": "client checks apply to clients and wallets, not to this row",
+    "R23": "client checks apply to clients and wallets, not to this row",
+    "R25": "the row is a facilitator: resource-server checks do not apply",
+    "R33": "the row is a facilitator: resource-server checks do not apply",
+    "R24": "the row is a facilitator: resource-server checks do not apply",
+    "R22": "the row is a facilitator: resource-server checks do not apply",
+    "U1": "the row is a facilitator: resource-server checks do not apply",
+    "U2": "the row is a facilitator: resource-server checks do not apply",
+    "U3": "the row is a facilitator: resource-server checks do not apply",
+    "B1": "the row is a facilitator: resource-server checks do not apply",
+    "B2": "the row is a facilitator: resource-server checks do not apply",
+    "B3": "the row is a facilitator: resource-server checks do not apply",
+    "X1": "the row is a facilitator: resource-server checks do not apply",
+    "X2": "the row is a facilitator: resource-server checks do not apply",
+    "R27": "the row is a facilitator: resource-server checks do not apply",
+    "R28": "the row is a facilitator: resource-server checks do not apply",
+    "R35": "the row is a facilitator: resource-server checks do not apply",
+    "R29": "the row is a facilitator: resource-server checks do not apply",
+    "R30": "the row is a facilitator: resource-server checks do not apply",
+    "R31": "the row is a facilitator: resource-server checks do not apply",
+    "R32": "the row is a facilitator: resource-server checks do not apply",
+    "R11g": "the row is a facilitator: resource-server checks do not apply"
+   },
+   "last_run": "2026-12-23",
+   "tested_with": "tested with v2.1.0",
+   "readme_badge": "not checked yet",
+   "free_run": false,
+   "program_end": null,
+   "evidence": "https://github.com/atsp-protocol/x402-conformance/blob/main/evidence/impl-matrix/sui-facilitator-uig-studios/run.json",
+   "badge": "https://atsp-protocol.github.io/x402-conformance/badge/sui-facilitator-uig-studios.svg",
+   "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/540",
+   "category": "facilitators",
+   "category_label": "Facilitators",
+   "how": "Maintainer",
+   "attestation": null,
+   "checks": [
+    {
+     "id": "S0",
+     "status": "pass"
+    },
+    {
+     "id": "S1",
+     "status": "pass"
+    },
+    {
+     "id": "S2",
+     "status": "pass"
+    },
+    {
+     "id": "S3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "S4",
+     "status": "not_applicable"
+    },
+    {
+     "id": "S5",
+     "status": "not_run"
+    },
+    {
+     "id": "P1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "P2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "P3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "P4",
+     "status": "not_applicable"
+    },
+    {
+     "id": "P5",
+     "status": "not_applicable"
+    },
+    {
+     "id": "P6",
+     "status": "not_applicable"
+    },
+    {
+     "id": "P7",
+     "status": "not_applicable"
+    },
+    {
+     "id": "P9",
+     "status": "not_applicable"
+    },
+    {
+     "id": "P10",
+     "status": "not_applicable"
+    },
+    {
+     "id": "P11",
+     "status": "not_applicable"
+    },
+    {
+     "id": "P12",
+     "status": "not_applicable"
+    },
+    {
+     "id": "P13",
+     "status": "not_applicable"
+    },
+    {
+     "id": "P14",
+     "status": "not_applicable"
+    },
+    {
+     "id": "P15",
+     "status": "not_applicable"
+    },
+    {
+     "id": "P17",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F1",
+     "status": "not_run"
+    },
+    {
+     "id": "F2",
+     "status": "not_run"
+    },
+    {
+     "id": "F3",
+     "status": "not_run"
+    },
+    {
+     "id": "F3a",
+     "status": "not_run"
+    },
+    {
+     "id": "F4",
+     "status": "not_run"
+    },
+    {
+     "id": "F5",
+     "status": "not_run"
+    },
+    {
+     "id": "F6",
+     "status": "not_run"
+    },
+    {
+     "id": "F7",
+     "status": "not_run"
+    },
+    {
+     "id": "F8",
+     "status": "not_run"
+    },
+    {
+     "id": "F9",
+     "status": "not_run"
+    },
+    {
+     "id": "F10",
+     "status": "not_run"
+    },
+    {
+     "id": "F11",
+     "status": "not_run"
+    },
+    {
+     "id": "F12",
+     "status": "not_run"
+    },
+    {
+     "id": "F13",
+     "status": "not_run"
+    },
+    {
+     "id": "F14",
+     "status": "not_run"
+    },
+    {
+     "id": "F14a",
+     "status": "not_run"
+    },
+    {
+     "id": "F15",
+     "status": "pass"
+    },
+    {
+     "id": "F16",
+     "status": "not_run"
+    },
+    {
+     "id": "R0",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R4",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R5",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R6",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R7",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R8",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R9",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R10",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R11",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R11a",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R11b",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R11c",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R11d",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R11e",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R11f",
+     "status": "not_applicable"
+    },
+    {
+     "id": "W1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "W2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "W3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R12",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R13",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R14",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R15",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R16",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R16a",
+     "status": "not_applicable"
+    },
+    {
+     "id": "D1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "G1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R17",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R18",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R19",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R20",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R20a",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R20b",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R20c",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R20d",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R21",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C4",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C5",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C6",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C8",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C10",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C11",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C12",
+     "status": "not_applicable"
+    },
+    {
+     "id": "C7",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R23",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R25",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R33",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R24",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R22",
+     "status": "not_applicable"
+    },
+    {
+     "id": "U1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "U2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "U3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "B1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "B2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "B3",
+     "status": "not_applicable"
+    },
+    {
+     "id": "X1",
+     "status": "not_applicable"
+    },
+    {
+     "id": "X2",
+     "status": "not_applicable"
+    },
+    {
+     "id": "F20",
+     "status": "not_run"
+    },
+    {
+     "id": "F21",
+     "status": "not_run"
+    },
+    {
+     "id": "F22",
+     "status": "not_run"
+    },
+    {
+     "id": "F23",
+     "status": "not_run"
+    },
+    {
+     "id": "R27",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R28",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R35",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R29",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R30",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R31",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R32",
+     "status": "not_applicable"
+    },
+    {
+     "id": "R11g",
+     "status": "not_applicable"
+    }
+   ]
+  },
+  {
    "slug": "inamprotocol",
    "project": "inamprotocol",
    "type": "merchant-paid-api",
@@ -3787,501 +4370,6 @@
    "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/329",
    "category": "services",
    "category_label": "Service providers",
-   "how": "not run yet",
-   "attestation": null,
-   "checks": [
-    {
-     "id": "S0",
-     "status": "not_run"
-    },
-    {
-     "id": "S1",
-     "status": "not_run"
-    },
-    {
-     "id": "S2",
-     "status": "not_run"
-    },
-    {
-     "id": "S3",
-     "status": "not_run"
-    },
-    {
-     "id": "S4",
-     "status": "not_run"
-    },
-    {
-     "id": "S5",
-     "status": "not_run"
-    },
-    {
-     "id": "P1",
-     "status": "not_run"
-    },
-    {
-     "id": "P2",
-     "status": "not_run"
-    },
-    {
-     "id": "P3",
-     "status": "not_run"
-    },
-    {
-     "id": "P4",
-     "status": "not_run"
-    },
-    {
-     "id": "P5",
-     "status": "not_run"
-    },
-    {
-     "id": "P6",
-     "status": "not_run"
-    },
-    {
-     "id": "P7",
-     "status": "not_run"
-    },
-    {
-     "id": "P9",
-     "status": "not_run"
-    },
-    {
-     "id": "P10",
-     "status": "not_run"
-    },
-    {
-     "id": "P11",
-     "status": "not_run"
-    },
-    {
-     "id": "P12",
-     "status": "not_run"
-    },
-    {
-     "id": "P13",
-     "status": "not_run"
-    },
-    {
-     "id": "P14",
-     "status": "not_run"
-    },
-    {
-     "id": "P15",
-     "status": "not_run"
-    },
-    {
-     "id": "P17",
-     "status": "not_run"
-    },
-    {
-     "id": "F1",
-     "status": "not_run"
-    },
-    {
-     "id": "F2",
-     "status": "not_run"
-    },
-    {
-     "id": "F3",
-     "status": "not_run"
-    },
-    {
-     "id": "F3a",
-     "status": "not_run"
-    },
-    {
-     "id": "F4",
-     "status": "not_run"
-    },
-    {
-     "id": "F5",
-     "status": "not_run"
-    },
-    {
-     "id": "F6",
-     "status": "not_run"
-    },
-    {
-     "id": "F7",
-     "status": "not_run"
-    },
-    {
-     "id": "F8",
-     "status": "not_run"
-    },
-    {
-     "id": "F9",
-     "status": "not_run"
-    },
-    {
-     "id": "F10",
-     "status": "not_run"
-    },
-    {
-     "id": "F11",
-     "status": "not_run"
-    },
-    {
-     "id": "F12",
-     "status": "not_run"
-    },
-    {
-     "id": "F13",
-     "status": "not_run"
-    },
-    {
-     "id": "F14",
-     "status": "not_run"
-    },
-    {
-     "id": "F14a",
-     "status": "not_run"
-    },
-    {
-     "id": "F15",
-     "status": "not_run"
-    },
-    {
-     "id": "F16",
-     "status": "not_run"
-    },
-    {
-     "id": "R0",
-     "status": "not_run"
-    },
-    {
-     "id": "R1",
-     "status": "not_run"
-    },
-    {
-     "id": "R2",
-     "status": "not_run"
-    },
-    {
-     "id": "R3",
-     "status": "not_run"
-    },
-    {
-     "id": "R4",
-     "status": "not_run"
-    },
-    {
-     "id": "R5",
-     "status": "not_run"
-    },
-    {
-     "id": "R6",
-     "status": "not_run"
-    },
-    {
-     "id": "R7",
-     "status": "not_run"
-    },
-    {
-     "id": "R8",
-     "status": "not_run"
-    },
-    {
-     "id": "R9",
-     "status": "not_run"
-    },
-    {
-     "id": "R10",
-     "status": "not_run"
-    },
-    {
-     "id": "R11",
-     "status": "not_run"
-    },
-    {
-     "id": "R11a",
-     "status": "not_run"
-    },
-    {
-     "id": "R11b",
-     "status": "not_run"
-    },
-    {
-     "id": "R11c",
-     "status": "not_run"
-    },
-    {
-     "id": "R11d",
-     "status": "not_run"
-    },
-    {
-     "id": "R11e",
-     "status": "not_run"
-    },
-    {
-     "id": "R11f",
-     "status": "not_run"
-    },
-    {
-     "id": "W1",
-     "status": "not_run"
-    },
-    {
-     "id": "W2",
-     "status": "not_run"
-    },
-    {
-     "id": "W3",
-     "status": "not_run"
-    },
-    {
-     "id": "R12",
-     "status": "not_run"
-    },
-    {
-     "id": "R13",
-     "status": "not_run"
-    },
-    {
-     "id": "R14",
-     "status": "not_run"
-    },
-    {
-     "id": "R15",
-     "status": "not_run"
-    },
-    {
-     "id": "R16",
-     "status": "not_run"
-    },
-    {
-     "id": "R16a",
-     "status": "not_run"
-    },
-    {
-     "id": "D1",
-     "status": "not_run"
-    },
-    {
-     "id": "G1",
-     "status": "not_run"
-    },
-    {
-     "id": "R17",
-     "status": "not_run"
-    },
-    {
-     "id": "R18",
-     "status": "not_run"
-    },
-    {
-     "id": "R19",
-     "status": "not_run"
-    },
-    {
-     "id": "R20",
-     "status": "not_run"
-    },
-    {
-     "id": "R20a",
-     "status": "not_run"
-    },
-    {
-     "id": "R20b",
-     "status": "not_run"
-    },
-    {
-     "id": "R20c",
-     "status": "not_run"
-    },
-    {
-     "id": "R20d",
-     "status": "not_run"
-    },
-    {
-     "id": "R21",
-     "status": "not_run"
-    },
-    {
-     "id": "C3",
-     "status": "not_run"
-    },
-    {
-     "id": "C2",
-     "status": "not_run"
-    },
-    {
-     "id": "C1",
-     "status": "not_run"
-    },
-    {
-     "id": "C4",
-     "status": "not_run"
-    },
-    {
-     "id": "C5",
-     "status": "not_run"
-    },
-    {
-     "id": "C6",
-     "status": "not_run"
-    },
-    {
-     "id": "C8",
-     "status": "not_run"
-    },
-    {
-     "id": "C10",
-     "status": "not_run"
-    },
-    {
-     "id": "C11",
-     "status": "not_run"
-    },
-    {
-     "id": "C12",
-     "status": "not_run"
-    },
-    {
-     "id": "C7",
-     "status": "not_run"
-    },
-    {
-     "id": "R23",
-     "status": "not_run"
-    },
-    {
-     "id": "R25",
-     "status": "not_run"
-    },
-    {
-     "id": "R33",
-     "status": "not_run"
-    },
-    {
-     "id": "R24",
-     "status": "not_run"
-    },
-    {
-     "id": "R22",
-     "status": "not_run"
-    },
-    {
-     "id": "U1",
-     "status": "not_run"
-    },
-    {
-     "id": "U2",
-     "status": "not_run"
-    },
-    {
-     "id": "U3",
-     "status": "not_run"
-    },
-    {
-     "id": "B1",
-     "status": "not_run"
-    },
-    {
-     "id": "B2",
-     "status": "not_run"
-    },
-    {
-     "id": "B3",
-     "status": "not_run"
-    },
-    {
-     "id": "X1",
-     "status": "not_run"
-    },
-    {
-     "id": "X2",
-     "status": "not_run"
-    },
-    {
-     "id": "F20",
-     "status": "not_run"
-    },
-    {
-     "id": "F21",
-     "status": "not_run"
-    },
-    {
-     "id": "F22",
-     "status": "not_run"
-    },
-    {
-     "id": "F23",
-     "status": "not_run"
-    },
-    {
-     "id": "R27",
-     "status": "not_run"
-    },
-    {
-     "id": "R28",
-     "status": "not_run"
-    },
-    {
-     "id": "R35",
-     "status": "not_run"
-    },
-    {
-     "id": "R29",
-     "status": "not_run"
-    },
-    {
-     "id": "R30",
-     "status": "not_run"
-    },
-    {
-     "id": "R31",
-     "status": "not_run"
-    },
-    {
-     "id": "R32",
-     "status": "not_run"
-    },
-    {
-     "id": "R11g",
-     "status": "not_run"
-    }
-   ]
-  },
-  {
-   "slug": "sui-facilitator-uig-studios",
-   "project": "Sui Facilitator (UIG Studios)",
-   "type": "facilitator-hosted",
-   "repo": "https://github.com/DrVelvetFog/sui-x402-facilitator",
-   "site": null,
-   "languages": [
-    "TypeScript"
-   ],
-   "chains": [
-    "Sui"
-   ],
-   "networks": [
-    "sui:testnet"
-   ],
-   "environment": "out-of-reach",
-   "tier": null,
-   "tier_label": "not run yet",
-   "version": "0.1.0+f382028",
-   "contact": "@DrVelvetFog",
-   "suite_tag": null,
-   "suite_status": null,
-   "checks_passed": null,
-   "checks_applicable": null,
-   "exercised": null,
-   "not_applicable": null,
-   "needs_self_hosted": null,
-   "na_reasons": {},
-   "last_run": null,
-   "tested_with": "not run yet",
-   "readme_badge": "not checked yet",
-   "free_run": false,
-   "program_end": null,
-   "evidence": null,
-   "badge": null,
-   "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/540",
-   "category": "facilitators",
-   "category_label": "Facilitators",
    "how": "not run yet",
    "attestation": null,
    "checks": [
