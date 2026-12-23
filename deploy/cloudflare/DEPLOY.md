@@ -123,6 +123,12 @@ ran, when to come back and an id (XC-360, ts/mcp/README.md); the id holds nothin
 meets a new container: `python3 tools/cold_start_probe.py --live --go` measures it, once. On 22 Dec 2026, at
 c68ee97e: 200 in 1.87 s, held 1,610 ms, no retry; five warm calls in 0.13 to 0.15 s (evidence/cold-start/).
 
+Unknown addresses (XC-384). A `GET` or `HEAD` for an address that neither the front nor the server has is answered 404 by the
+front Worker and wakes no container. The front forwards those two methods only for the addresses in `FORWARDED` (front.mjs), which
+a test holds to the server's own source: an address added to the server goes on that list too. A `GET` that asks for
+`text/event-stream` is forwarded whatever its address, and so is every `POST`. After a deploy, one `GET` for an address nobody has is
+made and recorded in `evidence/hosted-404/`.
+
 Volume (XC-313, XC-361). A burst waits before anybody is refused, and past the limits below a caller is refused and told
 so. Fixed answers come from the edge and reach no container: a Range answer is kept for 300 s, a cached answer of the
 MCP host for 60 s. The front Worker spreads the other requests over up to 10 containers (`max_instances`), one more for
