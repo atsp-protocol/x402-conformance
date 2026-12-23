@@ -509,7 +509,8 @@ in production, automatic listing from a project's own CI, the fixes for issues #
 runs of facilitators and client SDKs. 1.7.2 (2026-12-16) is a patch release: no answer of a server under test can end or
 hold a run any more, and the row form asks for url mode's consent. 1.8.0 (2026-12-19) lists a project from its own CI,
 without a form, and adds ten checks and the agent adoption surface. 2.0.0 changes one default (a run with only unsupported
-checks left exits 0) and adds the hosted MCP server and the Range.
+checks left exits 0) and adds the hosted MCP server and the Range. 2.1.0 (2026-12-24) mends seven false alarms of ours, adds five
+checks, and ends a run that reached no address with exit code 2.
 Next: the release gate for dropping the experimental label (XC-32). Every check is labelled normative, security profile or resilience, and every check ships with a
 passing control and a faulty build it catches. The plan and the release gate for dropping the experimental label are in
 [docs/ROADMAP.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ROADMAP.md); every release and what it added is in [docs/RELEASES.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/RELEASES.md).

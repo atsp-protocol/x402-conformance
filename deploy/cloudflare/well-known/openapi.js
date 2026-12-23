@@ -3,7 +3,7 @@ export default {
  "openapi": "3.1.0",
  "info": {
   "title": "x402 Conformance, hosted",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Checks of x402 payment endpoints over plain HTTP. The checks are the ones the CLIs, the Action and the MCP server run; every check id is explained in docs/FIXES.md.",
   "contact": {
    "name": "x402 Conformance",

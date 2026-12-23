@@ -231,7 +231,7 @@ jobs:
         with: { name: x402-report, path: x402-conformance/resource-server.json }
 ```
 
-`sign-report` comes with the release after 2.0.0. Whoever is given `resource-server.json` checks it with GitHub's
+`sign-report` is there since 2.1.0. Whoever is given `resource-server.json` checks it with GitHub's
 [`gh`](https://cli.github.com) tool installed and signed in:
 
     x402conf evidence verify-signature resource-server.json --repo owner/name
@@ -387,7 +387,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Install the suite (pinned)
-        run: python -m pip install x402-conformance==2.0.0
+        run: python -m pip install x402-conformance==2.1.0
       # exits 1 unless the reference double passes every check and every faulty double is caught
       - name: Offline checks against the bundled doubles
         run: x402conf offline > x402-conformance-offline.json

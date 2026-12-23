@@ -170,7 +170,7 @@
       "profile": "resilience",
       "property": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no rule. Graded only from the seller's own list: each address it advertises answers 402, and one live offer has the network, asset, payTo and amount it advertises",
       "basis": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no rule. Graded only from the seller's own list: each address it advertises answers 402, and one live offer has the network, asset, payTo and amount it advertises",
-      "first_release": "unreleased",
+      "first_release": "v2.1.0",
       "status": "active",
       "listing": false
     },
@@ -612,7 +612,7 @@
       "profile": "resilience",
       "property": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
       "basis": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
-      "first_release": "unreleased",
+      "first_release": "v2.1.0",
       "status": "active",
       "listing": false
     },
@@ -703,7 +703,7 @@
       "profile": "security-profile",
       "property": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a second 402 or the first of several offers (hardening)",
       "basis": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a second 402 or the first of several offers (hardening)",
-      "first_release": "unreleased",
+      "first_release": "v2.1.0",
       "status": "active",
       "listing": false
     },
@@ -736,7 +736,7 @@
       "profile": "resilience",
       "property": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)",
       "basis": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)",
-      "first_release": "unreleased",
+      "first_release": "v2.1.0",
       "status": "active",
       "listing": false
     },
@@ -873,7 +873,7 @@
       "profile": "security-profile",
       "property": "one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement (the payment-identifier extension is not required)",
       "basis": "one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement (the payment-identifier extension is not required)",
-      "first_release": "unreleased",
+      "first_release": "v2.1.0",
       "status": "active",
       "listing": false
     },

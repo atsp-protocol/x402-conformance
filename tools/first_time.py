@@ -18,6 +18,8 @@ A run has three results. green: every step ended well and every graded check pas
 what failed, and the front saw the app ask for money first. error: anything else, such as a container that didn't start, a
 missing image or a time-out; an error is never counted as a caught fault.
 --suite tree runs this checkout's Action and image, --suite tag the released ones the template names; the report says which.
+A release in flight pins a version PyPI doesn't have yet: with --suite tree, and only until then, that one install takes this
+checkout's package, and the report says so.
 --issue (the workflow) keeps one GitHub issue, labelled 'first-time': a failure opens it or comments on it, a recovery
 comments and closes it. No row holds a key, pays anything or names a live service."""
 from __future__ import annotations
@@ -33,8 +35,10 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 import uuid
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -227,6 +231,36 @@ def interpolate(value: Any, ctx: dict[str, dict[str, str]]) -> str:
     return re.sub(r"\$\{\{(.*?)\}\}", one, text)
 
 
+# ---------------- a release in flight ----------------
+# copied first: /suite is read-only, and a build writes beside its source
+STAND_IN = ("rm -rf /tmp/tree && mkdir /tmp/tree && cp -r /suite/pyproject.toml /suite/README.md /suite/LICENSE"
+            " /suite/src /tmp/tree && python -m pip install /tmp/tree")
+
+
+def pypi_has(version: str) -> bool:
+    """True when PyPI serves x402-conformance at version."""
+    try:
+        with urllib.request.urlopen(f"https://pypi.org/pypi/x402-conformance/{version}/json", timeout=20) as r:  # noqa: S310
+            return bool(r.status == 200)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return False
+        raise
+
+
+def in_flight(script: str, on_pypi: Callable[[str], bool], root: Path = ROOT) -> str:
+    """The rule of prepublish_install in tests/test_ci_template.py (XC-83). The request that makes a release pins a version
+    that PyPI has only afterwards. So the line that pins exactly this checkout's version, and only while PyPI doesn't serve
+    it, installs the checkout's own package; every other line and every other version runs as written."""
+    m = re.search(r'(?m)^version = "([^"]+)"', (root / "pyproject.toml").read_text(encoding="utf-8"))
+    version = m[1] if m else ""
+    own = f"python -m pip install x402-conformance=={version}"
+    lines = script.split("\n")
+    if own not in lines or on_pypi(version):
+        return script
+    return "\n".join(STAND_IN if line == own else line for line in lines)
+
+
 # ---------------- containers ----------------
 def docker(*args: str, timeout: float = 120, check: bool = True) -> subprocess.CompletedProcess[str]:
     try:
@@ -254,6 +288,7 @@ class Run:
         self.log: list[str] = []
         self.over = threading.Event()
         self.beside_error = ""
+        self.note = ""
 
     @property
     def fronted(self) -> bool:
@@ -296,7 +331,7 @@ class Run:
         finally:
             self.over.set()
             self.clear()
-        out = {"row": self.key, "planted": self.planted, "result": result, "why": why,
+        out = {"row": self.key, "planted": self.planted, "result": result, "why": why + self.note,
                "seconds": round(time.monotonic() - started)}
         return out if good(out) else {**out, "log": "\n".join(self.log)[-3000:]}
 
@@ -346,7 +381,10 @@ class Run:
             if "run" in step:
                 if self.row["project"].startswith("kits/") and str(step.get("name", "")).startswith("Install"):
                     continue                          # done when the pinned image was built: the row's not_run says so
-                rc = self.shell(step["run"], step.get("env") or {}, "bash -e", str(step.get("name", "")).startswith("Install"))
+                script = in_flight(step["run"], pypi_has) if self.suite["tree"] else step["run"]
+                if script != step["run"]:
+                    self.note = "; the package is this checkout's own: PyPI doesn't have that version yet"
+                rc = self.shell(script, step.get("env") or {}, "bash -e", str(step.get("name", "")).startswith("Install"))
                 if rc:
                     return rc, str(step.get("name", "run"))
                 continue
@@ -528,7 +566,7 @@ def verdict(row: Json, planted: bool, rc: int, step: str, doc: Json | None, fron
 def suite_of(root: Path, doc: Json, which: str, into: Path, image_too: bool) -> Json:
     """Whose Action and image are run: this checkout's, or the released ones the templates name."""
     if which == "tree":
-        out = {"says": "this checkout", "action": str(root), "image": "x402-conformance:first-time"}
+        out = {"tree": True, "says": "this checkout", "action": str(root), "image": "x402-conformance:first-time"}
         if image_too:
             built_from = str(root / doc["images"]["suite"]["built_from"])
             docker("build", "-q", "-f", built_from, "-t", out["image"], str(root), timeout=900)
@@ -539,7 +577,7 @@ def suite_of(root: Path, doc: Json, which: str, into: Path, image_too: bool) -> 
         raise RowError(f"the tag {ref} could not be read: {r.stderr[-200:]}")
     if image_too:
         docker("pull", "-q", doc["images"]["suite"]["image"], timeout=900)
-    return {"says": f"the released {ref}", "action": str(into), "image": doc["images"]["suite"]["image"]}
+    return {"tree": False, "says": f"the released {ref}", "action": str(into), "image": doc["images"]["suite"]["image"]}
 
 
 def once(rows: Json) -> dict[str, list[str]]:

@@ -22,7 +22,8 @@ from tests import test_run_queue as queued  # noqa: E402
 
 DECIDES = (
     "tools/attestation.py", "tools/auto_listing.py", "tools/compat_matrix.py", "tools/discover_rows.py",
-    "tools/maintainer_run.py", "tools/matrix_freshness.py", "tools/matrix_rows.py", "tools/matrix_withdraw.py",
+    "tools/keep_rows.py", "tools/maintainer_run.py", "tools/matrix_freshness.py", "tools/matrix_rows.py",
+    "tools/matrix_withdraw.py",
     "tools/merchant_rows.py", "tools/owner_add.py", "tools/pin_suite.py", "tools/row_from_evidence.py",
     "tools/run_queue.py", "tools/stamp.mjs", "tools/url_run.py", "tools/verify-owner-add.mjs",
     "src/x402conf/evidence.py", "src/x402conf/tiers.py", "ts/src/stamp.ts",

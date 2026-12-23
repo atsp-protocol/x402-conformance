@@ -25,7 +25,8 @@ signed tag `mcp-v1.6.1` (the `v1.6.0` commit plus the publish scripts), with its
 
 | release | published | tag commit | PyPI `x402-conformance` | npm `x402-conformance-svm` | npm `x402-conformance-mcp` | GHCR image |
 |---|---|---|---|---|---|---|
-| [2.0.0](#200) | 2026-12-22 | the `v2.0.0` tag | 2.0.0 | 2.0.0 | 2.0.0 | `2.0.0`, `2`, `latest` |
+| [2.1.0](#210) | 2026-12-24 | the `v2.1.0` tag | 2.1.0 | 2.1.0 | 2.1.0 | `2.1.0`, `2`, `latest` |
+| [2.0.0](#200) | 2026-12-22 | the `v2.0.0` tag | 2.0.0 | 2.0.0 | 2.0.0 | `2.0.0` |
 | [1.8.0](#180) | 2026-12-19 | the `v1.8.0` tag | 1.8.0 | 1.8.0 | 1.8.0 | `1.8.0`, `1` |
 | [1.7.2](#172) | 2026-12-16 | the `v1.7.2` tag | 1.7.2 | 1.7.2 | 1.7.2 | `1.7.2` |
 | [1.7.1](#171) | 2026-12-15 | the `v1.7.1` tag | 1.7.1 | 1.7.1 | 1.7.1 | `1.7.1` |
@@ -46,6 +47,37 @@ Releases before 1.2.1 were GitHub releases only; 1.2.1 was the first on PyPI and
 package and the container image. The GitHub Action is listed on the Marketplace as
 [x402 Conformance](https://github.com/marketplace/actions/x402-conformance); the floating `v1` tag of that action
 runs the latest 1.x release.
+
+## 2.1.0
+
+Published 2026-12-24. A minor release of the 2 line: no option is removed, and `v2` moves to it. The old `v2` tag keeps a name of its
+own, `kept-v2-at-2.0.0`; `v1` stays on 1.8.0. It closes the release task XC-440.
+
+- **One exit code changes** (XC-431). A run in which no address gave an answer ends with 2, "could not be graded". Before it was 0, or 1
+  with `--fail-on-error`; with that option one silent address among several is enough for the 2. Any HTTP status is an answer
+  and is graded as before.
+- **Three things are graded more strictly**, each a fault that 2.0.0 let pass: an entry of a facilitator's `kinds` that is no kind (S1,
+  XC-258), an amount with a leading zero (P4, XC-264), and a header, a V1 body or a manifest with a bare `Infinity` or `NaN`, or
+  `x402Version: true`, in the Python command (XC-425).
+- **Seven false alarms of ours are gone**: S3 (XC-261), F7 to F9 (XC-263), R2 and R28 (XC-398), R27 (XC-424), P12 (XC-426), the client checks
+  behind our own relay (XC-429) and R30 (XC-437). If one of them failed or warned you, run it again.
+- Five new checks. C12: a client that holds the terms it was given pays no others (XC-422). P17: what a seller advertises, held against what
+  its server answers (XC-406). R20d: a payment whose first try never reached the settlement is still good (XC-408). R33: an order that
+  the seller refuses is not charged in silence (XC-403). R35 takes the place of R28 and accepts a copy that gets the stored answer
+  (XC-398). C12 and P17 run only when you give them your terms or your list, R20d and R33 are warnings, and none decides a listing.
+- C4 grades a client: `x402conf-svm client --start "<command>"` ends it after it has paid and starts it again (XC-416, XC-392).
+- A check that had nothing to look at is not counted as passed (XC-433, XC-171).
+- New commands: `x402conf watch` for a project's own paid URL (XC-379), `x402conf ci-file` from a report to a workflow (XC-375),
+  `x402conf evidence verify` for a report somebody was given (XC-387, XC-396), and one file on Node alone that checks a result without the suite
+  (XC-397).
+- Two package exports for sellers: `x402-conformance-svm/stamp`, a small signed statement about one passing run (XC-399), and
+  `x402-conformance-svm/monitor`, which counts how a seller's own payments end (XC-400, XC-401). No stamp has been issued.
+- Our own advice on a payment that may have settled was incomplete: R8, R18, R20b and R23 in [FIXES.md](FIXES.md) say now when it is over,
+  and that no new offer goes out before (XC-442).
+- A row of the matrix that waits its 24 hours no longer has to start again because another row landed first (XC-435).
+- Nobody can pay for a listing, a badge or a pass, and the pages say so (XC-409). A paid run that gets no answer costs nothing (XC-432).
+
+CHANGELOG.md's 2.1.0 section lists every change.
 
 ## 2.0.0
 
