@@ -1,7 +1,7 @@
 // One admission for the whole hosted service (XC-357). Every container asks this one object before a run starts and tells
 // it when the run has ended, so that the caps hold over all containers and whoever waits is served in arrival order.
 //
-// A container sends POST {op, container, cap, ...} with the deploy's secret:
+// A container sends POST {op, container, cap, ...}, and the deploy's secret in a header. The words it can say:
 //   ask    {id, target}      may this run start? {state: "run"} or {state: "wait"}; a waiting run asks again (POLL_MS)
 //   renew  {runs: [{id, target}]}   these runs are still in progress; sent every RENEW_MS while there are any
 //   end    {id}              the run has ended, or its caller gave up the wait

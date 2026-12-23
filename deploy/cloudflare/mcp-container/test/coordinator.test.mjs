@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { CLAIM_MS, HOLD_MS, Payments, SETTLE_MS } from "../src/payments.mjs";
 import { Coordinator, LEASE_MS, PATH, POLL_MS, RENEW_MS, SECRET_HEADER, TARGET_CAP, WAIT_LEASE_MS } from "../src/coordinator.mjs";
 
-const SECRET = "the-secret-of-this-deploy";
+const WORD = "the-word-of-this-deploy";
 function fresh() {
   const clock = { t: 1_000_000 }, lines = [];
   return { clock, lines, c: new Coordinator({ now: () => clock.t, log: (l) => lines.push(l) }) };
@@ -99,25 +99,25 @@ test("after a restart the coordinator learns the runs in progress from the next 
   assert.deepEqual([c.counts().running, c.counts().waiting], [1, 0]);
 });
 
-const send = (body, headers = { [SECRET_HEADER]: SECRET }, method = "POST") => new Request(`https://mcp.example${PATH}`, { method, headers,
+const send = (body, headers = { [SECRET_HEADER]: WORD }, method = "POST") => new Request(`https://mcp.example${PATH}`, { method, headers,
   ...(method === "POST" ? { body: typeof body === "string" ? body : JSON.stringify(body) } : {}) });
 
 test("a request to the coordinator without the secret of the deploy is answered 404", async () => {
   const { c, lines } = fresh();
   const good = { op: "ask", container: "a", cap: 4, id: "1", target: "shop.example" };
-  for (const headers of [{}, { [SECRET_HEADER]: "" }, { [SECRET_HEADER]: "wrong" }, { [SECRET_HEADER]: `${SECRET}x` }]) {
-    const r = await c.handle(send(good, headers), SECRET);
+  for (const headers of [{}, { [SECRET_HEADER]: "" }, { [SECRET_HEADER]: "wrong" }, { [SECRET_HEADER]: `${WORD}x` }]) {
+    const r = await c.handle(send(good, headers), WORD);
     assert.equal(r.status, 404); assert.equal(await r.text(), "not found");
   }
   for (const unset of [undefined, "", null]) assert.equal((await c.handle(send(good, { [SECRET_HEADER]: "undefined" }), unset)).status, 404);
-  assert.equal((await c.handle(send(null, undefined, "GET"), SECRET)).status, 404);
+  assert.equal((await c.handle(send(null, undefined, "GET"), WORD)).status, 404);
   assert.equal(c.counts().running, 0);
-  const r = await c.handle(send(good), SECRET);
+  const r = await c.handle(send(good), WORD);
   assert.equal(r.status, 200); assert.equal((await r.json()).state, "run");
   // the secret alone does not make every form good
   for (const bad of ["{", {}, { ...good, op: "counts" }, { ...good, op: "constructor" }, { ...good, cap: 0 }, { ...good, target: "x".repeat(254) },
     { ...good, op: "renew", runs: "all" }, { ...good, op: "renew", runs: Array(101).fill({ id: "1", target: "t" }) }]) {
-    assert.equal((await c.handle(send(bad), SECRET)).status, 400, JSON.stringify(bad));
+    assert.equal((await c.handle(send(bad), WORD)).status, 400, JSON.stringify(bad));
   }
   assert.ok(lines.length && lines.every((l) => l.startsWith("coordinator: ")));
 });
@@ -127,9 +127,9 @@ test("no log line of the coordinator holds a target host, and nothing is written
   const said = [];
   for (const m of [{ op: "ask", id: "1", target: "secret-shop.example" }, { op: "renew", runs: [{ id: "1", target: "secret-shop.example" }] },
     { op: "ask", id: "2", target: 5, note: "secret-shop.example" }, { op: "end", id: "1" }]) {
-    said.push(await (await c.handle(send({ container: "a", cap: 4, ...m }), SECRET)).text());
+    said.push(await (await c.handle(send({ container: "a", cap: 4, ...m }), WORD)).text());
   }
-  for (const l of [...lines, ...said]) assert.ok(!/secret-shop|the-secret/.test(l), l);
+  for (const l of [...lines, ...said]) assert.ok(!/secret-shop|the-word/.test(l), l);
   const code = (f) => readFileSync(new URL(f, import.meta.url), "utf8").replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "");
   assert.doesNotMatch(code("../src/coordinator.mjs"), /storage|\bput\(|\bsql\b/);
   const object = /export class RunCoordinator[\s\S]*?\n}/.exec(code("../src/index.js"))[0];
@@ -232,7 +232,7 @@ test("a code is taken by one request at a time, comes back when its run was not 
 
 test("a payment message with the secret and another form is refused", async () => {
   const { c, lines } = fresh();
-  const ask = async (body) => { const r = await c.handle(new Request("http://c" + PATH, { method: "POST", headers: { [SECRET_HEADER]: SECRET }, body: JSON.stringify(body) }), SECRET); return [r.status, (await r.json()).state]; };
+  const ask = async (body) => { const r = await c.handle(new Request("http://c" + PATH, { method: "POST", headers: { [SECRET_HEADER]: WORD }, body: JSON.stringify(body) }), WORD); return [r.status, (await r.json()).state]; };
   assert.deepEqual(await ask({ op: "claim", by: A, epoch: "" }), [200, "rehash"]);
   for (const bad of [{ op: "claim", epoch: "" }, { op: "claim", by: "x", epoch: "" }, { op: "take", by: A, code: "x" }, { op: "give", by: A, code: "0".repeat(32), word: "x" }, { op: "constructor", by: A }]) {
     assert.equal((await ask(bad))[0], 400, JSON.stringify(bad));

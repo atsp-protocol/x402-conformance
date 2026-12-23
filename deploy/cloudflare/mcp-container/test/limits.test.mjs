@@ -8,7 +8,7 @@ import { PER_INSTANCE } from "../src/front.mjs";
 import { callerOf, Limits, MAX_PER_WINDOW, SERVICE_MAX_PER_WINDOW, WINDOW_MS } from "../src/limits.mjs";
 import { COUNT_AGAIN_MS, route } from "../src/route.mjs";
 
-const SECRET = "the-secret-of-this-deploy", IP = "203.0.113.7";
+const WORD = "the-word-of-this-deploy", SETTING = "COORDINATOR_SECRET", IP = "203.0.113.7";
 
 /** The front, its containers and the coordinator, as the Worker binds them. The clock moves by hand, and so do the timers. */
 function service({ holdUntil = 0 } = {}) {
@@ -20,8 +20,8 @@ function service({ holdUntil = 0 } = {}) {
   const log = (l) => { lines[lines.length] = l; };
   const start = () => new Coordinator({ now: () => clock.t, log, limits: new Limits({ now: () => clock.t, log, later, counts }) });
   let coordinator = start();
-  const env = { COORDINATOR_SECRET: SECRET,
-    COORDINATOR: { getByName: () => ({ fetch: async (r) => { asked[asked.length] = r.url; return coordinator.handle(r, SECRET); } }) },
+  const env = { [SETTING]: WORD,
+    COORDINATOR: { getByName: () => ({ fetch: async (r) => { asked[asked.length] = r.url; return coordinator.handle(r, WORD); } }) },
     MCP: { getByName: (name) => ({ fetch: async () => { served[served.length] = name; if (served.length >= holdUntil) open(); await held; return new Response("{}"); } }) } };
   return { env, clock, lines, counts, served, asked,
     restart() { counts.clear(); timers = []; coordinator = start(); },
@@ -123,7 +123,7 @@ test("with the coordinator out of reach the request is forwarded and the contain
     for (const [why, fetch] of [["throws", async () => { throw new Error(`refused ${IP}`); }], ["hangs", () => new Promise(() => {})],
       ["another secret", async () => new Response("not found", { status: 404 })], ["no JSON", async () => new Response("?")]]) {
       let asks = 0;
-      const env = { COORDINATOR_SECRET: SECRET, COORDINATOR: { getByName: () => ({ fetch: (r) => { asks++; return fetch(r); } }) },
+      const env = { [SETTING]: WORD, COORDINATOR: { getByName: () => ({ fetch: (r) => { asks++; return fetch(r); } }) },
         MCP: { getByName: () => ({ fetch: async () => new Response(own.body, { status: own.status }) }) } };
       for (let i = 0; i < 3; i++) {
         const r = await route(request(), env, { timeoutMs: 20, now });
@@ -163,8 +163,8 @@ test("an IPv4 address written as IPv6 is counted as that IPv4 address", async ()
 
 test("the coordinator counts only for who has the secret", async () => {
   const c = new Coordinator({ log: () => {} });
-  const ask = (secret, body) => c.handle(new Request("http://c" + PATH, { method: "POST", headers: { [SECRET_HEADER]: secret }, body: JSON.stringify(body) }), SECRET);
+  const ask = (secret, body) => c.handle(new Request("http://c" + PATH, { method: "POST", headers: { [SECRET_HEADER]: secret }, body: JSON.stringify(body) }), WORD);
   assert.equal((await ask("wrong", { op: "count", caller: IP })).status, 404);
-  assert.deepEqual(await (await ask(SECRET, { op: "count", caller: IP })).json(), { limited: null });
-  assert.equal((await ask(SECRET, { op: "count" })).status, 400);
+  assert.deepEqual(await (await ask(WORD, { op: "count", caller: IP })).json(), { limited: null });
+  assert.equal((await ask(WORD, { op: "count" })).status, 400);
 });

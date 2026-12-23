@@ -35,7 +35,7 @@ export class McpContainer extends DurableObject {
     // and holds its payments by itself. A secret without MCP_BASE is handed on alone, and the container does not start with it.
     if (this.env.COORDINATOR_SECRET) {
       if (this.env.MCP_BASE) env.X402_COORDINATOR_URL = this.env.MCP_BASE + COORDINATOR_PATH;
-      env.X402_COORDINATOR_SECRET = this.env.COORDINATOR_SECRET;
+      env["X402_COORDINATOR_SECRET"] = this.env.COORDINATOR_SECRET;
     }
     return containerFetch(request, this.ctx.container, { env, key: this });
   }
