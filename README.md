@@ -71,7 +71,7 @@ argv arrays, and consents and stop rules are in the file ([schema](https://githu
 | X | Paid MCP tools over Streamable HTTP | X1, X2 |
 
 <!-- docs-aligned:counts -->
-The catalogue has 111 checks in 11 families: 49 normative, 35 security profile and 27 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)); 34 cells of the coverage are open ([the list](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md#open-cells)). The contract, `proofline.json`, has 357 tasks and 2029 acceptance criteria; 228 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
+The catalogue has 111 checks in 11 families: 49 normative, 35 security profile and 27 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)); 34 cells of the coverage are open ([the list](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md#open-cells)). The contract, `proofline.json`, has 365 tasks and 2080 acceptance criteria; 228 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
 <!-- /docs-aligned:counts -->
 
 Every check, its spec text and its fix: [docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md) and
@@ -107,7 +107,7 @@ server, client or facilitator, and take on custom private runs and advisory work
 ## Safety
 
 The suite holds no keys of yours and never pays with real money; the one command that pays, `x402conf devnet`, uses test funds on Solana's public
-test network. Off loopback it sends a paid check only with the operator's written permission (`--operator-permission`). A facilitator maintainer run sends one GET /supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no payment, only to a devnet or testnet endpoint whose operator gave written permission; it never follows a redirect. A client run installs the project's published client release in a container with no network at run time; the client signs only with a throwaway key made in the container, pays only the suite's loopback double, and nothing leaves the container. [The full safety section](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#safety).
+test network. Off loopback it sends a paid check only with the operator's written permission (`--operator-permission`). A facilitator maintainer run sends one GET /supported and at most six unpaid /verify and /settle fault bodies, with no signature and no payment, only to a devnet or testnet endpoint whose operator gave written permission; it never follows a redirect. A client run installs the project's published client release in a container with no network at run time; the client signs only with a throwaway key made in the container, pays only the suite's loopback double, and nothing leaves the container. [The full safety section](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#safety).
 
 ## More
 

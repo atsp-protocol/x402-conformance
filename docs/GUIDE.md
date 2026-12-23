@@ -569,7 +569,7 @@ the library, which refuses it before any request), and `resource` never sends a 
 double listens on loopback only and never touches a chain. A facilitator credential, if you give
 one, comes from the environment, goes only to the host you name and is never printed. The devnet runner refuses
 mainnet and any third-party facilitator without written permission. A facilitator maintainer run sends one GET
-/supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no payment, only to a
+/supported and at most six unpaid /verify and /settle fault bodies, with no signature and no payment, only to a
 devnet or testnet endpoint whose operator gave written permission; it never follows a redirect.
 The passive check of a merchant or paid-API row that accepted (`tools/merchant_rows.py`) sends two GETs at least 5 s
 apart: the origin's `robots.txt`, then the row's testnet endpoint once, unpaid. It stops if `robots.txt` disallows the

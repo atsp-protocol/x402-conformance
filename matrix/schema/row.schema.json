@@ -156,7 +156,7 @@
      "type": "boolean"
     },
     "facilitator_operator": {
-     "description": "Optional: 'I operate the facilitator named here and give Optitransfer written permission to send it one GET /supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no payment, on a devnet or testnet' (XC-171). Without it no facilitator maintainer run is made for this row",
+     "description": "Optional: 'I operate the facilitator named here and give Optitransfer written permission to send it one GET /supported and at most six unpaid /verify and /settle fault bodies, with no signature and no payment, on a devnet or testnet' (XC-171). Without it no facilitator maintainer run is made for this row",
      "type": "boolean"
     },
     "basis": {
