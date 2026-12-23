@@ -418,6 +418,7 @@ const SENDERS: Record<string, [number, string]> = {
   "body-binding.ts:challenge": [1, GATED], "body-binding.ts:probeBodyBinding": [1, GATED],
   "duplicate-headers.ts:rawRequest": [1, GATED], "duplicate-headers.ts:probeDuplicateHeaders": [1, GATED],
   "same-payment.ts:probeIdenticalPayment": [2, ROUTE],
+  "route-checks.ts:count": [1, "reads the caller's own counter (--executed) with GET; off loopback routeProblem refuses the flag without the permission"],
   "settlement-response.ts:probeSettlementResponse": [2, ROUTE],
   "unpaid-execution.ts:probeUnpaidExecution": [1, ROUTE],
   "verify-faults.ts:probeVerifyFaults": [2, ROUTE],

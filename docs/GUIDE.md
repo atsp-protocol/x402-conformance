@@ -214,7 +214,8 @@ On a paid route that declares sign-in-with-x, your server must (`probeSiwx`):
 - **W3** refuse a message whose `issuedAt` is over five minutes old or in the future, or whose `expirationTime` has
   passed
 
-Your client must:
+Your client must (`x402conf-svm client --start "<command>"` checks all but C4 against a client you start,
+[USING.md](USING.md#check-your-client-from-the-command-line)):
 - **C1** never hand a 402 to its caller as a success: pay and get a 2xx, or reject with an error
   (`checkClientHandles402`)
 - **C2** given several offers, pay one on its configured networks and within its maximum, not the first, and never sign

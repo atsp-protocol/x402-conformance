@@ -1,2 +1,2 @@
 """Written by tools/source_commit.py --catalogue: the sha256 of agent/catalog.json."""
-CATALOGUE_SHA256 = "173c3540f0d0675f7f84025537bc433289b5b92beb7d6518e9022f852d2109ac"
+CATALOGUE_SHA256 = "9f4f476303bae4e906df65f90dd87b0787ddf7029479d899f5e04df7d873b170"

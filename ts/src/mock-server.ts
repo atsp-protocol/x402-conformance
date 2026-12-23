@@ -3,15 +3,21 @@
 // PAYMENT-REQUIRED, checks the client's `accepted` against its own requirements, calls the facilitator's /verify and
 // /settle, serves only on a well-formed `success: true`, and returns PAYMENT-RESPONSE. It has no dependency beyond
 // @x402/core's header encoders. `fault` = "serve_on_any_settle" makes it serve whatever /settle answers, so the demo
-// can show a failing run and its fix hints.
+// can show a failing run and its fix hints. For the client command (XC-392) it can offer Base Sepolia in place of Solana
+// devnet, and one extension, so that a client has something to send back.
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { decodePaymentSignatureHeader, encodePaymentRequiredHeader, encodePaymentResponseHeader } from "@x402/core/http";
-import { DEVNET } from "./double.js";
+import { BASE_SEPOLIA, DEVNET } from "./double.js";
 
 export const MOCK_FAULTS = ["serve_on_any_settle"] as const;
 const USDC_DEVNET = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
 const PAY_TO = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
+const EVM_OFFER = { asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+  extra: { name: "USDC", version: "2" } };
+const EXTENSION = { "payment-identifier": { info: { required: false }, schema: { type: "object" } } };
+
+export interface MockOptions { network?: string; extension?: boolean }
 
 async function post(url: string, body: unknown): Promise<any> {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" },
@@ -20,14 +26,17 @@ async function post(url: string, body: unknown): Promise<any> {
   return JSON.parse(await r.text());
 }
 
-export async function startMockResource(facilitatorUrl: string, fault = "", port = 0):
+export async function startMockResource(facilitatorUrl: string, fault = "", port = 0, opts: MockOptions = {}):
     Promise<{ url: string; close(): Promise<void> }> {
   const base = facilitatorUrl.replace(/\/$/, "");
   const supported = await (await fetch(`${base}/supported`, { signal: AbortSignal.timeout(3000) })).json() as any;
-  const kind = supported.kinds?.find((k: any) => k.scheme === "exact" && k.network === DEVNET);
-  if (!kind?.extra?.feePayer) throw new Error("the facilitator offers no exact kind on Solana devnet");
-  const requirements = { scheme: "exact", network: DEVNET, amount: "10000", asset: USDC_DEVNET, payTo: PAY_TO,
-    maxTimeoutSeconds: 60, extra: { feePayer: kind.extra.feePayer } };
+  const kind = supported.kinds?.find((k: any) => k.scheme === "exact" && k.network === (opts.network ?? DEVNET));
+  const evm = opts.network === BASE_SEPOLIA;
+  if (!kind || (!evm && !kind.extra?.feePayer)) {
+    throw new Error(`the facilitator offers no exact kind on ${evm ? "Base Sepolia" : "Solana devnet"}`);
+  }
+  const requirements = { scheme: "exact", network: evm ? BASE_SEPOLIA : DEVNET, amount: "10000", maxTimeoutSeconds: 60,
+    ...(evm ? EVM_OFFER : { asset: USDC_DEVNET, payTo: PAY_TO, extra: { feePayer: kind.extra.feePayer } }) };
   const send = (res: http.ServerResponse, status: number, headers: Record<string, string>, body: unknown) => {
     res.writeHead(status, { "content-type": "application/json", ...headers });
     res.end(JSON.stringify(body));
@@ -37,7 +46,8 @@ export async function startMockResource(facilitatorUrl: string, fault = "", port
     if (url.pathname !== "/paid") return send(res, 404, {}, { error: "not found" });
     const resource = { url: `http://${rq.headers.host}/paid`, description: "x402-conformance demo", mimeType: "application/json" };
     const challenge = (error: string) => send(res, 402,
-      { "PAYMENT-REQUIRED": encodePaymentRequiredHeader({ x402Version: 2, error, resource, accepts: [requirements] } as any) },
+      { "PAYMENT-REQUIRED": encodePaymentRequiredHeader({ x402Version: 2, error, resource, accepts: [requirements],
+        ...(opts.extension ? { extensions: EXTENSION } : {}) } as any) },
       {});
     const header = rq.headers["payment-signature"];
     if (typeof header !== "string") return challenge("payment required");

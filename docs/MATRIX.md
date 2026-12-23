@@ -66,11 +66,18 @@ the exception path, "by arrangement, with written permission", is a maintainer r
   or isValid false with a reason, which is recorded); a 401 or 403 before the body, or a 404 or 405, leaves that answer
   not graded, and F15 with no answer graded is not run and not a pass. F16 needs the self-hosted run with a signed
   payload: an unsigned body cannot show that a refusal came from the network check. Every other facilitator check needs
-  the self-hosted run.
+  the self-hosted run. The one offer the bodies name holds the row's test network and an all-zero asset and recipient:
+  placeholders, on most networks no address at all, and nothing that could be paid. A facilitator is to refuse the body
+  either way, and F15 grades only that the refusal is structured, never its reason.
 
 It runs only from `.github/workflows/maintainer-run.yml`, started and re-run only by the owner's account; the step that
 opens the row pull request checks both actors itself, since re-running that job alone reuses the run's outputs. Every
-network in the row must be on the suite's testnet list (`TESTNETS` in the tool); any other id is refused. The package
+network in the row must be on the suite's testnet list (`TESTNETS` in the tool); any other id is refused. A row of the
+facilitator kind, and no other, may also name one of thirteen more test networks (`FACILITATOR_TESTNETS`, each with its
+source): `stellar:testnet`, `casper:casper-test`, `xrpl:1`, `hedera:testnet`, `near:testnet`, `aptos:2`,
+`algorand:SGO1GKSzyE7IEPItTxCByw9x8FmnrCDe`, `eip155:46630` (Robinhood Chain), `eip155:11142220` (Celo Sepolia),
+`eip155:181228` (HPP Sepolia), `eip155:72344` (Radius), `eip155:42431` (Tempo Moderato) and `mvx:T` (MultiversX). A mainnet
+is on neither list. The package
 kind starts the package with exactly `docker run --rm --cap-drop ALL --security-opt no-new-privileges --read-only
 --tmpfs /tmp -p 127.0.0.1:P:P`, and the suite runs outside the container (`tools/maintainer_run.py`).
 

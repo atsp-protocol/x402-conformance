@@ -323,6 +323,83 @@ def siwx(b: str) -> list[str]:
     return ["--siwx-cheap", f"{b}/siwx/cheap", "--siwx-expensive", f"{b}/siwx/expensive", "--network", SEPOLIA]
 
 
+# XC-393: the checks that a library call alone reached: the command and its arguments, the example server that passes, and
+# the faulty build of each check. BASE is the server, CTL what it offers beside it (ts/test/start-example.ts), DIR a folder
+# with two request bodies.
+START_EXAMPLE = EXAMPLE.parent / "test" / "start-example.js"
+UPTO = "x402conf-svm upto"
+ROUTE_CASES: tuple[tuple[str, str, list[str], dict[str, str]], ...] = (
+    ("x402conf-svm probe --extended", "flow", ["--resource", "BASE/upfront", "--extended"], {"R19": "accept_any_flow"}),
+    ("x402conf-svm probe --extended", "preempt", ["--resource", "BASE/paid", "--extended"], {"R21": "nonce_used_is_paid"}),
+    ("x402conf-svm probe --extended", "gap", ["--resource", "BASE/paid", "--extended"], {"R31": "accept_conflicting"}),
+    ("x402conf-svm probe --executed", "gap", ["--resource", "BASE/paid", "--executed", "CTL/executed"],
+     {"R29": "handler_before_paywall"}),
+    ("x402conf-svm probe --body-cheap", "gap", ["--resource", "BASE/paid", "--body-cheap", "DIR/cheap.json", "--body-dear",
+                                                "DIR/pro.json"], {"R11g": "trust_body_client"}),
+    ("x402conf-svm probe --replica", "replicas", ["--resource", "BASE/report", "--replica", "SECOND/report"],
+     {"R13": "own_memory"}),
+    ("x402conf-svm probe --error-route", "delivery", ["--resource", "BASE/ok", "--error-route", "BASE/fail", "--redirect-route",
+                                                      "BASE/moved", "--throws-route", "BASE/throws"], {"R15": "settle_first"}),
+    ("x402conf-svm probe --status-route", "status", ["--resource", "BASE/created", "--status-route", "201=BASE/created",
+                                                     "--status-route", "202=BASE/accepted"], {"R22": "rewrite_200"}),
+    ("x402conf-svm probe --fault-hook", "settle-fault", ["--resource", "BASE/paid", "--fault-hook", "BASE/fault"],
+     {"R25": "drops_settled"}),
+    (UPTO, "upto", ["--resource", "BASE/metered?units=2000"], {"U1": "no_cap", "U3": "upfront_flow"}),
+    (UPTO, "upto", ["--resource", "BASE/metered?units=500"], {"U2": "report_max"}),   # below the maximum: only there it differs
+    ("x402conf-svm batch", "batch", ["--resource", "BASE/api"], {"B1": "accept_replay"}),
+    ("x402conf-svm batch --redeem", "batch", ["--resource", "BASE/api", "--redeem", "REDEEM"],
+     {"B2": "claim_every_voucher", "B3": "drop_failed"}),
+    ("x402conf-svm siwx", "siwx", ["--resource", "BASE/report"],
+     {"W1": "origin_from_host", "W2": "no_nonce_store", "W3": "no_time_window"}),
+    ("x402conf-svm mcp --paid", "mcp", ["--url", "BASE/mcp", "--tool", "forecast", "--paid"], {"X2": "serve_on_failure"}),
+    ("x402conf-svm a2a", "a2a", ["--agent", "BASE/a2a", "--url", "BASE/generate"], {"G1": "stale_price"}),
+    ("x402conf-svm discovery", "discovery", ["--url", "BASE"], {"D1": "v1_items"}),
+)
+
+
+def route_case(label: str, kind: str, args: list[str], fault: str, extra: tuple[str, ...] = ()) -> dict[str, Any]:
+    """One run of a command against one build of an example server: the whole JSON, with the exit code as `rc`."""
+    port, control, second = free_port(), free_port(), free_port()
+    folder = Path(tempfile.mkdtemp())
+    for tier in ("cheap", "pro"):
+        (folder / f"{tier}.json").write_text(json.dumps({"tier": tier}), encoding="utf-8")
+    redeem = f"node -e \"fetch('http://127.0.0.1:{control}/redeem').then(r=>r.text()).then(t=>console.log(t))\""
+    said_as = {"BASE": f"http://127.0.0.1:{port}", "CTL": f"http://127.0.0.1:{control}", "SECOND": f"http://127.0.0.1:{second}",
+               "DIR": str(folder), "REDEEM": redeem}
+    filled = [re.sub("|".join(said_as), lambda m: said_as[m.group()], a) for a in args]
+    env = {"PORT": str(port), "CONTROL_PORT": str(control), "SECOND_PORT": str(second)}
+    argv = ["node", str(CLI), label.split()[1], *filled, "--timeout", "4", "--out", str(folder / "out.json"), *extra]
+    started = None
+    if kind in ("a2a", "discovery"):   # these two only read a server that runs already
+        started = subprocess.Popen(["node", str(START_EXAMPLE), kind, *([fault] if fault else [])], env={**os.environ, **env},
+                                   stdout=subprocess.PIPE, text=True)
+        assert started.stdout
+        started.stdout.readline()
+    else:
+        argv += ["--port", "0", "--start",
+                 f"exec env {' '.join(f'{k}={v}' for k, v in env.items())} node {START_EXAMPLE} {kind} {fault}".strip()]
+    try:
+        r = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=150)
+    finally:
+        if started:
+            started.kill()
+            started.wait()
+            if started.stdout:
+                started.stdout.close()
+    try:
+        return {**json.loads((folder / "out.json").read_text("utf-8")), "rc": r.returncode, "stderr": r.stderr}
+    except (OSError, ValueError):
+        why = f"{label} on {kind} {fault or 'good'} exited {r.returncode}: {r.stderr[-400:]}"
+        raise SystemExit(f"catalog_walk: {why}") from None
+
+
+def route_said(label: str, kind: str, args: list[str], fault: str) -> Said:
+    doc = route_case(label, kind, args, fault)
+    if doc.get("error"):
+        raise SystemExit(f"catalog_walk: {label} on {kind} {fault or 'good'}: {doc['error']}")
+    return said(doc)
+
+
 def crash(fault: str) -> Said:
     return probe("crash-server", f"CRASH_FAULT={fault} CRASH_STORE={Path(tempfile.mkdtemp()) / 'store.json'}", paid("--crash"))
 
@@ -634,6 +711,13 @@ def run_all() -> dict[str, Said]:
     # --browser: the hardened example answers a page in a browser, the stock SDK sends no CORS header
     job("x402conf-svm probe --browser", probe, "hardened-server", "", paid("--browser"))
     job("x402conf-svm probe --browser", probe, "server", "EXAMPLE_FAULT=", paid("--browser"))
+    for label, kind, args, faults in ROUTE_CASES:   # XC-393
+        for fault in ("", *faults.values()):
+            job(label, route_said, label, kind, args, fault)
+    # client: a client that does the right thing, and one faulty client for each of the nine checks (XC-392)
+    for fault in ("", "C1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11"):
+        job("x402conf-svm client", command, ["x402conf-svm", "client", "--start",
+                                             f"node {EXAMPLE.parent / 'test' / 'command-client.js'} {fault}".strip()])
     job("x402conf-svm demo", command, ["x402conf-svm", "demo"])
     job("x402conf demo", command, ["x402conf", "demo", "--json"])
 

@@ -135,6 +135,52 @@ without `--out`), and prints the issue link when a check failed.
 See [the guide](GUIDE.md#github-action). The Action writes the same reports, plus SARIF for code scanning and
 JUnit for test summaries.
 
+## Run the server checks that need more than one route
+
+Each of these runs the same function the library exports, against your server behind a stand-in on loopback. `--start` starts your
+server with `X402_FACILITATOR_URL` set, as in `probe`.
+
+| command | checks | what it needs |
+|---|---|---|
+| `x402conf-svm probe --resource URL --extended` | R19, R21, R31 | nothing more; a route without the offer a check needs is `unsupported` |
+| `... --executed URL` | R29 | an address of yours that answers how often the paid handler has run, as one number |
+| `... --body-cheap FILE --body-dear FILE` | R11g | two request bodies with two prices on the same route |
+| `... --replica URL` | R13 | the same route on a second replica |
+| `... --error-route URL`, `--redirect-route URL`, `--throws-route URL` | R15 | a paid route whose handler answers 5xx, redirects or throws |
+| `... --status-route 201=URL` (more than once if you like) | R22 | a paid route, after the 2xx status its handler sets |
+| `... --fault-hook URL` | R25 | an address on loopback that makes your server's next step after a settlement fail |
+| `x402conf-svm upto --resource URL` | U1 to U3 | a route with an `upto` offer |
+| `x402conf-svm batch --resource URL --redeem "<command>"` | B1 to B3 | a command that runs one redemption and prints `[{"channelId": "...", "ok": true}]` as its last line; without it B1 alone runs |
+| `x402conf-svm siwx --resource URL` | W1 to W3 | a paid route that declares sign-in-with-x, and the packages `@x402/extensions` and `viem` |
+| `x402conf-svm mcp --url URL --tool NAME --paid` | X2, beside X1 | loopback alone |
+| `x402conf-svm a2a --agent URL --url URL` | G1 | an A2A agent and the HTTP route it mirrors; off loopback `--operator-permission` |
+| `x402conf-svm discovery --url URL` | D1 | a facilitator's address; GET only |
+
+A plain `probe` does what it did before. With one of its new flags, the checks whose input is missing stand in `skipped`, each with what
+it needs: they are no results and fail nothing. `--list-checks` says the same in `needs`.
+
+## Check your client from the command line
+
+`x402conf-svm client --start "<command>"` runs C1, C2, C3, C5 to C8, C10 and C11 against a client that is a program. The command makes
+one paid call with your client, to the address in `X402_RESOURCE_URL`, and may pay on `X402_CLIENT_NETWORK` alone and at most
+`X402_CLIENT_MAX_ATOMIC`. Its last line on stdout says what the client handed its caller, as one JSON object:
+
+| line | the client |
+|---|---|
+| `{"response": {"status": 200, "headers": {}, "body": "..."}}` | handed back a `Response` |
+| `{"value": ...}` | resolved with anything else |
+| `{"error": "..."}`, or a code other than 0 | rejected |
+
+    npx -y x402-conformance-svm client --start "node pay-once.mjs"
+
+The command runs at least once for each check, each time against a seller and a facilitator stand-in of the suite's own on 127.0.0.1.
+This command pays nothing and reads no key: what your client signs with is its own.
+**Give it a key that holds nothing, not one with money: some checks offer a payment that a good client refuses, and a faulty one
+signs it.** The suite does not follow where your command connects to. `--network` picks the network the seller offers, Base Sepolia (the default) or Solana devnet;
+`--timeout` ends a run of the command (30 seconds without it); `--returns-response` says that your client is a fetch wrapper that
+hands back a `Response` by design, for C5. A command that cannot be started, or that ends with 0 and no such line, ends the run with
+2, and nothing is graded.
+
 ## Offline CI job: no wallet, no funds, no secrets
 
 [`docs/ci/x402-conformance-offline.yml`](ci/x402-conformance-offline.yml) is a GitHub Actions workflow you can copy
@@ -291,6 +337,11 @@ and does nothing else) and `x402_adopt` (the same plan once the user has said ye
 drives the server over real stdio with the MCP SDK client. [ts/mcp/README.md](../ts/mcp/README.md) has the details.
 
 <!-- skill -->As a skill, for agents that read the open Agent Skills format (agentskills.io): `npx skills add atsp-protocol/x402-conformance`. That installer is another party's program, Vercel's `skills`, and it reports each install to its maker, without personal data by its own page; set `DISABLE_TELEMETRY=1` to turn that off, which turns off its security audits as well.<!-- /skill -->
+
+**For agents and registries that look by address.** The hosted server publishes what it offers at
+`https://mcp.x402conformance.dev/.well-known/ai-catalog.json`: its agent card, its MCP server and the skill. The MCP server's
+own card is at `https://mcp.x402conformance.dev/mcp/server-card`. Both are written by `tools/ai_catalog.py`, which names the
+drafts they follow. The server card's format is experimental and may change. Neither document says anything about anybody else.
 
 ## Vercel AI SDK
 

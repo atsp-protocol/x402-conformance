@@ -75,18 +75,35 @@ class Cells(unittest.TestCase):
         self.assertEqual(ways["X1"], ["typescript_cli", "library"])
         for i, w in ways.items():
             self.assertEqual("hosted" in w, bool(build_coverage.ROUTES[i]["hosted"]), i)
-            self.assertEqual(set(w) - {"hosted"} == {"library"}, build_coverage.RUNS[i].startswith("library only"), i)
+            self.assertEqual(w == ["library"], build_coverage.RUNS[i].startswith("library only"), i)
 
     def test_a_check_only_a_library_call_reaches_is_an_open_cell(self) -> None:
         reg = made()
         self.assertEqual({c["name"] for c in reg["open"] if c["open"] == "only a library call reaches it"},
-                         {i for i in CAT if build_coverage.RUNS[i].startswith("library only")
-                          and not build_coverage.ROUTES[i]["hosted"]})
-        self.assertIn("R15", names(reg))
+                         {i for i in CAT if build_coverage.RUNS[i].startswith("library only")})
+        self.assertIn("R33", names(reg))
         self.assertNotIn("D1", names(reg), "the hosted full run grades it where the site gave its permission")
-        closed = made(runs={"R15": "`x402conf-svm probe --delivery`, and `probeDelivery` from `x402-conformance-svm`"})
-        self.assertNotIn("R15", names(closed))
+        closed = made(runs={"R33": "`x402conf-svm probe --refused`, and `probeRefusedOrder` from `x402-conformance-svm`"})
+        self.assertNotIn("R33", names(closed))
         self.assertEqual(closed["count"], reg["count"] - 1)
+
+    def test_the_nine_client_checks_have_a_command_path(self) -> None:
+        nine = {"C1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11"}
+        cli = (ROOT / "ts" / "src" / "cli.ts").read_text(encoding="utf-8")
+        listed = re.search(r'^  client: "([^"]+)",$', cli, re.M)   # what --list-checks prints for the client command
+        assert listed is not None
+        self.assertEqual(set(listed.group(1).split()), nine)
+        reg = made()
+        self.assertEqual({c["id"] for c in reg["checks"] if c["id"] in nine and "typescript_cli" in c["ways"]}, nine)
+        self.assertEqual(set(names(reg)) & nine, set())
+        self.assertIn("C4", names(reg), "C4 stays open, with its reason")
+
+    def test_the_twenty_one_server_side_checks_have_a_command_path(self) -> None:
+        ids = set("B1 B2 B3 D1 G1 R11g R13 R15 R19 R21 R22 R25 R29 R31 U1 U2 U3 W1 W2 W3 X2".split())
+        reg = made()
+        self.assertEqual({c["id"] for c in reg["checks"] if c["id"] in ids and "typescript_cli" in c["ways"]}, ids)
+        self.assertEqual(set(names(reg)) & ids, set())
+        self.assertIn("F16", names(reg), "F16 stays open, with its reason")
 
     def test_a_ledger_entry_without_a_check_is_an_open_cell(self) -> None:
         reg = made()
@@ -100,10 +117,10 @@ class Cells(unittest.TestCase):
         self.assertIn("batch-settlement", names(made(cat=without)))
 
     def test_a_cell_with_a_written_reason_shows_the_reason(self) -> None:
-        reg = made(reasons={"R15": "a reason of this test"})
-        self.assertEqual({c["name"]: c["reason"] for c in reg["open"]}["R15"], "a reason of this test")
-        self.assertIn("| R15 | check | only a library call reaches it | a reason of this test |", open_cells.section(reg))
-        self.assertIn("| W1 | check | only a library call reaches it | no reason written |", open_cells.section(reg))
+        reg = made(reasons={"R33": "a reason of this test"})
+        self.assertEqual({c["name"]: c["reason"] for c in reg["open"]}["R33"], "a reason of this test")
+        self.assertIn("| R33 | check | only a library call reaches it | a reason of this test |", open_cells.section(reg))
+        self.assertIn("| C4 | check | nothing a user can run reaches it | no reason written |", open_cells.section(reg))
         with self.assertRaises(SystemExit) as end:
             made(reasons={"P1": "not open at all"})
         self.assertIn("P1", str(end.exception))
