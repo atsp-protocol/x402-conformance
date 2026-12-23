@@ -305,8 +305,10 @@ def _pay_to_warning(a: dict[str, Any]) -> str | None:
 
 
 def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None, method: str = "GET",
-              body: bytes | None = None, operator_permission: str | None = None) -> Json:
-    """One unpaid request: GET, or the method and JSON body of a route paid on POST only (XC-145). A 402 arrives as an
+              body: bytes | None = None, operator_permission: str | None = None,
+              content_type: str = "application/json") -> Json:
+    """One unpaid request: GET, or the method and body of a route paid on POST only (XC-145), JSON unless content_type says
+    otherwise. A 402 arrives as an
     HTTPError from urllib; its status, headers and body are the result. The request body is never recorded. A method
     other than GET goes to a host off loopback only with operator_permission (the owner rule); without it, UsageError
     is raised before anything is sent, so a library caller meets the same gate as the CLI."""
@@ -320,7 +322,7 @@ def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None, metho
                          f"(--operator-permission); {host} is off loopback, so nothing was sent")
     sent = {"accept": "application/json", "user-agent": user_agent()}
     if body is not None:
-        sent["content-type"] = "application/json"
+        sent["content-type"] = content_type
     req = urllib.request.Request(url, data=body, method=method, headers=sent)
     t0 = time.time()
     try:

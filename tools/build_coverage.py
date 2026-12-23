@@ -180,7 +180,9 @@ ROUTES["D1"] = _route(["live_read_only", "hosted"], "a facilitator's base URL", 
                       hosted=(FULL_TOOL,))
 ROUTES["P14"] = _route(["live_read_only"], "a paid URL, with the method and the body the route is declared to take",
                        ["POST"], permission=OFF_LOOPBACK)
-ROUTES["P17"] = _route(["live_read_only"], "your own list of what you advertise (docs/ADVERTISED.md)", ["GET"])
+ROUTES["P17"] = _route(["live_read_only"], "your own list of what you advertise (docs/ADVERTISED.md)",
+                       ["GET", "POST"],
+                       permission="off loopback, for a row with POST, PUT or PATCH: --operator-permission")
 ROUTES["G1"] = _route(["live_read_only"], "an A2A agent's URL and the HTTP route it mirrors", ["POST", "GET"],
                       permission=OFF_LOOPBACK)
 ROUTES["X1"] = _route(["live_read_only"], "a paid MCP server's Streamable HTTP URL and a tool name", ["POST"],

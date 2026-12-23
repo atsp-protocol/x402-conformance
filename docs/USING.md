@@ -65,7 +65,7 @@ To hold what you advertise, in your docs and listings, against what your server 
 it (P17, [ADVERTISED.md](ADVERTISED.md)):
 
 ```
-x402conf resource --advertised advertised.json --fail-on-error                              # one unpaid GET a row
+x402conf resource --advertised advertised.json --fail-on-error                              # one unpaid request a row
 ```
 
 A route that is paid on POST only, such as a JSON-RPC endpoint, answers a GET as an unpriced or unknown route, so P1

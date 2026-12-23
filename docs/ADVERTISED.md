@@ -32,7 +32,9 @@ It is graded only when you hand in your own list. No rule of the specification i
 - `amount` is in atomic units, as text, the way your 402 writes it: `"10000"` is 0.01 USDC.
 - `source` is `generated` when your release writes the row and `hand-written` when a person did. The result shows the two apart, so
   that you see which rows nobody makes by machine.
-- `method` may name another method than GET. Such a row is not asked for. It is reported as not checked, never as passed.
+- `method` may be `POST`, `PUT` or `PATCH`, with `body_file`, a file in the folder of the list, at most 64 KiB, and `content_type` when it
+  isn't JSON. [Rows that are asked with POST](#rows-that-are-asked-with-post) says when such a row is sent. A row that isn't sent is
+  reported as not checked, never as passed.
 
 A list has 1 to 50 rows.
 
@@ -61,9 +63,34 @@ them changes, and that is a deploy. A run by the calendar is a backstop: it find
 stays green. With it these end above zero: a row that failed, a run in which no row was graded, and a run that the request cap
 (`--max-requests`) cut short.
 
+## Rows that are asked with POST
+
+```json
+{
+  "url": "https://api.example.com/v1/search",
+  "method": "POST",
+  "body_file": "bodies/search.json",
+  "amount": "10000",
+  "network": "eip155:84532",
+  "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+  "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+  "source": "generated"
+}
+```
+
+```
+x402conf resource --advertised advertised.json --operator-permission "our own server" --fail-on-error
+```
+
+**Off loopback a POST, PUT or PATCH is sent only with `--operator-permission`**, the word of whoever runs the server. Without it, and
+without a `body_file`, the row stays not checked. A route that asks for no payment does what the body says, so take a body that
+does no harm when it is carried out: that is the very fault this row looks for.
+
+A `body_file` outside the folder of the list, one that isn't there and one that is too large end the run before anything is sent.
+
 ## What is sent
 
-One unpaid GET for each row, 5 seconds apart unless you set `--min-interval`. No redirect is followed, no payment and no signature is
+One unpaid request for each row, a GET unless the row says otherwise, 5 seconds apart unless you set `--min-interval`. No redirect is followed, no payment and no signature is
 sent, and nothing is fetched but the addresses in your list. The list and the result stay with you.
 
 ## What a row must answer
@@ -73,6 +100,9 @@ A row passes when the answer is a 402 and one of its offers has the row's `netwo
 - any other status, a 404 and a redirect among them. A 200 is named for what it is: answered without asking for payment;
 - terms that no offer has. The result names which of the four differ;
 - no answer.
+
+Each row of the result has its method and, when it was asked, `asked_at` in UTC and the status that came. No body is repeated,
+neither the one that was sent nor the one that came.
 
 Addresses that start with `0x` are compared without regard to case, all others exactly.
 

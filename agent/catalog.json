@@ -2392,11 +2392,12 @@
         ],
         "needs": "your own list of what you advertise (docs/ADVERTISED.md)",
         "method": [
-          "GET"
+          "GET",
+          "POST"
         ],
         "network": null,
         "keys": null,
-        "permission": null,
+        "permission": "off loopback, for a row with POST, PUT or PATCH: --operator-permission",
         "hosted": []
       },
       "statuses": [

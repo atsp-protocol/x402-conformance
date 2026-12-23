@@ -466,14 +466,17 @@ def _advertised(a: argparse.Namespace, pacer: PG.Pacer, stamp: str) -> int:
     try:
         with open(a.advertised, "rb") as f:
             origins, rows = AD.read(f.read())
+        sent = AD.bodies(rows, os.path.dirname(os.path.abspath(a.advertised)))
     except (OSError, AD.ListRefused) as e:
         print(f"x402conf resource: --advertised {a.advertised}: {e}; nothing was sent", file=sys.stderr)
         return 2
     reqlog = EV.RequestLog() if a.log else None
     send = pacer.wrap(reqlog.wrap(PG.urlopen_no_redirect) if reqlog else None)
-    run = AD.run(origins, rows, timeout=TIMEOUT or 15, opener=send)
+    run = AD.run(origins, rows, timeout=TIMEOUT or 15, opener=send, sent=sent, operator_permission=a.operator_permission,
+                 requests=pacer.requests)
     written = reqlog.write(a.log) if reqlog else None
-    options = {k: v for k, v in (("advertised", len(rows)), ("timeout", TIMEOUT), ("max_requests", pacer.max_requests)) if v}
+    options = {k: v for k, v in (("advertised", len(rows)), ("operator_permission", bool(a.operator_permission)),
+                                 ("timeout", TIMEOUT), ("max_requests", pacer.max_requests)) if v}
     run["evidence"] = make_report("resource-402", run["target"], run["checks"], options=options, log=written)["evidence"]
     print(json.dumps({"tool": f"x402-conformance {__version__}", **_evidence(), "run_at": stamp, "mode": run["mode"],
                       "via": H.via(), "links": LINKS, "results": [run], "pacing": pacer.summary()}, indent=1, sort_keys=True))
@@ -608,8 +611,9 @@ def parser() -> argparse.ArgumentParser:
                     help="reference to the operator's written permission for requests other than GET off loopback "
                          "(for example the row's consent issue URL); recorded in the results")
     rs.add_argument("--advertised", metavar="FILE", default=None,
-                    help="P17 alone: one unpaid GET for each address in your own list of what you advertise, held against "
-                         "the terms the list gives (docs/ADVERTISED.md); takes no PAID_URL")
+                    help="P17 alone: one unpaid request for each address in your own list of what you advertise, held "
+                         "against the terms the list gives (docs/ADVERTISED.md); a GET, or the POST, PUT or PATCH a row "
+                         "names, which off loopback needs --operator-permission; takes no PAID_URL")
     _pacing_args(rs)
     rs.add_argument("--log", metavar="FILE", default=None,
                     help="also write each request and its answer to FILE, one JSON line each, and put the file's sha256 "
