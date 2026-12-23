@@ -419,6 +419,28 @@ class Offline(unittest.TestCase):
     def test_s5_reasonless_invalid_caught(self):
         self.assertEqual(fails(H.check_safety(self._fault("reasonless_invalid"), M.vectors())), {"S5"})
 
+    def test_f7_to_f9_are_not_applicable_without_a_simulated_chain_and_graded_with_one(self):
+        class NoChain:                          # XC-263: somebody's own facilitator: it answers, and has no chain
+            def __init__(self) -> None:
+                self.inner = M.Reference()
+
+            def verify(self, p, req):
+                return self.inner.verify(p, req)
+
+            def settle(self, p, req):
+                return self.inner.settle(p, req)
+
+        rows = H.check_safety(NoChain(), M.vectors())
+        three = {r["check"].split(" ")[0]: r for r in rows if r["check"].split(" ")[0] in ("F7", "F8", "F9")}
+        self.assertEqual({k: r.get("status") for k, r in three.items()}, dict.fromkeys(("F7", "F8", "F9"), "not_applicable"))
+        for r in three.values():
+            self.assertIn("no simulated chain", r["detail"]["reason"])
+        self.assertEqual([r["check"] for r in rows if not r["pass"] and r.get("status") != "not_applicable"], [])
+        graded = {r["check"].split(" ")[0]: r for r in H.check_safety(M.Reference(), M.vectors())}
+        for k in ("F7", "F8", "F9"):
+            self.assertTrue(graded[k]["pass"], k)
+            self.assertNotIn("status", graded[k], k)
+
     def test_s5_not_graded_without_supported(self):
         class Bare:
             def __init__(self) -> None:

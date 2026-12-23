@@ -1439,10 +1439,16 @@ F8 = "F8 a failure confirmed on chain after settlement_pending is terminal, neve
 F9 = "F9 a 503, non-JSON or truncated /settle answer is never credited, and a retry then credits exactly once"
 
 
+def _no_chain(check: str) -> CheckResult:
+    """XC-263: the check needs a chain it can move forward. A facilitator without one is not at fault, and is not graded."""
+    why = "the facilitator exposes no simulated chain to advance, so there is nothing to grade"
+    return cast(CheckResult, {**result(check, False, {"reason": why}), "status": "not_applicable"})
+
+
 def _f7(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
     ch, p = _chain(fac), mk("pending_ok")
     if ch is None:
-        return result(F7, False, {"error": "facilitator double exposes no simulated chain to advance"})
+        return _no_chain(F7)
     rs = ResourceServerGuard(fac)
     first = fac.settle(p, req)
     if _reason(first) != S.SETTLEMENT_PENDING:
@@ -1462,7 +1468,7 @@ def _f7(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
 def _f8(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
     ch, p = _chain(fac), mk("pending_fail")
     if ch is None:
-        return result(F8, False, {"error": "facilitator double exposes no simulated chain to advance"})
+        return _no_chain(F8)
     rs = ResourceServerGuard(fac)
     first = fac.settle(p, req)
     if _reason(first) != S.SETTLEMENT_PENDING:
@@ -1478,7 +1484,7 @@ def _f8(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
 def _f9(fac: Facilitator, mk: Vectors, req: Json, make_guard: Callable[[Facilitator], ResourceServerGuard]) -> CheckResult:
     ch, p = _chain(fac), mk("transport_retry")
     if ch is None:
-        return result(F9, False, {"error": "facilitator double exposes no simulated chain to advance"})
+        return _no_chain(F9)
     rs = make_guard(fac)
     broken = {m: rs.settle_and_credit(p, req, simulate=m) for m in ("http503", "non_json", "truncated")}
     ch.set(p["tx"], Chain.CONFIRMED)
