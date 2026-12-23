@@ -297,6 +297,8 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("hosted-plan", "code", ("tools/hosted_plan_probe.py", "evidence/hosted-plan/**"),
      "XC-372: one read of the hosted adoption plan after the deploy that brings it, and its record"),
     ("hosted-plan-tests", "test", ("tests/test_hosted_plan_probe.py",), "the hosted plan's probe, against loopback stand-ins"),
+    ("independence-tests", "test", ("tests/test_independence.py",),
+     "XC-409: what decides a listing, a row, a badge, a stamp or a verdict reads no payment, and the pages say so"),
     ("cold-start-tests", "test", ("tests/test_cold_start_probe.py",), "the cold-start probe, against loopback stand-ins"),
     ("agent-e2e", "code", ("tools/agent_e2e.py", "evidence/agent-e2e/**", ".github/workflows/agent-e2e-live.yml"),
      "XC-288: a fresh agent walks the entry points on loopback doubles and runs a demo check; XC-301: the same walk "

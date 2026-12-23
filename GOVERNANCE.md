@@ -34,7 +34,9 @@ An id is never reused and never removed. A change of meaning gets a new id. A de
 
 ## Neutrality
 
-No implementation is treated differently. There is no paid tier. Results are never sold. The same disclosure rules apply to everyone.
+No implementation is treated differently. The suite you run yourself or in your CI is free. The hosted service can sell one full run for test money on test networks, and paying for it changes no result. A pass is never sold. The same disclosure rules apply to everyone.
+
+A listing, a matrix row, a badge, a stamp and a pass cost nothing, now and later, and nobody can pay for one. The hosted service can sell a run. It grades the same checks as the free run you can start yourself and gives the same result, it costs the same whether you pass or fail, and anybody can buy it for any address they may test. Paying for it changes no listing, no stamp and no result, and what decides those reads nothing about payments.
 
 The external run and the self-hosted run are two ways to execute the checks. Neither is a paid tier.
 

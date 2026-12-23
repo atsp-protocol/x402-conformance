@@ -11,9 +11,9 @@ Older route, still supported: see GET-LISTED.md
 #   signs an attestation (GitHub artifact attestations) and the notify job submits it; the queue verifies it and
 #   never reruns it. Edit the start command and routes to match your server.
 #
-# For six months from your consent both are free (tier-1 reruns, tier-2 verification and listing). After that your
-# row stays listed with its last result, marked stale. Running the suite yourself with the Action stays free and
-# unlimited. Full tier-1 results go to you privately first.
+# Both are free. The tier-1 reruns end six months after your consent, unless you ask for them again on your row's issue.
+# Verifying and listing your own signed run (tier 2) has no end date, and your row stays listed. Running the suite
+# yourself with the Action stays free and unlimited. Full tier-1 results go to you privately first.
 #
 # Set your slug and your row's issue number below, and add a secret X402_CONFORMANCE_TOKEN: a token of your row's
 # contact account that can comment on public issues (a classic token with public_repo scope). Only your row's

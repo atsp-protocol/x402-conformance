@@ -26,7 +26,8 @@ Sigstore signature (GitHub artifact attestations, the job's OIDC identity) again
 it this tool refuses, and writes nothing, unless:
 
   - the attestation is for this row, and its vendor repository is the row's repository
-  - it was made on a release tag (ref_type tag), within the row's free program window
+  - it was made on a release tag (ref_type tag). There is no end date: a project's own signed run is verified and
+    listed after its free program as inside it (XC-409)
   - the signed subject is this exact file (sha256), and the signing identity is GitHub Actions OIDC for a workflow in
     the row's repository at the attested commit, tag and run
   - every check of the pinned suite (matrix/queue/suite.json) is present with pass, fail, warn or not_applicable, and
@@ -182,9 +183,6 @@ def verify(opt: dict[str, str], root: str) -> tuple[dict[str, object] | None, li
     if not pin.get("tag"):
         return None, ["no suite release is pinned yet (matrix/queue/suite.json): nothing can be verified"]
     now = opt.get("--now", "")[:10]
-    if not row.get("program_end") or (now and now > str(row["program_end"])):
-        return None, [f"the free program for {slug} has ended or was not joined: verification and listing are part of "
-                      "it; the row stays listed with its last result"]
     try:
         att = load(opt["--file"])
     except (OSError, ValueError, KeyError):
