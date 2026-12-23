@@ -18,3 +18,11 @@ it is proven to catch. A check that catches no faulty build fails CI.
 | none filed yet | P7 | documented exception, set in 1.4.0: an `upto` Solana offer without `extra.paymentFlow` is a warning, because V2 §6.1 and the upto SVM scheme text disagree | `tests.test_live.Live.test_p7_payment_flow_declared` |
 
 No external false-positive report has been filed so far. When one is, its row names the issue number.
+
+## Disagreements from outside reviews
+
+A reviewer from outside the project who disagrees with a check ([REVIEWS.md](REVIEWS.md)) has a row here until the outcome is known.
+
+<!-- outside reviews, written by tools/reviews.py -->
+No outside review has disagreed so far.
+<!-- end outside reviews -->

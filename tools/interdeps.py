@@ -305,6 +305,9 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("registry-live", "code", ("tools/registry_live.py", "registry/live.json", ".github/workflows/registry-live.yml"),
      "XC-377: each entry of ours in a registry or directory with its state; the live ones are read back once a week"),
     ("registry-live-tests", "test", ("tests/test_registry_live.py",), "the read-back of our entries, against stand-ins"),
+    ("reviews", "code", ("tools/reviews.py", "reviews/**", "docs/REVIEWS.md", "docs/site/reviews.json"),
+     "XC-390: reviews of a check from outside the project, held to who opened the pull request, and their count"),
+    ("reviews-tests", "test", ("tests/test_reviews.py",), "the rules of a review, planted ones refused, and the pages"),
     ("uptime", "code", ("tools/uptime.py", ".github/workflows/uptime.yml"),
      "XC-314: every 5 minutes, healthz, an MCP initialize and the Range's P1 on the hosts.json hosts; one issue opened "
      "on a failure and closed on recovery; the site reads the latest run"),
@@ -802,6 +805,7 @@ GENERATORS = (  # (tool, args to check, args to write) run with --root; the inte
     ("tools/compat_matrix.py", ("--check",), ("--write",)),
     ("tools/matrix_rows.py", ("--check",), ("--write",)),
     ("tools/load_page.py", ("--check",), ()),
+    ("tools/reviews.py", ("--docs", "--check"), ("--docs",)),
     ("tools/open_cells.py", ("--write", "--check"), ("--write",)),
     ("tools/open_cells.py", ("--roadmap", "--check"), ("--roadmap", "--check")),
 )
