@@ -1,0 +1,50 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "Eight parallel requests to one paid route that carry the same payment-identifier id, each with a fresh payment, are charged at most once (one successful `/settle`), at least one is served, and every served answer names that settlement",
+ "fix": "docs/FIXES.md#r12",
+ "failed_ids": [
+  "R12"
+ ],
+ "regression": {
+  "control": "ts:R12 control: a record that reserves the key before it awaits",
+  "faulty": "ts:R12 catches a non-atomic check-then-set",
+  "expect_failed": [
+   "R12"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R12",
+   "check": "Eight parallel requests to one paid route that carry the same payment-identifier id, each with a fresh payment, are charged at most once (one successful `/settle`), at least one is served, and every served answer names that settlement",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "parallel": 8,
+    "successful_settles": 8,
+    "served": 8,
+    "statuses": [
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200
+    ],
+    "error": "one payment identifier was charged 8 times"
+   }
+  }
+ ]
+}

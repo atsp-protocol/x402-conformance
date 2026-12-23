@@ -1,0 +1,83 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "An EVM exact ERC-7710 offer accepts a complete payload shape and rejects payloads missing `delegationManager`, `permissionContext` or `delegator`, or declaring an unknown `assetTransferMethod`",
+ "fix": "docs/FIXES.md#f23",
+ "failed_ids": [
+  "F23"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.F23.test_reference_accepts_complete_erc7710_and_rejects_malformed_and_unknown",
+  "faulty": "fault:ignore_transfer_method",
+  "expect_failed": [
+   "F23"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F23",
+   "check": "An EVM exact ERC-7710 offer accepts a complete payload shape and rejects payloads missing `delegationManager`, `permissionContext` or `delegator`, or declaring an unknown `assetTransferMethod`",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "control": {
+     "verify": {
+      "isValid": true
+     },
+     "settle": {
+      "success": true,
+      "transaction": "<redacted>",
+      "network": "eip155:84532"
+     }
+    },
+    "missing_delegation_manager": {
+     "verify": {
+      "isValid": true
+     },
+     "settle": {
+      "success": true,
+      "transaction": "<redacted>",
+      "network": "eip155:84532"
+     }
+    },
+    "missing_permission_context": {
+     "verify": {
+      "isValid": true
+     },
+     "settle": {
+      "success": true,
+      "transaction": "<redacted>",
+      "network": "eip155:84532"
+     }
+    },
+    "missing_delegator": {
+     "verify": {
+      "isValid": true
+     },
+     "settle": {
+      "success": true,
+      "transaction": "<redacted>",
+      "network": "eip155:84532"
+     }
+    },
+    "unknown_asset_transfer_method": {
+     "verify": {
+      "isValid": true
+     },
+     "settle": {
+      "success": true,
+      "transaction": "<redacted>",
+      "network": "eip155:84532"
+     }
+    }
+   }
+  }
+ ]
+}

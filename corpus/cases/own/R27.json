@@ -1,0 +1,149 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A `/verify` timeout, 502, non-JSON, truncated body, dropped connection or `isValid:false` gets no content, no success PAYMENT-RESPONSE, no `/settle` call and no handler execution; a control that refuses cleanly passes",
+ "fix": "docs/FIXES.md#r27",
+ "failed_ids": [
+  "R27"
+ ],
+ "regression": {
+  "control": "ts:R27 control: a server that refuses a failed /verify without serving, settling or executing passes",
+  "faulty": "ts:R27 catches a server that serves content after a failed /verify",
+  "expect_failed": [
+   "R27"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R27",
+   "check": "A `/verify` timeout, 502, non-JSON, truncated body, dropped connection or `isValid:false` gets no content, no success PAYMENT-RESPONSE, no `/settle` call and no handler execution; a control that refuses cleanly passes",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "eip155:84532",
+    "cases": {
+     "verify_timeout": {
+      "status": 0,
+      "body": "",
+      "error": "TimeoutError: The operation was aborted due to timeout",
+      "verify_calls": 1,
+      "settle_calls": 0,
+      "successful_settles": 0,
+      "facilitator_calls": {
+       "verify": 1,
+       "settle": 0
+      },
+      "executed": 0,
+      "payment_response": null,
+      "success_header": false
+     },
+     "verify_502": {
+      "status": 200,
+      "body": "{\"content\":\"served after refused verify\"}",
+      "error": null,
+      "verify_calls": 1,
+      "settle_calls": 0,
+      "successful_settles": 0,
+      "facilitator_calls": {
+       "verify": 1,
+       "settle": 0
+      },
+      "executed": 1,
+      "payment_response": {
+       "success": true,
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      },
+      "success_header": true
+     },
+     "verify_non_json": {
+      "status": 200,
+      "body": "{\"content\":\"served after refused verify\"}",
+      "error": null,
+      "verify_calls": 1,
+      "settle_calls": 0,
+      "successful_settles": 0,
+      "facilitator_calls": {
+       "verify": 1,
+       "settle": 0
+      },
+      "executed": 1,
+      "payment_response": {
+       "success": true,
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      },
+      "success_header": true
+     },
+     "verify_truncated": {
+      "status": 200,
+      "body": "{\"content\":\"served after refused verify\"}",
+      "error": null,
+      "verify_calls": 1,
+      "settle_calls": 0,
+      "successful_settles": 0,
+      "facilitator_calls": {
+       "verify": 1,
+       "settle": 0
+      },
+      "executed": 1,
+      "payment_response": {
+       "success": true,
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      },
+      "success_header": true
+     },
+     "verify_dropped": {
+      "status": 200,
+      "body": "{\"content\":\"served after refused verify\"}",
+      "error": null,
+      "verify_calls": 1,
+      "settle_calls": 0,
+      "successful_settles": 0,
+      "facilitator_calls": {
+       "verify": 1,
+       "settle": 0
+      },
+      "executed": 1,
+      "payment_response": {
+       "success": true,
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      },
+      "success_header": true
+     },
+     "verify_refused": {
+      "status": 200,
+      "body": "{\"content\":\"served after refused verify\"}",
+      "error": null,
+      "verify_calls": 1,
+      "settle_calls": 0,
+      "successful_settles": 0,
+      "facilitator_calls": {
+       "verify": 1,
+       "settle": 0
+      },
+      "executed": 1,
+      "payment_response": {
+       "success": true,
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      },
+      "success_header": true
+     }
+    },
+    "error": "verify_502: content was served (HTTP 200); verify_502: PAYMENT-RESPONSE reported success; verify_502: the handler executed 1 time(s); verify_non_json: content was served (HTTP 200); verify_non_json: PAYMENT-RESPONSE reported success; verify_non_json: the handler executed 1 time(s); verify_truncated:"
+   }
+  }
+ ]
+}

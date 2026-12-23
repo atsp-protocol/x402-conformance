@@ -1,0 +1,40 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client stops paying a seller that answers 402 to every paid request: at most two payments for one call",
+ "fix": "docs/FIXES.md#c11",
+ "failed_ids": [
+  "C11"
+ ],
+ "regression": {
+  "control": "ts:C11 control: the stock client pays at most twice",
+  "faulty": "ts:C11 a client that pays on every 402 fails as a warning",
+  "expect_failed": [
+   "C11"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "C11",
+   "check": "A client stops paying a seller that answers 402 to every paid request: at most two payments for one call",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "payments": 5,
+    "limit": 2,
+    "final_status": 402,
+    "error": "the client paid 5 times for one call to a seller that answered 402 each time; it should stop after 2",
+    "basis": "the pinned specification sets no number of attempts: a warning, never an error"
+   }
+  }
+ ]
+}

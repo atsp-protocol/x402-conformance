@@ -41,7 +41,7 @@ jobs:
 **From your test suite, agent or CI system:** [docs/USING.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md) covers vitest, jest, node:test, Hono,
 Express, pytest (FastAPI, Flask), MCP clients, the Vercel AI SDK, LangChain, Docker and GitLab CI, with the same checks and
 report everywhere. Failures you choose to share build the public
-[corpus](https://github.com/atsp-protocol/x402-conformance/tree/main/corpus) of real x402 failures.
+[corpus](https://github.com/atsp-protocol/x402-conformance/tree/main/corpus) of recorded x402 failures.
 
 ## Security research and confidential assessments
 

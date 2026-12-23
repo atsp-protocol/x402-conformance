@@ -1,0 +1,54 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A payment for one request never unlocks another on a real resource server: a payment for the cheap route is refused on the expensive one (R11a), an altered `payTo`, asset or network is refused before `/settle` (R11b), the cheaper method's (R11c) or query's (R11d) payment is refused on the dearer one, an encoded separator, dot segment or double encoding in a parameter never reaches a paid handler unpaid (R11e), and sign-in-with-x access is recorded for the route that was priced and settled (R11f)",
+ "fix": "docs/FIXES.md#r11",
+ "failed_ids": [
+  "R11"
+ ],
+ "regression": {
+  "control": "ts:R11 control: the stock @x402/express server passes R11",
+  "faulty": "ts:R11 control: a server that never serves a paid route is caught",
+  "expect_failed": [
+   "R11"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R11",
+   "check": "A payment for one request never unlocks another on a real resource server: a payment for the cheap route is refused on the expensive one (R11a), an altered `payTo`, asset or network is refused before `/settle` (R11b), the cheaper method's (R11c) or query's (R11d) payment is refused on the dearer one, an encoded separator, dot segment or double encoding in a parameter never reaches a paid handler unpaid (R11e), and sign-in-with-x access is recorded for the route that was priced and settled (R11f)",
+   "status": "unsupported",
+   "severity": "error",
+   "detail": {
+    "cheap": {
+     "status": 402,
+     "settles": 0,
+     "paymentResponse": false,
+     "facilitator_calls": {
+      "verify": 0,
+      "settle": 0
+     }
+    },
+    "expensive": {
+     "status": 402,
+     "settles": 0,
+     "paymentResponse": false,
+     "facilitator_calls": {
+      "verify": 0,
+      "settle": 0
+     }
+    },
+    "reason": "refused before any facilitator call"
+   }
+  }
+ ]
+}

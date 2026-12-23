@@ -1,0 +1,41 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "sign-in-with-x: access is for the requested resource the server priced and settled",
+ "fix": "docs/FIXES.md#r11f",
+ "failed_ids": [
+  "R11f"
+ ],
+ "regression": {
+  "control": "ts:R11f control: a SIWX server that records the settled route passes",
+  "faulty": "ts:R11f: a SIWX server that records the client's resource.url is caught",
+  "expect_failed": [
+   "R11f"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R11f",
+   "check": "sign-in-with-x: access is for the requested resource the server priced and settled",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "control": {
+     "paid_expensive": 200,
+     "siwx_on_expensive": 200,
+     "paid_cheap": 200
+    },
+    "substituted_resource_url_then_siwx_on_expensive": 200
+   }
+  }
+ ]
+}

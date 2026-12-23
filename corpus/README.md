@@ -1,11 +1,26 @@
 # The x402 failure corpus
 
-Every failure the suite has found in a real stack, or reproduced on a stock SDK build, that someone chose to share. Each case is an anonymised
+Recorded failures, each run again by CI. Every check of the catalogue has one, made from a faulty build of my own, in
+[cases/own](cases/own). Beside them stand the failures that somebody shared from a stack of theirs. Each case is an anonymised
 `x402-conformance.case/1` file: the check IDs, the status of every check, the shape of the failing answer, the tool
 version, the entry point it came through (`via`) and the stack its submitter named. No URLs, hosts, IPs, addresses or
 transaction data.
 
-## How a case gets here
+## Where a case comes from
+
+Each case names its source, and [tools/corpus_admit.py](../tools/corpus_admit.py) refuses one that doesn't:
+
+| source | what it means | what goes with it |
+|---|---|---|
+| `own faulty build` | I built the fault to prove that the check catches it. It says nothing about anybody's product | the faulty build and its control |
+| `public issue` | somebody reported it in public | the link |
+| `shared by its owner` | the owner of the stack agreed in writing | the day of that yes; the message stays private |
+
+A number of cases is always given in two parts: my own builds, and other people's stacks. So far all of them are my own.
+`python3 tools/corpus_build.py --write` records them and `--replay` runs every case again: the check must still fail on the
+faulty build and pass on its control.
+
+## How a shared case gets here
 
 1. A run fails, in any entry point: the CLIs, the Action, the vitest or jest matchers, node:test, pytest, the MCP server,
    the agent tools or the Docker image. They report the same check IDs under `schema: x402-conformance.report/1`
@@ -25,10 +40,12 @@ transaction data.
 
 ## Why it matters
 
-A check is only as good as the failures it has caught. The corpus is the record of failures real x402 stacks have shown or stock builds have reproduced,
-and every accepted case becomes a test that every later run of the suite carries.
+A check is only as good as the failures it has caught. The corpus records those failures, and every accepted case becomes a
+test that every later run of the suite carries.
 
-## Cases
+## The cases outside cases/own
+
+Both come from servers I built with the fault in them, on stock SDK packages.
 
 - [2026-10-22-R14-x402-core.json](cases/2026-10-22-R14-x402-core.json): R14, recorded with `x402conf-svm` 1.3.1. A
   `node:http` server on `@x402/core` 2.28.0 (Solana devnet) whose idempotency record is a Map in memory settles the same

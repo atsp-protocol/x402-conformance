@@ -1,0 +1,77 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "One redemption run claims each channel once, at its latest cumulative voucher, and a run with no new voucher claims nothing",
+ "fix": "docs/FIXES.md#b2",
+ "failed_ids": [
+  "B2"
+ ],
+ "regression": {
+  "control": "ts:B2 control: one redemption run claims each channel once at its latest voucher",
+  "faulty": "ts:B2 catches a server that claims every voucher it stored, not each channel's latest (claim_every_voucher)",
+  "expect_failed": [
+   "B2"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "B2",
+   "check": "One redemption run claims each channel once, at its latest cumulative voucher, and a run with no new voucher claims nothing",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "run1": {
+     "claims": 6,
+     "report": [
+      {
+       "channelId": "<base58>",
+       "ok": true,
+       "maxClaimableAmount": "1000"
+      },
+      {
+       "channelId": "<base58>",
+       "ok": true,
+       "maxClaimableAmount": "1000"
+      },
+      {
+       "channelId": "<base58>",
+       "ok": true,
+       "maxClaimableAmount": "1000"
+      }
+     ]
+    },
+    "run2": {
+     "claims": 6,
+     "report": [
+      {
+       "channelId": "<base58>",
+       "ok": true,
+       "maxClaimableAmount": "1000"
+      },
+      {
+       "channelId": "<base58>",
+       "ok": true,
+       "maxClaimableAmount": "1000"
+      },
+      {
+       "channelId": "<base58>",
+       "ok": true,
+       "maxClaimableAmount": "1000"
+      }
+     ]
+    },
+    "error": "run 1 claimed channel mezUQ3NBuo 2 times; run 1 claimed channel xZeJJRYPha 2 times; run 1 claimed channel VfpTda8cLb 2 times; run 2, with no new voucher, claimed 6 row(s) again"
+   }
+  }
+ ]
+}

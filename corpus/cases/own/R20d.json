@@ -1,0 +1,47 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A payment whose first try never reached the settlement is good for a second one",
+ "fix": "docs/FIXES.md#r20d",
+ "failed_ids": [
+  "R20d"
+ ],
+ "regression": {
+  "control": "ts:R20d control: the stock express server serves and settles a payment whose first try never reached the settlement",
+  "faulty": "ts:R20d catches a server that marks a payment as used before it is verified and refuses it for good",
+  "expect_failed": [
+   "R20d"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R20d",
+   "check": "A payment whose first try never reached the settlement is good for a second one",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "first": {
+     "timed_out": false,
+     "status": 402
+    },
+    "second": {
+     "status": 409,
+     "settlement_ref": null
+    },
+    "successful_settles": 0,
+    "transaction": "<redacted>",
+    "error": "the second try was refused although this payment was never taken",
+    "basis": "the pinned specification has no rule on a payment that is sent again after a verification without an answer"
+   }
+  }
+ ]
+}

@@ -1,0 +1,38 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "Replaying a used memo or nonce in a new transaction is rejected",
+ "fix": "docs/FIXES.md#f4",
+ "failed_ids": [
+  "F4"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.Offline.test_reference_passes_all",
+  "faulty": "fault:no_memo_check",
+  "expect_failed": [
+   "F4"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F4",
+   "check": "Replaying a used memo or nonce in a new transaction is rejected",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "got": {
+     "success": true,
+     "transaction": "<redacted>",
+     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+    }
+   }
+  }
+ ]
+}

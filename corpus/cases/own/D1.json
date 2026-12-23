@@ -1,0 +1,45 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "discovery",
+ "target": "loopback",
+ "expected": "`GET /discovery/resources?limit=2` answers `{ x402Version: 2, items, pagination: { limit, offset, total } }` with at most two items; `GET /discovery/search?query=…` answers `{ x402Version: 2, resources }`, with `partialResults` a boolean and `pagination` null or `{ limit, cursor }` when present; every item carries `resource`, `type`, a numeric `x402Version`, a non-empty `accepts` of complete `PaymentRequirements` and an ISO 8601 `lastUpdated`; `?network=N` returns only items that offer N",
+ "fix": "docs/FIXES.md#d1",
+ "failed_ids": [
+  "D1"
+ ],
+ "regression": {
+  "control": "ts:D1 control: a discovery API in the V2 section 8 shapes that honours limit and the network filter",
+  "faulty": "ts:D1 catches a discovery API whose items lack x402Version, lastUpdated and maxTimeoutSeconds",
+  "expect_failed": [
+   "D1"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "D1",
+   "check": "`GET /discovery/resources?limit=2` answers `{ x402Version: 2, items, pagination: { limit, offset, total } }` with at most two items; `GET /discovery/search?query=…` answers `{ x402Version: 2, resources }`, with `partialResults` a boolean and `pagination` null or `{ limit, cursor }` when present; every item carries `resource`, `type`, a numeric `x402Version`, a non-empty `accepts` of complete `PaymentRequirements` and an ISO 8601 `lastUpdated`; `?network=N` returns only items that offer N",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "resources_status": 200,
+    "search_status": 200,
+    "items": 2,
+    "network_filter": {
+     "network": "eip155:84532",
+     "status": 200,
+     "items": 2,
+     "off_network": 0
+    },
+    "error": "items[0].x402Version is not a number; items[0].accepts[0].maxTimeoutSeconds is not a number; items[0].lastUpdated is not an ISO 8601 timestamp; items[1].x402Version is not a number; items[1].accepts[0].maxTimeoutSeconds is not a number; items[1].lastUpdated is not an ISO 8601 timestamp; resources[0]"
+   }
+  }
+ ]
+}

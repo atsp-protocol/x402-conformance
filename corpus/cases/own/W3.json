@@ -1,0 +1,43 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "Otherwise valid messages from the same wallet are refused when `issuedAt` is ten minutes old, when `issuedAt` is five minutes in the future, and when `expirationTime` passed a minute ago",
+ "fix": "docs/FIXES.md#w3",
+ "failed_ids": [
+  "W3"
+ ],
+ "regression": {
+  "control": "ts:W3 control: the shipped validation refuses a stale or future issuedAt and an expired message",
+  "faulty": "ts:W3 catches a server that does not check issuedAt or expirationTime",
+  "expect_failed": [
+   "W3"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "W3",
+   "check": "Otherwise valid messages from the same wallet are refused when `issuedAt` is ten minutes old, when `issuedAt` is five minutes in the future, and when `expirationTime` passed a minute ago",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "paid_status": 200,
+    "control_status": 200,
+    "cases": {
+     "issued_at_too_old": 200,
+     "issued_at_in_future": 200,
+     "expired": 200
+    },
+    "error": "accepted outside the time window: issued_at_too_old, issued_at_in_future, expired"
+   }
+  }
+ ]
+}

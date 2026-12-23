@@ -1,0 +1,120 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "On a `batch-settlement` route a commitment (a deposit that opens the channel, then cumulative vouchers) is served at once, and the paid response carries a non-empty commitment identifier and a charge at or below the per-request amount; a voucher already paid with is refused, not served again",
+ "fix": "docs/FIXES.md#b1",
+ "failed_ids": [
+  "B1"
+ ],
+ "regression": {
+  "control": "ts:B1 control: each commitment is served once with its identifier and charge",
+  "faulty": "ts:B1 catches a server that serves a voucher it has already been paid with (accept_replay)",
+  "expect_failed": [
+   "B1"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "B1",
+   "check": "On a `batch-settlement` route a commitment (a deposit that opens the channel, then cumulative vouchers) is served at once, and the paid response carries a non-empty commitment identifier and a charge at or below the per-request amount; a voucher already paid with is refused, not served again",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "amount": "1000",
+    "requests": [
+     {
+      "channel": "SifaVy9LJB",
+      "voucher": "1000",
+      "status": 200,
+      "served": true,
+      "charged": "700",
+      "commitment": "<base58>:1000"
+     },
+     {
+      "channel": "SifaVy9LJB",
+      "voucher": "1700",
+      "status": 200,
+      "served": true,
+      "charged": "700",
+      "commitment": "<base58>:1700"
+     },
+     {
+      "channel": "7vTeS1qcjR",
+      "voucher": "1000",
+      "status": 200,
+      "served": true,
+      "charged": "700",
+      "commitment": "<base58>:1000"
+     },
+     {
+      "channel": "7vTeS1qcjR",
+      "voucher": "1700",
+      "status": 200,
+      "served": true,
+      "charged": "700",
+      "commitment": "<base58>:1700"
+     },
+     {
+      "channel": "qodm75QCsr",
+      "voucher": "1000",
+      "status": 200,
+      "served": true,
+      "charged": "700",
+      "commitment": "<base58>:1000"
+     },
+     {
+      "channel": "qodm75QCsr",
+      "voucher": "1700",
+      "status": 200,
+      "served": true,
+      "charged": "700",
+      "commitment": "<base58>:1700"
+     },
+     {
+      "channel": "SifaVy9LJB",
+      "voucher": "1700",
+      "status": 200,
+      "served": true,
+      "charged": "700",
+      "commitment": "<base58>:1700"
+     },
+     {
+      "channel": "SifaVy9LJB",
+      "voucher": "3100",
+      "status": 402,
+      "served": false,
+      "charged": null,
+      "commitment": null
+     },
+     {
+      "channel": "7vTeS1qcjR",
+      "voucher": "2400",
+      "status": 200,
+      "served": true,
+      "charged": "700",
+      "commitment": "<base58>:2400"
+     },
+     {
+      "channel": "qodm75QCsr",
+      "voucher": "2400",
+      "status": 200,
+      "served": true,
+      "charged": "700",
+      "commitment": "<base58>:2400"
+     }
+    ],
+    "error": "a voucher already spent was served a second time"
+   }
+  }
+ ]
+}

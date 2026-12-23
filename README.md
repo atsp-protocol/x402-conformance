@@ -75,7 +75,7 @@ The catalogue has 113 checks in 11 families: 49 normative, 37 security profile a
 <!-- /docs-aligned:counts -->
 
 Every check, its spec text and its fix: [docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md) and
-[docs/FIXES.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md). What each one catches: [the guide](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#what-it-catches).
+[docs/FIXES.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md). What each one catches: [the guide](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#what-it-catches). <!-- corpus count, by tools/corpus_build.py -->The corpus holds 115 recorded failures, each run again by CI: 115 from faulty builds of my own, 0 from other people's stacks.<!-- /corpus count -->
 
 ## Get listed
 

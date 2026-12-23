@@ -1,0 +1,35 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "A facilitator timeout or malformed response never becomes a credit",
+ "fix": "docs/FIXES.md#f6",
+ "failed_ids": [
+  "F6"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.Offline.test_f6_guard_fails_closed_and_credits_once",
+  "faulty": "guard:guard_credit_on_error",
+  "expect_failed": [
+   "F6"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F6",
+   "check": "A facilitator timeout or malformed response never becomes a credit",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "timeout_credit": true,
+    "garbage_credit": true
+   }
+  }
+ ]
+}

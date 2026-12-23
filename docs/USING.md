@@ -8,7 +8,8 @@ of them sends anything anywhere unless you ask it to.
 
 - **What the checks are:** [the guide](GUIDE.md#what-it-catches), with the spec text behind each in [SPEC.md](SPEC.md).
 - **What to do when one fails:** [FIXES.md](FIXES.md). Every failure message links to its section.
-- **The corpus:** [corpus](../corpus). Failures real stacks have shown, each one a regression case.
+- **The corpus:** [corpus](../corpus). Recorded failures, each one run again by CI. Each case says where it comes from: a
+  faulty build of my own, a public issue, or a stack whose owner shared it.
 - **Contribute a case:** add `--share` (or `share: true`). You get an anonymised case file and a link to a pre-filled
   [issue form](https://github.com/atsp-protocol/x402-conformance/issues/new?template=corpus-case.yml). You review it and
   submit it yourself; nothing is sent for you.

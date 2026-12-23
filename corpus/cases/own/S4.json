@@ -1,0 +1,41 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "facilitator-supported",
+ "target": "loopback",
+ "expected": "Solana `exact` kinds advertise a valid `extra.feePayer` (error); it is listed as a signer (warning, inferred)",
+ "fix": "docs/FIXES.md#s4",
+ "failed_ids": [
+  "S4"
+ ],
+ "regression": {
+  "control": "py:tests.test_live.Live.test_s_all_pass_on_conformant_body",
+  "faulty": "py:tests.test_live.Live.test_s4_bad_fee_payer",
+  "expect_failed": [
+   "S4"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "S4",
+   "check": "Solana `exact` kinds advertise a valid `extra.feePayer` (error); it is listed as a signer (warning, inferred)",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "solana_exact_kinds": 1,
+    "problems": [
+     {
+      "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+      "basis": "spec",
+      "problem": "extra.feePayer missing or not a 32-byte base58 key"
+     }
+    ]
+   }
+  }
+ ]
+}

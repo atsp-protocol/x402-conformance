@@ -1,0 +1,140 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A malformed payment header gets 402 (or 400) with a structured error, never a 5xx, a dropped connection, the content or a `/verify` or `/settle` on the facilitator",
+ "fix": "docs/FIXES.md#r24",
+ "failed_ids": [
+  "R24"
+ ],
+ "regression": {
+  "control": "ts:R24 control: the stock @x402/express server answers every malformed payment header",
+  "faulty": "ts:R24 decode_unchecked: a server that throws on a malformed payment header",
+  "expect_failed": [
+   "R24"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R24",
+   "check": "A malformed payment header gets 402 (or 400) with a structured error, never a 5xx, a dropped connection, the content or a `/verify` or `/settle` on the facilitator",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "advertised": {
+     "v1": false,
+     "v2": true
+    },
+    "sent_in": [
+     "PAYMENT-SIGNATURE"
+    ],
+    "cases": [
+     {
+      "header": "not_base64",
+      "sent_in": "PAYMENT-SIGNATURE",
+      "status": 500,
+      "structured_error": false,
+      "facilitator_calls": 0,
+      "pass": false,
+      "body": "Internal Server Error"
+     },
+     {
+      "header": "base64_not_json",
+      "sent_in": "PAYMENT-SIGNATURE",
+      "status": 500,
+      "structured_error": false,
+      "facilitator_calls": 0,
+      "pass": false,
+      "body": "Internal Server Error"
+     },
+     {
+      "header": "json_array",
+      "sent_in": "PAYMENT-SIGNATURE",
+      "status": 500,
+      "structured_error": false,
+      "facilitator_calls": 0,
+      "pass": false,
+      "body": "Internal Server Error"
+     },
+     {
+      "header": "json_string",
+      "sent_in": "PAYMENT-SIGNATURE",
+      "status": 500,
+      "structured_error": false,
+      "facilitator_calls": 0,
+      "pass": false,
+      "body": "Internal Server Error"
+     },
+     {
+      "header": "json_number",
+      "sent_in": "PAYMENT-SIGNATURE",
+      "status": 500,
+      "structured_error": false,
+      "facilitator_calls": 0,
+      "pass": false,
+      "body": "Internal Server Error"
+     },
+     {
+      "header": "json_null",
+      "sent_in": "PAYMENT-SIGNATURE",
+      "status": 500,
+      "structured_error": false,
+      "facilitator_calls": 0,
+      "pass": false,
+      "body": "Internal Server Error"
+     },
+     {
+      "header": "json_true",
+      "sent_in": "PAYMENT-SIGNATURE",
+      "status": 500,
+      "structured_error": false,
+      "facilitator_calls": 0,
+      "pass": false,
+      "body": "Internal Server Error"
+     },
+     {
+      "header": "json_false",
+      "sent_in": "PAYMENT-SIGNATURE",
+      "status": 500,
+      "structured_error": false,
+      "facilitator_calls": 0,
+      "pass": false,
+      "body": "Internal Server Error"
+     },
+     {
+      "header": "json_empty_object",
+      "sent_in": "PAYMENT-SIGNATURE",
+      "status": 500,
+      "structured_error": false,
+      "facilitator_calls": 0,
+      "pass": false,
+      "body": "Internal Server Error"
+     },
+     {
+      "header": "json_null_members",
+      "sent_in": "PAYMENT-SIGNATURE",
+      "status": 500,
+      "structured_error": false,
+      "facilitator_calls": 0,
+      "pass": false,
+      "body": "Internal Server Error"
+     }
+    ],
+    "unpaid_requests": 2,
+    "facilitator_calls": 0,
+    "control_after": {
+     "status": 402
+    },
+    "error": "a malformed header (not_base64 in PAYMENT-SIGNATURE) got 500"
+   }
+  }
+ ]
+}

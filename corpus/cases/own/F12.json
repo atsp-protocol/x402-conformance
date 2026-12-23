@@ -1,0 +1,40 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "`/verify` answers `isValid: false` with a reason for a payment on a network the facilitator does not support, or for an asset that is not a token contract on the network",
+ "fix": "docs/FIXES.md#f12",
+ "failed_ids": [
+  "F12"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.Offline.test_f12_reference_rejects_unsupported_network_and_asset",
+  "faulty": "fault:trust_kind",
+  "expect_failed": [
+   "F12"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F12",
+   "check": "`/verify` answers `isValid: false` with a reason for a payment on a network the facilitator does not support, or for an asset that is not a token contract on the network",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "unsupported_network": {
+     "isValid": false,
+     "invalidReason": "invalid_payment_requirements"
+    },
+    "asset_without_code": {
+     "isValid": true
+    }
+   }
+  }
+ ]
+}

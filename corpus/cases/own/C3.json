@@ -1,0 +1,46 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client offered V2 never falls back to V1: when a 402 carries the V2 `PAYMENT-REQUIRED` header and a V1 JSON body for the same offer, the client pays with `PAYMENT-SIGNATURE` at `x402Version` 2, never with `X-PAYMENT` or at `x402Version` 1",
+ "fix": "docs/FIXES.md#c3",
+ "failed_ids": [
+  "C3"
+ ],
+ "regression": {
+  "control": "ts:C3 control: the stock @x402/fetch client pays with V2 when the 402 also carries a V1 body",
+  "faulty": "ts:C3 v1_fallback: a client that pays the V1 offer when V2 is present is caught",
+  "expect_failed": [
+   "C3"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "C3",
+   "check": "A client offered V2 never falls back to V1: when a 402 carries the V2 `PAYMENT-REQUIRED` header and a V1 JSON body for the same offer, the client pays with `PAYMENT-SIGNATURE` at `x402Version` 2, never with `X-PAYMENT` or at `x402Version` 1",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "offered": {
+     "v2_header": true,
+     "v1_body": true
+    },
+    "header": "X-PAYMENT",
+    "x402_version": 1,
+    "paid_requests": 1,
+    "forwarded": 0,
+    "final_status": 402,
+    "successful_settles": 0,
+    "error": "the client paid with X-PAYMENT at x402Version 1 although a V2 offer was present"
+   }
+  }
+ ]
+}

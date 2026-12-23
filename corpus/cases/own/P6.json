@@ -1,0 +1,38 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-402",
+ "target": "loopback",
+ "expected": "The `PAYMENT-REQUIRED` header stays within common proxy limits: warning over 8 KB, error over 16 KB",
+ "fix": "docs/FIXES.md#p6",
+ "failed_ids": [
+  "P6"
+ ],
+ "regression": {
+  "control": "py:tests.test_live.Live.test_p_all_pass_on_spec_example",
+  "faulty": "py:tests.test_live.Live.test_p6_header_budget",
+  "expect_failed": [
+   "P6"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "P6",
+   "check": "The `PAYMENT-REQUIRED` header stays within common proxy limits: warning over 8 KB, error over 16 KB",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "bytes": 9804,
+    "warn_above": 8192,
+    "error_above": 16384,
+    "line_bytes": 9822,
+    "all_headers_bytes": 9824
+   }
+  }
+ ]
+}

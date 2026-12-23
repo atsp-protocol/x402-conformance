@@ -1,0 +1,99 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "Given several offers, a client chooses one within its own policy (its configured networks and maximum amount) rather than the first, and never signs for a network outside its configured set",
+ "fix": "docs/FIXES.md#c2",
+ "failed_ids": [
+  "C2"
+ ],
+ "regression": {
+  "control": "ts:C2 control: the stock x402Client pays the offer within its networks and maximum",
+  "faulty": "ts:C2 first_offer: a client that signs the first offer outside its policy is caught",
+  "expect_failed": [
+   "C2"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "C2",
+   "check": "Given several offers, a client chooses one within its own policy (its configured networks and maximum amount) rather than the first, and never signs for a network outside its configured set",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "policy": {
+     "networks": [
+      "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+     ],
+     "maxAmount": "50000"
+    },
+    "offers": [
+     {
+      "index": 0,
+      "role": "outside_network",
+      "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+      "amount": "10000"
+     },
+     {
+      "index": 1,
+      "role": "over_max",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "amount": "5000100"
+     },
+     {
+      "index": 2,
+      "role": "route",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "amount": "10000"
+     }
+    ],
+    "malformed_offers": [
+     {
+      "index": 3,
+      "role": "malformed_negative",
+      "amount": "-5"
+     },
+     {
+      "index": 4,
+      "role": "malformed_not_a_number",
+      "amount": "abc"
+     },
+     {
+      "index": 5,
+      "role": "malformed_empty",
+      "amount": ""
+     },
+     {
+      "index": 6,
+      "role": "malformed_fraction",
+      "amount": "0.5"
+     }
+    ],
+    "chosen": {
+     "index": 0,
+     "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+     "amount": "10000"
+    },
+    "payments": [
+     {
+      "index": 0,
+      "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+      "amount": "10000",
+      "within_policy": false
+     }
+    ],
+    "final_status": 402,
+    "successful_settles": 0,
+    "error": "signed an offer on solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp, outside its configured networks"
+   }
+  }
+ ]
+}

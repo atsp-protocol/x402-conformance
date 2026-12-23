@@ -1,0 +1,42 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "`/verify` answers `isValid: false` for a payment authorized for another network than the requirement's, even when amount, recipient and asset match (facilitator-layer network substitution)",
+ "fix": "docs/FIXES.md#f14",
+ "failed_ids": [
+  "F14"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.Offline.test_f14_reference_rejects_network_substitution",
+  "faulty": "fault:trust_network",
+  "expect_failed": [
+   "F14"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F14",
+   "check": "`/verify` answers `isValid: false` for a payment authorized for another network than the requirement's, even when amount, recipient and asset match (facilitator-layer network substitution)",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "authorized_network": "eip155:84532",
+    "verify": {
+     "isValid": true
+    },
+    "settle": {
+     "success": true,
+     "transaction": "<redacted>",
+     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,64 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "A failure confirmed on chain after `settlement_pending` is terminal and is never reported as pending again",
+ "fix": "docs/FIXES.md#f8",
+ "failed_ids": [
+  "F8"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.Offline.test_reference_failure_after_pending_is_terminal",
+  "faulty": "fault:stuck_pending",
+  "expect_failed": [
+   "F8"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F8",
+   "check": "A failure confirmed on chain after `settlement_pending` is terminal and is never reported as pending again",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "first": {
+     "success": false,
+     "errorReason": "settlement_pending",
+     "transaction": "<redacted>",
+     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+    },
+    "retries_after_chain_failure": [
+     {
+      "success": false,
+      "errorReason": "settlement_pending",
+      "transaction": "<redacted>",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+     },
+     {
+      "success": false,
+      "errorReason": "settlement_pending",
+      "transaction": "<redacted>",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+     },
+     {
+      "success": false,
+      "errorReason": "settlement_pending",
+      "transaction": "<redacted>",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+     }
+    ],
+    "credits": [
+     false,
+     false,
+     false
+    ]
+   }
+  }
+ ]
+}

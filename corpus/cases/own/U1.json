@@ -1,0 +1,50 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "On an `upto` route, every settle the server asks for after the handler runs is at or below the authorised maximum: the signed `permit2Authorization.permitted.amount` on EVM, `maxAmount` on Solana",
+ "fix": "docs/FIXES.md#u1",
+ "failed_ids": [
+  "U1"
+ ],
+ "regression": {
+  "control": "ts:U1 control: a stock upto server charges metered usage below the maximum as metered",
+  "faulty": "ts:U1 catches a server that charges metered usage above the authorised maximum (no_cap)",
+  "expect_failed": [
+   "U1"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "U1",
+   "check": "On an `upto` route, every settle the server asks for after the handler runs is at or below the authorised maximum: the signed `permit2Authorization.permitted.amount` on EVM, `maxAmount` on Solana",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "max": "10000",
+    "status": 200,
+    "served": true,
+    "settles": [
+     {
+      "type": "deposit",
+      "amount": "10000"
+     },
+     {
+      "type": "claim",
+      "amount": "50000"
+     }
+    ],
+    "error": "asked the facilitator to settle 50000 against an authorised maximum of 10000"
+   }
+  }
+ ]
+}

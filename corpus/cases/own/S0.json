@@ -1,0 +1,35 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "facilitator-supported",
+ "target": "loopback",
+ "expected": "`GET /supported` answers HTTP 200 with a JSON object",
+ "fix": "docs/FIXES.md#s0",
+ "failed_ids": [
+  "S0"
+ ],
+ "regression": {
+  "control": "py:tests.test_live.Live.test_s_all_pass_on_conformant_body",
+  "faulty": "py:tests.test_live.Live.test_s0_unreachable_is_a_check",
+  "expect_failed": [
+   "S0"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "S0",
+   "check": "`GET /supported` answers HTTP 200 with a JSON object",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "error": "OSError('connection refused')",
+    "http": null
+   }
+  }
+ ]
+}

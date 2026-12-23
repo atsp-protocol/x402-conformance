@@ -1,0 +1,46 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "payment-identifier: a retry with the same id and a fresh payment is not charged again",
+ "fix": "docs/FIXES.md#r20a",
+ "failed_ids": [
+  "R20a"
+ ],
+ "regression": {
+  "control": "ts:R20a control: the stock @x402/express server with an idempotency record",
+  "faulty": "ts:R20a settle_both: a server with no idempotency record",
+  "expect_failed": [
+   "R20a"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R20a",
+   "check": "payment-identifier: a retry with the same id and a fresh payment is not charged again",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "first": {
+     "timed_out": true,
+     "status": 0
+    },
+    "retry": {
+     "status": 200,
+     "settlement_ref": "<base58>"
+    },
+    "successful_settles": 2,
+    "first_transaction": "<base58>",
+    "error": "the request was paid twice"
+   }
+  }
+ ]
+}

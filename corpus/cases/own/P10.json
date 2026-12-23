@@ -1,0 +1,53 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-402",
+ "target": "loopback",
+ "expected": "With `--well-known`, the host's `/.well-known/x402` manifest (when it serves one; a 404 is not graded) lists the paid URL, lists only HTTPS URLs on its own host or a subdomain, and declares terms (scheme, network, asset, payTo, and an atomic `amount` when given) that one of the live offers matches (warning)",
+ "fix": "docs/FIXES.md#p10",
+ "failed_ids": [
+  "P10"
+ ],
+ "regression": {
+  "control": "py:tests.test_discovery_pacing.Discovery.test_p10_manifest_matches_live_offer",
+  "faulty": "py:tests.test_discovery_pacing.Discovery.test_p10_unlisted_offsite_and_stale_terms",
+  "expect_failed": [
+   "P10"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "P10",
+   "check": "With `--well-known`, the host's `/.well-known/x402` manifest (when it serves one; a 404 is not graded) lists the paid URL, lists only HTTPS URLs on its own host or a subdomain, and declares terms (scheme, network, asset, payTo, and an atomic `amount` when given) that one of the live offers matches (warning)",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "manifest": "<url>",
+    "listed": 2,
+    "terms_compared": [
+     {
+      "declared": {
+       "scheme": "exact",
+       "network": "eip155:84532",
+       "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+       "payTo": "<redacted>"
+      },
+      "matches_live_offer": false
+     }
+    ],
+    "problems": [
+     "listed resource '<url>' is not HTTPS on this host or a subdomain of it",
+     "listed resource '<url>' is not HTTPS on this host or a subdomain of it",
+     "the paid URL <url> is not listed in resources",
+     "declared terms {\"asset\": \"0x036CbD53842c5426634e7929541eC2318f3dCF7e\", \"network\": \"eip155:84532\", \"payTo\": \"<hex>\", \"scheme\": \"exact\"} match no live offer"
+    ],
+    "note": "no price was compared: the manifest states one in a form that is not compared (price); accepts[].amount as a string of atomic units is"
+   }
+  }
+ ]
+}

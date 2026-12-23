@@ -128,6 +128,7 @@ flowchart LR
 | `tools/paid_front_image.py` | XC-405: the front Worker's own code before the real image of the hosted server and a fake facilitator, on a network that reaches nothing: the front gives up, the caller hangs up, the server is killed; exit 1 when somebody was charged for a run they did not get, 2 when nothing was shown |
 | `tools/keep_rows.py`, `.github/workflows/matrix-row-keep.yml` | XC-427: after a push to main, an open row branch that conflicts in the two generated tables gets one commit; a run of `matrix-row.yml` that failed through our fault gets one line in its issue; it merges and labels nothing |
 | `tools/adoption_numbers.py`, `docs/site/adoption/` | XC-376: the adoption page: one line of numbers a week from public sources, added by a pull request that `.github/workflows/adoption-numbers.yml` opens; `--check` fails when a past line is gone or changed |
+| `tools/corpus_build.py`, `tools/corpus_admit.py` | XC-388: a corpus case for every check, recorded from the faulty build the mutation matrix names; `--replay` runs every case again; the rule every case meets, whatever its source |
 | `tools/ai_catalog.py`, `evidence/hosted-catalog/` | XC-383: the AI catalog and the MCP server card that the front Worker answers by itself, written from `agent/index.json`, `deploy/cloudflare/hosts.json` and `ts/mcp/server.json`; `--live` reads both once after a deploy |
 | `tools/hosted_plan_probe.py`, `evidence/hosted-plan/` | XC-372: one `tools/list` and one call of `x402_adoption_plan` to the hosted MCP server after the deploy that brings the tool: is the plan it hands out that of its own version |
 | `tools/cold_start_probe.py` | XC-356: one MCP `tools/list` to the hosted MCP server right after a deploy, with no retry, then five more: whether the first caller was held for the container's start (`X-Container-Start-Ms`) and answered 200; stops on another host; its record in `evidence/cold-start/` |
@@ -183,7 +184,7 @@ flowchart LR
 | `ts/mcp/` | The MCP server and the Vercel AI SDK and LangChain tools, thin entry points into the same checks |
 | `ts/mcp/src/oauth.ts` | XC-309: OAuth 2.1 sign-in beside anonymous access on the hosted surface: PKCE S256, dynamic registration (RFC 7591), metadata (RFC 8414, RFC 9728), GitHub as the identity provider, one read-only scope; client ids, codes and tokens are signed and expire, nothing is stored or logged. Off unless configured (deploy/cloudflare/DEPLOY.md) |
 | `ts/docker/`, `ts/ci/gitlab/` | The Docker image (Python CLI, Node probe, MCP server) and the GitLab CI template |
-| `corpus/` | The regression corpus: the case and report schemas, the case template, accepted cases in `corpus/cases/` and the shared anonymisation fixture in `corpus/fixtures/` |
+| `corpus/` | The regression corpus: the case and report schemas, the case template, accepted cases in `corpus/cases/` (`own/`: one for every check, from our own faulty builds), the recorder the builder loads in `corpus/record/`, and the shared anonymisation fixture in `corpus/fixtures/` |
 | `evidence/` | Dated live results with raw bodies and hashes, and the devnet run in `evidence/devnet` |
 
 ## Boundaries

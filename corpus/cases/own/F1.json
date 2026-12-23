@@ -1,0 +1,36 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "Malformed input fails closed, including amounts that are not V2 atomic units (`\" 10000 \"`, `\"+10000\"`, `\"10_000\"`, `\"010000\"`, non-ASCII digits)",
+ "fix": "docs/FIXES.md#f1",
+ "failed_ids": [
+  "F1"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.Offline.test_reference_passes_all",
+  "faulty": "fault:open_on_malformed",
+  "expect_failed": [
+   "F1"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F1",
+   "check": "Malformed input fails closed, including amounts that are not V2 atomic units (`\" 10000 \"`, `\"+10000\"`, `\"10_000\"`, `\"010000\"`, non-ASCII digits)",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "got": {
+     "isValid": true
+    }
+   }
+  }
+ ]
+}

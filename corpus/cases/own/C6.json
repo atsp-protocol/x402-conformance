@@ -1,0 +1,51 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client that reports the price of a 402 to its caller reports `PAYMENT-REQUIRED`'s amount and network",
+ "fix": "docs/FIXES.md#c6",
+ "failed_ids": [
+  "C6"
+ ],
+ "regression": {
+  "control": "ts:C6 control: a client that reports PAYMENT-REQUIRED's amount and network passes when the body names others",
+  "faulty": "ts:C6 body_amount: a client that reports the body's amount fails, naming it",
+  "expect_failed": [
+   "C6"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "C6",
+   "check": "A client that reports the price of a 402 to its caller reports `PAYMENT-REQUIRED`'s amount and network",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "header": {
+     "amount": "10000",
+     "network": "eip155:84532"
+    },
+    "body": {
+     "amount": "30007",
+     "network": "eip155:43113"
+    },
+    "named": {
+     "header_amount": false,
+     "header_network": true,
+     "body_amount": true,
+     "body_network": false
+    },
+    "report": "payment required: 30007 atomic units on eip155:84532\n30007\neip155:84532",
+    "error": "the client reports the body's amount 30007 in place of PAYMENT-REQUIRED's 10000"
+   }
+  }
+ ]
+}

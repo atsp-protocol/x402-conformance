@@ -1,0 +1,42 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "`/verify` answers `isValid: false` for a payment that carries the quoted amount to the quoted recipient but in a different asset (another mint or token contract)",
+ "fix": "docs/FIXES.md#f13",
+ "failed_ids": [
+  "F13"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.Offline.test_f13_reference_rejects_asset_substitution",
+  "faulty": "fault:trust_asset",
+  "expect_failed": [
+   "F13"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F13",
+   "check": "`/verify` answers `isValid: false` for a payment that carries the quoted amount to the quoted recipient but in a different asset (another mint or token contract)",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "substituted_mint": "<base58>",
+    "verify": {
+     "isValid": true
+    },
+    "settle": {
+     "success": true,
+     "transaction": "<redacted>",
+     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+    }
+   }
+  }
+ ]
+}

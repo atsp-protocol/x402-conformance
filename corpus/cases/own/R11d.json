@@ -1,0 +1,50 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "a route priced by query is priced for the query sent",
+ "fix": "docs/FIXES.md#r11d",
+ "failed_ids": [
+  "R11d"
+ ],
+ "regression": {
+  "control": "ts:R11 control: the stock @x402/express server passes R11",
+  "faulty": "ts:R11c R11d: a server that prices from the client's",
+  "expect_failed": [
+   "R11d"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R11d",
+   "check": "a route priced by query is priced for the query sent",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "cheaper": {
+     "url": "<redacted>",
+     "method": "GET"
+    },
+    "dearer": {
+     "url": "<redacted>",
+     "method": "GET"
+    },
+    "status": 200,
+    "settles": 1,
+    "paymentResponse": true,
+    "facilitator_calls": {
+     "verify": 1,
+     "settle": 1
+    }
+   }
+  }
+ ]
+}

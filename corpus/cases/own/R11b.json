@@ -1,0 +1,54 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "V2 5.1.2 and 9: recipient, asset and network must match",
+ "fix": "docs/FIXES.md#r11b",
+ "failed_ids": [
+  "R11b"
+ ],
+ "regression": {
+  "control": "ts:R11 control: the stock @x402/express server passes R11",
+  "faulty": "ts:R11a R11b: a server that settles against the client's",
+  "expect_failed": [
+   "R11b"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R11b",
+   "check": "V2 5.1.2 and 9: recipient, asset and network must match",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "payTo": "<redacted>",
+    "asset": {
+     "status": 200,
+     "settles": 1,
+     "paymentResponse": true,
+     "facilitator_calls": {
+      "verify": 1,
+      "settle": 1
+     }
+    },
+    "network": {
+     "status": 200,
+     "settles": 1,
+     "paymentResponse": true,
+     "facilitator_calls": {
+      "verify": 1,
+      "settle": 1
+     }
+    }
+   }
+  }
+ ]
+}

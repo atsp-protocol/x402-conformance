@@ -1,0 +1,54 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A success `PAYMENT-RESPONSE` has a non-empty transaction and the offer's network; a failed settlement served is caught; failed responses need `errorReason`",
+ "fix": "docs/FIXES.md#r30",
+ "failed_ids": [
+  "R30"
+ ],
+ "regression": {
+  "control": "ts:R30 control: a well-formed PAYMENT-RESPONSE passes",
+  "faulty": "ts:R30 catches a PAYMENT-RESPONSE with an empty transaction",
+  "expect_failed": [
+   "R30"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R30",
+   "check": "A success `PAYMENT-RESPONSE` has a non-empty transaction and the offer's network; a failed settlement served is caught; failed responses need `errorReason`",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "eip155:84532",
+    "settled": {
+     "status": 200,
+     "payment_response": "eyJzdWNjZXNzIjp0cnVlLCJwYXllciI6IjB4YWMzOTRhMjllZTM4ZjQzNzVhOTNjYjM4OGRiOGY4ZGY2MzI1MzdhZSIsInRyYW5zYWN0aW9uIjoiIiwibmV0d29yayI6ImVpcDE1NTo4NDUzMiJ9",
+     "decoded": {
+      "success": true,
+      "payer": "<redacted>",
+      "transaction": "<redacted>",
+      "network": "eip155:84532"
+     }
+    },
+    "failed_settlement": {
+     "status": 402,
+     "payment_response": null,
+     "decoded": null
+    },
+    "problems": [
+     "transaction is missing or empty"
+    ]
+   }
+  }
+ ]
+}

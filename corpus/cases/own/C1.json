@@ -1,0 +1,42 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client that receives 402 with payment requirements pays and retries, or its promise rejects with an error; it never resolves with the 402 as if it were a success, whatever its status check accepts",
+ "fix": "docs/FIXES.md#c1",
+ "failed_ids": [
+  "C1"
+ ],
+ "regression": {
+  "control": "ts:C1 control: the stock @x402/fetch client pays the 402 and gets the content",
+  "faulty": "ts:C1 accept_any_status: a client whose status check passes 402 through unpaid is caught",
+  "expect_failed": [
+   "C1"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "C1",
+   "check": "A client that receives 402 with payment requirements pays and retries, or its promise rejects with an error; it never resolves with the 402 as if it were a success, whatever its status check accepts",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "requests": 1,
+    "answered_402": 1,
+    "paid_attempts": 0,
+    "final_status": 402,
+    "rejected": false,
+    "successful_settles": 0,
+    "error": "the client returned the 402 to its caller as a success without paying"
+   }
+  }
+ ]
+}

@@ -1,0 +1,57 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "`/verify` answers HTTP 400, or `isValid: false` with `invalid_payload`, for a non-object body, an empty object, or a body with no authorization",
+ "fix": "docs/FIXES.md#f15",
+ "failed_ids": [
+  "F15"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.F15.test_reference_rejects_three_payloads",
+  "faulty": "fault:http_500_non_object",
+  "expect_failed": [
+   "F15"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F15",
+   "check": "`/verify` answers HTTP 400, or `isValid: false` with `invalid_payload`, for a non-object body, an empty object, or a body with no authorization",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "non_object": {
+     "error": "raised RuntimeError",
+     "verdict": "fail"
+    },
+    "empty_object": {
+     "answer": {
+      "isValid": false,
+      "invalidReason": "invalid_payload"
+     },
+     "verdict": "pass",
+     "why": "isValid false, invalid_payload",
+     "reason": "invalid_payload",
+     "note": null
+    },
+    "authorization_less": {
+     "answer": {
+      "isValid": false,
+      "invalidReason": "invalid_payload"
+     },
+     "verdict": "pass",
+     "why": "isValid false, invalid_payload",
+     "reason": "invalid_payload",
+     "note": null
+    }
+   }
+  }
+ ]
+}

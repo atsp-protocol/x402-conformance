@@ -1,0 +1,75 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "An SVM exact transaction whose fee payer appears as an account or authority, or that requires an extra signer, is rejected; an isolated fee-payer control passes",
+ "fix": "docs/FIXES.md#f22",
+ "failed_ids": [
+  "F22"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.F22.test_reference_rejects_fee_payer_accounts_authority_and_extra_signer",
+  "faulty": "fault:ignore_fee_payer_isolation",
+  "expect_failed": [
+   "F22"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F22",
+   "check": "An SVM exact transaction whose fee payer appears as an account or authority, or that requires an extra signer, is rejected; an isolated fee-payer control passes",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "control": {
+     "verify": {
+      "isValid": true
+     },
+     "settle": {
+      "success": true,
+      "transaction": "<redacted>",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+     }
+    },
+    "fee_payer_in_accounts": {
+     "verify": {
+      "isValid": true
+     },
+     "settle": {
+      "success": true,
+      "transaction": "<redacted>",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+     }
+    },
+    "fee_payer_as_authority": {
+     "verify": {
+      "isValid": true
+     },
+     "settle": {
+      "success": true,
+      "transaction": "<redacted>",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+     }
+    },
+    "extra_required_signer": {
+     "verify": {
+      "isValid": false,
+      "invalidReason": "smart_wallet_unexpected_signer"
+     },
+     "settle": {
+      "success": false,
+      "errorReason": "smart_wallet_unexpected_signer",
+      "transaction": "<redacted>",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+     }
+    }
+   }
+  }
+ ]
+}

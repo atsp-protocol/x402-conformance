@@ -1,0 +1,44 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "An order that the seller's own handler refuses with a 4xx other than 402, after the payment was verified, is not charged, or the answer names the transaction in PAYMENT-RESPONSE or its body",
+ "fix": "docs/FIXES.md#r33",
+ "failed_ids": [
+  "R33"
+ ],
+ "regression": {
+  "control": "ts:R33 control: a server that settles only after a 2xx charges nothing for a handler's 400",
+  "faulty": "ts:R33 catches a server that settles a handler's 400 and says nothing of it",
+  "expect_failed": [
+   "R33"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R33",
+   "check": "An order that the seller's own handler refuses with a 4xx other than 402, after the payment was verified, is not charged, or the answer names the transaction in PAYMENT-RESPONSE or its body",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "status": 400,
+    "settle_calls": 1,
+    "settlements": 1,
+    "transactions": [
+     "<base58>"
+    ],
+    "error": "the order was refused with 400, the payment was settled, and the answer does not name the transaction",
+    "basis": "V2 6.1: funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so this is a warning"
+   }
+  }
+ ]
+}

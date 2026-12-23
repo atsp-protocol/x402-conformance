@@ -1,0 +1,41 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "F3, F5, F6, F8 and F9 applied to a running resource server",
+ "fix": "docs/FIXES.md#r5",
+ "failed_ids": [
+  "R5"
+ ],
+ "regression": {
+  "control": "ts:the example server passes R0-R10",
+  "faulty": "ts:a server that serves after /verify and ignores /settle is caught",
+  "expect_failed": [
+   "R5"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R5",
+   "check": "F3, F5, F6, F8 and F9 applied to a running resource server",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "status": 200,
+    "body": "{\"content\":\"paid content\"}",
+    "facilitator_calls": {
+     "verify": 1,
+     "settle": 1
+    }
+   }
+  }
+ ]
+}

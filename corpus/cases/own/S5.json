@@ -1,0 +1,80 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "facilitator-supported",
+ "target": "loopback",
+ "expected": "Every `(scheme, network, x402Version)` kind `/supported` advertises gets a structured `/verify` answer: `isValid: true`, or `isValid: false` with an `invalidReason`; never an exception, a 5xx or a dropped connection",
+ "fix": "docs/FIXES.md#s5",
+ "failed_ids": [
+  "S5"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.Offline.test_s5_reference_answers_every_advertised_kind",
+  "faulty": "fault:advertise_unhandled",
+  "expect_failed": [
+   "S5"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "S5",
+   "check": "Every `(scheme, network, x402Version)` kind `/supported` advertises gets a structured `/verify` answer: `isValid: true`, or `isValid: false` with an `invalidReason`; never an exception, a 5xx or a dropped connection",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "kinds": [
+     {
+      "kind": {
+       "x402Version": 2,
+       "scheme": "exact",
+       "network": "eip155:11155111"
+      },
+      "answer": {
+       "isValid": false,
+       "invalidReason": "invalid_asset"
+      },
+      "structured": true
+     },
+     {
+      "kind": {
+       "x402Version": 2,
+       "scheme": "exact",
+       "network": "eip155:84532"
+      },
+      "answer": {
+       "isValid": false,
+       "invalidReason": "invalid_asset"
+      },
+      "structured": true
+     },
+     {
+      "kind": {
+       "x402Version": 2,
+       "scheme": "exact",
+       "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+      },
+      "answer": {
+       "isValid": true
+      },
+      "structured": true
+     },
+     {
+      "kind": {
+       "x402Version": 2,
+       "scheme": "exact",
+       "network": "x402conf:advertised-only"
+      },
+      "answer": "raised KeyError",
+      "structured": false
+     }
+    ],
+    "error": "1 advertised kind(s) got no structured /verify answer"
+   }
+  }
+ ]
+}
