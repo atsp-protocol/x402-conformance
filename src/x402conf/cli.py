@@ -47,6 +47,7 @@ from . import harness as H
 from . import mock as M
 from . import pacing as PG
 from . import spec as S
+from . import watch as W
 from .buyer_facts import buyer_facts
 from .discovery import manifest_lines, manifests_asked, same_origin, well_known_url
 
@@ -484,6 +485,43 @@ def _ci_file(path: str, gitlab: bool) -> int:
     return 0
 
 
+def _watch(a: argparse.Namespace) -> int:
+    """watch (XC-379): the state is read and accepted before anything is sent, and written after the run."""
+    if not a.url or not a.state:
+        print("x402conf watch: needs --url URL and --state FILE; nothing was sent", file=sys.stderr)
+        return 2
+    try:
+        PG.require_http(a.url)
+        if not a.url.startswith("https:") and not PG.is_loopback(a.url):
+            raise ValueError("--url is https, or http on loopback")
+        raw = None
+        if os.path.exists(a.state):
+            with open(a.state, "rb") as f:
+                raw = f.read()
+        before = W.read_state(raw, a.url)
+    except (OSError, ValueError) as e:
+        print(f"x402conf watch: {e}; nothing was sent", file=sys.stderr)
+        return 2
+    state, result = W.watch(a.url, before, timeout=TIMEOUT or 15)
+    lines = W.lines_of(result)
+    tmp = f"{a.state}.new"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(state, f, indent=1, sort_keys=True)
+        f.write("\n")
+    os.replace(tmp, a.state)
+    text = json.dumps({"tool": f"x402-conformance {__version__}", **result}, indent=1, sort_keys=True)
+    if a.out:
+        with open(a.out, "w", encoding="utf-8") as f:
+            f.write(text + "\n")
+    if a.text:
+        with open(a.text, "w", encoding="utf-8") as f:
+            f.write(W.markdown(result))
+    print(text)
+    for line in lines:
+        print(f"x402conf watch: {line}", file=sys.stderr)
+    return 1 if result["events"] else 0 if result["graded"] else 3
+
+
 def _advertised(a: argparse.Namespace, pacer: PG.Pacer, stamp: str) -> int:
     """resource --advertised FILE (P17, XC-406): the whole list is read and accepted before the first request."""
     other = [n for n, v in (("a PAID_URL", a.targets), ("--method", a.method.upper() != "GET"), ("--body", a.body is not None),
@@ -535,6 +573,8 @@ RUNS: dict[str, Any] = {
     "devnet": lambda i: i in ("F1", "F2", "F3", "F4", "F5", "F6"),
     "parity": lambda i: False,
     "ci-file": lambda i: False,
+    # one GET without the bazaar extension, a list, a declared body or a second address
+    "watch": lambda i: i[0] == "P" and i not in ("P10", "P14", "P17"),
 }
 NOTE = {"report": "report reads results files; it runs no check", "pr-comment": "pr-comment posts a comment; it runs no "
         "check", "parity": "parity compares the libraries' answers to one vector set (docs/parity/vectors.json)",
@@ -678,6 +718,19 @@ def parser() -> argparse.ArgumentParser:
                     help="a report of this suite, yours or one you were given")
     cf.add_argument("--gitlab", action="store_true", help="write the GitLab CI job instead")
     cf.add_argument("--list-checks", action="store_true", help="print the checks this command runs (none) as JSON, and exit")
+    wt = sub.add_parser("watch", help="one unpaid GET of your own paid URL, compared with the run before",
+                        description="Sends one unpaid GET to --url, and a second one 30 seconds later only when the first had "
+                                    "no answer, grades it as `resource` does and compares it with --state, the file the "
+                                    "run before wrote. An event is a check that passed and now fails or the other way round, "
+                                    "a change of the terms, or no answer twice. github-actions-watch.yml runs it "
+                                    "once a day in your own repository. Nothing is sent to anybody else.",
+                        epilog="Exit codes: 0 no event; 1 an event; 2 a wrong call or a state file that is none, nothing was "
+                               "sent; 3 nothing could be graded, which is no pass.")
+    wt.add_argument("--url", required=False, help="your own paid URL: https, or http on loopback")
+    wt.add_argument("--state", metavar="FILE", default=None, help="read when it is there, and written after the run")
+    wt.add_argument("--out", metavar="FILE", default=None, help="also write the result as JSON")
+    wt.add_argument("--text", metavar="FILE", default=None, help="also write what a person reads, as Markdown")
+    _convention(wt)
     ev = sub.add_parser("evidence", help="verify what a report says produced it: `evidence verify REPORT [--log FILE]`; or who "
                                          "signed it: `evidence verify-signature REPORT --repo OWNER/NAME`",
                         description="Recomputes the catalogue hash of the release a report names, and the log's hash with "
@@ -1151,6 +1204,8 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--timeout must be more than 0 seconds")
     global TIMEOUT
     TIMEOUT = a.timeout
+    if a.mode == "watch":
+        return _watch(a)
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     if a.mode == "report":
         return report(a)

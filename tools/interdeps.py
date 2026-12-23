@@ -329,6 +329,8 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "XC-407: buyer_facts restates results and nothing else, the same from both languages"),
     ("json-numbers-tests", "test", ("tests/test_json_numbers.py",),
      "XC-425: Infinity, NaN and a version of true, the same verdicts from both languages"),
+    ("watch-tests", "test", ("tests/test_watch.py",),
+     "XC-379: the watch and its workflow, step by step, against a server, a repository and a gh of our own"),
     ("ci-file-tests", "test", ("tests/test_ci_file.py",),
      "XC-375: from a report to a CI file; its steps run on a server of ours"),
     ("registry-live-tests", "test", ("tests/test_registry_live.py",), "the read-back of our entries, against stand-ins"),

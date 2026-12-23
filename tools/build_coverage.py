@@ -118,6 +118,10 @@ for _i in ("P11", "P12"):
 RUNS["P15"] = ("`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest "
                "`check_payment_required`, MCP `x402_check_payment_required`, when an EVM exact offer names a token whose "
                "signing name the suite has read from its contract")
+# XC-379: a project's own look at its own URL grades the same one unpaid GET
+for _i in ("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P9", "P11", "P12", "P13", "P15"):
+    RUNS[_i] = RUNS[_i].replace("`x402conf resource`, ", "`x402conf resource`, `x402conf watch`, ", 1)
+    assert "`x402conf watch`" in RUNS[_i], _i
 RUNS["P10"] = "`x402conf resource --well-known`, or `x402conf resource --well-known-url` for a manifest elsewhere on the origin"
 
 

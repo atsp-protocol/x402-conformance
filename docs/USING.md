@@ -321,6 +321,42 @@ A run of a client, a discovery API, an agent or an MCP tool, one with another me
 addresses and, for GitLab, a run against a facilitator have no such file: the CI step would check something else and show you a green tick
 for it. The command says so and ends with 2.
 
+## Watch your own paid URL
+
+A check is a moment. Between two of them your 402 can break, or its price or recipient can change, and nobody tells you. This looks
+at your own URL once a day, from your own CI, and opens an issue in your own repository when something changes.
+
+**First, who can read it.** In a public repository everybody can read the issue, the branch `x402-watch` that holds the last state, and
+the log of each run: the failing check ids and the changed terms among them, before you have repaired anything. If that isn't for
+everybody, put the watch into a private repository. It needs none of your code there.
+
+Copy [`github-actions-watch.yml`](../agent/templates/github-actions-watch.yml) to `.github/workflows/x402-watch.yml` and put your URL in
+place of `<WATCH_URL>`. Three things are an event:
+
+- a check that passed and now fails, or failed and now passes;
+- a change of the terms: the network, the asset, the recipient or the amount of an offer;
+- no answer, and none 30 seconds later either. One lost request wakes nobody.
+
+There is one issue at a time. A second event is added to it, and it is closed when every check passes again. An issue about changed terms
+stays open until a person closes it: only you know whether you meant the change. The first run has nothing to compare with, so it
+raises no event, and its summary names every check that fails already. A run that can't grade your URL, because it answers 404 for
+example, ends red and says so. It is never read as a pass.
+
+A watch that is switched off says nothing. GitHub [switches off](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows)
+the scheduled workflows of a public repository after 60 days without activity there. I don't know whether the daily state on its branch counts as
+activity, so look at the Actions page now and then when nobody commits to that repository.
+
+It sends one unpaid GET, and a second only when the first had no answer. It never pays and uses no key, and no result, no URL and no count
+reaches this project. The same look by hand, with the state in a file of yours:
+
+```
+x402conf watch --url https://your.api/paid --state x402-watch.json      # exit 0 no event, 1 an event, 3 nothing could be graded
+```
+
+`--out FILE` also writes the result as JSON, and `--text FILE` what a person reads, as Markdown.
+
+This is a look from your side. It is no listing, no badge and no statement by anybody else about your project.
+
 ## Offline CI job: no wallet, no funds, no secrets
 
 [`docs/ci/x402-conformance-offline.yml`](ci/x402-conformance-offline.yml) is a GitHub Actions workflow you can copy

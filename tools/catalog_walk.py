@@ -737,6 +737,10 @@ def run_all() -> dict[str, Said]:
         job("x402conf-svm mcp", read, "mcp-server", "startMcpServer", fault, ["x402conf-svm", "mcp", "--url", "URL", "--tool",
                                                                              "forecast"])
 
+    def sold_watched(good: bool) -> Said:   # XC-379. P9: the bazaar declaration that its own schema allows, and one it doesn't
+        with shop(good) as (url, env), tempfile.TemporaryDirectory() as state:
+            return watched(url, str(Path(state) / "state.json"), env)
+
     def sold(good: bool, flags: list[str]) -> Said:
         with shop(good) as (url, env):
             named = url.replace("/paid", "/.well-known/x402")
@@ -746,6 +750,14 @@ def run_all() -> dict[str, Said]:
         job("x402conf resource", sold, good, [])
         job("x402conf resource --well-known", sold, good, ["--well-known"])
         job("x402conf resource --well-known-url", sold, good, ["--well-known-url", "MANIFEST"])
+        job("x402conf watch", sold_watched, good)
+
+    def watched(url: str, state: str, env: dict[str, str] | None = None) -> Said:
+        r = subprocess.run([sys.executable, "-m", "x402conf", "watch", "--url", url, "--state", state], cwd=ROOT,
+                           capture_output=True, text=True, timeout=150, env={**os.environ, **(env or {})})
+        if r.returncode not in (0, 1, 3):   # 3: nothing could be graded, which is an answer of its own
+            raise SystemExit(f"catalog_walk: watch exited {r.returncode}: {r.stderr[-400:]}")
+        return said(json.loads(r.stdout))
 
     results: dict[str, Said] = {}
     with python_builds() as (base, nothing, cases), fat_header() as fat, wrong_tool() as tool, \
@@ -774,6 +786,11 @@ def run_all() -> dict[str, Said]:
                 job(name, command, [*name.split(), *url, refuses_post, "--method", "POST", "--body", request])
             # XC-406. P17: a seller's list whose row is right, and one with the price the route had before
             if name == "x402conf resource":
+                # XC-379. watch grades the same GET; each run gets a state file of its own, so each is a first run
+                late = slow.enter_context(paid_402(first_wait=10.5))
+                for n, at in enumerate((f"{base}/paid", fat, other, late, bazaar, fields, wrong,
+                                        *(c["url"] for c in cases if c["kind"] == "p"))):
+                    job("x402conf watch", watched, at, str(Path(lists) / f"watch-{n}.json"))
                 for amount in (OFFER["amount"], "1"):
                     job(name, command, [*name.split(), "--advertised", advertised_list(lists, takes_post, amount)])
             for c in cases:
