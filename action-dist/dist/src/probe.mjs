@@ -62926,7 +62926,7 @@ import { writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
 // dist/src/catalogue-hash.js
-var CATALOGUE_SHA256 = "0a4297ab997247038ebbb6ece21539d04402a56d3e30c9ce5f59b78d61adf3c8";
+var CATALOGUE_SHA256 = "b67a5567c497d3da6a0b0ce90a6d5e2ae222140e91dbc8608e23bf8e9faf1c2c";
 
 // dist/src/nofollow.js
 var fetchNoFollow = (input2, init = {}) => (
@@ -63897,8 +63897,9 @@ function payToWarning(a4) {
 }
 function amountFinding(a4, amountKey, version3) {
   const amt = a4[amountKey];
-  if (typeof amt === "string" && DIGITS.test(amt) && BigInt(amt) > 0n)
-    return [null, null];
+  if (typeof amt === "string" && DIGITS.test(amt) && BigInt(amt) > 0n) {
+    return [amt[0] === "0" ? `${amountKey} '${amt.slice(0, 64)}' has a leading zero; atomic units are written without one` : null, null];
+  }
   const general = `${amountKey} must be a string of atomic units (an integer with no sign, decimal point or exponent)`;
   const net = a4.network;
   if (typeof amt !== "string")

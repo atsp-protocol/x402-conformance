@@ -108,6 +108,21 @@ S1 = "S1 SupportedResponse shape: kinds[], extensions[], signers{} (V2 7.3.1; V1
 S4 = "S4 Solana exact kinds advertise a valid extra.feePayer, listed as a signer (SVM exact; V2 7.3.1)"
 
 
+def _kind_problem(k: Any) -> str | None:
+    """Why an entry of kinds[] is no kind (V2 7.3.1; V1 7.3), or None: S1 names the entry with it (XC-258)."""
+    if not isinstance(k, dict):
+        return "not an object"
+    version = k.get("x402Version")
+    # 2 and 2.0 are one number in JSON, and some languages write a whole number the second way
+    if isinstance(version, bool) or not (isinstance(version, int) or isinstance(version, float) and version.is_integer()):
+        return "x402Version is missing or no whole number"
+    if not isinstance(k.get("scheme"), str) or not k["scheme"]:
+        return "scheme is missing or empty"
+    if not isinstance(k.get("network"), str) or not k["network"]:
+        return "network is missing or empty"
+    return None   # the form of a version-2 network is S2's: one fault has one name
+
+
 def check_supported(doc: Json) -> list[CheckResult]:
     out: list[CheckResult] = []
     kinds, ext, signers = doc.get("kinds"), doc.get("extensions"), doc.get("signers")
@@ -117,21 +132,19 @@ def check_supported(doc: Json) -> list[CheckResult]:
     # V1 (7.3) defines /supported as kinds[] only; extensions and signers arrived with V2 (7.3.1). A facilitator that
     # advertises only V1 kinds is graded as V1. One V2 kind makes the whole response a V2 response.
     v1_only = isinstance(kinds, list) and bool(klist) and not v2 and len(v1) == len(klist)
-    if v1_only:
-        shape = all(isinstance(k.get("scheme"), str) and isinstance(k.get("network"), str) for k in klist)
-        graded = "v1"
-    else:
-        shape = isinstance(kinds, list) and isinstance(ext, list) and isinstance(signers, dict)
-        graded = "v2"
-    out.append(result(S1, shape, {"graded_as": graded, "kinds": type(kinds).__name__,
-                                  "extensions": type(ext).__name__, "signers": type(signers).__name__}))
+    shape = isinstance(kinds, list) and (v1_only or isinstance(ext, list) and isinstance(signers, dict))
+    every = kinds if isinstance(kinds, list) else []
+    bad_kinds = [{"index": i, "problem": why, "kind": repr(k)[:120]} for i, k in enumerate(every) if (why := _kind_problem(k))]
+    out.append(result(S1, shape and not bad_kinds, {"graded_as": "v1" if v1_only else "v2", "kinds": type(kinds).__name__,
+                                                    "extensions": type(ext).__name__, "signers": type(signers).__name__,
+                                                    **({"bad_kinds": bad_kinds[:10]} if bad_kinds else {})}))
     bad_net = [k.get("network") for k in v2 if not S.CAIP2.match(str(k.get("network", "")))]
     out.append(result("S2 every V2 kind names its network in CAIP-2 (V2 11.1)", not bad_net,
                       {"v2_kinds": len(v2), "v1_kinds": len(v1), "non_caip2": bad_net[:10]}))
     sol = [k for k in v2 if str(k.get("network", "")).startswith("solana:")]
     # a network that is not a string (a list, an object) is no V1 name, and cannot be looked up in a set
     v1names = [k.get("network") for k in v2 if isinstance(k.get("network"), str) and k.get("network") in S.SOLANA_V1_NAMES]
-    unknown = [k.get("network") for k in sol if k.get("network") not in (S.SOLANA_MAINNET, S.SOLANA_DEVNET)]
+    unknown = [k.get("network") for k in sol if k.get("network") not in (S.SOLANA_MAINNET, S.SOLANA_DEVNET, S.SOLANA_TESTNET)]
     out.append(result("S3 Solana V2 kinds use the published CAIP-2 IDs, not V1 names", not v1names and not unknown,
                       {"solana_v2_kinds": [[k.get("scheme"), k.get("network")] for k in sol],
                        "v1_names_in_v2": v1names, "unrecognised_solana_ids": unknown}))
@@ -247,6 +260,9 @@ def _amount_finding(a: dict[str, Any], amount_key: str, version: int) -> tuple[s
     # Digits with one that is not zero: the value is greater than 0. Never int() it: the string comes from the server,
     # and past 4300 digits int() raises.
     if isinstance(amt, str) and _DIGITS.match(amt) and amt.strip("0"):
+        # F1 has a facilitator refuse "010000", because it is no canonical number of atomic units; P4 reads it alike (XC-264)
+        if amt[0] == "0":
+            return f"{amount_key} '{amt[:64]}' has a leading zero; atomic units are written without one", None
         return None, None
     general = f"{amount_key} must be a string of atomic units (an integer with no sign, decimal point or exponent)"
     net = a.get("network")

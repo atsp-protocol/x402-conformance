@@ -10,6 +10,9 @@ from typing import Final
 X402_VERSION: Final = 2
 SOLANA_MAINNET: Final = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
 SOLANA_DEVNET: Final = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+# The pinned Solana guide names mainnet and devnet alone. The testnet id is the SDK's: SolanaTestnetCAIP2 in
+# go/mechanisms/svm/constants.go of x402-foundation/x402. tools/maintainer_run.py reads this constant too (XC-261).
+SOLANA_TESTNET: Final = "solana:4uhcVJyU9pJkvQyS88uRDiswHXSCkY3z"
 SOLANA_DEVNET_USDC: Final = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
 # V1 network names. V2 kinds must use CAIP-2 instead.
 SOLANA_V1_NAMES: Final = frozenset({"solana", "solana-devnet", "solana-mainnet", "solana-testnet"})

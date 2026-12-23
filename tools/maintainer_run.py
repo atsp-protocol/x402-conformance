@@ -81,6 +81,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from x402conf import spec as S  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 OWNER = "mgillr"
 FINISHED = "maintainer run finished"
@@ -97,7 +100,7 @@ PKG_NAME = re.compile(r"^(@[a-z0-9][a-z0-9._-]*/)?[A-Za-z0-9][A-Za-z0-9._-]{0,12
 # An allowlist (a denylist misses chains): only these testnet ids may appear in a row a maintainer run reads.
 TESTNETS = frozenset({
     "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",  # Solana devnet
-    "solana:4uhcVJyU9pJkvQyS88uRDiswHXSCkY3z",  # Solana testnet
+    S.SOLANA_TESTNET,  # Solana testnet, the constant S3 reads
     "eip155:84532",  # Base Sepolia
     "eip155:11155111",  # Ethereum Sepolia
     "eip155:80002",  # Polygon Amoy
