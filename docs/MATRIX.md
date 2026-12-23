@@ -62,7 +62,9 @@ the exception path, "by arrangement, with written permission", is a maintainer r
   box, ticked (`consent.facilitator_operator` in its row). Without it, or without a testnet id on the suite's list, the
   run is refused before any request. The run sends one GET /supported and at most six unpaid /verify and /settle
   fault bodies, with no signature and no payment, at least 5 s apart, and never follows a redirect
-  (`src/x402conf/unpaid_facilitator.py`). It grades S0-S4 and F15. F15 grades a structured refusal (HTTP 400 or 422,
+  (`src/x402conf/unpaid_facilitator.py`). It grades S0-S4 and F15. S3 and S4 look at Solana kinds alone: where the
+  run's own record shows none, the row counts them as not applicable, with the reason, and its badge says "S0-S2, F15".
+  F15 grades a structured refusal (HTTP 400 or 422,
   or isValid false with a reason, which is recorded); a 401 or 403 before the body, or a 404 or 405, leaves that answer
   not graded, and F15 with no answer graded is not run and not a pass. F16 needs the self-hosted run with a signed
   payload: an unsigned body cannot show that a refusal came from the network check. Every other facilitator check needs

@@ -356,13 +356,14 @@ def tier_label_of(row: dict[str, object], tier: object) -> str:
 
 
 def badge_text(tier: str, suite_tag: str, passed: object, applicable: object, day: object,
-               stale: bool, rerun: bool, checks: list[str] | None = None, label: str | None = None) -> tuple[str, str]:
+               stale: bool, rerun: bool, checks: list[str] | None = None, label: str | None = None,
+               covers: str | None = None) -> tuple[str, str]:
     """The two halves of a row's badge. Left: the tier, the suite tag (the suite version the row was tested with) and
     Optitransfer. Right: checks passed out of applicable checks and the date. A listed badge is always this one: the
     stale and rerun arguments no longer change it (XC-213, never shamed); the only grey badge is 'not listed'
     (XC-165). A client run (XC-172) names the checks graded pass instead of a count, in the order C1, C2, C3, C5."""
-    covers = f" \u00b7 {T.FACILITATOR_COVERS}" if tier == T.TIER_MFACILITATOR else ""  # what the kind graded (XC-171)
-    left = f"{label or T.TIER_LABEL[tier]}{covers} \u00b7 x402-conformance {suite_tag} \u00b7 Optitransfer"
+    what = f" \u00b7 {covers or T.FACILITATOR_COVERS}" if tier == T.TIER_MFACILITATOR else ""  # what it graded (XC-171)
+    left = f"{label or T.TIER_LABEL[tier]}{what} \u00b7 x402-conformance {suite_tag} \u00b7 Optitransfer"
     graded = ", ".join(checks) if checks else f"{passed}/{applicable} checks"
     right = f"{graded} \u00b7 {day}"
     return left, right
@@ -509,7 +510,7 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
         doc = json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else {}
         if tier == T.TIER_MFACILITATOR:  # S0-S4, F15 graded; the rest needs the self-hosted run (XC-171, XC-255)
             nr = doc.get("not_run") if isinstance(doc, dict) else None
-            res = T.facilitator_results(T.results_from_run(p), nr if isinstance(nr, dict) else {}) \
+            res = T.facilitator_results(T.results_from_run(p), nr if isinstance(nr, dict) else {}, T.nothing_to_grade(doc)) \
                 if os.path.isfile(p) else {}
         else:
             res = T.tier1_results(T.results_from_run(p)) if os.path.isfile(p) else {}
@@ -630,6 +631,12 @@ def denom(v: dict[str, object]) -> str:
     return f"{v['exercised']} exercised / {v['not_applicable']} NA / {v['needs_self_hosted']} needs self-hosted"
 
 
+def count_note(v: dict[str, object]) -> str:
+    """Why a facilitator's count is smaller than its kind's, beside the count itself (XC-171)."""
+    why = v.get("na_reasons")
+    return T.nothing_note(k for k, r in why.items() if r == T.NO_SOLANA) if isinstance(why, dict) else ""
+
+
 def suite_cell(v: dict[str, object]) -> str:
     return f"{v['suite_tag']}"
 
@@ -644,7 +651,7 @@ def md_row(v: dict[str, object]) -> str:
         last = f"[{v['last_run']}]({v['evidence']})"
     how = f"{v['tier_label']} ({v['note']})" if v.get("note") else str(v["tier_label"])
     return (f"| <a id=\"project-{v['slug']}\"></a>{name} | {v['type']} | {how} | {v['environment']} | "
-            f"{v['version']} | {v['tested_with']} | {v['checks_passed']}/{v['checks_applicable']} | "
+            f"{v['version']} | {v['tested_with']} | {v['checks_passed']}/{v['checks_applicable']}{count_note(v)} | "
             f"{denom(v)} | {suite_cell(v)} | {last} | "
             f"{v['readme_badge']} | `{md}` | [add or update]({FORM}) |")
 
@@ -715,7 +722,7 @@ def html_row(v: dict[str, object]) -> str:
         name = f'<a href="{esc(link)}">{esc(v["project"])}</a>' if link else esc(v["project"])
         last = f'<a href="{esc(v["evidence"])}">{esc(v["last_run"])}</a>' if v["evidence"] else "-"
     ran = v["tier"] is not None
-    res = (f'{v["checks_passed"]}/{v["checks_applicable"]}</td><td>{esc(denom(v))}'
+    res = (f'{v["checks_passed"]}/{v["checks_applicable"]}{esc(count_note(v))}</td><td>{esc(denom(v))}'
            if ran else "not run yet</td><td>-")
     na = "; ".join(f"{k}: {r}" for k, r in (v.get("na_reasons") or {}).items())  # type: ignore[union-attr]
     badge = (f'<a href="{PAGES}/matrix/#{esc(v["slug"])}"><img src="{PAGES}/badge/{esc(v["slug"])}.svg" '
@@ -787,7 +794,7 @@ def page(rows: list[dict[str, object]], root: str) -> tuple[str, str]:
             f'<tr id="{esc(v["slug"])}" class="data-row" data-cat="{esc(v["category"])}" '
             f'data-net="{esc(" ".join(v.get("networks") or []))}" data-lang="{esc(" ".join(v.get("languages") or []))}" '
             f'data-how="{esc(v["how"])}"><td>{name}</td><td>{chips or "-"}</td><td>{esc(v["how"])}</td>'
-            f'<td>{esc(v.get("checks_passed"))} of {esc(v.get("checks_applicable"))}</td>'
+            f'<td>{esc(v.get("checks_passed"))} of {esc(v.get("checks_applicable"))}{esc(count_note(v))}</td>'
             f'<td>{esc(v["tested_with"])}</td><td>{esc(v.get("last_run") or "-")}</td><td>{badge}</td></tr>')
         body.append(
             f'<tr class="drawer-row" data-cat="{esc(v["category"])}"><td colspan="7">'
@@ -918,7 +925,9 @@ def badges(rows: list[dict[str, object]], root: str) -> dict[str, str]:
         if v["tier"]:
             left, right = badge_text(str(v["tier"]), str(v["suite_tag"]), v["checks_passed"], v["checks_applicable"],
                                      v["last_run"], False, False, v.get("client_checks"),  # type: ignore[arg-type]
-                                     label=OWNER_LIVE_LABEL if v["tier_label"] == OWNER_LIVE_LABEL else None)
+                                     label=OWNER_LIVE_LABEL if v["tier_label"] == OWNER_LIVE_LABEL else None,
+                                     covers=T.facilitator_covers({c["id"]: c["status"]
+                                                                  for c in v["checks"]}))  # type: ignore[attr-defined]
             out[f"{BADGES}/{v['slug']}.svg"] = badge_svg(str(v["slug"]), left, right, False,
                                                            category=str(v.get("category") or ""))
     return out
@@ -947,7 +956,7 @@ def readme_block(rows: list[dict[str, object]], root: str) -> str:
         name = f"[{v['project']}]({link})" if link else str(v["project"])
         img, row = f"{PAGES}/badge/{v['slug']}.svg", f"{PAGES}/matrix/#{v['slug']}"
         lines.append(f"| {name} | {v['type']} | {v['tier_label']} | {v['version']} | "
-                     f"{v['checks_passed']}/{v['checks_applicable']} | {v['suite_tag']} | {v['last_run']} | "
+                     f"{v['checks_passed']}/{v['checks_applicable']}{count_note(v)} | {v['suite_tag']} | {v['last_run']} | "
                      f"[![{ALT}]({img})]({row}) |")
     if not tested:
         lines.append("| no project listed yet | | | | | | | |")

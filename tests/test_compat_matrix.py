@@ -162,9 +162,9 @@ class RowFormat(unittest.TestCase):
         d = os.path.join(self.tmp, "evidence", "impl-matrix", "demo-sui-facilitator")
         os.makedirs(d)
 
-        def row(*failed: str) -> dict[str, object]:
-            checks = [{"check": f"{i} a check", "pass": i not in failed, "severity": "error"}
-                      for i in ("S0", "S1", "S2", "F15")]
+        def row(*failed: str, **solana: dict[str, object]) -> dict[str, object]:
+            checks = [{"check": f"{i} a check", "pass": i not in failed, "severity": "error", "detail": solana.get(i)}
+                      for i in ("S0", "S1", "S2", *solana, "F15")]
             at = "https://facilitator.example"
             doc = {"mode": "facilitator-unpaid", "run_by": "maintainer", "slug": "demo-sui-facilitator",
                    "version": "0.1.0+077135c", "target": at, "testnet_id": "sui:testnet", "tool": "x402-conformance 2.0.0",
@@ -184,6 +184,17 @@ class RowFormat(unittest.TestCase):
                 "checks_run": 4, "checks_passed": 4, "failed_count": 0}
         got = row()
         self.assertEqual({k: got[k] for k in want}, want)
+        # S3 and S4 without a Solana kind had nothing to grade: in the record, not in the count (XC-171)
+        empty = {"S3": {"solana_v2_kinds": [], "v1_names_in_v2": []}, "S4": {"solana_exact_kinds": 0}}
+        got = row(**empty)
+        self.assertEqual({k: got[k] for k in want}, want)
+        self.assertEqual((got["checks"]["S3"], got["checks"]["S4"]), ("not_applicable", "not_applicable"))
+        with open(os.path.join(self.tmp, "docs", "MATRIX.md"), encoding="utf-8") as f:
+            self.assertIn("| 4/4 (S3, S4 not applicable: the facilitator advertises no Solana kind", f.read())
+        got = row(S3={"solana_v2_kinds": [["exact", "solana:x"]], "v1_names_in_v2": []}, S4={"solana_exact_kinds": 1})
+        self.assertEqual((got["checks_run"], got["checks_passed"]), (6, 6))
+        got = row("S4", **empty)
+        self.assertEqual((got["checks_run"], got["failed_count"]), (5, 1), "a fail is counted whatever it saw")
         got = row("S1")
         self.assertEqual((got["checks_passed"], got["failed_count"]), (3, 1))
 

@@ -31,6 +31,9 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from x402conf import tiers as T  # noqa: E402
+
 ROWS = "evidence/impl-matrix"
 JSON_OUT = "docs/compat-matrix.json"
 MD_OUT = "docs/MATRIX.md"
@@ -102,12 +105,18 @@ def rows(root: str) -> tuple[list[dict[str, object]], list[str]]:
         m = CONSENT_LINE.search(open(readme, encoding="utf-8").read()) if os.path.isfile(readme) else None
         results = run.get("results", [])
         target = ""
+        nothing: set[str] = set()
         # the queue's tier-1 run (XC-98, XC-110), and a facilitator's by arrangement: each names its checks one level down
         if run.get("mode") in ("resource-GET-only", "resource-unpaid", "facilitator-unpaid"):
             target = next((str(r.get("target")) for r in results if isinstance(r, dict) and r.get("target")), "")
             results = [{"check": c.get("check"), "pass": c.get("pass") is True or c.get("severity") != "error",
                         "status": "pass" if c.get("pass") is True or c.get("severity") != "error" else "fail"}
                        for r in results if isinstance(r, dict) for c in r.get("checks", []) if isinstance(c, dict)]
+            if run["mode"] == "facilitator-unpaid":  # S3 and S4 without a Solana kind had nothing to grade (XC-171)
+                nothing = T.nothing_to_grade(run)
+                for c in results:
+                    if str(c["check"]).split(" ")[0] in nothing:
+                        c["status"] = "not_applicable"
         stack, _, version = name.rpartition("-")
         first = results[0].get("detail") if results and isinstance(results[0], dict) else None
         network = first.get("graded_on") if isinstance(first, dict) else None
@@ -123,6 +132,7 @@ def rows(root: str) -> tuple[list[dict[str, object]], list[str]]:
             "tool": run.get("tool"), "run_at": run.get("run_at"),
             "run": f"{ROWS}/{name}/run.json", "sums": f"{ROWS}/{name}/SHA256SUMS", "sha256": sums,
             "summary": run.get("summary"), "consent": m.group(1) if m else None,
+            **({"nothing_to_grade": sorted(nothing)} if nothing else {}),
             "checks": {str(r.get("check", "")).split(" ")[0]: r.get("status") for r in results if isinstance(r, dict)},
         })
     return out, problems
@@ -149,8 +159,10 @@ def build_table(rs: list[dict[str, object]]) -> str:
         short = sha.get("run.json", "")[:12] or "missing"
         date = str(r.get("run_at") or "")[:10] or "run.json"
         badge = f"[listed]({PAGES}/matrix/#{r['row']})" if r.get("consent") else "baseline"
+        empty = r.get("nothing_to_grade")
+        note = T.nothing_note(empty) if isinstance(empty, list) else ""
         lines.append(f"| <a id=\"row-{r['row']}\"></a>{r['row']} | {r['environment']} | {r['stack']} | {r['version']} | "
-                     f"`{r['network']}` | {r['checks_passed']}/{r['checks_run']} | {r['failed_count']} | "
+                     f"`{r['network']}` | {r['checks_passed']}/{r['checks_run']}{note} | {r['failed_count']} | "
                      f"[{date}](../{r['run']}) | [`{short}`](../{r['sums']}) | {badge} | "
                      f"[rerun]({RERUN}) | [propose a check]({MISSING_CHECK}) |")
     lines += ["", END]

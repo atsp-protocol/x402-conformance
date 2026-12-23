@@ -17,6 +17,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -35,6 +36,12 @@ ISSUE = "https://github.com/example-org/demo-fac/issues/1"
 SIGNER = "0x0000000000000000000000000000000000000001"
 REF_SUPPORTED = {"kinds": [{"x402Version": 2, "scheme": "exact", "network": TID}], "extensions": [],
                  "signers": {"eip155:*": [SIGNER]}}
+SOLANA = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+FEE_PAYER = "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4"
+# the same facilitator with one Solana kind beside it, so that S3 and S4 have something to look at (XC-171)
+WITH_SOLANA = {"kinds": [*REF_SUPPORTED["kinds"], {"x402Version": 2, "scheme": "exact", "network": SOLANA,
+                                                   "extra": {"feePayer": FEE_PAYER}}],
+               "extensions": [], "signers": {"eip155:*": [SIGNER], "solana:*": [FEE_PAYER]}}
 FORBIDDEN_HEADERS = ("payment-signature", "x-payment", "authorization", "cookie", "proxy-authorization", "x-api-key")
 FORBIDDEN_KEYS = ("signature", "authorization", "transaction")   # XC-255: the authorization-less body has payload {}
 
@@ -510,8 +517,83 @@ class Grading(unittest.TestCase):
 class Listing(unittest.TestCase):
     """AC06: passing-only, the row, the badge and what the listing shows."""
 
+    def listed(self, supported: Any = None, change: Any = None) -> tuple[dict[str, Any], dict[str, Any], str]:
+        """A passing run, listed in a repository of its own: what the row says, its published view and its badge.
+        change edits the run's record before it is read, as a run of another version would have written it."""
+        run = Run(supported=supported)
+        self.addCleanup(run.close)
+        self.assertEqual(run.main()[0], 0)
+        f = run.bundle / "run.json"
+        doc = json.loads(f.read_text(encoding="utf-8"))
+        if change:
+            change(checks(doc))
+            f.write_text(json.dumps(doc), encoding="utf-8")
+        r = {**row(), "tier": "maintainer-facilitator", "evidence": "bundle/run.json"}
+        there = {"run": "bundle/run.json", "run_at": doc["run_at"]}
+        with mock.patch.object(MR, "compat_rows", return_value={}), mock.patch.object(MR, "run_of", return_value=there):
+            _, got = MR.results_of(r, there, str(run.root))
+            seen = MR.view([r], str(run.root))
+            svg = MR.badges([r], str(run.root)).get("docs/site/badge/demo-fac.svg", "")
+            self.shown = {"docs/MATRIX.md": MR.table([r], str(run.root)), "the matrix page": MR.page([r], str(run.root))[0],
+                          "README.md": MR.readme_block([r], str(run.root))}
+        return got, seen[0] if seen else {}, svg
+
+    def test_without_a_solana_kind_s3_and_s4_are_not_counted_and_the_badge_names_the_four(self) -> None:
+        got, seen, svg = self.listed()
+        shown = self.shown
+        c = got["counts"]
+        self.assertEqual((c["passed"], c["failed"], c["applicable"], c["not_run"]), (4, 0, 4, 0))
+        for cid in ("S3", "S4"):
+            self.assertEqual(got["results"][cid], {"status": "not_applicable", "reason": T.NO_SOLANA})
+            self.assertEqual(seen["na_reasons"][cid], T.NO_SOLANA)
+            self.assertIn({"id": cid, "status": "not_applicable"}, seen["checks"])
+        self.assertEqual((seen["checks_passed"], seen["checks_applicable"]), (4, 4))
+        self.assertIn("Maintainer-verified (facilitator) · S0-S2, F15 · x402-conformance", svg)
+        self.assertIn("4/4 checks", svg)
+        self.assertNotIn("S0-S4", svg)
+        # the reason stands beside the count wherever a reader meets it
+        why = f"(S3, S4 not applicable: {T.NO_SOLANA})"
+        for name, text in shown.items():
+            self.assertIn(why, text, name)
+        # nothing is lost: what S3 and S4 leave in the count of graded checks they add to 'not applicable'
+        full = self.listed(WITH_SOLANA)[0]["counts"]
+        self.assertEqual((full["passed"], full["not_applicable"] + 2), (6, c["not_applicable"]))
+        self.assertEqual((full["needs_self_hosted"], full["catalogue"]), (c["needs_self_hosted"], c["catalogue"]))
+
+    def test_with_a_solana_kind_the_six_are_counted_and_named_as_before(self) -> None:
+        got, seen, svg = self.listed(WITH_SOLANA)
+        self.assertEqual((got["counts"]["passed"], got["counts"]["applicable"]), (6, 6))
+        self.assertFalse({"S3", "S4"} & set(seen["na_reasons"]))
+        self.assertFalse([name for name, text in self.shown.items() if T.NO_SOLANA in text])
+        self.assertIn("Maintainer-verified (facilitator) · S0-S4, F15 · x402-conformance", svg)
+        # a Solana kind of another scheme: S3 looked at it, S4 speaks of 'exact' alone
+        other = json.loads(json.dumps(WITH_SOLANA))
+        other["kinds"][1]["scheme"] = "upto"
+        got, _, svg = self.listed(other)
+        self.assertEqual((got["counts"]["passed"], got["results"]["S3"]["status"]), (5, "pass"))
+        self.assertIn("· S0-S3, F15 ·", svg)
+
+    def test_only_the_runs_own_record_takes_s3_and_s4_out_and_a_fail_stays_a_fail(self) -> None:
+        def silent(c: dict[str, Any]) -> None:   # a record that doesn't say what it saw is counted as graded
+            c["S3"]["detail"], c["S4"]["detail"] = {}, None
+
+        self.assertEqual(self.listed(change=silent)[0]["counts"]["passed"], 6)
+
+        def failed(c: dict[str, Any]) -> None:
+            c["S4"].update({"pass": False, "severity": "error"})
+
+        got, seen, svg = self.listed(change=failed)
+        self.assertEqual((got["counts"]["failed"], seen, svg), (1, {}, ""), "a row with a fail is not shown")
+        # no other check can leave the count this way
+        for cid in ("S0", "S1", "S2", "F15"):
+            res = {i: {"status": "pass"} for i in T.FACILITATOR_GRADED}
+            out = T.facilitator_results(res, None, {cid})
+            self.assertEqual(out[cid], {"status": "pass"})
+            out[cid] = {"status": "not_applicable"}
+            self.assertEqual(T.denominator(out, T.TIER_MFACILITATOR)["failed"], 1, cid)
+
     def test_passing_run_lists_with_badge(self) -> None:
-        run = Run()
+        run = Run(supported=WITH_SOLANA)
         try:
             rc, out, err = run.main()
             self.assertEqual((rc, out, err), (0, "maintainer run finished\n", ""))
