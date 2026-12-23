@@ -10,6 +10,10 @@
   [get-listed page](https://atsp-protocol.github.io/x402-conformance/get-listed/) began with the word `yaml` and had an empty line
   after each line. If you copied one of the three from 1.8.0 or 2.0.0, put a `#` before that first line, or take the word out.
 
+- XC-93: the table of runs in docs/MATRIX.md and docs/compat-matrix.json reads a facilitator's run by arrangement check by check; it
+  would have said 0 of 1 for one that passed. A run by arrangement stands there with the project's name and version as the run says
+  them, no longer cut at the last hyphen of its name.
+
 ## 2.0.0 (2026-12-22)
 - XC-304: the 100-agent harness paces itself at half of the hosted limit for one client (300 MCP calls a minute); it was
   written for the old limit of 30, where the agents never overlapped.
