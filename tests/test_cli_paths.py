@@ -61,7 +61,8 @@ class Pass(http.server.BaseHTTPRequestHandler):
         self.send_response(got.status)
         for k, v in got.getheaders():
             if k.lower() not in ("transfer-encoding", "content-length", "connection", "date", "server"):
-                self.send_header(k, v)
+                # one line in, one line out, whatever the server behind says
+                self.send_header(k.replace("\r", "").replace("\n", ""), v.replace("\r", "").replace("\n", ""))
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
