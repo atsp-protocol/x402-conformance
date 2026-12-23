@@ -1021,14 +1021,14 @@ def _md_to_html(md: str) -> str:
                 out.append("</ul>")
                 in_list = False
             if not in_code:
-                out.append("<pre><code>" + html.escape(line[3:].strip()) + "\n")
+                out.append("<pre><code>")   # the fence's language is no part of what a reader copies
                 in_code = True
             else:
                 out[-1] += "</code></pre>"
                 in_code = False
             continue
         if in_code:
-            out.append(html.escape(line) + "\n")
+            out[-1] += html.escape(line) + "\n"
             continue
         if not line.strip():
             if in_list:
