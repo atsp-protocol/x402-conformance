@@ -62926,7 +62926,7 @@ import { writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
 // dist/src/catalogue-hash.js
-var CATALOGUE_SHA256 = "619e6368289ab58db9a891d678868f016eecb841dd6eff0feacf824eabdbba66";
+var CATALOGUE_SHA256 = "b797b0d2f97092ff2fe4da2ae4ea18a534958a4e863af64fa8f8e74e6f17fe80";
 
 // dist/src/nofollow.js
 var fetchNoFollow = (input2, init = {}) => (
