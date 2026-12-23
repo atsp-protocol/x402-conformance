@@ -18,7 +18,7 @@
   "testnet"
  ],
  "testnet_endpoint": "https://sui-facilitator.onrender.com",
- "version": "077135c",
+ "version": "0.1.0+077135c",
  "contact": "@DrVelvetFog",
  "consent": {
   "listing": true,
@@ -35,5 +35,10 @@
  "tier": null,
  "attestation": null,
  "program_start": null,
- "program_end": null
+ "program_end": null,
+ "maintainer": {
+  "kind": "facilitator",
+  "facilitator": "https://sui-facilitator.onrender.com",
+  "testnet_id": "sui:testnet"
+ }
 }
