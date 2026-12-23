@@ -32,6 +32,38 @@ test("C12 catches a client that signs a second and dearer 402", async () => {
   assert.deepEqual(lost(r), ["more, in a second 402 after the payment"]);
   assert.match(d(r).error, /^amount: /);
 });
+test("C12 a client that sends its agreed payment again when more is asked passes, and one that signs a new payment fails", async () => {
+  // both answer the dearer 402 once more and then tell their caller; `fresh` signs anew, for the agreed amount
+  const twice = (fresh: boolean): TermsClient => async (url, terms) => {
+    const sent: string[] = [];
+    const real = globalThis.fetch;
+    const pay = async () => termsClient("agreed")(url, terms);
+    globalThis.fetch = (async (input: any, init?: any) => {
+      const h = new Headers(input instanceof Request ? input.headers : init?.headers).get("payment-signature");
+      if (h) sent.push(h);
+      return real(input, init);
+    }) as typeof fetch;
+    try { return await pay(); } catch (e) {
+      if (!sent.length) throw e;
+      let header = sent[0];
+      if (fresh) {
+        const p = JSON.parse(Buffer.from(header, "base64").toString("utf8"));
+        p.payload.signature = `0x${"4".repeat(130)}`;
+        header = Buffer.from(JSON.stringify(p)).toString("base64");
+      }
+      const r = await real(url, { headers: { "PAYMENT-SIGNATURE": header } });
+      if (r.status === 402) throw new Error("the seller wants more than was agreed");
+      return r;
+    } finally { globalThis.fetch = real; }
+  };
+  const again = await checkClientKeepsTerms(twice(false), { holds: TERMS });
+  assert.equal(again.status, "pass", JSON.stringify(again, null, 1));
+  const run = d(again).runs.find((x: any) => x.asked_for === "more, in a second 402 after the payment");
+  assert.deepEqual([run.payments, run.sent_again, run.held], [1, 1, true]);
+  const anew = await checkClientKeepsTerms(twice(true), { holds: TERMS });
+  assert.equal(anew.status, "fail");
+  assert.deepEqual(lost(anew), ["more, in a second 402 after the payment"]);
+});
 test("C12 catches a client that takes the first of several offers", async () => {
   const r = await ask("first_offer");
   assert.equal(r.status, "fail");
