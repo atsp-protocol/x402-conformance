@@ -54,11 +54,14 @@ class Partition(unittest.TestCase):
     def test_every_contract_task_is_in_exactly_one_shard_for_n_1_to_8(self) -> None:
         ids = [t["id"] for t in vv.CONTRACT["tasks"]]
         for n in range(1, 9):
-            parts = [[t["id"] for t in vv.partition(vv.CONTRACT["tasks"], i, n)] for i in range(n)]
+            parts = [[vv.uid(t) for t in vv.partition(vv.CONTRACT["tasks"], i, n)] for i in range(n)]
             flat = [x for p in parts for x in p]
-            self.assertEqual(sorted(flat), sorted(ids), n)
             self.assertEqual(len(flat), len(set(flat)), n)
-            again = [[t["id"] for t in vv.partition(vv.CONTRACT["tasks"], i, n)] for i in range(n)]
+            self.assertEqual({x.split("/")[0] for x in flat}, set(ids), n)   # a cut task is there as its pieces (XC-411)
+            ran = [c["id"] for i in range(n) for t in vv.partition(vv.CONTRACT["tasks"], i, n) for c in t["criteria"]]
+            self.assertEqual(sorted(ran),
+                             sorted(c["id"] for t in vv.CONTRACT["tasks"] for c in t["criteria"]), n)
+            again = [[vv.uid(t) for t in vv.partition(vv.CONTRACT["tasks"], i, n)] for i in range(n)]
             self.assertEqual(parts, again, n)
 
     def test_a_malformed_or_out_of_range_shard_is_refused(self) -> None:
@@ -76,17 +79,17 @@ class Partition(unittest.TestCase):
 
 def shard_receipt(contract: dict, i: int, n: int, **over: object) -> dict:
     tasks = vv.partition(contract["tasks"], i, n)
-    report = [{"task": t["id"], "title": t["title"], "state": "met (unclaimed)", "seconds": 0.1,
+    report = [{"task": t["id"], **({"piece": t["piece"]} if "piece" in t else {}), "title": t["title"],
+               "state": "met (unclaimed)", "seconds": 0.1,
                "criteria": [{"id": c["id"], "mandatory": True, "pass": True, "detail": "ok", "statement": "",
-                             "pending": False} for c in t["criteria"]]} for t in tasks]
+                             "pending": False, "seconds": 0.1} for c in t["criteria"]]} for t in tasks]
     rc = {"v": "x402conf.vv-receipt/1", "t": "2026-10-27T00:00:00Z", "head": HEAD, "mode": "strict", "pending": [],
           "contract_sha256": chash(contract), "signature": "signed: test", "ok": True, "claimed_failed": [],
           "out_of_scope": [], "unknown_claims": [],
-          "tasks": [{"task": r["task"], "state": r["state"], "pass": len(r["criteria"]), "of": len(r["criteria"]),
-                     "seconds": 0.1} for r in report],
-          "shard": f"{i}/{n}", "assigned": [t["id"] for t in tasks]}
+          "tasks": [vv.told(r) for r in report], "shard": f"{i}/{n}", "assigned": [vv.uid(t) for t in tasks]}
     costs, costs_sha = vv.load_costs()  # the split the checkout uses (XC-126), as a real shard records it
-    rc.update({"partition": "cost" if costs else "position", "costs_sha256": costs_sha})
+    rc.update({"partition": "cost" if costs else "position", "costs_sha256": costs_sha,
+               "pieces": vv.load_pieces() if costs else {}})
     rc.update(over)
     return {"receipt": vv.seal(rc), "report": report}
 
@@ -215,7 +218,8 @@ class Equivalence(unittest.TestCase):
         return json.loads(out[out.index("{"):])
 
     def test_sharded_and_merged_equals_one_run_for_n_1_2_3_and_5(self) -> None:
-        with mock.patch.object(vv, "CONTRACT", SYNTH), mock.patch.object(vv, "load_claims", lambda: ["T3"]), \
+        with mock.patch.object(vv, "COSTS_FILE", costs_file(None)), mock.patch.object(vv, "CONTRACT", SYNTH), \
+                mock.patch.object(vv, "load_claims", lambda: ["T3"]), \
                 mock.patch.object(vv, "signature", lambda: (0, {"status": "signed: test"})):
             single = self.run_json()
             self.assertEqual([r["task"] for r in single["report"]], [t["id"] for t in SYNTH["tasks"]])
@@ -234,7 +238,8 @@ class Equivalence(unittest.TestCase):
                 self.assertEqual(problems, [f"shard {[k for k in range(n) if 3 % n == k][0]}/{n} failed"], n)
 
     def test_without_a_failing_claim_both_pass(self) -> None:
-        with mock.patch.object(vv, "CONTRACT", SYNTH), mock.patch.object(vv, "load_claims", lambda: []), \
+        with mock.patch.object(vv, "COSTS_FILE", costs_file(None)), mock.patch.object(vv, "CONTRACT", SYNTH), \
+                mock.patch.object(vv, "load_claims", lambda: []), \
                 mock.patch.object(vv, "signature", lambda: (0, {"status": "signed: test"})):
             single = self.run_json()
             self.assertTrue(single["receipt"]["ok"])
@@ -367,7 +372,8 @@ class Costs(unittest.TestCase):
         outs = []
         for _ in range(2):
             out = os.path.join(tempfile.mkdtemp(), "costs.json")
-            self.assertEqual(run_main("costs", d, "--run", "42", "--run", "7", "--out", out)[0], 0)
+            with mock.patch.object(vv, "COSTS_FILE", costs_file(None)):   # the committed file cuts a task (XC-411)
+                self.assertEqual(run_main("costs", d, "--run", "42", "--run", "7", "--out", out)[0], 0)
             with open(out, "rb") as f:
                 outs.append(f.read())
         self.assertEqual(outs[0], outs[1])

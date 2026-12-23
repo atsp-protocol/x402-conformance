@@ -606,6 +606,10 @@ jobs:
         # Some signed verifiers (XC-11, XC-58, XC-90) run `cd ts && npx tsc` or read ts/dist without installing
         # first. In one vv job an earlier task's verifier had installed and built ts/; each shard starts clean.
         run: cd ts && npm ci --silent && npx tsc -p .
+      - name: Install and build the MCP package once
+        # XC-411: the same for ts/mcp. tests/test_oauth.py needs it built and tests/test_edge_cache.py builds it; both are run by
+        # criteria of XC-02, and since that task is cut they may run on two shards.
+        run: cd ts/mcp && npm ci --silent && npm run build --silent
       - name: Proofline V&V, shard ${{ matrix.shard }} of 18
         # The job's own token, read-only (permissions above: contents read). A signed verifier that reads public
         # GitHub data with gh (XC-209-AC04, the releases list) cannot run without it: gh refuses to start in a
