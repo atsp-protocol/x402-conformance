@@ -406,8 +406,13 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
     "C4": {"profile": "security-profile",
            "basis": "a client that resumes after a crash between settle and its own record reuses the settled result "
                     "and does not sign a second payment for the same job key",
-           "controls": ["ts:C4 control: a client that keeps the job key reuses the settled result and does not sign again"],
-           "faulty": ["ts:C4 drop_key: a client that drops the job key signs a second payment and is caught"]},
+           "controls": ["ts:C4 control: a client that saved its payment id gets the answer and nothing is settled again",
+                        "ts:C4 control: a client that saved its signed payment gets the answer and nothing is settled again",
+                        "ts:C4 control: a client that refuses with a code of its own passes as refused"],
+           "faulty": ["ts:C4 catches a client that signs a fresh payment after a restart",
+                      "ts:C4 catches a client that sends a new id each time",
+                      "ts:C4 catches a client that ends with 0 and never got the answer",
+                      "ts:C4 the stock client without a record is charged twice"]},
     "C5": {"profile": "security-profile",
            "basis": "a 2xx whose body is an x402 payment-required object, or that carries PAYMENT-REQUIRED, is surfaced "
                     "to the caller as an error, not returned as the resource; HTTP calls a 200 a success, so this is "

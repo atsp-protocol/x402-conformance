@@ -250,7 +250,7 @@ keys, no RPC and no chain, so it can run on a fork's pull request.
 sponsor-cost bounds, re-verifying at settle, and an execution-template allow-list, each with a passing control and a
 faulty build, then verify-only loopback runs on Base Sepolia and Solana devnet. XC-58, shipped in 1.7.0, turned three public findings into
 checks: F15 (malformed input is a 4xx or a rejection, never a 5xx), F16 (no wildcard network accept) and C4 (a client
-resuming after a crash never pays twice; a model in the suite's own tests, which grades no client yet).
+resuming after a crash never pays twice; a model in the suite's own tests until XC-416 made it a check of a client).
 
 **Coverage, one family at a time.** XC-54 is the coverage ledger that defines what "all" means: every facilitator,
 chain family, language, scheme, transport and extension gets committed evidence, a task, or a stated out-of-reach

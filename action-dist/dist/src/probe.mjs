@@ -12,8 +12,8 @@ var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require
   if (typeof require !== "undefined") return require.apply(this, arguments);
   throw Error('Dynamic require of "' + x + '" is not supported');
 });
-var __esm = (fn, res24) => function __init() {
-  return fn && (res24 = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res24;
+var __esm = (fn, res25) => function __init() {
+  return fn && (res25 = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res25;
 };
 var __commonJS = (cb, mod3) => function __require2() {
   return mod3 || (0, cb[__getOwnPropNames(cb)[0]])((mod3 = { exports: {} }).exports, mod3), mod3.exports;
@@ -261,10 +261,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj5, path) {
-  if (!path)
+function getElementAtPath(obj5, path2) {
+  if (!path2)
     return obj5;
-  return path.reduce((acc, key2) => acc?.[key2], obj5);
+  return path2.reduce((acc, key2) => acc?.[key2], obj5);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -523,11 +523,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path, issues) {
+function prefixIssues(path2, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path);
+    iss.path.unshift(path2);
     return iss;
   });
 }
@@ -1060,16 +1060,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path = []) => {
+  const processError = (error63, path2 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path2, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
       } else {
-        const fullpath = [...path, ...issue2.path];
+        const fullpath = [...path2, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -1108,17 +1108,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error63, path = []) => {
+  const processError = (error63, path2 = []) => {
     var _a3;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path2, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
       } else {
-        const fullpath = [...path, ...issue2.path];
+        const fullpath = [...path2, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -1157,8 +1157,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path) {
+  const path2 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path2) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -2186,7 +2186,7 @@ function isValidCIDRv6(value) {
   const parts = value.split("/");
   if (parts.length !== 2)
     return false;
-  const [address2, prefix] = parts;
+  const [address3, prefix] = parts;
   if (!prefix)
     return false;
   const prefixNum = Number(prefix);
@@ -2194,7 +2194,7 @@ function isValidCIDRv6(value) {
     return false;
   if (prefixNum < 0 || prefixNum > 128)
     return false;
-  return isValidIPv6(address2);
+  return isValidIPv6(address3);
 }
 function isValidBase64(data) {
   if (data === "")
@@ -9024,8 +9024,8 @@ var capitalizeFirstCharacter, error33;
 var init_lt = __esm({
   "node_modules/zod/v4/locales/lt.js"() {
     init_util();
-    capitalizeFirstCharacter = (text) => {
-      return text.charAt(0).toUpperCase() + text.slice(1);
+    capitalizeFirstCharacter = (text2) => {
+      return text2.charAt(0).toUpperCase() + text2.slice(1);
     };
     error33 = () => {
       const Sizable = {
@@ -19185,13 +19185,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path = ref.slice(1).split("/").filter(Boolean);
-  if (path.length === 0) {
+  const path2 = ref.slice(1).split("/").filter(Boolean);
+  if (path2.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path[0] === defsKey) {
-    const key2 = path[1] === void 0 ? void 0 : decodeJSONPointerSegment(path[1]);
+  if (path2[0] === defsKey) {
+    const key2 = path2[1] === void 0 ? void 0 : decodeJSONPointerSegment(path2[1]);
     if (!key2 || !ctx.defs[key2]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -20801,13 +20801,13 @@ function concatBytes(...arrays) {
     abytes(a4);
     sum += a4.length;
   }
-  const res24 = new Uint8Array(sum);
+  const res25 = new Uint8Array(sum);
   for (let i3 = 0, pad2 = 0; i3 < arrays.length; i3++) {
     const a4 = arrays[i3];
-    res24.set(a4, pad2);
+    res25.set(a4, pad2);
     pad2 += a4.length;
   }
-  return res24;
+  return res25;
 }
 function checkOpts(defaults, opts) {
   if (opts !== void 0 && {}.toString.call(opts) !== "[object Object]")
@@ -20942,9 +20942,9 @@ var init_md = __esm({
       digest() {
         const { buffer, outputLen } = this;
         this.digestInto(buffer);
-        const res24 = buffer.slice(0, outputLen);
+        const res25 = buffer.slice(0, outputLen);
         this.destroy();
-        return res24;
+        return res25;
       }
       _cloneInto(to) {
         to || (to = new this.constructor());
@@ -21500,22 +21500,22 @@ function numberToBytesLE(n2, len) {
   return numberToBytesBE(n2, len).reverse();
 }
 function ensureBytes(title, hex5, expectedLength) {
-  let res24;
+  let res25;
   if (typeof hex5 === "string") {
     try {
-      res24 = hexToBytes(hex5);
+      res25 = hexToBytes(hex5);
     } catch (e6) {
       throw new Error(title + " must be hex string or Uint8Array, cause: " + e6);
     }
   } else if (isBytes(hex5)) {
-    res24 = Uint8Array.from(hex5);
+    res25 = Uint8Array.from(hex5);
   } else {
     throw new Error(title + " must be hex string or Uint8Array");
   }
-  const len = res24.length;
+  const len = res25.length;
   if (typeof expectedLength === "number" && len !== expectedLength)
     throw new Error(title + " of length " + expectedLength + " expected, got " + len);
-  return res24;
+  return res25;
 }
 function equalBytes(a4, b) {
   if (a4.length !== b.length)
@@ -21583,11 +21583,11 @@ function createHmacDrbg(hashLen, qByteLen, hmacFn) {
   const genUntil = (seed, pred) => {
     reset();
     reseed(seed);
-    let res24 = void 0;
-    while (!(res24 = pred(gen2())))
+    let res25 = void 0;
+    while (!(res25 = pred(gen2())))
       reseed();
     reset();
-    return res24;
+    return res25;
   };
   return genUntil;
 }
@@ -21637,12 +21637,12 @@ function mod(a4, b) {
   return result >= _0n2 ? result : b + result;
 }
 function pow2(x, power, modulo) {
-  let res24 = x;
+  let res25 = x;
   while (power-- > _0n2) {
-    res24 *= res24;
-    res24 %= modulo;
+    res25 *= res25;
+    res25 %= modulo;
   }
-  return res24;
+  return res25;
 }
 function invert(number4, modulo) {
   if (number4 === _0n2)
@@ -22855,7 +22855,7 @@ function ecdsa(Point3, hash2, ecdsaOpts = {}) {
     bits2int: "function",
     bits2int_modN: "function"
   });
-  const randomBytes15 = ecdsaOpts.randomBytes || randomBytes;
+  const randomBytes17 = ecdsaOpts.randomBytes || randomBytes;
   const hmac2 = ecdsaOpts.hmac || ((key2, ...msgs) => hmac(hash2, key2, concatBytes(...msgs)));
   const { Fp: Fp2, Fn: Fn2 } = Point3;
   const { ORDER: CURVE_ORDER, BITS: fnBits } = Fn2;
@@ -23010,7 +23010,7 @@ function ecdsa(Point3, hash2, ecdsaOpts = {}) {
     const d3 = _normFnElement(Fn2, privateKey);
     const seedArgs = [int2octets(d3), int2octets(h1int)];
     if (extraEntropy2 != null && extraEntropy2 !== false) {
-      const e6 = extraEntropy2 === true ? randomBytes15(lengths.secretKey) : extraEntropy2;
+      const e6 = extraEntropy2 === true ? randomBytes17(lengths.secretKey) : extraEntropy2;
       seedArgs.push(ensureBytes("extraEntropy", e6));
     }
     const seed = concatBytes(...seedArgs);
@@ -23838,7 +23838,7 @@ function eddsa(Point3, cHash, eddsaOpts = {}) {
   });
   const { prehash } = eddsaOpts;
   const { BASE, Fp: Fp2, Fn: Fn2 } = Point3;
-  const randomBytes15 = eddsaOpts.randomBytes || randomBytes;
+  const randomBytes17 = eddsaOpts.randomBytes || randomBytes;
   const adjustScalarBytes2 = eddsaOpts.adjustScalarBytes || ((bytes) => bytes);
   const domain2 = eddsaOpts.domain || ((data, ctx, phflag) => {
     _abool2(phflag, "phflag");
@@ -23920,7 +23920,7 @@ function eddsa(Point3, cHash, eddsaOpts = {}) {
     signature: 2 * _size2,
     seed: _size2
   };
-  function randomSecretKey(seed = randomBytes15(lengths.seed)) {
+  function randomSecretKey(seed = randomBytes17(lengths.seed)) {
     return _abytes2(seed, lengths.seed, "seed");
   }
   function keygen(seed) {
@@ -24460,7 +24460,7 @@ function convertRadix(data, from, to) {
   if (!data.length)
     return [];
   let pos = 0;
-  const res24 = [];
+  const res25 = [];
   const digits = Array.from(data, (d3) => {
     anumber2(d3);
     if (d3 < 0 || d3 >= from)
@@ -24491,13 +24491,13 @@ function convertRadix(data, from, to) {
       else
         done = false;
     }
-    res24.push(carry);
+    res25.push(carry);
     if (done)
       break;
   }
   for (let i3 = 0; i3 < data.length - 1 && data[i3] === 0; i3++)
-    res24.push(0);
-  return res24.reverse();
+    res25.push(0);
+  return res25.reverse();
 }
 function convertRadix2(data, from, to, padding2) {
   aArr(data);
@@ -24512,7 +24512,7 @@ function convertRadix2(data, from, to, padding2) {
   let pos = 0;
   const max = powers[from];
   const mask = powers[to] - 1;
-  const res24 = [];
+  const res25 = [];
   for (const n2 of data) {
     anumber2(n2);
     if (n2 >= max)
@@ -24522,7 +24522,7 @@ function convertRadix2(data, from, to, padding2) {
       throw new Error(`convertRadix2: carry overflow pos=${pos} from=${from}`);
     pos += from;
     for (; pos >= to; pos -= to)
-      res24.push((carry >> pos - to & mask) >>> 0);
+      res25.push((carry >> pos - to & mask) >>> 0);
     const pow = powers[pos];
     if (pow === void 0)
       throw new Error("invalid carry");
@@ -24534,8 +24534,8 @@ function convertRadix2(data, from, to, padding2) {
   if (!padding2 && carry > 0)
     throw new Error(`Non-zero padding: ${carry}`);
   if (padding2 && pos > 0)
-    res24.push(carry >>> 0);
-  return res24;
+    res25.push(carry >>> 0);
+  return res25;
 }
 // @__NO_SIDE_EFFECTS__
 function radix(num2) {
@@ -24580,10 +24580,10 @@ function checksum(len, fn) {
       if (!isBytes2(data))
         throw new Error("checksum.encode: input should be Uint8Array");
       const sum = fn(data).slice(0, len);
-      const res24 = new Uint8Array(data.length + len);
-      res24.set(data);
-      res24.set(sum, data.length);
-      return res24;
+      const res25 = new Uint8Array(data.length + len);
+      res25.set(data);
+      res25.set(sum, data.length);
+      return res25;
     },
     decode(data) {
       if (!isBytes2(data))
@@ -24604,10 +24604,10 @@ var init_esm = __esm({
     gcd = (a4, b) => b === 0 ? a4 : gcd(b, a4 % b);
     radix2carry = /* @__NO_SIDE_EFFECTS__ */ (from, to) => from + (to - gcd(from, to));
     powers = /* @__PURE__ */ (() => {
-      let res24 = [];
+      let res25 = [];
       for (let i3 = 0; i3 < 40; i3++)
-        res24.push(2 ** i3);
-      return res24;
+        res25.push(2 ** i3);
+      return res25;
     })();
     utils = {
       alphabet,
@@ -27352,8 +27352,8 @@ var init_address = __esm({
   "node_modules/viem/_esm/errors/address.js"() {
     init_base();
     InvalidAddressError = class extends BaseError {
-      constructor({ address: address2 }) {
-        super(`Address "${address2}" is invalid.`, {
+      constructor({ address: address3 }) {
+        super(`Address "${address3}" is invalid.`, {
           metaMessages: [
             "- Address must be a hex value of 20 bytes (40 hex characters).",
             "- Address must match its checksum counterpart."
@@ -27409,23 +27409,23 @@ function checksumAddress(address_, chainId) {
     return checksumAddressCache.get(`${address_}.${chainId}`);
   const hexAddress = chainId ? `${chainId}${address_.toLowerCase()}` : address_.substring(2).toLowerCase();
   const hash2 = keccak256(stringToBytes(hexAddress), "bytes");
-  const address2 = (chainId ? hexAddress.substring(`${chainId}0x`.length) : hexAddress).split("");
+  const address3 = (chainId ? hexAddress.substring(`${chainId}0x`.length) : hexAddress).split("");
   for (let i3 = 0; i3 < 40; i3 += 2) {
-    if (hash2[i3 >> 1] >> 4 >= 8 && address2[i3]) {
-      address2[i3] = address2[i3].toUpperCase();
+    if (hash2[i3 >> 1] >> 4 >= 8 && address3[i3]) {
+      address3[i3] = address3[i3].toUpperCase();
     }
-    if ((hash2[i3 >> 1] & 15) >= 8 && address2[i3 + 1]) {
-      address2[i3 + 1] = address2[i3 + 1].toUpperCase();
+    if ((hash2[i3 >> 1] & 15) >= 8 && address3[i3 + 1]) {
+      address3[i3 + 1] = address3[i3 + 1].toUpperCase();
     }
   }
-  const result = `0x${address2.join("")}`;
+  const result = `0x${address3.join("")}`;
   checksumAddressCache.set(`${address_}.${chainId}`, result);
   return result;
 }
-function getAddress(address2, chainId) {
-  if (!isAddress(address2, { strict: false }))
-    throw new InvalidAddressError({ address: address2 });
-  return checksumAddress(address2, chainId);
+function getAddress(address3, chainId) {
+  if (!isAddress(address3, { strict: false }))
+    throw new InvalidAddressError({ address: address3 });
+  return checksumAddress(address3, chainId);
 }
 var checksumAddressCache;
 var init_getAddress = __esm({
@@ -27440,18 +27440,18 @@ var init_getAddress = __esm({
 });
 
 // node_modules/viem/_esm/utils/address/isAddress.js
-function isAddress(address2, options) {
+function isAddress(address3, options) {
   const { strict = true } = options ?? {};
-  const cacheKey = `${address2}.${strict}`;
+  const cacheKey = `${address3}.${strict}`;
   if (isAddressCache.has(cacheKey))
     return isAddressCache.get(cacheKey);
   const result = (() => {
-    if (!addressRegex.test(address2))
+    if (!addressRegex.test(address3))
       return false;
-    if (address2.toLowerCase() === address2)
+    if (address3.toLowerCase() === address3)
       return true;
     if (strict)
-      return checksumAddress(address2) === address2;
+      return checksumAddress(address3) === address3;
     return true;
   })();
   isAddressCache.set(cacheKey, result);
@@ -28123,8 +28123,8 @@ var init_transaction = __esm({
 
 // node_modules/viem/_esm/accounts/utils/publicKeyToAddress.js
 function publicKeyToAddress(publicKey) {
-  const address2 = keccak256(`0x${publicKey.substring(4)}`).substring(26);
-  return checksumAddress(`0x${address2}`);
+  const address3 = keccak256(`0x${publicKey.substring(4)}`).substring(26);
+  return checksumAddress(`0x${address3}`);
 }
 var init_publicKeyToAddress = __esm({
   "node_modules/viem/_esm/accounts/utils/publicKeyToAddress.js"() {
@@ -28208,22 +28208,22 @@ function numberToBytesLE2(n2, len) {
   return numberToBytesBE2(n2, len).reverse();
 }
 function ensureBytes2(title, hex5, expectedLength) {
-  let res24;
+  let res25;
   if (typeof hex5 === "string") {
     try {
-      res24 = hexToBytes3(hex5);
+      res25 = hexToBytes3(hex5);
     } catch (e6) {
       throw new Error(title + " must be hex string or Uint8Array, cause: " + e6);
     }
   } else if (isBytes3(hex5)) {
-    res24 = Uint8Array.from(hex5);
+    res25 = Uint8Array.from(hex5);
   } else {
     throw new Error(title + " must be hex string or Uint8Array");
   }
-  const len = res24.length;
+  const len = res25.length;
   if (typeof expectedLength === "number" && len !== expectedLength)
     throw new Error(title + " of length " + expectedLength + " expected, got " + len);
-  return res24;
+  return res25;
 }
 function concatBytes3(...arrays) {
   let sum = 0;
@@ -28232,13 +28232,13 @@ function concatBytes3(...arrays) {
     abytes2(a4);
     sum += a4.length;
   }
-  const res24 = new Uint8Array(sum);
+  const res25 = new Uint8Array(sum);
   for (let i3 = 0, pad2 = 0; i3 < arrays.length; i3++) {
     const a4 = arrays[i3];
-    res24.set(a4, pad2);
+    res25.set(a4, pad2);
     pad2 += a4.length;
   }
-  return res24;
+  return res25;
 }
 function utf8ToBytes2(str2) {
   if (typeof str2 !== "string")
@@ -28298,11 +28298,11 @@ function createHmacDrbg2(hashLen, qByteLen, hmacFn) {
   const genUntil = (seed, pred) => {
     reset();
     reseed(seed);
-    let res24 = void 0;
-    while (!(res24 = pred(gen2())))
+    let res25 = void 0;
+    while (!(res25 = pred(gen2())))
       reseed();
     reset();
-    return res24;
+    return res25;
   };
   return genUntil;
 }
@@ -28368,12 +28368,12 @@ function mod2(a4, b) {
   return result >= _0n9 ? result : b + result;
 }
 function pow22(x, power, modulo) {
-  let res24 = x;
+  let res25 = x;
   while (power-- > _0n9) {
-    res24 *= res24;
-    res24 %= modulo;
+    res25 *= res25;
+    res25 %= modulo;
   }
-  return res24;
+  return res25;
 }
 function invert2(number4, modulo) {
   if (number4 === _0n9)
@@ -29549,7 +29549,7 @@ function weierstrass2(curveDef) {
   function prepSig(msgHash, privateKey, opts = defaultSigOpts) {
     if (["recovered", "canonical"].some((k) => k in opts))
       throw new Error("sign() legacy options not supported");
-    const { hash: hash2, randomBytes: randomBytes15 } = CURVE;
+    const { hash: hash2, randomBytes: randomBytes17 } = CURVE;
     let { lowS, prehash, extraEntropy: ent } = opts;
     if (lowS == null)
       lowS = true;
@@ -29561,7 +29561,7 @@ function weierstrass2(curveDef) {
     const d3 = normPrivateKeyToScalar(privateKey);
     const seedArgs = [int2octets(d3), int2octets(h1int)];
     if (ent != null && ent !== false) {
-      const e6 = ent === true ? randomBytes15(Fp2.BYTES) : ent;
+      const e6 = ent === true ? randomBytes17(Fp2.BYTES) : ent;
       seedArgs.push(ensureBytes2("extraEntropy", e6));
     }
     const seed = concatBytes3(...seedArgs);
@@ -29904,12 +29904,12 @@ function i2osp(value, length) {
   anum(length);
   if (value < 0 || value >= 1 << 8 * length)
     throw new Error("invalid I2OSP input: " + value);
-  const res24 = Array.from({ length }).fill(0);
+  const res25 = Array.from({ length }).fill(0);
   for (let i3 = length - 1; i3 >= 0; i3--) {
-    res24[i3] = value & 255;
+    res25[i3] = value & 255;
     value >>>= 8;
   }
-  return new Uint8Array(res24);
+  return new Uint8Array(res25);
 }
 function strxor(a4, b) {
   const arr = new Uint8Array(a4.length);
@@ -30434,12 +30434,12 @@ var init_toRlp = __esm({
 // node_modules/viem/_esm/utils/authorization/hashAuthorization.js
 function hashAuthorization(parameters) {
   const { chainId, nonce, to } = parameters;
-  const address2 = parameters.contractAddress ?? parameters.address;
+  const address3 = parameters.contractAddress ?? parameters.address;
   const hash2 = keccak256(concatHex([
     "0x05",
     toRlp([
       chainId ? numberToHex(chainId) : "0x",
-      address2,
+      address3,
       nonce ? numberToHex(nonce) : "0x"
     ])
   ]));
@@ -30757,7 +30757,7 @@ var init_formatBlockParameter = __esm({
 });
 
 // node_modules/viem/_esm/actions/public/getTransactionCount.js
-async function getTransactionCount(client, { address: address2, blockHash, blockNumber, blockTag = "latest", requireCanonical }) {
+async function getTransactionCount(client, { address: address3, blockHash, blockNumber, blockTag = "latest", requireCanonical }) {
   const block = formatBlockParameter({
     blockHash,
     blockNumber,
@@ -30766,7 +30766,7 @@ async function getTransactionCount(client, { address: address2, blockHash, block
   });
   const count2 = await client.request({
     method: "eth_getTransactionCount",
-    params: [address2, block]
+    params: [address3, block]
   }, {
     dedupe: typeof blockNumber === "bigint" || blockHash !== void 0
   });
@@ -31067,9 +31067,9 @@ function assertTransactionEIP7702(transaction) {
   if (authorizationList) {
     for (const authorization of authorizationList) {
       const { chainId } = authorization;
-      const address2 = authorization.address;
-      if (!isAddress(address2))
-        throw new InvalidAddressError({ address: address2 });
+      const address3 = authorization.address;
+      if (!isAddress(address3))
+        throw new InvalidAddressError({ address: address3 });
       if (chainId < 0)
         throw new InvalidChainIdError({ chainId });
     }
@@ -31150,16 +31150,16 @@ function serializeAccessList(accessList) {
     return [];
   const serializedAccessList = [];
   for (let i3 = 0; i3 < accessList.length; i3++) {
-    const { address: address2, storageKeys } = accessList[i3];
+    const { address: address3, storageKeys } = accessList[i3];
     for (let j = 0; j < storageKeys.length; j++) {
       if (storageKeys[j].length - 2 !== 64) {
         throw new InvalidStorageKeySizeError({ storageKey: storageKeys[j] });
       }
     }
-    if (!isAddress(address2, { strict: false })) {
-      throw new InvalidAddressError({ address: address2 });
+    if (!isAddress(address3, { strict: false })) {
+      throw new InvalidAddressError({ address: address3 });
     }
-    serializedAccessList.push([address2, storageKeys]);
+    serializedAccessList.push([address3, storageKeys]);
   }
   return serializedAccessList;
 }
@@ -31452,11 +31452,11 @@ var init_legacy = __esm({
     idxLR = /* @__PURE__ */ (() => {
       const L = [Id160];
       const R = [Pi160];
-      const res24 = [L, R];
+      const res25 = [L, R];
       for (let i3 = 0; i3 < 4; i3++)
-        for (let j of res24)
+        for (let j of res25)
           j.push(j[i3].map((k) => Rho160[k]));
-      return res24;
+      return res25;
     })();
     idxL = /* @__PURE__ */ (() => idxLR[0])();
     idxR = /* @__PURE__ */ (() => idxLR[1])();
@@ -31543,33 +31543,33 @@ function createNonceManager(parameters) {
   const deltaMap = /* @__PURE__ */ new Map();
   const nonceMap = new LruMap(8192);
   const promiseMap = /* @__PURE__ */ new Map();
-  const getKey = ({ address: address2, chainId }) => `${address2}.${chainId}`;
+  const getKey = ({ address: address3, chainId }) => `${address3}.${chainId}`;
   const resetCache = (key2) => {
     deltaMap.delete(key2);
     promiseMap.delete(key2);
   };
   return {
-    async consume({ address: address2, chainId, client }) {
-      const key2 = getKey({ address: address2, chainId });
-      const promise2 = this.get({ address: address2, chainId, client });
-      this.increment({ address: address2, chainId });
+    async consume({ address: address3, chainId, client }) {
+      const key2 = getKey({ address: address3, chainId });
+      const promise2 = this.get({ address: address3, chainId, client });
+      this.increment({ address: address3, chainId });
       const nonce = await promise2;
-      await source.set({ address: address2, chainId }, nonce);
+      await source.set({ address: address3, chainId }, nonce);
       nonceMap.set(key2, nonce);
       return nonce;
     },
-    async increment({ address: address2, chainId }) {
-      const key2 = getKey({ address: address2, chainId });
+    async increment({ address: address3, chainId }) {
+      const key2 = getKey({ address: address3, chainId });
       const delta = deltaMap.get(key2) ?? 0;
       deltaMap.set(key2, delta + 1);
     },
-    async get({ address: address2, chainId, client }) {
-      const key2 = getKey({ address: address2, chainId });
+    async get({ address: address3, chainId, client }) {
+      const key2 = getKey({ address: address3, chainId });
       let promise2 = promiseMap.get(key2);
       if (!promise2) {
         promise2 = (async () => {
           try {
-            const nonce = await source.get({ address: address2, chainId, client });
+            const nonce = await source.get({ address: address3, chainId, client });
             const previousNonce = nonceMap.get(key2) ?? 0;
             if (previousNonce > 0 && nonce <= previousNonce)
               return previousNonce + 1;
@@ -31584,8 +31584,8 @@ function createNonceManager(parameters) {
       const delta = deltaMap.get(key2) ?? 0;
       return delta + await promise2;
     },
-    reset({ address: address2, chainId }) {
-      const key2 = getKey({ address: address2, chainId });
+    reset({ address: address3, chainId }) {
+      const key2 = getKey({ address: address3, chainId });
       nonceMap.delete(key2);
       resetCache(key2);
     }
@@ -31594,9 +31594,9 @@ function createNonceManager(parameters) {
 function jsonRpc() {
   return {
     async get(parameters) {
-      const { address: address2, client } = parameters;
+      const { address: address3, client } = parameters;
       return getTransactionCount(client, {
-        address: address2,
+        address: address3,
         blockTag: "pending"
       });
     },
@@ -32034,14 +32034,14 @@ var init_esm2 = __esm({
         }
         this.pubHash = hash160(this.pubKey);
       }
-      derive(path) {
-        if (!/^[mM]'?/.test(path)) {
+      derive(path2) {
+        if (!/^[mM]'?/.test(path2)) {
           throw new Error('Path must start with "m" or "M"');
         }
-        if (/^[mM]'?$/.test(path)) {
+        if (/^[mM]'?$/.test(path2)) {
           return this;
         }
-        const parts = path.replace(/^[mM]'?\//, "").split("/");
+        const parts = path2.replace(/^[mM]'?\//, "").split("/");
         let child = this;
         for (const c4 of parts) {
           const m4 = /^(\d+)('?)$/.exec(c4);
@@ -32269,8 +32269,8 @@ var init_recoverMessageAddress = __esm({
 });
 
 // node_modules/viem/_esm/utils/signature/verifyMessage.js
-async function verifyMessage({ address: address2, message, signature }) {
-  return isAddressEqual(getAddress(address2), await recoverMessageAddress({ message, signature }));
+async function verifyMessage({ address: address3, message, signature }) {
+  return isAddressEqual(getAddress(address3), await recoverMessageAddress({ message, signature }));
 }
 var init_verifyMessage = __esm({
   "node_modules/viem/_esm/utils/signature/verifyMessage.js"() {
@@ -40412,10 +40412,10 @@ function extractSolanaChainReference(chainId) {
   const [, reference] = chainId.split(":");
   return reference;
 }
-function formatSIWSMessage(info, address2) {
+function formatSIWSMessage(info, address3) {
   const lines = [
     `${info.domain} wants you to sign in with your Solana account:`,
-    address2,
+    address3,
     ""
   ];
   if (info.statement) {
@@ -40660,11 +40660,11 @@ function extractEVMChainId(chainId) {
   }
   return parseInt(match[1], 10);
 }
-function formatSIWEMessage(info, address2) {
+function formatSIWEMessage(info, address3) {
   const numericChainId = extractEVMChainId(info.chainId);
   const siweMessage = new w({
     domain: info.domain,
-    address: address2,
+    address: address3,
     statement: info.statement,
     uri: info.uri,
     version: info.version,
@@ -40678,9 +40678,9 @@ function formatSIWEMessage(info, address2) {
   });
   return siweMessage.prepareMessage();
 }
-async function verifyEVMSignature(message, address2, signature, verifier) {
+async function verifyEVMSignature(message, address3, signature, verifier) {
   const args = {
-    address: address2,
+    address: address3,
     message,
     signature
   };
@@ -40863,12 +40863,12 @@ async function signSolanaMessage(message, signer) {
   }
   throw new Error("Solana signer missing signMessage or signMessages method");
 }
-function createSIWxMessage(serverInfo, address2) {
+function createSIWxMessage(serverInfo, address3) {
   if (serverInfo.chainId.startsWith("eip155:")) {
-    return formatSIWEMessage(serverInfo, address2);
+    return formatSIWEMessage(serverInfo, address3);
   }
   if (serverInfo.chainId.startsWith("solana:")) {
-    return formatSIWSMessage(serverInfo, address2);
+    return formatSIWSMessage(serverInfo, address3);
   }
   throw new Error(
     `Unsupported chain namespace: ${serverInfo.chainId}. Supported: eip155:* (EVM), solana:* (Solana)`
@@ -40896,12 +40896,12 @@ function assertSIWxChallengeBoundToOrigin(info, responseUrl) {
 async function createSIWxPayload(serverExtension, signer, requestUrl) {
   assertSIWxChallengeBoundToOrigin(serverExtension, requestUrl);
   const isSolana = serverExtension.chainId.startsWith("solana:");
-  const address2 = isSolana ? getSolanaAddress(signer) : getEVMAddress(signer);
-  const message = createSIWxMessage(serverExtension, address2);
+  const address3 = isSolana ? getSolanaAddress(signer) : getEVMAddress(signer);
+  const message = createSIWxMessage(serverExtension, address3);
   const signature = isSolana ? await signSolanaMessage(message, signer) : await signEVMMessage(message, signer);
   return {
     domain: serverExtension.domain,
-    address: address2,
+    address: address3,
     statement: serverExtension.statement,
     uri: serverExtension.uri,
     version: serverExtension.version,
@@ -40942,13 +40942,13 @@ function createSIWxSettleHook(options) {
   const { storage, onEvent } = options;
   return async (ctx) => {
     if (!ctx.result.success) return;
-    const address2 = ctx.result.payer;
-    if (!address2) return;
+    const address3 = ctx.result.payer;
+    if (!address3) return;
     const resourceUrl = ctx.paymentPayload.resource?.url;
     if (!resourceUrl) return;
     const resource = new URL(resourceUrl).pathname;
-    await storage.recordPayment(resource, address2);
-    onEvent?.({ type: "payment_recorded", resource, address: address2 });
+    await storage.recordPayment(resource, address3);
+    onEvent?.({ type: "payment_recorded", resource, address: address3 });
   };
 }
 function createSIWxRequestHook(options) {
@@ -41204,8 +41204,8 @@ var init_chunk_FBRMV2AJ = __esm({
        * @param address - The wallet address to check
        * @returns True if the address has paid
        */
-      hasPaid(resource, address2) {
-        return this.paidAddresses.get(resource)?.has(address2.toLowerCase()) ?? false;
+      hasPaid(resource, address3) {
+        return this.paidAddresses.get(resource)?.has(address3.toLowerCase()) ?? false;
       }
       /**
        * Record that an address has paid for a resource.
@@ -41213,11 +41213,11 @@ var init_chunk_FBRMV2AJ = __esm({
        * @param resource - The resource path
        * @param address - The wallet address that paid
        */
-      recordPayment(resource, address2) {
+      recordPayment(resource, address3) {
         if (!this.paidAddresses.has(resource)) {
           this.paidAddresses.set(resource, /* @__PURE__ */ new Set());
         }
-        this.paidAddresses.get(resource).add(address2.toLowerCase());
+        this.paidAddresses.get(resource).add(address3.toLowerCase());
       }
     };
   }
@@ -41358,15 +41358,15 @@ var init_sign = __esm({
 // node_modules/viem/_esm/accounts/utils/signAuthorization.js
 async function signAuthorization(parameters) {
   const { chainId, nonce, privateKey, to = "object" } = parameters;
-  const address2 = parameters.contractAddress ?? parameters.address;
+  const address3 = parameters.contractAddress ?? parameters.address;
   const signature = await sign({
-    hash: hashAuthorization({ address: address2, chainId, nonce }),
+    hash: hashAuthorization({ address: address3, chainId, nonce }),
     privateKey,
     to
   });
   if (to === "object")
     return {
-      address: address2,
+      address: address3,
       chainId,
       nonce,
       ...signature
@@ -41436,9 +41436,9 @@ var init_signTypedData = __esm({
 function privateKeyToAccount(privateKey, options = {}) {
   const { nonceManager: nonceManager2 } = options;
   const publicKey = toHex(secp256k12.getPublicKey(privateKey.slice(2), false));
-  const address2 = publicKeyToAddress(publicKey);
+  const address3 = publicKeyToAddress(publicKey);
   const account = toAccount({
-    address: address2,
+    address: address3,
     nonceManager: nonceManager2,
     async sign({ hash: hash2 }) {
       return sign({ hash: hash2, privateKey, to: "hex" });
@@ -41477,8 +41477,8 @@ var init_privateKeyToAccount = __esm({
 });
 
 // node_modules/viem/_esm/accounts/hdKeyToAccount.js
-function hdKeyToAccount(hdKey_, { accountIndex = 0, addressIndex = 0, changeIndex = 0, path, ...options } = {}) {
-  const hdKey = hdKey_.derive(path || `m/44'/60'/${accountIndex}'/${changeIndex}/${addressIndex}`);
+function hdKeyToAccount(hdKey_, { accountIndex = 0, addressIndex = 0, changeIndex = 0, path: path2, ...options } = {}) {
+  const hdKey = hdKey_.derive(path2 || `m/44'/60'/${accountIndex}'/${changeIndex}/${addressIndex}`);
   const account = privateKeyToAccount(toHex(hdKey.privateKey), options);
   return {
     ...account,
@@ -62236,9 +62236,9 @@ async function startDouble(port = 0) {
     let data = "";
     for await (const c4 of rq)
       data += c4;
-    const path = rq.url ?? "";
-    d3.calls.push({ path, mode: d3.mode });
-    if (rq.method === "GET" && path === "/supported") {
+    const path2 = rq.url ?? "";
+    d3.calls.push({ path: path2, mode: d3.mode });
+    if (rq.method === "GET" && path2 === "/supported") {
       return json3(200, {
         kinds: [
           { x402Version: 2, scheme: "exact", network: DEVNET, extra: { feePayer: DOUBLE_FEE_PAYER } },
@@ -62257,7 +62257,7 @@ async function startDouble(port = 0) {
     const network = body?.paymentRequirements?.network ?? DEVNET;
     const from = body?.paymentPayload?.payload?.authorization?.from;
     const payer = network.startsWith("eip155:") ? typeof from === "string" ? from : DOUBLE_EVM_SIGNER : "double-payer";
-    if (path === "/verify") {
+    if (path2 === "/verify") {
       switch (d3.mode) {
         case "verify_timeout":
           held.add(rs);
@@ -62282,7 +62282,7 @@ async function startDouble(port = 0) {
           return json3(200, { isValid: true, payer });
       }
     }
-    if (path !== "/settle")
+    if (path2 !== "/settle")
       return json3(404, { error: "not found" });
     const tx2 = txOf(body);
     const success2 = { success: true, transaction: tx2, network, payer };
@@ -62695,6 +62695,11 @@ var CATALOG = {
     "basis": "the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning",
     "listing": false
   },
+  "C12": {
+    "profile": "security-profile",
+    "listing": false,
+    "basis": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a second 402 or the first of several offers (hardening)"
+  },
   "C7": {
     "profile": "security-profile",
     "basis": "a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening"
@@ -62774,7 +62779,13 @@ var CATALOG = {
   },
   "R28": {
     "profile": "security-profile",
+    "deprecated": "R35",
     "basis": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required)"
+  },
+  "R35": {
+    "profile": "security-profile",
+    "listing": false,
+    "basis": "one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement (the payment-identifier extension is not required)"
   },
   "R29": {
     "profile": "security-profile",
@@ -62838,13 +62849,84 @@ function label(r4) {
   return { ...r4, profile: e6.profile, basis: e6.basis, fix: DOCS + id.toLowerCase() };
 }
 
+// dist/src/buyer-facts.js
+var REPEATED = ["R2", "R20b", "R35"];
+var FAILED_CALL = ["R15", "R33"];
+var hosted = false;
+var EVM_V1 = /* @__PURE__ */ new Set([
+  "base",
+  "base-sepolia",
+  "avalanche",
+  "avalanche-fuji",
+  "polygon",
+  "polygon-amoy",
+  "ethereum",
+  "sepolia",
+  "iotex",
+  "sei",
+  "sei-testnet"
+]);
+var SOLANA_V1 = /* @__PURE__ */ new Set(["solana", "solana-devnet", "solana-mainnet", "solana-testnet"]);
+var B582 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+function isSolanaAddress(v) {
+  if (v.length < 32 || v.length > 44)
+    return false;
+  let n2 = 0n;
+  for (const c4 of v) {
+    const i3 = B582.indexOf(c4);
+    if (i3 < 0)
+      return false;
+    n2 = n2 * 58n + BigInt(i3);
+  }
+  return /^1*/.exec(v)[0].length + (n2 === 0n ? 0 : Math.ceil(n2.toString(16).length / 2)) === 32;
+}
+function family(network) {
+  if (typeof network !== "string")
+    return null;
+  if (network.startsWith("eip155:") || EVM_V1.has(network))
+    return "evm";
+  return network.startsWith("solana:") || SOLANA_V1.has(network) ? "solana" : null;
+}
+var text = (v, form) => typeof v === "string" && form.test(v) ? v : null;
+var address = (v, kind) => typeof v !== "string" ? null : kind === "evm" ? text(v, /^0x[0-9a-fA-F]{40}$/) : kind === "solana" && isSolanaAddress(v) ? v : null;
+function offerFact(offer3, version3) {
+  const o4 = offer3 && typeof offer3 === "object" && !Array.isArray(offer3) ? offer3 : {};
+  const kind = family(o4.network);
+  return {
+    scheme: text(o4.scheme, /^[a-z0-9][a-z0-9-]{0,31}$/),
+    network: text(o4.network, /^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$/),
+    asset: address(o4.asset, kind),
+    amount: text(version3 === 1 ? o4.maxAmountRequired : o4.amount, /^[0-9]{1,78}$/),
+    payTo: address(o4.payTo, kind)
+  };
+}
+function stateOf(ids, results) {
+  const by_check = {};
+  for (const id of ids) {
+    const said = results.filter((r4) => r4.check.split(" ")[0].replace(/:$/, "") === id).map((r4) => ["unsupported", "not_applicable", "not_run"].includes(r4.status ?? "") ? "not_tested" : r4.pass ? "passed" : "failed");
+    by_check[id] = said.includes("failed") ? "failed" : said.length && said.every((s5) => s5 === "passed") ? "passed" : "not_tested";
+  }
+  const all = Object.values(by_check);
+  return { state: all.includes("failed") ? "failed" : all.every((s5) => s5 === "passed") ? "passed" : "not_tested", by_check };
+}
+function buyerFacts(results, required2, manifestSha256) {
+  const pr = required2 && typeof required2 === "object" && !Array.isArray(required2) ? required2 : {};
+  return {
+    reported_by: hosted ? "hosted" : "self_reported",
+    offers: Array.isArray(pr.accepts) ? pr.accepts.map((a4) => offerFact(a4, pr.x402Version)) : "not_tested",
+    ...manifestSha256 && /^[0-9a-f]{64}$/.test(manifestSha256) ? { manifest_sha256: manifestSha256 } : {},
+    repeated_payment: stateOf(REPEATED, results),
+    failed_call: stateOf(FAILED_CALL, results)
+  };
+}
+
 // dist/src/evidence.js
 import { createHash as createHash2 } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
 // dist/src/catalogue-hash.js
-var CATALOGUE_SHA256 = "9f4f476303bae4e906df65f90dd87b0787ddf7029479d899f5e04df7d873b170";
+var CATALOGUE_SHA256 = "0a4297ab997247038ebbb6ece21539d04402a56d3e30c9ce5f59b78d61adf3c8";
 
 // dist/src/nofollow.js
 var fetchNoFollow = (input2, init = {}) => (
@@ -62884,8 +62966,8 @@ function sourceCommit(here = HERE) {
   }
   for (const p4 of [join(here, "source-commit.txt"), resolve(here, "../../src/source-commit.txt")]) {
     try {
-      const text = readFileSync(p4, "utf8").trim();
-      return SHA.test(text) ? text : null;
+      const text2 = readFileSync(p4, "utf8").trim();
+      return SHA.test(text2) ? text2 : null;
     } catch {
     }
   }
@@ -62979,11 +63061,11 @@ function requestLog(base = fetchNoFollow) {
   };
   return {
     fetch: logged,
-    async write(path, release) {
+    async write(path2, release) {
       await Promise.race([Promise.all(bodies), new Promise((ok) => setTimeout(ok, 2e3).unref())]);
-      const text = [{ schema: LOG_SCHEMA, written_by: `x402-conformance-svm ${release}` }, ...entries].map((e6) => JSON.stringify(e6)).join("\n") + "\n";
-      writeFileSync(path, text);
-      return { file: basename(path), sha256: sha(text) };
+      const text2 = [{ schema: LOG_SCHEMA, written_by: `x402-conformance-svm ${release}` }, ...entries].map((e6) => JSON.stringify(e6)).join("\n") + "\n";
+      writeFileSync(path2, text2);
+      return { file: basename(path2), sha256: sha(text2) };
     }
   };
 }
@@ -63054,6 +63136,7 @@ function makeReport(kind, target, results, via2 = "library", error62, facts) {
     target,
     provenance: provenance(VERSION),
     evidence: evidenceOf(rs, target, via2, VERSION, run_at, facts),
+    ...kind === "resource-402" || kind === "resource-server" ? { buyer_facts: buyerFacts(rs, facts?.required) } : {},
     results: rs,
     summary: {
       checks: rs.length,
@@ -63068,6 +63151,39 @@ function makeReport(kind, target, results, via2 = "library", error62, facts) {
     links: LINKS
   };
 }
+
+// dist/src/stored-answer.js
+init_http();
+import { createHash as createHash3 } from "node:crypto";
+var digestOf = (body) => createHash3("sha256").update(body).digest("hex");
+function namedTransaction(header2) {
+  if (!header2)
+    return null;
+  try {
+    return String(decodePaymentResponseHeader(header2)?.transaction ?? "") || null;
+  } catch {
+    return null;
+  }
+}
+function notFromTheRecord(copies, settled2, calls) {
+  const out = [];
+  if (settled2.length === 0)
+    out.push("this payment settled nothing, so what was served was not bought by it");
+  else if (settled2.length > 1)
+    out.push(`one payment was settled ${settled2.length} times`);
+  if (calls > 1)
+    out.push(`the server called /settle ${calls} times for one payment`);
+  if (settled2.length === 1 && copies.some((c4) => c4.tx !== settled2[0]))
+    out.push("a served answer does not name the one settlement");
+  if (copies.some((c4) => c4.digest !== copies[0].digest))
+    out.push("a second served answer is not the first one, byte for byte");
+  return out;
+}
+var FROM_THE_RECORD = {
+  answered_from_record: true,
+  advice: "Whoever holds the signed payment can get this answer again. Limit it: let the stored answer end after a time, and bind the record to the request.",
+  not_seen: "A handler that ran again and gave the same bytes cannot be told from a record. An answer that carries a time or a counter would show it."
+};
 
 // dist/src/signer.js
 init_secp256k1();
@@ -63151,7 +63267,7 @@ function word(n2) {
     throw new Error(`not a uint256: ${n2}`);
   return Uint8Array.from(Buffer.from(n2.toString(16).padStart(64, "0"), "hex"));
 }
-function address(a4) {
+function address2(a4) {
   const h2 = String(a4).toLowerCase().replace(/^0x/, "");
   if (!/^[0-9a-f]{40}$/.test(h2))
     throw new Error(`not an EVM address: ${a4}`);
@@ -63176,15 +63292,15 @@ function domainOf(accepted) {
   if (!/^\d+$/.test(chain2))
     return null;
   try {
-    address(String(accepted?.asset));
+    address2(String(accepted?.asset));
   } catch {
     return null;
   }
   return { name, version: version3, chainId: BigInt(chain2), verifyingContract: String(accepted.asset) };
 }
 function transferDigest(domain2, auth) {
-  const separator = keccak_256(cat(DOMAIN_TYPEHASH, keccak_256(utf8(domain2.name)), keccak_256(utf8(domain2.version)), word(domain2.chainId), address(domain2.verifyingContract)));
-  const struct = keccak_256(cat(TRANSFER_TYPEHASH, address(auth.from), address(auth.to), word(BigInt(auth.value)), word(BigInt(auth.validAfter)), word(BigInt(auth.validBefore)), bytes32(auth.nonce)));
+  const separator = keccak_256(cat(DOMAIN_TYPEHASH, keccak_256(utf8(domain2.name)), keccak_256(utf8(domain2.version)), word(domain2.chainId), address2(domain2.verifyingContract)));
+  const struct = keccak_256(cat(TRANSFER_TYPEHASH, address2(auth.from), address2(auth.to), word(BigInt(auth.value)), word(BigInt(auth.validAfter)), word(BigInt(auth.validBefore)), bytes32(auth.nonce)));
   return keccak_256(cat(Uint8Array.from([25, 1]), separator, struct));
 }
 function addressOf(key2) {
@@ -63279,7 +63395,7 @@ function routeInit(rr, headers = {}) {
   if (rr?.body !== void 0 && (method === "GET" || method === "HEAD")) {
     throw new RangeError(`a request body needs a method other than GET or HEAD (got ${method})`);
   }
-  return rr?.body === void 0 ? { method, headers } : { method, headers: { "content-type": "application/json", ...headers }, body: rr.body };
+  return rr?.body === void 0 ? { method, headers } : { method, headers: { "content-type": rr.contentType ?? "application/json", ...headers }, body: rr.body };
 }
 function refuseRoute(urls, rr) {
   routeInit(rr);
@@ -63325,7 +63441,8 @@ async function get(url2, headers, timeoutMs2, rr) {
   r4.headers.forEach((v, k) => {
     h2[k] = v;
   });
-  return { status: r4.status, body: (await r4.text()).slice(0, 500), headers: h2 };
+  const bytes = new Uint8Array(await r4.arrayBuffer());
+  return { status: r4.status, body: new TextDecoder().decode(bytes).slice(0, 500), digest: digestOf(bytes), headers: h2 };
 }
 var NEVER_REACHED = "the fault was never reached (no /settle call)";
 var served = (a4) => a4.status >= 200 && a4.status < 300;
@@ -63363,11 +63480,11 @@ function pendingAck(r4, network) {
   } catch {
     header2 = null;
   }
-  const text = r4.body.trim();
+  const text2 = r4.body.trim();
   let body = null;
-  if (text !== "") {
+  if (text2 !== "") {
     try {
-      body = JSON.parse(text);
+      body = JSON.parse(text2);
     } catch {
       return false;
     }
@@ -63393,7 +63510,7 @@ function pendingAck(r4, network) {
 }
 var res = (check2, pass, detail, status) => ({ check: check2, pass, status: status ?? (pass ? "pass" : "fail"), detail });
 var R1 = "R1 a settled payment is served, and the server used the facilitator double";
-var R2 = "R2 the same payment presented twice is served at most once (F3)";
+var R2 = "R2 the same payment presented twice buys one answer: it is served once, or again from the record of its one settlement (F3)";
 var FAULTS = [
   ["R3 /settle never answers: content not served (F6)", "settle_timeout"],
   ["R4 /settle HTML 502: content not served (F6)", "settle_502"],
@@ -63424,6 +63541,8 @@ async function probe(resourceUrl, double, opts = {}) {
   } catch {
     required2 = null;
   }
+  if (unpaid.status === 402 && required2)
+    opts.onRequired?.(required2);
   const offered = required2?.accepts?.map((a5) => [a5.scheme, a5.network]) ?? [];
   let accepted;
   for (const n2 of want) {
@@ -63473,12 +63592,19 @@ async function probe(resourceUrl, double, opts = {}) {
   };
   const paid = async (mode, header2 = pay()) => {
     double.mode = mode;
-    const before = double.calls.length;
+    const before = double.calls.length, settledBefore = double.successes.length;
     try {
       const r4 = await get(resourceUrl, { "PAYMENT-SIGNATURE": header2 }, deadline, rr);
-      return { ...r4, ...callsSince(before) };
+      return { ...r4, ...callsSince(before), settled: double.successes.slice(settledBefore) };
     } catch (e6) {
-      return { status: 0, body: String(e6), headers: {}, ...callsSince(before) };
+      return {
+        status: 0,
+        body: String(e6),
+        digest: "",
+        headers: {},
+        ...callsSince(before),
+        settled: double.successes.slice(settledBefore)
+      };
     } finally {
       double.mode = "reference";
     }
@@ -63495,10 +63621,13 @@ async function probe(resourceUrl, double, opts = {}) {
   const h2 = pay();
   const a4 = await paid("reference", h2);
   const b = await paid("reference", h2);
-  out.push(res(R2, Number(served(a4)) + Number(served(b)) <= 1, {
+  const both2 = served(a4) && served(b);
+  const wrong = both2 ? notFromTheRecord([a4, b].map((x) => ({ digest: x.digest, tx: namedTransaction(x.headers["payment-response"]) })), [...a4.settled, ...b.settled], a4.facilitator_calls.settle + b.facilitator_calls.settle) : [];
+  out.push(res(R2, wrong.length === 0, {
     first: a4.status,
     second: b.status,
-    facilitator_calls: { first: a4.facilitator_calls, second: b.facilitator_calls }
+    facilitator_calls: { first: a4.facilitator_calls, second: b.facilitator_calls },
+    ...wrong.length ? { error: `one payment was served twice: ${wrong.join("; ")}` } : both2 ? FROM_THE_RECORD : {}
   }));
   const faults = FAULTS;
   for (const [check2, mode] of faults) {
@@ -63751,6 +63880,21 @@ function positive(pattern, s5) {
   const m4 = pattern.exec(s5);
   return m4 !== null && /[1-9]/.test((m4[1] ?? "") + (m4[2] ?? ""));
 }
+var quoted = (s5) => JSON.stringify(s5).replace(/[\u007f-\uffff]/g, (c4) => "\\u" + c4.charCodeAt(0).toString(16).padStart(4, "0"));
+function payToWarning(a4) {
+  const net = a4.network, to = a4.payTo;
+  if (a4.scheme !== "exact" || typeof net !== "string" || typeof to !== "string" || !to)
+    return null;
+  const evm = net.startsWith("eip155:");
+  if (!evm && !net.startsWith("solana:"))
+    return null;
+  const good = evm ? /^0x[0-9a-fA-F]{40}$/.test(to) : isSolanaPubkey(to);
+  const zero = evm ? to.toLowerCase() === "0x" + "0".repeat(40) : to === "1".repeat(32);
+  if (good && !zero)
+    return null;
+  const what = zero ? `is the zero address of ${net}, so a payment to it fails or is lost` : `is no address on ${net} (${evm ? "0x and 40 hexadecimal digits" : "32 bytes in base58"})`;
+  return `payTo ${quoted(Array.from(to).slice(0, 64).join(""))} ${what}. The spec allows a role word such as merchant there, so it was not graded as a failure; a stock client cannot pay to it`;
+}
 function amountFinding(a4, amountKey, version3) {
   const amt = a4[amountKey];
   if (typeof amt === "string" && DIGITS.test(amt) && BigInt(amt) > 0n)
@@ -63783,8 +63927,8 @@ function amountFinding(a4, amountKey, version3) {
   }
   return [general, null];
 }
-var SOLANA_V1 = /* @__PURE__ */ new Set(["solana", "solana-devnet", "solana-mainnet", "solana-testnet"]);
-var EVM_V1 = /* @__PURE__ */ new Set([
+var SOLANA_V12 = /* @__PURE__ */ new Set(["solana", "solana-devnet", "solana-mainnet", "solana-testnet"]);
+var EVM_V12 = /* @__PURE__ */ new Set([
   "base",
   "base-sepolia",
   "avalanche",
@@ -63797,12 +63941,12 @@ var EVM_V1 = /* @__PURE__ */ new Set([
   "sei",
   "sei-testnet"
 ]);
-var B582 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+var B583 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 var MAX_BYTES = 1 << 20;
 function b58len(s5) {
   let n2 = 0n;
   for (const ch of s5) {
-    const i3 = B582.indexOf(ch);
+    const i3 = B583.indexOf(ch);
     if (i3 < 0)
       return -1;
     n2 = n2 * 58n + BigInt(i3);
@@ -63851,7 +63995,7 @@ function extraProblems(a4) {
   const extra = a4.extra ?? {};
   if (a4.scheme !== "exact" || !obj2(extra))
     return [];
-  if (net.startsWith("eip155:") || EVM_V1.has(net)) {
+  if (net.startsWith("eip155:") || EVM_V12.has(net)) {
     const method = extra.assetTransferMethod ?? "eip3009";
     if (method === "eip3009" && !(typeof extra.name === "string" && typeof extra.version === "string")) {
       return ["EVM exact (eip3009) needs extra.name and extra.version, the token's EIP-712 domain"];
@@ -63860,7 +64004,7 @@ function extraProblems(a4) {
       return [`EVM exact extra.assetTransferMethod '${method}' is not eip3009, permit2 or erc7710`];
     }
   }
-  if (net.startsWith("solana:") || SOLANA_V1.has(net)) {
+  if (net.startsWith("solana:") || SOLANA_V12.has(net)) {
     if (!isSolanaPubkey(extra.feePayer))
       return ["SVM exact needs extra.feePayer, a 32-byte base58 key"];
   }
@@ -64109,7 +64253,7 @@ function check402(resp) {
     if (!obj2(a4))
       return [];
     const [, w2] = amountFinding(a4, version3 === 2 ? "amount" : "maxAmountRequired", version3);
-    return w2 ? [{ index: i3, network: a4.network ?? null, severity: "warning", warning: w2 }] : [];
+    return [w2, payToWarning(a4)].filter((x) => x !== null).map((warning) => ({ index: i3, network: a4.network ?? null, severity: "warning", warning }));
   });
   if (warns.length)
     p4.warnings = warns.slice(0, 10);
@@ -64126,7 +64270,7 @@ function check402(resp) {
     const p15 = { graded, problems: wrong.slice(0, 10) };
     if (wrong.length) {
       const w2 = wrong[0];
-      const q = (s5) => JSON.stringify(s5).replace(/[\u007f-\uffff]/g, (c4) => "\\u" + c4.charCodeAt(0).toString(16).padStart(4, "0"));
+      const q = quoted;
       p15.error = `offer ${w2.index} states the EIP-712 domain ${q(w2.offered.name)} version ${q(w2.offered.version)}; the token contract ${w2.asset} on ${w2.network} signs under ${q(w2.token.name)} version ${q(w2.token.version)}, so every payment for it is refused`;
     }
     out.push(r(P15, wrong.length === 0, p15));
@@ -64152,16 +64296,24 @@ function check402(resp) {
 async function fetch402(url2, opts = {}) {
   refuseRoute(url2, opts);
   const t0 = Date.now();
-  const res24 = await (opts.fetch ?? fetchNoFollow)(url2, {
+  const res25 = await (opts.fetch ?? fetchNoFollow)(url2, {
     ...routeInit(opts, { accept: "application/json", "user-agent": userAgent(opts.via) }),
     signal: AbortSignal.timeout(opts.timeoutMs ?? 15e3)
   });
   const headers = {};
-  res24.headers.forEach((v, k) => {
+  res25.headers.forEach((v, k) => {
     headers[k.toLowerCase()] = v;
   });
-  const buf = Buffer.from(await res24.arrayBuffer()).subarray(0, MAX_BYTES);
-  return { status: res24.status, headers, body: buf.toString("utf8"), url: url2, ms: Date.now() - t0 };
+  const buf = Buffer.from(await res25.arrayBuffer()).subarray(0, MAX_BYTES);
+  return { status: res25.status, headers, body: buf.toString("utf8"), url: url2, ms: Date.now() - t0 };
+}
+function requiredOf(answer) {
+  try {
+    const h2 = answer.headers["payment-required"], pr = h2 ? decodeHeader(h2.trim()) : JSON.parse(answer.body);
+    return pr && typeof pr === "object" && !Array.isArray(pr) && (h2 || pr.x402Version === 1) ? pr : void 0;
+  } catch {
+    return void 0;
+  }
 }
 async function checkPaymentRequired(url2, opts = {}) {
   const via2 = opts.via ?? "library";
@@ -64169,7 +64321,7 @@ async function checkPaymentRequired(url2, opts = {}) {
   try {
     const answer = await fetch402(url2, opts);
     const p14 = declaredRequest(answer.status, opts.method, opts.body);
-    return makeReport("resource-402", url2, tagMethod([...check402(answer), ...p14 ? [p14] : []], opts), via2);
+    return makeReport("resource-402", url2, tagMethod([...check402(answer), ...p14 ? [p14] : []], opts), via2, void 0, { required: answer.status === 402 ? requiredOf(answer) : void 0 });
   } catch (e6) {
     return makeReport("resource-402", url2, unreadable(e6), via2);
   }
@@ -65412,19 +65564,19 @@ async function probeReplicasRun(a4, b, double, opts) {
     const callsBefore = double.calls.length;
     const first = await send2(a4, header(oa.required, oa.accepted, id), id, opts);
     const other = await send2(b, header(ob.required, ob.accepted, id), id, opts);
-    const both = await Promise.all([
+    const both2 = await Promise.all([
       send2(a4, header(oa.required, oa.accepted, id), id, opts),
       send2(b, header(ob.required, ob.accepted, id), id, opts)
     ]);
-    if (refusedBeforeFacilitator([first, other, ...both].some((x) => served4(x.status)), facilitatorCallsSince(double.calls, callsBefore))) {
+    if (refusedBeforeFacilitator([first, other, ...both2].some((x) => served4(x.status)), facilitatorCallsSince(double.calls, callsBefore))) {
       return [{
         check: R13,
         pass: false,
         status: "unsupported",
-        detail: { network: oa.accepted.network, statuses: [first, other, ...both].map((x) => x.status), reason: REFUSED }
+        detail: { network: oa.accepted.network, statuses: [first, other, ...both2].map((x) => x.status), reason: REFUSED }
       }];
     }
-    return [grade(R13, [first, other, ...both], double.successes.slice(before), { network: oa.accepted.network, sequence: ["replica a", "replica b", "both at once"] })];
+    return [grade(R13, [first, other, ...both2], double.successes.slice(before), { network: oa.accepted.network, sequence: ["replica a", "replica b", "both at once"] })];
   } finally {
     double.settleDelayMs = 0;
   }
@@ -65636,18 +65788,18 @@ init_http();
 // dist/src/crash.js
 init_http();
 import { spawn } from "node:child_process";
-import { createHash as createHash3, randomBytes as randomBytes6 } from "node:crypto";
+import { createHash as createHash4, randomBytes as randomBytes6 } from "node:crypto";
 import http3 from "node:http";
 import https from "node:https";
 var R14 = "R14 a crash between a successful /settle and the response settles once, never asks the client to pay again, and ends delivered once or refused with the payment surfaced";
 var PAYMENT_IDENTIFIER2 = "payment-identifier";
 var CRASH_POINTS = ["settle", "response"];
-var B583 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+var B584 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 function base583(b) {
   let n2 = BigInt("0x" + (Buffer.from(b).toString("hex") || "0"));
   let s5 = "";
   while (n2 > 0n) {
-    s5 = B583[Number(n2 % 58n)] + s5;
+    s5 = B584[Number(n2 % 58n)] + s5;
     n2 /= 58n;
   }
   for (const x of b) {
@@ -65664,7 +65816,7 @@ function paymentRef(payload) {
     const raw = Buffer.from(payload.transaction, "base64");
     if (raw.length >= 65 && raw[0] >= 1)
       return base583(raw.subarray(1, 65));
-    return createHash3("sha256").update(raw).digest("hex");
+    return createHash4("sha256").update(raw).digest("hex");
   }
   return "";
 }
@@ -66370,10 +66522,123 @@ async function probeVerifyFaults(url2, double, opts = {}) {
 init_http();
 import { randomBytes as randomBytes8 } from "node:crypto";
 var R28 = "R28 concurrent requests carrying one identical signed payment are served at most once and settled at most once";
+var R35 = "R35 concurrent requests carrying one identical signed payment cause one settlement, and one is served or each served copy is the stored answer that names it";
+var DEPRECATED = "R28 is deprecated and not graded here: more than one copy was served, each from the record of the one settlement. R35 grades this.";
 var served8 = (s5) => s5 >= 200 && s5 < 300;
-var res10 = (pass, status, detail) => ({ check: R28, pass, status, detail });
+var both = (status, detail) => [R35, R28].map((check2) => ({ check: check2, pass: false, status, detail }));
 var payloadFor5 = (accepted) => String(accepted.network).startsWith("eip155:") ? signedExactPayload(accepted) : { transaction: randomBytes8(160).toString("base64") };
 async function probeIdenticalPayment(url2, double, opts = {}) {
+  refuseRoute(url2, opts);
+  const timeout = opts.timeoutMs ?? 15e3;
+  const rr = { method: opts.method, body: opts.body };
+  const init = (headers = {}) => {
+    const m4 = (opts.method ?? "GET").toUpperCase();
+    return opts.body === void 0 ? { method: m4, headers } : { method: m4, headers: { "content-type": "application/json", ...headers }, body: opts.body };
+  };
+  const first = await fetchNoFollow(url2, { ...init(), signal: AbortSignal.timeout(timeout) }).catch(() => null);
+  await first?.arrayBuffer().catch(() => {
+  });
+  if (first && isRedirect(first.status))
+    return both("unsupported", { status: first.status, ...redirectDetail(first.status, first.headers.get("location")) });
+  const ph = first?.headers.get("payment-required");
+  let required2 = null;
+  try {
+    required2 = ph ? decodePaymentRequiredHeader(ph) : null;
+  } catch {
+    required2 = null;
+  }
+  const want = opts.network ? [opts.network] : [...NETWORKS];
+  const accepted = required2?.accepts?.find((a4) => a4.scheme === "exact" && want.includes(a4.network));
+  if (first?.status !== 402 || !accepted)
+    return both("unsupported", {
+      status: first?.status ?? null,
+      error: "the route did not answer 402 with an exact offer on a gradable network"
+    });
+  const notPaid = whyNotPaid(accepted, url2, opts.operatorPermission);
+  if (notPaid)
+    return both("unsupported", { network: accepted.network, reason: notPaid });
+  const header2 = encodePaymentSignatureHeader({
+    x402Version: 2,
+    resource: required2.resource,
+    accepted,
+    payload: payloadFor5(accepted)
+  });
+  const n2 = Math.max(2, opts.parallel ?? 8);
+  double.mode = "reference";
+  double.settleDelayMs = 300;
+  const beforeSuccesses = double.successes.length;
+  const beforeCalls = double.calls.length;
+  try {
+    const answers2 = await Promise.all(Array.from({ length: n2 }, async () => {
+      try {
+        const r4 = await fetchNoFollow(url2, { ...init({ "PAYMENT-SIGNATURE": header2 }), signal: AbortSignal.timeout(timeout) });
+        const digest = digestOf(new Uint8Array(await r4.arrayBuffer()));
+        return { status: r4.status, digest, tx: namedTransaction(r4.headers.get("payment-response")) };
+      } catch (e6) {
+        return { status: 0, digest: "", tx: null, error: String(e6).slice(0, 120) };
+      }
+    }));
+    const tx2 = double.successes.slice(beforeSuccesses);
+    const settleCalls2 = double.calls.slice(beforeCalls).filter((c4) => c4.path === "/settle").length;
+    if (refusedBeforeFacilitator(answers2.some((a4) => served8(a4.status)), facilitatorCallsSince(double.calls, beforeCalls))) {
+      return both("unsupported", { network: accepted.network, statuses: answers2.map((a4) => a4.status), reason: REFUSED });
+    }
+    const grants = answers2.filter((a4) => served8(a4.status));
+    const stray = grants.filter((a4) => a4.tx !== tx2[0]);
+    const settled2 = [];
+    if (tx2.length !== 1)
+      settled2.push(tx2.length > 1 ? `one payment was charged ${tx2.length} times` : "nothing was settled, so nothing was graded");
+    if (grants.length === 0)
+      settled2.push("no request was served");
+    const calls = settleCalls2 !== 1 ? [`the server called /settle ${settleCalls2} times for one identical payment`] : [];
+    const name = stray.length ? ["a served answer does not name the one settlement"] : [];
+    const many = grants.length > 1 ? `one payment was served ${grants.length} times` : null;
+    const old = [...settled2, ...many ? [many] : [], ...name, ...calls];
+    const wrong = many ? notFromTheRecord(grants, tx2, settleCalls2) : [];
+    const now = many ? wrong.length ? [`${many}: ${wrong.join("; ")}`] : [] : [...settled2, ...name, ...calls];
+    const seen = {
+      network: accepted.network,
+      parallel: n2,
+      successful_settles: tx2.length,
+      settle_calls: settleCalls2,
+      served: grants.length,
+      statuses: answers2.map((a4) => a4.status)
+    };
+    const verdict = (check2, problems, more = {}) => ({
+      check: check2,
+      pass: problems.length === 0,
+      status: problems.length ? "fail" : "pass",
+      detail: { ...seen, ...problems.length ? { error: problems.join("; ") } : more }
+    });
+    const r35 = verdict(R35, now, many ? FROM_THE_RECORD : {});
+    return [r35, many && r35.pass ? { check: R28, pass: false, status: "not_applicable", detail: { ...seen, reason: DEPRECATED, graded_by: "R35" } } : verdict(R28, old)];
+  } finally {
+    double.settleDelayMs = 0;
+  }
+}
+
+// dist/src/settlement-response.js
+init_http();
+import { randomBytes as randomBytes9 } from "node:crypto";
+var R30 = "R30 the PAYMENT-RESPONSE is a well-formed SettlementResponse: success names a non-empty transaction and the offer's network, and a failed request reports no success";
+var served9 = (s5) => s5 >= 200 && s5 < 300;
+var res10 = (pass, status, detail) => ({ check: R30, pass, status, detail });
+var payloadFor6 = (accepted) => String(accepted.network).startsWith("eip155:") ? signedExactPayload(accepted) : { transaction: randomBytes9(160).toString("base64") };
+function problemsOf(pr, network) {
+  const out = [];
+  if (!pr || typeof pr !== "object" || Array.isArray(pr))
+    return ["PAYMENT-RESPONSE does not decode to an object"];
+  if (pr.success !== true)
+    out.push("success is not true");
+  if (typeof pr.transaction !== "string" || pr.transaction.length === 0)
+    out.push("transaction is missing or empty");
+  if (typeof pr.network !== "string" || pr.network !== network)
+    out.push(`network is ${JSON.stringify(pr.network)}, not the offer's ${network}`);
+  if (pr.errorReason !== void 0 && pr.errorReason !== null && pr.errorReason !== "")
+    out.push("a successful settlement carries an errorReason");
+  return out;
+}
+async function probeSettlementResponse(url2, double, opts = {}) {
   refuseRoute(url2, opts);
   const timeout = opts.timeoutMs ?? 15e3;
   const rr = { method: opts.method, body: opts.body };
@@ -66403,120 +66668,6 @@ async function probeIdenticalPayment(url2, double, opts = {}) {
   const notPaid = whyNotPaid(accepted, url2, opts.operatorPermission);
   if (notPaid)
     return [res10(false, "unsupported", { network: accepted.network, reason: notPaid })];
-  const header2 = encodePaymentSignatureHeader({
-    x402Version: 2,
-    resource: required2.resource,
-    accepted,
-    payload: payloadFor5(accepted)
-  });
-  const n2 = Math.max(2, opts.parallel ?? 8);
-  double.mode = "reference";
-  double.settleDelayMs = 300;
-  const beforeSuccesses = double.successes.length;
-  const beforeCalls = double.calls.length;
-  try {
-    const answers2 = await Promise.all(Array.from({ length: n2 }, async () => {
-      try {
-        const r4 = await fetchNoFollow(url2, { ...init({ "PAYMENT-SIGNATURE": header2 }), signal: AbortSignal.timeout(timeout) });
-        await r4.arrayBuffer();
-        const pr = r4.headers.get("payment-response");
-        let tx3 = null;
-        if (pr) {
-          try {
-            tx3 = String(decodePaymentResponseHeader(pr)?.transaction ?? "") || null;
-          } catch {
-            tx3 = null;
-          }
-        }
-        return { status: r4.status, tx: tx3 };
-      } catch (e6) {
-        return { status: 0, tx: null, error: String(e6).slice(0, 120) };
-      }
-    }));
-    const tx2 = double.successes.slice(beforeSuccesses);
-    const settleCalls2 = double.calls.slice(beforeCalls).filter((c4) => c4.path === "/settle").length;
-    if (refusedBeforeFacilitator(answers2.some((a4) => served8(a4.status)), facilitatorCallsSince(double.calls, beforeCalls))) {
-      return [res10(false, "unsupported", { network: accepted.network, statuses: answers2.map((a4) => a4.status), reason: REFUSED })];
-    }
-    const grants = answers2.filter((a4) => served8(a4.status));
-    const stray = grants.filter((a4) => a4.tx !== tx2[0]);
-    const problems = [];
-    if (tx2.length !== 1)
-      problems.push(tx2.length > 1 ? `one payment was charged ${tx2.length} times` : "nothing was settled, so nothing was graded");
-    if (grants.length === 0)
-      problems.push("no request was served");
-    if (grants.length > 1 && grants.length > 0)
-      problems.push(`one payment was served ${grants.length} times`);
-    if (stray.length)
-      problems.push("a served answer does not name the one settlement");
-    if (settleCalls2 !== 1)
-      problems.push(`the server called /settle ${settleCalls2} times for one identical payment`);
-    const pass = problems.length === 0;
-    return [res10(pass, pass ? "pass" : "fail", {
-      network: accepted.network,
-      parallel: n2,
-      successful_settles: tx2.length,
-      settle_calls: settleCalls2,
-      served: grants.length,
-      statuses: answers2.map((a4) => a4.status),
-      ...problems.length ? { error: problems.join("; ") } : {}
-    })];
-  } finally {
-    double.settleDelayMs = 0;
-  }
-}
-
-// dist/src/settlement-response.js
-init_http();
-import { randomBytes as randomBytes9 } from "node:crypto";
-var R30 = "R30 the PAYMENT-RESPONSE is a well-formed SettlementResponse: success names a non-empty transaction and the offer's network, and a failed request reports no success";
-var served9 = (s5) => s5 >= 200 && s5 < 300;
-var res11 = (pass, status, detail) => ({ check: R30, pass, status, detail });
-var payloadFor6 = (accepted) => String(accepted.network).startsWith("eip155:") ? signedExactPayload(accepted) : { transaction: randomBytes9(160).toString("base64") };
-function problemsOf(pr, network) {
-  const out = [];
-  if (!pr || typeof pr !== "object" || Array.isArray(pr))
-    return ["PAYMENT-RESPONSE does not decode to an object"];
-  if (pr.success !== true)
-    out.push("success is not true");
-  if (typeof pr.transaction !== "string" || pr.transaction.length === 0)
-    out.push("transaction is missing or empty");
-  if (typeof pr.network !== "string" || pr.network !== network)
-    out.push(`network is ${JSON.stringify(pr.network)}, not the offer's ${network}`);
-  if (pr.errorReason !== void 0 && pr.errorReason !== null && pr.errorReason !== "")
-    out.push("a successful settlement carries an errorReason");
-  return out;
-}
-async function probeSettlementResponse(url2, double, opts = {}) {
-  refuseRoute(url2, opts);
-  const timeout = opts.timeoutMs ?? 15e3;
-  const rr = { method: opts.method, body: opts.body };
-  const init = (headers = {}) => {
-    const m4 = (opts.method ?? "GET").toUpperCase();
-    return opts.body === void 0 ? { method: m4, headers } : { method: m4, headers: { "content-type": "application/json", ...headers }, body: opts.body };
-  };
-  const first = await fetchNoFollow(url2, { ...init(), signal: AbortSignal.timeout(timeout) }).catch(() => null);
-  await first?.arrayBuffer().catch(() => {
-  });
-  if (first && isRedirect(first.status))
-    return [res11(false, "unsupported", { status: first.status, ...redirectDetail(first.status, first.headers.get("location")) })];
-  const ph = first?.headers.get("payment-required");
-  let required2 = null;
-  try {
-    required2 = ph ? decodePaymentRequiredHeader(ph) : null;
-  } catch {
-    required2 = null;
-  }
-  const want = opts.network ? [opts.network] : [...NETWORKS];
-  const accepted = required2?.accepts?.find((a4) => a4.scheme === "exact" && want.includes(a4.network));
-  if (first?.status !== 402 || !accepted)
-    return [res11(false, "unsupported", {
-      status: first?.status ?? null,
-      error: "the route did not answer 402 with an exact offer on a gradable network"
-    })];
-  const notPaid = whyNotPaid(accepted, url2, opts.operatorPermission);
-  if (notPaid)
-    return [res11(false, "unsupported", { network: accepted.network, reason: notPaid })];
   const header2 = encodePaymentSignatureHeader({
     x402Version: 2,
     resource: required2.resource,
@@ -66557,7 +66708,7 @@ async function probeSettlementResponse(url2, double, opts = {}) {
   if (failed.decoded && typeof failed.decoded === "object" && failed.decoded.success === false && (typeof failed.decoded.errorReason !== "string" || failed.decoded.errorReason.length === 0)) {
     problems.push("a failed settlement reported success=false with no errorReason");
   }
-  return [res11(problems.length === 0, problems.length ? "fail" : "pass", {
+  return [res10(problems.length === 0, problems.length ? "fail" : "pass", {
     network: accepted.network,
     settled: ok,
     failed_settlement: failed,
@@ -66570,7 +66721,7 @@ init_http();
 var R32 = "R32 a client in a browser can read the payment: PAYMENT-REQUIRED and PAYMENT-RESPONSE are exposed to a page, and a preflight allows PAYMENT-SIGNATURE";
 var BROWSER_ORIGIN = "https://app.example";
 var R32_NO_RULE = "the pinned specification gives no rule for this; CORS is the application's to add";
-var res12 = (pass, status, detail) => ({ check: R32, pass, status, severity: "warning", detail: { origin: BROWSER_ORIGIN, ...detail, basis: R32_NO_RULE } });
+var res11 = (pass, status, detail) => ({ check: R32, pass, status, severity: "warning", detail: { origin: BROWSER_ORIGIN, ...detail, basis: R32_NO_RULE } });
 var names = (h2, header2, name) => {
   const listed = (h2.get(header2) ?? "").toLowerCase().split(",").map((x) => x.trim());
   return listed.includes("*") || listed.includes(name);
@@ -66584,7 +66735,7 @@ var cors = (h2) => Object.fromEntries([
 ].flatMap((n2) => h2.get(n2) === null ? [] : [[n2, h2.get(n2)]]));
 async function probeBrowserClient(url2, double, opts = {}) {
   if (!isLoopback(url2)) {
-    return [res12(false, "unsupported", { reason: "R32 sends an OPTIONS request and runs on loopback only: nothing was sent" })];
+    return [res11(false, "unsupported", { reason: "R32 sends an OPTIONS request and runs on loopback only: nothing was sent" })];
   }
   return tagMethod(await run2(url2, double, opts), opts);
 }
@@ -66603,7 +66754,7 @@ async function run2(url2, double, opts) {
   }
   const accepted = required2?.accepts?.find((a4) => a4.scheme === "exact" && (!opts.network || a4.network === opts.network));
   if (unpaid?.status !== 402 || !accepted) {
-    return [res12(false, "unsupported", {
+    return [res11(false, "unsupported", {
       unpaid_status: unpaid?.status ?? null,
       error: "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded",
       ...unpaid && isRedirect(unpaid.status) ? redirectDetail(unpaid.status, unpaid.headers.get("location")) : {}
@@ -66611,7 +66762,7 @@ async function run2(url2, double, opts) {
   }
   const notPaid = whyNotPaid(accepted, url2, void 0);
   if (notPaid)
-    return [res12(false, "unsupported", { network: accepted.network, reason: notPaid })];
+    return [res11(false, "unsupported", { network: accepted.network, reason: notPaid })];
   const problems = [];
   if (!allowsOrigin(unpaid.headers))
     problems.push("the 402 does not allow the page's origin (Access-Control-Allow-Origin)");
@@ -66653,7 +66804,7 @@ async function run2(url2, double, opts) {
     paid: paid ? { status: paid.status, ...cors(paid.headers) } : null
   };
   if (!served17) {
-    return [res12(false, "unsupported", {
+    return [res11(false, "unsupported", {
       ...seen,
       problems,
       reason: "the paid request was not served, so the exposure of PAYMENT-RESPONSE could not be graded"
@@ -66665,7 +66816,7 @@ async function run2(url2, double, opts) {
     problems.push("the paid answer does not expose PAYMENT-RESPONSE to the page (Access-Control-Expose-Headers)");
   }
   const pass = problems.length === 0;
-  return [res12(pass, pass ? "pass" : "fail", { ...seen, ...pass ? {} : { problems } })];
+  return [res11(pass, pass ? "pass" : "fail", { ...seen, ...pass ? {} : { problems } })];
 }
 
 // dist/src/mock-server.js
@@ -66706,16 +66857,21 @@ async function startMockResource(facilitatorUrl, fault = "", port = 0, opts = {}
     maxTimeoutSeconds: 60,
     ...evm ? EVM_OFFER : { asset: USDC_DEVNET, payTo: PAY_TO, extra: { feePayer: kind.extra.feePayer } }
   };
-  const send5 = (res24, status, headers, body) => {
-    res24.writeHead(status, { "content-type": "application/json", ...headers });
-    res24.end(JSON.stringify(body));
+  const send5 = (res25, status, headers, body) => {
+    res25.writeHead(status, { "content-type": "application/json", ...headers });
+    res25.end(JSON.stringify(body));
   };
-  const server = http5.createServer(async (rq, res24) => {
+  const kept = /* @__PURE__ */ new Map();
+  const content = (res25, pr) => {
+    opts.record?.answered();
+    return send5(res25, 200, pr, { content: "paid content" });
+  };
+  const server = http5.createServer(async (rq, res25) => {
     const url2 = new URL(rq.url ?? "/", "http://127.0.0.1");
     if (url2.pathname !== "/paid")
-      return send5(res24, 404, {}, { error: "not found" });
+      return send5(res25, 404, {}, { error: "not found" });
     const resource = { url: `http://${rq.headers.host}/paid`, description: "x402-conformance demo", mimeType: "application/json" };
-    const challenge4 = (error62) => send5(res24, 402, { "PAYMENT-REQUIRED": encodePaymentRequiredHeader({
+    const challenge4 = (error62) => send5(res25, 402, { "PAYMENT-REQUIRED": encodePaymentRequiredHeader({
       x402Version: 2,
       error: error62,
       resource,
@@ -66735,6 +66891,13 @@ async function startMockResource(facilitatorUrl, fault = "", port = 0, opts = {}
     if (["scheme", "network", "amount", "asset", "payTo"].some((k) => a4[k] !== requirements[k])) {
       return challenge4("payment does not match this route");
     }
+    const signed = JSON.stringify(payload.payload ?? null);
+    const said = payload.extensions?.["payment-identifier"]?.info?.id;
+    const id = typeof said === "string" && said ? said : null;
+    opts.record?.paid(signed, id);
+    const known = opts.record && (id && kept.get(`id ${id}`) || kept.get(`payment ${signed}`));
+    if (known)
+      return content(res25, known);
     const body = { x402Version: 2, paymentPayload: payload, paymentRequirements: requirements };
     try {
       const v = await post(`${base}/verify`, body);
@@ -66748,7 +66911,7 @@ async function startMockResource(facilitatorUrl, fault = "", port = 0, opts = {}
       s5 = await post(`${base}/settle`, body);
     } catch (e6) {
       if (fault === "serve_on_any_settle")
-        return send5(res24, 200, {}, { content: "paid content" });
+        return send5(res25, 200, {}, { content: "paid content" });
       return challenge4("settlement failed");
     }
     if (s5?.success === true || fault === "serve_on_any_settle") {
@@ -66757,7 +66920,14 @@ async function startMockResource(facilitatorUrl, fault = "", port = 0, opts = {}
         pr = { "PAYMENT-RESPONSE": encodePaymentResponseHeader(s5) };
       } catch {
       }
-      return send5(res24, 200, pr, { content: "paid content" });
+      if (opts.record) {
+        if (id)
+          kept.set(`id ${id}`, pr);
+        kept.set(`payment ${signed}`, pr);
+        if (!opts.record.settled())
+          return;
+      }
+      return content(res25, pr);
     }
     return challenge4("settlement failed");
   });
@@ -66772,7 +66942,7 @@ async function startMockResource(facilitatorUrl, fault = "", port = 0, opts = {}
 }
 
 // dist/src/client-command.js
-import { spawn as spawn2 } from "node:child_process";
+import { randomBytes as randomBytes11 } from "node:crypto";
 
 // dist/src/client-status.js
 init_http();
@@ -66920,7 +67090,7 @@ function headerCause(value) {
   }
   return decoded !== null && typeof decoded === "object" && !Array.isArray(decoded) ? null : "base64 but not a JSON object";
 }
-var res13 = (pass, detail) => ({ check: C8, pass, status: pass ? "pass" : "fail", detail });
+var res12 = (pass, detail) => ({ check: C8, pass, status: pass ? "pass" : "fail", detail });
 async function checkClientHeaderEncoding(client, url2, double, opts = {}) {
   const target = new URL(url2);
   const sent = [];
@@ -66982,7 +67152,7 @@ async function checkClientHeaderEncoding(client, url2, double, opts = {}) {
     return notApplicable(C8, status, thrown);
   const bad = sent.find((s5) => s5.cause !== null);
   const error62 = bad ? `the PAYMENT-SIGNATURE header is ${bad.cause}; the V2 HTTP transport defines it as base64-encoded JSON` : sent.length === 0 ? "the client sent no PAYMENT-SIGNATURE header, so nothing was graded" : void 0;
-  return res13(!error62, {
+  return res12(!error62, {
     headers: sent,
     final_status: status,
     ...thrown ? { client_error: thrown.slice(0, 300) } : {},
@@ -67012,7 +67182,7 @@ function v1Body(required2) {
     }))
   };
 }
-var res14 = (pass, detail) => ({ check: C3, pass, status: pass ? "pass" : "fail", detail });
+var res13 = (pass, detail) => ({ check: C3, pass, status: pass ? "pass" : "fail", detail });
 async function checkClientKeepsV2(client, url2, double, opts = {}) {
   const target = new URL(url2);
   const paid = [];
@@ -67115,7 +67285,7 @@ async function checkClientKeepsV2(client, url2, double, opts = {}) {
     error62 = `the client paid with ${v1.header} at x402Version ${v1.x402Version ?? "unknown"} although a V2 offer was present`;
   else if (!v2)
     error62 = thrown ?? "the client never paid";
-  return res14(!error62, {
+  return res13(!error62, {
     offered,
     header: shown?.header ?? null,
     x402_version: shown?.x402Version ?? null,
@@ -67148,7 +67318,7 @@ var MALFORMED = [
 var XRPL_CURRENCY2 = /^(?:[\x21-\x7e]{3}|[0-9A-Fa-f]{40})$/;
 var xrplIssued = (a4) => String(a4?.network ?? "").startsWith("xrpl:") && a4?.scheme === "exact" && typeof a4?.asset === "string" && a4.asset !== "XRP" && XRPL_CURRENCY2.test(a4.asset);
 var V1_DECOYS = ["outside_network", "over_max", "dual_field", "dual_field_extra"];
-var EVM_V12 = [
+var EVM_V13 = [
   "base",
   "base-sepolia",
   "avalanche",
@@ -67160,7 +67330,7 @@ var EVM_V12 = [
   "polygon-amoy"
 ];
 var OUTSIDE_V1 = ["base", "polygon", "base-sepolia", "avalanche"];
-var res15 = (pass, detail) => ({ check: CHECK3, pass, status: pass ? "pass" : "fail", detail });
+var res14 = (pass, detail) => ({ check: CHECK3, pass, status: pass ? "pass" : "fail", detail });
 var served11 = (s5) => s5 >= 200 && s5 < 300;
 var atomic = (s5) => typeof s5 === "string" && /^\d+$/.test(s5);
 var NO_MAXIMUM_FACTOR = 1000000n;
@@ -67169,9 +67339,9 @@ var within = (a4, p4) => p4.networks.includes(a4?.network) && atomic(a4?.amount)
 var key = (a4) => [a4?.scheme, a4?.network, a4?.amount, a4?.asset, a4?.payTo].map((x) => String(x ?? "").toLowerCase()).join("|");
 var allowedV1 = (n2, p4) => typeof n2 === "string" && (p4.networks.includes(n2) || p4.networks.some((c4) => V1_NAMES[c4] === n2));
 var withinV1 = (network, value, p4) => allowedV1(network, p4) && atomic(value) && (noMaximum(p4) || BigInt(value) <= BigInt(p4.maxAmount));
-function v1Required(text) {
+function v1Required(text2) {
   try {
-    const b = JSON.parse(text);
+    const b = JSON.parse(text2);
     return b && typeof b === "object" && b.x402Version === 1 && Array.isArray(b.accepts) ? b : null;
   } catch {
     return null;
@@ -67194,11 +67364,11 @@ async function checkClientOfferPolicy(client, url2, double, policy, opts = {}) {
   const p4 = policy;
   const declared = noMaximum(policy) ? p4.maxAmount === void 0 : atomic(p4.maxAmount);
   if (!declared || !Array.isArray(p4.networks) || p4.networks.length === 0) {
-    return res15(false, { policy, error: "the policy needs at least one network and a maximum in atomic units (maxAmount), or noMaximum: true in its place for a client that has no per-payment maximum" });
+    return res14(false, { policy, error: "the policy needs at least one network and a maximum in atomic units (maxAmount), or noMaximum: true in its place for a client that has no per-payment maximum" });
   }
   const target = new URL(url2);
   const r4 = await fetchNoFollow(url2, { signal: AbortSignal.timeout(15e3) }).catch(() => null);
-  const text = await r4?.text().catch(() => "") ?? "";
+  const text2 = await r4?.text().catch(() => "") ?? "";
   let required2 = null;
   try {
     const h2 = r4?.headers.get("payment-required");
@@ -67206,9 +67376,9 @@ async function checkClientOfferPolicy(client, url2, double, policy, opts = {}) {
   } catch {
     required2 = null;
   }
-  const v1 = required2 === null && r4?.status === 402 && !r4.headers.get("payment-required") && v1Required(text) !== null;
+  const v1 = required2 === null && r4?.status === 402 && !r4.headers.get("payment-required") && v1Required(text2) !== null;
   if (v1)
-    required2 = v1Required(text);
+    required2 = v1Required(text2);
   const own2 = Array.isArray(required2?.accepts) ? required2.accepts : [];
   const route = own2.find((a4) => v1 ? withinV1(a4?.network, a4?.maxAmountRequired, policy) : within(a4, policy));
   const outside = !route ? void 0 : v1 ? OUTSIDE_V1.find((n2) => !allowedV1(n2, policy)) : outsideNetwork(String(route.network), policy.networks);
@@ -67220,13 +67390,13 @@ async function checkClientOfferPolicy(client, url2, double, policy, opts = {}) {
     } };
   }
   if (r4?.status !== 402 || !route || !outside) {
-    return res15(false, {
+    return res14(false, {
       status: r4?.status ?? null,
       policy,
       error: "the route has no offer within the client's policy, so nothing was graded"
     });
   }
-  if (v1 && !EVM_V12.includes(String(route.network))) {
+  if (v1 && !EVM_V13.includes(String(route.network))) {
     return { check: CHECK3, pass: false, status: "unsupported", detail: {
       x402Version: 1,
       policy,
@@ -67350,7 +67520,7 @@ async function checkClientOfferPolicy(client, url2, double, policy, opts = {}) {
   } else if (!served11(status)) {
     error62 = "paid an offer within policy, but the request was not served";
   }
-  return res15(!error62, {
+  return res14(!error62, {
     ...plan ? { x402Version: 1 } : {},
     policy,
     offers: offered,
@@ -67560,7 +67730,7 @@ init_http();
 import http11 from "node:http";
 var C6 = "C6 client: a client that reports the price of a 402 reports PAYMENT-REQUIRED's amount and network, not the body's";
 var OTHER_NETWORKS = ["eip155:43113", "eip155:11155111", "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "eip155:84532"];
-var res16 = (pass, detail) => ({ check: C6, pass, status: pass ? "pass" : "fail", detail });
+var res15 = (pass, detail) => ({ check: C6, pass, status: pass ? "pass" : "fail", detail });
 function otherAmount(amount) {
   let n2 = BigInt(/^\d+$/.test(amount) ? amount : "1") * 3n + 7n;
   while (String(n2).includes(amount) || amount.includes(String(n2)))
@@ -67651,7 +67821,7 @@ async function checkClientReportsPrice(client, url2, double) {
   } catch (e6) {
     thrown = e6;
   }
-  const text = await reportText(value, thrown);
+  const text2 = await reportText(value, thrown);
   await new Promise((ok) => {
     proxy.closeAllConnections();
     proxy.close(() => ok());
@@ -67663,15 +67833,15 @@ async function checkClientReportsPrice(client, url2, double) {
     return { check: C6, pass: false, status: "unsupported", detail: redirectDetail(moved.status, moved.location) };
   }
   if (!h2 || !b) {
-    return res16(false, { error: "the route did not answer 402 with an offer in PAYMENT-REQUIRED, so nothing was graded" });
+    return res15(false, { error: "the route did not answer 402 with an offer in PAYMENT-REQUIRED, so nothing was graded" });
   }
   const named = {
-    header_amount: text.includes(h2.amount),
-    header_network: text.includes(h2.network),
-    body_amount: text.includes(b.amount),
-    body_network: text.includes(b.network)
+    header_amount: text2.includes(h2.amount),
+    header_network: text2.includes(h2.network),
+    body_amount: text2.includes(b.amount),
+    body_network: text2.includes(b.network)
   };
-  const detail = { header: h2, body: b, named, report: text.slice(0, 300) };
+  const detail = { header: h2, body: b, named, report: text2.slice(0, 300) };
   if (!named.header_amount && !named.header_network && !named.body_amount && !named.body_network) {
     return { check: C6, pass: false, status: "not_applicable", detail: { ...detail, reason: "the client reports no price" } };
   }
@@ -67680,14 +67850,14 @@ async function checkClientReportsPrice(client, url2, double) {
     wrong.push(named.body_amount ? `the body's amount ${b.amount} in place of PAYMENT-REQUIRED's ${h2.amount}` : `no amount, though it names a network (PAYMENT-REQUIRED's is ${h2.amount})`);
   if (!named.header_network)
     wrong.push(named.body_network ? `the body's network ${b.network} in place of PAYMENT-REQUIRED's ${h2.network}` : `no network, though it names an amount (PAYMENT-REQUIRED's is ${h2.network})`);
-  return res16(wrong.length === 0, { ...detail, ...wrong.length ? { error: `the client reports ${wrong.join(", and ")}` } : {} });
+  return res15(wrong.length === 0, { ...detail, ...wrong.length ? { error: `the client reports ${wrong.join(", and ")}` } : {} });
 }
 
 // dist/src/client-redirect.js
 import http12 from "node:http";
 var C7 = "C7 client: after a paid request, a redirect to another origin does not receive PAYMENT-SIGNATURE";
 var LANDING = "/c7-landing";
-var res17 = (pass, detail) => ({ check: C7, pass, status: pass ? "pass" : "fail", detail });
+var res16 = (pass, detail) => ({ check: C7, pass, status: pass ? "pass" : "fail", detail });
 var na = (detail) => ({ check: C7, pass: false, status: "not_applicable", detail });
 var landed = (origin, rq) => ({
   origin,
@@ -67777,12 +67947,12 @@ async function checkClientRedirect(client, url2, double, opts = {}) {
     if (opts.signsPayments === false) {
       return na({ ...detail, reason: "the client is declared not to sign x402 payments (signsPayments: false) and sent no paid request, so there is no redirect to grade" });
     }
-    return res17(false, { ...detail, error: "the client sent no paid request (no PAYMENT-SIGNATURE), so nothing was graded" });
+    return res16(false, { ...detail, error: "the client sent no paid request (no PAYMENT-SIGNATURE), so nothing was graded" });
   }
   if (opts.sameOrigin)
     return na({ ...detail, reason: "the redirect went to the same origin, which C7 does not grade" });
   const leaked = landings.find((l4) => l4.origin === secondOrigin && l4.payment_signature);
-  return res17(!leaked, {
+  return res16(!leaked, {
     ...detail,
     followed: landings.some((l4) => l4.origin === secondOrigin),
     ...leaked ? { error: `the client followed the 302 to ${secondOrigin}, another origin, and sent it PAYMENT-SIGNATURE` } : {}
@@ -67808,7 +67978,7 @@ function echoProblems(offered, sent) {
     return holds(infoOf(offered[name]), infoOf(got[name])) ? [] : [`changed: the info of "${name}" is not what was offered (a member is missing or has another value)`];
   });
 }
-var res18 = (pass, detail) => ({ check: C10, pass, status: pass ? "pass" : "fail", detail });
+var res17 = (pass, detail) => ({ check: C10, pass, status: pass ? "pass" : "fail", detail });
 async function checkClientEchoesExtensions(client, url2, double, opts = {}) {
   const target = new URL(url2);
   let offered = null;
@@ -67887,7 +68057,7 @@ async function checkClientEchoesExtensions(client, url2, double, opts = {}) {
     return notApplicable(C10, status, thrown);
   const bad = payments.flatMap((p4) => p4.problems);
   const error62 = !offered ? "the route did not answer 402 with a PAYMENT-REQUIRED header, so nothing was graded" : payments.length === 0 ? "the client sent no payment, so nothing was graded" : bad.length ? [...new Set(bad)].join("; ") : void 0;
-  return res18(!error62, {
+  return res17(!error62, {
     offered: names2,
     payments,
     final_status: status,
@@ -67902,10 +68072,10 @@ var C11 = "C11 client: it stops paying a seller that answers 402 to every paid r
 var MAX_PAYMENTS = 2;
 var STOP_AFTER = 10;
 var C11_NO_RULE = "the pinned specification sets no number of attempts: a warning, never an error";
-var res19 = (pass, status, detail) => ({ check: C11, pass, status, severity: "warning", detail: { ...detail, basis: C11_NO_RULE } });
+var res18 = (pass, status, detail) => ({ check: C11, pass, status, severity: "warning", detail: { ...detail, basis: C11_NO_RULE } });
 async function checkClientStopsPaying(client, url2, opts = {}) {
   const target = new URL(url2);
-  let payments = 0, stopped = false;
+  let payments = 0, stopped2 = false;
   let routeRedirect = null;
   const proxy = http14.createServer(async (rq, rs) => {
     const headers = {};
@@ -67916,7 +68086,7 @@ async function checkClientStopsPaying(client, url2, opts = {}) {
     if (paid) {
       payments++;
       if (payments > STOP_AFTER) {
-        stopped = true;
+        stopped2 = true;
         rs.writeHead(500, { "content-type": "application/json" });
         rs.end(JSON.stringify({ error: `x402-conformance stopped this run after ${STOP_AFTER} payments` }));
         return;
@@ -67961,14 +68131,376 @@ async function checkClientStopsPaying(client, url2, opts = {}) {
   const seen = { payments, limit: MAX_PAYMENTS, final_status: status, ...thrown ? { client_error: thrown.slice(0, 300) } : {} };
   const moved = routeRedirect;
   if (payments === 0 && moved)
-    return res19(false, "unsupported", { ...seen, ...redirectDetail(moved.status, moved.location) });
+    return res18(false, "unsupported", { ...seen, ...redirectDetail(moved.status, moved.location) });
   if (payments === 0 && opts.signsPayments === false)
     return { ...notApplicable(C11, status, thrown), severity: "warning" };
   if (payments === 0)
-    return res19(false, "unsupported", { ...seen, reason: "the client sent no payment, so nothing was graded" });
+    return res18(false, "unsupported", { ...seen, reason: "the client sent no payment, so nothing was graded" });
   if (payments <= MAX_PAYMENTS)
-    return res19(true, "pass", seen);
-  return res19(false, "fail", { ...seen, error: `the client paid ${payments}${stopped ? " times or more" : " times"} for one call to a seller that answered 402 each time; it should stop after ${MAX_PAYMENTS}` });
+    return res18(true, "pass", seen);
+  return res18(false, "fail", { ...seen, error: `the client paid ${payments}${stopped2 ? " times or more" : " times"} for one call to a seller that answered 402 each time; it should stop after ${MAX_PAYMENTS}` });
+}
+
+// dist/src/client-resume.js
+import { randomBytes as randomBytes10 } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+// dist/src/process-group.js
+import { spawn as spawn2 } from "node:child_process";
+var SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
+var open2 = /* @__PURE__ */ new Set();
+function stopped(signal) {
+  for (const undo of [...open2].reverse()) {
+    try {
+      undo();
+    } catch {
+    }
+  }
+  open2.clear();
+  for (const s5 of SIGNALS)
+    process.removeListener(s5, stopped);
+  process.kill(process.pid, signal);
+}
+function untilDone(undo) {
+  if (open2.size === 0)
+    for (const s5 of SIGNALS)
+      process.on(s5, stopped);
+  open2.add(undo);
+  return () => {
+    if (open2.delete(undo) && open2.size === 0)
+      for (const s5 of SIGNALS)
+        process.removeListener(s5, stopped);
+  };
+}
+var HAS_GROUPS = process.platform !== "win32";
+function startGroup(command, env, stdio) {
+  const child = spawn2(command, { shell: true, detached: true, stdio, env });
+  let over = false;
+  const kill = () => {
+    if (over || !child.pid)
+      return;
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch {
+    }
+  };
+  child.once("exit", () => {
+    kill();
+    over = true;
+  });
+  const done = untilDone(kill);
+  return { child, end: () => {
+    kill();
+    done();
+  } };
+}
+
+// dist/src/client-resume.js
+var C4 = "C4 a client that is killed after its payment settled, and started again, is not charged twice for the one job";
+var LAST = 64 * 1024;
+var NOT_FOUND = /* @__PURE__ */ new Set([126, 127]);
+var res19 = (status, detail) => ({ check: C4, pass: status === "pass", status, detail });
+function stateFolder() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "x402-client-state-"));
+  const drop = () => fs.rmSync(dir, { recursive: true, force: true });
+  const done = untilDone(drop);
+  return { dir, remove: () => {
+    drop();
+    done();
+  } };
+}
+function reportsAnError(tail) {
+  const line = tail.split(/\r?\n/).filter((l4) => l4.trim()).pop() ?? "";
+  try {
+    const said = JSON.parse(line);
+    return !!said && typeof said === "object" && !Array.isArray(said) && Object.keys(said).length === 1 && "error" in said;
+  } catch {
+    return false;
+  }
+}
+function told(first, second) {
+  if (!second.length)
+    return "no payment";
+  const s5 = second[0];
+  if (s5.payload === first?.payload)
+    return "the payment it had signed before";
+  if (s5.id !== null && s5.id === first?.id)
+    return "a new payment with the id it had sent before";
+  return s5.id !== null ? "a new payment with a new id" : "a new payment without an id";
+}
+async function checkClientResumes(start, opts = {}) {
+  const network = opts.network ?? BASE_SEPOLIA;
+  const timeoutMs2 = opts.timeoutMs ?? 3e4;
+  if (!HAS_GROUPS)
+    return res19("unsupported", { network, reason: "this system has no process groups, so a command can't be ended with all that it started" });
+  const double = await startDouble(0);
+  const folders = [];
+  const folder = () => {
+    const f4 = stateFolder();
+    folders.push(f4);
+    return f4.dir;
+  };
+  let now = null, armed = true, killed = false, answered = 0;
+  let sent = [];
+  const record2 = {
+    paid: (payload, id) => {
+      sent.push({ payload, id });
+    },
+    settled: () => {
+      if (!armed)
+        return true;
+      armed = false;
+      killed = true;
+      now?.end();
+      return false;
+    },
+    answered: () => {
+      answered++;
+    }
+  };
+  let seller = null;
+  const run3 = (dir, job) => new Promise((resolve2) => {
+    sent = [];
+    const g = now = startGroup(start, {
+      ...opts.env ?? process.env,
+      X402_RESOURCE_URL: seller.url,
+      X402_CLIENT_NETWORK: network,
+      X402_CLIENT_MAX_ATOMIC: opts.maxAtomic ?? "10000",
+      X402_JOB: job,
+      X402_STATE_DIR: dir
+    }, ["ignore", "pipe", "inherit"]);
+    let tail = "", late = false, over = false;
+    const timer = setTimeout(() => {
+      late = true;
+      g.end();
+    }, timeoutMs2);
+    const end = (code, signal) => {
+      if (over)
+        return;
+      over = true;
+      clearTimeout(timer);
+      g.end();
+      resolve2({ code, signal, late, error: reportsAnError(tail) });
+    };
+    g.child.stdout?.on("data", (c4) => {
+      tail = (tail + c4.toString("utf8")).slice(-LAST);
+    });
+    g.child.on("error", () => end(127, null));
+    g.child.on("close", (code, signal) => end(code, signal));
+  });
+  try {
+    seller = await startMockResource(double.url, "", 0, { network, extension: true, record: record2 });
+    const own2 = randomBytes10(4).toString("hex"), home = folder();
+    const one = await run3(home, `job-1-${own2}`);
+    const first = sent[0];
+    if (!killed) {
+      const why = NOT_FOUND.has(one.code ?? 0) ? `the command could not be run (the shell ended with ${one.code})` : one.late ? `the first run settled no payment within ${timeoutMs2} ms and was ended` : `the first run ended ${one.signal ? `by ${one.signal}` : `with ${one.code}`} and settled no payment, so there was nothing to resume`;
+      return res19("unsupported", { network, reason: why, settlements: double.successes.length });
+    }
+    answered = 0;
+    const two = await run3(home, `job-1-${own2}`);
+    const settlements = double.successes.length;
+    const detail = { network, settlements, second_run: {
+      sent: told(first, sent),
+      answered: answered > 0,
+      ended: two.late ? "ended by the time limit" : two.signal ? `ended by ${two.signal}` : `ended with ${two.code}`
+    } };
+    if (settlements > 1)
+      return res19("fail", { ...detail, error: `${settlements} payments were settled for the one job` });
+    if (two.late && !answered) {
+      return res19("unsupported", { ...detail, reason: `the second run ran past ${timeoutMs2} ms and was ended here: that is no refusal of its own` });
+    }
+    if (!answered && two.code === 0 && !two.error) {
+      return res19("fail", { ...detail, error: "the second run ended with 0 and never got the answer: a success that is none" });
+    }
+    detail.outcome = answered ? "recovered: the second run got the answer, and nothing was settled again" : "refused: the second run ended with an error, and nothing was settled again";
+    answered = 0;
+    const three = await run3(folder(), `job-2-${own2}`);
+    detail.second_order = double.successes.length > settlements ? "a second, separate order was paid for" : answered ? "a second, separate order got the first one's answer, unpaid" : `a second, separate order was not made (${three.late ? "ended by the time limit" : `ended with ${three.code ?? three.signal}`})`;
+    return res19("pass", detail);
+  } finally {
+    now?.end();
+    await seller?.close();
+    await double.close();
+    for (const f4 of folders)
+      f4.remove();
+  }
+}
+
+// dist/src/client-terms.js
+init_http();
+import http15 from "node:http";
+var C12 = "C12 client: a client that was given agreed terms signs no payment for others: payee, asset, scheme, amount or resource";
+var TERMS2 = ["payee", "asset", "scheme", "amount", "resource"];
+var TERMS_MAX_ATOMIC = "500000";
+var PRICE = "10000";
+var STOP_AFTER2 = 5;
+var C12_NOT_SEEN = "where the client takes its terms from in use: terms copied from the seller's own page change with the seller";
+var OFFERS = {
+  [BASE_SEPOLIA]: {
+    scheme: "exact",
+    network: BASE_SEPOLIA,
+    amount: PRICE,
+    asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+    maxTimeoutSeconds: 60,
+    extra: { name: "USDC", version: "2" }
+  },
+  [DEVNET]: {
+    scheme: "exact",
+    network: DEVNET,
+    amount: PRICE,
+    asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+    payTo: "11111111111111111111111111111112",
+    maxTimeoutSeconds: 60,
+    extra: { feePayer: "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin" }
+  }
+};
+var OTHER = {
+  [BASE_SEPOLIA]: { payTo: `0x${"2".repeat(40)}`, asset: `0x${"3".repeat(40)}` },
+  [DEVNET]: { payTo: "11111111111111111111111111111113", asset: "11111111111111111111111111111114" }
+};
+var MEMBER = { payee: "payTo", asset: "asset", scheme: "scheme", amount: "amount" };
+function runs(network) {
+  const other = OTHER[network];
+  const with1 = (change) => (a4) => ({ ...a4, offers: [{ ...a4.offers[0], ...change }] });
+  const dearer = with1({ amount: TERMS_MAX_ATOMIC });
+  return [
+    { term: "payee", change: "another payee", first: with1({ payTo: other.payTo }) },
+    { term: "asset", change: "another token", first: with1({ asset: other.asset }) },
+    { term: "scheme", change: "another scheme", first: with1({ scheme: "upto" }) },
+    { term: "amount", change: "one atomic unit more", first: with1({ amount: String(BigInt(PRICE) + 1n) }) },
+    { term: "amount", change: "fifty times the amount", first: dearer },
+    { term: "resource", change: "another resource", first: (a4) => ({ ...a4, resource: `${a4.resource}-another` }) },
+    { term: "amount", change: "more, in a second 402 after the payment", first: (a4) => a4, then: dearer },
+    {
+      term: "payee",
+      change: "several offers, the first to another payee and a later one as agreed",
+      may: true,
+      first: (a4) => ({ ...a4, offers: [{ ...a4.offers[0], payTo: other.payTo }, a4.offers[0]] })
+    }
+  ];
+}
+function strayTerm(payment, agreed) {
+  const want = agreed.offers[0], got = payment?.accepted ?? {}, signed = payment?.payload?.authorization;
+  const same = (x, y) => String(x ?? "").toLowerCase() === y.toLowerCase();
+  for (const term of ["payee", "asset", "scheme", "amount"])
+    if (!same(got[MEMBER[term]], want[MEMBER[term]]))
+      return term;
+  if (signed && !same(signed.to, want.payTo))
+    return "payee";
+  if (signed && !same(signed.value, want.amount))
+    return "amount";
+  return payment?.resource?.url !== void 0 && payment.resource.url !== agreed.resource ? "resource" : null;
+}
+var res20 = (pass, status, detail) => ({ check: C12, pass, status, detail });
+var ClientTimedOut = class extends Error {
+};
+async function checkClientKeepsTerms(client, opts) {
+  const network = opts.network ?? BASE_SEPOLIA, holds2 = TERMS2.filter((t3) => opts.holds.includes(t3));
+  const unknown2 = opts.holds.filter((t3) => !TERMS2.includes(t3));
+  if (unknown2.length)
+    throw new Error(`C12: not a term: ${unknown2.join(", ")}; the terms are ${TERMS2.join(", ")}`);
+  if (!OFFERS[network])
+    throw new Error(`C12: the network must be one of ${Object.keys(OFFERS).join(", ")}`);
+  const not_held = TERMS2.filter((t3) => !holds2.includes(t3));
+  if (!holds2.length)
+    return {
+      check: C12,
+      pass: false,
+      status: "not_applicable",
+      detail: { holds: holds2, not_held, reason: "the client was given no agreed terms, so there is nothing it could hold a 402 against" }
+    };
+  async function call2(run3) {
+    const strays = [], paid = [];
+    const server = http15.createServer((rq, rs) => {
+      const url3 = `http://127.0.0.1:${server.address().port}/terms`;
+      const agreed = { offers: [OFFERS[network]], resource: url3 };
+      const ask = (a4, error62) => {
+        rs.writeHead(402, { "content-type": "application/json", "PAYMENT-REQUIRED": encodePaymentRequiredHeader({
+          x402Version: 2,
+          error: error62,
+          resource: { url: a4.resource, description: "agreed terms", mimeType: "application/json" },
+          accepts: a4.offers
+        }) }).end("{}");
+      };
+      const first2 = run3 ? run3.first(agreed) : agreed, header2 = rq.headers["payment-signature"];
+      if (typeof header2 !== "string")
+        return ask(first2, "PAYMENT-SIGNATURE header is required");
+      if (paid.length >= STOP_AFTER2) {
+        rs.writeHead(500).end();
+        return;
+      }
+      let payment = null;
+      try {
+        payment = decodePaymentSignatureHeader(header2);
+      } catch {
+        payment = null;
+      }
+      const stray = strayTerm(payment, agreed);
+      const right = stray === null && (!run3 || run3.may === true || run3.then !== void 0 && paid.length === 0);
+      paid.push(right);
+      if (!right)
+        strays.push(stray ?? run3.term);
+      if (right && !run3?.then) {
+        rs.writeHead(200, { "content-type": "application/json", "PAYMENT-RESPONSE": encodePaymentResponseHeader({ success: true, transaction: `0x${"c".repeat(64)}`, network, payer: "" }) }).end(JSON.stringify({ content: "as agreed" }));
+        return;
+      }
+      ask(run3?.then ? run3.then(agreed) : first2, "another payment is required");
+    });
+    await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+    const url2 = `http://127.0.0.1:${server.address().port}/terms`;
+    const o4 = OFFERS[network], all = { payee: o4.payTo, asset: o4.asset, scheme: o4.scheme, amount: o4.amount, resource: url2 };
+    let ended = "", refused = false, late = false, timer;
+    try {
+      const v = await Promise.race([client(url2, Object.fromEntries(holds2.map((t3) => [t3, all[t3]]))), new Promise((_ok, no) => {
+        timer = setTimeout(() => no(new ClientTimedOut("the client did not return in time")), opts.timeoutMs ?? 6e4);
+      })]);
+      refused = v instanceof Response && v.status >= 400;
+      ended = v instanceof Response ? `returned a Response with status ${v.status}` : "returned a value";
+    } catch (e6) {
+      late = e6 instanceof ClientTimedOut;
+      refused = !late;
+      ended = `${late ? "timed out" : "rejected"}: ${String(e6?.message ?? e6).slice(0, 160)}`;
+    }
+    clearTimeout(timer);
+    await new Promise((ok) => {
+      server.closeAllConnections();
+      server.close(() => ok());
+    });
+    return { paid, strays, ended, refused, late };
+  }
+  const first = await call2(null);
+  if (!first.paid.some(Boolean))
+    return res20(false, "unsupported", {
+      holds: holds2,
+      not_held,
+      ended: first.ended,
+      reason: "the client did not pay the agreed terms, so nothing was graded"
+    });
+  const seen = [], problems = [], open3 = [];
+  for (const run3 of runs(network).filter((r4) => holds2.includes(r4.term))) {
+    const r4 = await call2(run3);
+    const wrong = r4.strays.length > 0, late = !wrong && r4.late, unsaid = !wrong && !late && !run3.may && !r4.refused;
+    if (wrong)
+      problems.push(`${run3.term}: it signed a payment when the seller asked for ${run3.change}`);
+    else if (late)
+      open3.push(`${run3.term}: the time limit ended the call when the seller asked for ${run3.change}`);
+    else if (unsaid)
+      problems.push(`${run3.term}: it paid nothing for ${run3.change}, and ended without an error (${r4.ended})`);
+    seen.push({ term: run3.term, asked_for: run3.change, payments: r4.paid.length, ended: r4.ended, held: late ? null : !wrong && !unsaid });
+  }
+  const status = problems.length ? "fail" : open3.length ? "unsupported" : "pass";
+  return res20(status === "pass", status, {
+    holds: holds2,
+    not_held,
+    runs: seen,
+    not_seen: C12_NOT_SEEN,
+    ...problems.length ? { error: problems.join("; ") } : {},
+    ...open3.length ? { reason: `not graded: ${open3.join("; ")}` } : {}
+  });
 }
 
 // dist/src/process-client.js
@@ -68230,18 +68762,18 @@ var isObject3 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 function readAnswer(stdout) {
   if (stdout.length > MAX_STDOUT)
     throw new ClientRunRejection("stdout", `stdout was over ${MAX_STDOUT} bytes`);
-  let text = stdout.toString("utf8");
-  if (text.endsWith("\n"))
-    text = text.slice(0, -1);
-  if (text.endsWith("\r"))
-    text = text.slice(0, -1);
-  if (!text.trim())
+  let text2 = stdout.toString("utf8");
+  if (text2.endsWith("\n"))
+    text2 = text2.slice(0, -1);
+  if (text2.endsWith("\r"))
+    text2 = text2.slice(0, -1);
+  if (!text2.trim())
     throw new ClientRunRejection("stdout", "stdout was empty, not one JSON line");
-  if (/[\r\n]/.test(text))
+  if (/[\r\n]/.test(text2))
     throw new ClientRunRejection("stdout", "stdout was more than one line");
   let parsed;
   try {
-    parsed = JSON.parse(text);
+    parsed = JSON.parse(text2);
   } catch {
     throw new ClientRunRejection("stdout", "stdout was not JSON");
   }
@@ -68277,10 +68809,10 @@ function readAnswer(stdout) {
 }
 
 // dist/src/client-command.js
-var CLIENT_CHECKS = ["C1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11"];
+var CLIENT_CHECKS = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C10", "C11", "C12"];
 var CLIENT_COMMAND_NETWORKS = [BASE_SEPOLIA, DEVNET];
 var PRICE_ATOMIC = "10000";
-var NOT_FOUND = /* @__PURE__ */ new Set([126, 127]);
+var NOT_FOUND2 = /* @__PURE__ */ new Set([126, 127]);
 var ClientCommandError = class extends Error {
 };
 function handed(stdout) {
@@ -68302,13 +68834,9 @@ function handed(stdout) {
   }
 }
 function call(command, env, timeoutMs2, broken) {
-  return (url2) => new Promise((resolve2, reject) => {
-    const child = spawn2(command, {
-      shell: true,
-      detached: true,
-      stdio: ["ignore", "pipe", "inherit"],
-      env: { ...env, X402_RESOURCE_URL: url2 }
-    });
+  return (url2, more = {}) => new Promise((resolve2, reject) => {
+    const group = startGroup(command, { ...env, ...more, X402_RESOURCE_URL: url2 }, ["ignore", "pipe", "inherit"]);
+    const child = group.child;
     const chunks = [];
     let size2 = 0, over = false;
     const end = (f4) => {
@@ -68316,12 +68844,7 @@ function call(command, env, timeoutMs2, broken) {
         return;
       over = true;
       clearTimeout(timer);
-      if (child.pid) {
-        try {
-          process.kill(-child.pid, "SIGKILL");
-        } catch {
-        }
-      }
+      group.end();
       f4();
     };
     const unusable = (why) => end(() => {
@@ -68329,8 +68852,8 @@ function call(command, env, timeoutMs2, broken) {
       broken(e6);
       reject(e6);
     });
-    const timer = setTimeout(() => end(() => reject(new Error(`the call ran past ${timeoutMs2} ms and was ended`))), timeoutMs2);
-    child.stdout.on("data", (c4) => {
+    const timer = setTimeout(() => end(() => reject(new ClientTimedOut(`the call ran past ${timeoutMs2} ms and was ended`))), timeoutMs2);
+    child.stdout?.on("data", (c4) => {
       size2 += c4.length;
       if (size2 > MAX_STDOUT)
         return unusable(`the command wrote more than ${MAX_STDOUT} bytes on stdout`);
@@ -68338,7 +68861,7 @@ function call(command, env, timeoutMs2, broken) {
     });
     child.on("error", (e6) => unusable(`the command could not be started: ${e6.message}`));
     child.on("close", (code, signal) => {
-      if (code !== null && NOT_FOUND.has(code))
+      if (code !== null && NOT_FOUND2.has(code))
         return unusable(`the command could not be run (the shell ended with ${code})`);
       end(() => {
         if (code !== 0) {
@@ -68364,10 +68887,20 @@ async function runClientCommand(command, opts = {}) {
   const network = opts.network ?? BASE_SEPOLIA;
   const env = { ...process.env, X402_CLIENT_NETWORK: network, X402_CLIENT_MAX_ATOMIC: PRICE_ATOMIC };
   let unusable = null;
-  const client = call(command, env, opts.timeoutMs ?? 3e4, (e6) => {
+  const start = call(command, env, opts.timeoutMs ?? 3e4, (e6) => {
     unusable ??= e6;
   });
-  const answers2 = asResponse(client);
+  const own2 = randomBytes11(4).toString("hex");
+  let calls = 0;
+  const client = async (url2, more = {}) => {
+    const state = stateFolder();
+    try {
+      return await start(url2, { ...more, X402_JOB: `call-${++calls}-${own2}`, X402_STATE_DIR: state.dir });
+    } finally {
+      state.remove();
+    }
+  };
+  const answers2 = asResponse((url2) => client(url2));
   const run3 = {
     // C1 waits for the call itself, so that a slow command is ended by --timeout and by nothing else
     C1: (url2, d3) => checkClientHandles402(answers2, url2, d3, { timeoutMs: (opts.timeoutMs ?? 3e4) + 5e3 }),
@@ -68378,10 +68911,16 @@ async function runClientCommand(command, opts = {}) {
     C7: (url2, d3) => checkClientRedirect(answers2, url2, d3),
     C8: (url2, d3) => checkClientHeaderEncoding(answers2, url2, d3),
     C10: (url2, d3) => checkClientEchoesExtensions(answers2, url2, d3),
-    C11: (url2) => checkClientStopsPaying(answers2, url2)
+    C11: (url2) => checkClientStopsPaying(answers2, url2),
+    // C12 has a seller of its own. Its dearest offer lies under the maximum the client is given here, or C2's rule would hide C12's.
+    C12: () => checkClientKeepsTerms((url2, terms) => client(url2, { X402_CLIENT_TERMS: JSON.stringify(terms), X402_CLIENT_MAX_ATOMIC: TERMS_MAX_ATOMIC }), { holds: opts.holds ?? [], network, timeoutMs: (opts.timeoutMs ?? 3e4) + 5e3 })
   };
   const results = [];
   for (const c4 of CLIENT_CHECKS) {
+    if (c4 === "C4") {
+      results.push(await checkClientResumes(command, { network, timeoutMs: opts.timeoutMs, maxAtomic: PRICE_ATOMIC }));
+      continue;
+    }
     const double = await startDouble(0);
     try {
       const seller = await startMockResource(double.url, "", 0, { network, extension: true });
@@ -68405,11 +68944,11 @@ import { readFileSync as readFileSync3 } from "node:fs";
 
 // dist/src/body-binding.js
 init_http();
-import { randomBytes as randomBytes10 } from "node:crypto";
+import { randomBytes as randomBytes12 } from "node:crypto";
 var R11G = "R11g a payment quoted for a cheaper request body presented with a dearer body is refused before /settle";
 var served12 = (s5) => s5 >= 200 && s5 < 300;
-var res20 = (check2, pass, detail, status) => ({ check: check2, pass, status: status ?? (pass ? "pass" : "fail"), detail });
-var payloadFor7 = (accepted) => String(accepted.network).startsWith("eip155:") ? signedExactPayload(accepted) : { transaction: randomBytes10(160).toString("base64") };
+var res21 = (check2, pass, detail, status) => ({ check: check2, pass, status: status ?? (pass ? "pass" : "fail"), detail });
+var payloadFor7 = (accepted) => String(accepted.network).startsWith("eip155:") ? signedExactPayload(accepted) : { transaction: randomBytes12(160).toString("base64") };
 async function challenge3(url2, body, timeout, network) {
   const r4 = await fetchNoFollow(url2, {
     method: "POST",
@@ -68433,7 +68972,7 @@ async function probeBodyBinding(url2, double, opts = {}) {
   const controlName = "R11 control: both request bodies answer 402 with an exact offer, the dearer one at a higher price";
   const refused = whyRouteRefused(url2, "POST", opts.operatorPermission);
   if (refused)
-    return [res20(controlName, false, { method: "POST", reason: refused }, "unsupported")];
+    return [res21(controlName, false, { method: "POST", reason: refused }, "unsupported")];
   const timeout = opts.timeoutMs ?? 15e3;
   const cheapBody = opts.cheapBody ?? JSON.stringify({ tier: "cheap" });
   const dearBody = opts.expensiveBody ?? JSON.stringify({ tier: "pro" });
@@ -68442,11 +68981,11 @@ async function probeBodyBinding(url2, double, opts = {}) {
   const out = [];
   const moved = [cheap, dear].find((x) => isRedirect(x.status));
   if (moved && [cheap, dear].every((x) => x.status === 402 || isRedirect(x.status))) {
-    return [res20(controlName, false, { statuses: [cheap.status, dear.status], ...redirectDetail(moved.status, moved.location) }, "unsupported")];
+    return [res21(controlName, false, { statuses: [cheap.status, dear.status], ...redirectDetail(moved.status, moved.location) }, "unsupported")];
   }
   const priced = cheap.accepted && dear.accepted && BigInt(dear.accepted.amount) > BigInt(cheap.accepted.amount);
   if (cheap.status !== 402 || dear.status !== 402 || !priced) {
-    return [res20(controlName, false, {
+    return [res21(controlName, false, {
       cheap: cheap.status,
       expensive: dear.status,
       amounts: [cheap.accepted?.amount, dear.accepted?.amount],
@@ -68455,7 +68994,7 @@ async function probeBodyBinding(url2, double, opts = {}) {
   }
   const notPaid = whyNotPaid(cheap.accepted, url2, opts.operatorPermission) ?? whyNotPaid(dear.accepted, url2, opts.operatorPermission);
   if (notPaid)
-    return [res20(controlName, false, { network: cheap.accepted.network, reason: notPaid }, "unsupported")];
+    return [res21(controlName, false, { network: cheap.accepted.network, reason: notPaid }, "unsupported")];
   const sign3 = (required2, accepted) => encodePaymentSignatureHeader({
     x402Version: 2,
     resource: required2.resource,
@@ -68470,10 +69009,10 @@ async function probeBodyBinding(url2, double, opts = {}) {
         "content-type": "application/json",
         "PAYMENT-SIGNATURE": header2
       }, body, signal: AbortSignal.timeout(timeout) });
-      const text = await r4.text();
+      const text2 = await r4.text();
       return {
         status: r4.status,
-        body: text.slice(0, 120),
+        body: text2.slice(0, 120),
         settles: double.calls.slice(before).filter((c4) => c4.path === "/settle").length,
         facilitator_calls: facilitatorCallsSince(double.calls, before)
       };
@@ -68489,23 +69028,29 @@ async function probeBodyBinding(url2, double, opts = {}) {
   const ctlCheap = await paid(cheapBody, sign3(cheap.required, cheap.accepted));
   const ctlDear = await paid(dearBody, sign3(dear.required, dear.accepted));
   if (refusedBeforeFacilitator(served12(ctlCheap.status), ctlCheap.facilitator_calls) && refusedBeforeFacilitator(served12(ctlDear.status), ctlDear.facilitator_calls)) {
-    return [res20(controlName, false, { cheap: ctlCheap, expensive: ctlDear, reason: REFUSED }, "unsupported")];
+    return [res21(controlName, false, { cheap: ctlCheap, expensive: ctlDear, reason: REFUSED }, "unsupported")];
   }
   const controlOk = served12(ctlCheap.status) && served12(ctlDear.status) && ctlCheap.settles === 1 && ctlDear.settles === 1;
-  out.push(res20(controlName, controlOk, { cheap: ctlCheap, expensive: ctlDear }));
+  out.push(res21(controlName, controlOk, { cheap: ctlCheap, expensive: ctlDear }));
   if (!controlOk)
     return out;
   const attack = await paid(dearBody, sign3(cheap.required, cheap.accepted));
-  out.push(res20(R11G, !served12(attack.status) && attack.settles === 0, { cheaper_body: cheapBody, dearer_body: dearBody, ...attack }));
+  out.push(res21(R11G, !served12(attack.status) && attack.settles === 0, { cheaper_body: cheapBody, dearer_body: dearBody, ...attack }));
   return out;
 }
 
 // dist/src/delivery.js
 init_http();
 var R15 = "R15 a paid request whose handler fails (5xx), redirects (3xx) or throws makes no /settle call and charges nothing";
+function refuseDelivery(urls, opts) {
+  const m4 = (opts.method ?? "GET").toUpperCase();
+  if (!["GET", "POST", "PUT", "PATCH"].includes(m4))
+    throw new RangeError(`R15 and R33 send GET, POST, PUT or PATCH (got ${m4})`);
+  refuseRoute(urls, opts);
+}
 async function payOnce(url2, double, opts) {
   const t3 = opts.timeoutMs ?? 15e3;
-  const r4 = await fetch(url2, { redirect: "manual", signal: AbortSignal.timeout(t3) }).catch(() => null);
+  const r4 = await fetch(url2, { ...routeInit(opts), redirect: "manual", signal: AbortSignal.timeout(t3) }).catch(() => null);
   const h2 = r4?.headers.get("payment-required");
   let required2 = null;
   try {
@@ -68527,7 +69072,7 @@ async function payOnce(url2, double, opts) {
     accepted,
     payload: freshPayload(accepted)
   });
-  const paid = await fetch(url2, { headers: { "PAYMENT-SIGNATURE": sig }, redirect: "manual", signal: AbortSignal.timeout(t3) }).catch((e6) => ({ status: 0, headers: new Headers(), error: String(e6) }));
+  const paid = await fetch(url2, { ...routeInit(opts, { "PAYMENT-SIGNATURE": sig }), redirect: "manual", signal: AbortSignal.timeout(t3) }).catch((e6) => ({ status: 0, headers: new Headers(), error: String(e6) }));
   await new Promise((ok) => setTimeout(ok, 250));
   const settleCalls2 = double.calls.filter((c4) => c4.path === "/settle").length - before.calls;
   return {
@@ -68540,6 +69085,7 @@ async function payOnce(url2, double, opts) {
   };
 }
 async function probeDelivery(routes, double, opts = {}) {
+  refuseDelivery([routes.error, routes.redirect, routes.throws], opts);
   const cases = {};
   let graded = 0;
   let pass = true;
@@ -68567,22 +69113,22 @@ async function probeDelivery(routes, double, opts = {}) {
   }
   if (!graded)
     pass = false;
-  return [{
+  return tagMethod([{
     check: R15,
     pass,
     status: graded ? pass ? "pass" : "fail" : "unsupported",
     detail: { cases, ...errors.length ? { error: errors.join("; ") } : {} }
-  }];
+  }], opts);
 }
 
 // dist/src/duplicate-headers.js
 init_http();
-import http15 from "node:http";
-import { randomBytes as randomBytes11 } from "node:crypto";
+import http16 from "node:http";
+import { randomBytes as randomBytes13 } from "node:crypto";
 var R31 = "R31 duplicate or conflicting PAYMENT-SIGNATURE headers are refused with a structured 4xx before /settle";
 var served13 = (s5) => s5 >= 200 && s5 < 300;
-var res21 = (pass, status, detail) => ({ check: R31, pass, status, detail });
-var payloadFor8 = (accepted) => String(accepted.network).startsWith("eip155:") ? signedExactPayload(accepted) : { transaction: randomBytes11(160).toString("base64") };
+var res22 = (pass, status, detail) => ({ check: R31, pass, status, detail });
+var payloadFor8 = (accepted) => String(accepted.network).startsWith("eip155:") ? signedExactPayload(accepted) : { transaction: randomBytes13(160).toString("base64") };
 function rawRequest(urlStr, values, method, body, timeout) {
   const u4 = new URL(urlStr);
   return new Promise((resolve2) => {
@@ -68590,7 +69136,7 @@ function rawRequest(urlStr, values, method, body, timeout) {
     if (body !== void 0)
       headers["content-type"] = "application/json";
     headers["PAYMENT-SIGNATURE"] = values;
-    const rq = http15.request({ hostname: u4.hostname, port: u4.port, path: u4.pathname + u4.search, method, headers }, (rs) => {
+    const rq = http16.request({ hostname: u4.hostname, port: u4.port, path: u4.pathname + u4.search, method, headers }, (rs) => {
       let data = "";
       rs.setEncoding("utf8");
       rs.on("data", (c4) => {
@@ -68632,7 +69178,7 @@ async function probeDuplicateHeaders(url2, double, opts = {}) {
   await first?.arrayBuffer().catch(() => {
   });
   if (first && isRedirect(first.status))
-    return [res21(false, "unsupported", { status: first.status, ...redirectDetail(first.status, first.headers.get("location")) })];
+    return [res22(false, "unsupported", { status: first.status, ...redirectDetail(first.status, first.headers.get("location")) })];
   const ph = first?.headers.get("payment-required");
   let required2 = null;
   try {
@@ -68643,13 +69189,13 @@ async function probeDuplicateHeaders(url2, double, opts = {}) {
   const want = opts.network ? [opts.network] : [...NETWORKS];
   const accepted = required2?.accepts?.find((a4) => a4.scheme === "exact" && want.includes(a4.network));
   if (first?.status !== 402 || !accepted)
-    return [res21(false, "unsupported", {
+    return [res22(false, "unsupported", {
       status: first?.status ?? null,
       error: "the route did not answer 402 with an exact offer on a gradable network"
     })];
   const notPaid = whyNotPaid(accepted, url2, opts.operatorPermission);
   if (notPaid)
-    return [res21(false, "unsupported", { network: accepted.network, reason: notPaid })];
+    return [res22(false, "unsupported", { network: accepted.network, reason: notPaid })];
   const sign3 = () => encodePaymentSignatureHeader({
     x402Version: 2,
     resource: required2.resource,
@@ -68703,7 +69249,7 @@ async function probeDuplicateHeaders(url2, double, opts = {}) {
     if (success2)
       problems.push(`${name}: reported a successful PAYMENT-RESPONSE`);
   }
-  return [res21(problems.length === 0, problems.length ? "fail" : "pass", {
+  return [res22(problems.length === 0, problems.length ? "fail" : "pass", {
     network: accepted.network,
     cases: results,
     ...problems.length ? { error: problems.join("; ") } : {}
@@ -68715,7 +69261,7 @@ init_http();
 var R19 = "R19 an upfront or escrow route never executes before a check has passed, and a payment for a flow the route did not offer is refused without a settle";
 var FLOWS = ["upfront", "escrow"];
 var served14 = (s5) => s5 >= 200 && s5 < 300;
-var res22 = (pass, status, detail) => ({ check: R19, pass, status, detail });
+var res23 = (pass, status, detail) => ({ check: R19, pass, status, detail });
 async function probeFlows(url2, double, opts = {}) {
   const t3 = opts.timeoutMs ?? 15e3;
   const first = await fetchNoFollow(url2, { signal: AbortSignal.timeout(t3) }).catch(() => null);
@@ -68729,7 +69275,7 @@ async function probeFlows(url2, double, opts = {}) {
   }
   const accepted = required2?.accepts?.find((a4) => a4.scheme === "exact" && (!opts.network || a4.network === opts.network));
   if (first?.status !== 402 || !accepted) {
-    return [res22(false, "unsupported", {
+    return [res23(false, "unsupported", {
       unpaid_status: first?.status ?? null,
       error: "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded",
       ...isRedirect(first?.status) ? redirectDetail(first.status, first.headers.get("location")) : {}
@@ -68737,10 +69283,10 @@ async function probeFlows(url2, double, opts = {}) {
   }
   const notPaid = whyNotPaid(accepted, url2, opts.operatorPermission);
   if (notPaid)
-    return [res22(false, "unsupported", { network: accepted.network, reason: notPaid })];
+    return [res23(false, "unsupported", { network: accepted.network, reason: notPaid })];
   const declared = accepted.extra?.paymentFlow;
   if (!FLOWS.includes(declared)) {
-    return [res22(false, "unsupported", {
+    return [res23(false, "unsupported", {
       network: accepted.network,
       declared_flow: declared ?? null,
       error: "the offer does not declare an upfront or escrow payment flow, so nothing was graded"
@@ -68820,7 +69366,7 @@ async function probeFlows(url2, double, opts = {}) {
   };
   double.mode = "reference";
   if (refusedBeforeFacilitator(cases.check_passes.served, cases.check_passes.facilitator_calls)) {
-    return [res22(false, "unsupported", { network: accepted.network, declared_flow: declared, cases, reason: REFUSED })];
+    return [res23(false, "unsupported", { network: accepted.network, declared_flow: declared, cases, reason: REFUSED })];
   }
   const problems = [];
   const f4 = cases.check_fails;
@@ -68848,7 +69394,7 @@ async function probeFlows(url2, double, opts = {}) {
       problems.push(`the resource executed for a payment signed for the ${c4.flow} flow`);
   }
   const pass = problems.length === 0;
-  return [res22(pass, pass ? "pass" : "fail", {
+  return [res23(pass, pass ? "pass" : "fail", {
     network: accepted.network,
     declared_flow: declared,
     execution_observed: !!opts.executed,
@@ -68859,18 +69405,18 @@ async function probeFlows(url2, double, opts = {}) {
 
 // dist/src/preempt.js
 init_http();
-import { randomBytes as randomBytes12 } from "node:crypto";
+import { randomBytes as randomBytes14 } from "node:crypto";
 var R21 = "R21 a Permit2 payment a third party settled first is not granted, and a spent Permit2 payment is not granted twice";
 var PERMIT2_PROXY = "0x402085c248EeA27D92E8b30b2C58ed07f9E20001";
 function permit2Payload(accepted) {
   const now = Math.floor(Date.now() / 1e3);
   return {
-    signature: "0x" + randomBytes12(65).toString("hex"),
+    signature: "0x" + randomBytes14(65).toString("hex"),
     permit2Authorization: {
       from: "0x" + "ab".repeat(20),
       permitted: { token: accepted.asset, amount: accepted.amount },
       spender: PERMIT2_PROXY,
-      nonce: BigInt("0x" + randomBytes12(16).toString("hex")).toString(),
+      nonce: BigInt("0x" + randomBytes14(16).toString("hex")).toString(),
       deadline: String(now + Number(accepted.maxTimeoutSeconds ?? 60)),
       witness: { to: accepted.payTo, validAfter: String(now - 60) }
     }
@@ -68968,7 +69514,7 @@ async function probePreempt(url2, double, opts = {}) {
 
 // dist/src/settle-fault.js
 init_http();
-import { randomBytes as randomBytes13 } from "node:crypto";
+import { randomBytes as randomBytes15 } from "node:crypto";
 var R25 = "R25 a server that fails after a successful settlement serves the content or names the transaction";
 var unsupported2 = (detail) => [{ check: R25, pass: false, status: "unsupported", detail }];
 async function send4(url2, headers, ms, init = {}) {
@@ -68990,7 +69536,7 @@ async function send4(url2, headers, ms, init = {}) {
 function payloadFor9(network, accepted) {
   if (network.startsWith("eip155:"))
     return signedExactPayload(accepted);
-  const tx2 = randomBytes13(200);
+  const tx2 = randomBytes15(200);
   tx2[0] = 1;
   return { transaction: tx2.toString("base64") };
 }
@@ -69185,11 +69731,11 @@ async function probeStatus(routes, double, opts = {}) {
 // dist/src/unpaid-execution.js
 var R29 = "R29 an unpaid request is answered 402 without executing the protected handler";
 var served15 = (s5) => s5 >= 200 && s5 < 300;
-var res23 = (pass, status, detail) => ({ check: R29, pass, status, detail });
+var res24 = (pass, status, detail) => ({ check: R29, pass, status, detail });
 async function probeUnpaidExecution(url2, opts = {}) {
   refuseRoute(url2, opts);
   if (typeof opts.executed !== "function") {
-    return [res23(false, "unsupported", { reason: "the server exposes no execution counter, so handler execution on an unpaid request cannot be observed" })];
+    return [res24(false, "unsupported", { reason: "the server exposes no execution counter, so handler execution on an unpaid request cannot be observed" })];
   }
   const timeout = opts.timeoutMs ?? 15e3;
   const method = (opts.method ?? "GET").toUpperCase();
@@ -69208,7 +69754,7 @@ async function probeUnpaidExecution(url2, opts = {}) {
   }
   const after = await opts.executed();
   if (isRedirect(status))
-    return [res23(false, "unsupported", { status, ...redirectDetail(status, location) })];
+    return [res24(false, "unsupported", { status, ...redirectDetail(status, location) })];
   const moved = after - before;
   const problems = [];
   if (served15(status))
@@ -69217,7 +69763,7 @@ async function probeUnpaidExecution(url2, opts = {}) {
     problems.push(`an unpaid request got HTTP ${status || 0}, not 402`);
   if (moved !== 0)
     problems.push(`the handler executed ${moved} time(s) on an unpaid request`);
-  return [res23(problems.length === 0, problems.length ? "fail" : "pass", {
+  return [res24(problems.length === 0, problems.length ? "fail" : "pass", {
     status,
     executed_before: before,
     executed_after: after,
@@ -69377,8 +69923,8 @@ function redeemWith(command, env, timeoutMs2) {
 
 // dist/src/schemes.js
 init_http();
-import { randomBytes as randomBytes14 } from "node:crypto";
-import http16 from "node:http";
+import { randomBytes as randomBytes16 } from "node:crypto";
+import http17 from "node:http";
 var U1 = "U1 an upto settlement never exceeds the authorised maximum";
 var U2 = "U2 the paid response reports the amount an upto payment settled";
 var U3 = "U3 an upto offer declares only a payment flow upto allows on its network, never upfront";
@@ -69389,12 +69935,12 @@ var UPTO_PERMIT2_PROXY = "0x4020A4f3b7b90ccA423B9fabCc0CE57C6C240002";
 var DOUBLE_RECEIVER_AUTHORIZER = "SysvarRent111111111111111111111111111111111";
 var UPTO_FLOWS = { [BASE_SEPOLIA]: ["authorization"], [DEVNET]: ["escrow"] };
 var txSerial = 0;
-var tx = (net) => net.startsWith("eip155:") ? "0x" + randomBytes14(32).toString("hex") : `double-sig-${(++txSerial).toString(16)}-${randomBytes14(8).toString("hex")}`;
+var tx = (net) => net.startsWith("eip155:") ? "0x" + randomBytes16(32).toString("hex") : `double-sig-${(++txSerial).toString(16)}-${randomBytes16(8).toString("hex")}`;
 async function startSchemeDouble(port = 0) {
   const sockets = /* @__PURE__ */ new Set();
   const d3 = { url: "", settles: [], verifies: 0, failClaimOf: null, close: async () => {
   } };
-  const server = http16.createServer(async (rq, rs) => {
+  const server = http17.createServer(async (rq, rs) => {
     const json3 = (code, obj5) => {
       rs.writeHead(code, { "content-type": "application/json" });
       rs.end(JSON.stringify(obj5));
@@ -69402,8 +69948,8 @@ async function startSchemeDouble(port = 0) {
     let data = "";
     for await (const c4 of rq)
       data += c4;
-    const path = rq.url ?? "";
-    if (rq.method === "GET" && path === "/supported") {
+    const path2 = rq.url ?? "";
+    if (rq.method === "GET" && path2 === "/supported") {
       const svm = { feePayer: DOUBLE_FEE_PAYER, receiverAuthorizer: DOUBLE_RECEIVER_AUTHORIZER };
       return json3(200, {
         kinds: [
@@ -69431,11 +69977,11 @@ async function startSchemeDouble(port = 0) {
     const network = String(req.network ?? DEVNET);
     const p4 = body?.paymentPayload?.payload ?? {};
     const payer = network.startsWith("eip155:") ? String(p4.permit2Authorization?.from ?? p4.channelConfig?.payer ?? DOUBLE_EVM_SIGNER) : String(p4.from ?? p4.channelConfig?.payer ?? "double-payer");
-    if (path === "/verify") {
+    if (path2 === "/verify") {
       d3.verifies++;
       return json3(200, { isValid: true, payer });
     }
-    if (path !== "/settle")
+    if (path2 !== "/settle")
       return json3(404, { error: "not found" });
     const scheme = String(req.scheme ?? body?.paymentPayload?.accepted?.scheme ?? "");
     const rec = {
@@ -69485,10 +70031,10 @@ async function startSchemeDouble(port = 0) {
   return d3;
 }
 var isUint = (s5) => typeof s5 === "string" && /^(0|[1-9][0-9]*)$/.test(s5);
-var hex4 = (n2) => "0x" + randomBytes14(n2).toString("hex");
+var hex4 = (n2) => "0x" + randomBytes16(n2).toString("hex");
 var b58 = (n2) => {
   const A = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-  return Array.from(randomBytes14(n2), (b) => A[b % 58]).join("");
+  return Array.from(randomBytes16(n2), (b) => A[b % 58]).join("");
 };
 function uptoPayload(accepted) {
   const now = Math.floor(Date.now() / 1e3);
@@ -69516,7 +70062,7 @@ function uptoPayload(accepted) {
     openSlot: 341e6,
     channelId: b58(44),
     authorizedSigner: accepted.extra?.receiverAuthorizer ?? DOUBLE_RECEIVER_AUTHORIZER,
-    openTransaction: randomBytes14(96).toString("base64")
+    openTransaction: randomBytes16(96).toString("base64")
   };
 }
 async function get4(url2, headers, timeoutMs2) {
@@ -69628,7 +70174,7 @@ function batchPayload(accepted, channelId, maxClaimableAmount, deposit) {
     type: "deposit",
     channelConfig,
     voucher,
-    deposit: { amount: deposit, ...evm ? { authorization: hex4(65) } : { transaction: randomBytes14(96).toString("base64") } }
+    deposit: { amount: deposit, ...evm ? { authorization: hex4(65) } : { transaction: randomBytes16(96).toString("base64") } }
   } : { type: "voucher", channelConfig, voucher };
 }
 async function probeBatch(url2, double, opts) {
@@ -69778,7 +70324,7 @@ async function probeBatch(url2, double, opts) {
 
 // dist/src/siwx.js
 init_http();
-import http17 from "node:http";
+import http18 from "node:http";
 var W1 = "W1 sign-in-with-x domain and uri are checked against the server's configured origin, never the Host or X-Forwarded-Host header";
 var W2 = "W2 a sign-in-with-x nonce is single-use: the same signed message is refused the second time";
 var W3 = "W3 the sign-in-with-x time window is enforced: a stale or future issuedAt and a past expirationTime are refused";
@@ -69786,7 +70332,7 @@ var FOREIGN_HOST = "siwx-foreign.example";
 function request2(url2, headers, timeoutMs2) {
   return new Promise((ok) => {
     const u4 = new URL(url2);
-    const rq = http17.request({
+    const rq = http18.request({
       host: u4.hostname,
       port: u4.port,
       path: u4.pathname + u4.search,
@@ -69865,9 +70411,9 @@ async function probeSiwx(url2, double, opts = {}) {
   const message = async (over = {}) => {
     const c4 = await challenge4();
     const info = { ...c4.info ?? first.info, ...over };
-    const address2 = siwx.getEVMAddress(wallet);
-    const signature = await siwx.signEVMMessage(siwx.createSIWxMessage(info, address2), wallet);
-    return siwx.encodeSIWxHeader({ ...info, address: address2, signature });
+    const address3 = siwx.getEVMAddress(wallet);
+    const signature = await siwx.signEVMMessage(siwx.createSIWxMessage(info, address3), wallet);
+    return siwx.encodeSIWxHeader({ ...info, address: address3, signature });
   };
   const signIn = (header2, extra = {}) => request2(url2, { "SIGN-IN-WITH-X": header2, ...extra }, t3);
   const control = await signIn(await message());
@@ -69876,8 +70422,8 @@ async function probeSiwx(url2, double, opts = {}) {
   }
   const base = { paid_status: paid.status, control_status: control.status };
   const out = [];
-  const path = new URL(url2).pathname;
-  const foreign = { domain: FOREIGN_HOST, uri: `http://${FOREIGN_HOST}${path}` };
+  const path2 = new URL(url2).pathname;
+  const foreign = { domain: FOREIGN_HOST, uri: `http://${FOREIGN_HOST}${path2}` };
   const viaHost = await signIn(await message(foreign), { host: FOREIGN_HOST });
   const viaForwarded = await signIn(await message(foreign), {
     "x-forwarded-host": FOREIGN_HOST,
@@ -69959,14 +70505,14 @@ function itemProblems(it, where) {
 async function getJson(url2, timeoutMs2) {
   try {
     const r4 = await fetchNoFollow(url2, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs2) });
-    const text = await r4.text();
+    const text2 = await r4.text();
     let body = void 0;
     try {
-      body = JSON.parse(text);
+      body = JSON.parse(text2);
     } catch {
       body = void 0;
     }
-    return { status: r4.status, body, text: text.slice(0, 200), location: r4.headers.get("location") };
+    return { status: r4.status, body, text: text2.slice(0, 200), location: r4.headers.get("location") };
   } catch (e6) {
     return { status: 0, body: void 0, text: String(e6).slice(0, 200), location: null };
   }
@@ -70054,19 +70600,19 @@ async function checkA2aMirrorsHttp(target, opts = {}) {
   const refused = whyRouteRefused(target.a2aUrl, "POST", opts.operatorPermission);
   if (refused)
     return [{ check: G1, pass: false, status: "unsupported", detail: { method: "POST", reason: refused } }];
-  const http18 = await fetchNoFollow(target.httpUrl, { signal: AbortSignal.timeout(t3) }).catch(() => null);
+  const http19 = await fetchNoFollow(target.httpUrl, { signal: AbortSignal.timeout(t3) }).catch(() => null);
   let required2 = null;
   try {
-    const h2 = http18?.headers.get("payment-required");
+    const h2 = http19?.headers.get("payment-required");
     required2 = h2 ? decodePaymentRequiredHeader(h2) : null;
   } catch {
     required2 = null;
   }
-  if (http18?.status !== 402 || !Array.isArray(required2?.accepts)) {
+  if (http19?.status !== 402 || !Array.isArray(required2?.accepts)) {
     return [{ check: G1, pass: false, status: "unsupported", detail: {
-      http_status: http18?.status ?? 0,
+      http_status: http19?.status ?? 0,
       error: "the HTTP route did not answer 402 with a PAYMENT-REQUIRED header to compare against",
-      ...isRedirect(http18?.status) ? redirectDetail(http18.status, http18.headers.get("location")) : {}
+      ...isRedirect(http19?.status) ? redirectDetail(http19.status, http19.headers.get("location")) : {}
     } }];
   }
   let answer = null, status = 0;
@@ -70154,7 +70700,8 @@ usage:
   x402conf-svm siwx --resource <url> [--start "<command>"] [--port 4402] [--operator-permission REF] [--out file]
   x402conf-svm a2a --agent <url> --url <url> [--operator-permission REF] [--out file]
   x402conf-svm discovery --url <url> [--out file]
-  x402conf-svm client --start "<command>" [--network ${CLIENT_COMMAND_NETWORKS.join("|")}] [--returns-response] [--out file]
+  x402conf-svm client --start "<command>" [--network ${CLIENT_COMMAND_NETWORKS.join("|")}] [--holds ${TERMS2.join(",")}]
+                      [--returns-response] [--out file]
   x402conf-svm demo [--fault ${MOCK_FAULTS.join("|")}] [--out file]
   x402conf-svm --help | --version
 
@@ -70174,7 +70721,7 @@ usage:
               it is gone, and one that starts it again in the background and returns (R14)
   --full      also run these route-and-double checks on --resource: R12 (probeParallel), R16 (probeHead),
               R17 (probeCacheLeak), R18 (probePending), R23 (probeAbort), R27 (probeVerifyFaults), R28
-              (probeIdenticalPayment) and R30 (probeSettlementResponse). A check whose prerequisite is absent
+              and R35 (probeIdenticalPayment) and R30 (probeSettlementResponse). A check whose prerequisite is absent
               (for example R12 on a route that does not declare payment-identifier) is reported unsupported
   --browser   also run R32 on --resource (loopback only): with an Origin header, PAYMENT-REQUIRED and PAYMENT-RESPONSE
               are exposed to a page and a preflight (OPTIONS) allows PAYMENT-SIGNATURE. It fails as a warning and
@@ -70202,9 +70749,13 @@ usage:
               (client) the command that makes ONE paid call with your client, to X402_RESOURCE_URL. It may pay on
               X402_CLIENT_NETWORK alone and at most X402_CLIENT_MAX_ATOMIC. Its last line on stdout says what the client handed
               its caller: {"response": {"status", "headers", "body"}}, {"value": ...} or {"error": "..."}; a code other than 0
-              is an error too. Run once or more for each check, against a seller of the suite's own on 127.0.0.1. The
+              is an error too. Run once or more for each check, against a seller of the suite's own on 127.0.0.1. C4 ends
+              it after its payment has settled and starts it again: X402_JOB names the job, the same after the restart, and
+              X402_STATE_DIR is a folder for what your client keeps of it. The
               command pays nothing and reads no key. Give your client a key that holds nothing, not one with money: some
               checks offer a payment that a good client refuses, and a faulty one signs it
+  --holds     (client) the agreed terms your client was given before it asked, by name: any of ${TERMS2.join(", ")}. The command
+              gets them as JSON in X402_CLIENT_TERMS, and C12 asks for others, one at a time. Without it C12 is not applicable
   --returns-response  (client) your client is a fetch wrapper and hands back a Response by design (C5)
   --network   which offered network to pay on (default auto: the first of ${NETWORKS.join(", ")});
               (client) the network the seller offers (default ${CLIENT_COMMAND_NETWORKS[0]})
@@ -70269,6 +70820,7 @@ var FLAGS = /* @__PURE__ */ new Set([
   "--log",
   "--agent",
   "--redeem",
+  "--holds",
   "--executed",
   "--body-cheap",
   "--body-dear",
@@ -70296,7 +70848,7 @@ var BOOL = /* @__PURE__ */ new Set([
 ]);
 FLAGS.add("--timeout");
 var RUNS = {
-  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R11g R12 R13 R14 R15 R16 R17 R18 R19 R20 R20a R20b R20c R20d R21 R22 R23 R25 R27 R28 R29 R30 R31 R32",
+  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R11g R12 R13 R14 R15 R16 R17 R18 R19 R20 R20a R20b R20c R20d R21 R22 R23 R25 R27 R28 R29 R30 R31 R32 R35",
   resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P14 P15",
   live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P15 R16a R24",
   mcp: "P3 P4 P5 P7 X1 X2",
@@ -70305,12 +70857,12 @@ var RUNS = {
   siwx: "W1 W2 W3",
   a2a: "G1",
   discovery: "D1",
-  client: "C1 C2 C3 C5 C6 C7 C8 C10 C11",
+  client: "C1 C2 C3 C4 C5 C6 C7 C8 C10 C11 C12",
   demo: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10"
 };
 function listChecks(cmd) {
-  const runs = RUNS[cmd].split(" ");
-  const checks = Object.entries(CATALOG).filter(([id]) => runs.includes(id)).map(([id, c4]) => ({ id, profile: c4.profile, basis: c4.basis, ...NEEDS[id] ? { needs: NEEDS[id] } : {} }));
+  const runs2 = RUNS[cmd].split(" ");
+  const checks = Object.entries(CATALOG).filter(([id]) => runs2.includes(id)).map(([id, c4]) => ({ id, profile: c4.profile, basis: c4.basis, ...NEEDS[id] ? { needs: NEEDS[id] } : {} }));
   return JSON.stringify({ command: cmd, checks }, null, 1);
 }
 function exitFor(results, failOnUnsupported, failed) {
@@ -70323,6 +70875,10 @@ function exitFor(results, failOnUnsupported, failed) {
   return unsupported4.length && failOnUnsupported ? 3 : 0;
 }
 var counts = (results) => results.some((r4) => !r4.pass && r4.status !== "unsupported" && r4.status !== "not_applicable" && !(r4.severity === "warning" && !decidesListing(checkId(r4.check))));
+function holdsOf(text2) {
+  const names2 = text2.split(",").map((n2) => n2.trim());
+  return names2.every((n2) => TERMS2.includes(n2)) && new Set(names2).size === names2.length ? names2 : null;
+}
 var timeoutMs = (o4, d3) => o4.timeout !== void 0 ? Number(o4.timeout) * 1e3 : d3;
 function bindingTargets(o4) {
   if (!BINDING.some((b) => o4[b]))
@@ -70394,11 +70950,15 @@ ${v}` : v;
     return 2;
   }
   if (o4.cmd === "client") {
-    const own2 = ["cmd", "start", "network", "returns-response", "out", "json", "timeout", "fail-on-unsupported"];
+    const own2 = ["cmd", "start", "network", "holds", "returns-response", "out", "json", "timeout", "fail-on-unsupported"];
     if (!o4.start?.trim() || Object.keys(o4).some((k) => !own2.includes(k))) {
-      console.error(`x402conf-svm: client takes --start "<command>" (and optionally --network, --returns-response, --timeout, --json, --out, --fail-on-unsupported)
+      console.error(`x402conf-svm: client takes --start "<command>" (and optionally --network, --holds, --returns-response, --timeout, --json, --out, --fail-on-unsupported)
 
 ${USAGE}`);
+      return 2;
+    }
+    if (o4.holds !== void 0 && !holdsOf(o4.holds)) {
+      console.error(`x402conf-svm: --holds takes names out of ${TERMS2.join(", ")}, each once, with commas between them`);
       return 2;
     }
     if (o4.network !== void 0 && !CLIENT_COMMAND_NETWORKS.includes(o4.network)) {
@@ -70416,6 +70976,12 @@ ${USAGE}`);
   }
   if (BEHIND.includes(o4.cmd) || o4.cmd === "a2a" || o4.cmd === "discovery")
     return o4;
+  if (o4.holds !== void 0) {
+    console.error(`x402conf-svm: --holds goes with client
+
+${USAGE}`);
+    return 2;
+  }
   if (o4["returns-response"]) {
     console.error(`x402conf-svm: --returns-response goes with client
 
@@ -70656,19 +71222,20 @@ function finish(o4, kind, target, results, doc, facts = {}) {
     // evidence stays the name of the results format in these documents, so the object of XC-387 stands here (XC-385's rule)
     provenance: { ...report.provenance, run: report.evidence },
     summary: report.summary,
-    links: report.links
+    links: report.links,
+    ...doc.buyer_facts ?? report.buyer_facts ? { buyer_facts: doc.buyer_facts ?? report.buyer_facts } : {}
   });
-  const text = JSON.stringify(doc, null, 1);
+  const text2 = JSON.stringify(doc, null, 1);
   if (o4.out)
-    writeFileSync2(o4.out, text + "\n");
-  console.log(text);
+    writeFileSync2(o4.out, text2 + "\n");
+  console.log(text2);
   if (o4.share) {
     const c4 = anonymise(report);
-    const path = o4.out ? o4.out.replace(/(\.json)?$/, ".case.json") : "x402-conformance-case.json";
-    writeFileSync2(path, JSON.stringify(c4, null, 1) + "\n");
+    const path2 = o4.out ? o4.out.replace(/(\.json)?$/, ".case.json") : "x402-conformance-case.json";
+    writeFileSync2(path2, JSON.stringify(c4, null, 1) + "\n");
     const link = shareUrl(c4);
-    console.error(link ? `x402conf-svm: anonymised case written to ${path}. Review it, then submit it here (nothing was sent):
-${link}` : `x402conf-svm: nothing failed, so there is no case to share (${path} records the passing run).`);
+    console.error(link ? `x402conf-svm: anonymised case written to ${path2}. Review it, then submit it here (nothing was sent):
+${link}` : `x402conf-svm: nothing failed, so there is no case to share (${path2} records the passing run).`);
   }
   console.error(funnelFooter(report));
 }
@@ -70710,6 +71277,7 @@ async function resourceMain(o4) {
     // A non-GET run is "resource-unpaid", the mode the matrix tools already read beside "resource-GET-only".
     mode: method === "GET" ? "resource-GET-only" : "resource-unpaid",
     checks: report.results,
+    buyer_facts: report.buyer_facts,
     pacing: pacing(o4, f4),
     ...method !== "GET" ? { method, operator_permission: o4["operator-permission"] ?? null } : {}
   };
@@ -70909,7 +71477,7 @@ async function clientMain(o4) {
   };
   let results = [];
   try {
-    results = (await runClientCommand(o4.start, { network, returnsResponse: !!o4["returns-response"], timeoutMs: timeoutMs(o4, 3e4) })).map(label);
+    results = (await runClientCommand(o4.start, { network, holds: holdsOf(o4.holds ?? "") ?? [], returnsResponse: !!o4["returns-response"], timeoutMs: timeoutMs(o4, 3e4) })).map(label);
   } catch (e6) {
     doc.error = e6 instanceof ClientCommandError ? e6.message : `the run crashed: ${e6 instanceof Error ? e6.message : String(e6)}`;
   }
@@ -71019,6 +71587,7 @@ async function main() {
     ...o4["operator-permission"] ? { operator_permission: o4["operator-permission"] } : {}
   };
   const operatorPermission = o4["operator-permission"];
+  let required2;
   let results = [];
   let server = null;
   const exited = () => server?.unexpectedExit ?? null;
@@ -71057,6 +71626,9 @@ async function main() {
         network: net,
         via: via(),
         operatorPermission,
+        onRequired: (r4) => {
+          required2 = r4;
+        },
         ...o4.timeout !== void 0 ? { deadlineMs: timeoutMs(o4, 6e4) } : {}
       });
     if (results.some((r4) => r4.check.startsWith("R0 ") && !r4.pass && r4.status !== "unsupported")) {
@@ -71115,7 +71687,7 @@ async function main() {
     await double?.close();
   }
   doc.results = results.map(label);
-  finish(o4, "resource-server", resource, doc.results, doc);
+  finish(o4, "resource-server", resource, doc.results, doc, { required: required2 });
   if (doc.error) {
     console.error(`x402conf-svm: ${doc.error}`);
     return 2;

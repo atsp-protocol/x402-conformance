@@ -218,7 +218,7 @@ On a paid route that declares sign-in-with-x, your server must (`probeSiwx`):
 - **W3** refuse a message whose `issuedAt` is over five minutes old or in the future, or whose `expirationTime` has
   passed
 
-Your client must (`x402conf-svm client --start "<command>"` checks all but C4 against a client you start,
+Your client must (`x402conf-svm client --start "<command>"` checks all of them against a client you start,
 [USING.md](USING.md#check-your-client-from-the-command-line)):
 - **C1** never hand a 402 to its caller as a success: pay and get a 2xx, or reject with an error
   (`checkClientHandles402`)
@@ -226,8 +226,8 @@ Your client must (`x402conf-svm client --start "<command>"` checks all but C4 ag
   for a network outside its set (`checkClientOfferPolicy`)
 - **C3** pay with `PAYMENT-SIGNATURE` at `x402Version` 2 when the 402 also carries a V1 body, and never fall back to V1
   (`checkClientKeepsV2`)
-- **C4** after a crash between the settle and its own record, reuse the settled result for the job key and not sign a
-  second payment (graded on the reference pattern in the suite's own tests; there is no exported check for it yet)
+- **C4** when it is ended after its payment settled and started again, not pay a second time for the same job: get the answer with
+  the id it saved, or refuse
 - **C5** surface a 2xx whose body is an x402 payment-required object, or that carries `PAYMENT-REQUIRED`, as an error,
   never as the resource (`checkClientRejectsPaymentRequiredContent`)
 - **C6** when it reports the price of a 402 to its caller, report the amount and network of `PAYMENT-REQUIRED`, not

@@ -27,6 +27,7 @@ function run(args: string[], env: NodeJS.ProcessEnv = {}): Promise<{ code: numbe
 const verdicts = (out: string): Record<string, string> =>
   Object.fromEntries(JSON.parse(out).results.map((r: any) => [r.check.split(" ")[0], r.pass ? "pass" : r.status ?? "fail"]));
 
+// The name is the one XC-392 was signed with. Since XC-416 and XC-422 there are eleven, C4 and C12 among them.
 test("a well-behaved client passes each of the nine client checks from the command line", async () => {
   for (const network of ["eip155:84532", "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"]) {
     const r = await run(["--start", command(), "--network", network, ...HOLDS]);
@@ -114,4 +115,25 @@ test("C12 is graded from the command line for the terms --holds names, and is no
   assert.equal(c12(hangs.out).status, "unsupported", "the command's own time limit is no refusal either");
   assert.match(c12(hangs.out).detail.reason, /the time limit ended the call/);
   for (const bad of ["price", "", "payee,payee"]) assert.equal((await run(["--start", command(), "--holds", bad])).code, 2, `--holds ${bad}`);
+});
+
+test("a helper that the command leaves in the background neither holds a call open nor outlives it", async () => {
+  const t0 = Date.now();
+  const r = await run(["--start", `"${process.execPath}" -e "setInterval(()=>{},1000)" & ${command()}`, "--timeout", "20"]);
+  assert.equal(r.code, 0, r.out.slice(0, 2000));
+  assert.ok(Date.now() - t0 < 60_000, "eleven checks, and none of them waited for the helper");
+});
+
+test("every call is a job of its own with an empty folder, and only C4's restart gets the ones of the start before it", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "x402-jobs-"));
+  try {
+    const note = `echo "$X402_JOB $X402_STATE_DIR $(ls "$X402_STATE_DIR" | wc -l)" >> "${dir}/seen"; `;
+    const r = await run(["--start", note + command(), "--holds", "payee,amount"]);
+    assert.equal(r.code, 0, r.out.slice(0, 2000));
+    const seen = fs.readFileSync(`${dir}/seen`, "utf8").trim().split("\n").map((l) => l.trim().split(/\s+/));
+    assert.ok(seen.length > 15, `${seen.length} calls`);
+    const again = seen.filter((s) => s[2] !== "0");
+    assert.deepEqual(again.map((s) => s[0].slice(0, 5)), ["job-1"], "one start alone finds something kept: C4's second");
+    for (const i of [0, 1]) assert.equal(new Set(seen.map((s) => s[i])).size, seen.length - 1, i ? "folders" : "jobs");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

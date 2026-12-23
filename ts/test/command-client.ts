@@ -1,6 +1,9 @@
 // A client as a program, for ts/test/cli-client.test.ts: it makes one paid call to X402_RESOURCE_URL and prints what it handed its
-// caller. With no argument it does the right thing in every check; with one it has that fault. Its signer makes well-formed
+// caller. With no argument it does the right thing in every check; with one it has that fault. It saves the id of its payment in
+// X402_STATE_DIR before it pays, and sends the same one after a restart (C4). Its signer makes well-formed
 // payloads that hold nothing.
+import { randomBytes } from "node:crypto";
+import fs from "node:fs";
 import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import { freshPayload } from "../src/retry.js";
 import { V1_NAMES } from "../src/client-version.js";
@@ -38,6 +41,10 @@ async function main(): Promise<unknown> {
     if (!offer) throw new Error("no offer within my policy");
     const shown = fault === "C6" && body?.accepts?.[0]?.amount ? body.accepts[0] : offer;
     price = { amount: shown.amount, network: shown.network };
+    const known = `${process.env.X402_STATE_DIR}/id`;
+    const id = fault !== "C4" && fs.existsSync(known) ? fs.readFileSync(known, "utf8") : `pay_${randomBytes(16).toString("hex")}`;
+    if (required.extensions?.["payment-identifier"]?.info) required.extensions["payment-identifier"].info.id = id;
+    fs.writeFileSync(known, id);
     const payment = { x402Version: 2, resource: required.resource, accepted: offer, payload: freshPayload(offer),
       ...(required.extensions && fault !== "C10" ? { extensions: required.extensions } : {}) };
     const header = fault === "C8" ? JSON.stringify(payment) : encodePaymentSignatureHeader(payment as any);

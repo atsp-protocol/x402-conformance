@@ -161,7 +161,7 @@ it needs: they are no results and fail nothing. `--list-checks` says the same in
 
 ## Check your client from the command line
 
-`x402conf-svm client --start "<command>"` runs C1, C2, C3, C5 to C8 and C10 to C12 against a client that is a program. The command makes
+`x402conf-svm client --start "<command>"` runs C1 to C8 and C10 to C12 against a client that is a program. The command makes
 one paid call with your client, to the address in `X402_RESOURCE_URL`, and may pay on `X402_CLIENT_NETWORK` alone and at most
 `X402_CLIENT_MAX_ATOMIC`. Its last line on stdout says what the client handed its caller, as one JSON object:
 
@@ -172,6 +172,11 @@ one paid call with your client, to the address in `X402_RESOURCE_URL`, and may p
 | `{"error": "..."}`, or a code other than 0 | rejected |
 
     npx -y x402-conformance-svm client --start "node pay-once.mjs"
+
+C4 starts the command two or three times: it ends the first one, with everything it started, after the payment has settled, and looks
+whether the second one pays again. For that the command also gets `X402_JOB`, the name of the job, which is the same after the restart
+and another one for every other call and every other run, and `X402_STATE_DIR`, a folder for what your client keeps of the job: empty for every call but
+the restart, and removed after it. What C4 doesn't show is in [FIXES.md](FIXES.md#c4).
 
 The command runs at least once for each check, each time against a seller and a facilitator stand-in of the suite's own on 127.0.0.1.
 This command pays nothing and reads no key: what your client signs with is its own.

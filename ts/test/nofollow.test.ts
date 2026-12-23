@@ -266,6 +266,7 @@ describe("nofollow", { concurrency: 4 }, () => {
       };
       const EXEMPT: Record<string, string> = {
         checkClientKeepsTerms: "it takes no address: its seller is its own, on loopback, and answers no redirect",
+        checkClientResumes: "it asks nothing itself: the user's command asks a seller of the suite's own on loopback",
         checkId: "a helper that reads a check's id from its name; it sends nothing",
         checkMcpOffer: "grades a PaymentRequired object passed in; it sends nothing",
         probeCrash: "R14 restarts the server through the caller's kill and restart and sends with http.request, which never "

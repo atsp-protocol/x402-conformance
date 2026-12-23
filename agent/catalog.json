@@ -506,38 +506,44 @@
       "released_in": "v1.7.0",
       "status": "active",
       "controls": [
-        "ts:C4 control: a client that keeps the job key reuses the settled result and does not sign again"
+        "ts:C4 control: a client that saved its payment id gets the answer and nothing is settled again",
+        "ts:C4 control: a client that saved its signed payment gets the answer and nothing is settled again",
+        "ts:C4 control: a client that refuses with a code of its own passes as refused"
       ],
       "faulty_builds": [
-        "ts:C4 drop_key: a client that drops the job key signs a second payment and is caught"
+        "ts:C4 catches a client that signs a fresh payment after a restart",
+        "ts:C4 catches a client that sends a new id each time",
+        "ts:C4 catches a client that ends with 0 and never got the answer",
+        "ts:C4 the stock client without a record is charged twice"
       ],
-      "title": "A model, and no check of a client yet: of two small functions in the suite's own tests, the one that keeps the settled result by its job key signs once after a crash, and the one that drops the key signs twice",
+      "title": "A client that is ended after its payment has settled and before it has the answer, and is started again, does not pay a second time for the one job: it gets the answer without a new settlement, or it refuses",
       "spec": {
         "row": "C4",
-        "tests_that": "A model, and no check of a client yet: of two small functions in the suite's own tests, the one that keeps the settled result by its job key signs once after a crash, and the one that drops the key signs twice. No client is graded by it",
-        "text": "A security profile. No spec text requires the client to keep its own record of a settlement it has not yet stored. Signing again for a job that already settled is a second payment",
+        "tests_that": "A client that is ended after its payment has settled and before it has the answer, and is started again, does not pay a second time for the one job: it gets the answer without a new settlement, or it refuses. The check starts the client as a program, ends its process group when the facilitator double has settled, and starts the same command again with the same state folder. A second start that ends as if all were well, without the answer, fails too",
+        "text": "A security profile. No spec text requires a client to keep a record of its payments; the payment-identifier extension is the x402 remedy: save the id before you pay, and send the same one after a restart. Signing again for a job that already settled is a second payment",
         "quote": null,
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "C4 grades no client yet: it is a model in the suite's own tests. The advice below is for you to apply by hand.\n\n**What failed.** After a settle, the client had not stored its own record, and a resume of the same job signed a second payment.\n**Why it matters.** The job was already settled. A second signature is a second payment for the same job key.\n**How to fix it.** Key the settled result by the job key and return that result on resume. Sign only when the key is absent.",
+        "text": "**What failed.** Your client was ended after its payment had settled and before it had the answer, and started again. It paid a\nsecond time for the same job. Or it ended as if all were well, and never got the answer it had paid for.\n**Why it matters.** A process dies at the wrong moment sooner or later: a deploy, a crash, a machine that runs out of memory. A\nclient without any record of what it sent can't know that it has paid.\n**How to fix it.** Write down what you are about to send, before you send it, under a name of the job. After a restart look there\nfirst. With a seller that offers the `payment-identifier` extension, save the id and send the same one again: the seller answers it\nfrom its record. Make the id for the ORDER, of your own order number or at random; an id made from the address alone gets the first\norder's answer for a second, separate one (the detail's `second_order` says which you have). Saving the whole signed payment and\nsending it again works as well while it is valid. If you can do neither, refuse: end with an error and let a person look.\n**Run it.** `x402conf-svm client --start \"<command>\"`. Your command gets `X402_JOB`, the same after the restart, and\n`X402_STATE_DIR`, a folder for what your client keeps. A client that holds its record somewhere else can use its own place, under\nthe name of the job: no name comes back in a later run.\n**What it does not show.** A client that looks its payment up on the chain has no chain here: it passes only by refusing. A client\nthat signed and was ended before it sent is not tried. And with a seller that does not offer the extension a saved id does not help.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#c4"
       },
-      "where_it_runs": "a model in the suite's own tests that can't be pointed at anything of yours: `node --test` on `ts/test/c4-resume.test.ts`",
+      "where_it_runs": "`x402conf-svm client`, and `checkClientResumes` from `x402-conformance-svm`, loopback",
       "route": {
         "kinds": [
           "fault_injected_local"
         ],
-        "needs": "nothing of yours: a model in the suite's own tests, which grades no client",
+        "needs": "your x402 client, called against a loopback server",
         "method": [],
         "network": null,
-        "keys": null,
+        "keys": "your client's own: give it one that holds nothing, never one with money",
         "permission": null,
         "hosted": []
       },
       "statuses": [
         "pass",
-        "fail"
+        "fail",
+        "unsupported"
       ]
     },
     {

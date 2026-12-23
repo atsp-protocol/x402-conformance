@@ -7,7 +7,7 @@
 // x402conf-svm mcp --url <mcp endpoint> --tool <name> [--arguments JSON] [--no-initialize] [--operator-permission REF] [--min-interval 5]
 //                  [--max-requests N] [--out file]   (X1, P3-P5 and P7 on one unpaid tools/call, paced)
 // x402conf-svm client --start "<command>" [--network <CAIP-2>] [--holds payee,amount,...] [--returns-response] [--out file]
-//                  (C1-C3, C5-C8 and C10 to C12 against a client the command starts; client-command.ts)
+//                  (C1-C8 and C10 to C12 against a client the command starts; client-command.ts)
 // x402conf-svm upto|batch|siwx --resource <url> [--start "<command>"]   (U1-U3, B1-B3, W1-W3, behind a double on loopback)
 // x402conf-svm a2a --agent <url> --url <url>; x402conf-svm discovery --url <url>   (G1; D1)
 // What probe's further flags and these commands need is in route-checks.ts.
@@ -122,7 +122,9 @@ usage:
               (client) the command that makes ONE paid call with your client, to X402_RESOURCE_URL. It may pay on
               X402_CLIENT_NETWORK alone and at most X402_CLIENT_MAX_ATOMIC. Its last line on stdout says what the client handed
               its caller: {"response": {"status", "headers", "body"}}, {"value": ...} or {"error": "..."}; a code other than 0
-              is an error too. Run once or more for each check, against a seller of the suite's own on 127.0.0.1. The
+              is an error too. Run once or more for each check, against a seller of the suite's own on 127.0.0.1. C4 ends
+              it after its payment has settled and starts it again: X402_JOB names the job, the same after the restart, and
+              X402_STATE_DIR is a folder for what your client keeps of it. The
               command pays nothing and reads no key. Give your client a key that holds nothing, not one with money: some
               checks offer a payment that a good client refuses, and a faulty one signs it
   --holds     (client) the agreed terms your client was given before it asked, by name: any of ${TERMS.join(", ")}. The command
@@ -194,7 +196,7 @@ const RUNS: Record<string, string> = {
   siwx: "W1 W2 W3",
   a2a: "G1",
   discovery: "D1",
-  client: "C1 C2 C3 C5 C6 C7 C8 C10 C11 C12",
+  client: "C1 C2 C3 C4 C5 C6 C7 C8 C10 C11 C12",
   demo: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10",
 };
 

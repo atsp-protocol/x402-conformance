@@ -64,14 +64,14 @@ argv arrays, and consents and stop rules are in the file ([schema](https://githu
 | D | A facilitator's discovery API (Bazaar) | D1 |
 | R | Resource server behind the facilitator double | R0, R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R11a, R11b, R11c, R11d, R11e, R11f, R11g, R12, R13, R14, R15, R16, R16a, R17, R18, R19, R20, R20a, R20b, R20c, R20d, R21, R22, R23, R24, R25, R27, R28, R29, R30, R31, R32, R33, R35 |
 | G | An A2A agent's paid skill | G1 |
-| C | Client, through a recording proxy; C4 is a model in the suite's own tests and grades no client | C1, C2, C3, C4, C5, C6, C7, C8, C10, C11, C12 |
+| C | Client, through a recording proxy; C4 ends a client that runs as a program, and starts it again | C1, C2, C3, C4, C5, C6, C7, C8, C10, C11, C12 |
 | W | Sign-in-with-x on a paid route | W1, W2, W3 |
 | U | The upto scheme | U1, U2, U3 |
 | B | The batch-settlement scheme | B1, B2, B3 |
 | X | Paid MCP tools over Streamable HTTP | X1, X2 |
 
 <!-- docs-aligned:counts -->
-The catalogue has 113 checks in 11 families: 49 normative, 37 security profile and 27 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)); 5 cells of the coverage are open ([the list](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md#open-cells)). The contract, `proofline.json`, has 365 tasks and 2080 acceptance criteria; 248 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
+The catalogue has 113 checks in 11 families: 49 normative, 37 security profile and 27 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)); 4 cells of the coverage are open ([the list](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md#open-cells)). The contract, `proofline.json`, has 365 tasks and 2080 acceptance criteria; 248 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
 <!-- /docs-aligned:counts -->
 
 Every check, its spec text and its fix: [docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md) and

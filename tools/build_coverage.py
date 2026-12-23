@@ -29,7 +29,7 @@ FAMILY = {
     "D": "A facilitator's discovery API (Bazaar), GET only",
     "G": "An A2A agent's paid skill, against the HTTP route it mirrors",
     "R": "Resource server behind the facilitator double",
-    "C": "Client, through a recording proxy; C4 is a model in the suite's own tests and grades no client",
+    "C": "Client, through a recording proxy; C4 ends a client that runs as a program, and starts it again",
     "U": "The upto scheme on a paid route, behind the scheme double",
     "B": "The batch-settlement scheme on a paid route and its redemption runs, behind the scheme double",
     "X": "Paid MCP tools, over the MCP transport (JSON-RPC over Streamable HTTP)",
@@ -55,7 +55,6 @@ RUNS["F16"] = "`python3 -m unittest tests.test_offline.F16`"
 # A model takes no part of the suite and nothing of the reader's. tools/check_admission.py lets an entry be one only with
 # these words (XC-415).
 MODEL = "a model in the suite's own tests that can't be pointed at anything of yours"
-RUNS["C4"] = f"{MODEL}: `node --test` on `ts/test/c4-resume.test.ts`"
 for _i in ("R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"):
     RUNS[_i] = ("`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, "
                 "MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)")
@@ -80,6 +79,7 @@ for _i, _fn in LIB.items():
     RUNS[_i] = f"library only: `{_fn}` from `x402-conformance-svm`"
 # XC-392: from the command line against a client the user starts, or as a library call; both on loopback
 CLIENT = {"C1": "checkClientHandles402", "C2": "checkClientOfferPolicy", "C3": "checkClientKeepsV2",
+          "C4": "checkClientResumes",
           "C5": "checkClientRejectsPaymentRequiredContent", "C6": "checkClientReportsPrice", "C7": "checkClientRedirect",
           "C8": "checkClientHeaderEncoding", "C10": "checkClientEchoesExtensions", "C11": "checkClientStopsPaying",
           "C12": "checkClientKeepsTerms"}
@@ -192,14 +192,12 @@ for _i in (i for i in RUNS if i.startswith("C")):
     ROUTES[_i] = _route(["fault_injected_local"], "your x402 client, called against a loopback server", [], keys=THROWAWAY)
 for _i in CLIENT:
     ROUTES[_i]["keys"] = "your client's own: give it one that holds nothing, never one with money"
-ROUTES["C4"] = _route(["fault_injected_local"], "nothing of yours: a model in the suite's own tests, which grades no "
-                      "client", [])
 
 # The statuses a result can carry besides pass and fail.
 #   unsupported     nothing was graded: the target offers nothing this check can grade, or it was not run
 #   not_applicable  the check does not apply to this target
 NOT_APPLICABLE = {"P1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11", "C12", "R28"}
-NEVER_UNSUPPORTED = {i for i in RUNS if i[0] in "SFP"} | {"C4"}
+NEVER_UNSUPPORTED = {i for i in RUNS if i[0] in "SFP"}
 
 
 def statuses(i: str) -> list[str]:

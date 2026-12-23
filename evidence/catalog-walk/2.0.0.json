@@ -251,8 +251,10 @@
     "C1",
     "C10",
     "C11",
+    "C12",
     "C2",
     "C3",
+    "C4",
     "C5",
     "C6",
     "C7",
@@ -262,8 +264,10 @@
     "C1",
     "C10",
     "C11",
+    "C12",
     "C2",
     "C3",
+    "C4",
     "C5",
     "C6",
     "C7",
@@ -550,6 +554,7 @@
     "R28",
     "R3",
     "R30",
+    "R35",
     "R4",
     "R5",
     "R6",
@@ -565,7 +570,8 @@
     "R23",
     "R27",
     "R28",
-    "R30"
+    "R30",
+    "R35"
    ]
   },
   "x402conf-svm probe --replica": {
@@ -758,6 +764,17 @@
    "faulty_builds": 1
   },
   {
+   "id": "C12",
+   "result": "ran",
+   "route": "`x402conf-svm client`, and `checkClientKeepsTerms` from `x402-conformance-svm`, loopback",
+   "walked": [
+    "x402conf-svm client",
+    "checkClientKeepsTerms"
+   ],
+   "controls": 2,
+   "faulty_builds": 4
+  },
+  {
    "id": "C2",
    "result": "ran",
    "route": "`x402conf-svm client`, and `checkClientOfferPolicy` from `x402-conformance-svm`, loopback",
@@ -782,12 +799,13 @@
   {
    "id": "C4",
    "result": "ran",
-   "route": "a model in the suite's own tests that can't be pointed at anything of yours: `node --test` on `ts/test/c4-resume.test.ts`",
+   "route": "`x402conf-svm client`, and `checkClientResumes` from `x402-conformance-svm`, loopback",
    "walked": [
-    "ts/test/c4-resume.test.ts"
+    "x402conf-svm client",
+    "checkClientResumes"
    ],
-   "controls": 1,
-   "faulty_builds": 1
+   "controls": 3,
+   "faulty_builds": 4
   },
   {
    "id": "C5",
@@ -1737,6 +1755,17 @@
    "faulty_builds": 2
   },
   {
+   "id": "R35",
+   "result": "ran",
+   "route": "`x402conf-svm probe --full`, Action `full`, and `probeIdenticalPayment` from `x402-conformance-svm`",
+   "walked": [
+    "x402conf-svm probe --full",
+    "probeIdenticalPayment"
+   ],
+   "controls": 2,
+   "faulty_builds": 6
+  },
+  {
    "id": "R4",
    "result": "ran",
    "route": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)",
@@ -1976,8 +2005,8 @@
   }
  ],
  "counts": {
-  "catalogue": 111,
-  "ran": 111,
+  "catalogue": 113,
+  "ran": 113,
   "not_run": 0
  },
  "listed": {
@@ -2117,6 +2146,7 @@
    "R30",
    "R31",
    "R32",
+   "R35",
    "R4",
    "R5",
    "R6",
@@ -2186,8 +2216,10 @@
    "C1",
    "C10",
    "C11",
+   "C12",
    "C2",
    "C3",
+   "C4",
    "C5",
    "C6",
    "C7",

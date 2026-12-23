@@ -821,11 +821,20 @@ Settle before you serve (see `ts/example/preempt-server.ts`).
 **What this check can't see.** Where your client takes its terms from in use. Terms copied from the seller's own page change with the seller: a client that holds those passes C12 and is not protected. Take them from what you agreed on before you asked.
 
 ## C4
-C4 grades no client yet: it is a model in the suite's own tests. The advice below is for you to apply by hand.
-
-**What failed.** After a settle, the client had not stored its own record, and a resume of the same job signed a second payment.
-**Why it matters.** The job was already settled. A second signature is a second payment for the same job key.
-**How to fix it.** Key the settled result by the job key and return that result on resume. Sign only when the key is absent.
+**What failed.** Your client was ended after its payment had settled and before it had the answer, and started again. It paid a
+second time for the same job. Or it ended as if all were well, and never got the answer it had paid for.
+**Why it matters.** A process dies at the wrong moment sooner or later: a deploy, a crash, a machine that runs out of memory. A
+client without any record of what it sent can't know that it has paid.
+**How to fix it.** Write down what you are about to send, before you send it, under a name of the job. After a restart look there
+first. With a seller that offers the `payment-identifier` extension, save the id and send the same one again: the seller answers it
+from its record. Make the id for the ORDER, of your own order number or at random; an id made from the address alone gets the first
+order's answer for a second, separate one (the detail's `second_order` says which you have). Saving the whole signed payment and
+sending it again works as well while it is valid. If you can do neither, refuse: end with an error and let a person look.
+**Run it.** `x402conf-svm client --start "<command>"`. Your command gets `X402_JOB`, the same after the restart, and
+`X402_STATE_DIR`, a folder for what your client keeps. A client that holds its record somewhere else can use its own place, under
+the name of the job: no name comes back in a later run.
+**What it does not show.** A client that looks its payment up on the chain has no chain here: it passes only by refusing. A client
+that signed and was ended before it sent is not tried. And with a seller that does not offer the extension a saved id does not help.
 
 ## C3
 **What failed.** The 402 offered V2 (the `PAYMENT-REQUIRED` header) and V1 (a V1 JSON body for the same offer), and the

@@ -37,7 +37,6 @@ WAYS: dict[str, tuple[str, str]] = {   # way: (what it is, how RUNS says it); 'h
 }
 HELD = "its rules are held in the suite's own tests (`src/x402conf/extensions.py`); no check of the catalogue grades it yet"
 REASONS = {
-    "C4": "a model in the suite's own tests: no client can be given to it yet",
     "F16": "graded in the suite's own tests: against a real facilitator it needs a signed payment for a network that "
            "facilitator does not offer",
     "eip2612-gas-sponsoring": HELD,

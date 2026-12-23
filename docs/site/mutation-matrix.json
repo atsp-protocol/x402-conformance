@@ -151,13 +151,31 @@
    "profile": "security-profile"
   },
   "C4": {
-   "caught": 1,
+   "caught": 4,
    "faults": [
     {
      "caught": true,
-     "how": "a TypeScript test titled 'C4 drop_key: a client that drops the job key signs a second payment and is caught' exists under ts/test/ (run by the ts CI job)",
+     "how": "a TypeScript test titled 'C4 catches a client that signs a fresh payment after a restart' exists under ts/test/ (run by the ts CI job)",
      "kind": "ts",
-     "ref": "ts:C4 drop_key: a client that drops the job key signs a second payment and is caught"
+     "ref": "ts:C4 catches a client that signs a fresh payment after a restart"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C4 catches a client that sends a new id each time' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C4 catches a client that sends a new id each time"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C4 catches a client that ends with 0 and never got the answer' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C4 catches a client that ends with 0 and never got the answer"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C4 the stock client without a record is charged twice' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C4 the stock client without a record is charged twice"
     }
    ],
    "profile": "security-profile"
@@ -1807,6 +1825,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "c10b4da481db5bb1a05b733841974901481027d6702d21b99f28f42d1f2dfd92",
+ "generated_from": "c30492ced1c6d1c22488d6b0e17288eb26ec85c2d2494dc68c367e556f682c0b",
  "schema": "x402-conformance.mutation-matrix/1"
 }

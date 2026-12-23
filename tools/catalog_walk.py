@@ -714,8 +714,8 @@ def run_all() -> dict[str, Said]:
     for label, kind, args, faults in ROUTE_CASES:   # XC-393
         for fault in ("", *faults.values()):
             job(label, route_said, label, kind, args, fault)
-    # client: a client that does the right thing, and one faulty client for each check (XC-392, XC-422)
-    for fault in ("", "C1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11", "C12"):
+    # client: a client that does the right thing, and one faulty client for each check (XC-392, XC-416, XC-422)
+    for fault in ("", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C10", "C11", "C12"):
         job("x402conf-svm client", command, ["x402conf-svm", "client", "--start",
                                              f"node {EXAMPLE.parent / 'test' / 'command-client.js'} {fault}".strip(),
                                              "--holds", "payee,asset,scheme,amount,resource"])

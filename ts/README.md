@@ -138,7 +138,7 @@ them.
 The server checks run from the command line too, each with what it needs:
 [USING.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md#run-the-server-checks-that-need-more-than-one-route).
 
-C1, C2, C3, C5 to C8 and C10 to C12 also run from the command line, against a client that is a program:
+C1 to C8 and C10 to C12 also run from the command line, against a client that is a program:
 `npx -y x402-conformance-svm client --start "<command>"` (`--help` says what the command gets and prints).
 
 C2 and C3 take `{ signsPayments: false }` for a client that has no payment path by design: if it signs nothing the

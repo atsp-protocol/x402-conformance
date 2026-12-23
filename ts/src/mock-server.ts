@@ -4,7 +4,8 @@
 // /settle, serves only on a well-formed `success: true`, and returns PAYMENT-RESPONSE. It has no dependency beyond
 // @x402/core's header encoders. `fault` = "serve_on_any_settle" makes it serve whatever /settle answers, so the demo
 // can show a failing run and its fix hints. For the client command (XC-392) it can offer Base Sepolia in place of Solana
-// devnet, and one extension, so that a client has something to send back.
+// devnet, and one extension, so that a client has something to send back. For C4 (XC-416) it can keep a record: a payment-identifier
+// id, or a payment, that has settled is answered from it, and nothing is settled again.
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { decodePaymentSignatureHeader, encodePaymentRequiredHeader, encodePaymentResponseHeader } from "@x402/core/http";
@@ -17,7 +18,19 @@ const EVM_OFFER = { asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", payTo: 
   extra: { name: "USDC", version: "2" } };
 const EXTENSION = { "payment-identifier": { info: { required: false }, schema: { type: "object" } } };
 
-export interface MockOptions { network?: string; extension?: boolean }
+export interface MockOptions {
+  network?: string;
+  extension?: boolean;
+  /** Keep what has settled and answer it again. The three calls tell a check what happens here. */
+  record?: {
+    /** A payment came: its signed payload as JSON, and its payment-identifier id. */
+    paid(payload: string, id: string | null): void;
+    /** It has settled. False: don't answer. */
+    settled(): boolean;
+    /** The content went out. */
+    answered(): void;
+  };
+}
 
 async function post(url: string, body: unknown): Promise<any> {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" },
@@ -41,6 +54,11 @@ export async function startMockResource(facilitatorUrl: string, fault = "", port
     res.writeHead(status, { "content-type": "application/json", ...headers });
     res.end(JSON.stringify(body));
   };
+  const kept = new Map<string, Record<string, string>>();
+  const content = (res: http.ServerResponse, pr: Record<string, string>) => {
+    opts.record?.answered();
+    return send(res, 200, pr, { content: "paid content" });
+  };
   const server = http.createServer(async (rq, res) => {
     const url = new URL(rq.url ?? "/", "http://127.0.0.1");
     if (url.pathname !== "/paid") return send(res, 404, {}, { error: "not found" });
@@ -57,6 +75,12 @@ export async function startMockResource(facilitatorUrl: string, fault = "", port
     if (["scheme", "network", "amount", "asset", "payTo"].some((k) => a[k] !== (requirements as any)[k])) {
       return challenge("payment does not match this route");
     }
+    const signed = JSON.stringify(payload.payload ?? null);
+    const said = payload.extensions?.["payment-identifier"]?.info?.id;
+    const id = typeof said === "string" && said ? said : null;
+    opts.record?.paid(signed, id);
+    const known = opts.record && ((id && kept.get(`id ${id}`)) || kept.get(`payment ${signed}`));
+    if (known) return content(res, known);
     const body = { x402Version: 2, paymentPayload: payload, paymentRequirements: requirements };
     try {
       const v = await post(`${base}/verify`, body);
@@ -70,7 +94,12 @@ export async function startMockResource(facilitatorUrl: string, fault = "", port
     if (s?.success === true || fault === "serve_on_any_settle") {
       let pr: Record<string, string> = {};
       try { pr = { "PAYMENT-RESPONSE": encodePaymentResponseHeader(s) }; } catch { /* the faulty build serves anyway */ }
-      return send(res, 200, pr, { content: "paid content" });
+      if (opts.record) {
+        if (id) kept.set(`id ${id}`, pr);
+        kept.set(`payment ${signed}`, pr);
+        if (!opts.record.settled()) return;
+      }
+      return content(res, pr);
     }
     return challenge("settlement failed");
   });

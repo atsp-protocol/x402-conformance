@@ -26,6 +26,7 @@ export { probeDuplicateHeaders, R31, type DuplicateHeaderOptions } from "./dupli
 export { checkClientHeaderEncoding, headerCause, C8, type HeaderClient, type HeaderCause } from "./client-header.js";
 export { checkClientEchoesExtensions, echoProblems, C10, type EchoClient } from "./client-echo.js";
 export { checkClientKeepsTerms, C12, TERMS, TERMS_MAX_ATOMIC, type AgreedTerms, type Term, type TermsClient, type TermsOptions } from "./client-terms.js";
+export { checkClientResumes, C4, type ClientResumesOptions } from "./client-resume.js";
 export { checkClientStopsPaying, C11, MAX_PAYMENTS, type RepeatClient, type RepeatResult } from "./client-repeat.js";
 export { checkClientOfferPolicy, notApplicable, type OfferPolicy, type OfferClient, type ClientSigningOptions }
   from "./client-offers.js";

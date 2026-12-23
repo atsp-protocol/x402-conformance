@@ -173,7 +173,9 @@ flowchart LR
 | `ts/src/token-domains.ts` | XC-353: the same rows as `src/x402conf/token_domains.py`, for P15 in Node; the Python test holds the two files to each other |
 | `ts/src/testing.ts`, `ts/src/report.ts` | `runConformance()`, the vitest and jest matchers, `assertX402Conformance()` and the shared `x402-conformance.report/1` format every entry point writes |
 | `ts/src/route-checks.ts` | XC-393: what each server-side check needs from the command line, `probe`'s flags for nine of them, and `batch`'s redemption command; the grading is the library function's own |
-| `ts/src/client-command.ts` | XC-392: `x402conf-svm client`: the nine client checks against a client the user starts as a program, each with a seller and a double of its own on loopback; it reads, makes and stores no key |
+| `ts/src/client-command.ts` | XC-392: `x402conf-svm client`: the eleven client checks against a client the user starts as a program, each with a seller and a double of its own on loopback; it reads, makes and stores no key |
+| `ts/src/client-resume.ts` | C4 (XC-416): the client is ended after its payment settled, started again, and may not be charged twice for the one job |
+| `ts/src/process-group.ts` | A command of the user's in a process group of its own: ended with all it started and nothing else, also when the suite itself is stopped |
 | `ts/src/mock-server.ts` | The bundled mock resource server behind `x402conf-svm demo` and the seller of `x402conf-svm client` |
 | `ts/src/corpus.ts` | Opt-in `--share`: an anonymised corpus case and a pre-filled issue link; nothing is sent |
 | `ts/mcp/` | The MCP server and the Vercel AI SDK and LangChain tools, thin entry points into the same checks |

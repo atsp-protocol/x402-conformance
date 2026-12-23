@@ -126,8 +126,8 @@ C1 and C3 always run and must pass. C2 runs only when the row gives `max_amount_
 run's route price (10000 atomic units); otherwise C2 is not run and not listed. C5 passes, or, for a client the row
 declares `returns_response` (a fetch wrapper that hands the response back by design), is not applicable with the one
 reason "the client returns the response to its caller" and is not named on the badge; its warning goes to the private
-output. C4 and R20b are not run by a client run: R20b needs the client's wallet against a live chain, and C4 grades no
-client yet, it is a model in the suite's own tests. A check that fails, any error, or a not-applicable C1, C2 or C3 lists nothing.
+output. C4 and R20b are not run by a client run: R20b needs the client's wallet against a live chain, and C4 needs a
+client that can be ended and started again as a program. A check that fails, any error, or a not-applicable C1, C2 or C3 lists nothing.
 
 Each row shows its tier, checks passed out of applicable checks, and the denominator: how many catalogue checks were
 exercised, how many don't apply (each with its reason on the Pages matrix), and how many need the self-hosted run.
