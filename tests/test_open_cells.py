@@ -75,18 +75,28 @@ class Cells(unittest.TestCase):
         self.assertEqual(ways["X1"], ["typescript_cli", "library"])
         for i, w in ways.items():
             self.assertEqual("hosted" in w, bool(build_coverage.ROUTES[i]["hosted"]), i)
-            self.assertEqual(set(w) - {"hosted"} == {"library"}, build_coverage.RUNS[i].startswith("library only"), i)
+            self.assertEqual(w == ["library"], build_coverage.RUNS[i].startswith("library only"), i)
 
     def test_a_check_only_a_library_call_reaches_is_an_open_cell(self) -> None:
         reg = made()
         self.assertEqual({c["name"] for c in reg["open"] if c["open"] == "only a library call reaches it"},
-                         {i for i in CAT if build_coverage.RUNS[i].startswith("library only")
-                          and not build_coverage.ROUTES[i]["hosted"]})
+                         {i for i in CAT if build_coverage.RUNS[i].startswith("library only")})
         self.assertIn("R15", names(reg))
         self.assertNotIn("D1", names(reg), "the hosted full run grades it where the site gave its permission")
         closed = made(runs={"R15": "`x402conf-svm probe --delivery`, and `probeDelivery` from `x402-conformance-svm`"})
         self.assertNotIn("R15", names(closed))
         self.assertEqual(closed["count"], reg["count"] - 1)
+
+    def test_the_nine_client_checks_have_a_command_path(self) -> None:
+        nine = {"C1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11"}
+        cli = (ROOT / "ts" / "src" / "cli.ts").read_text(encoding="utf-8")
+        listed = re.search(r'^  client: "([^"]+)",$', cli, re.M)   # what --list-checks prints for the client command
+        assert listed is not None
+        self.assertEqual(set(listed.group(1).split()), nine)
+        reg = made()
+        self.assertEqual({c["id"] for c in reg["checks"] if c["id"] in nine and "typescript_cli" in c["ways"]}, nine)
+        self.assertEqual(set(names(reg)) & nine, set())
+        self.assertIn("C4", names(reg), "C4 stays open, with its reason")
 
     def test_a_ledger_entry_without_a_check_is_an_open_cell(self) -> None:
         reg = made()

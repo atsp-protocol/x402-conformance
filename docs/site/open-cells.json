@@ -29,18 +29,21 @@
   {
    "id": "C1",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
   {
    "id": "C2",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
   {
    "id": "C3",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
@@ -51,36 +54,42 @@
   {
    "id": "C5",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
   {
    "id": "C6",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
   {
    "id": "C7",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
   {
    "id": "C8",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
   {
    "id": "C10",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
   {
    "id": "C11",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
@@ -971,63 +980,9 @@
   },
   {
    "kind": "check",
-   "name": "C1",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "C2",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "C3",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
    "name": "C4",
    "open": "nothing a user can run reaches it",
    "reason": "a model in the suite's own tests: no client can be given to it yet"
-  },
-  {
-   "kind": "check",
-   "name": "C5",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "C6",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "C7",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "C8",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "C10",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "C11",
-   "open": "only a library call reaches it",
-   "reason": null
   },
   {
    "kind": "check",
@@ -1156,5 +1111,5 @@
    "reason": "its rules are held in the suite's own tests (`src/x402conf/extensions.py`); no check of the catalogue grades it yet"
   }
  ],
- "count": 34
+ "count": 25
 }

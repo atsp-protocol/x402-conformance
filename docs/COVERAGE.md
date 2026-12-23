@@ -34,17 +34,17 @@ Every check has at least one control that passes and one faulty build it catches
 | B1 | normative | batch-settlement: the settlement result MUST include a non-empty commitment identifier on success, the charge is at most the per-request amount, and the same authorization MUST NOT execute the handler twice | library only: `probeBatch` from `x402-conformance-svm` | 1 | 1 |
 | B2 | security-profile | batch-settlement redemption: the server claims each channel's latest cumulative voucher, which supersedes the older ones, and a claim cannot advance accounting twice | library only: `probeBatch` from `x402-conformance-svm` | 1 | 1 |
 | B3 | resilience | batch-settlement redemption in batches: a channel is not silently dropped from a batch, and a voucher whose claim failed stays claimable, so a partly failed run is reported and retried per item | library only: `probeBatch` from `x402-conformance-svm` | 1 | 1 |
-| C1 | security-profile | V2 4 and HTTP transport: a 402 is Payment Required or Payment Failed, not Success, so a client pays and retries or raises an error | library only: `checkClientHandles402` from `x402-conformance-svm` | 3 | 3 |
-| C2 | security-profile | given several offers a client pays one within its own networks and maximum amount, not the first; V2 12.1: spending controls are implementation-specific | library only: `checkClientOfferPolicy` from `x402-conformance-svm` | 1 | 2 |
-| C3 | security-profile | V2 HTTP transport: PAYMENT-REQUIRED is canonical; V2 5.2.2 accepted is Required, and a V1 payload (V1 5.2.2) has none | library only: `checkClientKeepsV2` from `x402-conformance-svm` | 1 | 1 |
+| C1 | security-profile | V2 4 and HTTP transport: a 402 is Payment Required or Payment Failed, not Success, so a client pays and retries or raises an error | `x402conf-svm client`, and `checkClientHandles402` from `x402-conformance-svm`, loopback | 3 | 3 |
+| C2 | security-profile | given several offers a client pays one within its own networks and maximum amount, not the first; V2 12.1: spending controls are implementation-specific | `x402conf-svm client`, and `checkClientOfferPolicy` from `x402-conformance-svm`, loopback | 1 | 2 |
+| C3 | security-profile | V2 HTTP transport: PAYMENT-REQUIRED is canonical; V2 5.2.2 accepted is Required, and a V1 payload (V1 5.2.2) has none | `x402conf-svm client`, and `checkClientKeepsV2` from `x402-conformance-svm`, loopback | 1 | 1 |
 | C4 | security-profile | a client that resumes after a crash between settle and its own record reuses the settled result and does not sign a second payment for the same job key | a model in the suite's own tests that can't be pointed at anything of yours: `node --test` on `ts/test/c4-resume.test.ts` | 1 | 1 |
-| C5 | security-profile | a 2xx whose body is an x402 payment-required object, or that carries PAYMENT-REQUIRED, is surfaced to the caller as an error, not returned as the resource; HTTP calls a 200 a success, so this is hardening against a misconfigured paywall or proxy, not a spec MUST | library only: `checkClientRejectsPaymentRequiredContent` from `x402-conformance-svm`, loopback | 2 | 3 |
-| C6 | security-profile | a client that reports the price of a 402 to its caller reports PAYMENT-REQUIRED's amount and network, which is canonical in the V2 HTTP transport, not a JSON body that disagrees with it; reporting a price is not a spec rule, so this is hardening | library only: `checkClientReportsPrice` from `x402-conformance-svm`, loopback | 1 | 2 |
-| C7 | security-profile | a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening | library only: `checkClientRedirect` from `x402-conformance-svm`, loopback | 2 | 1 |
-| C8 | normative | V2 HTTP transport: PAYMENT-SIGNATURE carries base64-encoded JSON, a base64-encoded PaymentPayload object, whatever the scheme (transports-v2/http.md, the PAYMENT-SIGNATURE header and the header table) | library only: `checkClientHeaderEncoding` from `x402-conformance-svm`, loopback | 1 | 3 |
-| C10 | normative | V2, extensions: "The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info" (x402-specification-v2.md) | library only: `checkClientEchoesExtensions` from `x402-conformance-svm`, loopback | 1 | 2 |
-| C11 | resilience | the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning | library only: `checkClientStopsPaying` from `x402-conformance-svm`, loopback | 1 | 1 |
-| D1 | normative | V2 8 and the bazaar extension: GET /discovery/resources returns x402Version, items and pagination (limit, offset, total), GET /discovery/search returns resources; every item has resource, type, x402Version, accepts and lastUpdated (8.3), and limit and the network filter are honoured | library only: `checkDiscovery` from `x402-conformance-svm` (GET only) | 1 | 2 |
+| C5 | security-profile | a 2xx whose body is an x402 payment-required object, or that carries PAYMENT-REQUIRED, is surfaced to the caller as an error, not returned as the resource; HTTP calls a 200 a success, so this is hardening against a misconfigured paywall or proxy, not a spec MUST | `x402conf-svm client`, and `checkClientRejectsPaymentRequiredContent` from `x402-conformance-svm`, loopback | 2 | 3 |
+| C6 | security-profile | a client that reports the price of a 402 to its caller reports PAYMENT-REQUIRED's amount and network, which is canonical in the V2 HTTP transport, not a JSON body that disagrees with it; reporting a price is not a spec rule, so this is hardening | `x402conf-svm client`, and `checkClientReportsPrice` from `x402-conformance-svm`, loopback | 1 | 2 |
+| C7 | security-profile | a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening | `x402conf-svm client`, and `checkClientRedirect` from `x402-conformance-svm`, loopback | 2 | 1 |
+| C8 | normative | V2 HTTP transport: PAYMENT-SIGNATURE carries base64-encoded JSON, a base64-encoded PaymentPayload object, whatever the scheme (transports-v2/http.md, the PAYMENT-SIGNATURE header and the header table) | `x402conf-svm client`, and `checkClientHeaderEncoding` from `x402-conformance-svm`, loopback | 1 | 3 |
+| C10 | normative | V2, extensions: "The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info" (x402-specification-v2.md) | `x402conf-svm client`, and `checkClientEchoesExtensions` from `x402-conformance-svm`, loopback | 1 | 2 |
+| C11 | resilience | the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning | `x402conf-svm client`, and `checkClientStopsPaying` from `x402-conformance-svm`, loopback | 1 | 1 |
+| D1 | normative | V2 8 and the bazaar extension: GET /discovery/resources returns x402Version, items and pagination (limit, offset, total), GET /discovery/search returns resources; every item has resource, type, x402Version, accepts and lastUpdated (8.3), and limit and the network filter are honoured | `checkDiscovery` from `x402-conformance-svm` (GET only), and MCP `x402_full_run`, where the site gave its permission | 1 | 2 |
 | F1 | normative | V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed | `x402conf offline`, `x402conf demo`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet) | 1 | 2 |
 | F2 | normative | SVM exact 1.1 and V2 9: an amount below the requirement is rejected | `x402conf offline`, `x402conf demo`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet) | 1 | 1 |
 | F3 | normative | SVM exact, Duplicate Settlement Mitigation: duplicate_settlement | `x402conf offline`, `x402conf demo`, `x402conf devnet` (real `/verify` and `/settle` on Solana devnet) | 1 | 1 |
@@ -217,7 +217,7 @@ loopback facilitator URLs only, no `/settle` unless the task allows it).
 
 <!-- open cells generated by tools/open_cells.py; edit REASONS there, not this block -->
 
-34 cells are open: 32 checks that no command, no Action input and no hosted tool runs, and
+25 cells are open: 23 checks that no command, no Action input and no hosted tool runs, and
 2 entries of the coverage ledger with no check. A cell with a reason is
 still open and still counted. The whole list, with every way each check can be run, is
 [open-cells.json](site/open-cells.json).
@@ -227,16 +227,7 @@ still open and still counted. The whole list, with every way each check can be r
 | B1 | check | only a library call reaches it | no reason written |
 | B2 | check | only a library call reaches it | no reason written |
 | B3 | check | only a library call reaches it | no reason written |
-| C1 | check | only a library call reaches it | no reason written |
-| C2 | check | only a library call reaches it | no reason written |
-| C3 | check | only a library call reaches it | no reason written |
 | C4 | check | nothing a user can run reaches it | a model in the suite's own tests: no client can be given to it yet |
-| C5 | check | only a library call reaches it | no reason written |
-| C6 | check | only a library call reaches it | no reason written |
-| C7 | check | only a library call reaches it | no reason written |
-| C8 | check | only a library call reaches it | no reason written |
-| C10 | check | only a library call reaches it | no reason written |
-| C11 | check | only a library call reaches it | no reason written |
 | F16 | check | nothing a user can run reaches it | graded in the suite's own tests: against a real facilitator it needs a signed payment for a network that facilitator does not offer |
 | G1 | check | only a library call reaches it | no reason written |
 | R11g | check | only a library call reaches it | no reason written |

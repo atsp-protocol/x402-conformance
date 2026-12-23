@@ -39,7 +39,8 @@ RUNS: dict[str, str] = {}
 for _i in ("S0", "S1", "S2", "S3", "S4"):
     RUNS[_i] = "`x402conf live`, Action `facilitators`, `x402conf demo` (the demo's own server)"
 RUNS["S5"] = "`x402conf offline` (needs `supported()` on the facilitator), `x402conf demo`"
-RUNS["D1"] = "library only: `checkDiscovery` from `x402-conformance-svm` (GET only)"
+RUNS["D1"] = ("`checkDiscovery` from `x402-conformance-svm` (GET only), and MCP `x402_full_run`, where the site gave its "
+              "permission")
 RUNS["G1"] = "library only: `checkA2aMirrorsHttp` from `x402-conformance-svm`"
 for _i in ("P1", "P2", "P3", "P4", "P5", "P6", "P7"):
     RUNS[_i] = ("`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, "
@@ -55,12 +56,6 @@ RUNS["F16"] = "`python3 -m unittest tests.test_offline.F16`"
 # these words (XC-415).
 MODEL = "a model in the suite's own tests that can't be pointed at anything of yours"
 RUNS["C4"] = f"{MODEL}: `node --test` on `ts/test/c4-resume.test.ts`"
-RUNS["C5"] = "library only: `checkClientRejectsPaymentRequiredContent` from `x402-conformance-svm`, loopback"
-RUNS["C6"] = "library only: `checkClientReportsPrice` from `x402-conformance-svm`, loopback"
-RUNS["C7"] = "library only: `checkClientRedirect` from `x402-conformance-svm`, loopback"
-RUNS["C8"] = "library only: `checkClientHeaderEncoding` from `x402-conformance-svm`, loopback"
-RUNS["C10"] = "library only: `checkClientEchoesExtensions` from `x402-conformance-svm`, loopback"
-RUNS["C11"] = "library only: `checkClientStopsPaying` from `x402-conformance-svm`, loopback"
 for _i in ("R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"):
     RUNS[_i] = ("`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, "
                 "MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)")
@@ -77,11 +72,17 @@ LIB = {"R12": "probeParallel", "R13": "probeReplicas", "R15": "probeDelivery", "
        "R17": "probeCacheLeak", "R18": "probePending", "R19": "probeFlows", "R21": "probePreempt",
        "R22": "probeStatus", "R23": "probeAbort", "R24": "probeMalformedHeader", "R27": "probeVerifyFaults",
        "R28": "probeIdenticalPayment", "R29": "probeUnpaidExecution", "R30": "probeSettlementResponse",
-       "R31": "probeDuplicateHeaders", "R33": "probeRefusedOrder", "R11g": "probeBodyBinding", "C1": "checkClientHandles402",
-       "C2": "checkClientOfferPolicy", "C3": "checkClientKeepsV2", "X1": "checkMcpPaymentRequired",
+       "R31": "probeDuplicateHeaders", "R33": "probeRefusedOrder", "R11g": "probeBodyBinding",
+       "X1": "checkMcpPaymentRequired",
        "X2": "probeMcpTransport"}
 for _i, _fn in LIB.items():
     RUNS[_i] = f"library only: `{_fn}` from `x402-conformance-svm`"
+# XC-392: from the command line against a client the user starts, or as a library call; both on loopback
+CLIENT = {"C1": "checkClientHandles402", "C2": "checkClientOfferPolicy", "C3": "checkClientKeepsV2",
+          "C5": "checkClientRejectsPaymentRequiredContent", "C6": "checkClientReportsPrice", "C7": "checkClientRedirect",
+          "C8": "checkClientHeaderEncoding", "C10": "checkClientEchoesExtensions", "C11": "checkClientStopsPaying"}
+for _i, _fn in CLIENT.items():
+    RUNS[_i] = f"`x402conf-svm client`, and `{_fn}` from `x402-conformance-svm`, loopback"
 FULL = ("R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30")
 for _i in FULL:
     RUNS[_i] = f"`x402conf-svm probe --full`, Action `full`, and `{LIB[_i]}` from `x402-conformance-svm`"
@@ -180,6 +181,8 @@ ROUTES["X1"] = _route(["live_read_only"], "a paid MCP server's Streamable HTTP U
 ROUTES["X2"] = _route(["fault_injected_local"], "your paid MCP server on loopback", ["POST"], keys=THROWAWAY)
 for _i in (i for i in RUNS if i.startswith("C")):
     ROUTES[_i] = _route(["fault_injected_local"], "your x402 client, called against a loopback server", [], keys=THROWAWAY)
+for _i in CLIENT:
+    ROUTES[_i]["keys"] = "your client's own: give it one that holds nothing, never one with money"
 ROUTES["C4"] = _route(["fault_injected_local"], "nothing of yours: a model in the suite's own tests, which grades no "
                       "client", [])
 

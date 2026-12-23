@@ -134,6 +134,9 @@ them.
 | C11 | `checkClientStopsPaying(client, url)` | stop after two payments when the seller answers 402 to every paid request (a warning: the specification sets no number) |
 | W1-W3 | `probeSiwx(url, double)` | on a paid route that declares sign-in-with-x: check `domain` and `uri` against the configured origin, never `Host` (W1); take each nonce once (W2); refuse a stale, future or expired message (W3). Needs `@x402/extensions` and `viem` |
 
+C1, C2, C3, C5 to C8, C10 and C11 also run from the command line, against a client that is a program:
+`npx -y x402-conformance-svm client --start "<command>"` (`--help` says what the command gets and prints).
+
 C2 and C3 take `{ signsPayments: false }` for a client that has no payment path by design: if it signs nothing the
 check is `not_applicable` (N/A in reports, never a failure); if it signs anyway it is graded as usual.
 

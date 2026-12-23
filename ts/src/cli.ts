@@ -6,6 +6,8 @@
 //                   (P1-P7, R24 and, on loopback or with --operator-permission, R16a; unpaid, paced)
 // x402conf-svm mcp --url <mcp endpoint> --tool <name> [--arguments JSON] [--no-initialize] [--operator-permission REF] [--min-interval 5]
 //                  [--max-requests N] [--out file]   (X1, P3-P5 and P7 on one unpaid tools/call, paced)
+// x402conf-svm client --start "<command>" [--network <CAIP-2>] [--returns-response] [--out file]
+//                  (C1-C3, C5-C8, C10 and C11 against a client the command starts; client-command.ts)
 // Starts the facilitator double on 127.0.0.1:<port>, optionally starts your resource server with
 // X402_FACILITATOR_URL pointing at it, waits for the resource to answer, runs R0-R10, and with the binding options
 // R11 (payment-to-request binding), and with --crash R14 (a crash between /settle and the response). Every result carries its profile, spec basis and fix link (evidence v2).
@@ -37,6 +39,7 @@ import { probeBrowserClient } from "./browser-client.js";
 import { CATALOG, EVIDENCE_FORMAT, checkId, decidesListing, label } from "./catalog.js";
 import { provenance } from "./provenance.js";
 import { MOCK_FAULTS, startMockResource } from "./mock-server.js";
+import { CLIENT_COMMAND_NETWORKS, ClientCommandError, runClientCommand } from "./client-command.js";
 import { commandControl, probeCrash, SpawnedServer, type ServerControl } from "./crash.js";
 type Labelled = Result & { profile: string; basis: string; fix: string };
 
@@ -53,6 +56,7 @@ usage:
   x402conf-svm live --url <url> [--operator-permission REF] [--min-interval 5] [--max-requests N] [--out file]
   x402conf-svm mcp --url <mcp endpoint> --tool <name> [--arguments '<json>'] [--no-initialize] [--operator-permission REF]
                    [--min-interval 5] [--max-requests N] [--out file]
+  x402conf-svm client --start "<command>" [--network ${CLIENT_COMMAND_NETWORKS.join("|")}] [--returns-response] [--out file]
   x402conf-svm demo [--fault ${MOCK_FAULTS.join("|")}] [--out file]
   x402conf-svm --help | --version
 
@@ -84,7 +88,15 @@ usage:
               a payment again whose first try died in the verification: it is served and charged once (a warning)
   --port      loopback port for the facilitator double (default 4402)
   --start     command that starts your server; it gets X402_FACILITATOR_URL and must use it as its facilitator
-  --network   which offered network to pay on (default auto: the first of ${NETWORKS.join(", ")})
+              (client) the command that makes ONE paid call with your client, to X402_RESOURCE_URL. It may pay on
+              X402_CLIENT_NETWORK alone and at most X402_CLIENT_MAX_ATOMIC. Its last line on stdout says what the client handed
+              its caller: {"response": {"status", "headers", "body"}}, {"value": ...} or {"error": "..."}; a code other than 0
+              is an error too. Run once or more for each check, against a seller of the suite's own on 127.0.0.1. The
+              command pays nothing and reads no key. Give your client a key that holds nothing, not one with money: some
+              checks offer a payment that a good client refuses, and a faulty one signs it
+  --returns-response  (client) your client is a fetch wrapper and hands back a Response by design (C5)
+  --network   which offered network to pay on (default auto: the first of ${NETWORKS.join(", ")});
+              (client) the network the seller offers (default ${CLIENT_COMMAND_NETWORKS[0]})
   --out       also write the results JSON here (written on errors too)
   --url       (resource) a paid URL; one unpaid GET checks its 402 answer (P1-P7), on any network
               (live) a paid URL on a server you may test: one unpaid GET (P1-P7), one unpaid HEAD (R16a), then R24: its
@@ -114,11 +126,11 @@ usage:
 Every run's JSON has the same check IDs and report fields as the Python CLI, the Action, the test matchers, the MCP
 server and the Docker image. X402CONF_VIA names the entry point in the report and User-Agent (no telemetry).
 every subcommand also takes:
-  --json      print the run as JSON (the default for probe, resource, live and mcp; demo prints a table without it)
+  --json      print the run as JSON (the default for probe, resource, live, mcp and client; demo prints a table without it)
   --log       with resource, live or mcp: also write each request and its answer to this file, one JSON line each, and put
               the file's sha256 into the results. Values of Authorization and Cookie headers are not written
   --list-checks  print the checks this subcommand can run, as JSON, and exit; nothing is sent
-  --timeout   the longest any one request may take, in seconds
+  --timeout   the longest any one request may take, in seconds; (client) the longest one run of the command may take (default 30)
   --fail-on-unsupported  exit 3 when nothing failed but a check could not be graded (the default exits 0 and prints
               a warning naming each one)
 
@@ -132,7 +144,7 @@ const FLAGS = new Set(["--resource", "--port", "--start", "--out", "--network", 
   "--min-interval", "--max-requests", "--tool", "--arguments", "--operator-permission", "--method", "--body", "--log",
   ...BINDING.map((b) => `--${b}`)]);
 const BOOL = new Set(["--share", "--crash", "--retry", "--full", "--browser", "--no-initialize", "--json", "--list-checks",
-  "--fail-on-unsupported"]);
+  "--fail-on-unsupported", "--returns-response"]);
 FLAGS.add("--timeout");
 
 /** The checks each subcommand grades with the flags it has: what --list-checks prints (XC-294). They are named one by one
@@ -142,6 +154,7 @@ const RUNS: Record<string, string> = {
   resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P14 P15",
   live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P15 R16a R24",
   mcp: "P3 P4 P5 P7 X1",
+  client: "C1 C2 C3 C5 C6 C7 C8 C10 C11",
   demo: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10",
 };
 
@@ -165,6 +178,11 @@ export function exitFor(results: { check: string; pass: boolean; status?: string
   return unsupported.length && failOnUnsupported ? 3 : 0;
 }
 
+/** Whether a failed result makes the run fail. A failed warning of a check that decides no listing (XC-345: R32 and C11, which no
+ * rule of the specification covers) never changes the exit code; every other failed result does. */
+const counts = (results: Result[]): boolean => results.some((r) => !r.pass && r.status !== "unsupported" && r.status !== "not_applicable"
+  && !((r as { severity?: string }).severity === "warning" && !decidesListing(checkId(r.check))));
+
 const timeoutMs = (o: Record<string, string>, d: number) => (o.timeout !== undefined ? Number(o.timeout) * 1000 : d);
 
 function bindingTargets(o: Record<string, string>): BindingTargets | string | null {
@@ -184,7 +202,7 @@ class RunError extends Error {}
 function parse(argv: string[]): Record<string, string> | number {
   if (argv.includes("--help") || argv.includes("-h")) { console.log(USAGE); return 0; }
   if (argv.includes("--version") || argv.includes("-V")) { console.log(VERSION); return 0; }
-  if (!["probe", "resource", "live", "mcp"].includes(argv[0])) { console.error(USAGE); return 2; }
+  if (!["probe", "resource", "live", "mcp", "client"].includes(argv[0])) { console.error(USAGE); return 2; }
   if (argv.includes("--list-checks")) { console.log(listChecks(argv[0])); return 0; }
   const o: Record<string, string> = { cmd: argv[0] };
   for (let i = 1; i < argv.length; i += 2) {
@@ -205,6 +223,18 @@ function parse(argv: string[]): Record<string, string> | number {
   if (o.timeout !== undefined && !(Number(o.timeout) > 0)) {
     console.error("x402conf-svm: --timeout must be more than 0 seconds"); return 2;
   }
+  if (o.cmd === "client") {
+    const own = ["cmd", "start", "network", "returns-response", "out", "json", "timeout", "fail-on-unsupported"];
+    if (!o.start?.trim() || Object.keys(o).some((k) => !own.includes(k))) {
+      console.error("x402conf-svm: client takes --start \"<command>\" (and optionally --network, --returns-response, --timeout, " +
+        `--json, --out, --fail-on-unsupported)\n\n${USAGE}`); return 2;
+    }
+    if (o.network !== undefined && !(CLIENT_COMMAND_NETWORKS as readonly string[]).includes(o.network)) {
+      console.error(`x402conf-svm: --network of client must be one of ${CLIENT_COMMAND_NETWORKS.join(", ")}`); return 2;
+    }
+    return o;
+  }
+  if (o["returns-response"]) { console.error(`x402conf-svm: --returns-response goes with client\n\n${USAGE}`); return 2; }
   if (o.full && o.cmd !== "probe") { console.error(`x402conf-svm: --full goes with probe\n\n${USAGE}`); return 2; }
   if (o.full && !o.resource) { console.error(`x402conf-svm: --full needs --resource\n\n${USAGE}`); return 2; }
   if (o.browser && (o.cmd !== "probe" || !o.resource)) {
@@ -448,6 +478,25 @@ export function table(results: Labelled[]): string {
   return lines.join("\n") + `\n\n${results.length - failed}/${results.length} checks pass`;
 }
 
+async function clientMain(o: Record<string, string>): Promise<number> {
+  const network = o.network ?? CLIENT_COMMAND_NETWORKS[0];
+  const doc: Record<string, unknown> = { tool: `x402-conformance-svm ${VERSION}`, evidence: EVIDENCE_FORMAT, provenance: provenance(VERSION),
+    versions: { "x402-conformance-svm": VERSION, node: process.versions.node }, run_at: new Date().toISOString(), network };
+  let results: Labelled[] = [];
+  try {
+    results = (await runClientCommand(o.start, { network, returnsResponse: !!o["returns-response"], timeoutMs: timeoutMs(o, 30_000) }))
+      .map(label);
+  } catch (e) {
+    doc.error = e instanceof ClientCommandError ? e.message : `the run crashed: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  doc.results = results;
+  // The report format has a closed list of kinds (corpus/report.schema.json): this is a run against the suite's own doubles.
+  doc.subject = "client";
+  finish(o, "self-test", "the client that --start runs", results, doc);
+  if (doc.error) { console.error(`x402conf-svm: ${doc.error}`); return 2; }
+  return exitFor(results, !!o["fail-on-unsupported"], counts(results));
+}
+
 async function demo(argv: string[]): Promise<number> {
   const o: Record<string, string> = {};
   for (let i = 0; i < argv.length; i++) {
@@ -503,6 +552,7 @@ async function main(): Promise<number> {
   if (o.cmd === "resource") return resourceMain(o);
   if (o.cmd === "live") return liveMain(o);
   if (o.cmd === "mcp") return mcpMain(o);
+  if (o.cmd === "client") return clientMain(o);
   const binding = bindingTargets(o) as BindingTargets | null;
   const resource = o.resource ?? binding?.cheap ?? binding?.byMethod ?? binding?.byQuery?.[0] ?? binding?.siwx?.cheap
     ?? binding?.parameterised?.replace("{id}", "1") ?? "";
@@ -601,11 +651,7 @@ async function main(): Promise<number> {
   if (doc.error) { console.error(`x402conf-svm: ${doc.error}`); return 2; }
   // A failure outranks "unsupported": a run in which any check failed exits 1, whatever else could not be graded (XC-140).
   // With nothing failed, an unsupported check exits 3 only with --fail-on-unsupported (XC-294).
-  // A failed warning of a check that decides no listing (XC-345: R32, which no rule of the specification covers) never
-  // changes the exit code; every other failed result does, as before.
-  return exitFor(results, !!o["fail-on-unsupported"],
-    results.some((r) => !r.pass && r.status !== "unsupported" && r.status !== "not_applicable"
-      && !((r as { severity?: string }).severity === "warning" && !decidesListing(checkId(r.check)))));
+  return exitFor(results, !!o["fail-on-unsupported"], counts(results));
 }
 
 // Exit only once stdout and stderr have flushed. On macOS a pipe is written asynchronously, and process.exit() drops

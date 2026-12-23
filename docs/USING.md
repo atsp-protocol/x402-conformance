@@ -135,6 +135,28 @@ without `--out`), and prints the issue link when a check failed.
 See [the guide](GUIDE.md#github-action). The Action writes the same reports, plus SARIF for code scanning and
 JUnit for test summaries.
 
+## Check your client from the command line
+
+`x402conf-svm client --start "<command>"` runs C1, C2, C3, C5 to C8, C10 and C11 against a client that is a program. The command makes
+one paid call with your client, to the address in `X402_RESOURCE_URL`, and may pay on `X402_CLIENT_NETWORK` alone and at most
+`X402_CLIENT_MAX_ATOMIC`. Its last line on stdout says what the client handed its caller, as one JSON object:
+
+| line | the client |
+|---|---|
+| `{"response": {"status": 200, "headers": {}, "body": "..."}}` | handed back a `Response` |
+| `{"value": ...}` | resolved with anything else |
+| `{"error": "..."}`, or a code other than 0 | rejected |
+
+    npx -y x402-conformance-svm client --start "node pay-once.mjs"
+
+The command runs at least once for each check, each time against a seller and a facilitator stand-in of the suite's own on 127.0.0.1.
+This command pays nothing and reads no key: what your client signs with is its own.
+**Give it a key that holds nothing, not one with money: some checks offer a payment that a good client refuses, and a faulty one
+signs it.** The suite does not follow where your command connects to. `--network` picks the network the seller offers, Base Sepolia (the default) or Solana devnet;
+`--timeout` ends a run of the command (30 seconds without it); `--returns-response` says that your client is a fetch wrapper that
+hands back a `Response` by design, for C5. A command that cannot be started, or that ends with 0 and no such line, ends the run with
+2, and nothing is graded.
+
 ## Offline CI job: no wallet, no funds, no secrets
 
 [`docs/ci/x402-conformance-offline.yml`](ci/x402-conformance-offline.yml) is a GitHub Actions workflow you can copy

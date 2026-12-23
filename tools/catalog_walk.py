@@ -634,6 +634,10 @@ def run_all() -> dict[str, Said]:
     # --browser: the hardened example answers a page in a browser, the stock SDK sends no CORS header
     job("x402conf-svm probe --browser", probe, "hardened-server", "", paid("--browser"))
     job("x402conf-svm probe --browser", probe, "server", "EXAMPLE_FAULT=", paid("--browser"))
+    # client: a client that does the right thing, and one faulty client for each of the nine checks (XC-392)
+    for fault in ("", "C1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11"):
+        job("x402conf-svm client", command, ["x402conf-svm", "client", "--start",
+                                             f"node {EXAMPLE.parent / 'test' / 'command-client.js'} {fault}".strip()])
     job("x402conf-svm demo", command, ["x402conf-svm", "demo"])
     job("x402conf demo", command, ["x402conf", "demo", "--json"])
 

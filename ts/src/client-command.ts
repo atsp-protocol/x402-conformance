@@ -1,0 +1,138 @@
+// `x402conf-svm client --start "<command>"` (XC-392): the nine client checks C1, C2, C3, C5, C6, C7, C8, C10 and C11 against a
+// client the user starts. The command makes ONE paid call with the client under test, to the address in X402_RESOURCE_URL. For
+// each check the suite's own seller (mock-server.ts) and the facilitator double run on 127.0.0.1, the check puts its recorder in
+// front of the seller, and the library function grades what it saw, as it grades a client in code.
+//
+// The command gets the caller's environment and three names more:
+//   X402_RESOURCE_URL         the address to pay, on 127.0.0.1
+//   X402_CLIENT_NETWORK       the only network the client may pay on
+//   X402_CLIENT_MAX_ATOMIC    the most it may pay, in atomic units
+// Its last line on stdout says what the client handed its caller, as one JSON object:
+//   {"response": {"status": 200, "headers": {...}, "body": "..."}}   a Response
+//   {"value": ...}                                                      anything else it resolved with
+//   {"error": "..."}                                                    the error it rejected with
+// A command that ends with a code other than 0, or runs past --timeout, is a client that rejected. One that cannot be started, or
+// ends with 0 and no such line, stops the run: nothing is graded on a guess.
+//
+// This command talks to loopback alone and pays nothing. It reads, makes and stores no key: what the client signs with is the user's
+// own. It must be a key that holds nothing: C2 offers payments that a good client refuses, and a faulty one signs them. Where the command itself connects to is not followed.
+import { spawn } from "node:child_process";
+import type { Double } from "./double.js";
+import { BASE_SEPOLIA, DEVNET, startDouble } from "./double.js";
+import { startMockResource } from "./mock-server.js";
+import type { Result } from "./probe.js";
+import { checkClientHandles402 } from "./client-status.js";
+import { checkClientOfferPolicy } from "./client-offers.js";
+import { checkClientKeepsV2 } from "./client-version.js";
+import { checkClientRejectsPaymentRequiredContent } from "./client-content.js";
+import { checkClientReportsPrice } from "./client-price.js";
+import { checkClientRedirect } from "./client-redirect.js";
+import { checkClientHeaderEncoding } from "./client-header.js";
+import { checkClientEchoesExtensions } from "./client-echo.js";
+import { checkClientStopsPaying } from "./client-repeat.js";
+import { MAX_STDOUT, readAnswer } from "./process-client.js";
+
+export const CLIENT_CHECKS = ["C1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11"] as const;
+export const CLIENT_COMMAND_NETWORKS = [BASE_SEPOLIA, DEVNET] as const;
+/** What the seller asks, and the maximum the client is given: the client may pay the seller's own offer and no more. */
+export const PRICE_ATOMIC = "10000";
+const NOT_FOUND = new Set([126, 127]);   // the shell's codes for a command that cannot be run, or is not there
+
+/** The command could not say anything a check can grade: the run ends, with this reason. */
+export class ClientCommandError extends Error {}
+
+export interface ClientCommandOptions {
+  network?: string;
+  /** How long one call of the command may run (default 30 s). */
+  timeoutMs?: number;
+  /** The client is a fetch wrapper that hands back a Response by design (C5). */
+  returnsResponse?: boolean;
+}
+
+/** What the command's last line says the client handed its caller. */
+function handed(stdout: Buffer): unknown {
+  const line = stdout.toString("utf8").split(/\r?\n/).filter((l) => l.trim()).pop() ?? "";
+  let said: unknown;
+  try { said = JSON.parse(line); } catch { said = null; }
+  if (said && typeof said === "object" && !Array.isArray(said) && Object.keys(said).length === 1 && "error" in said) {
+    const e = (said as { error: unknown }).error;
+    throw Object.assign(new Error(typeof e === "string" ? e : JSON.stringify(e)), e && typeof e === "object" ? { reported: e } : {});
+  }
+  try { return readAnswer(Buffer.from(line)); } catch (e) {
+    throw new ClientCommandError("the command ended with 0, and its last line on stdout is not {\"response\": ...}, {\"value\": ...} "
+      + `or {"error": ...}: ${(e as Error).message}`);
+  }
+}
+
+/** One call of the command. `broken` is told when the command could not be graded at all. */
+function call(command: string, env: NodeJS.ProcessEnv, timeoutMs: number, broken: (e: ClientCommandError) => void) {
+  return (url: string) => new Promise<unknown>((resolve, reject) => {
+    const child = spawn(command, { shell: true, detached: true, stdio: ["ignore", "pipe", "inherit"],
+      env: { ...env, X402_RESOURCE_URL: url } });
+    const chunks: Buffer[] = [];
+    let size = 0, over = false;
+    const end = (f: () => void) => {
+      if (over) return;
+      over = true;
+      clearTimeout(timer);
+      // Nothing the command started outlives the call.
+      if (child.pid) { try { process.kill(-child.pid, "SIGKILL"); } catch { /* the group is gone */ } }
+      f();
+    };
+    const unusable = (why: string) => end(() => { const e = new ClientCommandError(why); broken(e); reject(e); });
+    const timer = setTimeout(() => end(() => reject(new Error(`the call ran past ${timeoutMs} ms and was ended`))), timeoutMs);
+    child.stdout.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > MAX_STDOUT) return unusable(`the command wrote more than ${MAX_STDOUT} bytes on stdout`);
+      chunks.push(c);
+    });
+    child.on("error", (e) => unusable(`the command could not be started: ${e.message}`));
+    child.on("close", (code, signal) => {
+      if (code !== null && NOT_FOUND.has(code)) return unusable(`the command could not be run (the shell ended with ${code})`);
+      end(() => {
+        if (code !== 0) { reject(new Error(signal ? `the command was ended by ${signal}` : `the command ended with ${code}`)); return; }
+        try { resolve(handed(Buffer.concat(chunks))); } catch (e) {
+          if (e instanceof ClientCommandError) broken(e);
+          reject(e);
+        }
+      });
+    });
+  });
+}
+
+/** A client that handed its caller a value and no Response has delivered the content: to a check that reads a status, a 200. */
+const asResponse = (client: (url: string) => Promise<unknown>) => async (url: string): Promise<Response> => {
+  const v = await client(url);
+  return v instanceof Response ? v : new Response(JSON.stringify(v ?? null), { status: 200, headers: { "content-type": "application/json" } });
+};
+
+/** Runs the nine checks, one after the other, each against a seller and a double of its own. */
+export async function runClientCommand(command: string, opts: ClientCommandOptions = {}): Promise<Result[]> {
+  const network = opts.network ?? BASE_SEPOLIA;
+  const env = { ...process.env, X402_CLIENT_NETWORK: network, X402_CLIENT_MAX_ATOMIC: PRICE_ATOMIC };
+  let unusable: ClientCommandError | null = null;
+  const client = call(command, env, opts.timeoutMs ?? 30_000, (e) => { unusable ??= e; });
+  const answers = asResponse(client);
+  const run: Record<(typeof CLIENT_CHECKS)[number], (url: string, double: Double) => Promise<Result>> = {
+    // C1 waits for the call itself, so that a slow command is ended by --timeout and by nothing else
+    C1: (url, d) => checkClientHandles402(answers, url, d, { timeoutMs: (opts.timeoutMs ?? 30_000) + 5_000 }),
+    C2: (url, d) => checkClientOfferPolicy(answers, url, d, { networks: [network], maxAmount: PRICE_ATOMIC }),
+    C3: (url, d) => checkClientKeepsV2(answers, url, d),
+    C5: (url) => checkClientRejectsPaymentRequiredContent(client, url, { returnsResponse: opts.returnsResponse === true }),
+    C6: (url, d) => checkClientReportsPrice(client, url, d),
+    C7: (url, d) => checkClientRedirect(answers, url, d),
+    C8: (url, d) => checkClientHeaderEncoding(answers, url, d),
+    C10: (url, d) => checkClientEchoesExtensions(answers, url, d),
+    C11: (url) => checkClientStopsPaying(answers, url),
+  };
+  const results: Result[] = [];
+  for (const c of CLIENT_CHECKS) {
+    const double = await startDouble(0);
+    try {
+      const seller = await startMockResource(double.url, "", 0, { network, extension: true });
+      try { results.push(await run[c](seller.url, double)); } finally { await seller.close(); }
+    } finally { await double.close(); }
+    if (unusable) throw unusable;
+  }
+  return results;
+}

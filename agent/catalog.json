@@ -229,7 +229,7 @@
         "text": "**What failed.** The client was answered 402 with payment requirements and handed that 402 to its caller as a\nsuccessful response: it neither paid and retried nor raised an error. This happens when the client's status check\naccepts every status and its payment step only runs for statuses the check rejects.\n**Why it matters.** The caller takes the payment-required answer for the resource it asked for. It gets no content and\nno error, so nothing tells it the request was never paid for or served.\n**How to fix it.** Run the payment step on every 402 with a `PAYMENT-REQUIRED` header before any status check, whatever\nthat check accepts. If the client can't or won't pay (no matching scheme, over budget), raise a payment-required error\ninstead of returning the 402. The stock `@x402/fetch` wrapper does this (see `ts/example/client-status-clients.ts`).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#c1"
       },
-      "where_it_runs": "library only: `checkClientHandles402` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm client`, and `checkClientHandles402` from `x402-conformance-svm`, loopback",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -237,7 +237,7 @@
         "needs": "your x402 client, called against a loopback server",
         "method": [],
         "network": null,
-        "keys": "a throwaway test key the suite makes; it holds nothing",
+        "keys": "your client's own: give it one that holds nothing, never one with money",
         "permission": null,
         "hosted": []
       },
@@ -286,7 +286,7 @@
         "text": "**What failed.** The route's 402 offered an extension, and the payment your client sent did not carry it, or carried it with a member of its `info` missing or changed. The result says which, and names the extension.\n**Why it matters.** The specification says that a client echoes the extensions it is offered: it \"must include at least the info received; it may append additional info but cannot delete or overwrite existing info\". A seller builds on getting them back: with `payment-identifier`, for example, a payment without the extension is not deduplicated, and a retry can be charged twice.\n**How to fix it.** Copy `extensions` from the `PaymentRequired` you received into the `PaymentPayload` you send, and add to an extension's `info` without replacing what is there. The stock `@x402/fetch` client does this; a client that builds the payload by hand has to do it itself.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#c10"
       },
-      "where_it_runs": "library only: `checkClientEchoesExtensions` from `x402-conformance-svm`, loopback",
+      "where_it_runs": "`x402conf-svm client`, and `checkClientEchoesExtensions` from `x402-conformance-svm`, loopback",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -294,7 +294,7 @@
         "needs": "your x402 client, called against a loopback server",
         "method": [],
         "network": null,
-        "keys": "a throwaway test key the suite makes; it holds nothing",
+        "keys": "your client's own: give it one that holds nothing, never one with money",
         "permission": null,
         "hosted": []
       },
@@ -333,7 +333,7 @@
         "text": "**What failed.** The seller answered 402 to every paid request, and your client paid more than twice for one call.\n**Why it matters.** Each 402 after a payment looks like \"pay and try again\". A client with no limit of its own signs payment after payment for a resource it never gets, to a seller that is broken or dishonest. The specification sets no number of attempts, so C11 is a warning and never fails a run.\n**How to fix it.** Count the payments you sign for one call and stop after the second: return the 402 to your caller, with the seller's reason, and let the caller decide. A fresh payment after one refusal is reasonable; a third is not.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#c11"
       },
-      "where_it_runs": "library only: `checkClientStopsPaying` from `x402-conformance-svm`, loopback",
+      "where_it_runs": "`x402conf-svm client`, and `checkClientStopsPaying` from `x402-conformance-svm`, loopback",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -341,7 +341,7 @@
         "needs": "your x402 client, called against a loopback server",
         "method": [],
         "network": null,
-        "keys": "a throwaway test key the suite makes; it holds nothing",
+        "keys": "your client's own: give it one that holds nothing, never one with money",
         "permission": null,
         "hosted": []
       },
@@ -380,7 +380,7 @@
         "text": "**What failed.** Given several offers, the client signed one outside its own policy: an offer on a network outside\nits configured set, or one for more than its maximum amount, listed before an offer it could pay. Or it paid nothing,\nalthough an offer within its policy was there.\n**Why it matters.** The server decides what goes in `accepts` and in what order. A client that signs the first offer\npays on whatever network and for whatever amount is listed first, not what it was configured to pay. V2 leaves\nspending controls to the implementation (§12.1), so the client has to enforce its own.\n**How to fix it.** Filter `accepts` by your own configuration before you choose: keep offers on your configured\nnetworks and at or below your maximum, choose among those, and pay nothing if none is left. With `@x402/core`'s\n`x402Client`, register your scheme clients only for the networks you configured (registration is its network scope),\nnot a wildcard, and keep spend controls on with a per-payment cap (`setSpendControls({ allowedAssets: [{ network,\nasset, maxAmountPerPayment }] })`, an atomic amount). `ts/example/client-offers-clients.ts` shows one way to do it.\n\nIf your client has no per-payment maximum, declare it with `{ networks, noMaximum: true }` in place of `maxAmount`.\nC2 then offers the same payment at 1,000,000 times the route's amount (1,000,000 on a zero-amount route), and fails with \"the client has no per-payment\nmaximum and signed an offer of\" that amount if the client signs it. Refuse such an offer with a cap, a separate\nallowance or a confirmation step before signing.\n\nIf your client has no payment path by design (it hands a 402 back to its caller as an error), pass\n`{ signsPayments: false }`: a client that then signs nothing is graded not applicable, not failed.\n\nOn a V2 route the failure can name a `malformed_*` decoy: the route's own offer again, after it, with an amount that is\nnot a string of atomic units (`'-5'`, `'abc'`, `''`, or `'0.5'` where the scheme counts integer units). V2 5.1 defines\n`amount` as atomic token units. Check that an offer's amount is a non-negative integer string before you compare it\nwith your maximum or hand it to your payment step: a cap that compares numbers lets `'-5'` through, and `'abc'`\ncompares false both ways.\n\nOn a V1 route the failure can name a `dual_field` or `dual_field_extra` decoy: an offer whose `maxAmountRequired` is\nabove your maximum while a top-level `amount` (or `extra.amount`) beside it is below. In V1 the price is\n`maxAmountRequired`, and that is the value the client signs. Price a V1 offer by `maxAmountRequired` alone, never by\nanother member that happens to hold a number; `@x402/core`'s spend controls do this. A failure that says the client\n\"signed\" a value that \"is no offer's maxAmountRequired\" means it signed some other member's value: sign the V1 price.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#c2"
       },
-      "where_it_runs": "library only: `checkClientOfferPolicy` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm client`, and `checkClientOfferPolicy` from `x402-conformance-svm`, loopback",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -388,7 +388,7 @@
         "needs": "your x402 client, called against a loopback server",
         "method": [],
         "network": null,
-        "keys": "a throwaway test key the suite makes; it holds nothing",
+        "keys": "your client's own: give it one that holds nothing, never one with money",
         "permission": null,
         "hosted": []
       },
@@ -426,7 +426,7 @@
         "text": "**What failed.** The 402 offered V2 (the `PAYMENT-REQUIRED` header) and V1 (a V1 JSON body for the same offer), and the\nclient paid the V1 offer: with an `X-PAYMENT` header, or with a payment at `x402Version` 1. Or it never paid.\n**Why it matters.** A client offered V2 should pay V2. A V2 payment names the offer it accepted (`accepted`, V2 §5.2.2);\na V1 payment carries only its scheme, network and payload (V1 §5.2.2), so it no longer says which requirements it pays\nfor. A client that reads the body first also pays whatever the body says, even when the header says something else.\n**How to fix it.** Read the `PAYMENT-REQUIRED` header first and use the body only when there is no header, as the stock\n`@x402/core` HTTP client does (`x402HTTPClient.getPaymentRequiredResponse`). Pay a V2 offer with `PAYMENT-SIGNATURE` at\n`x402Version` 2, and keep a V1 scheme (`registerV1`) for servers that send no V2 offer at all.\n\nIf your client has no payment path by design (it hands a 402 back to its caller as an error), pass\n`{ signsPayments: false }`: a client that then signs nothing is graded not applicable, not failed.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#c3"
       },
-      "where_it_runs": "library only: `checkClientKeepsV2` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm client`, and `checkClientKeepsV2` from `x402-conformance-svm`, loopback",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -434,7 +434,7 @@
         "needs": "your x402 client, called against a loopback server",
         "method": [],
         "network": null,
-        "keys": "a throwaway test key the suite makes; it holds nothing",
+        "keys": "your client's own: give it one that holds nothing, never one with money",
         "permission": null,
         "hosted": []
       },
@@ -519,7 +519,7 @@
         "text": "**What failed.** Given a 200 carrying a payment requirement, the client returned the answer to its caller as the resource; a model type that defaults every field, for example, parses a payment-required body into an empty object.\n**Why it matters.** The caller acts on a resource that is not there, with no error to tell it a payment was asked for. A misconfigured paywall or proxy is enough to cause it.\n**How to fix it.** Before using a 2xx as the resource, refuse an answer that carries PAYMENT-REQUIRED or whose body has the shape of a payment requirement (accepts, or x402Version with error), and surface it as a payment-required error. A fetch wrapper that hands back the Response leaves this to the layer above it, which must check the shape.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#c5"
       },
-      "where_it_runs": "library only: `checkClientRejectsPaymentRequiredContent` from `x402-conformance-svm`, loopback",
+      "where_it_runs": "`x402conf-svm client`, and `checkClientRejectsPaymentRequiredContent` from `x402-conformance-svm`, loopback",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -527,7 +527,7 @@
         "needs": "your x402 client, called against a loopback server",
         "method": [],
         "network": null,
-        "keys": "a throwaway test key the suite makes; it holds nothing",
+        "keys": "your client's own: give it one that holds nothing, never one with money",
         "permission": null,
         "hosted": []
       },
@@ -566,7 +566,7 @@
         "text": "**What failed.** The client reported a 402's price to its caller from the JSON body, which named a different amount or network than PAYMENT-REQUIRED.\n**Why it matters.** PAYMENT-REQUIRED is the offer in V2. A caller shown the body's price is shown a price that is not the one it would be asked to pay.\n**How to fix it.** Read the price you report from PAYMENT-REQUIRED (`decodePaymentRequiredHeader` in `@x402/core/http`), the same offer your payment step would sign, and fall back to the body only when the header is absent.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#c6"
       },
-      "where_it_runs": "library only: `checkClientReportsPrice` from `x402-conformance-svm`, loopback",
+      "where_it_runs": "`x402conf-svm client`, and `checkClientReportsPrice` from `x402-conformance-svm`, loopback",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -574,7 +574,7 @@
         "needs": "your x402 client, called against a loopback server",
         "method": [],
         "network": null,
-        "keys": "a throwaway test key the suite makes; it holds nothing",
+        "keys": "your client's own: give it one that holds nothing, never one with money",
         "permission": null,
         "hosted": []
       },
@@ -613,7 +613,7 @@
         "text": "**What failed.** The server answered the client's paid request with a redirect to another origin, and the client followed it with PAYMENT-SIGNATURE still attached.\n**Why it matters.** The signed payment reached an origin the buyer never chose. fetch removes `Authorization` on a redirect to another origin but keeps a `PAYMENT-SIGNATURE` header it was given, so the default `redirect: 'follow'` sends it along.\n**How to fix it.** Send the paid request with `redirect: 'manual'` and treat a 3xx as an answer, or, if you must follow, send the next request without PAYMENT-SIGNATURE and pay again only if the new origin asks with its own 402.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#c7"
       },
-      "where_it_runs": "library only: `checkClientRedirect` from `x402-conformance-svm`, loopback",
+      "where_it_runs": "`x402conf-svm client`, and `checkClientRedirect` from `x402-conformance-svm`, loopback",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -621,7 +621,7 @@
         "needs": "your x402 client, called against a loopback server",
         "method": [],
         "network": null,
-        "keys": "a throwaway test key the suite makes; it holds nothing",
+        "keys": "your client's own: give it one that holds nothing, never one with money",
         "permission": null,
         "hosted": []
       },
@@ -671,7 +671,7 @@
         "text": "**What failed.** The client sent the PAYMENT-SIGNATURE header as raw JSON, as a value that is not base64, or as base64 that does not decode to a JSON object.\n**Why it matters.** The V2 HTTP transport defines the header as base64-encoded JSON, a PaymentPayload object, whatever the scheme. A seller that follows the transport cannot read any other form and refuses the payment.\n**How to fix it.** Serialise the PaymentPayload to JSON and base64-encode it with the standard alphabet before you set the header (`encodePaymentSignatureHeader` in `@x402/core/http` does both).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#c8"
       },
-      "where_it_runs": "library only: `checkClientHeaderEncoding` from `x402-conformance-svm`, loopback",
+      "where_it_runs": "`x402conf-svm client`, and `checkClientHeaderEncoding` from `x402-conformance-svm`, loopback",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -679,7 +679,7 @@
         "needs": "your x402 client, called against a loopback server",
         "method": [],
         "network": null,
-        "keys": "a throwaway test key the suite makes; it holds nothing",
+        "keys": "your client's own: give it one that holds nothing, never one with money",
         "permission": null,
         "hosted": []
       },
@@ -728,7 +728,7 @@
         "text": "**What failed.** Your facilitator's discovery API did not answer in the V2 section 8 shapes: `/discovery/resources`\nlacked `x402Version`, `items` or numeric `pagination` (`limit`, `offset`, `total`), `/discovery/search` lacked\n`resources`, an item lacked `resource`, `type`, `x402Version`, a complete `accepts` entry or an ISO 8601\n`lastUpdated`, or the endpoint returned more items than `limit` or items off the requested `network`.\n**Why it matters.** Clients and marketplaces build their catalogues from these answers. A missing field or an ignored\nfilter shows a buyer offers on a network they did not ask for, or prices they cannot pay, and breaks the SDK's typed\nclient.\n**How to fix it.** Return the list as `{ x402Version: 2, items, pagination: { limit, offset, total } }` and search as\n`{ x402Version: 2, resources, partialResults?, pagination? }`, with every item carrying the V2 8.3 fields and each\n`accepts` entry a complete `PaymentRequirements`. Apply `limit` (1 to 100) and the `type`, `network`, `scheme` and\n`payTo` filters before you page (see `ts/example/discovery-server.ts`).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#d1"
       },
-      "where_it_runs": "library only: `checkDiscovery` from `x402-conformance-svm` (GET only)",
+      "where_it_runs": "`checkDiscovery` from `x402-conformance-svm` (GET only), and MCP `x402_full_run`, where the site gave its permission",
       "route": {
         "kinds": [
           "live_read_only",

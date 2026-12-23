@@ -165,7 +165,8 @@ flowchart LR
 | `ts/src/bazaar-lint.ts` | P13 (XC-347): two known traps in a bazaar declaration that a seller's own schema can allow, `bodyFields` and a NUL escape in a schema pattern; a warning, graded beside the 402's other checks when the 402 carries the extension. The port of `bazaar_lint` in `src/x402conf/discovery.py` |
 | `ts/src/token-domains.ts` | XC-353: the same rows as `src/x402conf/token_domains.py`, for P15 in Node; the Python test holds the two files to each other |
 | `ts/src/testing.ts`, `ts/src/report.ts` | `runConformance()`, the vitest and jest matchers, `assertX402Conformance()` and the shared `x402-conformance.report/1` format every entry point writes |
-| `ts/src/mock-server.ts` | The bundled mock resource server behind `x402conf-svm demo` |
+| `ts/src/client-command.ts` | XC-392: `x402conf-svm client`: the nine client checks against a client the user starts as a program, each with a seller and a double of its own on loopback; it reads, makes and stores no key |
+| `ts/src/mock-server.ts` | The bundled mock resource server behind `x402conf-svm demo` and the seller of `x402conf-svm client` |
 | `ts/src/corpus.ts` | Opt-in `--share`: an anonymised corpus case and a pre-filled issue link; nothing is sent |
 | `ts/mcp/` | The MCP server and the Vercel AI SDK and LangChain tools, thin entry points into the same checks |
 | `ts/mcp/src/oauth.ts` | XC-309: OAuth 2.1 sign-in beside anonymous access on the hosted surface: PKCE S256, dynamic registration (RFC 7591), metadata (RFC 8414, RFC 9728), GitHub as the identity provider, one read-only scope; client ids, codes and tokens are signed and expire, nothing is stored or logged. Off unless configured (deploy/cloudflare/DEPLOY.md) |
