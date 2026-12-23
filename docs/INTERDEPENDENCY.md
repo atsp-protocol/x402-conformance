@@ -1772,6 +1772,8 @@ graph LR
   cold_start_tests["cold-start-tests<br/>test"]
   agent_e2e["agent-e2e<br/>code"]
   agent_e2e_tests["agent-e2e-tests<br/>test"]
+  registry_live["registry-live<br/>code"]
+  registry_live_tests["registry-live-tests<br/>test"]
   uptime["uptime<br/>code"]
   uptime_tests["uptime-tests<br/>test"]
   oauth_tests["oauth-tests<br/>test"]
@@ -1981,6 +1983,8 @@ graph LR
 | cold-start-tests | test | `tests/test_cold_start_probe.py` | the cold-start probe, against loopback stand-ins |
 | agent-e2e | code | `tools/agent_e2e.py`; `evidence/agent-e2e/**`; `.github/workflows/agent-e2e-live.yml` | XC-288: a fresh agent walks the entry points on loopback doubles and runs a demo check; XC-301: the same walk against the deployed surfaces, nightly; their transcripts |
 | agent-e2e-tests | test | `tests/test_agent_e2e.py` | the agent walk's four tests |
+| registry-live | code | `tools/registry_live.py`; `registry/live.json`; `.github/workflows/registry-live.yml` | XC-377: each entry of ours in a registry or directory with its state; the live ones are read back once a week |
+| registry-live-tests | test | `tests/test_registry_live.py` | the read-back of our entries, against stand-ins |
 | uptime | code | `tools/uptime.py`; `.github/workflows/uptime.yml` | XC-314: every 5 minutes, healthz, an MCP initialize and the Range's P1 on the hosts.json hosts; one issue opened on a failure and closed on recovery; the site reads the latest run |
 | uptime-tests | test | `tests/test_uptime.py` | the uptime monitor's four tests |
 | oauth-tests | test | `tests/test_oauth.py` | XC-309: sign-in on the hosted MCP surface against a loopback identity-provider double, six tests |

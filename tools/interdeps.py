@@ -302,6 +302,9 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "XC-288: a fresh agent walks the entry points on loopback doubles and runs a demo check; XC-301: the same walk "
      "against the deployed surfaces, nightly; their transcripts"),
     ("agent-e2e-tests", "test", ("tests/test_agent_e2e.py",), "the agent walk's four tests"),
+    ("registry-live", "code", ("tools/registry_live.py", "registry/live.json", ".github/workflows/registry-live.yml"),
+     "XC-377: each entry of ours in a registry or directory with its state; the live ones are read back once a week"),
+    ("registry-live-tests", "test", ("tests/test_registry_live.py",), "the read-back of our entries, against stand-ins"),
     ("uptime", "code", ("tools/uptime.py", ".github/workflows/uptime.yml"),
      "XC-314: every 5 minutes, healthz, an MCP initialize and the Range's P1 on the hosts.json hosts; one issue opened "
      "on a failure and closed on recovery; the site reads the latest run"),

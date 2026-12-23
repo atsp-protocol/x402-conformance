@@ -1,0 +1,36 @@
+name: registry-live
+
+# XC-377: once a week and after each release, read our live entries in the registries and directories back
+# (registry/live.json): there, ours, and not older than the latest release for more than seven days. A failure opens one
+# 'registry' issue or comments on it; a recovery closes it. It is no check of a pull request: another site's delay blocks
+# nothing here. The token writes issues and nothing else; nothing is committed and nothing is submitted anywhere.
+on:
+  schedule:
+    - cron: "37 5 * * 3"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: registry-live
+  cancel-in-progress: false
+
+jobs:
+  registry-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Read our entries back
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/registry_live.py --issue --out registry-live.json
