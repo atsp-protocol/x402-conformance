@@ -1,7 +1,8 @@
 # Releases
 
 Every release of x402-conformance, with what it added and where it is published. [CHANGELOG.md](../CHANGELOG.md) has
-the full entry for each change, [RELEASES.md](../RELEASES.md) at the repository root is the same history as one table,
+the full entry for each change. A release is tagged only from a commit whose pin rehearsal is green
+(`python3 tools/pin_suite.py --rehearse X.Y.Z`). [RELEASES.md](../RELEASES.md) at the repository root is the same history as one table,
 and [COVERAGE.md](COVERAGE.md) is what the suite covers today; this page is the narrative per release. Each GitHub release carries
 `RELEASE-SUMS-<tag>.json`, the SHA-256 of every published artefact, and `RELEASE-SUMS-<tag>.dsse.json`, that manifest
 signed with my owner key (`guard/owner.pub`). Release tags from v1.4.0 on are signed with my SSH release key, and the

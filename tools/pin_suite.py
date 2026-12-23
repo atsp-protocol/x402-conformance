@@ -3,6 +3,7 @@
 
     python3 tools/pin_suite.py --tag vX.Y.Z [--today YYYY-MM-DD] [--root DIR]     write the pin from the tag
     python3 tools/pin_suite.py --check [--require-pinned] [--today YYYY-MM-DD] [--root DIR]
+    python3 tools/pin_suite.py --rehearse X.Y.Z [--root DIR]                      would the pin after that release be green?
 
 --tag resolves the tag to its commit and writes the tag, that commit, the version in the commit's pyproject.toml
 (which must be the tag without its 'v'), the check ids of spec.CATALOG at that commit and the file's description.
@@ -31,14 +32,24 @@ note does not fail the check. --check also fails when 'accepted' has more than t
 the pin, a tag does not resolve to its entry's commit, a recorded tag object does not peel to its entry's commit, a
 commit has no .github/workflows/conformance.yml, or an until is in the past for --today (default: today, UTC).
 
+The rehearsal (XC-374). --rehearse makes, in a scratch clone that is removed afterwards, the commit the pin will be: this
+tree as the release, tagged there and nowhere else, then the pin written by --tag, the acceptance workflow's calls and the
+generated pages, by the commands the real pin uses. In it, it runs every test module that reads the pin and every command
+criterion of proofline.json that names the pin file or this tool, both found by reading them. One red ends 1 and is named.
+A criterion of a task that is not claimed yet (vv/claims.json) may be red because the task is not done: when it is red
+before the pin too, it is named and does not count. This tree, its tags and its pin stay as they are.
+
 Nothing here reaches the network; git is read locally. CI fetches tags (fetch-depth: 0) before --check.
 """
 from __future__ import annotations
 
+import ast
+import concurrent.futures
 import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -287,11 +298,174 @@ def write(root: str, tag: str, today: str | None = None) -> str:
     return f"pinned {tag} at {pin['commit']}"
 
 
+# ---------------- the rehearsal of the pin (XC-374) ----------------
+NAMES_PIN = re.compile(r"queue['\"]?\s*[/,]\s*['\"]?suite\.json\b|\bpin_suite\b")
+AS_NOBODY = ("-c", "user.name=rehearsal", "-c", "user.email=rehearsal@invalid", "-c", "commit.gpgsign=false",
+             "-c", "tag.gpgsign=false", "-c", "core.hooksPath=/dev/null")
+FOLLOW_PIN = (("tools/matrix_rows.py", "--write"), ("tools/interdeps.py", "--docs", "--fix"))   # what the real pin runs
+WORKERS, LIMIT_S = 4, 800
+
+
+def reads_pin(text: str) -> bool:
+    """Python code that names the pin file or this tool. A docstring does not count, and neither does a table that only lists
+    the file (a tuple, a list, a set or a dict of names); a suite.json in another folder is another file."""
+    tree = ast.parse(text)
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Tuple | ast.List | ast.Set | ast.Dict):
+            for x in ast.iter_child_nodes(n):
+                if isinstance(x, ast.Constant):
+                    x.value = None
+        elif isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant):
+            n.value.value = None
+    return bool(NAMES_PIN.search(ast.unparse(tree)))
+
+
+def uses(text: str, tools: set[str]) -> bool:
+    """A Python file that imports one of the tools, or names its file or its module in a string."""
+    for n in ast.walk(ast.parse(text)):
+        named: set[str] = set()
+        if isinstance(n, ast.Import):
+            named = {a.name for a in n.names}
+        elif isinstance(n, ast.ImportFrom):
+            named = {str(n.module)}
+        elif isinstance(n, ast.Constant) and isinstance(n.value, str):
+            named = {n.value, *re.findall(r"\b(\w+)\.py\b", n.value)}
+        if named & tools:
+            return True
+    return False
+
+
+def pin_modules(root: str) -> list[str]:
+    """Every test module that reads the pin: by itself, or through a tool that reads it."""
+    def sources(folder: str) -> dict[str, str]:
+        out = {}
+        for name in sorted(os.listdir(os.path.join(root, folder))):
+            if name.endswith(".py"):
+                with open(os.path.join(root, folder, name), encoding="utf-8") as f:
+                    out[name[:-3]] = f.read()
+        return out
+    tools = {m for m, text in sources("tools").items() if reads_pin(text)} | {"pin_suite"}
+    return [m for m, text in sources("tests").items()
+            if m.startswith("test_") and (reads_pin(text) or uses(text, tools))]
+
+
+def pin_criteria(root: str) -> list[tuple[str, str, bool]]:
+    """(id, command, its task is claimed) of every command criterion that names the pin file or this tool, except those that
+    start a rehearsal, which would start itself."""
+    def load(rel: str) -> dict[str, object]:
+        with open(os.path.join(root, rel), encoding="utf-8") as f:
+            return dict(json.load(f))
+    claimed = set(load("vv/claims.json").get("done") or [])  # type: ignore[call-overload]
+    return [(str(c["id"]), str(c["verifier"]["cmd"]), str(t["id"]) in claimed)
+            for t in load("proofline.json").get("tasks") or [] for c in t.get("criteria") or []  # type: ignore[attr-defined]
+            if (c.get("verifier") or {}).get("type") == "command" and NAMES_PIN.search(str(c["verifier"].get("cmd")))
+            and "--rehearse" not in str(c["verifier"]["cmd"])]
+
+
+def must(scratch: str, *args: str) -> str:
+    p = subprocess.run(["git", "-C", scratch, *AS_NOBODY, *args], capture_output=True, text=True)
+    if p.returncode != 0:
+        raise Refused(f"rehearsal: git {args[0]} failed in the scratch copy: {p.stderr.strip()[-200:]}")
+    return p.stdout.strip()
+
+
+def scratch_pin(root: str, version: str, scratch: str) -> list[str]:
+    """The pin commit of the release `version` as this tree stands, in a scratch clone. Returns the files the pin changes."""
+    tag = "v" + version
+    if not TAG.match(tag):
+        raise Refused(f"--rehearse takes a version X.Y.Z, not {version!r}")
+    with open(os.path.join(root, "pyproject.toml"), encoding="utf-8") as f:
+        m = VERSION.search(f.read())
+    if not m or m.group(1) != version:
+        raise Refused(f"pyproject.toml says {m.group(1) if m else 'nothing'}, not {version}: rehearse it on its own tree")
+    p = subprocess.run(["git", "clone", "-q", "--shared", root, scratch], capture_output=True, text=True)
+    if p.returncode != 0:
+        raise Refused(f"rehearsal: this tree cannot be cloned: {p.stderr.strip()[-200:]}")
+    must(scratch, "checkout", "-q", "-B", "rehearsal", str(git(root, "rev-parse", "HEAD")).strip())
+    main = git(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main")
+    if main:
+        must(scratch, "update-ref", "refs/remotes/origin/main", str(main).strip())
+    listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    for rel in {x for x in str(listed).split("\0") if x}:
+        src, dst = os.path.join(root, rel), os.path.join(scratch, rel)
+        if os.path.lexists(dst):
+            os.remove(dst)
+        if os.path.lexists(src):
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(src, dst, follow_symlinks=False)
+    must(scratch, "add", "-A")
+    must(scratch, "commit", "-q", "--allow-empty", "-m", f"rehearsal: {tag} as this tree stands")
+    major = major_of(tag)
+    old = load_pin(scratch).get("tag")
+    held = tag_object(scratch, major)
+    moves = isinstance(old, str) and old != tag and major_of(old) == major
+    if moves and held and commit_of(scratch, str(old)) == peels_to(scratch, held):   # the keeping tag, as the release makes it
+        must(scratch, "update-ref", f"refs/tags/{keeping_tag(str(old))}", held)
+    for name in (tag, major):
+        must(scratch, "tag", "-f", "-a", name, "-m", f"rehearsal of {name}, in a scratch copy only")
+    write(scratch, tag)
+    ap = os.path.join(scratch, ACCEPT)
+    if os.path.isfile(ap):
+        with open(ap, encoding="utf-8") as f:
+            text = f.read()
+        with open(ap, "w", encoding="utf-8") as f:
+            f.write(CALL.sub(lambda c: c.group(0)[:-len(c.group(1))] + tag, text))
+    for cmd in FOLLOW_PIN:
+        rc, out = ran([sys.executable, *cmd], scratch)
+        if rc != 0:
+            raise Refused(f"rehearsal: {' '.join(cmd)} fails after the pin: {out[-300:]}")
+    must(scratch, "add", "-A")
+    must(scratch, "commit", "-q", "--allow-empty", "-m", f"rehearsal: the pin after {tag}")
+    return must(scratch, "diff", "--name-only", "HEAD~1", "HEAD").splitlines()
+
+
+def ran(argv: list[str], cwd: str) -> tuple[int, str]:
+    env = {**os.environ, "PYTHONPATH": "src", "PYTHONDONTWRITEBYTECODE": "1"}
+    for k in [k for k in env if k.startswith("GIT_")]:
+        del env[k]
+    try:
+        p = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, timeout=LIMIT_S)
+    except subprocess.TimeoutExpired:
+        return 124, f"not finished within {LIMIT_S} s"
+    return p.returncode, p.stdout + p.stderr
+
+
+def rehearse(root: str, version: str) -> tuple[list[str], int]:
+    """The lines to print and how many reds count."""
+    with tempfile.TemporaryDirectory() as tmp:
+        scratch = os.path.join(os.path.realpath(tmp), "pin")
+        changed = scratch_pin(root, version, scratch)
+        modules, criteria = pin_modules(scratch), pin_criteria(scratch)
+        jobs = {f"tests.{m}": [sys.executable, "-m", "unittest", f"tests.{m}"] for m in modules}
+        jobs.update({i: ["bash", "-c", cmd] for i, cmd, _ in criteria})
+        with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
+            got = dict(zip(jobs, pool.map(lambda argv: ran(argv, scratch), jobs.values()), strict=True))
+        open_ones = {i for i, _, claimed in criteria if not claimed and got[i][0] != 0}
+        if open_ones:
+            must(scratch, "checkout", "-q", "-f", "HEAD~1")
+        before = {i for i in sorted(open_ones) if ran(jobs[i], scratch)[0] != 0}
+    out = [f"the pin after v{version} changes {len(changed)} files: {', '.join(changed)}",
+           f"it is read by {len(modules)} test modules and {len(criteria)} criteria: {', '.join(jobs)}"]
+    reds = 0
+    for name, (rc, text) in got.items():
+        if rc == 0:
+            continue
+        if name in before:
+            out.append(f"not counted: {name} is red before the pin too, and its task is not claimed")
+            continue
+        reds += 1
+        failed = re.findall(r"^(?:FAIL|ERROR): (.+)$", text, re.M)
+        why = f": {'; '.join(failed)}" if failed else f" (exit {rc}): {text.strip()[-300:]}"
+        out.append(f"RED after the pin: {name}{why}")
+    out.append(f"{reds} red" if reds else "green: nothing that reads the pin fails after it")
+    return out, reds
+
+
 def main(argv: list[str]) -> int:
     def val(flag: str) -> str | None:
         return argv[argv.index(flag) + 1] if flag in argv and argv.index(flag) + 1 < len(argv) else None
 
-    known = {"--tag", "--check", "--require-pinned", "--root", "--today"}
+    known = {"--tag", "--check", "--require-pinned", "--root", "--today", "--rehearse"}
     flags = [a for a in argv if a.startswith("-")]
     if any(f not in known for f in flags) or any(argv.count(f) > 1 for f in known):
         print("pin_suite: unknown or repeated option", file=sys.stderr)
@@ -302,6 +476,13 @@ def main(argv: list[str]) -> int:
         print("pin_suite: --today takes a date YYYY-MM-DD", file=sys.stderr)
         return 2
     try:
+        if "--rehearse" in argv:
+            if {"--tag", "--check", "--require-pinned", "--today"} & set(argv) or not val("--rehearse"):
+                print("pin_suite: --rehearse takes a version X.Y.Z, and --root alone beside it", file=sys.stderr)
+                return 2
+            lines, reds = rehearse(root, str(val("--rehearse")))
+            print("\n".join(f"pin_suite: {x}" for x in lines))
+            return 1 if reds else 0
         if "--tag" in argv and "--check" not in argv and val("--tag"):
             print(f"pin_suite: {write(root, str(val('--tag')), today)}")
             return 0
