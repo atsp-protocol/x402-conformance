@@ -1,0 +1,42 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "A payload settled against one PaymentRequirements set is rejected when the same verifier is asked to accept it under different requirements (amount escalation, recipient substitution or resource substitution: cross-request replay)",
+ "fix": "docs/FIXES.md#f10",
+ "failed_ids": [
+  "F10"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.Offline.test_f10_reference_binding_passes",
+  "faulty": "fault:cross_request_replay",
+  "expect_failed": [
+   "F10"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F10",
+   "check": "A payload settled against one PaymentRequirements set is rejected when the same verifier is asked to accept it under different requirements (amount escalation, recipient substitution or resource substitution: cross-request replay)",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "verify_against_other": {
+     "isValid": true
+    },
+    "settle_against_other": {
+     "success": false,
+     "errorReason": "duplicate_settlement",
+     "transaction": "<redacted>",
+     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+    }
+   }
+  }
+ ]
+}

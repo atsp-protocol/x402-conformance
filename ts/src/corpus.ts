@@ -2,7 +2,8 @@
 // to a pre-filled GitHub issue form that a person reviews and submits themselves. anonymise() removes what identifies
 // the seller or the deployment (URLs, hosts, addresses, long hex and base58 strings) and keeps what makes the case
 // reproducible (check IDs, statuses, the shape of the answer, versions and the stack the person names).
-import { LINKS, REPO, VERSION, checkId, type Report, type Via } from "./report.js";
+import { repeatable } from "./ci-file.js";
+import { CI_LINE, CI_NONE, LINKS, REPO, VERSION, checkId, type Report, type Via } from "./report.js";
 
 export const CASE_SCHEMA = "x402-conformance.case/1";
 export interface Stack { framework?: string; sdk?: string; sdk_version?: string; network?: string; language?: string }
@@ -98,12 +99,13 @@ export function whyNoBadge(report: Report): string | null {
 }
 
 /** The footer every integration prints after a run: the corpus, how to contribute, and the badge. */
-export function funnelFooter(report: Report): string {
+export function funnelFooter(report: Report, subject?: unknown): string {
   const lines = [`x402-conformance ${report.version} via ${report.via}. Corpus of known x402 failures: ${LINKS.corpus}`];
   const noBadge = whyNoBadge(report);
   if (report.summary.failed) lines.push(`Share this failure as an anonymised corpus case (opt-in, reviewed by you first): re-run with --share, or ${LINKS.contribute}`);
   else if (noBadge) lines.push(`No badge: ${noBadge}.`);
   else lines.push(`All checks passed. Add the badge to your README: ${LINKS.badge}`);
-  lines.push(`Using it from other stacks: ${LINKS.using}`);
+  lines.push(`Using it from other stacks: ${LINKS.using}`,
+    repeatable(report.kind, report.results.map((r) => r.check), subject, String(report.evidence?.options.method ?? "GET")) ? CI_LINE : CI_NONE);
   return lines.join("\n");
 }

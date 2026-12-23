@@ -1,0 +1,55 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "With an `Origin` header, a 402 exposes `PAYMENT-REQUIRED` and a paid answer exposes `PAYMENT-RESPONSE` to a page in a browser, and a preflight (`OPTIONS`) allows `PAYMENT-SIGNATURE`; run only with `probe --browser`, on loopback",
+ "fix": "docs/FIXES.md#r32",
+ "failed_ids": [
+  "R32"
+ ],
+ "regression": {
+  "control": "ts:R32 control: the hardened example exposes the payment headers and its preflight allows the payment header",
+  "faulty": "ts:R32 the stock example fails as a warning",
+  "expect_failed": [
+   "R32"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R32",
+   "check": "With an `Origin` header, a 402 exposes `PAYMENT-REQUIRED` and a paid answer exposes `PAYMENT-RESPONSE` to a page in a browser, and a preflight (`OPTIONS`) allows `PAYMENT-SIGNATURE`; run only with `probe --browser`, on loopback",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "origin": "<url>",
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "unpaid": {
+     "status": 402
+    },
+    "preflight": {
+     "status": 200
+    },
+    "paid": {
+     "status": 200
+    },
+    "problems": [
+     "the 402 does not allow the page's origin (Access-Control-Allow-Origin)",
+     "the 402 does not expose PAYMENT-REQUIRED to the page (Access-Control-Expose-Headers)",
+     "the preflight does not allow the page's origin (Access-Control-Allow-Origin)",
+     "the preflight does not allow the header PAYMENT-SIGNATURE (Access-Control-Allow-Headers)",
+     "the paid answer does not allow the page's origin (Access-Control-Allow-Origin)",
+     "the paid answer does not expose PAYMENT-RESPONSE to the page (Access-Control-Expose-Headers)"
+    ],
+    "basis": "the pinned specification gives no rule for this; CORS is the application's to add"
+   }
+  }
+ ]
+}

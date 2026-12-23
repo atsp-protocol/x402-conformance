@@ -413,6 +413,7 @@ const SENDERS: Record<string, [number, string]> = {
   "mcp-transport.ts:checkMcpPaymentRequired": [1, GATED + " (its options may carry a fetch; through McpSession)"],
   "header.ts:probeMalformedHeaderRun": [3, ROUTE], "header.ts:getUnpaid": [1, ROUTE],
   "settle-fault.ts:send": [1, ROUTE + "; and R25's POST to the operator's fault hook, which it sends only to a hook on loopback"],
+  "monitor-hosted.ts:send": [1, "no check: the seller's own server posts its counts to the address the seller sets, https or loopback, with no payment"],
   "mock-server.ts:post": [1, OWN], "mock-server.ts:startMockResource": [1, OWN],
   "nofollow.ts:fetchNoFollow": [3, WRAPPER], "pace.ts:createPacedFetch": [5, WRAPPER],
   "pending.ts:send": [1, ROUTE], "pending.ts:probePendingRun": [1, ROUTE],

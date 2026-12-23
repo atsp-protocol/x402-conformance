@@ -10,6 +10,7 @@
     live and resource take --min-interval SECONDS (default 5, live targets only) and --max-requests N
     x402conf offline                                                F1-F23, F3a, F14a and S5 on the reference and faulty doubles
     x402conf devnet [--faults] [--evidence DIR] ...                  F1-F6 over real /verify and /settle on Solana devnet
+    x402conf ci-file --from REPORT.json [--gitlab]                   the CI file that repeats the kind of run a report is of
     x402conf report [--dir DIR] [--sarif FILE] [--junit FILE] [--fail-on-error]   SARIF 2.1.0 and JUnit XML
 
 Exit codes: 0 done (and, with --fail-on-error, no error-severity check failed); 1 an error-severity check failed
@@ -39,12 +40,14 @@ from xml.sax.saxutils import quoteattr
 
 from . import __version__, signed_report
 from . import advertised as AD
+from . import ci_file as CF
 from . import evidence as EV
 from . import external as EXT
 from . import harness as H
 from . import mock as M
 from . import pacing as PG
 from . import spec as S
+from . import watch as W
 from .buyer_facts import buyer_facts
 from .discovery import manifest_lines, manifests_asked, same_origin, well_known_url
 
@@ -56,9 +59,15 @@ LINKS = {
     "corpus": f"{REPO}/tree/main/corpus",
     "contribute": f"{REPO}/issues/new?template=corpus-case.yml",
     "using": f"{REPO}/blob/main/docs/USING.md",
+    "ci_file": f"{REPO}/blob/main/docs/USING.md#from-a-run-to-your-own-ci",
     "badge": "[![Tested with x402-conformance](https://img.shields.io/badge/tested%20with-x402--conformance-2ea44f)]"
              f"({REPO})",
 }
+
+
+# XC-375: the last line of every report a person reads, the same words as CI_LINE in ts/src/report.ts
+CI_LINE = "Repeat this run in your own CI: x402conf ci-file --from REPORT.json writes the file"
+CI_NONE = "Repeat this run in your own CI with the same command: x402conf ci-file has no file for this kind of run"
 
 
 # ---------------- the shared report and the opt-in corpus case ----------------
@@ -191,6 +200,11 @@ def funnel_footer(report: dict[str, Any]) -> str:
     else:
         lines.append(f"All checks passed. Add the badge to your README: {LINKS['badge']}")
     lines.append(f"Using it from other stacks: {LINKS['using']}")
+    ev = report.get("evidence")
+    options = ev.get("options") if isinstance(ev, dict) else None
+    again = CF.repeatable(report["kind"], [r["check"] for r in report["results"]], report.get("subject"),
+                          str((options or {}).get("method") or "GET"))
+    lines.append(CI_LINE if again else CI_NONE)
     return "\n".join(lines)
 
 
@@ -453,6 +467,61 @@ def _pacing_args(p: argparse.ArgumentParser) -> None:
                         "reported as skipped")
 
 
+def _ci_file(path: str, gitlab: bool) -> int:
+    """ci-file (XC-375): the file on stdout, what is left to fill in on stderr."""
+    try:
+        with open(path, "rb") as f:
+            raw = f.read(CF.MAX_BYTES + 1)
+        if len(raw) > CF.MAX_BYTES:
+            raise CF.NoFile("the file is too large to be a report")
+        text, left = CF.ci_file(json.loads(raw), gitlab=gitlab)
+    except (OSError, ValueError, RecursionError) as e:
+        why = str(e) if isinstance(e, CF.NoFile) else f"it can't be read as JSON ({type(e).__name__})"
+        print(f"x402conf ci-file: no file from {path}: {why}", file=sys.stderr)
+        return 2
+    sys.stdout.write(text)
+    print("x402conf ci-file: put this into " + (".gitlab-ci.yml" if gitlab else ".github/workflows/x402-conformance.yml")
+          + (f"; still to fill in: {', '.join(left)}" if left else ""), file=sys.stderr)
+    return 0
+
+
+def _watch(a: argparse.Namespace) -> int:
+    """watch (XC-379): the state is read and accepted before anything is sent, and written after the run."""
+    if not a.url or not a.state:
+        print("x402conf watch: needs --url URL and --state FILE; nothing was sent", file=sys.stderr)
+        return 2
+    try:
+        PG.require_http(a.url)
+        if not a.url.startswith("https:") and not PG.is_loopback(a.url):
+            raise ValueError("--url is https, or http on loopback")
+        raw = None
+        if os.path.exists(a.state):
+            with open(a.state, "rb") as f:
+                raw = f.read()
+        before = W.read_state(raw, a.url)
+    except (OSError, ValueError) as e:
+        print(f"x402conf watch: {e}; nothing was sent", file=sys.stderr)
+        return 2
+    state, result = W.watch(a.url, before, timeout=TIMEOUT or 15)
+    lines = W.lines_of(result)
+    tmp = f"{a.state}.new"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(state, f, indent=1, sort_keys=True)
+        f.write("\n")
+    os.replace(tmp, a.state)
+    text = json.dumps({"tool": f"x402-conformance {__version__}", **result}, indent=1, sort_keys=True)
+    if a.out:
+        with open(a.out, "w", encoding="utf-8") as f:
+            f.write(text + "\n")
+    if a.text:
+        with open(a.text, "w", encoding="utf-8") as f:
+            f.write(W.markdown(result))
+    print(text)
+    for line in lines:
+        print(f"x402conf watch: {line}", file=sys.stderr)
+    return 1 if result["events"] else 0 if result["graded"] else 3
+
+
 def _advertised(a: argparse.Namespace, pacer: PG.Pacer, stamp: str) -> int:
     """resource --advertised FILE (P17, XC-406): the whole list is read and accepted before the first request."""
     other = [n for n, v in (("a PAID_URL", a.targets), ("--method", a.method.upper() != "GET"), ("--body", a.body is not None),
@@ -503,9 +572,13 @@ RUNS: dict[str, Any] = {
     "pr-comment": lambda i: False,
     "devnet": lambda i: i in ("F1", "F2", "F3", "F4", "F5", "F6"),
     "parity": lambda i: False,
+    "ci-file": lambda i: False,
+    # one GET without the bazaar extension, a list, a declared body or a second address
+    "watch": lambda i: i[0] == "P" and i not in ("P10", "P14", "P17"),
 }
 NOTE = {"report": "report reads results files; it runs no check", "pr-comment": "pr-comment posts a comment; it runs no "
-        "check", "parity": "parity compares the libraries' answers to one vector set (docs/parity/vectors.json)"}
+        "check", "parity": "parity compares the libraries' answers to one vector set (docs/parity/vectors.json)",
+        "ci-file": "ci-file writes a CI file from a report; it runs no check"}
 TIMEOUT: float | None = None  # --timeout, in seconds, for every request this run sends
 
 
@@ -635,6 +708,29 @@ def parser() -> argparse.ArgumentParser:
     rp.add_argument("--badge", help="write a shields.io endpoint badge (JSON) here")
     rp.add_argument("--fail-on-error", action="store_true", help=fe)
     _convention(rp)
+    cf = sub.add_parser("ci-file", help="write the CI file that repeats the kind of run a report is of",
+                        description="Reads a report of this suite and prints the workflow that repeats the same kind of run in "
+                                    "your own CI: GitHub Actions, or GitLab CI with --gitlab. What a report can't know stays a "
+                                    "placeholder, and the head of the file says how each is found. Nothing of the report's "
+                                    "results goes into the file. It sends nothing.",
+                        epilog="Exit codes: 0 the file is on stdout; 2 no file can be written from this report, and why.")
+    cf.add_argument("--from", dest="report", metavar="REPORT.json", default=None,
+                    help="a report of this suite, yours or one you were given")
+    cf.add_argument("--gitlab", action="store_true", help="write the GitLab CI job instead")
+    cf.add_argument("--list-checks", action="store_true", help="print the checks this command runs (none) as JSON, and exit")
+    wt = sub.add_parser("watch", help="one unpaid GET of your own paid URL, compared with the run before",
+                        description="Sends one unpaid GET to --url, and a second one 30 seconds later only when the first had "
+                                    "no answer, grades it as `resource` does and compares it with --state, the file the "
+                                    "run before wrote. An event is a check that passed and now fails or the other way round, "
+                                    "a change of the terms, or no answer twice. github-actions-watch.yml runs it "
+                                    "once a day in your own repository. Nothing is sent to anybody else.",
+                        epilog="Exit codes: 0 no event; 1 an event; 2 a wrong call or a state file that is none, nothing was "
+                               "sent; 3 nothing could be graded, which is no pass.")
+    wt.add_argument("--url", required=False, help="your own paid URL: https, or http on loopback")
+    wt.add_argument("--state", metavar="FILE", default=None, help="read when it is there, and written after the run")
+    wt.add_argument("--out", metavar="FILE", default=None, help="also write the result as JSON")
+    wt.add_argument("--text", metavar="FILE", default=None, help="also write what a person reads, as Markdown")
+    _convention(wt)
     ev = sub.add_parser("evidence", help="verify what a report says produced it: `evidence verify REPORT [--log FILE]`; or who "
                                          "signed it: `evidence verify-signature REPORT --repo OWNER/NAME`",
                         description="Recomputes the catalogue hash of the release a report names, and the log's hash with "
@@ -901,7 +997,7 @@ def action_summary(env: dict[str, str] | None = None) -> int:
     out += ["", "How to fix a failed check: " + DOCS + "FIXES.md", "",
             "Checks map to spec text; they are not a certification of x402 conformance. "
             "Docs: https://github.com/atsp-protocol/x402-conformance", "",
-            f"Tested with x402-conformance v{__version__} by Optitransfer: {REPO}"]
+            f"Tested with x402-conformance v{__version__} by Optitransfer: {REPO}", "", CI_LINE]
     if e.get("GITHUB_STEP_SUMMARY"):
         with open(e["GITHUB_STEP_SUMMARY"], "a") as f:
             f.write("\n".join(out) + "\n")
@@ -1080,6 +1176,13 @@ def main(argv: list[str] | None = None) -> int:
         return parity_runner.main(args[1:])
     ap = parser()
     a = ap.parse_args(args)
+    if a.mode == "ci-file":
+        if a.list_checks:
+            print(list_checks("ci-file"))
+            return 0
+        if a.report is None:
+            ap.error("ci-file needs --from REPORT.json")
+        return _ci_file(a.report, a.gitlab)
     if a.mode == "evidence":   # it grades nothing, so it has no checks to list
         if a.action == "verify-signature":
             if a.repo is None or a.log is not None:
@@ -1101,6 +1204,8 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--timeout must be more than 0 seconds")
     global TIMEOUT
     TIMEOUT = a.timeout
+    if a.mode == "watch":
+        return _watch(a)
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     if a.mode == "report":
         return report(a)

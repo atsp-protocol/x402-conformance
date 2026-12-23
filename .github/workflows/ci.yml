@@ -95,6 +95,8 @@ jobs:
         run: python3 tools/agent_surface.py --check
       - name: Every schema file is compatible with its form at the last release (tags fetched), and its page is current
         run: python3 tools/schema_compat.py --check && python3 tools/schema_compat.py --docs --check
+      - name: Every check has a case in the corpus, and every case meets the rule (XC-388)
+        run: python3 tools/corpus_build.py --check && python3 tools/corpus_admit.py --check
       - name: Every check catches at least one faulty build, and the published matrix is current
         run: python3 tools/mutation_matrix.py --check
       - name: Every check newer than the last release meets the admission rule (docs/CHECK-ADMISSION.md)

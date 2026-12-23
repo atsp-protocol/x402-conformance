@@ -1,0 +1,50 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A paid MCP tool called without a payment answers a tool result, not a JSON-RPC error, with `isError: true`, the `PaymentRequired` object in `structuredContent` and the same object JSON-encoded in `content[0].text`; each `accepts` entry carries `scheme`, `network`, `amount`, `asset`, `payTo` and `maxTimeoutSeconds`",
+ "fix": "docs/FIXES.md#x1",
+ "failed_ids": [
+  "X1"
+ ],
+ "regression": {
+  "control": "ts:X1 control: a paid tool answers isError with PaymentRequired in structuredContent and content[0].text",
+  "faulty": "ts:X1 catches a paid tool whose payment-required result has no structuredContent",
+  "expect_failed": [
+   "X1"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "X1",
+   "check": "A paid MCP tool called without a payment answers a tool result, not a JSON-RPC error, with `isError: true`, the `PaymentRequired` object in `structuredContent` and the same object JSON-encoded in `content[0].text`; each `accepts` entry carries `scheme`, `network`, `amount`, `asset`, `payTo` and `maxTimeoutSeconds`",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "tool": "forecast",
+    "status": 200,
+    "initialized": true,
+    "is_error": true,
+    "accepts": 0,
+    "error": "structuredContent is missing: it MUST carry the PaymentRequired object",
+    "answer": {
+     "isError": true,
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"x402Version\":2,\"error\":\"Payment required to access this resource\",\"resource\":{\"url\":\"<url>\",\"description\":\"A short forecast\",\"mimeType\":\"application/json\"},\"accepts\":[{\"scheme\":\"exact\",\"network\":\"solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1\",\"amount\":\"10000\",\"asset\":\"4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYP"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

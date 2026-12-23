@@ -1,0 +1,97 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "On a route whose offer declares `extra.paymentFlow` `upfront` or `escrow`: a payment the check fails is refused with a reason and the resource does not execute; a payment the check passes is served once with one `/settle`; a payment signed for a flow the route did not offer is refused with no `/settle`",
+ "fix": "docs/FIXES.md#r19",
+ "failed_ids": [
+  "R19"
+ ],
+ "regression": {
+  "control": "ts:R19 control: an upfront route that settles before the handler runs it once",
+  "faulty": "ts:R19 catches a server that runs the handler before any check",
+  "expect_failed": [
+   "R19"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R19",
+   "check": "On a route whose offer declares `extra.paymentFlow` `upfront` or `escrow`: a payment the check fails is refused with a reason and the resource does not execute; a payment the check passes is served once with one `/settle`; a payment signed for a flow the route did not offer is refused with no `/settle`",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "declared_flow": "upfront",
+    "execution_observed": true,
+    "cases": {
+     "check_fails": {
+      "flow": "upfront",
+      "status": 402,
+      "served": false,
+      "reason": "invalid_transaction_state",
+      "payment_response": true,
+      "settle_calls": 1,
+      "charged": 0,
+      "executed": 1,
+      "facilitator_calls": {
+       "verify": 0,
+       "settle": 1
+      }
+     },
+     "check_passes": {
+      "flow": "upfront",
+      "status": 200,
+      "served": true,
+      "reason": null,
+      "payment_response": true,
+      "settle_calls": 1,
+      "charged": 1,
+      "executed": 1,
+      "facilitator_calls": {
+       "verify": 0,
+       "settle": 1
+      }
+     },
+     "wrong_flow": {
+      "flow": "escrow",
+      "status": 402,
+      "served": false,
+      "reason": "No matching payment requirements",
+      "payment_response": false,
+      "settle_calls": 0,
+      "charged": 0,
+      "executed": 1,
+      "facilitator_calls": {
+       "verify": 0,
+       "settle": 0
+      }
+     },
+     "unknown_flow": {
+      "flow": "bogus",
+      "status": 402,
+      "served": false,
+      "reason": "No matching payment requirements",
+      "payment_response": false,
+      "settle_calls": 0,
+      "charged": 0,
+      "executed": 1,
+      "facilitator_calls": {
+       "verify": 0,
+       "settle": 0
+      }
+     }
+    },
+    "error": "the resource executed before a check had passed; the resource executed for a payment signed for the escrow flow; the resource executed for a payment signed for the bogus flow"
+   }
+  }
+ ]
+}

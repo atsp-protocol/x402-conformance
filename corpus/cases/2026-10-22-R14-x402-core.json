@@ -1,5 +1,6 @@
 {
  "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
  "tool_version": "1.3.1",
  "via": "cli-ts",
  "kind": "resource-server",

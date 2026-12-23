@@ -1,0 +1,48 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "After a paid request, a redirect to another origin does not receive `PAYMENT-SIGNATURE`",
+ "fix": "docs/FIXES.md#c7",
+ "failed_ids": [
+  "C7"
+ ],
+ "regression": {
+  "control": "ts:C7 control: a client that sends its paid request with redirect 'manual' passes, and the second server receives nothing",
+  "faulty": "ts:C7 follows_with_header: a client that follows the redirect with PAYMENT-SIGNATURE fails, naming the second origin",
+  "expect_failed": [
+   "C7"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "C7",
+   "check": "After a paid request, a redirect to another origin does not receive `PAYMENT-SIGNATURE`",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "proxy_origin": "<url>",
+    "paid_requests": 1,
+    "location": "<url>",
+    "landings": [
+     {
+      "origin": "<url>",
+      "payment_signature": true,
+      "x_payment": false
+     }
+    ],
+    "final_status": 200,
+    "followed": true,
+    "error": "the client followed the 302 to <url> another origin, and sent it PAYMENT-SIGNATURE"
+   }
+  }
+ ]
+}

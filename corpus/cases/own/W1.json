@@ -1,0 +1,41 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "After a wallet has paid for a route that declares sign-in-with-x and has been let in with a fresh, valid message (the control), a message the same wallet signed for another site (`domain` and `uri` naming that site) is refused, both when the request's `Host` names that site and when `X-Forwarded-Host` does",
+ "fix": "docs/FIXES.md#w1",
+ "failed_ids": [
+  "W1"
+ ],
+ "regression": {
+  "control": "ts:W1 control: the shipped extension with a configured origin refuses a message signed for another site",
+  "faulty": "ts:W1 catches a server that takes its sign-in-with-x origin from Host or X-Forwarded-Host",
+  "expect_failed": [
+   "W1"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "W1",
+   "check": "After a wallet has paid for a route that declares sign-in-with-x and has been let in with a fresh, valid message (the control), a message the same wallet signed for another site (`domain` and `uri` naming that site) is refused, both when the request's `Host` names that site and when `X-Forwarded-Host` does",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "paid_status": 200,
+    "control_status": 200,
+    "foreign_host": "siwx-foreign.example",
+    "host_header": 200,
+    "x_forwarded_host": 200,
+    "error": "a message signed for another site was accepted because a request header named that site"
+   }
+  }
+ ]
+}

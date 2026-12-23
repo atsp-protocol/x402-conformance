@@ -1,0 +1,49 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A paid response, then an unpaid request for the same URL through a shared cache on loopback: the unpaid request gets 402, and the paid response is marked `Cache-Control: private` or `no-store`, or varies on the payment header",
+ "fix": "docs/FIXES.md#r17",
+ "failed_ids": [
+  "R17"
+ ],
+ "regression": {
+  "control": "ts:R17 control: a server that marks paid responses private, no-store leaks nothing",
+  "faulty": "ts:R17 catches a server whose paid response is public and cacheable",
+  "expect_failed": [
+   "R17"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R17",
+   "check": "A paid response, then an unpaid request for the same URL through a shared cache on loopback: the unpaid request gets 402, and the paid response is marked `Cache-Control: private` or `no-store`, or varies on the payment header",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "charged": 1,
+    "paid": {
+     "status": 200,
+     "marked": false,
+     "cache_control": "public, max-age=60",
+     "vary": null
+    },
+    "unpaid_after": {
+     "status": 200,
+     "from_cache": true,
+     "body": "{\"content\":\"paid content\",\"serial\":1}"
+    },
+    "error": "an unpaid request for the same URL got 200 from the cache: the paid response leaked"
+   }
+  }
+ ]
+}

@@ -1,0 +1,67 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "agent",
+ "target": "loopback",
+ "expected": "`message/send` to an agent whose paid skill mirrors an HTTP route answers a task in state `input-required`, with `x402.payment.status: \"payment-required\"` and a V2 `PaymentRequired` in `x402.payment.required` whose `accepts` equal the route's `PAYMENT-REQUIRED` offers",
+ "fix": "docs/FIXES.md#g1",
+ "failed_ids": [
+  "G1"
+ ],
+ "regression": {
+  "control": "ts:G1 control: an A2A agent's input-required task carries the HTTP route's PAYMENT-REQUIRED accepts",
+  "faulty": "ts:G1 catches an A2A agent whose requirements carry a different price from the HTTP 402",
+  "expect_failed": [
+   "G1"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "G1",
+   "check": "`message/send` to an agent whose paid skill mirrors an HTTP route answers a task in state `input-required`, with `x402.payment.status: \"payment-required\"` and a V2 `PaymentRequired` in `x402.payment.required` whose `accepts` equal the route's `PAYMENT-REQUIRED` offers",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "http_status": 402,
+    "a2a_status": 200,
+    "state": "input-required",
+    "http_accepts": [
+     {
+      "scheme": "exact",
+      "network": "eip155:84532",
+      "amount": "48240",
+      "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+      "payTo": "<redacted>",
+      "maxTimeoutSeconds": 300,
+      "extra": {
+       "name": "USDC",
+       "version": "2"
+      }
+     }
+    ],
+    "a2a_accepts": [
+     {
+      "scheme": "exact",
+      "network": "eip155:84532",
+      "amount": "40000",
+      "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+      "payTo": "<redacted>",
+      "maxTimeoutSeconds": 300,
+      "extra": {
+       "name": "USDC",
+       "version": "2"
+      }
+     }
+    ],
+    "error": "the A2A accepts differ from the HTTP 402's PAYMENT-REQUIRED accepts"
+   }
+  }
+ ]
+}

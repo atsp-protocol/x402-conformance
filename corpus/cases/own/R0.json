@@ -1,0 +1,38 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "V2 HTTP transport: an unpaid request gets 402 with PAYMENT-REQUIRED",
+ "fix": "docs/FIXES.md#r0",
+ "failed_ids": [
+  "R0"
+ ],
+ "regression": {
+  "control": "ts:the example server passes R0-R10",
+  "faulty": "ts:a server that serves without payment is caught",
+  "expect_failed": [
+   "R0"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R0",
+   "check": "V2 HTTP transport: an unpaid request gets 402 with PAYMENT-REQUIRED",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "status": 200,
+    "payment_required_header": false,
+    "accepts": []
+   }
+  }
+ ]
+}

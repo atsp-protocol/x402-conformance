@@ -1,11 +1,12 @@
 # Privacy
 
-Last updated: 22 December 2026
+Last updated: 23 December 2026
 
 x402 Conformance is run by Optitransfer (Ryan Gillespie). This page covers the project site, the hosted checks at
 mcp.x402conformance.dev and range.x402conformance.dev, and the private assessments we run by arrangement.
 
-The open-source suite you run on your own machine or in your own CI sends us nothing.
+The open-source suite you run on your own machine or in your own CI sends us nothing, unless you switch on the hosted
+payment monitor in your own server.
 
 ## The hosted checks
 
@@ -25,6 +26,13 @@ requests at once. It is not written to a log, and it is gone when the last of th
 
 **Usage counts.** We count checks run, MCP sessions, tool calls by tool name, Range hits and cache hits. A count holds
 no URL, no address and no identity.
+
+**The payment monitor.** If you switch it on, your server sends us counts: for each network and scheme, how many
+settlements succeeded, were refused or had no clear answer, with a reason from a fixed list. No payer, recipient,
+amount, transaction or URL is in them. We keep them by the hour for 35 days under an id made from your key, and show
+them only to whoever has the key. You can delete them at any time with the same key.
+
+**Stamps.** When you ask for a stamp we keep its id, the address it is for, your repository and the dates.
 
 **Sign-in.** The hosted checks work without an account. If sign-in is switched on and you choose to use it, you sign in
 with GitHub and we read your GitHub login and numeric id, and the scope of the token (read only). We keep nothing: the

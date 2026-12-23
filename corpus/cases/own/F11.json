@@ -1,0 +1,47 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "`/verify` is read-only: verifying the same payment twice commits nothing, and it still settles exactly once",
+ "fix": "docs/FIXES.md#f11",
+ "failed_ids": [
+  "F11"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.Offline.test_reference_passes_all",
+  "faulty": "fault:verify_commits",
+  "expect_failed": [
+   "F11"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F11",
+   "check": "`/verify` is read-only: verifying the same payment twice commits nothing, and it still settles exactly once",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "verify": [
+     {
+      "isValid": true
+     },
+     {
+      "isValid": true
+     }
+    ],
+    "settle": {
+     "success": false,
+     "errorReason": "duplicate_settlement",
+     "transaction": "<redacted>",
+     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+    }
+   }
+  }
+ ]
+}

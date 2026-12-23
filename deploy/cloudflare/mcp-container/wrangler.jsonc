@@ -11,7 +11,9 @@
   // The suite version in every edge-cache key (XC-290); tests/test_edge_cache.py holds it equal to ts/mcp/package.json.
   // MCP_BASE and RANGE_BASE build the discovery files (XC-277); the same test holds them equal to ../hosts.json.
   "vars": { "SUITE_VERSION": "2.0.0", "MCP_BASE": "https://mcp.x402conformance.dev",
-    "RANGE_BASE": "https://range.x402conformance.dev" },
+    "RANGE_BASE": "https://range.x402conformance.dev",
+    // the monitor's receiver (XC-401): its two limits. It stays off until the owner sets MONITOR_RECEIVER (DEPLOY.md)
+    "MONITOR_REPORTS_PER_MINUTE": "60", "MONITOR_NEW_IDS_PER_DAY": "500" },
   // the custom domain (hosts.json mcp_base); workers.dev stays as a fallback
   "routes": [{ "pattern": "mcp.x402conformance.dev", "custom_domain": true }],
   "containers": [{ "class_name": "McpContainer", "image": "../../../ts/docker/Dockerfile.http",
@@ -22,8 +24,11 @@
     // the usage counters (XC-315); the Range Worker binds the same class, so this Worker is deployed first
     { "name": "STATS", "class_name": "UsageStats" },
     // one admission for all containers (XC-357), used once the secret COORDINATOR_SECRET is set (DEPLOY.md)
-    { "name": "COORDINATOR", "class_name": "RunCoordinator" }] },
+    { "name": "COORDINATOR", "class_name": "RunCoordinator" },
+    // the counts a seller's payment monitor sends (XC-401)
+    { "name": "MONITOR", "class_name": "MonitorCounts" }] },
   "exports": { "McpContainer": { "type": "durable-object", "storage": "sqlite" },
     "UsageStats": { "type": "durable-object", "storage": "sqlite" },
-    "RunCoordinator": { "type": "durable-object", "storage": "sqlite" } }
+    "RunCoordinator": { "type": "durable-object", "storage": "sqlite" },
+    "MonitorCounts": { "type": "durable-object", "storage": "sqlite" } }
 }

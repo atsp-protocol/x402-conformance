@@ -36,7 +36,8 @@ class ListedChecks(unittest.TestCase):
         self.assertEqual({c.split(" --")[0] for c in self.record["commands"]} - set(self.listed), set())
         self.assertEqual([p for p in self.problems() if "list" in p], [])
         silent = {c for c, ids in self.listed.items() if not ids}
-        self.assertEqual(silent, {"x402conf report", "x402conf pr-comment", "x402conf parity"}, "these three run no check")
+        self.assertEqual(silent, {"x402conf report", "x402conf pr-comment", "x402conf parity", "x402conf ci-file"},
+                         "these four run no check")
 
     def test_the_catalogue_names_exactly_the_routes_that_grade_a_check(self) -> None:
         self.assertEqual(self.problems(), [])

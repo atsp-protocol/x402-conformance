@@ -1,0 +1,37 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "facilitator-supported",
+ "target": "loopback",
+ "expected": "`GET /supported` returns `kinds[]`, `extensions[]` and `signers{}`",
+ "fix": "docs/FIXES.md#s1",
+ "failed_ids": [
+  "S1"
+ ],
+ "regression": {
+  "control": "py:tests.test_live.Live.test_s_all_pass_on_conformant_body",
+  "faulty": "py:tests.test_live.Live.test_s1_shape",
+  "expect_failed": [
+   "S1"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "S1",
+   "check": "`GET /supported` returns `kinds[]`, `extensions[]` and `signers{}`",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "graded_as": "v2",
+    "kinds": "dict",
+    "extensions": "NoneType",
+    "signers": "NoneType"
+   }
+  }
+ ]
+}

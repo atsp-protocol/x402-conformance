@@ -1,0 +1,36 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-402",
+ "target": "loopback",
+ "expected": "The request a route is declared to take, with its method and its body, is answered 402 (warning)",
+ "fix": "docs/FIXES.md#p14",
+ "failed_ids": [
+  "P14"
+ ],
+ "regression": {
+  "control": "py:tests.test_payment_first.DeclaredRequest.test_a_declared_request_answered_402_passes_p14",
+  "faulty": "py:tests.test_payment_first.DeclaredRequest.test_a_declared_request_answered_400_404_or_405_fails_p14_as_a_warning",
+  "expect_failed": [
+   "P14"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "P14",
+   "check": "The request a route is declared to take, with its method and its body, is answered 402 (warning)",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "method": "POST",
+    "http": 400,
+    "error": "the declared POST request, with the body the caller gave as valid, was answered 400 where a 402 is due, so a buyer never sees a price"
+   }
+  }
+ ]
+}

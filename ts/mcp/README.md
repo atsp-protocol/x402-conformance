@@ -123,7 +123,7 @@ or later, installed next to them; both are optional peer dependencies.
 ## The corpus
 
 A failing report can become an anonymised case in the public
-[corpus of real x402 failures](https://github.com/atsp-protocol/x402-conformance/tree/main/corpus).
+[corpus of recorded x402 failures](https://github.com/atsp-protocol/x402-conformance/tree/main/corpus).
 `x402_share_case` prepares it and returns the link; the user reviews it and submits it, or doesn't. Every report names
 the entry point that produced it (`via: mcp`, `ai-sdk` or `langchain`) in the report and the User-Agent; there's no
 other identifier and no telemetry.

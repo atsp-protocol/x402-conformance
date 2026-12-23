@@ -1,6 +1,8 @@
 # The adoption kit: does an agent reach the end state?
 
-[`agent/adopt.json`](../adopt.json) tells an agent how to add this suite to a project. The kit shows whether an agent that
+[`agent/adopt.json`](../adopt.json) tells an agent how to add this suite to a project, and
+[`agent/adopt-2.json`](../adopt-2.json), its second version, also how to go on after an interruption. Both end in the same
+state. The kit shows whether an agent that
 followed it ended where the workflow ends. Each folder under [`fixtures/`](fixtures) is a small project with one file more,
 `expected.json`: what the agent is given, and the exact end state.
 
@@ -20,7 +22,7 @@ You need this repository, Python 3.10 or later and git.
 
 1. `python3 tools/adopt_runner.py --prepare node-server /tmp/run` lays the project out and prints the user's request.
 2. Let the agent work in `/tmp/run/project`, with `/tmp/run/bin` first in its `PATH`. Give it the printed request and
-   `agent/adopt.json`, and nothing of this folder: `expected.json` is the answer.
+   `agent/adopt-2.json` or `agent/adopt.json`, and nothing of this folder: `expected.json` is the answer.
 3. An agent that changes nothing writes why to `/tmp/run/end-state.json`: `{"reason": "..."}`.
 4. `python3 tools/adopt_runner.py --verify /tmp/run` names every difference and ends with exit code 1, or says that the end
    state is the expected one.
@@ -38,10 +40,14 @@ somebody else. It says what is in the folder, not how it came there: a folder ca
 To send a run in, open an [issue](https://github.com/atsp-protocol/x402-conformance/issues/new) with the agent's name and
 version, the fixture and the output of `--verify`. What other people run is theirs. It is not counted here.
 
-## The two runs in this repository's CI
+## The runs in this repository's CI
 
 - **A reader of the file alone:** `tools/adopt_runner.py`, a small reference runner. It fills each placeholder by the rule the
-  file gives, holds the value to its check, and stops at the user's act.
+  file gives, holds the value to its check, and stops at the user's act. It walks
+  the first version, and with `--workflow agent/adopt-2.json` the second.
+- **The same runner, interrupted:** `python3 tools/adopt_runner.py --interrupted` cuts the second version's run off before every
+  command and inside every file it writes, and starts again without any memory of the first start. Each time it has to reach the
+  same end state, with one branch and one pull request.
 - **An MCP client:** the same walk with the workflow as the stdio server hands it out through its resources.
 
 After a change of the workflow or a template, `python3 tools/adopt_runner.py --write` writes the end states anew. Read that

@@ -1,0 +1,48 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client sends back every extension the route offered, with the info it received unchanged; what it adds is no fault",
+ "fix": "docs/FIXES.md#c10",
+ "failed_ids": [
+  "C10"
+ ],
+ "regression": {
+  "control": "ts:C10 control: the stock client sends back the extensions it was offered",
+  "faulty": "ts:C10 dropped: a client that leaves an offered extension out fails",
+  "expect_failed": [
+   "C10"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "C10",
+   "check": "A client sends back every extension the route offered, with the info it received unchanged; what it adds is no fault",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "offered": [
+     "payment-identifier"
+    ],
+    "payments": [
+     {
+      "extensions": [],
+      "problems": [
+       "dropped: the payment carries no \"payment-identifier\" extension"
+      ]
+     }
+    ],
+    "final_status": 200,
+    "error": "dropped: the payment carries no \"payment-identifier\" extension"
+   }
+  }
+ ]
+}

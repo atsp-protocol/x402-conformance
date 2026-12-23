@@ -15,8 +15,12 @@ export const LINKS = {
   corpus: `${REPO}/tree/main/corpus`,
   contribute: `${REPO}/issues/new?template=corpus-case.yml`,
   using: `${REPO}/blob/main/docs/USING.md`,
+  ci_file: `${REPO}/blob/main/docs/USING.md#from-a-run-to-your-own-ci`,
   badge: `[![Tested with x402-conformance](https://img.shields.io/badge/tested%20with-x402--conformance-2ea44f)](${REPO})`,
 } as const;
+/** XC-375: the last line of every report a person reads; the same words as CI_LINE in the Python CLI. */
+export const CI_LINE = "Repeat this run in your own CI: x402conf ci-file --from REPORT.json writes the file";
+export const CI_NONE = "Repeat this run in your own CI with the same command: x402conf ci-file has no file for this kind of run";
 export const REPORT_SCHEMA = "x402-conformance.report/1";
 
 /**

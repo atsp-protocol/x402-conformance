@@ -1,0 +1,44 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A payment quoted for a cheaper POST body presented with a dearer body on the same route is refused before `/settle`; both body controls pass",
+ "fix": "docs/FIXES.md#r11g",
+ "failed_ids": [
+  "R11g"
+ ],
+ "regression": {
+  "control": "ts:R11g control: a server that prices by request body passes the body control and refuses the cheaper payment",
+  "faulty": "ts:R11g catches a server that trusts the client's accepted requirements across bodies",
+  "expect_failed": [
+   "R11g"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R11g",
+   "check": "A payment quoted for a cheaper POST body presented with a dearer body on the same route is refused before `/settle`; both body controls pass",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "cheaper_body": "{\"tier\":\"cheap\"}",
+    "dearer_body": "{\"tier\":\"pro\"}",
+    "status": 200,
+    "body": "{\"content\":\"paid\",\"serial\":3}",
+    "settles": 1,
+    "facilitator_calls": {
+     "verify": 1,
+     "settle": 1
+    }
+   }
+  }
+ ]
+}

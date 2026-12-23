@@ -1,0 +1,43 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "payment middleware and framework must agree on the path",
+ "fix": "docs/FIXES.md#r11e",
+ "failed_ids": [
+  "R11e"
+ ],
+ "regression": {
+  "control": "ts:R11 control: the stock @x402/express server passes R11",
+  "faulty": "ts:R11e: a server whose route matching sees the decoded path",
+  "expect_failed": [
+   "R11e"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R11e",
+   "check": "payment middleware and framework must agree on the path",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "control_unpaid": 402,
+    "attempts": {
+     "4%2F2": 200,
+     "4%5C2": 402,
+     "%2e%2e%2F42": 200,
+     "4%252F2": 402,
+     "42%2F..%2F42": 200
+    }
+   }
+  }
+ ]
+}

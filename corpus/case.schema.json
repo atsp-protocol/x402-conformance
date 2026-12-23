@@ -10,12 +10,23 @@
     "schema": { "const": "x402-conformance.case/1" },
     "tool_version": { "type": "string" },
     "via": { "type": "string" },
-    "kind": { "enum": ["resource-402", "resource-server", "facilitator-supported", "self-test"] },
+    "kind": { "enum": ["resource-402", "resource-server", "facilitator-supported", "self-test", "client", "discovery", "agent"] },
     "target": { "enum": ["loopback", "redacted"] },
     "stack": {
       "type": "object", "additionalProperties": false,
       "properties": { "framework": { "type": "string" }, "sdk": { "type": "string" }, "sdk_version": { "type": "string" },
         "network": { "type": "string" }, "language": { "type": "string" } }
+    },
+    "source": { "enum": ["own faulty build", "public issue", "shared by its owner"], "description": "Where the failure comes from. Every case in this repository says it; tools/corpus_admit.py holds them to that." },
+    "source_url": { "type": "string", "pattern": "^https://", "description": "The issue, for a case of the source 'public issue'." },
+    "owner_yes": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "The day the owner of the stack agreed in writing, for a case of the source 'shared by its owner'." },
+    "expected": { "type": "string", "description": "What the check asks for." },
+    "fix": { "type": "string", "pattern": "^docs/FIXES\\.md#", "description": "Where the fix stands in this repository." },
+    "regression": {
+      "type": "object", "required": ["control", "faulty", "expect_failed"], "additionalProperties": false,
+      "description": "What shows, again and again, that the suite catches it: corpus/TEMPLATE.md.",
+      "properties": { "control": { "type": "string" }, "faulty": { "type": "string" },
+        "expect_failed": { "type": "array", "items": { "type": "string" }, "minItems": 1 }, "issue": { "type": "string" }, "reproduced_on": { "type": "string" } }
     },
     "failed_ids": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
     "results": {

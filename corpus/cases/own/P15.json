@@ -1,0 +1,52 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-402",
+ "target": "loopback",
+ "expected": "An EVM exact offer (EIP-3009, the default method) that names a token whose EIP-712 domain the suite has read from the contract states that domain's own `name` and `version` in `extra`",
+ "fix": "docs/FIXES.md#p15",
+ "failed_ids": [
+  "P15"
+ ],
+ "regression": {
+  "control": "py:tests.test_token_domain.TokenDomain.test_the_recorded_name_and_version_pass_p15",
+  "faulty": "py:tests.test_token_domain.TokenDomain.test_a_name_or_version_other_than_the_tokens_own_fails_p15",
+  "expect_failed": [
+   "P15"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "P15",
+   "check": "An EVM exact offer (EIP-3009, the default method) that names a token whose EIP-712 domain the suite has read from the contract states that domain's own `name` and `version` in `extra`",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "graded": 1,
+    "problems": [
+     {
+      "index": 0,
+      "network": "eip155:8453",
+      "asset": "<hex>",
+      "offered": {
+       "name": "USDC",
+       "version": "2"
+      },
+      "token": {
+       "name": "USD Coin",
+       "version": "2"
+      },
+      "read_at_block": 73720518,
+      "read": "2026-12-22"
+     }
+    ],
+    "error": "offer 0 states the EIP-712 domain \"USDC\" version \"2\"; the token contract <hex> on eip155:8453 signs under \"USD Coin\" version \"2\", so every payment for it is refused"
+   }
+  }
+ ]
+}

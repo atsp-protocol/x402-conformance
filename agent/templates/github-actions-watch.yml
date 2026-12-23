@@ -1,0 +1,85 @@
+# x402 watch: this repository looks at its own paid URL once a day and opens an issue here when something changes.
+#
+# BEFORE YOU SET IT UP: WHO CAN READ IT. In a public repository everybody can read what this writes: the issue, the branch
+# x402-watch with the last state, and the log of each run. The failing check ids and the changed terms stand in them, before you
+# have repaired anything. If that is not for everybody, put this file into a private repository: it needs no code of yours.
+#
+# It sends one unpaid GET to the one URL below, and a second only when the first had no answer. It never pays and uses no key.
+# No result, no URL and no count goes to the x402-conformance project. Its token can write issues and the branch, here alone.
+name: x402-watch
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: x402-watch
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WATCH_URL: "<WATCH_URL>"
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The state of the last run
+        run: |
+          # No branch is a first run. A remote that can't be read is not: the job ends here, or a change would go unseen.
+          rc=0; git ls-remote --exit-code --heads origin x402-watch > /dev/null || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            git fetch -q --depth 1 origin x402-watch
+            git show FETCH_HEAD:state.json > "$RUNNER_TEMP/state.json"
+            git rev-parse FETCH_HEAD > "$RUNNER_TEMP/parent"
+          elif [ "$rc" -ne 2 ]; then
+            echo "::error title=x402 watch::the last state could not be read"; exit 1
+          fi
+      - name: Look at the URL
+        run: |
+          rc=0
+          pipx run --spec "git+https://github.com/atsp-protocol/x402-conformance@v2" x402conf watch --url "$WATCH_URL" \
+            --state "$RUNNER_TEMP/state.json" --out "$RUNNER_TEMP/result.json" --text "$RUNNER_TEMP/said.md" || rc=$?
+          # 0 no event, 1 an event, 3 nothing could be graded; anything else is no result
+          case "$rc" in 0|1|3) echo "$rc" > "$RUNNER_TEMP/rc" ;; *) exit "$rc" ;; esac
+          cat "$RUNNER_TEMP/said.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: One issue for what changed
+        run: |
+          is() { python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1]))[sys.argv[2]] else 1)' "$RUNNER_TEMP/result.json" "$1"; }
+          open=$(gh issue list --state open --label x402-watch --limit 1 --json number --jq '.[0].number // empty')
+          if is events; then
+            gh label create x402-watch --description "x402 watch" --force > /dev/null
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --body-file "$RUNNER_TEMP/said.md"
+            else
+              open=$(gh issue create --title "x402 watch: something changed at the paid URL" --label x402-watch \
+                --body-file "$RUNNER_TEMP/said.md" | sed 's#.*/##')
+            fi
+            if is terms_changed; then
+              gh label create x402-watch-terms --description "x402 watch: a person closes this one" --force > /dev/null
+              gh issue edit "$open" --add-label x402-watch-terms > /dev/null
+            fi
+          fi
+          # Every check passes again: the issue is closed, but one about changed terms waits for a person.
+          if [ -n "$open" ] && is all_pass; then
+            terms=$(gh issue view "$open" --json labels --jq '[.labels[].name] | index("x402-watch-terms") != null')
+            [ "$terms" = "true" ] || gh issue close "$open" --comment "Every check passes again."
+          fi
+      - name: Keep the state for the next run
+        run: |
+          # After the issue: if that failed, the next run finds the old state and says the same change again.
+          blob=$(git hash-object -w "$RUNNER_TEMP/state.json")
+          tree=$(printf '100644 blob %s\tstate.json\n' "$blob" | git mktree)
+          parent=$(cat "$RUNNER_TEMP/parent" 2> /dev/null || true)
+          export GIT_AUTHOR_NAME=x402-watch GIT_AUTHOR_EMAIL=x402-watch@users.noreply.github.com
+          export GIT_COMMITTER_NAME=x402-watch GIT_COMMITTER_EMAIL=x402-watch@users.noreply.github.com
+          commit=$(git commit-tree "$tree" ${parent:+-p "$parent"} -m "The state of the x402 watch")
+          git push -q origin "$commit:refs/heads/x402-watch"
+      - name: A run that graded nothing is no pass
+        run: |
+          if [ "$(cat "$RUNNER_TEMP/rc")" -eq 3 ]; then
+            echo "::error title=x402 watch::nothing could be graded; the summary of this run says why"; exit 1
+          fi

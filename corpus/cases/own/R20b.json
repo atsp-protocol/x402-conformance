@@ -1,0 +1,47 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "a retry resending the same signed payment is settled once and gets the original result",
+ "fix": "docs/FIXES.md#r20b",
+ "failed_ids": [
+  "R20b"
+ ],
+ "regression": {
+  "control": "ts:R20a control: the stock @x402/express server with an idempotency record",
+  "faulty": "ts:R20b settle_both: with no record",
+  "expect_failed": [
+   "R20b"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R20b",
+   "check": "a retry resending the same signed payment is settled once and gets the original result",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "first": {
+     "timed_out": true,
+     "status": 0
+    },
+    "retry": {
+     "status": 402,
+     "settlement_ref": null
+    },
+    "successful_settles": 1,
+    "settle_calls_on_retry": 1,
+    "first_transaction": "<base58>",
+    "error": "not settled twice, but the retry lost the original result"
+   }
+  }
+ ]
+}

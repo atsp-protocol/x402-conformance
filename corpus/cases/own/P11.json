@@ -1,0 +1,51 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-402",
+ "target": "loopback",
+ "expected": "A JSON body sent beside `PAYMENT-REQUIRED` carries the same terms as the header: no offer in the body's `accepts[]` states another `network`, `asset`, `payTo` or amount than every offer of the header (warning)",
+ "fix": "docs/FIXES.md#p11",
+ "failed_ids": [
+  "P11"
+ ],
+ "regression": {
+  "control": "py:tests.test_challenge_checks.Challenge.test_a_body_that_agrees_and_an_answer_without_a_json_body_pass_p11",
+  "faulty": "py:tests.test_challenge_checks.Challenge.test_a_body_with_other_terms_than_the_header_fails_p11_as_a_warning",
+  "expect_failed": [
+   "P11"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "P11",
+   "check": "A JSON body sent beside `PAYMENT-REQUIRED` carries the same terms as the header: no offer in the body's `accepts[]` states another `network`, `asset`, `payTo` or amount than every offer of the header (warning)",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "compared": 1,
+    "body_x402Version": 2,
+    "header_x402Version": 2,
+    "differing": [
+     {
+      "index": 0,
+      "fields": [
+       "amount"
+      ],
+      "body": {
+       "amount": "20000"
+      },
+      "header": {
+       "amount": "10000"
+      }
+     }
+    ],
+    "error": "the body's offer 0 states another amount than any offer of the PAYMENT-REQUIRED header; a client that reads the body is misled"
+   }
+  }
+ ]
+}

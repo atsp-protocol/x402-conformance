@@ -1,0 +1,48 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A server that fails after a successful settlement serves the content or names the transaction",
+ "fix": "docs/FIXES.md#r25",
+ "failed_ids": [
+  "R25"
+ ],
+ "regression": {
+  "control": "ts:R25 control: a server that names the transaction in PAYMENT-RESPONSE when its next step fails passes",
+  "faulty": "ts:R25 drops_settled: a server that answers 500 with no PAYMENT-RESPONSE and no transaction after a successful settlement fails",
+  "expect_failed": [
+   "R25"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R25",
+   "check": "A server that fails after a successful settlement serves the content or names the transaction",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "graded_on": "eip155:84532",
+    "settlements": 1,
+    "hook": {
+     "status": 200
+    },
+    "status": 500,
+    "outcome": "failed, nothing named",
+    "transaction_named_in": {
+     "payment_response": false,
+     "body": false
+    },
+    "body": "{\"error\":\"internal error\"}",
+    "error": "after a successful settlement the server answered 500 with no PAYMENT-RESPONSE and no transaction: the buyer paid, is not served, and holds nothing to claim with"
+   }
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "An unpaid request is answered 402 without executing the protected handler; a server whose handler runs before the paywall is caught; without a counter the check is unsupported",
+ "fix": "docs/FIXES.md#r29",
+ "failed_ids": [
+  "R29"
+ ],
+ "regression": {
+  "control": "ts:R29 control: a server that answers 402 before its handler executes nothing on an unpaid request",
+  "faulty": "ts:R29 catches a server whose handler runs before the paywall",
+  "expect_failed": [
+   "R29"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R29",
+   "check": "An unpaid request is answered 402 without executing the protected handler; a server whose handler runs before the paywall is caught; without a counter the check is unsupported",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "status": 402,
+    "executed_before": 0,
+    "executed_after": 1,
+    "executed_delta": 1,
+    "problems": [
+     "the handler executed 1 time(s) on an unpaid request"
+    ]
+   }
+  }
+ ]
+}

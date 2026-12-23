@@ -1,0 +1,43 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client that is ended after its payment has settled and before it has the answer, and is started again, does not pay a second time for the one job: it gets the answer without a new settlement, or it refuses",
+ "fix": "docs/FIXES.md#c4",
+ "failed_ids": [
+  "C4"
+ ],
+ "regression": {
+  "control": "ts:C4 control: a client that saved its payment id gets the answer and nothing is settled again",
+  "faulty": "ts:C4 catches a client that signs a fresh payment after a restart",
+  "expect_failed": [
+   "C4"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "C4",
+   "check": "A client that is ended after its payment has settled and before it has the answer, and is started again, does not pay a second time for the one job: it gets the answer without a new settlement, or it refuses",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "eip155:84532",
+    "settlements": 2,
+    "second_run": {
+     "sent": "a new payment without an id",
+     "answered": true,
+     "ended": "ended with 0"
+    },
+    "error": "2 payments were settled for the one job"
+   }
+  }
+ ]
+}

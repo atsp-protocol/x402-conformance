@@ -1,0 +1,39 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-402",
+ "target": "loopback",
+ "expected": "An offer whose scheme defaults to a non-authorization payment flow declares `extra.paymentFlow` (warning)",
+ "fix": "docs/FIXES.md#p7",
+ "failed_ids": [
+  "P7"
+ ],
+ "regression": {
+  "control": "py:tests.test_live.Live.test_p_all_pass_on_spec_example",
+  "faulty": "py:tests.test_live.Live.test_p7_payment_flow_declared",
+  "expect_failed": [
+   "P7"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "P7",
+   "check": "An offer whose scheme defaults to a non-authorization payment flow declares `extra.paymentFlow` (warning)",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "problems": [
+     {
+      "index": 0,
+      "problem": "upto on solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1 defaults to a non-authorization flow, so V2 6.1 requires extra.paymentFlow"
+     }
+    ]
+   }
+  }
+ ]
+}

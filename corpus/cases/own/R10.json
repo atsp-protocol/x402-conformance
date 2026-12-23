@@ -1,0 +1,37 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "V2 HTTP transport: settlement results go in PAYMENT-RESPONSE",
+ "fix": "docs/FIXES.md#r10",
+ "failed_ids": [
+  "R10"
+ ],
+ "regression": {
+  "control": "ts:the example server passes R0-R10",
+  "faulty": "ts:a server that serves without PAYMENT-RESPONSE is caught",
+  "expect_failed": [
+   "R10"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R10",
+   "check": "V2 HTTP transport: settlement results go in PAYMENT-RESPONSE",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "header": false,
+    "decoded": null
+   }
+  }
+ ]
+}

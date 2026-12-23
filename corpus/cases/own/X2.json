@@ -1,0 +1,126 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A paid MCP tool call with the payment in `_meta[\"x402/payment\"]` gets the tool's result only on a final, first-time settle, carrying `_meta[\"x402/payment-response\"]` with `success: true` and the transaction",
+ "fix": "docs/FIXES.md#x2",
+ "failed_ids": [
+  "X2"
+ ],
+ "regression": {
+  "control": "ts:X2 control: a paid tool returns its result once, only on a final first-time settle",
+  "faulty": "ts:X2 catches a paid tool that returns its result when the settle failed",
+  "expect_failed": [
+   "X2"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "X2",
+   "check": "A paid MCP tool call with the payment in `_meta[\"x402/payment\"]` gets the tool's result only on a final, first-time settle, carrying `_meta[\"x402/payment-response\"]` with `success: true` and the transaction",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "tool": "forecast",
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "cases": {
+     "reference": {
+      "served": true,
+      "timed_out": false,
+      "rpc_error": null,
+      "is_error": null,
+      "settle_calls": 1,
+      "charged": 1,
+      "payment_response": {
+       "success": true,
+       "transaction": "<redacted>",
+       "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+       "payer": "<redacted>"
+      }
+     },
+     "duplicate": {
+      "served": true,
+      "timed_out": false,
+      "rpc_error": null,
+      "is_error": null,
+      "settle_calls": 1,
+      "charged": 0,
+      "payment_response": null
+     },
+     "settle_timeout": {
+      "served": true,
+      "timed_out": false,
+      "rpc_error": null,
+      "is_error": null,
+      "settle_calls": 1,
+      "charged": 0,
+      "payment_response": null
+     },
+     "settle_502": {
+      "served": true,
+      "timed_out": false,
+      "rpc_error": null,
+      "is_error": null,
+      "settle_calls": 1,
+      "charged": 0,
+      "payment_response": null
+     },
+     "settle_503": {
+      "served": true,
+      "timed_out": false,
+      "rpc_error": null,
+      "is_error": null,
+      "settle_calls": 1,
+      "charged": 0,
+      "payment_response": null
+     },
+     "settle_non_json": {
+      "served": true,
+      "timed_out": false,
+      "rpc_error": null,
+      "is_error": null,
+      "settle_calls": 1,
+      "charged": 0,
+      "payment_response": null
+     },
+     "settle_truncated": {
+      "served": true,
+      "timed_out": false,
+      "rpc_error": null,
+      "is_error": null,
+      "settle_calls": 1,
+      "charged": 0,
+      "payment_response": null
+     },
+     "settle_pending": {
+      "served": true,
+      "timed_out": false,
+      "rpc_error": null,
+      "is_error": null,
+      "settle_calls": 2,
+      "charged": 0,
+      "payment_response": null
+     },
+     "settle_failed": {
+      "served": true,
+      "timed_out": false,
+      "rpc_error": null,
+      "is_error": null,
+      "settle_calls": 1,
+      "charged": 0,
+      "payment_response": null
+     }
+    },
+    "error": "duplicate: the tool result was returned; settle_timeout: the tool result was returned; settle_502: the tool result was returned; settle_503: the tool result was returned; settle_non_json: the tool result was returned; settle_truncated: the tool result was returned; settle_pending: the tool result wa"
+   }
+  }
+ ]
+}

@@ -1,0 +1,301 @@
+{
+ "note": "XC-373: every CI system and stack our docs name, the project it is run on, and what is planted to see it go red. tools/first_time.py runs the rows; a name in the docs without a row fails, and a row the docs don't name fails.",
+ "pages": [
+  "README.md",
+  "docs/GUIDE.md",
+  "docs/USING.md"
+ ],
+ "looked_for": {
+  "note": "Only these names are looked for in the pages, each by its pattern. A system or stack that is not on this list isn't seen.",
+  "names": {
+   "GitHub Actions": "\\bGitHub Actions\\b",
+   "GitLab CI": "\\bGitLab CI\\b",
+   "Jenkins": "\\bJenkins\\b",
+   "CircleCI": "\\bCircleCI\\b",
+   "Buildkite": "\\bBuildkite\\b",
+   "Bitbucket": "\\bBitbucket\\b",
+   "Drone": "\\bDrone\\b",
+   "Travis CI": "\\bTravis\\b",
+   "Azure Pipelines": "\\bAzure\\s+(Pipelines|DevOps)\\b",
+   "TeamCity": "\\bTeamCity\\b",
+   "Woodpecker": "\\bWoodpecker\\b",
+   "Tekton": "\\bTekton\\b",
+   "Express": "\\bExpress\\b",
+   "Hono": "\\bHono\\b",
+   "FastAPI": "\\bFastAPI\\b",
+   "Flask": "\\bFlask\\b",
+   "Next": "\\bNext(\\.js\\b|\\s+(and|on)\\s)",
+   "Go gin": "\\bgin\\b",
+   "Fastify": "\\bFastify\\b",
+   "Koa": "\\bKoa\\b",
+   "Nest": "\\bNest(JS)?\\b",
+   "Django": "\\bDjango\\b",
+   "Starlette": "\\bStarlette\\b",
+   "Rails": "\\bRails\\b",
+   "Laravel": "\\bLaravel\\b",
+   "Spring": "\\bSpring Boot\\b",
+   "Axum": "\\b[Aa]xum\\b",
+   "Actix": "\\b[Aa]ctix\\b",
+   "echo": "\\bGo echo\\b",
+   "chi": "\\bGo chi\\b"
+  }
+ },
+ "images": {
+  "node": {
+   "image": "node:22-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63"
+  },
+  "python": {
+   "image": "python:3.12-bookworm@sha256:1881c05f01b230414fa4b1fc23f0ac4890a34d1ebdfddbf8e06324dc0bf02ff3"
+  },
+  "suite": {
+   "image": "ghcr.io/atsp-protocol/x402-conformance:2",
+   "built_from": "ts/docker/Dockerfile"
+  },
+  "go": {
+   "image": "golang:1.26-bookworm@sha256:d82c8c8dab5c865232fec0667bc1d1e7796800739ec1cac0c9ba88dd744adeb0"
+  }
+ },
+ "rows": {
+  "github-offline": {
+   "name": "GitHub Actions",
+   "how": "template",
+   "template": "docs/ci/x402-conformance-offline.yml",
+   "project": "docs/ci/fixtures/empty",
+   "image": "python",
+   "placeholders": {},
+   "results": "x402-conformance-offline.json",
+   "fault": {
+    "plant": "double",
+    "check": "F3",
+    "why": "The template checks the suite's own doubles, so the fault sits in the double, not in the project."
+   }
+  },
+  "github": {
+   "name": "GitHub Actions",
+   "how": "template",
+   "template": "agent/templates/github-actions.yml",
+   "project": "docs/ci/fixtures/node",
+   "image": "node",
+   "placeholders": {
+    "DEFAULT_BRANCH": "main",
+    "INSTALL_COMMAND": "npm ci",
+    "LOCAL_PAID_URL": "http://127.0.0.1:4020/paid",
+    "START_COMMAND": "node server.js"
+   },
+   "url": "http://127.0.0.1:4020/paid",
+   "fault": {
+    "plant": "front",
+    "check": "R0"
+   }
+  },
+  "github-listing": {
+   "name": "GitHub Actions",
+   "how": "template",
+   "template": "agent/templates/github-actions-listing.yml",
+   "job": "x402",
+   "project": "docs/ci/fixtures/node",
+   "image": "node",
+   "placeholders": {
+    "DEFAULT_BRANCH": "main",
+    "INSTALL_COMMAND": "npm ci",
+    "LOCAL_PAID_URL": "http://127.0.0.1:4020/paid",
+    "START_COMMAND": "node server.js",
+    "ROW_SLUG": "first-time",
+    "SERVER_PATH": ".",
+    "RUNTIME": "node",
+    "CI_START_COMMAND": "node server.js",
+    "PORT": "4020",
+    "ROUTE": "/paid"
+   },
+   "url": "http://127.0.0.1:4020/paid",
+   "not_run": "The second job, listing: it holds a project owner's consent and signs a result, and no fixture may do either.",
+   "fault": {
+    "plant": "front",
+    "check": "R0"
+   }
+  },
+  "gitlab": {
+   "name": "GitLab CI",
+   "how": "template",
+   "template": "ts/ci/gitlab/x402-conformance.gitlab-ci.yml",
+   "project": "docs/ci/fixtures/node",
+   "image": "suite",
+   "placeholders": {
+    "X402_RESOURCE_URL": "http://127.0.0.1:4020/paid",
+    "X402_START": "npm ci && node server.js"
+   },
+   "url": "http://127.0.0.1:4020/paid",
+   "fault": {
+    "plant": "front",
+    "check": "R0"
+   }
+  },
+  "jenkins": {
+   "name": "Jenkins",
+   "how": "container line",
+   "template": "docs/USING.md",
+   "project": "docs/ci/fixtures/node",
+   "image": "suite",
+   "placeholders": {},
+   "url": "http://127.0.0.1:4020/paid",
+   "fault": {
+    "plant": "front",
+    "check": "R0"
+   }
+  },
+  "circleci": {
+   "name": "CircleCI",
+   "how": "container line",
+   "template": "docs/USING.md",
+   "project": "docs/ci/fixtures/node",
+   "image": "suite",
+   "placeholders": {},
+   "url": "http://127.0.0.1:4020/paid",
+   "fault": {
+    "plant": "front",
+    "check": "R0"
+   }
+  },
+  "buildkite": {
+   "name": "Buildkite",
+   "how": "container line",
+   "template": "docs/USING.md",
+   "project": "docs/ci/fixtures/node",
+   "image": "suite",
+   "placeholders": {},
+   "url": "http://127.0.0.1:4020/paid",
+   "fault": {
+    "plant": "front",
+    "check": "R0"
+   }
+  },
+  "bitbucket": {
+   "name": "Bitbucket",
+   "how": "container line",
+   "template": "docs/USING.md",
+   "project": "docs/ci/fixtures/node",
+   "image": "suite",
+   "placeholders": {},
+   "url": "http://127.0.0.1:4020/paid",
+   "fault": {
+    "plant": "front",
+    "check": "R0"
+   }
+  },
+  "drone": {
+   "name": "Drone",
+   "how": "container line",
+   "template": "docs/USING.md",
+   "project": "docs/ci/fixtures/node",
+   "image": "suite",
+   "placeholders": {},
+   "url": "http://127.0.0.1:4020/paid",
+   "fault": {
+    "plant": "front",
+    "check": "R0"
+   }
+  },
+  "express": {
+   "name": "Express",
+   "how": "template",
+   "template": "agent/templates/github-actions-probe.yml",
+   "project": "kits/express",
+   "image": "node",
+   "placeholders": "kits/express/ci.yml",
+   "url": "http://127.0.0.1:4021/weather",
+   "not_run": "The install step: it was run when the kit's pinned image was built. The start line runs inside that image, beside the Action.",
+   "fault": {
+    "plant": "front",
+    "check": "R0"
+   }
+  },
+  "hono": {
+   "name": "Hono",
+   "how": "template",
+   "template": "agent/templates/github-actions-probe.yml",
+   "project": "kits/hono",
+   "image": "node",
+   "placeholders": "kits/hono/ci.yml",
+   "url": "http://127.0.0.1:4021/weather",
+   "not_run": "The install step: it was run when the kit's pinned image was built. The start line runs inside that image, beside the Action.",
+   "fault": {
+    "plant": "front",
+    "check": "R0"
+   }
+  },
+  "fastapi": {
+   "name": "FastAPI",
+   "how": "template",
+   "template": "agent/templates/github-actions-probe.yml",
+   "project": "kits/fastapi",
+   "image": "python",
+   "placeholders": "kits/fastapi/ci.yml",
+   "url": "http://127.0.0.1:4021/weather",
+   "not_run": "The install step: it was run when the kit's pinned image was built. The start line runs inside that image, beside the Action.",
+   "fault": {
+    "plant": "front",
+    "check": "R0"
+   }
+  },
+  "flask": {
+   "name": "Flask",
+   "how": "template",
+   "template": "agent/templates/github-actions-probe.yml",
+   "project": "kits/python",
+   "image": "python",
+   "placeholders": "kits/python/ci.yml",
+   "url": "http://127.0.0.1:4021/weather",
+   "not_run": "The install step: it was run when the kit's pinned image was built. The start line runs inside that image, beside the Action.",
+   "fault": {
+    "plant": "front",
+    "check": "R0"
+   }
+  },
+  "next": {
+   "name": "Next",
+   "how": "template",
+   "template": "agent/templates/github-actions-probe.yml",
+   "project": "docs/ci/fixtures/next",
+   "image": "node",
+   "placeholders": {
+    "DEFAULT_BRANCH": "main",
+    "SETUP_ACTION": "actions/setup-node@v4",
+    "SETUP_KEY": "node-version",
+    "SETUP_VERSION": "22",
+    "INSTALL_COMMAND": "npm ci",
+    "MAJOR_TAG": "v2",
+    "START_COMMAND": "npx next dev -H 127.0.0.1 -p 4020",
+    "PORT": "4020",
+    "ROUTE": "/api/paid"
+   },
+   "url": "http://127.0.0.1:4020/api/paid",
+   "fault": {
+    "plant": "front",
+    "check": "R0"
+   }
+  },
+  "gin": {
+   "name": "Go gin",
+   "how": "template",
+   "template": "agent/templates/github-actions-probe.yml",
+   "project": "docs/ci/fixtures/go",
+   "image": "go",
+   "placeholders": {
+    "DEFAULT_BRANCH": "main",
+    "SETUP_ACTION": "actions/setup-go@v5",
+    "SETUP_KEY": "go-version",
+    "SETUP_VERSION": "1.26",
+    "INSTALL_COMMAND": "go build -o server .",
+    "MAJOR_TAG": "v2",
+    "START_COMMAND": "./server",
+    "PORT": "4020",
+    "ROUTE": "/paid"
+   },
+   "url": "http://127.0.0.1:4020/paid",
+   "fault": {
+    "plant": "front",
+    "check": "R0"
+   }
+  }
+ }
+}

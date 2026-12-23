@@ -23,6 +23,13 @@
       "what": "the adoption workflow, `agent/adopt.json`"
     },
     {
+      "file": "agent/schemas/adopt-2.schema.json",
+      "format": "x402-conformance.adoption",
+      "version": 2,
+      "oldest_read": 1,
+      "what": "the adoption workflow, second version, `agent/adopt-2.json`"
+    },
+    {
       "file": "agent/schemas/advertised.schema.json",
       "format": "x402-conformance.advertised",
       "version": 1,

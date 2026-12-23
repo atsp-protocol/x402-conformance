@@ -1,0 +1,36 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "Dust and underpayment are rejected",
+ "fix": "docs/FIXES.md#f2",
+ "failed_ids": [
+  "F2"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.Offline.test_reference_passes_all",
+  "faulty": "fault:accept_dust",
+  "expect_failed": [
+   "F2"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F2",
+   "check": "Dust and underpayment are rejected",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "got": {
+     "isValid": true
+    }
+   }
+  }
+ ]
+}

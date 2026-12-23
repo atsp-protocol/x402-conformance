@@ -1,0 +1,84 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "Duplicate or conflicting `PAYMENT-SIGNATURE` headers get a structured 400/402, never content, a 5xx or `/settle`; identical duplicate values are recorded and rejected",
+ "fix": "docs/FIXES.md#r31",
+ "failed_ids": [
+  "R31"
+ ],
+ "regression": {
+  "control": "ts:R31 control: a server that refuses duplicate payment headers with a structured 400 passes",
+  "faulty": "ts:R31 catches a server that accepts a conflicting duplicate PAYMENT-SIGNATURE header",
+  "expect_failed": [
+   "R31"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R31",
+   "check": "Duplicate or conflicting `PAYMENT-SIGNATURE` headers get a structured 400/402, never content, a 5xx or `/settle`; identical duplicate values are recorded and rejected",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "eip155:84532",
+    "cases": {
+     "valid_then_malformed": {
+      "status": 200,
+      "body": "{\"content\":\"paid\",\"serial\":1}",
+      "error": null,
+      "settle_calls": 1,
+      "verify_calls": 1,
+      "structured_error": false,
+      "success_header": true
+     },
+     "malformed_then_valid": {
+      "status": 400,
+      "body": "{\"error\":\"invalid_payment_signature\"}",
+      "error": null,
+      "settle_calls": 0,
+      "verify_calls": 0,
+      "structured_error": true,
+      "success_header": false
+     },
+     "empty_then_valid": {
+      "status": 402,
+      "body": "{}",
+      "error": null,
+      "settle_calls": 0,
+      "verify_calls": 0,
+      "structured_error": true,
+      "success_header": false
+     },
+     "two_different_valid": {
+      "status": 402,
+      "body": "{}",
+      "error": null,
+      "settle_calls": 1,
+      "verify_calls": 1,
+      "structured_error": true,
+      "success_header": false
+     },
+     "identical_valid": {
+      "status": 402,
+      "body": "{}",
+      "error": null,
+      "settle_calls": 1,
+      "verify_calls": 1,
+      "structured_error": true,
+      "success_header": false
+     }
+    },
+    "error": "valid_then_malformed: got HTTP 200, not 400 or 402; valid_then_malformed: no structured error; valid_then_malformed: called /settle 1 time(s); valid_then_malformed: served content; valid_then_malformed: reported a successful PAYMENT-RESPONSE; two_different_valid: called /settle 1 time(s); identical_"
+   }
+  }
+ ]
+}

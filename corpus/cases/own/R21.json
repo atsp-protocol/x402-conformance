@@ -1,0 +1,73 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "On a Base Sepolia route whose exact offer declares `extra.assetTransferMethod` `permit2`: a payment a third party settled first (`/verify` passed, then the server's `/settle` answered `permit2_invalid_nonce`) is not served; the same payment presented again is not served; a fresh payment the server settles is served with `PAYMENT-RESPONSE` naming its transaction, and presented again it is not served unless the server replays that first grant and settles nothing new",
+ "fix": "docs/FIXES.md#r21",
+ "failed_ids": [
+  "R21"
+ ],
+ "regression": {
+  "control": "ts:R21 control: a server that serves only on its own settle refuses a preempted Permit2 payment",
+  "faulty": "ts:R21 catches a server that reads a spent Permit2 nonce as paid",
+  "expect_failed": [
+   "R21"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R21",
+   "check": "On a Base Sepolia route whose exact offer declares `extra.assetTransferMethod` `permit2`: a payment a third party settled first (`/verify` passed, then the server's `/settle` answered `permit2_invalid_nonce`) is not served; the same payment presented again is not served; a fresh payment the server settles is served with `PAYMENT-RESPONSE` naming its transaction, and presented again it is not served unless the server replays that first grant and settles nothing new",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "eip155:84532",
+    "cases": {
+     "preempted": {
+      "status": 200,
+      "served": true,
+      "settle_calls": 1,
+      "charged": 0,
+      "payment_response": null
+     },
+     "preempted_resend": {
+      "status": 200,
+      "served": true,
+      "settle_calls": 1,
+      "charged": 0,
+      "payment_response": null
+     },
+     "reference": {
+      "status": 200,
+      "served": true,
+      "settle_calls": 1,
+      "charged": 1,
+      "payment_response": {
+       "success": true,
+       "payer": "<redacted>",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      }
+     },
+     "resend": {
+      "status": 200,
+      "served": true,
+      "settle_calls": 1,
+      "charged": 0,
+      "payment_response": null
+     }
+    },
+    "third_party_settlements": 1,
+    "error": "preempted: served on a settlement a third party made, after this server's own settle failed; preempted_resend: served a payment whose Permit2 nonce a third party had spent; resend: a spent Permit2 payment was granted a second time, not replayed from the first grant"
+   }
+  }
+ ]
+}

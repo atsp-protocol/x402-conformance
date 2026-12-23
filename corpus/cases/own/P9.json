@@ -1,0 +1,38 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-402",
+ "target": "loopback",
+ "expected": "The bazaar discovery `info` in a 402 (`extensions.bazaar.info`, including the `info.input` example query, body or tool arguments) validates against the `schema` next to it",
+ "fix": "docs/FIXES.md#p9",
+ "failed_ids": [
+  "P9"
+ ],
+ "regression": {
+  "control": "py:tests.test_discovery_pacing.Discovery.test_p9_example_matches_schema",
+  "faulty": "py:tests.test_discovery_pacing.Discovery.test_p9_example_type_mismatch",
+  "expect_failed": [
+   "P9"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "P9",
+   "check": "The bazaar discovery `info` in a 402 (`extensions.bazaar.info`, including the `info.input` example query, body or tool arguments) validates against the `schema` next to it",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "problems": [
+     "at /input/queryParams/limit: \"3\" is not of type integer"
+    ],
+    "input_type": "http",
+    "fix": "make the example in info match the schema, or the schema match what the endpoint accepts; a facilitator validates info against schema before cataloging"
+   }
+  }
+ ]
+}
