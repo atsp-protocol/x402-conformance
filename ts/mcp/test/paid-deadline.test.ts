@@ -178,11 +178,16 @@ test("a code given by one container is taken once by another", async () => {
   const [x, y] = await Promise.all([b.redeem(code), a.redeem(code)]);
   assert.deepEqual([x.kind, y.kind].sort(), ["run", "told"]); assert.equal(fields(x.kind === "told" ? x : y).state, "running");
   (x.kind === "run" ? x : y as any).delivered(false);   // it was not handed over: the code is not used up
-  await sleep(30);
-  const again = await b.redeem(code);
+  // what became of the code is told to the coordinator behind the answer: until it is heard there, the code is in use
+  const heard = async (c: typeof a) => {
+    for (const until = Date.now() + 5_000; ; await sleep(5)) {
+      const e = await c.redeem(code);
+      if (e.kind !== "told" || fields(e).state !== "running" || Date.now() > until) return e;
+    }
+  };
+  const again = await heard(b);
   assert.equal(again.kind, "run"); (again as any).delivered(true);
-  await sleep(30);
-  for (const c of [a, b]) assert.equal(status(await c.redeem(code)), 403);
+  for (const c of [a, b]) assert.equal(status(await heard(c)), 403);
   assert.equal(fields(await a.pay(p, ID(3))).code, null); assert.equal(s.settles, 1);
   assert.equal(status(await a.redeem("0".repeat(32))), 403); assert.equal(status(await a.redeem("x")), 403);
 });
