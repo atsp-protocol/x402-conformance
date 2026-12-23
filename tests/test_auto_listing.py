@@ -529,30 +529,17 @@ print(json.dumps([{{"verificationResult": {{"signature": {{"certificate": cert}}
 """
 
 
-
 class CountFiles(Merge):
-    """XC-355: a listing changes both counts, so its pull request carries the two count files."""
+    """XC-381: no count is committed, so a listing carries none and a count file is a path outside the row's files."""
 
-    def test_a_listing_pull_request_that_carries_the_two_current_count_files_merges_by_itself(self) -> None:
+    def test_a_listing_pull_request_that_carries_a_count_file_is_not_merged(self) -> None:
         import matrix_rows as M  # noqa: PLC0415
-        self.assertEqual(AL.COUNT_FILES, (M.COUNT_MATRIX, M.COUNT_ADOPTION))
-        for path in AL.COUNT_FILES:
-            self.assertIn(path, self.tree)
-        for path in AL.COUNT_FILES:  # a listing adds one matrix row and one row of the adoption page's CI table
-            base = json.load(open(os.path.join(self.root, path), encoding="utf-8"))["message"]
-            self.assertEqual(json.loads(self.tree[path])["message"], str(int(base) + 1), path)
-        rc, out, actions = self.merge(self.pr())
-        self.assertEqual(rc, 0, out)
-        self.assertEqual(actions, [{"merge": 5, "head": "c" * 40, "slug": SLUG}, {"dispatch": "pages.yml"}], out)
+        for path in (M.COUNT_MATRIX, M.COUNT_ADOPTION):
+            self.assertNotIn(path, self.tree)
+            self.assertNotIn(path, AL.allowed_paths(SLUG))
+            tree = {**self.tree, path: M.count_badge(M.COUNT_LABELS[path], 1)}
+            self.refused("it changes 1 path(s) outside the row's files", self.pr(files=sorted(tree), tree=tree))
 
-    def test_a_listing_pull_request_whose_count_file_is_stale_is_not_merged(self) -> None:
-        for path in AL.COUNT_FILES:
-            stale = {**self.tree, path: open(os.path.join(self.root, path), encoding="utf-8").read()}
-            self.refused("tools/matrix_rows.py --check fails at the head", self.pr(tree=stale))
-
-    def test_a_count_file_is_accepted_only_among_the_files_of_exactly_one_row(self) -> None:
-        only = {p: self.tree[p] for p in AL.COUNT_FILES}
-        self.refused("it does not change exactly one row file", self.pr(files=sorted(only), tree=only))
 
 class NoLeak(unittest.TestCase):
     """A marker in GH_TOKEN, ACTIONS_ID_TOKEN_REQUEST_TOKEN and a stub gh's output (stdout and stderr) appears in

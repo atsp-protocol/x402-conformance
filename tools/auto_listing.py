@@ -555,13 +555,8 @@ def iso(t: object) -> datetime.datetime | None:
         return None
 
 
-# XC-355: a listing changes both counts, and every flow that opens a listing commits docs/site/badge, so the two count
-# files are among a row's own files (tools/matrix_rows.py COUNT_MATRIX and COUNT_ADOPTION; a test holds them equal).
-COUNT_FILES = ("docs/site/badge/matrix-count.json", "docs/site/badge/adoption-count.json")
-
-
 def allowed_paths(slug: str) -> set[str]:
-    return {f"{ROWS}/{slug}.json", f"{OUT}/{slug}.json", f"docs/site/badge/{slug}.svg", *GENERATED, *COUNT_FILES}
+    return {f"{ROWS}/{slug}.json", f"{OUT}/{slug}.json", f"docs/site/badge/{slug}.svg", *GENERATED}
 
 
 def rules(pr: dict[str, object], now: datetime.datetime, *, demo_hold: bool = False) -> tuple[str | None, list[str]]:

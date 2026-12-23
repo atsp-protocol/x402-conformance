@@ -7,10 +7,12 @@
         regenerated docs/MATRIX.md. With evidence JSON in the issue, the run goes through tools/row_from_evidence.py
         first (the same refusals) and becomes evidence/impl-matrix/<slug>/. Exit 1, writing nothing, on any problem.
     python3 tools/matrix_rows.py --write [--root DIR]    regenerate the listed-projects table in docs/MATRIX.md and
-                                                         the README.md "Conformance matrix" block, and the two count
-                                                         files of the README's badges (docs/site/badge/matrix-count.json,
-                                                         adoption-count.json; XC-355). A row added to docs/ADOPTION.md
-                                                         by hand changes its count: run --write in the same change
+                                                         the README.md "Conformance matrix" block
+    python3 tools/matrix_rows.py --counts DIR [--root DIR]   write the two count files of the README's badges into DIR
+                                                         (matrix-count.json, adoption-count.json; XC-355), from the
+                                                         tree. The build of the site runs it (.github/workflows/
+                                                         pages.yml) and no count is committed (XC-381). Exit 1,
+                                                         writing nothing, when one of them can't be made
     python3 tools/matrix_rows.py --aging [--today YYYY-MM-DD] [--root DIR]   the owner's private list: rows not tested on
                                                          the current suite for 30 days or more (terminal only, writes
                                                          nothing, never run by a workflow; XC-213)
@@ -1102,6 +1104,8 @@ pre{{background:#f6f8fa;padding:.8rem;overflow-x:auto}} code{{font-size:.9em}} n
 
 # XC-355: two counts on the site, in the form the badge service reads (an endpoint badge: schemaVersion 1, a label, the
 # count as its message, one colour). A count is a number only: no project is named and no result is shown.
+# XC-381: they are made when the site is published and never committed. Two pull requests that each add a row would both
+# write the same new number, and git merges the same change twice without a conflict.
 COUNT_MATRIX, COUNT_ADOPTION = f"{BADGES}/matrix-count.json", f"{BADGES}/adoption-count.json"
 COUNT_LABELS = {COUNT_MATRIX: "projects on the matrix", COUNT_ADOPTION: "rows on the adoption page"}
 TABLE_RULE = re.compile(r"\|(?:\s*:?-+:?\s*\|)+\s*")   # a rule line: hyphens, with or without the colons
@@ -1126,7 +1130,7 @@ def count_badge(label: str, n: int) -> str:
 
 
 def counts_of(rows: list[dict[str, object]], root: str, data: str) -> dict[str, str]:
-    """The two count files: the rows of rows.json (`data`, as page() made it), and the table rows of docs/ADOPTION.md
+    """The two counts: the rows of rows.json (`data`, as page() made it), and the table rows of docs/ADOPTION.md
     as --write leaves that page, with its generated block current. A root without the page has no adoption count."""
     out = {COUNT_MATRIX: count_badge(COUNT_LABELS[COUNT_MATRIX], len(json.loads(data)["rows"]))}
     ap = os.path.join(root, ADOPTION)
@@ -1136,9 +1140,25 @@ def counts_of(rows: list[dict[str, object]], root: str, data: str) -> dict[str, 
     return out
 
 
+def write_counts(root: str, dest: str) -> list[str]:
+    """Both count files into the folder dest, or neither and what is wrong."""
+    rows, bad = load_rows(root)
+    if bad:
+        return bad
+    made = counts_of(rows, root, page(rows, root)[1])
+    bad = [f"{os.path.basename(rel)} can't be made: {ADOPTION} is not there" for rel in COUNT_LABELS if rel not in made]
+    if bad:
+        return bad
+    os.makedirs(dest, exist_ok=True)
+    for rel, text in made.items():
+        with open(os.path.join(dest, os.path.basename(rel)), "w", encoding="utf-8") as f:
+            f.write(text)
+    return []
+
+
 def outputs(rows: list[dict[str, object]], root: str) -> dict[str, str]:
     doc, data = page(rows, root)
-    out = {f"{PAGE_DIR}/index.html": doc, f"{PAGE_DIR}/rows.json": data, **badges(rows, root), **counts_of(rows, root, data)}
+    out = {f"{PAGE_DIR}/index.html": doc, f"{PAGE_DIR}/rows.json": data, **badges(rows, root)}
     gl = get_listed_page(root)
     if gl is not None:
         out["docs/site/get-listed/index.html"] = gl
@@ -1169,7 +1189,7 @@ def write_md(root: str) -> list[str]:
     os.makedirs(bdir, exist_ok=True)
     os.makedirs(os.path.join(root, PAGE_DIR), exist_ok=True)
     for name in os.listdir(bdir):
-        if name.endswith(".svg") and f"{BADGES}/{name}" not in want:
+        if f"{BADGES}/{name}" in COUNT_LABELS or name.endswith(".svg") and f"{BADGES}/{name}" not in want:
             os.remove(os.path.join(bdir, name))
     for rel, text in want.items():
         dest = os.path.join(root, rel)
@@ -1258,7 +1278,7 @@ def labels_missing(need: dict[str, list[str]], have: list[str]) -> list[str]:
 
 def main(argv: list[str]) -> int:  # noqa: C901
     opt = {k: argv[argv.index(k) + 1] for k in ("--root", "--from-issue", "--issue-url", "--github-output", "--today",
-                                                "--labels")
+                                                "--labels", "--counts")
            if k in argv and argv.index(k) + 1 < len(argv)}
     root = os.path.abspath(opt.get("--root", ROOT))
     if "--labels" in argv:
@@ -1340,6 +1360,14 @@ def main(argv: list[str]) -> int:  # noqa: C901
                   f"{days(str(v['last_run']), today)} days ago, not on the current suite")
         print(f"aging: {len(hits)} row(s) untested on the current suite for {STALE_DAYS} days or more (nothing written)")
         return 0
+    if "--counts" in argv:
+        if "--counts" not in opt or opt["--counts"].startswith("--"):
+            print("matrix-rows: --counts needs the folder to write into")
+            return 2
+        bad = write_counts(root, opt["--counts"])
+        for b in bad:
+            print(f"matrix-rows: {b}")
+        return 1 if bad else 0
     if "--write" in argv:
         bad = write_md(root)
         for b in bad:
@@ -1381,6 +1409,8 @@ def main(argv: list[str]) -> int:  # noqa: C901
         for name in sorted(os.listdir(bdir)) if os.path.isdir(bdir) else []:
             if name.endswith(".svg") and f"{BADGES}/{name}" not in want:
                 bad.append(f"{BADGES}/{name} has no listed row: run python3 tools/matrix_rows.py --write")
+            if f"{BADGES}/{name}" in COUNT_LABELS:
+                bad.append(f"{BADGES}/{name} is made when the site is published and never committed: remove it")
         if FORM not in "\n".join(md.splitlines()[:12]):
             bad.append(f"{MD_OUT} must link the 'Add or update your row' form near the top")
         for b in bad:
