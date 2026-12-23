@@ -172,7 +172,7 @@ every subcommand also takes:
               a warning naming each one)
 
 exit codes: 0 nothing failed (a check that could not be graded is reported unsupported, with a warning, unless
-              --fail-on-unsupported), 1 a check failed, 2 usage error or the run could not complete,
+              --fail-on-unsupported), 1 a check failed, 2 usage error, no answer from the address, or the run could not complete,
             3 nothing failed, but a check is unsupported, with --fail-on-unsupported (the server offers no network the
               probe grades, or R3-R9 never reached the fault they test); any failed check exits 1`;
 
@@ -210,10 +210,16 @@ export function listChecks(cmd: string): string {
 }
 
 /** The exit code for a run with no error: 1 when a check failed; otherwise 0, or 3 with --fail-on-unsupported when a
- * check could not be graded. Each unsupported check is named on stderr either way (XC-294). */
+ * check could not be graded. Each unsupported check is named on stderr either way (XC-294). An address that gave no answer
+ * goes before that and after a failure: 2, whatever the flags (XC-431). */
 export function exitFor(results: { check: string; pass: boolean; status?: string; severity?: string }[],
     failOnUnsupported: boolean, failed: boolean): number {
   const unsupported = results.filter((r) => r.status === "unsupported").map((r) => checkId(r.check));
+  const silent = results.map((r) => (r as { detail?: { not_graded?: unknown } | null }).detail?.not_graded).find((w) => typeof w === "string");
+  if (silent !== undefined) {
+    console.error(`x402conf-svm: the address gave no answer (${silent}), so nothing was graded there (exit ${failed ? 1 : 2})`);
+    return failed ? 1 : 2;
+  }
   if (unsupported.length) {
     console.error(`x402conf-svm: warning: unsupported, not graded: ${unsupported.join(", ")}` +
       (failOnUnsupported ? "" : " (exit 0; --fail-on-unsupported makes this exit 3)"));

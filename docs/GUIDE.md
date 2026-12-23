@@ -97,7 +97,7 @@ The current check and task counts are on the [front page](https://github.com/ats
 ## What it catches
 
 **Facilitators, live, read-only (`x402conf live`, one `GET /supported` each):**
-- **S0** the endpoint doesn't answer HTTP 200 with a JSON object (unreachable, an error page, or credentials needed)
+- **S0** the endpoint doesn't answer HTTP 200 with a JSON object (an error page, or credentials needed). An address that gives no answer is not graded
 - **S1** the response is missing `kinds`, `extensions` or `signers` (a V1-only facilitator is graded against V1, which defines `kinds` only)
 - **S2** a V2 network isn't written as a CAIP-2 ID
 - **S3** a Solana kind uses an old V1 name such as `solana-devnet` instead of the published ID
@@ -363,9 +363,9 @@ a host is a usage error. CDP uses short-lived JWTs, so mint one just before the 
 
 | command | 0 | 1 | 2 | 3 |
 |---|---|---|---|---|
-| `x402conf live`, `x402conf resource` | done (with `--fail-on-error`: no error-severity check failed) | with `--fail-on-error`, an error-severity check failed, S0 included | usage or configuration error | with `--fail-on-unsupported`, nothing failed but a check is unsupported |
+| `x402conf live`, `x402conf resource` | done (with `--fail-on-error`: no error-severity check failed) | with `--fail-on-error`, an error-severity check failed, S0 included | usage or configuration error; an address gave no answer (with `--fail-on-error`, or when none gave one) | with `--fail-on-unsupported`, nothing failed but a check is unsupported |
 | `x402conf offline` | the reference passes every check and every fault-injected double is caught | otherwise | usage error | with `--fail-on-unsupported`, nothing failed but a check is unsupported |
-| `x402conf report` | reports written (with `--fail-on-error`: and nothing failed); an unsupported row is not a failure, and the summary reads `incomplete` | with `--fail-on-error`, an error-severity check failed | usage error, or no results JSON in the directory | with `--fail-on-unsupported`, nothing failed but a check is unsupported |
+| `x402conf report` | reports written (with `--fail-on-error`: and nothing failed); an unsupported row is not a failure, and the summary reads `incomplete` | with `--fail-on-error`, an error-severity check failed | usage error, or no results JSON in the directory; an address gave no answer, as above | with `--fail-on-unsupported`, nothing failed but a check is unsupported |
 | `x402conf devnet` | the facilitator under test passes, and with `--faults` every fault-injected build is caught | otherwise (the current reference exits `1` on F4, see [Results](#results)) | usage error | – |
 | `x402conf-svm probe` | nothing failed (each check that could not be graded is named in a warning) | a check failed | usage error, or the run couldn't complete: a port in use, your `--start` server exited or never answered | nothing failed, but a check is unsupported, with `--fail-on-unsupported`: your server offers no network the probe grades, or R3-R9 never reached their fault (no `/settle` call), or the route answered a redirect, which no probe follows |
 | `x402conf --help`, `--version`, `x402conf-svm --help`, `--version` | always | – | – | – |

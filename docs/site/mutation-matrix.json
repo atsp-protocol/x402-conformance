@@ -1637,9 +1637,9 @@
    "faults": [
     {
      "caught": true,
-     "how": "tests.test_live.Live.test_s0_unreachable_is_a_check: passed (1 run)",
+     "how": "tests.test_live.Live.test_s0_a_200_whose_body_is_no_json: passed (1 run)",
      "kind": "py",
-     "ref": "py:tests.test_live.Live.test_s0_unreachable_is_a_check"
+     "ref": "py:tests.test_live.Live.test_s0_a_200_whose_body_is_no_json"
     }
    ],
    "profile": "normative"
@@ -1831,6 +1831,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "4848b71f381cafa9731f2026bc5826d03fad419a00f12defd3b2990328d17f39",
+ "generated_from": "b793b24b2f56880006a1e82b0ec4944d5ed9b4c91584fecb76261897e5fb6acd",
  "schema": "x402-conformance.mutation-matrix/1"
 }

@@ -1668,7 +1668,7 @@ class ResourcePost(unittest.TestCase):
             self.assertIn("needs --operator-permission", err)
             code, out, _ = self._run(["resource", far, "--method", "POST", "--body", body,
                                       "--operator-permission", "https://example.org/consent/1"])
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 2)   # nothing answered (XC-431)
         self.assertEqual(sent, [("POST", far, POST_BODY)])
         doc = json.loads(out)
         self.assertEqual((doc["method"], doc["operator_permission"]), ("POST", "https://example.org/consent/1"))

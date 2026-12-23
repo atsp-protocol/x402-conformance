@@ -477,14 +477,44 @@ export async function fetch402(url: string, opts: { timeoutMs?: number; via?: Vi
   // The method and JSON body of a route paid on POST only (XC-145); GET with no body by default.
   refuseRoute(url, opts);   // another method off loopback needs the operator's written permission
   const t0 = Date.now();
-  const res = await (opts.fetch ?? fetchNoFollow)(url, { ...routeInit(opts, { accept: "application/json", "user-agent": userAgent(opts.via) }),
-    signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000) });
+  let res: Response, came = false, buf: Buffer;
   const headers: Record<string, string> = {};
-  res.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
-  const buf = Buffer.from(await res.arrayBuffer()).subarray(0, MAX_BYTES);
+  try {
+    res = await (opts.fetch ?? fetchNoFollow)(url, { ...routeInit(opts, { accept: "application/json", "user-agent": userAgent(opts.via) }),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000) });
+    came = true;
+    res.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
+    buf = Buffer.from(await res.arrayBuffer()).subarray(0, MAX_BYTES);
+  } catch (e) {
+    // XC-431: how long was waited, without a pause of our own, and whether a status had come before it broke
+    if (e && typeof e === "object") waits.set(e, { ms: Date.now() - (leftAt(e) ?? t0), came });
+    throw e;
+  }
   // ms (XC-346): from the request to the last byte of the answer, as harness.py fetch_402 times it; P12 grades it. The pause
   // of a paced fetch is not in it (XC-426)
   return { status: res.status, headers, body: buf.toString("utf8"), url, ms: Date.now() - (leftAt(res) ?? t0) };
+}
+
+const waits = new WeakMap<object, { ms: number; came: boolean }>();
+
+/** Why there was no answer, or undefined when there was one (XC-431, as no_answer in harness.py). The line is the HTTP status: a
+ * request that brought any status was answered, and so was one whose answer could not be read. */
+export function noAnswerOf(e: unknown, timeoutMs = 15_000): string | undefined {
+  if ((e && typeof e === "object" && waits.get(e)?.came) || headersTooLarge(e)) return undefined;
+  const codes: string[] = [], names: string[] = [];
+  for (let x: any = e, depth = 0; x && depth < 4; x = x.cause ?? x.errors?.[0], depth++) {
+    if (typeof x.code === "string") codes.push(x.code);
+    if (typeof x.name === "string") names.push(x.name);
+    if (x.message === "bad port") return "Node opens no connection to this port, so nothing was sent";   // fetch's own list of ports
+  }
+  const has = (...known: string[]) => codes.some((c) => known.includes(c));
+  if (names.includes("TimeoutError") || has("ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT")) return `no answer in ${timeoutMs / 1000} s`;
+  if (has("ENOTFOUND", "EAI_AGAIN", "EAI_FAIL", "EAI_NODATA")) return "the name does not resolve";
+  if (has("ECONNREFUSED")) return "the connection was refused";
+  if (has("ECONNRESET", "ECONNABORTED", "EPIPE", "UND_ERR_SOCKET")) return "the connection was closed before an answer";
+  if (codes.some((c) => /^(?:ERR_TLS_|ERR_SSL_|EPROTO$|CERT_|UNABLE_TO_|DEPTH_ZERO_|SELF_SIGNED_|HOSTNAME_MISMATCH)/.test(c))) return "the TLS connection failed";
+  if (has("EHOSTUNREACH", "ENETUNREACH", "EHOSTDOWN", "ENETDOWN", "EADDRNOTAVAIL")) return "the address could not be reached";
+  return undefined;
 }
 
 /** The PaymentRequired of a 402 answer, the header first and then a V1 body; undefined when there is none to read. */
@@ -507,7 +537,7 @@ export async function checkPaymentRequired(url: string,
     return makeReport("resource-402", url, tagMethod([...check402(answer), ...(p14 ? [p14] : [])] as any, opts) as any, via, undefined,
       { required: answer.status === 402 ? requiredOf(answer) : undefined });
   } catch (e) {
-    return makeReport("resource-402", url, unreadable(e), via);
+    return makeReport("resource-402", url, unreadable(e, opts.timeoutMs), via);
   }
 }
 
@@ -521,13 +551,16 @@ export function headersTooLarge(e: unknown): boolean {
 }
 
 /** What an answer that could not be read is graded as. Headers too large for Node are P6's own subject, the limit its
- * error line names: one failed P6, and no failed P1, since nothing says that the route did not answer 402. Any other
- * failure is a failed P1 with the error's text, as before. */
-export function unreadable(e: unknown): CheckResult[] {
+ * error line names: one failed P6, and no failed P1, since nothing says that the route did not answer 402. No answer at
+ * all is not graded: P1 says so, and is no pass (XC-431). Any other failure is a failed P1 with the error's text, as before. */
+export function unreadable(e: unknown, timeoutMs?: number): CheckResult[] {
   if (headersTooLarge(e)) {
     return [r(P6, false, { bytes: null, warn_above: HEADER_WARN, error_above: HEADER_ERROR,
       error: "the response headers are larger than Node reads (16 KB in all), so a Node client cannot read this answer; "
         + "the size of PAYMENT-REQUIRED itself could not be measured" })];
   }
-  return [r(P1, false, { error: String(e instanceof Error ? e.message : e).slice(0, 200) })];
+  const error = String(e instanceof Error ? e.message : e).slice(0, 200), why = noAnswerOf(e, timeoutMs);
+  if (why === undefined) return [r(P1, false, { error })];
+  const waited = e && typeof e === "object" ? waits.get(e) : undefined;
+  return [{ ...r(P1, false, { error, not_graded: why, waited_s: waited ? Math.round(waited.ms / 100) / 10 : null }), status: "unsupported" }];
 }

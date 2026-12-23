@@ -227,9 +227,9 @@ describe("checkPaymentRequired", () => {
     assert.equal(lastUA, userAgent("vitest"));
     assert.match(lastUA, /^x402-conformance\/\d+\.\d+\.\d+ \(\+https:\/\/github.com\/atsp-protocol\/x402-conformance; via=vitest\)$/);
   });
-  test("an unreachable URL fails P1 instead of throwing", async () => {
+  test("an unreachable URL is reported under P1 instead of throwing", async () => {
     const r = await checkPaymentRequired("http://127.0.0.1:9/paid", { timeoutMs: 2000 });
-    assert.deepEqual(r.summary.failed_ids, ["P1"]);
+    assert.deepEqual([r.summary.failed_ids, r.summary.unsupported, r.results[0].check.slice(0, 2), r.results[0].pass], [[], true, "P1", false]);
     assert.equal(r.schema, "x402-conformance.report/1");
   });
 });
