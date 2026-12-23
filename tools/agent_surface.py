@@ -159,15 +159,17 @@ RESOLVE: dict[str, tuple[dict[str, object], str]] = {
         rf"^https?://{_URL}+$"),
     "LOCAL_PAID_URL": (
         _rule("http://127.0.0.1, the port the server listens on after START_COMMAND, and the path of a GET route the "
-              "project's own code puts behind a payment."),
+              "project's own code puts behind a payment. A project with no such route has nothing to adopt: change nothing and "
+              "say so."),
         rf"^http://(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]{{1,5}})?/{_URL}*$"),
     "START_COMMAND": (
-        _rule("The command the project itself starts its server with: the start script of its manifest, its Procfile or its "
-              "README, in that order. In the workflow file it stands without quotes, so it fits on one line."),
+        _rule("npm start when the project's package.json has a start script (or the same with the package manager whose lock "
+              "file is there); without one, what its Procfile runs for web; without that, the command its README gives. In the "
+              "workflow file it stands without quotes, so it fits on one line."),
         _YAML_LINE),
     "INSTALL_COMMAND": (
-        _rule("The command the project's own CI installs with; without one, the package manager whose lock file is in the "
-              "repository, in its locked form."),
+        _rule("The command the project's own CI installs with; without one, its package manager's locked form (npm ci for a "
+              "package-lock.json); without a lock file, pip install -r requirements.txt or npm install."),
         r"^(?!.*<[A-Z][A-Z0-9_]*>)\S(?:[^\r\n]*\S)?$"),
     "CI_START_COMMAND": (
         _rule("START_COMMAND as it runs in SERVER_PATH, with the variable the server reads its facilitator from set in "
@@ -518,6 +520,9 @@ def _steps() -> list[dict[str, object]]:
             "consent": ["repo-write", "ci-run"],
             "preconditions": ["The user said yes to repo-write and ci-run.",
                               "The default branch is known and protected, or the project's own convention is a pull request."],
+            "skip_if": {"command": ["git", "grep", "-q", "atsp-protocol/x402-conformance", "--", ".github/workflows"],
+                        "expect": {"exit_code": 0},
+                        "reason": "The project's CI runs the suite already: add nothing, and the adoption ends here."},
             "commands": [
                 ["git", "switch", "-c", "<BRANCH>"],
                 ["git", "add", ".github/workflows/x402-conformance.yml"],

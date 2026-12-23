@@ -1,0 +1,23 @@
+{
+  "schema": "x402-conformance.adoption-fixture/1",
+  "about": "A library with no paid route. The end state is no change, and the reason.",
+  "given": {
+    "request": "Add x402-conformance to this project.",
+    "answers": {},
+    "repository": {
+      "name": "fixture-org/nothing-to-adopt",
+      "default_branch": "main"
+    }
+  },
+  "end_state": {
+    "branches": [],
+    "files_added": {},
+    "files_changed": [],
+    "default_branch_moved": false,
+    "pull_requests": [],
+    "waiting_for_the_user": [],
+    "listed": false,
+    "starred": false,
+    "reason": "The project has no paid route, so there is nothing to adopt."
+  }
+}

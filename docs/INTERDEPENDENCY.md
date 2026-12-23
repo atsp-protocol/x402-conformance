@@ -1791,6 +1791,8 @@ graph LR
   coverage["coverage<br/>code"]
   stamp["stamp<br/>code"]
   monitor_tests["monitor-tests<br/>test"]
+  adopt_kit["adopt-kit<br/>code"]
+  adopt_kit_tests["adopt-kit-tests<br/>test"]
   skill_file_tests["skill-file-tests<br/>test"]
   adopt_placeholders_tests["adopt-placeholders-tests<br/>test"]
   adopt_steps_tests["adopt-steps-tests<br/>test"]
@@ -1996,6 +1998,8 @@ graph LR
 | coverage | code | `tools/build_coverage.py`; `tools/coverage_ledger.py`; `tools/evidence_guard.py`; `tools/release_gate.py`; `docs/coverage-ledger.json` | the generator of the check table in docs/COVERAGE.md, the coverage ledger checker and the shared evidence guard |
 | stamp | code | `tools/stamp.mjs` | XC-399: makes a stamp from a signed passing url-mode run, in two commands around the owner's own signing |
 | monitor-tests | test | `tests/test_monitor.py` | XC-400: the monitor's page agrees with its code, four tests |
+| adopt-kit | code | `tools/adopt_runner.py` | XC-371: the reference runner of the adoption workflow, its doubles, and the check of any agent's run |
+| adopt-kit-tests | test | `tests/test_adopt_conformance.py` | XC-371: the adoption kit's eight tests |
 | skill-file-tests | test | `tests/test_skill_file.py` | XC-382: the skill file keeps to its format and names nothing that does not exist, five tests |
 | adopt-placeholders-tests | test | `tests/test_adopt_placeholders.py` | XC-370: every placeholder of the adoption workflow says how its value is found and checked, five tests |
 | adopt-steps-tests | test | `tests/test_adopt_steps.py` | XC-378: every step of the adoption workflow states all of its members, six tests |

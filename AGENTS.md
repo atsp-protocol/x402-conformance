@@ -17,6 +17,8 @@ Start with [`agent/index.json`](agent/index.json). Everything there is for agent
 - [`agent/catalog.json`](agent/catalog.json): every check, its profile, its spec basis, and where it runs.
 - [`agent/schemas/adopt.schema.json`](agent/schemas/adopt.schema.json): the workflow's JSON Schema.
 - [`agent/templates/`](agent/templates): the files the workflow writes into a user's project.
+- [`agent/conformance/`](agent/conformance/README.md): four fixture projects and a verifier: did an agent end where the
+  workflow ends.
 - [`docs/site/llms.txt`](docs/site/llms.txt): the docs index for LLMs.
 - [`skills/x402-conformance/SKILL.md`](skills/x402-conformance/SKILL.md): the suite as a skill. <!-- skill -->As a skill, for agents that read the open Agent Skills format (agentskills.io): `npx skills add atsp-protocol/x402-conformance`. That installer is another party's program, Vercel's `skills`, and it reports each install to its maker, without personal data by its own page; set `DISABLE_TELEMETRY=1` to turn that off, which turns off its security audits as well.<!-- /skill -->
 

@@ -570,7 +570,8 @@
             "reason": {
               "type": "string"
             }
-          }
+          },
+          "description": "When the command gives what expect names, the step has nothing to do, for the reason given."
         },
         "consent_boxes": {
           "type": "array",
