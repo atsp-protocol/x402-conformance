@@ -284,7 +284,14 @@ class ReleaseBefore(unittest.TestCase):
         with planted(True), mock.patch.object(T, "pinned_checks", lambda: [*ids, NEW]):
             longer = shown()
             badges = M.badges(M.load_rows(root)[0], root)
-        self.assertEqual(longer, base, "no row, tier or count moves when a marked id joins the pinned list")
+        # a facilitator's row names every check of a seller as not applicable, the new one too: that one sentence, on
+        # those rows and no others, is all that may be added
+        grown = json.loads(base[3])
+        for row in grown:
+            if row["type"].startswith("facilitator") and row["tier"] == "maintainer-facilitator":
+                row["na_reasons"][NEW] = AL.R_FACILITATOR
+        self.assertEqual(longer, (*base[:3], json.dumps(grown, sort_keys=True)),
+                         "no row, tier or count moves when a marked id joins the pinned list")
         self.assertEqual(badges, M.badges(M.load_rows(root)[0], root), "and no badge")
 
     def test_a_client_rows_run_grades_what_it_graded_before(self) -> None:
