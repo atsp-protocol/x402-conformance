@@ -8,11 +8,13 @@ import copy
 import http.server
 import json
 import re
+import subprocess
 import sys
 import threading
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -185,6 +187,44 @@ class Verdicts(unittest.TestCase):
         for step in ({"run": "x", "continue-on-error": True}, {"name": "x"}, {"run": "x", "uses": "y"}):
             with self.assertRaises(FT.RowError):
                 FT.Run.known(step)
+
+    def test_a_release_in_flight_installs_the_checkout_and_everything_else_runs_as_written(self) -> None:
+        own = re.search(r'(?m)^version = "([^"]+)"', (ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        assert own
+        install, asked = "python -m pip install x402-conformance==", []
+
+        def on_pypi(there: bool) -> Any:
+            return lambda version: bool(asked.append(version)) or there
+        flight = f"echo a\n{install}{own[1]}\necho b"
+        self.assertEqual(FT.in_flight(flight, on_pypi(False)), f"echo a\n{FT.STAND_IN}\necho b")
+        self.assertEqual(FT.in_flight(flight, on_pypi(True)), flight, "once PyPI has it, it is installed from there")
+        self.assertEqual(asked, [own[1]] * 2)
+        for as_written in (f"{install}1.8.0", f"{install}{own[1]}.1", f"{install}{own[1]} && echo b", "npm ci", ""):
+            self.assertEqual(FT.in_flight(as_written, on_pypi(False)), as_written)
+        self.assertEqual(len(asked), 2, "PyPI is asked for this checkout's own pin and nothing else")
+
+    def test_only_the_run_on_this_checkout_has_that_exception_and_it_says_so(self) -> None:
+        ran: list[str] = []
+
+        class Quiet(FT.Run):
+            def shell(self, script: str, *rest: Any, **more: Any) -> int:
+                ran.append(script)
+                return 0
+
+            def setup(self, *a: Any) -> None:
+                pass
+
+            def start_front(self) -> None:
+                pass
+        with mock.patch.object(FT, "docker", return_value=subprocess.CompletedProcess([], 0, "", "")):
+            for tree, there in ((True, False), (True, True), (False, False)):   # the weekly run is the last: it never has it
+                ran.clear()
+                with mock.patch.object(FT, "pypi_has", return_value=there):
+                    r = Quiet(ROOT, FT.table(), "github-offline", False, {"tree": tree, "action": str(ROOT)})
+                    self.assertEqual(r.github(), (0, ""))
+                self.assertEqual("/tmp/tree" in ran[0], tree and not there)
+                self.assertEqual("this checkout's own" in r.note, tree and not there)
+                r.clear()
 
     def test_a_cut_network_is_believed_only_when_the_probe_says_so(self) -> None:
         from unittest import mock
