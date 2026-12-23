@@ -480,7 +480,8 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
         doc = json.load(open(att, encoding="utf-8"))
         if doc.get("schema") == SUITE_RUN:  # the suite's own workflow signed the package run (XC-168): tier 1
             a = json.loads(doc["run_json"])
-            res = a["results"]
+            offer = a.get("offer") if isinstance(a.get("offer"), dict) else {}
+            res = T.without_p5(a["results"], a.get("networks") or r.get("networks"), offer.get("schemes"))
             counts = T.denominator(res, T.TIER2)  # every check the run recorded, servers and facilitators alike
             counts["needs_self_hosted"] = sum(1 for v in res.values() if v.get("reason") == SELF_HOSTED)
             if any(not isinstance(v, dict) or v.get("status") not in ("pass", "not_applicable", "not_run")
@@ -499,7 +500,7 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
     if r.get("tier") == T.TIER2 and os.path.isfile(att):
         doc = json.load(open(att, encoding="utf-8"))
         a = doc["attestation"]
-        res = a["results"]
+        res = T.without_p5(a["results"], a.get("networks") or r.get("networks"))
         return T.TIER2, {"counts": T.denominator(res, T.TIER2), "last_run": str(a.get("generated_at") or "")[:10],
                          "suite_tag": tag_of(a["suite"].get("version")), "suite_status": doc.get("suite_status"),
                          "na": {k: v.get("reason") for k, v in res.items() if v.get("status") == "not_applicable"},
@@ -514,6 +515,11 @@ def results_of(r: dict[str, object], run: dict[str, object] | None, root: str) -
                 if os.path.isfile(p) else {}
         else:
             res = T.tier1_results(T.results_from_run(p)) if os.path.isfile(p) else {}
+            seen = [c["detail"].get("graded") for q in (doc.get("results") if isinstance(doc, dict) else None) or []
+                    if isinstance(q, dict) for c in q.get("checks") or []
+                    if str(c.get("check", "")).startswith("P5 ") and isinstance(c.get("detail"), dict)]
+            res = T.without_p5(res, r.get("networks"), graded=[i for g in seen for i in g]
+                               if seen and all(isinstance(g, list) for g in seen) else None)
         version = ((doc.get("versions") or {}).get("x402-conformance") if isinstance(doc, dict) else None)
         st = "current" if pin(root).get("version") and norm(version) == norm(pin(root).get("version")) \
             else "earlier"
@@ -632,9 +638,8 @@ def denom(v: dict[str, object]) -> str:
 
 
 def count_note(v: dict[str, object]) -> str:
-    """Why a facilitator's count is smaller than its kind's, beside the count itself (XC-171)."""
-    why = v.get("na_reasons")
-    return T.nothing_note(k for k, r in why.items() if r == T.NO_SOLANA) if isinstance(why, dict) else ""
+    """Which checks had nothing to grade and why, beside the count itself (XC-171, XC-433)."""
+    return T.nothing_note(v.get("na_reasons"))
 
 
 def suite_cell(v: dict[str, object]) -> str:

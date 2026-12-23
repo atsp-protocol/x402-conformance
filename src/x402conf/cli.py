@@ -868,6 +868,12 @@ def _demo_server(fault: str | None) -> tuple[http.server.ThreadingHTTPServer, st
     return srv, f"http://127.0.0.1:{srv.server_address[1]}"
 
 
+def _nothing(c: dict[str, Any]) -> str:
+    """XC-433: what stands beside a check that passed and had nothing to look at."""
+    from .tiers import saw_nothing
+    return " (nothing to grade)" if c["pass"] and saw_nothing(c["check"].split(" ")[0], c.get("detail")) else ""
+
+
 def demo(a: argparse.Namespace) -> int:
     t0 = time.monotonic()
     srv, base = _demo_server(a.fault)
@@ -900,7 +906,7 @@ def demo(a: argparse.Namespace) -> int:
         failing = not c["pass"] and c.get("severity", "error") == "error"
         bad += failing
         mark = "pass" if c["pass"] else ("FAIL" if failing else "warn")
-        print(f"  {mark}  [{where}] {c['check']}")
+        print(f"  {mark}  [{where}] {c['check']}{_nothing(c)}")
         if not c["pass"]:
             print(f"        fix: {anchor(c['check'].split()[0])}")
     caught = all(any(not r["pass"] for r in v) for k, v in off.items() if k != "reference")
@@ -992,7 +998,7 @@ def action_summary(env: dict[str, str] | None = None) -> int:
     for r in rows:
         mark = "pass" if r["pass"] else ("FAIL" if r["severity"] == "error" else r["severity"])
         target = "suite self-test (" + r["target"] + ")" if r["source"] == "offline.json" else r["target"]
-        out.append(f"| {target} | {r['check']} | {mark} |")
+        out.append(f"| {target} | {r['check']} | {mark}{_nothing(r)} |")
     out += [""] + [f"- {b}" for b in bad if b.endswith("see the step log") or b.startswith("nothing")]
     out += ["", "How to fix a failed check: " + DOCS + "FIXES.md", "",
             "Checks map to spec text; they are not a certification of x402 conformance. "

@@ -415,6 +415,15 @@ def _extra_problems(a: Json) -> list[str]:
     return []
 
 
+def _p5_has_a_rule(a: Any) -> bool:
+    """XC-433: whether P5 has a rule for this offer: 'exact' on an EVM or Solana network, by its CAIP-2 id or its V1 name.
+    An extra that is no object can't be read (P4 says so). The TypeScript check (resource.ts p5HasARule) asks the same."""
+    if not isinstance(a, dict) or a.get("scheme") != "exact" or not isinstance(a.get("extra", {}), dict | None):
+        return False
+    net = str(a.get("network", ""))
+    return net.startswith(("eip155:", "solana:")) or net in S.EVM_V1_NAMES or net in S.SOLANA_V1_NAMES
+
+
 P1_EXCERPT_BYTES = 512
 
 
@@ -695,7 +704,7 @@ def check_402(resp: Json) -> list[CheckResult]:
     out.append(result(P4, not bad, p4))
     xb = [{"index": i, "network": a.get("network"), "problems": pp} for i, a in enumerate(accepts)
           if isinstance(a, dict) and (pp := _extra_problems(a))]
-    out.append(result(P5, not xb, {"problems": xb[:10]}))
+    out.append(result(P5, not xb, {"problems": xb[:10], "graded": [i for i, a in enumerate(accepts) if _p5_has_a_rule(a)]}))
     graded, wrong = token_domain_findings(accepts)
     if graded:   # XC-353: an offer for a token the table does not hold is not graded, so no P15 line is written for it
         p15: Json = {"graded": graded, "problems": wrong[:10]}

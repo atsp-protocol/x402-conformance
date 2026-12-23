@@ -112,11 +112,10 @@ def rows(root: str) -> tuple[list[dict[str, object]], list[str]]:
             results = [{"check": c.get("check"), "pass": c.get("pass") is True or c.get("severity") != "error",
                         "status": "pass" if c.get("pass") is True or c.get("severity") != "error" else "fail"}
                        for r in results if isinstance(r, dict) for c in r.get("checks", []) if isinstance(c, dict)]
-            if run["mode"] == "facilitator-unpaid":  # S3 and S4 without a Solana kind had nothing to grade (XC-171)
-                nothing = T.nothing_to_grade(run)
-                for c in results:
-                    if str(c["check"]).split(" ")[0] in nothing:
-                        c["status"] = "not_applicable"
+            nothing = T.nothing_to_grade(run)  # by the run's own record (XC-171, XC-433)
+            for c in results:
+                if str(c["check"]).split(" ")[0] in nothing:
+                    c["status"] = "not_applicable"
         stack, _, version = name.rpartition("-")
         first = results[0].get("detail") if results and isinstance(results[0], dict) else None
         network = first.get("graded_on") if isinstance(first, dict) else None
@@ -160,7 +159,7 @@ def build_table(rs: list[dict[str, object]]) -> str:
         date = str(r.get("run_at") or "")[:10] or "run.json"
         badge = f"[listed]({PAGES}/matrix/#{r['row']})" if r.get("consent") else "baseline"
         empty = r.get("nothing_to_grade")
-        note = T.nothing_note(empty) if isinstance(empty, list) else ""
+        note = T.nothing_note({i: T.NOTHING.get(i) for i in empty}) if isinstance(empty, list) else ""
         lines.append(f"| <a id=\"row-{r['row']}\"></a>{r['row']} | {r['environment']} | {r['stack']} | {r['version']} | "
                      f"`{r['network']}` | {r['checks_passed']}/{r['checks_run']}{note} | {r['failed_count']} | "
                      f"[{date}](../{r['run']}) | [`{short}`](../{r['sums']}) | {badge} | "

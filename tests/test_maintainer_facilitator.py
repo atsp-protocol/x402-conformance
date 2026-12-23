@@ -593,8 +593,8 @@ class Listing(unittest.TestCase):
 
         got, seen, svg = self.listed(change=failed)
         self.assertEqual((got["counts"]["failed"], seen, svg), (1, {}, ""), "a row with a fail is not shown")
-        # no other check can leave the count this way
-        for cid in ("S0", "S1", "S2", "F15"):
+        # but for S2 (XC-433) no other check can leave the count this way
+        for cid in ("S0", "S1", "F15"):
             res = {i: {"status": "pass"} for i in T.FACILITATOR_GRADED}
             out = T.facilitator_results(res, None, {cid})
             self.assertEqual(out[cid], {"status": "pass"})

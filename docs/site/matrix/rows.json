@@ -1137,10 +1137,10 @@
    "contact": "@Mesher589",
    "suite_tag": "v1.7.2",
    "suite_status": "current",
-   "checks_passed": 8,
-   "checks_applicable": 8,
-   "exercised": 8,
-   "not_applicable": 52,
+   "checks_passed": 7,
+   "checks_applicable": 7,
+   "exercised": 7,
+   "not_applicable": 53,
    "needs_self_hosted": 29,
    "na_reasons": {
     "B1": "the offer carries no batch-settlement extension",
@@ -1173,6 +1173,7 @@
     "F8": "the row is a resource server: facilitator checks do not apply",
     "F9": "the row is a resource server: facilitator checks do not apply",
     "G1": "the server does not use the A2A transport",
+    "P5": "no 'exact' offer on an EVM or Solana network, so there was nothing to grade",
     "P9": "the 402 carries no bazaar extension",
     "R12": "the offer carries no payment-identifier extension",
     "R13": "the offer carries no payment-identifier extension",
@@ -1251,7 +1252,7 @@
     },
     {
      "id": "P5",
-     "status": "pass"
+     "status": "not_applicable"
     },
     {
      "id": "P6",
@@ -2178,10 +2179,10 @@
    "contact": "@WithSilex",
    "suite_tag": "v1.7.2",
    "suite_status": "current",
-   "checks_passed": 9,
-   "checks_applicable": 9,
-   "exercised": 9,
-   "not_applicable": 50,
+   "checks_passed": 8,
+   "checks_applicable": 8,
+   "exercised": 8,
+   "not_applicable": 51,
    "needs_self_hosted": 30,
    "na_reasons": {
     "B1": "the offer carries no batch-settlement extension",
@@ -2213,6 +2214,7 @@
     "F8": "the row is a resource server: facilitator checks do not apply",
     "F9": "the row is a resource server: facilitator checks do not apply",
     "G1": "the server does not use the A2A transport",
+    "P5": "no 'exact' offer on an EVM or Solana network, so there was nothing to grade",
     "R12": "the offer carries no payment-identifier extension",
     "R13": "the offer carries no payment-identifier extension",
     "R14": "the offer carries no payment-identifier extension",
@@ -2290,7 +2292,7 @@
     },
     {
      "id": "P5",
-     "status": "pass"
+     "status": "not_applicable"
     },
     {
      "id": "P6",

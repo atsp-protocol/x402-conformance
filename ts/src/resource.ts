@@ -182,6 +182,14 @@ function extraProblems(a: Record<string, any>): string[] {
   return [];
 }
 
+/** XC-433: whether P5 has a rule for this offer: 'exact' on an EVM or Solana network, by its CAIP-2 id or its V1 name. An
+ * extra that is no object can't be read (P4 says so). The Python check (harness.py _p5_has_a_rule) asks the same. */
+function p5HasARule(a: unknown): boolean {
+  if (!obj(a) || a.scheme !== "exact" || !obj(a.extra ?? {})) return false;
+  const net = String(a.network ?? "");
+  return net.startsWith("eip155:") || net.startsWith("solana:") || EVM_V1.has(net) || SOLANA_V1.has(net);
+}
+
 const r = (check: string, pass: boolean, detail: unknown, severity: "error" | "warning" = "error"): CheckResult =>
   ({ check, pass, status: pass ? "pass" : "fail", severity, detail });
 
@@ -428,7 +436,8 @@ export function check402(resp: Answer): CheckResult[] {
     const pp = extraProblems(a);
     return pp.length ? [{ index: i, network: a.network ?? null, problems: pp }] : [];
   });
-  out.push(r(P5, xb.length === 0, { problems: xb.slice(0, 10) }));
+  out.push(r(P5, xb.length === 0, { problems: xb.slice(0, 10),
+    graded: (accepts as unknown[]).flatMap((a, i) => (p5HasARule(a) ? [i] : [])) }));
   const [graded, wrong] = tokenDomainFindings(accepts);
   if (graded) {   // XC-353: an offer for a token the table does not hold is not graded, so no P15 line is written for it
     const p15: Record<string, unknown> = { graded, problems: wrong.slice(0, 10) };
