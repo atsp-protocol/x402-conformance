@@ -38,6 +38,8 @@ OTHERS = {
     "tools/release_watch.py": "keeps the private queue of projects with a new release: a run it proposes decides nothing",
     "tools/schema_compat.py": "compares versions of the published schemas",
     ".github/workflows/ci.yml": "runs the tests, the paid route's among them, and writes no row",
+    ".github/workflows/matrix-row-keep.yml": "writes the generated tables of an open row's branch anew and leaves the row: "
+                                             "it lists, merges and labels nothing",
 }
 # What a reader of a payment would have to name: the paid tier's settings, its route, tool and modules, a header or a
 # member that carries a payment, a settlement, a wallet.
