@@ -18,6 +18,7 @@ Start with [`agent/index.json`](agent/index.json). Everything there is for agent
 - [`agent/schemas/adopt.schema.json`](agent/schemas/adopt.schema.json): the workflow's JSON Schema.
 - [`agent/templates/`](agent/templates): the files the workflow writes into a user's project.
 - [`docs/site/llms.txt`](docs/site/llms.txt): the docs index for LLMs.
+- [`skills/x402-conformance/SKILL.md`](skills/x402-conformance/SKILL.md): the suite as a skill. <!-- skill -->As a skill, for agents that read the open Agent Skills format (agentskills.io): `npx skills add atsp-protocol/x402-conformance`. That installer is another party's program, Vercel's `skills`, and it reports each install to its maker, without personal data by its own page; set `DISABLE_TELEMETRY=1` to turn that off, which turns off its security audits as well.<!-- /skill -->
 
 <!-- hosted:begin (tools/agent_surface.py, from deploy/cloudflare/hosts.json) -->
 With nothing to install: the hosted MCP server at `https://mcp.x402conformance.dev/mcp` (Streamable HTTP, unpaid requests only),

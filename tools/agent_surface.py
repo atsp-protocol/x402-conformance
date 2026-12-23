@@ -920,6 +920,25 @@ def with_hosted(text: str, hosted: dict[str, str]) -> str:
     return HOSTED_INLINE.sub(lambda m: m.group(1) + (f"`{hosted[m.group(2)]}`" if hosted else "") + m.group(3), text)
 
 
+# XC-382: the one install command of the skill, for every page that names it. The installer is another party's program; what
+# it reports, and the variable that stops it, are from its own page (github.com/vercel-labs/skills, docs/troubleshooting.md,
+# read on 23 Dec 2026). Nothing here runs it.
+SKILL_FILE = "skills/x402-conformance/SKILL.md"
+SKILL_INSTALL = "npx skills add atsp-protocol/x402-conformance"
+SKILL_TEXT = (f"As a skill, for agents that read the open Agent Skills format (agentskills.io): "
+              f"`{SKILL_INSTALL}`. That installer is another party's program, Vercel's `skills`, and it reports each install "
+              "to its maker, without personal data by its own page; set `DISABLE_TELEMETRY=1` to turn that off, which turns "
+              "off its security audits as well.")
+SKILL_PLACE = re.compile(r"(<!-- skill -->).*?(<!-- /skill -->)", re.S)
+SKILL_PAGES = ("AGENTS.md", "README.md", "docs/USING.md")
+SKILL_VERSION = re.compile(r'^(  version: )"[^"\n]*"$', re.M)
+
+
+def with_skill(text: str) -> str:
+    """text with its marked place naming the skill's install command."""
+    return SKILL_PLACE.sub(lambda m: m.group(1) + SKILL_TEXT + m.group(2), text)
+
+
 def _index(version: str, catalog: dict[str, object], tag: str, hosted: dict[str, str]) -> dict[str, object]:
     counts = catalog["counts"]
     remote = [
@@ -997,6 +1016,7 @@ Apache-2.0. Repository: {REPO}
   it runs, what it needs and the results it can give; also at the MCP resources x402://agent/catalog and x402://checks/{{id}}.
 - [agent/schemas/adopt.schema.json]({SITE}/agent/schemas/adopt.schema.json): the workflow's JSON Schema.
 - [AGENTS.md]({SITE}/agent/AGENTS.md): how an agent should work in this repository.
+- {SKILL_TEXT}
 
 ## Docs
 
@@ -1057,6 +1077,14 @@ def build(root: str = ROOT) -> dict[str, str]:
                 out[path] = f.read()
         if path in out:
             out[path] = with_hosted(out[path], hosted)
+    for path in SKILL_PAGES:
+        full = os.path.join(root, path)
+        if path not in out and os.path.isfile(full):
+            out[path] = _read(root, path)
+        if path in out:
+            out[path] = with_skill(out[path])
+    if SKILL_FILE in out:
+        out[SKILL_FILE] = SKILL_VERSION.sub(lambda m: f'{m.group(1)}"{version}"', out[SKILL_FILE], count=1)
     return out
 
 
