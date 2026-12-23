@@ -654,7 +654,10 @@ def other_terms(offer: dict[str, Any]) -> bytes:
 
 @contextmanager
 def python_builds() -> Iterator[tuple[str, str, list[dict[str, Any]]]]:
-    """The demo's conforming facilitator and paid route, the Range's broken answers, and an address nothing answers."""
+    """The demo's conforming facilitator and paid route, the Range's broken answers, and a facilitator that is down behind its
+    host: it answers everything with 500. (An address that gives no answer is not graded, and ends this walk: XC-431.)"""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
     from x402conf import cli
     from x402conf import range as R
 
@@ -662,11 +665,20 @@ def python_builds() -> Iterator[tuple[str, str, list[dict[str, Any]]]]:
     rng = R.server(port=0)
     rbase = f"http://127.0.0.1:{rng.server_address[1]}"
     rng.RequestHandlerClass = R.handler_class(rbase)
-    threading.Thread(target=rng.serve_forever, daemon=True).start()
+
+    class Down(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802
+            self.send_error(500)
+
+        def log_message(self, *a: Any) -> None:
+            pass
+    down = ThreadingHTTPServer(("127.0.0.1", 0), Down)
+    for s in (rng, down):
+        threading.Thread(target=s.serve_forever, daemon=True).start()
     try:
-        yield base, f"http://127.0.0.1:{free_port()}", R.index(rbase)["cases"]
+        yield base, f"http://127.0.0.1:{down.server_address[1]}", R.index(rbase)["cases"]
     finally:
-        for s in (good, rng):
+        for s in (good, rng, down):
             s.shutdown()
             s.server_close()
 
@@ -760,14 +772,14 @@ def run_all() -> dict[str, Said]:
         return said(json.loads(r.stdout))
 
     results: dict[str, Said] = {}
-    with python_builds() as (base, nothing, cases), fat_header() as fat, wrong_tool() as tool, \
+    with python_builds() as (base, down, cases), fat_header() as fat, wrong_tool() as tool, \
             paid_402(other_terms) as other, ExitStack() as slow, \
             paid_402(extensions=BAZAAR_CLEAN) as bazaar, paid_402(extensions=BAZAAR_BODYFIELDS) as fields, \
             paid_402() as takes_post, paid_402(post=400) as refuses_post, declared_body() as request, \
             paid_402(accept=WRONG_DOMAIN) as wrong, tempfile.TemporaryDirectory() as lists:
         job("x402conf-svm mcp", command, ["x402conf-svm", "mcp", "--url", tool, "--tool", "forecast", "--no-initialize"])
         job("x402conf live", command, ["x402conf", "live", base])
-        job("x402conf live", command, ["x402conf", "live", nothing])
+        job("x402conf live", command, ["x402conf", "live", down])
         for name in ("x402conf resource", "x402conf-svm resource", "x402conf-svm live"):
             url = ["--url"] if name.startswith("x402conf-svm") else []
             job(name, command, [*name.split(), *url, f"{base}/paid"])
