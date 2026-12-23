@@ -333,6 +333,8 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("stamp", "code", ("tools/stamp.mjs",),
      "XC-399: makes a stamp from a signed passing url-mode run, in two commands around the owner's own signing"),
     ("monitor-tests", "test", ("tests/test_monitor.py",), "XC-400: the monitor's page agrees with its code, four tests"),
+    ("adopt-placeholders-tests", "test", ("tests/test_adopt_placeholders.py",),
+     "XC-370: every placeholder of the adoption workflow says how its value is found and checked, five tests"),
     ("adopt-steps-tests", "test", ("tests/test_adopt_steps.py",),
      "XC-378: every step of the adoption workflow states all of its members, six tests"),
     ("surface", "code", ("tools/surface.py",),

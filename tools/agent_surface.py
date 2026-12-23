@@ -133,6 +133,141 @@ PLACEHOLDERS = {
     "CONTACT": ("A public GitHub handle, without the @.", "example"),
 }
 
+# XC-370: how each value is found, one of four kinds, and what a value must look like. `reads` says which part of an output
+# is the value. A check is a pattern for the WHOLE value, in the syntax Python and JavaScript share; the schema also allows an
+# argv, where only a command can tell. A value that fails its check is not used.
+ASK_WHEN = "a required input is missing and cannot be detected"
+_URL = r"[^\s<>\"'`\\]"
+# A value that a template writes as a plain YAML scalar: one line, no quote or sign that YAML reads as its own.
+# A placeholder left unfilled is no value.
+_YAML_LINE = r"^(?!.*<[A-Z][A-Z0-9_]*>)(?![-?:,\[\]{}#&*!|>'\"%@`\s])(?!.*(?:: | #|:$))[^\r\n]*[^\s:]$"
+_REF = r"^(?!.*(?:\.\.|//|@\{|\.lock$|[/.]$))[A-Za-z0-9_][A-Za-z0-9._/+@-]*$"
+_LIST = r"^[A-Za-z0-9][^,\r\n<>]*(?:, [A-Za-z0-9][^,\r\n<>]*)*$"
+
+
+def _from_step(step: str, reads: str) -> dict[str, object]:
+    return {"kind": "step", "step": step, "reads": reads}
+
+
+def _rule(text: str) -> dict[str, object]:
+    return {"kind": "rule", "rule": text}
+
+
+RESOLVE: dict[str, tuple[dict[str, object], str]] = {
+    "PAID_URL": (
+        {"kind": "ask", "question": "Which paid URL of yours may I check? I send it one unpaid GET.", "when": ASK_WHEN},
+        rf"^https?://{_URL}+$"),
+    "LOCAL_PAID_URL": (
+        _rule("http://127.0.0.1, the port the server listens on after START_COMMAND, and the path of a GET route the "
+              "project's own code puts behind a payment."),
+        rf"^http://(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]{{1,5}})?/{_URL}*$"),
+    "START_COMMAND": (
+        _rule("The command the project itself starts its server with: the start script of its manifest, its Procfile or its "
+              "README, in that order. In the workflow file it stands without quotes, so it fits on one line."),
+        _YAML_LINE),
+    "INSTALL_COMMAND": (
+        _rule("The command the project's own CI installs with; without one, the package manager whose lock file is in the "
+              "repository, in its locked form."),
+        r"^(?!.*<[A-Z][A-Z0-9_]*>)\S(?:[^\r\n]*\S)?$"),
+    "CI_START_COMMAND": (
+        _rule("START_COMMAND as it runs in SERVER_PATH, with the variable the server reads its facilitator from set in "
+              "front of it to a public testnet facilitator."),
+        _YAML_LINE),
+    "BRANCH": (
+        _rule("add-x402-conformance; when the repository has a branch of that name, the same name with -2, -3 and so on."),
+        _REF),
+    "LISTING_BRANCH": (
+        _rule("list-x402-conformance; when the repository has a branch of that name, the same name with -2, -3 and so on."),
+        _REF),
+    "PR_BODY_FILE": (
+        _rule("A path no file has yet. The file is given to gh and never added to a commit."),
+        r"^(?!-)[A-Za-z0-9._/-]*[A-Za-z0-9_]$"),
+    "RUN_ID": (
+        _from_step("watch-the-ci-run", "databaseId of the run its first command lists"),
+        r"^[1-9][0-9]*$"),
+    "PR_NUMBER": (
+        _from_step("register-ci", "number in the output of its verify command"),
+        r"^[1-9][0-9]*$"),
+    "LISTING_PR_NUMBER": (
+        _from_step("open-the-listing-pull-request", "number in the output of its verify command"),
+        r"^[1-9][0-9]*$"),
+    "DEFAULT_BRANCH": (
+        _from_step("inspect-project", "defaultBranchRef.name in the output of its first command"),
+        _REF),
+    "OWNER_REPO": (
+        _from_step("inspect-project", "nameWithOwner in the output of its first command"),
+        r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$"),
+    "REPO_URL": (
+        _from_step("inspect-project", "url in the output of its first command"),
+        r"^https://github\.com/[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$"),
+    "ROW_SLUG": (
+        _rule("OWNER_REPO in lower case with -- in place of the slash. A project that has a row keeps that row's name."),
+        r"^[a-z0-9][a-z0-9-]{0,62}$"),
+    "SERVER_PATH": (
+        _rule("The folder that holds the server's own manifest, from the repository's root; a single dot for the root."),
+        r"^(?!.*(?:^|/)\.\.(?:/|$))[A-Za-z0-9._][A-Za-z0-9._/-]*$"),
+    "RUNTIME": (
+        _rule("node when SERVER_PATH holds a package.json, python when it holds a pyproject.toml or a requirements.txt; "
+              "with both, the one START_COMMAND starts."),
+        r"^(?:node|python)$"),
+    "PORT": (
+        _rule("The port in LOCAL_PAID_URL, unless the server listens on another one in the container."),
+        r"^(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$"),
+    "ROUTE": (
+        _rule("The path of LOCAL_PAID_URL, with its query when it has one."),
+        r"^/[^\s<>\"'#`\\]*$"),
+    "PROJECT_NAME": (
+        _rule("The name the project's README gives itself in its first heading; without one, the repository's name."),
+        r"^[^\s<>](?:[^\r\n<>]{0,78}[^\s<>])?$"),
+    "TYPE": (
+        _rule("What the project is, in the words of the form: a server that sells through x402 is a merchant / paid API."),
+        r"^(?:facilitator \(self-hosted\)|facilitator \(hosted\)|SDK|merchant / paid API|client / wallet|MCP tool)$"),
+    "LANGUAGES": (
+        {"kind": "command", "command": ["gh", "repo", "view", "--json", "languages", "--jq", ".languages[].node.name"],
+         "reads": "the names it prints, one a line, joined with a comma and a space"},
+        _LIST),
+    "CHAIN_FAMILIES": (
+        _rule("From NETWORKS: EVM for an id that begins with eip155, SVM for one that begins with solana, each once."),
+        _LIST),
+    "NETWORKS": (
+        _rule("The network of every offer in the 402 that check-your-paid-route read, each once."),
+        r"^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}(?:, [-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32})*$"),
+    "ENVIRONMENTS": (
+        _rule("testnet when the project runs a public endpoint on a testnet, devnet when it runs locally from its source, "
+              "mainnet-only when it has neither."),
+        r"^(?:testnet|devnet|testnet, devnet|devnet, testnet|mainnet-only)$"),
+    "TESTNET_ENDPOINT": (
+        _rule("The https address the project's own documentation gives for a paid route on a testnet; without one, the "
+              "literal _No response_."),
+        rf"^(?:https://{_URL}+|_No response_)$"),
+    "VERSION_OR_COMMIT": (
+        {"kind": "command", "command": ["git", "rev-parse", "HEAD"],
+         "reads": "the commit it prints"},
+        r"^(?:v?[0-9]+(?:\.[0-9]+)+(?:[-+.][0-9A-Za-z.+-]+)?|[0-9a-f]{7,40})$"),
+    "CONTACT": (
+        _rule("The owner in OWNER_REPO: it is public already."),
+        r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$"),
+}
+
+
+def passes(name: str, value: str) -> bool:
+    """Whether a value passes its placeholder's own check."""
+    return re.fullmatch(RESOLVE[name][1], value) is not None
+
+
+def placeholder_problems(steps: list[dict[str, Any]]) -> list[str]:
+    """What our own table of placeholders leaves unsaid, or says wrongly."""
+    produced = {name: step["id"] for step in steps for name in step.get("produces") or []}
+    problems = [f"{name}: no resolve and no check" for name in PLACEHOLDERS if name not in RESOLVE]
+    problems += [f"{name}: resolved and not declared" for name in RESOLVE if name not in PLACEHOLDERS]
+    for name, (how, _) in RESOLVE.items():
+        if name in PLACEHOLDERS and not passes(name, PLACEHOLDERS[name][1]):
+            problems.append(f"{name}: its example fails its own check")
+        if (how.get("step") if how["kind"] == "step" else None) != produced.get(name):
+            problems.append(f"{name}: its resolve and the step that produces it disagree")
+    return problems
+
+
 CONSENT = {
     "repo-write": {
         "question": "May I create a branch and a pull request in your repository?",
@@ -675,6 +810,7 @@ def _placeholders(steps: list[dict[str, object]], templates: dict[str, str]) -> 
     if unused:
         raise SystemExit(f"agent_surface: declared placeholders never used: {', '.join(unused)}")
     return {name: {"description": PLACEHOLDERS[name][0], "example": PLACEHOLDERS[name][1],
+                   "resolve": RESOLVE[name][0], "check": {"pattern": RESOLVE[name][1]},
                    "used_by": sorted(used[name])} for name in sorted(used)}
 
 
@@ -700,7 +836,7 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
                 "covers": ["repo-write", "ci-run"],
                 "revoked_when": "the user says no, or changes the request",
             },
-            "ask_only_when": "a required input is missing and cannot be detected",
+            "ask_only_when": ASK_WHEN,
             "user_actions": ["merge", "star"],
         },
         "consent": {
@@ -890,7 +1026,7 @@ def build(root: str = ROOT) -> dict[str, str]:
     tag = major_tag(tree_version(root))
     templates = _templates(root, tag)
     steps = _on_paths(_steps())
-    problems = step_problems(steps, templates)
+    problems = step_problems(steps, templates) + placeholder_problems(steps)
     if problems:
         raise SystemExit("agent_surface: " + "; ".join(problems))
     hosted = _hosted(root)

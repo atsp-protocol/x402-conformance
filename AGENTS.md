@@ -26,8 +26,9 @@ and the Range at `https://range.x402conformance.dev/range`, public cases that ea
 
 ## Adopting it in a user's project
 
-Follow `agent/adopt.json` in order. Its commands are argv arrays, never shell strings: run them as given, with the
-placeholders filled from the user's answers.
+Follow `agent/adopt.json` in order. Its commands are argv arrays, never shell strings: run them as given. Each
+placeholder's `resolve` says how its value is found, and its `check` what a right one looks like. Ask the user only where
+`resolve` says so.
 
 The user's request to adopt covers your own steps: inspecting the project, the demo, the checks, a branch, the
 workflow file and the pull request. Ask nothing more for those. That pull request adds a CI check and nothing else: it

@@ -1789,6 +1789,7 @@ graph LR
   coverage["coverage<br/>code"]
   stamp["stamp<br/>code"]
   monitor_tests["monitor-tests<br/>test"]
+  adopt_placeholders_tests["adopt-placeholders-tests<br/>test"]
   adopt_steps_tests["adopt-steps-tests<br/>test"]
   surface["surface<br/>code"]
   system_map["system-map<br/>code"]
@@ -1990,6 +1991,7 @@ graph LR
 | coverage | code | `tools/build_coverage.py`; `tools/coverage_ledger.py`; `tools/evidence_guard.py`; `tools/release_gate.py`; `docs/coverage-ledger.json` | the generator of the check table in docs/COVERAGE.md, the coverage ledger checker and the shared evidence guard |
 | stamp | code | `tools/stamp.mjs` | XC-399: makes a stamp from a signed passing url-mode run, in two commands around the owner's own signing |
 | monitor-tests | test | `tests/test_monitor.py` | XC-400: the monitor's page agrees with its code, four tests |
+| adopt-placeholders-tests | test | `tests/test_adopt_placeholders.py` | XC-370: every placeholder of the adoption workflow says how its value is found and checked, five tests |
 | adopt-steps-tests | test | `tests/test_adopt_steps.py` | XC-378: every step of the adoption workflow states all of its members, six tests |
 | surface | code | `tools/surface.py` | the public-surface snapshot tool and its 1.7.0 compatibility baseline, checked in CI |
 | system-map | code | `tools/system_map.py` | the system map gate: every stage has code, unit tests and an end-to-end test that names its tool |
