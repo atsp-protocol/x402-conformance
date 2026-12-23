@@ -399,6 +399,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 | `fail-on-unsupported` | `false` | Also fail the job when nothing failed but a check could not be graded; without it the run reads `incomplete` and each such check is named in a warning |
 | `pr-comment` | `false` | `true` posts one sticky pull request comment with the result and a fix link per failed check (needs `permissions: { pull-requests: write }`) |
 | `github-token` | the job token | Token used for `pr-comment`; the default job token is enough |
+| `sign-report` | `false` | `true` signs the results files as they are, whatever they found, with the job's own identity ([what becomes public first](USING.md#sign-your-own-report)); needs `permissions: { id-token: write, attestations: write, contents: read }` |
 | `evidence` | `false` | `true` writes the run as one matrix row's evidence bundle (`run.json`, a README and `SHA256SUMS`) in `<results-dir>/evidence-bundle/<row>` and uploads it as an artifact; testnet and devnet only, a mainnet network is refused before any request ([docs/RUN-IT-YOURSELF.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/RUN-IT-YOURSELF.md)) |
 | `row` | empty | The matrix row name for `evidence` and `attest`, for example `myserver-1.2.0` |
 | `evidence-upload` | `true` | `false` keeps the evidence bundle in the `evidence-dir` output without uploading it |
@@ -414,6 +415,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 | `sarif` | `<results-dir>/x402-conformance.sarif`, SARIF 2.1.0 of the failed checks |
 | `junit` | `<results-dir>/junit.xml`, one test case per check |
 | `evidence-dir` | with `evidence: true`, the directory holding the row's evidence bundle |
+| `signed-reports` | with `sign-report: true`, the results files that were signed, one path a line |
 | `attestation` | with `attest: true`, the path of `x402-conformance-attestation.json` (signed and uploaded as an artifact) |
 
 **It fails closed.** If the probe can't run (its port is taken, your server exits or never answers, the build fails),

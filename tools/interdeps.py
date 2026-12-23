@@ -313,6 +313,8 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("agent-e2e-tests", "test", ("tests/test_agent_e2e.py",), "the agent walk's four tests"),
     ("registry-live", "code", ("tools/registry_live.py", "registry/live.json", ".github/workflows/registry-live.yml"),
      "XC-377: each entry of ours in a registry or directory with its state; the live ones are read back once a week"),
+    ("signed-report-tests", "test", ("tests/test_signed_report.py",),
+     "XC-396: what the Action signs, and who signed a report somebody was given; gh is a stand-in"),
     ("registry-live-tests", "test", ("tests/test_registry_live.py",), "the read-back of our entries, against stand-ins"),
     ("reviews", "code", ("tools/reviews.py", "reviews/**", "docs/REVIEWS.md", "docs/site/reviews.json"),
      "XC-390: reviews of a check from outside the project, held to who opened the pull request, and their count"),

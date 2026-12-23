@@ -37,7 +37,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final
 from xml.sax.saxutils import quoteattr
 
-from . import __version__
+from . import __version__, signed_report
 from . import advertised as AD
 from . import evidence as EV
 from . import external as EXT
@@ -628,15 +628,21 @@ def parser() -> argparse.ArgumentParser:
     rp.add_argument("--badge", help="write a shields.io endpoint badge (JSON) here")
     rp.add_argument("--fail-on-error", action="store_true", help=fe)
     _convention(rp)
-    ev = sub.add_parser("evidence", help="verify what a report says produced it: `evidence verify REPORT [--log FILE]`",
+    ev = sub.add_parser("evidence", help="verify what a report says produced it: `evidence verify REPORT [--log FILE]`; or who "
+                                         "signed it: `evidence verify-signature REPORT --repo OWNER/NAME`",
                         description="Recomputes the catalogue hash of the release a report names, and the log's hash with "
                                     "--log, and compares the source commit with that release's where it is known. Reads "
-                                    "files and nothing else.",
-                        epilog="Exit codes: 0 no difference (what could not be checked is named); 1 a difference; 2 the "
-                               "file could not be read.")
-    ev.add_argument("action", choices=["verify"])
+                                    "files and nothing else. verify-signature asks GitHub's gh tool whether that repository's "
+                                    "CI signed exactly this file (XC-396).",
+                        epilog="Exit codes: 0 no difference (what could not be checked is named), or the signature holds; 1 a "
+                               "difference, or not verified; 2 the file could not be read, or a wrong question.")
+    ev.add_argument("action", choices=["verify", "verify-signature"])
     ev.add_argument("report")
     ev.add_argument("--log", metavar="FILE", default=None)
+    ev.add_argument("--repo", metavar="OWNER/NAME", default=None,
+                    help="verify-signature: the repository whose CI must have signed exactly this file; asks GitHub's gh tool")
+    ev.add_argument("--commit", metavar="SHA", default=None,
+                    help="verify-signature: the commit of that repository it must have been signed at")
     sub.add_parser("devnet", help="F1-F6 over real /verify and /settle on Solana devnet (self-hosted reference)",
                    add_help=False)
     sub.add_parser("parity", help="one vector set against the TypeScript, Python and Go x402 libraries, offline "
@@ -1068,6 +1074,14 @@ def main(argv: list[str] | None = None) -> int:
     ap = parser()
     a = ap.parse_args(args)
     if a.mode == "evidence":   # it grades nothing, so it has no checks to list
+        if a.action == "verify-signature":
+            if a.repo is None or a.log is not None:
+                ap.error("evidence verify-signature needs --repo OWNER/NAME, and takes no --log")
+            rc, lines = signed_report.verify_signature(a.report, a.repo, a.commit)
+            print("\n".join(lines))
+            return rc
+        if a.repo is not None or a.commit is not None:
+            ap.error("--repo and --commit belong to evidence verify-signature")
         return evidence_verify(a.report, a.log)
     if a.list_checks:
         print(list_checks(a.mode))

@@ -153,6 +153,16 @@ inputs:
     description: The matrix row name for evidence mode, e.g. myserver-1.2.0 (lower case letters, digits, '.', '_', '-').
     required: false
     default: ""
+  sign-report:
+    description: >-
+      "true" signs the results files of this run (live.json, resource-402.json, resource-server.json), as they are and
+      whatever they found, with this job's own identity (GitHub artifact attestations, Sigstore). WHAT BECOMES PUBLIC: for a
+      public repository the attestation, with the repository's name, the workflow, the commit and each file's hash, goes to a
+      public log and can't be taken back; the report itself does not. The job needs the permissions id-token: write,
+      attestations: write and contents: read. Keep the files: whoever is given one checks it with
+      `x402conf evidence verify-signature REPORT --repo OWNER/NAME`. It is no certification.
+    required: false
+    default: "false"
   evidence-upload:
     description: >-
       With evidence mode, "false" keeps the bundle in the evidence-dir output without uploading it, for a caller that
@@ -201,12 +211,29 @@ outputs:
   evidence-dir:
     description: With evidence "true", the directory holding the row's evidence bundle (also uploaded as an artifact).
     value: ${{ steps.evidence.outputs.evidence-dir }}
+  signed-reports:
+    description: With sign-report "true", the results files that were signed, one path a line.
+    value: ${{ steps.sign-report.outputs.reports }}
   attestation:
     description: With attest "true", the path of x402-conformance-attestation.json (signed and uploaded as an artifact).
     value: ${{ steps.attestation.outputs.attestation }}
 runs:
   using: composite
   steps:
+    - name: No report of an earlier run is left to sign
+      if: inputs.sign-report == 'true'
+      shell: bash
+      env:
+        X402C_DIR: ${{ inputs.results-dir }}
+        X402C_WANT_LIVE: ${{ inputs.facilitators != '' }}
+        X402C_WANT_402: ${{ inputs.resources != '' }}
+        X402C_WANT_PROBE: ${{ inputs.resource-url != '' || inputs.binding-cheap-url != '' || inputs.binding-method-url != '' || inputs.binding-query-urls != '' || inputs.binding-param-url != '' || inputs.binding-siwx-urls != '' }}
+      # A step that fails before its own check ran would leave the last run's file under the same name. Only what this run is
+      # asked for is cleared: a job may use the Action twice, and the first one's report stays.
+      run: |
+        if [ "$X402C_WANT_LIVE" = true ]; then rm -f "$X402C_DIR/live.json"; fi
+        if [ "$X402C_WANT_402" = true ]; then rm -f "$X402C_DIR/resource-402.json"; fi
+        if [ "$X402C_WANT_PROBE" = true ]; then rm -f "$X402C_DIR/resource-server.json"; fi
     # No setup-python or setup-node: they would change the Python and Node on PATH for the rest of the caller's job.
     # The Python part needs only the standard library of the runner's python3 (3.10+). The TypeScript probe runs on a
     # pinned, checksum-verified Node in RUNNER_TEMP, called by absolute path; the server under test keeps the caller's.
@@ -363,6 +390,22 @@ runs:
         name: x402-conformance-evidence-${{ inputs.row }}
         path: ${{ steps.evidence.outputs.evidence-dir }}
         if-no-files-found: error
+    - name: The reports to sign (opt-in)
+      id: sign-report
+      if: always() && inputs.sign-report == 'true'
+      shell: bash
+      env:
+        PYTHONPATH: ${{ github.action_path }}/src
+        X402C_DIR: ${{ inputs.results-dir }}
+        X402C_WANT_LIVE: ${{ inputs.facilitators != '' }}
+        X402C_WANT_402: ${{ inputs.resources != '' }}
+        X402C_WANT_PROBE: ${{ inputs.resource-url != '' || inputs.binding-cheap-url != '' || inputs.binding-method-url != '' || inputs.binding-query-urls != '' || inputs.binding-param-url != '' || inputs.binding-siwx-urls != '' }}
+      run: python3 -c 'import sys; from x402conf import signed_report; sys.exit(signed_report.action_sign())'
+    - name: Sign the reports (GitHub artifact attestations, Sigstore)
+      if: always() && inputs.sign-report == 'true' && steps.sign-report.outputs.reports != ''
+      uses: actions/attest-build-provenance@v2
+      with:
+        subject-path: ${{ steps.sign-report.outputs.reports }}
     - name: Attestation for tier 2, Full suite (self-hosted) (opt-in)
       id: attestation
       if: always() && inputs.attest == 'true'

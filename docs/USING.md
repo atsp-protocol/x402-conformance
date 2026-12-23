@@ -181,6 +181,51 @@ signs it.** The suite does not follow where your command connects to. `--network
 hands back a `Response` by design, for C5. A command that cannot be started, or that ends with 0 and no such line, ends the run with
 2, and nothing is graded.
 
+## Sign your own report
+
+A report says what produced it, but whoever is handed one can't tell whether it is the file your run wrote. The Action can
+sign it with your own CI's identity, and anybody can check that signature.
+
+**First, what becomes public.** For a public repository the signature goes to a public log and can't be taken back. It holds
+your repository's name, the workflow, the commit and the hash of each report. The report itself is not published. A private
+repository's signature is kept by GitHub for those who may read the repository, where your plan has that.
+
+Then the input. The report is signed as it is, a failed check included; one without the `evidence` object is refused, and
+the step says so:
+
+<!-- runnable: actions -->
+```yaml
+on: { release: { types: [published] } }
+jobs:
+  x402:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, id-token: write, attestations: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: atsp-protocol/x402-conformance@v2
+        with:
+          resource-url: http://127.0.0.1:4020/paid
+          start: PORT=4020 node server.js
+          sign-report: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: x402-report, path: x402-conformance/resource-server.json }
+```
+
+`sign-report` comes with the release after 2.0.0. Whoever is given `resource-server.json` checks it with GitHub's
+[`gh`](https://cli.github.com) tool installed and signed in:
+
+    x402conf evidence verify-signature resource-server.json --repo owner/name
+    x402conf evidence verify-signature resource-server.json --repo owner/name --commit <40 hex digits>
+
+It passes when exactly this file was signed by a workflow of that repository on a runner that GitHub hosts, and names the
+repository, the commit and the workflow. The commit is the signature's word, because the report names none of yours. One
+changed byte, another repository, another commit than the one given, or no `gh`: "not verified", and it ends above zero.
+
+**What a signature does not prove:** that the results were not altered inside your own CI before they were signed, or that
+your service behaves the same today. It says who made the file, not that the run passed. It is no certification, and no
+receipt of mine.
+
 ## Offline CI job: no wallet, no funds, no secrets
 
 [`docs/ci/x402-conformance-offline.yml`](ci/x402-conformance-offline.yml) is a GitHub Actions workflow you can copy
