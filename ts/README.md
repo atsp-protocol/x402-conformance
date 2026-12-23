@@ -164,6 +164,10 @@ the same message for node:test. `saveReport(report, { dir?, share?, stack? })` w
 `X402CONF_REPORT_DIR`, else `./x402-conformance`, with `share: true` also an anonymised corpus case, and returns the paths
 and the share link. `checkPaymentRequired(url)` is exported here too.
 
+**In your own server.** `x402-conformance-svm/monitor` counts how your payments end (settled, refused or unknown), from the
+SDK's two settle hooks. It sends nothing and is no check:
+[docs/MONITOR.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/MONITOR.md).
+
 **Exit codes.** 0 nothing failed; 1 a check failed; 2 usage error, or the run couldn't complete (a port in use, your server
 exited or never answered); 3, only with `--fail-on-unsupported`, unsupported: your server offers no network the probe grades, or a check could not run
 (R11f without `@x402/extensions` and `viem`), or R3-R9 never reached the fault they test (no `/settle` call), or the route

@@ -332,6 +332,7 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "the generator of the check table in docs/COVERAGE.md, the coverage ledger checker and the shared evidence guard"),
     ("stamp", "code", ("tools/stamp.mjs",),
      "XC-399: makes a stamp from a signed passing url-mode run, in two commands around the owner's own signing"),
+    ("monitor-tests", "test", ("tests/test_monitor.py",), "XC-400: the monitor's page agrees with its code, four tests"),
     ("surface", "code", ("tools/surface.py",),
      "the public-surface snapshot tool and its 1.7.0 compatibility baseline, checked in CI"),
     ("system-map", "code", ("tools/system_map.py",),

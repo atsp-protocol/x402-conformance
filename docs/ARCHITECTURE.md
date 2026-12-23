@@ -66,6 +66,7 @@ flowchart LR
 | `ts/src/source-commit.ts` | The commit this copy was built from, or null: git in a checkout of this repository, else the file `tools/source_commit.py` wrote before the build |
 | `ts/src/catalogue-hash.ts` | The sha256 of `agent/catalog.json`, written by `tools/source_commit.py --catalogue` |
 | `ts/src/stamp.ts`, `ts/src/stamp-keys.json` | The stamp (XC-399, [docs/STAMP.md](STAMP.md)): the buyer's offline check, the hook for the SDK's client and the extension for a seller's server; the public keys and withdrawn stamps it is held against. A key file that is not of its form refuses every stamp |
+| `ts/src/monitor.ts` | The seller's own count of how its payments end (XC-400, [docs/MONITOR.md](MONITOR.md)), on the SDK's two settle hooks, in memory: it imports nothing, sends nothing, and no check uses it |
 | `ts/src/abort.ts`, `ts/src/header.ts` | R23 (a client abort during settle is recoverable) and R24 (a malformed payment header gets a 4xx) |
 | `ts/src/client-status.ts`, `ts/src/client-offers.ts`, `ts/src/client-version.ts` | C1, C2 and C3: a client's handling of a 402, its choice among several offers and its payment version, graded through a recording proxy in front of a paid route |
 | `ts/src/client-content.ts` | C5: a client never delivers a payment-required answer as content: the route's own offer is served back to the client in a 2xx, once per shape (a V2 body, a V1 body, the PAYMENT-REQUIRED header), and the client must surface an error; a fetch wrapper declared `returnsResponse` is graded not_applicable with a warning |

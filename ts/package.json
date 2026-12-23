@@ -61,6 +61,10 @@
       "types": "./dist/src/stamp.d.ts",
       "default": "./dist/src/stamp.js"
     },
+    "./monitor": {
+      "types": "./dist/src/monitor.d.ts",
+      "default": "./dist/src/monitor.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
