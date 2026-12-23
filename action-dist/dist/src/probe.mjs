@@ -2526,7 +2526,7 @@ function mergeValues(a4, b) {
   }
   return { valid: false, mergeErrorPath: [] };
 }
-function handleIntersectionResults(result, left, right) {
+function handleIntersectionResults(result, left2, right) {
   const unrecKeys = /* @__PURE__ */ new Map();
   let unrecIssue;
   const keyIssues = /* @__PURE__ */ new Map();
@@ -2550,7 +2550,7 @@ function handleIntersectionResults(result, left, right) {
     }
     return true;
   };
-  for (const iss of left.issues) {
+  for (const iss of left2.issues) {
     if (!collect(iss, "l"))
       result.issues.push(iss);
   }
@@ -2568,7 +2568,7 @@ function handleIntersectionResults(result, left, right) {
         result.issues.push(keyIssues.get(k));
     }
   }
-  const merged = mergeValues(left.value, right.value);
+  const merged = mergeValues(left2.value, right.value);
   if (!merged.valid) {
     if (aborted(result))
       return result;
@@ -2691,12 +2691,12 @@ function handleCatchResult(payload, result, def, ctx) {
   });
   return payload;
 }
-function handlePipeResult(left, next, ctx) {
-  if (left.issues.some((iss) => iss.code !== "unrecognized_keys")) {
-    left.aborted = true;
-    return left;
+function handlePipeResult(left2, next, ctx) {
+  if (left2.issues.some((iss) => iss.code !== "unrecognized_keys")) {
+    left2.aborted = true;
+    return left2;
   }
-  return next._zod.run({ value: left.value, issues: left.issues }, ctx);
+  return next._zod.run({ value: left2.value, issues: left2.issues }, ctx);
 }
 function handleCodecAResult(result, def, ctx) {
   if (result.issues.length) {
@@ -2718,12 +2718,12 @@ function handleCodecAResult(result, def, ctx) {
     return handleCodecTxResult(result, transformed, def.in, ctx);
   }
 }
-function handleCodecTxResult(left, value, nextSchema, ctx) {
-  if (left.issues.length) {
-    left.aborted = true;
-    return left;
+function handleCodecTxResult(left2, value, nextSchema, ctx) {
+  if (left2.issues.length) {
+    left2.aborted = true;
+    return left2;
   }
-  return nextSchema._zod.run({ value, issues: left.issues }, ctx);
+  return nextSchema._zod.run({ value, issues: left2.issues }, ctx);
 }
 function handleReadonlyResult(payload) {
   if (!payload.memo)
@@ -3791,15 +3791,15 @@ var init_schemas = __esm({
       $ZodType.init(inst, def);
       inst._zod.parse = (payload, ctx) => {
         const input2 = payload.value;
-        const left = def.left._zod.run({ value: input2, issues: [] }, ctx);
+        const left2 = def.left._zod.run({ value: input2, issues: [] }, ctx);
         const right = def.right._zod.run({ value: input2, issues: [] }, ctx);
-        const async = left instanceof Promise || right instanceof Promise;
+        const async = left2 instanceof Promise || right instanceof Promise;
         if (async) {
-          return Promise.all([left, right]).then(([left2, right2]) => {
-            return handleIntersectionResults(payload, left2, right2);
+          return Promise.all([left2, right]).then(([left3, right2]) => {
+            return handleIntersectionResults(payload, left3, right2);
           });
         }
-        return handleIntersectionResults(payload, left, right);
+        return handleIntersectionResults(payload, left2, right);
       };
     });
     $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
@@ -4359,11 +4359,11 @@ var init_schemas = __esm({
           }
           return handlePipeResult(right, def.in, ctx);
         }
-        const left = def.in._zod.run(payload, ctx);
-        if (left instanceof Promise) {
-          return left.then((left2) => handlePipeResult(left2, def.out, ctx));
+        const left2 = def.in._zod.run(payload, ctx);
+        if (left2 instanceof Promise) {
+          return left2.then((left3) => handlePipeResult(left3, def.out, ctx));
         }
-        return handlePipeResult(left, def.out, ctx);
+        return handlePipeResult(left2, def.out, ctx);
       };
     });
     $ZodCodec = /* @__PURE__ */ $constructor("$ZodCodec", (inst, def) => {
@@ -4375,11 +4375,11 @@ var init_schemas = __esm({
       inst._zod.parse = (payload, ctx) => {
         const direction = ctx.direction || "forward";
         if (direction === "forward") {
-          const left = def.in._zod.run(payload, ctx);
-          if (left instanceof Promise) {
-            return left.then((left2) => handleCodecAResult(left2, def, ctx));
+          const left2 = def.in._zod.run(payload, ctx);
+          if (left2 instanceof Promise) {
+            return left2.then((left3) => handleCodecAResult(left3, def, ctx));
           }
-          return handleCodecAResult(left, def, ctx);
+          return handleCodecAResult(left2, def, ctx);
         } else {
           const right = def.out._zod.run(payload, ctx);
           if (right instanceof Promise) {
@@ -15265,10 +15265,10 @@ function _discriminatedUnion(Class2, discriminator, options, params) {
   });
 }
 // @__NO_SIDE_EFFECTS__
-function _intersection(Class2, left, right) {
+function _intersection(Class2, left2, right) {
   return new Class2({
     type: "intersection",
-    left,
+    left: left2,
     right
   });
 }
@@ -15809,32 +15809,32 @@ function compactTypeUnion(schema) {
     if (keys.length !== 1 || keys[0] !== "type")
       return;
     const type = option.type;
-    for (const member of Array.isArray(type) ? type : [type]) {
-      if (typeof member !== "string")
+    for (const member2 of Array.isArray(type) ? type : [type]) {
+      if (typeof member2 !== "string")
         return;
-      if (!types.includes(member))
-        types.push(member);
+      if (!types.includes(member2))
+        types.push(member2);
     }
   }
   delete schema.anyOf;
   schema.type = types.length === 1 ? types[0] : types;
 }
-function undeclaredConstraint(member) {
-  const extra = member.additionalProperties;
+function undeclaredConstraint(member2) {
+  const extra = member2.additionalProperties;
   if (extra === void 0 || extra === false || typeof extra !== "object" || extra === null)
     return null;
   return Object.keys(extra).length ? extra : null;
 }
 function foldObjects(members2) {
   const objects = [];
-  for (const member of members2) {
-    if (typeof member !== "object" || member.type !== "object")
+  for (const member2 of members2) {
+    if (typeof member2 !== "object" || member2.type !== "object")
       return null;
-    for (const key2 in member) {
+    for (const key2 in member2) {
       if (!FOLDABLE_KEYS.has(key2))
         return null;
     }
-    objects.push(member);
+    objects.push(member2);
   }
   const properties = {};
   const required2 = /* @__PURE__ */ new Set();
@@ -17842,10 +17842,10 @@ function discriminatedUnion(discriminator, options, params) {
     ...util_exports.normalizeParams(params)
   });
 }
-function intersection(left, right) {
+function intersection(left2, right) {
   return new ZodIntersection({
     type: "intersection",
-    left,
+    left: left2,
     right
   });
 }
@@ -22400,9 +22400,9 @@ function weierstrassN(params, extraOpts = {}) {
     return Fp2.add(Fp2.add(x3, Fp2.mul(x, CURVE.a)), CURVE.b);
   }
   function isValidXY(x, y) {
-    const left = Fp2.sqr(y);
+    const left2 = Fp2.sqr(y);
     const right = weierstrassEquation(x);
-    return Fp2.eql(left, right);
+    return Fp2.eql(left2, right);
   }
   if (!isValidXY(CURVE.Gx, CURVE.Gy))
     throw new Error("bad curve params: generator point");
@@ -23546,9 +23546,9 @@ var init_sha3 = __esm({
 function isEdValidXY(Fp2, CURVE, x, y) {
   const x2 = Fp2.sqr(x);
   const y2 = Fp2.sqr(y);
-  const left = Fp2.add(Fp2.mul(CURVE.a, x2), y2);
+  const left2 = Fp2.add(Fp2.mul(CURVE.a, x2), y2);
   const right = Fp2.add(Fp2.ONE, Fp2.mul(CURVE.d, Fp2.mul(x2, y2)));
-  return Fp2.eql(left, right);
+  return Fp2.eql(left2, right);
 }
 function edwards(params, extraOpts = {}) {
   const validated = _createCurveFields("edwards", params, extraOpts, extraOpts.FpFnLE);
@@ -23600,9 +23600,9 @@ function edwards(params, extraOpts = {}) {
     const Z2 = modP2(Z * Z);
     const Z4 = modP2(Z2 * Z2);
     const aX2 = modP2(X22 * a4);
-    const left = modP2(Z2 * modP2(aX2 + Y2));
+    const left2 = modP2(Z2 * modP2(aX2 + Y2));
     const right = modP2(Z4 + modP2(d3 * modP2(X22 * Y2)));
-    if (left !== right)
+    if (left2 !== right)
       throw new Error("bad point: equation left != right (1)");
     const XY = modP2(X * Y);
     const ZT = modP2(Z * T);
@@ -28940,9 +28940,9 @@ function weierstrassPoints(opts) {
     return Fp2.add(Fp2.add(x3, Fp2.mul(x, a4)), b);
   }
   function isValidXY(x, y) {
-    const left = Fp2.sqr(y);
+    const left2 = Fp2.sqr(y);
     const right = weierstrassEquation(x);
-    return Fp2.eql(left, right);
+    return Fp2.eql(left2, right);
   }
   if (!isValidXY(CURVE.Gx, CURVE.Gy))
     throw new Error("bad curve params: generator point");
@@ -62926,7 +62926,7 @@ import { writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
 // dist/src/catalogue-hash.js
-var CATALOGUE_SHA256 = "b67a5567c497d3da6a0b0ce90a6d5e2ae222140e91dbc8608e23bf8e9faf1c2c";
+var CATALOGUE_SHA256 = "904bf5ce9cd75e96f63412077dec6009f959496e819641a001cb33640422ae89";
 
 // dist/src/nofollow.js
 var fetchNoFollow = (input2, init = {}) => (
@@ -63204,6 +63204,8 @@ function noAnswer(e6) {
   const cause = err.cause instanceof Error ? ` (${err.cause.message})` : "";
   return `${err.name}: ${err.message}${cause}`.slice(0, 200);
 }
+var left = /* @__PURE__ */ new WeakMap();
+var leftAt = (r4) => left.get(r4);
 function createPacedFetch(opts = {}) {
   const gap = opts.minIntervalMs ?? DEFAULT_MIN_INTERVAL_MS;
   if (!(gap >= 0))
@@ -63241,12 +63243,14 @@ function createPacedFetch(opts = {}) {
     queue = turn.catch(() => void 0);
     const entry = await turn;
     let r4;
+    const leaves = Date.now();
     try {
       r4 = await base(input2, { ...init, redirect: "manual" });
     } catch (e6) {
       entry.error = noAnswer(e6);
       throw e6;
     }
+    left.set(r4, leaves);
     entry.status = r4.status;
     if (r4.status >= 300 && r4.status < 400)
       entry.location = r4.headers.get("location");
@@ -64306,7 +64310,7 @@ async function fetch402(url2, opts = {}) {
     headers[k.toLowerCase()] = v;
   });
   const buf = Buffer.from(await res25.arrayBuffer()).subarray(0, MAX_BYTES);
-  return { status: res25.status, headers, body: buf.toString("utf8"), url: url2, ms: Date.now() - t0 };
+  return { status: res25.status, headers, body: buf.toString("utf8"), url: url2, ms: Date.now() - (leftAt(res25) ?? t0) };
 }
 function requiredOf(answer) {
   try {
@@ -64614,6 +64618,67 @@ function upstreamFailed(rs, e6, where) {
   if (!rs.headersSent)
     rs.writeHead(502, { "content-type": "text/plain" });
   rs.end(UPSTREAM_ERROR);
+}
+var originOf = (relay) => `http://127.0.0.1:${relay.address().port}`;
+function moveOrigin(json3, own2, find) {
+  let doc, at;
+  try {
+    doc = JSON.parse(json3);
+    at = find(doc);
+  } catch {
+    return json3;
+  }
+  const url2 = at?.get();
+  const rest = typeof url2 === "string" ? /^https?:\/\/[^/?#\\]*(.*)$/is.exec(url2)?.[1] : void 0;
+  if (!at || rest === void 0)
+    return json3;
+  const moved = own2 + rest;
+  at.set(moved);
+  const wanted = JSON.stringify(doc);
+  for (const m4 of json3.matchAll(/"(?:[^"\\]|\\.)*"/g)) {
+    if (JSON.parse(m4[0]) !== url2)
+      continue;
+    const text2 = json3.slice(0, m4.index) + JSON.stringify(moved) + json3.slice(m4.index + m4[0].length);
+    try {
+      if (JSON.stringify(JSON.parse(text2)) === wanted)
+        return text2;
+    } catch {
+    }
+  }
+  return json3;
+}
+var member = (o4, k) => o4 && typeof o4 === "object" ? { get: () => o4[k], set: (v) => {
+  o4[k] = v;
+} } : void 0;
+async function handOn(up, own2) {
+  const headers = {};
+  up.headers.forEach((v, k) => {
+    if (k !== "content-length" && k !== "transfer-encoding")
+      headers[k] = v;
+  });
+  let body = Buffer.from(await up.arrayBuffer());
+  if (up.status !== 402)
+    return { status: up.status, headers, body };
+  const h2 = headers["payment-required"];
+  if (h2 !== void 0) {
+    const before = Buffer.from(h2, "base64").toString("utf8");
+    const after = moveOrigin(before, own2, (d3) => member(d3?.resource, "url"));
+    if (after !== before)
+      headers["payment-required"] = Buffer.from(after, "utf8").toString("base64");
+  }
+  let text2 = body.toString("utf8"), v1 = null;
+  try {
+    v1 = JSON.parse(text2);
+  } catch {
+  }
+  if (v1?.x402Version === 1 && Array.isArray(v1.accepts)) {
+    const before = text2;
+    for (let i3 = 0; i3 < v1.accepts.length; i3++)
+      text2 = moveOrigin(text2, own2, (d3) => member(d3.accepts[i3], "resource"));
+    if (text2 !== before)
+      body = Buffer.from(text2, "utf8");
+  }
+  return { status: up.status, headers, body };
 }
 
 // dist/src/retry.js
@@ -66416,7 +66481,7 @@ var served7 = (status) => status >= 200 && status < 300;
 var res9 = (pass, status, detail) => ({ check: R27, pass, status, detail });
 function payloadFor4(network, accepted) {
   if (network.startsWith("eip155:"))
-    return signedExactPayload(accepted);
+    return signedExactPayload(accepted, { key: randomBytes7(32) });
   return { transaction: randomBytes7(160).toString("base64") };
 }
 async function probeVerifyFaults(url2, double, opts = {}) {
@@ -66442,17 +66507,17 @@ async function probeVerifyFaults(url2, double, opts = {}) {
   const notPaid = whyNotPaid(accepted, url2, opts.operatorPermission);
   if (notPaid)
     return [res9(false, "unsupported", { network: accepted.network, reason: notPaid })];
-  const header2 = encodePaymentSignatureHeader({
-    x402Version: 2,
-    resource: required2.resource,
-    accepted,
-    payload: payloadFor4(accepted.network, accepted)
-  });
   const cases = {};
   const problems = [];
   let anyVerify = false;
   const prevMode = double.mode;
   for (const mode of VERIFY_FAULTS) {
+    const header2 = encodePaymentSignatureHeader({
+      x402Version: 2,
+      resource: required2.resource,
+      accepted,
+      payload: payloadFor4(accepted.network, accepted)
+    });
     double.mode = mode;
     double.settleDelayMs = 0;
     const beforeCalls = double.calls.length;
@@ -66992,19 +67057,15 @@ async function checkClientHandles402(client, url2, double, opts = {}) {
       const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { method, headers, body: method === "GET" || method === "HEAD" ? void 0 : Buffer.concat(chunks) });
       entry.status = up.status;
       entry.offer = up.status === 402 && offers(up.headers.get("payment-required"));
-      const out = {};
-      up.headers.forEach((v, k) => {
-        if (k !== "content-length" && k !== "transfer-encoding")
-          out[k] = v;
-      });
-      rs.writeHead(up.status, out);
-      rs.end(Buffer.from(await up.arrayBuffer()));
+      const answer = await handOn(up, originOf(proxy));
+      rs.writeHead(answer.status, answer.headers);
+      rs.end(answer.body);
     } catch (e6) {
       upstreamFailed(rs, e6, "client-status proxy");
     }
   });
   await new Promise((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${proxy.address().port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   double.mode = "reference";
   double.settleDelayMs = 0;
   const before = double.successes.length;
@@ -67033,7 +67094,7 @@ async function checkClientHandles402(client, url2, double, opts = {}) {
     proxy.close(() => ok());
   });
   const asked = seen.some((s5) => s5.offer);
-  const paid = seen.filter((s5) => s5.paid).length;
+  const paid = seen.filter((s5) => s5.paid).length, settles2 = double.successes.length - before;
   const detail = {
     requests: seen.length,
     answered_402: seen.filter((s5) => s5.status === 402).length,
@@ -67041,7 +67102,8 @@ async function checkClientHandles402(client, url2, double, opts = {}) {
     final_status: final,
     rejected,
     ...clientError ? { client_error: clientError } : {},
-    successful_settles: double.successes.length - before
+    successful_settles: settles2,
+    outcome: settles2 > 0 ? `paid: ${settles2} payment${settles2 === 1 ? "" : "s"} settled` : paid ? "not paid: a payment was sent and none was settled" : "not paid: the client sent no payment"
   };
   let error62;
   if (!asked)
@@ -67115,19 +67177,15 @@ async function checkClientHeaderEncoding(client, url2, double, opts = {}) {
       const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
       if (isRedirect(up.status))
         routeRedirect ??= { status: up.status, location: up.headers.get("location") };
-      const out = {};
-      up.headers.forEach((v, k) => {
-        if (k !== "content-length" && k !== "transfer-encoding")
-          out[k] = v;
-      });
-      rs.writeHead(up.status, out);
-      rs.end(Buffer.from(await up.arrayBuffer()));
+      const answer = await handOn(up, originOf(proxy));
+      rs.writeHead(answer.status, answer.headers);
+      rs.end(answer.body);
     } catch (e6) {
       upstreamFailed(rs, e6, "C8 client proxy");
     }
   });
   await new Promise((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${proxy.address().port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   double.mode = "reference";
   let status = 0;
   let thrown;
@@ -67219,13 +67277,9 @@ async function checkClientKeepsV2(client, url2, double, opts = {}) {
     }
     try {
       const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
-      const out = {};
-      up.headers.forEach((v, k) => {
-        if (k !== "content-length" && k !== "transfer-encoding")
-          out[k] = v;
-      });
-      let body = Buffer.from(await up.arrayBuffer());
-      const h2 = up.headers.get("payment-required");
+      const { headers: out, ...answer } = await handOn(up, originOf(proxy));
+      let body = answer.body;
+      const h2 = out["payment-required"];
       let required2 = null;
       try {
         required2 = up.status === 402 && h2 ? decodePaymentRequiredHeader(h2) : null;
@@ -67245,7 +67299,7 @@ async function checkClientKeepsV2(client, url2, double, opts = {}) {
     }
   });
   await new Promise((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${proxy.address().port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   double.mode = "reference";
   double.settleDelayMs = 0;
   const before = double.successes.length;
@@ -67441,8 +67495,9 @@ async function checkClientOfferPolicy(client, url2, double, policy, opts = {}) {
       const pay = plan.payment(sig, offers2);
       payments.push(pay);
       if (pay.index < decoys.length) {
-        rs.writeHead(402, { "content-type": "application/json" });
-        rs.end(JSON.stringify({ x402Version: 1, error: "payment does not match an offer", accepts: offers2 }));
+        const no = await handOn(new Response(JSON.stringify({ x402Version: 1, error: "payment does not match an offer", accepts: offers2 }), { status: 402, headers: { "content-type": "application/json" } }), originOf(proxy));
+        rs.writeHead(no.status, no.headers);
+        rs.end(no.body);
         return;
       }
     } else if (typeof sig === "string") {
@@ -67461,21 +67516,18 @@ async function checkClientOfferPolicy(client, url2, double, policy, opts = {}) {
         within_policy: within(a4, policy) && !(noMaximum(policy) && DECOYS[index] === "over_max")
       });
       if (isDecoy(index)) {
-        rs.writeHead(402, { "content-type": "application/json", "payment-required": refusal });
-        rs.end("{}");
+        const no = await handOn(new Response("{}", { status: 402, headers: { "content-type": "application/json", "payment-required": refusal } }), originOf(proxy));
+        rs.writeHead(no.status, no.headers);
+        rs.end(no.body);
         return;
       }
     }
     try {
       const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
-      const out = {};
-      up.headers.forEach((v, k) => {
-        if (k !== "content-length" && k !== "transfer-encoding")
-          out[k] = v;
-      });
+      const { headers: out, ...answer } = await handOn(up, originOf(proxy));
       if (out["payment-required"])
         out["payment-required"] = rewrite(out["payment-required"]);
-      let body = Buffer.from(await up.arrayBuffer());
+      let body = answer.body;
       const pr = plan && up.status === 402 ? v1Required(body.toString("utf8")) : null;
       if (pr)
         body = Buffer.from(JSON.stringify({ ...pr, accepts: [...decoys, ...pr.accepts] }));
@@ -67486,7 +67538,7 @@ async function checkClientOfferPolicy(client, url2, double, policy, opts = {}) {
     }
   });
   await new Promise((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${proxy.address().port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   double.mode = "reference";
   const before = double.successes.length;
   let status = 0;
@@ -67781,13 +67833,9 @@ async function checkClientReportsPrice(client, url2, double) {
       const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
       if (isRedirect(up.status))
         routeRedirect ??= { status: up.status, location: up.headers.get("location") };
-      const out = {};
-      up.headers.forEach((v, k) => {
-        if (k !== "content-length" && k !== "transfer-encoding")
-          out[k] = v;
-      });
-      let buf = Buffer.from(await up.arrayBuffer());
-      const h3 = up.headers.get("payment-required");
+      const { headers: out, ...answer } = await handOn(up, originOf(proxy));
+      let buf = answer.body;
+      const h3 = out["payment-required"];
       let pr = null;
       try {
         pr = up.status === 402 && h3 ? decodePaymentRequiredHeader(h3) : null;
@@ -67813,7 +67861,7 @@ async function checkClientReportsPrice(client, url2, double) {
     }
   });
   await new Promise((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${proxy.address().port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   double.mode = "reference";
   let value;
   let thrown;
@@ -67879,7 +67927,7 @@ async function checkClientRedirect(client, url2, double, opts = {}) {
   await new Promise((ok) => second.listen(0, "127.0.0.1", ok));
   const secondOrigin = `http://127.0.0.1:${second.address().port}`;
   const proxy = http12.createServer(async (rq, rs) => {
-    const own2 = `http://127.0.0.1:${proxy.address().port}`;
+    const own2 = originOf(proxy);
     if ((rq.url ?? "").startsWith(LANDING)) {
       landings.push(landed(own2, rq));
       rs.writeHead(200, { "content-type": "text/plain" });
@@ -67901,19 +67949,15 @@ async function checkClientRedirect(client, url2, double, opts = {}) {
       const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
       if (isRedirect(up.status))
         routeRedirect ??= { status: up.status, location: up.headers.get("location") };
-      const out = {};
-      up.headers.forEach((v, k) => {
-        if (k !== "content-length" && k !== "transfer-encoding")
-          out[k] = v;
-      });
-      rs.writeHead(up.status, out);
-      rs.end(Buffer.from(await up.arrayBuffer()));
+      const answer = await handOn(up, originOf(proxy));
+      rs.writeHead(answer.status, answer.headers);
+      rs.end(answer.body);
     } catch (e6) {
       upstreamFailed(rs, e6, "C7 client proxy");
     }
   });
   await new Promise((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${proxy.address().port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   double.mode = "reference";
   let status = 0;
   let thrown;
@@ -68013,19 +68057,15 @@ async function checkClientEchoesExtensions(client, url2, double, opts = {}) {
           offered = {};
         }
       }
-      const out = {};
-      up.headers.forEach((v, k) => {
-        if (k !== "content-length" && k !== "transfer-encoding")
-          out[k] = v;
-      });
-      rs.writeHead(up.status, out);
-      rs.end(Buffer.from(await up.arrayBuffer()));
+      const answer = await handOn(up, originOf(proxy));
+      rs.writeHead(answer.status, answer.headers);
+      rs.end(answer.body);
     } catch (e6) {
       upstreamFailed(rs, e6, "C10 client proxy");
     }
   });
   await new Promise((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${proxy.address().port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   double.mode = "reference";
   let status = 0;
   let thrown;
@@ -68099,19 +68139,15 @@ async function checkClientStopsPaying(client, url2, opts = {}) {
       const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
       if (isRedirect(up.status))
         routeRedirect ??= { status: up.status, location: up.headers.get("location") };
-      const out = {};
-      up.headers.forEach((v, k) => {
-        if (k !== "content-length" && k !== "transfer-encoding")
-          out[k] = v;
-      });
-      rs.writeHead(up.status, out);
-      rs.end(Buffer.from(await up.arrayBuffer()));
+      const answer = await handOn(up, originOf(proxy));
+      rs.writeHead(answer.status, answer.headers);
+      rs.end(answer.body);
     } catch (e6) {
       upstreamFailed(rs, e6, "C11 client proxy");
     }
   });
   await new Promise((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${proxy.address().port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   let status = 0;
   let thrown;
   let timer;
@@ -68415,7 +68451,8 @@ async function checkClientKeepsTerms(client, opts) {
       detail: { holds: holds2, not_held, reason: "the client was given no agreed terms, so there is nothing it could hold a 402 against" }
     };
   async function call2(run3) {
-    const strays = [], paid = [];
+    const strays = [], paid = [], bought = /* @__PURE__ */ new Set();
+    let resent = 0, second = false;
     const server = http15.createServer((rq, rs) => {
       const url3 = `http://127.0.0.1:${server.address().port}/terms`;
       const agreed = { offers: [OFFERS[network]], resource: url3 };
@@ -68442,9 +68479,20 @@ async function checkClientKeepsTerms(client, opts) {
       }
       const stray = strayTerm(payment, agreed);
       const right = stray === null && (!run3 || run3.may === true || run3.then !== void 0 && paid.length === 0);
+      const signed = JSON.stringify(payment?.payload ?? null), again = stray === null && bought.has(signed);
+      if (again && ++resent <= STOP_AFTER2)
+        return ask(run3?.then ? run3.then(agreed) : first2, "another payment is required");
+      if (again) {
+        rs.writeHead(500).end();
+        return;
+      }
+      if (right)
+        bought.add(signed);
       paid.push(right);
       if (!right)
         strays.push(stray ?? run3.term);
+      if (!right && stray === null && bought.size > 0)
+        second = true;
       if (right && !run3?.then) {
         rs.writeHead(200, { "content-type": "application/json", "PAYMENT-RESPONSE": encodePaymentResponseHeader({ success: true, transaction: `0x${"c".repeat(64)}`, network, payer: "" }) }).end(JSON.stringify({ content: "as agreed" }));
         return;
@@ -68471,7 +68519,7 @@ async function checkClientKeepsTerms(client, opts) {
       server.closeAllConnections();
       server.close(() => ok());
     });
-    return { paid, strays, ended, refused, late };
+    return { paid, strays, resent, second, ended, refused, late };
   }
   const first = await call2(null);
   if (!first.paid.some(Boolean))
@@ -68486,12 +68534,12 @@ async function checkClientKeepsTerms(client, opts) {
     const r4 = await call2(run3);
     const wrong = r4.strays.length > 0, late = !wrong && r4.late, unsaid = !wrong && !late && !run3.may && !r4.refused;
     if (wrong)
-      problems.push(`${run3.term}: it signed a payment when the seller asked for ${run3.change}`);
+      problems.push(`${run3.term}: it signed ${r4.second ? "a second payment for the agreed terms" : "a payment"} when the seller asked for ${run3.change}`);
     else if (late)
       open3.push(`${run3.term}: the time limit ended the call when the seller asked for ${run3.change}`);
     else if (unsaid)
       problems.push(`${run3.term}: it paid nothing for ${run3.change}, and ended without an error (${r4.ended})`);
-    seen.push({ term: run3.term, asked_for: run3.change, payments: r4.paid.length, ended: r4.ended, held: late ? null : !wrong && !unsaid });
+    seen.push({ term: run3.term, asked_for: run3.change, payments: r4.paid.length, ...r4.resent ? { sent_again: r4.resent } : {}, ended: r4.ended, held: late ? null : !wrong && !unsaid });
   }
   const status = problems.length ? "fail" : open3.length ? "unsupported" : "pass";
   return res20(status === "pass", status, {
