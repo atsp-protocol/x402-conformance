@@ -2034,6 +2034,7 @@
       "statuses": [
         "pass",
         "fail",
+        "unsupported",
         "not_applicable"
       ]
     },
@@ -5316,7 +5317,8 @@
       },
       "statuses": [
         "pass",
-        "fail"
+        "fail",
+        "unsupported"
       ]
     },
     {

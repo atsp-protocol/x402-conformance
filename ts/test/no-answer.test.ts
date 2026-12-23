@@ -65,7 +65,7 @@ test("a wrong answer and any other status fail as before", async () => {
   }
   assert.equal((await ask(`${shop}/status/404`)).first.status, "not_applicable");
   const cut = await ask(`${shop}/cut`);   // a status came and the body broke off: an answer that can't be read
-  assert.deepEqual([cut.first.status, cut.detail.not_graded], ["fail", undefined]);
+  assert.deepEqual([cut.first.status, cut.detail.not_graded, cut.detail.http], ["fail", undefined, 402], "the status that came is told");
   assert.equal((await command(`${shop}/status/200`)).code, 1);
 });
 

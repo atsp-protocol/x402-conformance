@@ -163,8 +163,12 @@ class FullCatalog(unittest.TestCase):
         paid, tools = read("ts/mcp/src/paid.ts"), read("ts/mcp/src/tools.ts")
         for tool in (build_coverage.CHECK_TOOL, build_coverage.FULL_TOOL):
             self.assertIn(f'"{tool}"', paid + tools)
-        # the Python harness grades S, F and P, and never returns "unsupported"
-        self.assertNotIn('"unsupported"', read("src/x402conf/harness.py"))
+        # the Python harness grades S, F and P, and returns "unsupported" in one place: a first request without an answer,
+        # which is P1's or S0's (XC-431)
+        harness = read("src/x402conf/harness.py")
+        self.assertEqual(harness.count('"unsupported"'), 1)
+        self.assertIn('"status": "unsupported"', harness[harness.index("def not_answered("):].split("\ndef ")[0])
+        self.assertEqual({i for i, c in self.checks.items() if i[0] in "SFP" and "unsupported" in c["statuses"]}, {"P1", "S0"})
         sources = {f: read(f"ts/src/{f}") for f in os.listdir(os.path.join(ROOT, "ts", "src")) if f.endswith(".ts")}
         for i, c in self.checks.items():
             with self.subTest(check=i):
@@ -185,7 +189,9 @@ class FullCatalog(unittest.TestCase):
                     na = (re.search(rf'check: {i.upper()}, [^}}]*status: "not_applicable"', t) if len(labels) > 1
                           else 'status: "not_applicable"' in t or "notApplicable(" in t)
                     self.assertEqual("not_applicable" in c["statuses"], bool(na))
-                    self.assertEqual("unsupported" in c["statuses"], '"unsupported"' in t)
+                    # resource.ts gives it to one of its checks alone, by name: P1, when nothing answered (XC-431)
+                    named = re.findall(r'\.\.\.r\((\w+), false,[^\n]*status: "unsupported"', t)
+                    self.assertEqual("unsupported" in c["statuses"], i in named if named else '"unsupported"' in t)
 
     def test_the_catalog_validates_against_its_versioned_schema(self) -> None:
         from x402conf.discovery import Validator

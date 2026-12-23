@@ -202,7 +202,8 @@ for _i in CLIENT:
 #   unsupported     nothing was graded: the target offers nothing this check can grade, or it was not run
 #   not_applicable  the check does not apply to this target
 NOT_APPLICABLE = {"P1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11", "C12", "R28"}
-NEVER_UNSUPPORTED = {i for i in RUNS if i[0] in "SFP"}
+# P1 and S0 are the first request: with no HTTP status at all they are not graded (XC-431)
+NEVER_UNSUPPORTED = {i for i in RUNS if i[0] in "SFP"} - {"P1", "S0"}
 
 
 def statuses(i: str) -> list[str]:

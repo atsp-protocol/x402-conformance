@@ -190,7 +190,7 @@ class Pacing(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = C.main(["resource", "http://127.0.0.1:9/paid", "--min-interval", "7", "--max-requests", "1"])
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 2)   # nothing answers on port 9, so nothing was graded (XC-431)
         doc = json.loads(out.getvalue())
         self.assertEqual((doc["pacing"]["min_interval_s"], doc["pacing"]["max_requests"], doc["pacing"]["sent"]),
                          (7.0, 1, 1))

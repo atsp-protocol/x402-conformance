@@ -477,12 +477,12 @@ export async function fetch402(url: string, opts: { timeoutMs?: number; via?: Vi
   // The method and JSON body of a route paid on POST only (XC-145); GET with no body by default.
   refuseRoute(url, opts);   // another method off loopback needs the operator's written permission
   const t0 = Date.now();
-  let res: Response, came = false, buf: Buffer;
+  let res: Response, came: number | undefined, buf: Buffer;
   const headers: Record<string, string> = {};
   try {
     res = await (opts.fetch ?? fetchNoFollow)(url, { ...routeInit(opts, { accept: "application/json", "user-agent": userAgent(opts.via) }),
       signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000) });
-    came = true;
+    came = res.status;
     res.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
     buf = Buffer.from(await res.arrayBuffer()).subarray(0, MAX_BYTES);
   } catch (e) {
@@ -495,12 +495,12 @@ export async function fetch402(url: string, opts: { timeoutMs?: number; via?: Vi
   return { status: res.status, headers, body: buf.toString("utf8"), url, ms: Date.now() - (leftAt(res) ?? t0) };
 }
 
-const waits = new WeakMap<object, { ms: number; came: boolean }>();
+const waits = new WeakMap<object, { ms: number; came?: number }>();
 
 /** Why there was no answer, or undefined when there was one (XC-431, as no_answer in harness.py). The line is the HTTP status: a
  * request that brought any status was answered, and so was one whose answer could not be read. */
 export function noAnswerOf(e: unknown, timeoutMs = 15_000): string | undefined {
-  if ((e && typeof e === "object" && waits.get(e)?.came) || headersTooLarge(e)) return undefined;
+  if ((e && typeof e === "object" && waits.get(e)?.came !== undefined) || headersTooLarge(e)) return undefined;
   const codes: string[] = [], names: string[] = [];
   for (let x: any = e, depth = 0; x && depth < 4; x = x.cause ?? x.errors?.[0], depth++) {
     if (typeof x.code === "string") codes.push(x.code);
@@ -560,7 +560,8 @@ export function unreadable(e: unknown, timeoutMs?: number): CheckResult[] {
         + "the size of PAYMENT-REQUIRED itself could not be measured" })];
   }
   const error = String(e instanceof Error ? e.message : e).slice(0, 200), why = noAnswerOf(e, timeoutMs);
-  if (why === undefined) return [r(P1, false, { error })];
   const waited = e && typeof e === "object" ? waits.get(e) : undefined;
+  // a status came and the rest could not be read: the status is told (the hosted run is charged by it, XC-432)
+  if (why === undefined) return [r(P1, false, { error, ...(waited?.came !== undefined ? { http: waited.came } : {}) })];
   return [{ ...r(P1, false, { error, not_graded: why, waited_s: waited ? Math.round(waited.ms / 100) / 10 : null }), status: "unsupported" }];
 }
