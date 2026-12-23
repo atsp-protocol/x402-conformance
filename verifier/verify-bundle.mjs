@@ -16,6 +16,7 @@ import { pathToFileURL } from "node:url";
 // The sha256 of the check catalogue each release was published with. A release that isn't here can't be
 // checked by this copy: take the verifier of a later release.
 export const RELEASES = {
+  "2.1.0": "b797b0d2f97092ff2fe4da2ae4ea18a534958a4e863af64fa8f8e74e6f17fe80",
   "2.0.0": "ea0db43eccccf8bd5d543f89dea5668e098c49b7e416dd2f47353376582cc5a5",
 };
 export const REPORT = "run.json", SUMS = "SHA256SUMS";

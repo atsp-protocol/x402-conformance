@@ -171,9 +171,9 @@ class Keep(unittest.TestCase):
         self.lands(self.names[1])
         other, pages = self.went("matrix-row/issue-7", "matrix-row/issue-8").splitlines()
         self.assertIn("left alone, a person has to look: conflict in `matrix/other.txt`", other)
-        self.assertRegex(pages, r"left alone, a person has to look: conflict in `docs/site/matrix/\S+`")
-        self.assertIn("run `python3 tools/matrix_rows.py --write`", pages)
-        self.assertEqual([self.head("matrix-row/issue-7"), self.head("matrix-row/issue-8")], was)
+        self.assertIn("run `python3 tools/matrix_rows.py --write`", other)
+        self.assertEqual(self.head("matrix-row/issue-7"), was[0])
+        self.assertIn("brought up to date with main", pages)   # until XC-435 the matrix's own pages were left alone, too
 
     def test_nothing_is_pushed_with_force(self) -> None:
         self.branch(5, row=self.names[0])

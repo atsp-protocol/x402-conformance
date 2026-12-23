@@ -368,7 +368,9 @@ later release must name it. Listed automatically means the hourly `matrix-auto-m
 - it changes only that row's files (`matrix/rows/<slug>.json`, `matrix/attestations/<slug>.json` and the generated
   table, README matrix block, badge and Pages files, which `tools/matrix_rows.py --check` proves are generated; a
   change to README.md or this page outside its generated block is refused);
-- it has carried the label for 24 hours at an unchanged head, with no `matrix-row: hold` label;
+- it has carried the label for 24 hours, with no `matrix-row: hold` label, and since then nothing happened to it but main being
+  merged into it: the row and its signed run are the same bytes;
+- merged with today's main, every generated file is right and no word outside the generated blocks is changed;
 - the eligibility, recomputed from the files at that head, still passes.
 
 I veto any of them with `matrix-row: hold` or by closing the pull request. Anything else stays on the hand path.

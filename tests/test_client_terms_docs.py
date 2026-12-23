@@ -25,6 +25,15 @@ def client(*args: str) -> dict[str, Any]:
     return dict(json.loads(p.stdout))
 
 
+def note() -> str:
+    """The change note: the file under changes/ until a release takes it into CHANGELOG.md, then its entry there."""
+    if (ROOT / "changes" / "xc-422.md").is_file():
+        return read("changes/xc-422.md")
+    found = re.search(r"^- XC-422:.*\n(?:  .*\n)*", read("CHANGELOG.md"), re.M)
+    assert found, "CHANGELOG.md has no entry for XC-422"
+    return found.group(0)
+
+
 class C12(unittest.TestCase):
     def test_the_client_command_lists_and_runs_c12(self) -> None:
         listed = client("--list-checks", "--json")
@@ -51,7 +60,7 @@ class C12(unittest.TestCase):
         names = re.findall(r"\w+", inside.replace("type ", ""))
         self.assertEqual(set(names), {"checkClientKeepsTerms", "C12", "TERMS", "TERMS_MAX_ATOMIC", "AgreedTerms", "Term",
                                       "TermsClient", "TermsOptions"})
-        texts = proposal + fix + source + read("changes/xc-422.md")
+        texts = proposal + fix + source + note()
         offers = r"\b(our|this suite's) (guard|gate|protection)\b|\bwe protect\b|\bprotects (your|the) (buyer|money|wallet)"
         self.assertNotRegex(texts.lower(), offers)
         self.assertRegex("our guard protects your money", offers, "the pattern sees such words")

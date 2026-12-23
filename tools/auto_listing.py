@@ -559,7 +559,8 @@ def allowed_paths(slug: str) -> set[str]:
     return {f"{ROWS}/{slug}.json", f"{OUT}/{slug}.json", f"docs/site/badge/{slug}.svg", *GENERATED}
 
 
-def rules(pr: dict[str, object], now: datetime.datetime, *, demo_hold: bool = False) -> tuple[str | None, list[str]]:
+def rules(pr: dict[str, object], now: datetime.datetime, *, demo_hold: bool = False, root: str = ""
+          ) -> tuple[str | None, list[str]]:
     """The row slug and every rule of the pull request itself that fails (before the recomputation)."""
     bad: list[str] = []
     files = [str(f) for f in pr.get("files") or []] if isinstance(pr.get("files"), list) else []
@@ -589,9 +590,70 @@ def rules(pr: dict[str, object], now: datetime.datetime, *, demo_hold: bool = Fa
     if pr.get("labelled_by") != BOT:
         bad.append(f"the label was not set by {BOT}")
     head = str(pr.get("head_sha") or "")
-    if not SHA.match(head) or pr.get("labelled_sha") != head:
+    if not SHA.match(head) or pr.get("labelled_sha") != head and not (
+            root and slug and only_brought_up(root, str(pr.get("labelled_sha") or ""), head, slug)):
         bad.append("the head changed after it was labelled")
     return slug, bad
+
+
+def out(args: list[str], root: str) -> str | None:
+    """What git says, or None when it says no."""
+    p = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
+    return p.stdout.strip() if p.returncode == 0 else None
+
+
+def only_brought_up(root: str, labelled: str, head: str, slug: str) -> bool:
+    """XC-435: whether main was merged into the row's branch since it was labelled, and nothing else happened to it: each
+    commit since is a merge whose first parent is the branch before and whose second is a commit of main, and the row and
+    its attestation are the same bytes. Who made the commits is not asked: the bytes are. What else a commit could have
+    slipped in is held by the checks of the merged tree. So the 24 hours belong to the row and not to the head."""
+    if not SHA.match(labelled) or not SHA.match(head):
+        return False
+    lines = out(["rev-list", "--first-parent", "--parents", f"{labelled}..{head}"], root)
+    if not lines:
+        return False
+    before = head
+    for ln in lines.split("\n"):
+        sha, *parents = ln.split()
+        if sha != before or len(parents) != 2 or out(["merge-base", "--is-ancestor", parents[1], "HEAD"], root) is None:
+            return False
+        before = parents[0]
+    own = (f"{ROWS}/{slug}.json", f"{OUT}/{slug}.json")
+    return before == labelled and all(
+        out(["rev-parse", "-q", "--verify", f"{labelled}:{f}"], root)
+        == out(["rev-parse", "-q", "--verify", f"{head}:{f}"], root) for f in own)
+
+
+def merged_tree(pr: dict[str, object], root: str, slug: str) -> tuple[str | None, list[str]]:
+    """XC-435: a copy of what main will be when this pull request is merged: git's own merge of the two commits, written to
+    a folder. Nothing of the head runs. (Until then the head's files were laid over today's main, which is neither: one
+    sentence in main's README, or another row, turned every waiting row red.) With --facts that hold the files themselves
+    (pr['tree']) they are laid over the base, as there are no commits to merge."""
+    if isinstance(pr.get("tree"), dict):
+        tree = head_tree(pr, root, slug)
+        return tree, [] if tree else ["the head's files could not be read"]
+    head = str(pr.get("head_sha") or "")
+    if not SHA.match(head) or out(["cat-file", "-e", f"{head}^{{commit}}"], root) is None:
+        return None, ["the head's files could not be read"]
+    p = subprocess.run(["git", "-C", root, "merge-tree", "--write-tree", "--name-only", "HEAD", head],
+                       capture_output=True, text=True)
+    tree_id = p.stdout.split("\n", 1)[0].strip()
+    if p.returncode != 0 or not SHA.match(tree_id):
+        return None, ["it conflicts with main"]
+    changed = (out(["diff", "--name-only", "--no-renames", "HEAD", tree_id], root) or "").split("\n")
+    extra = [f for f in changed if f and f not in allowed_paths(slug)]
+    if extra:
+        return None, [f"merged, it changes {len(extra)} path(s) outside the row's files"]
+    # a link is followed by every check below, and an executable reads like any other file: only the tree says what a file is
+    plain = "100644 blob"
+    odd = [f for f in changed if f and not (out(["ls-tree", tree_id, "--", f], root) or plain).startswith(plain)]
+    if odd:
+        return None, [f"merged, it makes something else than a plain file of {', '.join(odd)}"]
+    d = tempfile.mkdtemp(prefix="x402-merged-")
+    if subprocess.run(f"git -C '{root}' archive {tree_id} | tar -x -C '{d}'", shell=True, capture_output=True).returncode != 0:
+        shutil.rmtree(d, ignore_errors=True)
+        return None, ["the merged files could not be written"]
+    return d, []
 
 
 def head_tree(pr: dict[str, object], root: str, slug: str) -> str | None:
@@ -640,10 +702,11 @@ def outside_block(md: bytes, start: str, end: str) -> bytes | None:
 
 
 def outside_generated(root: str, tree: str) -> list[str]:
-    """README.md and docs/MATRIX.md at the head equal the base outside their generated block, byte for byte."""
+    """README.md, docs/MATRIX.md and docs/ADOPTION.md equal the base outside their generated block, byte for byte."""
     import matrix_rows as M  # noqa: PLC0415
     bad: list[str] = []
-    for path, start, end, name in ((M.README, M.RSTART, M.REND, "README"), (M.MD_OUT, M.START, M.END, M.MD_OUT)):
+    for path, start, end, name in ((M.README, M.RSTART, M.REND, "README"), (M.MD_OUT, M.START, M.END, M.MD_OUT),
+                                   (M.ADOPTION, M.ASTART, M.AEND, M.ADOPTION)):
         try:
             p = subprocess.run(["git", "-C", root, "show", f"HEAD:{path}"], capture_output=True, timeout=300)
             with open(os.path.join(tree, path), "rb") as f:
@@ -659,13 +722,13 @@ def outside_generated(root: str, tree: str) -> list[str]:
 
 
 def ci_checks(tree: str) -> list[str]:
-    """The checks CI runs on matrix files, at the head: the rows and table, the attestations, and the README."""
+    """The checks CI runs on matrix files, in the merged tree: the rows and table, the attestations, and the README."""
     bad: list[str] = []
     for name, cmd in (("tools/matrix_rows.py --check", ["tools/matrix_rows.py", "--check", "--root", tree]),
                       ("tools/attestation.py check", ["tools/attestation.py", "check", "--root", tree])):
         p = subprocess.run([sys.executable, os.path.join(ROOT, *cmd[:1]), *cmd[1:]], capture_output=True)
         if p.returncode != 0:
-            bad.append(f"{name} fails at the head")
+            bad.append(f"{name} fails at the head, merged with main")
     readme = os.path.join(tree, "README.md")
     if not os.path.isfile(readme) or "docs/MATRIX.md" not in open(readme, encoding="utf-8").read():
         bad.append("the README's matrix block is missing at the head")
@@ -752,11 +815,11 @@ def cmd_merge(argv: list[str], root: str) -> int:
         if not isinstance(pr, dict):
             continue
         num = pr.get("number")
-        slug, bad = rules(pr, now, demo_hold=demo_hold)
+        slug, bad = rules(pr, now, demo_hold=demo_hold, root=root)
         if not bad and slug:
-            tree = head_tree(pr, root, slug)
+            tree, why_not = merged_tree(pr, root, slug)
             if tree is None:
-                bad.append("the head's files could not be read")
+                bad += why_not
             else:
                 try:
                     hpin = load(os.path.join(tree, PIN))
@@ -788,6 +851,11 @@ def cmd_merge(argv: list[str], root: str) -> int:
                 print(f"auto_listing: - {b}")
             continue
         if not offline:
+            # what was tried is what is merged: this head (--match-head-commit) into this main; if main moved, next hour
+            now_main = (out(["ls-remote", "origin", "refs/heads/main"], root) or "").split("\t")[0]
+            if not now_main or now_main != out(["rev-parse", "HEAD"], root):
+                print(f"auto_listing: #{num} not merged: main moved while it was checked; the next run looks again")
+                continue
             rc, _ = gh(["pr", "merge", str(num), "--squash", "--match-head-commit", str(pr["head_sha"])], root)
             if rc != 0:
                 print(f"auto_listing: #{num} merge refused by GitHub")

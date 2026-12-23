@@ -41,7 +41,7 @@ error; `3` nothing failed, but a check is unsupported (only with `--fail-on-unsu
 | Hosted, nothing to install | MCP server <!-- hosted:mcp -->`https://mcp.x402conformance.dev/mcp`<!-- /hosted:mcp -->; the Range, cases that each trip one check: <!-- hosted:range -->`https://range.x402conformance.dev/range`<!-- /hosted:range -->; [how it behaves under load](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/LOAD.md) |
 
 <!-- docs-aligned:pins -->
-Pin `x402-conformance==2.0.0`, `x402-conformance-svm@2.0.0` or the Action at `@v2.0.0` if you want a fixed version; `@v2` follows the latest 2.x release.
+Pin `x402-conformance==2.1.0`, `x402-conformance-svm@2.1.0` or the Action at `@v2.1.0` if you want a fixed version; `@v2` follows the latest 2.x release.
 <!-- /docs-aligned:pins -->
 
 ## For agents
@@ -71,7 +71,7 @@ argv arrays, and consents and stop rules are in the file ([schema](https://githu
 | X | Paid MCP tools over Streamable HTTP | X1, X2 |
 
 <!-- docs-aligned:counts -->
-The catalogue has 113 checks in 11 families: 49 normative, 37 security profile and 27 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)); 4 cells of the coverage are open ([the list](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md#open-cells)). The contract, `proofline.json`, has 378 tasks and 2150 acceptance criteria; 274 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
+The catalogue has 113 checks in 11 families: 49 normative, 37 security profile and 27 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)); 4 cells of the coverage are open ([the list](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md#open-cells)). The contract, `proofline.json`, has 384 tasks and 2199 acceptance criteria; 295 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
 <!-- /docs-aligned:counts -->
 
 Every check, its spec text and its fix: [docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md) and

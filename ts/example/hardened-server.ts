@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { decodePaymentSignatureHeader } from "@x402/core/http";
+import { decodePaymentSignatureHeader, encodePaymentResponseHeader } from "@x402/core/http";
 import { HTTPFacilitatorClient, x402HTTPResourceServer, x402ResourceServer } from "@x402/core/server";
 import type { HTTPAdapter } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
@@ -18,6 +18,7 @@ import { declarePaymentIdentifierExtension, extractPaymentIdentifier, PAYMENT_ID
   from "@x402/extensions/payment-identifier";
 import { ExactSvmScheme } from "@x402/svm/exact/server";
 import { paymentRef } from "../src/crash.js";
+import { MONITOR_REASONS } from "../src/monitor.js";
 
 export const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 export const BASE_SEPOLIA = "eip155:84532";
@@ -164,10 +165,14 @@ export async function startHardenedServer(facilitatorUrl: string, network = DEVN
       mine.asked = true;
       const s: any = await app.processSettlement(r.paymentPayload, r.paymentRequirements, r.declaredExtensions)
         .catch(() => ({ success: false, errorReason: "no_answer" }));
-      if (s.transaction) mine.transaction = s.transaction;
+      if (/^[0-9A-Za-z]{1,128}$/.test(s.transaction ?? "")) mine.transaction = s.transaction;
       if (!s.success && !(known && s.errorReason === "duplicate_settlement")) {
+        // No PAYMENT-REQUIRED beside it: a fresh offer would have the buyer pay twice. And no text of the facilitator's goes
+        // out, in the body or in PAYMENT-RESPONSE: its reason is one of the known words, or "not settled".
         mine.state = "unsure";
-        return refuse(402, `the payment is not final (${s.errorReason ?? "not settled"}); resend it`, mine, s.response?.headers);
+        const errorReason = MONITOR_REASONS.includes(s.errorReason) ? s.errorReason : "not settled";
+        return refuse(402, `the payment is not final (${errorReason}); resend it`, mine, { "payment-response":
+          encodePaymentResponseHeader({ success: false, errorReason, transaction: mine.transaction ?? "", network: network as any }) });
       }
       mine.state = "settled";
       // R30: PAYMENT-RESPONSE is the SDK's, made from the settlement itself.
