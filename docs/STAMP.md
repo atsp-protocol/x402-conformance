@@ -3,8 +3,8 @@
 A stamp is a small signed statement about one run of this suite. A seller carries it in its own 402, and a buyer's program
 checks it by itself before it pays, without asking me or anybody else.
 
-No stamp has been issued yet. The package holds no key until I put my public one into it, and every stamp is `unknown key`
-until then.
+No stamp has been issued yet. From release 2.1.0 on the package holds one public key, mine: `owner-1`, for stamps issued from
+23 December 2026 to 31 December 2027. Releases before that hold none and call every stamp `unknown key`.
 
 ## What a stamp does not prove
 
