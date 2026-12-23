@@ -94,13 +94,13 @@ def fetch_supported(base: str, timeout: float = 10, opener: Opener | None = None
     pacing.require_http(url)
     headers = {"accept": "application/json", "user-agent": user_agent(env), **auth_header(url, env)}
     req = urllib.request.Request(url, method="GET", headers=headers)
-    t0 = time.time()
+    t0 = time.monotonic()
     with (opener or pacing.urlopen_no_redirect)(req, timeout=timeout) as r:
         body: bytes = r.read(MAX_BYTES + 1)
         status = int(r.status)
     if len(body) > MAX_BYTES:
         raise ValueError("response larger than 1 MiB")
-    return {"url": url, "status": status, "ms": int((time.time() - t0) * 1000), "raw": body, "json": loads(body)}
+    return {"url": url, "status": status, "ms": pacing.answer_ms(t0), "raw": body, "json": loads(body)}
 
 
 S0 = "S0 GET /supported answers HTTP 200 with a JSON object"
@@ -340,7 +340,7 @@ def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None, metho
     if body is not None:
         sent["content-type"] = content_type
     req = urllib.request.Request(url, data=body, method=method, headers=sent)
-    t0 = time.time()
+    t0 = time.monotonic()
     try:
         with (opener or pacing.urlopen_no_redirect)(req, timeout=timeout) as r:
             status, headers, got = int(r.status), dict(r.headers.items()), r.read(MAX_BYTES + 1)
@@ -348,7 +348,7 @@ def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None, metho
         status, headers, got = int(e.code), dict(e.headers.items()) if e.headers else {}, e.read(MAX_BYTES + 1)
     # url (XC-147): the URL asked, so check_402 can tell an https route off loopback from the answer alone
     return {"status": status, "headers": {k.lower(): v for k, v in headers.items()}, "body": got[:MAX_BYTES],
-            "ms": int((time.time() - t0) * 1000), "url": url}
+            "ms": pacing.answer_ms(t0), "url": url}
 
 
 def _decode_header(v: str) -> Any:

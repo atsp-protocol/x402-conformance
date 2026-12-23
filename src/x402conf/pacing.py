@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ipaddress
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -32,6 +33,14 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 _NO_REDIRECT = urllib.request.build_opener(_NoRedirect)
+
+_LEFT = threading.local()   # .at: when the last paced request of this thread left, after its wait
+
+
+def answer_ms(asked: float) -> int:
+    """How long an answer took, in ms, up to now (XC-426). `asked` is time.monotonic() from before the opener was called. When
+    a Pacer made that call wait, the time runs from the moment the request left: the pause is this suite's, not the seller's."""
+    return int((time.monotonic() - max(asked, getattr(_LEFT, "at", asked))) * 1000)
 
 
 class SchemeRefused(ValueError):
@@ -127,6 +136,7 @@ class Pacer:
             entry = self.requests[-1]
             # XC-134: the record of what was sent also shows what came back: the HTTP status, or the error when there
             # was no answer
+            _LEFT.at = time.monotonic()
             try:
                 resp = base(req, *a, **kw)
             except urllib.error.HTTPError as e:

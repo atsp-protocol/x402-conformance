@@ -6,7 +6,7 @@ import { makeReport, userAgent, type CheckResult, type Report, type Via } from "
 import { bazaarLint } from "./bazaar-lint.js";
 import { fetchNoFollow } from "./nofollow.js";
 import { domainOf } from "./token-domains.js";
-import { isLoopback } from "./pace.js";
+import { isLoopback, leftAt } from "./pace.js";
 import { refuseRoute, routeInit, tagMethod, type RouteRequest } from "./probe.js";
 export const P1 = "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)";
 export const P2 = "P2 the PaymentRequired object is present and decodes (V2: base64 JSON in PAYMENT-REQUIRED; V1: JSON body)";
@@ -473,8 +473,9 @@ export async function fetch402(url: string, opts: { timeoutMs?: number; via?: Vi
   const headers: Record<string, string> = {};
   res.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
   const buf = Buffer.from(await res.arrayBuffer()).subarray(0, MAX_BYTES);
-  // ms (XC-346): from the request to the last byte of the answer, as harness.py fetch_402 times it; P12 grades it
-  return { status: res.status, headers, body: buf.toString("utf8"), url, ms: Date.now() - t0 };
+  // ms (XC-346): from the request to the last byte of the answer, as harness.py fetch_402 times it; P12 grades it. The pause
+  // of a paced fetch is not in it (XC-426)
+  return { status: res.status, headers, body: buf.toString("utf8"), url, ms: Date.now() - (leftAt(res) ?? t0) };
 }
 
 /** The PaymentRequired of a 402 answer, the header first and then a V1 body; undefined when there is none to read. */
