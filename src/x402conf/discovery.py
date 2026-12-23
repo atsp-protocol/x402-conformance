@@ -727,7 +727,7 @@ def check_well_known(wk: Json, target: str, offers: list[Any]) -> list[CheckResu
         return [result(P10, False, {"http": 200, "problems": [why]}, severity="warning")]
     host = urllib.parse.urlsplit(target).hostname or ""
     v = doc.get("x402Version")
-    if v is not None and v not in (1, 2):
+    if v is not None and not untrusted.is_version(v, 1, 2):
         probs.append(f"x402Version is {v!r}, not 1 or 2")
     urls = _resource_urls(doc)
     for u in urls:

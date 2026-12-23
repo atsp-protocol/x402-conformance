@@ -18,7 +18,7 @@ import queue
 import subprocess
 import sys
 import threading
-from typing import Any, Final
+from typing import Any, Final, TypeGuard
 
 MAX_DEPTH: Final = 200   # nesting of a parsed answer; an honest one stays under twenty
 LIMIT_S: Final = 2.0     # one match; an honest pattern takes microseconds
@@ -51,14 +51,25 @@ _WORKER: Final = (
 )
 
 
+def _no_json(word: str) -> Any:
+    raise ValueError(f"{word} is no JSON (RFC 8259, section 6)")
+
+
+def is_version(v: Any, *allowed: int) -> TypeGuard[int]:
+    """Whether an x402Version is one of `allowed`: a number, and no truth value, though True equals 1 here (XC-425)."""
+    return isinstance(v, int | float) and not isinstance(v, bool) and v in allowed
+
+
 def loads(raw: bytes | str) -> Any:
-    """json.loads for bytes a server sent. Text that is not JSON, bytes that are not UTF-8 and a number literal past the
-    interpreter's digit limit are ValueError already; nesting too deep for the parser is turned into one. So is nesting
-    the parser takes but nothing after it should have to walk: a value more than MAX_DEPTH levels deep. The parser
-    stops near a thousand levels, and every function that then walks the value by recursion (a check, the validator,
-    json.dumps on the way out) would have to fit under the same limit with its own frames on top."""
+    """json.loads for bytes a server sent, without the words Infinity, -Infinity and NaN, which Python's parser takes and
+    JSON doesn't have (XC-425): a buyer in another language can't read them. Text that is not JSON, bytes that are not
+    UTF-8 and a number literal past the interpreter's digit limit are ValueError already; nesting too deep for the
+    parser is turned into one. So is nesting the parser takes but nothing after it should have to walk: a value more
+    than MAX_DEPTH levels deep. The parser stops near a thousand levels, and every function that then walks the value by
+    recursion (a check, the validator, json.dumps on the way out) would have to fit under the same limit with its own
+    frames on top."""
     try:
-        v = json.loads(raw)
+        v = json.loads(raw, parse_constant=_no_json)
     except RecursionError as e:
         raise ValueError("JSON nested too deeply to parse") from e
     stack: list[tuple[Any, int]] = [(v, 1)]

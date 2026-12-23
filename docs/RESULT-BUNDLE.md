@@ -115,9 +115,9 @@ Some answers aren't graded again by this verifier although the suite graded them
 (releases read it in two ways); an amount that is no whole number on a network the specification has no scheme for; more than
 one `PAYMENT-REQUIRED` header; a body the log doesn't hold whole.
 
-**Where the two readings differ today.** Release 2.0.0's Python command line passes P2 for a header that holds `Infinity` or
-`NaN`, which is no JSON, and reads `x402Version: true` as version 1. The verifier fails both, and so does the suite's
-TypeScript command line. The mistake is the suite's.
+**Where the two readings differed.** Up to and including release 2.0.0 the suite's Python command line passed P2 for a header that
+holds `Infinity` or `NaN`, which is no JSON, and read `x402Version: true` as version 1. The verifier fails both, as the suite's
+TypeScript command line always did. The mistake was the suite's, and later releases don't make it.
 
 ## What a pass does not show
 

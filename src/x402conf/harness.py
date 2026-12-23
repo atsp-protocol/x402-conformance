@@ -32,7 +32,7 @@ from .mock import Chain, Vectors
 from .pacing import RequestBudgetExceeded
 from .token_domains import domain_of
 from .types import CheckResult, Facilitator, Json, Severity
-from .untrusted import loads
+from .untrusted import is_version, loads
 
 MAX_BYTES = 1 << 20
 UA = f"x402-conformance/{__version__} (+https://github.com/atsp-protocol/x402-conformance)"
@@ -480,7 +480,7 @@ def _offer_terms(a: Any, version: Any) -> Json | None:
     V1 offer). None for an entry that is not an object."""
     if not isinstance(a, dict):
         return None
-    v1 = version == 1 and not isinstance(version, bool)
+    v1 = is_version(version, 1)
     amount = a.get("maxAmountRequired", a.get("amount")) if v1 else a.get("amount")
     return {"network": a.get("network"), "asset": a.get("asset"), "payTo": a.get("payTo"), "amount": amount}
 
@@ -633,7 +633,7 @@ def check_402(resp: Json) -> list[CheckResult]:
             body = loads(resp["body"] or b"null")
         except ValueError:
             body = None
-        if isinstance(body, dict) and body.get("x402Version") == 1:
+        if isinstance(body, dict) and is_version(body.get("x402Version"), 1):
             where, pr = "JSON body (V1)", body
         else:
             err = "no PAYMENT-REQUIRED header, and the body is not a V1 PaymentRequired"
@@ -664,7 +664,7 @@ def check_402(resp: Json) -> list[CheckResult]:
     version = pr.get("x402Version")
     accepts = pr.get("accepts")
     probs: list[str] = []
-    if version not in (1, 2):
+    if not is_version(version, 1, 2):
         probs.append(f"x402Version is {version!r}, not 1 or 2")
     if version == 2 and not (isinstance(pr.get("resource"), dict) and isinstance(pr["resource"].get("url"), str)):
         probs.append("resource.url missing (V2 ResourceInfo)")
@@ -673,7 +673,7 @@ def check_402(resp: Json) -> list[CheckResult]:
     if not (isinstance(accepts, list) and accepts):
         probs.append("accepts[] missing or empty")
     out.append(result(P3, not probs, {"x402Version": version, "problems": probs}))
-    if version not in (1, 2) or not (isinstance(accepts, list) and accepts):
+    if not is_version(version, 1, 2) or not (isinstance(accepts, list) and accepts):
         return out
     entries = [{"index": i, "scheme": a.get("scheme") if isinstance(a, dict) else None,
                 "network": a.get("network") if isinstance(a, dict) else None,

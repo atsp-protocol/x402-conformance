@@ -12,6 +12,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any, Final
 
 from . import spec as S
+from .untrusted import is_version
 
 REPEATED: Final = ("R2", "R20b", "R35")
 FAILED_CALL: Final = ("R15", "R33")
@@ -43,7 +44,7 @@ def _offer(offer: Any, version: Any) -> dict[str, str | None]:
     o: Mapping[str, Any] = offer if isinstance(offer, dict) else {}
     kind, network = _family(o.get("network")), o.get("network")
     caip2 = network if isinstance(network, str) and S.CAIP2.match(network) else None
-    v1 = version == 1 and not isinstance(version, bool)
+    v1 = is_version(version, 1)
     return {"scheme": _text(o.get("scheme"), _SCHEME), "network": caip2, "asset": _address(o.get("asset"), kind),
             "amount": _text(o.get("maxAmountRequired" if v1 else "amount"), _AMOUNT),
             "payTo": _address(o.get("payTo"), kind)}
