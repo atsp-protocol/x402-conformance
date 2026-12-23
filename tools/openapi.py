@@ -144,6 +144,13 @@ def document(root: str = ROOT) -> dict:
                                             {"200": answer("The card"), "404": off}),
         "/.well-known/x402": get("x402Manifest", "The x402 manifest of the paid route",
                                  "Served only when the paid tier is on.", {"200": answer("The manifest"), "404": off}),
+        "/.well-known/ai-catalog.json": get(
+            "aiCatalog", "What this host offers, for agents and registries",
+            "An AI catalog with three entries: the agent card, the MCP server's card and the skill.",
+            {"200": answer("The catalog", kind="application/ai-catalog+json")}),
+        "/mcp/server-card": get(
+            "serverCard", "The card of the MCP server", "Name, version, description and the one remote address. The format is "
+            "experimental and may change.", {"200": answer("The card", kind="application/mcp-server-card+json")}),
         **sign_in(off, text),
     }
     return {"openapi": "3.1.0",

@@ -528,6 +528,44 @@ export default {
     }
    }
   },
+  "/.well-known/ai-catalog.json": {
+   "get": {
+    "operationId": "aiCatalog",
+    "summary": "What this host offers, for agents and registries",
+    "description": "An AI catalog with three entries: the agent card, the MCP server's card and the skill.",
+    "responses": {
+     "200": {
+      "description": "The catalog",
+      "content": {
+       "application/ai-catalog+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/mcp/server-card": {
+   "get": {
+    "operationId": "serverCard",
+    "summary": "The card of the MCP server",
+    "description": "Name, version, description and the one remote address. The format is experimental and may change.",
+    "responses": {
+     "200": {
+      "description": "The card",
+      "content": {
+       "application/mcp-server-card+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/.well-known/oauth-authorization-server": {
    "get": {
     "operationId": "oauthServer",

@@ -338,6 +338,11 @@ drives the server over real stdio with the MCP SDK client. [ts/mcp/README.md](..
 
 <!-- skill -->As a skill, for agents that read the open Agent Skills format (agentskills.io): `npx skills add atsp-protocol/x402-conformance`. That installer is another party's program, Vercel's `skills`, and it reports each install to its maker, without personal data by its own page; set `DISABLE_TELEMETRY=1` to turn that off, which turns off its security audits as well.<!-- /skill -->
 
+**For agents and registries that look by address.** The hosted server publishes what it offers at
+`https://mcp.x402conformance.dev/.well-known/ai-catalog.json`: its agent card, its MCP server and the skill. The MCP server's
+own card is at `https://mcp.x402conformance.dev/mcp/server-card`. Both are written by `tools/ai_catalog.py`, which names the
+drafts they follow. The server card's format is experimental and may change. Neither document says anything about anybody else.
+
 ## Vercel AI SDK
 
 <!-- runnable: ts -->
