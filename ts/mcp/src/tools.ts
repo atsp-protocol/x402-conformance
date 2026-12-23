@@ -36,7 +36,7 @@ const reportOutput: z.ZodRawShape = {
   summary: z.object({ checks: z.number(), failed: z.number(), failed_ids: z.array(z.string()), unsupported: z.boolean() })
     .passthrough(),
   results: z.array(z.record(z.string(), z.unknown())),
-  provenance: z.unknown().optional(), evidence: z.record(z.string(), z.unknown()).optional(), links: z.unknown().optional(), error: z.string().optional(),
+  provenance: z.unknown().optional(), evidence: z.record(z.string(), z.unknown()).optional(), buyer_facts: z.record(z.string(), z.unknown()).optional(), links: z.unknown().optional(), error: z.string().optional(),
 };
 
 let double: Double | null = null;
@@ -126,8 +126,9 @@ export const probeTool: ToolDef<{ resource_url: z.ZodString; network: z.ZodOptio
   async run({ resource_url, network }, via) {
     if (!isLoopback(resource_url)) throw new Error("resource_url must be on loopback (127.0.0.1 or localhost): the probe only grades a server you run against the double");
     if (!double) throw new Error("start the facilitator double first (x402_start_facilitator_double) and point your server at it");
-    const results = await probe(resource_url, double, { network: (network ?? "auto") as any, via });
-    return out(makeReport("resource-server", resource_url, results, via));
+    let required: unknown;
+    const results = await probe(resource_url, double, { network: (network ?? "auto") as any, via, onRequired: (r) => { required = r; } });
+    return out(makeReport("resource-server", resource_url, results, via, undefined, { required }));
   },
 };
 
@@ -159,8 +160,9 @@ export const demoTool: ToolDef<{ fault: z.ZodOptional<z.ZodEnum<any>> }> = {
     const srv = await startDemoServer(d.url, (fault ?? "none") as any);
     try {
       const p = await checkPaymentRequired(srv.url, { via });
-      const r = await probe(srv.url, d, { via, deadlineMs: 20_000 });
-      const report = makeReport("resource-server", srv.url, [...p.results, ...r], via);
+      let required: unknown;
+      const r = await probe(srv.url, d, { via, deadlineMs: 20_000, onRequired: (x) => { required = x; } });
+      const report = makeReport("resource-server", srv.url, [...p.results, ...r], via, undefined, { required });
       return out(report);
     } finally {
       await srv.close();

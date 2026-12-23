@@ -151,10 +151,11 @@ class Grade(Base):
                                           row(s.at + "/b", source="hand-written")))
         self.assertEqual([r["source"] for r in self.rows_of(run)], ["hand-written", "generated", "hand-written"])
         text = [x for x in err if "row" in x and not x.startswith("x402conf: request")]
-        self.assertEqual([re.sub(r"http\S+/", "/", x) for x in text], [
-            "generated rows (1):", "  pass: row 2, /a: answered 402 with the advertised terms",
-            "hand-written rows (2):", "  fail: row 1, /old: answered 404, not 402",
-            "  pass: row 3, /b: answered 402 with the advertised terms", "P17: 2 of 3 rows passed, 1 failed"])
+        plain = [re.sub(r" at \d{4}-\d\d-\d\dT[\d:]+Z", "", re.sub(r"http\S+/", "/", x)) for x in text]
+        self.assertEqual(plain, [
+            "generated rows (1):", "  pass: row 2, GET /a: answered 402 with the advertised terms",
+            "hand-written rows (2):", "  fail: row 1, GET /old: answered 404, not 402",
+            "  pass: row 3, GET /b: answered 402 with the advertised terms", "P17: 2 of 3 rows passed, 1 failed"])
 
     def test_a_row_with_another_method_is_not_checked_and_never_passed(self) -> None:
         s = self.shop({"/a": paid(EVM)})

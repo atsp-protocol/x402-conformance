@@ -68,7 +68,7 @@ class Cells(unittest.TestCase):
     def test_every_check_states_how_it_can_be_run(self) -> None:
         ways = {c["id"]: c["ways"] for c in made()["checks"]}
         self.assertEqual(set(ways), set(CAT))
-        self.assertEqual({i for i, w in ways.items() if not w}, {"C4", "F16"}, "only the suite's own tests run these two")
+        self.assertEqual({i for i, w in ways.items() if not w}, {"F16"}, "only the suite's own tests run it")
         self.assertEqual(ways["P1"], ["python_cli", "typescript_cli", "action", "hosted", "library"])
         self.assertEqual(ways["S5"], ["python_cli"])
         self.assertEqual(ways["R14"], ["typescript_cli", "action"])
@@ -88,15 +88,15 @@ class Cells(unittest.TestCase):
         self.assertEqual(closed["count"], reg["count"] - 1)
 
     def test_the_nine_client_checks_have_a_command_path(self) -> None:
-        nine = {"C1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11"}
+        nine = {"C1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11", "C12"}
         cli = (ROOT / "ts" / "src" / "cli.ts").read_text(encoding="utf-8")
         listed = re.search(r'^  client: "([^"]+)",$', cli, re.M)   # what --list-checks prints for the client command
         assert listed is not None
-        self.assertEqual(set(listed.group(1).split()), nine)
+        self.assertEqual(set(listed.group(1).split()), nine | {"C4"}, "C4 is the tenth since XC-416")
         reg = made()
         self.assertEqual({c["id"] for c in reg["checks"] if c["id"] in nine and "typescript_cli" in c["ways"]}, nine)
         self.assertEqual(set(names(reg)) & nine, set())
-        self.assertIn("C4", names(reg), "C4 stays open, with its reason")
+        self.assertNotIn("C4", names(reg), "a client can be given to it")
 
     def test_the_twenty_one_server_side_checks_have_a_command_path(self) -> None:
         ids = set("B1 B2 B3 D1 G1 R11g R13 R15 R19 R21 R22 R25 R29 R31 U1 U2 U3 W1 W2 W3 X2".split())
@@ -120,7 +120,7 @@ class Cells(unittest.TestCase):
         reg = made(reasons={"R33": "a reason of this test"})
         self.assertEqual({c["name"]: c["reason"] for c in reg["open"]}["R33"], "a reason of this test")
         self.assertIn("| R33 | check | only a library call reaches it | a reason of this test |", open_cells.section(reg))
-        self.assertIn("| C4 | check | nothing a user can run reaches it | no reason written |", open_cells.section(reg))
+        self.assertIn("| F16 | check | nothing a user can run reaches it | no reason written |", open_cells.section(reg))
         with self.assertRaises(SystemExit) as end:
             made(reasons={"P1": "not open at all"})
         self.assertIn("P1", str(end.exception))

@@ -21,7 +21,7 @@ refused, and so is a day to come.
 
 **Of every check in the catalogue**, a released one too, the gate asks that its tests use code of the suite, and that each test
 it names exists. An entry that is only a model may stand when its place of running says so in fixed words: "a model in the
-suite's own tests that can't be pointed at anything of yours". Today that is C4 alone.
+suite's own tests that can't be pointed at anything of yours". Today there is none.
 
 **What the gate runs and what it only sees.** A Python reference is run, and so is a double. For a TypeScript reference the
 gate sees that a test of that name is there, not in a comment and not marked `.skip` or `.todo`; that it passes is the ts

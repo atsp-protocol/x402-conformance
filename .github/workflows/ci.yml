@@ -84,6 +84,7 @@ jobs:
         run: |
           git fetch origin tag v1.4.0 tag v1.5.0 tag v1.6.0
           python3 tools/check_ids.py --check --since v1.6.0
+          python3 tools/check_ids.py --check --since latest
       - name: Check spec anchors offline
         run: |
           python3 tools/spec_anchors.py --check --offline
@@ -238,6 +239,8 @@ jobs:
         with: { node-version: "${{ matrix.node }}" }
       - name: Build the core package the MCP server depends on
         run: cd ts && npm ci --no-audit --no-fund && npm run build
+      - name: The bundle verifier, alone and against good and spoiled bundles (XC-397)
+        run: node --test verifier/test/verify-bundle.test.mjs verifier/test/alone.test.mjs
       - name: MCP server over stdio, Vercel AI SDK and LangChain tools
         run: cd ts/mcp && npm ci --no-audit --no-fund && npm test
       - name: A paid run behind the front Worker's own code charges nobody for nothing

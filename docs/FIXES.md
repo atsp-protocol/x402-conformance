@@ -186,6 +186,9 @@ cannot tell whether that network defines decimal amounts, so it names the networ
 An amount of zero written as an integer string (`"0"`), in V2 or V1, outside the XRPL exact scheme: it is in atomic
 units, and V2 5.1.2 of the pinned spec does not say whether zero is allowed, so the suite names the entry and does not
 fail it; `"0.0"`, a negative or missing amount still fail.
+An `exact` offer whose `payTo` is no address on its network (`0x` and 40 hexadecimal digits on EVM, 32 bytes in base58 on
+Solana), or is the zero address: V2 5.1.2 allows "a recipient wallet address or role constant", so a word is not wrong by the
+text, but a stock client can't pay to it, and a payment to the zero address fails or is lost. Put your own address there.
 **How to fix it.** Let your x402 SDK build the requirements from a route config rather than writing them by hand.
 
 ## P5
@@ -377,9 +380,16 @@ crashed. The error is in `resource-server.json` and the job log.
 **How to fix it.** Free the port or pick another with `port`, and check your server's start command and logs.
 
 ## R2
-**What failed.** The same payment presented twice was served twice (F3).
-**How to fix it.** Reject a payment whose transaction you've already served, or rely on the facilitator's
-`duplicate_settlement` answer and never serve on it.
+**What failed.** The same payment presented twice was served twice, and the second answer was not the stored one (F3).
+The copies are right in one case: each is the stored answer that this payment bought. Three things hold
+together then: no further `/settle` call was made for a copy, every served copy carries a `PAYMENT-RESPONSE` that names the
+one settlement, and every served body is byte for byte the first one. The result says which of them did not hold.
+**How to fix it.** Reject a payment whose transaction you've already served, or answer it from the record of the one
+settlement, as R20b asks for a retry. Never serve on the facilitator's `duplicate_settlement` answer.
+**If you answer from a record.** Whoever holds the signed payment can get the answer again. Limit that: let the stored answer end
+after a time, and bind the record to the request. Key it by the payment and never by the request alone: two orders with the same
+input are two payments. This check cannot tell a handler that ran again and gave the same bytes from a record; an answer that
+carries a time or a counter shows it.
 
 ## R3
 **R3 to R9 "unsupported": the fault was never reached (no /settle call).** Each of R3 to R9 records the `/verify` and
@@ -804,12 +814,27 @@ Settle before you serve (see `ts/example/preempt-server.ts`).
 **Why it matters.** Each 402 after a payment looks like "pay and try again". A client with no limit of its own signs payment after payment for a resource it never gets, to a seller that is broken or dishonest. The specification sets no number of attempts, so C11 is a warning and never fails a run.
 **How to fix it.** Count the payments you sign for one call and stop after the second: return the 402 to your caller, with the seller's reason, and let the caller decide. A fresh payment after one refusal is reasonable; a third is not.
 
-## C4
-C4 grades no client yet: it is a model in the suite's own tests. The advice below is for you to apply by hand.
+## C12
+**What failed.** Your client says it holds agreed terms, and it signed a payment when the seller asked for something else. The result names the term: payee, asset, scheme, amount or resource, and what the seller had asked for.
+**Why it matters.** The 402 is the seller's word. A client that compares it with nothing fixed before it pays whoever the answer names, whatever it asks, up to the client's own maximum. The specification asks no client for such a rule, so C12 is hardening, and is graded only for the terms you say your client holds.
+**How to fix it.** Compare each 402 with your terms before you sign, the second one of a call too, and compare the offer you are about to sign, not another one of the list. Compare amounts exactly. In the stock SDK the hook `onBeforePaymentCreation` is the place. If a term doesn't hold, sign nothing and tell your caller.
+**What this check can't see.** Where your client takes its terms from in use. Terms copied from the seller's own page change with the seller: a client that holds those passes C12 and is not protected. Take them from what you agreed on before you asked.
 
-**What failed.** After a settle, the client had not stored its own record, and a resume of the same job signed a second payment.
-**Why it matters.** The job was already settled. A second signature is a second payment for the same job key.
-**How to fix it.** Key the settled result by the job key and return that result on resume. Sign only when the key is absent.
+## C4
+**What failed.** Your client was ended after its payment had settled and before it had the answer, and started again. It paid a
+second time for the same job. Or it ended as if all were well, and never got the answer it had paid for.
+**Why it matters.** A process dies at the wrong moment sooner or later: a deploy, a crash, a machine that runs out of memory. A
+client without any record of what it sent can't know that it has paid.
+**How to fix it.** Write down what you are about to send, before you send it, under a name of the job. After a restart look there
+first. With a seller that offers the `payment-identifier` extension, save the id and send the same one again: the seller answers it
+from its record. Make the id for the ORDER, of your own order number or at random; an id made from the address alone gets the first
+order's answer for a second, separate one (the detail's `second_order` says which you have). Saving the whole signed payment and
+sending it again works as well while it is valid. If you can do neither, refuse: end with an error and let a person look.
+**Run it.** `x402conf-svm client --start "<command>"`. Your command gets `X402_JOB`, the same after the restart, and
+`X402_STATE_DIR`, a folder for what your client keeps. A client that holds its record somewhere else can use its own place, under
+the name of the job: no name comes back in a later run.
+**What it does not show.** A client that looks its payment up on the chain has no chain here: it passes only by refusing. A client
+that signed and was ended before it sent is not tried. And with a seller that does not offer the extension a saved id does not help.
 
 ## C3
 **What failed.** The 402 offered V2 (the `PAYMENT-REQUIRED` header) and V1 (a V1 JSON body for the same offer), and the
@@ -969,6 +994,8 @@ the result you do return (see `ts/example/mcp-server.ts`).
 **In a working server.** [hardened-server.ts, lines 140 to 145](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L140-L145).
 
 ## R28
+**Deprecated.** [R35](#r35) takes its place: it asks the same of the same eight requests and accepts a copy that gets the stored
+answer of the one settlement. Where R35 passes on more than one served copy, R28 isn't graded, and its result says so.
 **What failed.** Concurrent requests carrying the identical signed `PAYMENT-SIGNATURE` were served more than once or called `/settle` more than once.
 **Why it matters.** One signed payment is one grant; a non-atomic check-then-set lets the same payment race through several times.
 **How to fix it.** Reserve the payment key atomically before any await and settle once; serve at most one request and return a conflict/refusal for duplicates.
@@ -995,3 +1022,19 @@ the result you do return (see `ts/example/mcp-server.ts`).
 **Why it matters.** A browser hides every response header a server does not expose, and blocks a request with a header the preflight did not allow. A server that works from a script then fails for every client that runs in a page: it never sees the price, or its payment is never sent. The x402 specification has no rule for this, so R32 is a warning and never fails a run; CORS is your application's to add: the stock `@x402/express` middleware sets none of these headers.
 **How to fix it.** If pages are meant to call your route: answer `OPTIONS` with 204, `Access-Control-Allow-Origin` and `Access-Control-Allow-Headers: PAYMENT-SIGNATURE` (and the others you take), and send `Access-Control-Allow-Origin` and `Access-Control-Expose-Headers: PAYMENT-REQUIRED, PAYMENT-RESPONSE` on every answer of the route, the 402 included. If no page should call it, leave it as it is: the warning then states what you chose.
 **In a working server.** [hardened-server.ts, lines 89 to 95](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L89-L95).
+
+## R35
+**What failed.** Concurrent requests carrying the identical signed `PAYMENT-SIGNATURE` called `/settle` more than once, or were
+served more than once by something else than the stored answer.
+The copies are right in one case: each is the stored answer that this payment bought. Three things hold
+together then: no further `/settle` call was made for a copy, every served copy carries a `PAYMENT-RESPONSE` that names the
+one settlement, and every served body is byte for byte the first one. The result says which of them did not hold.
+**Why it matters.** One signed payment buys one answer; a non-atomic check-then-set lets the same payment race through several times.
+**How to fix it.** Reserve the payment key atomically before any await and settle once; then serve one request and refuse the
+duplicates, or let them wait for the first and give each the stored answer.
+**If you answer from a record.** Whoever holds the signed payment can get the answer again. Limit that: let the stored answer end
+after a time, and bind the record to the request. Key it by the payment and never by the request alone: two orders with the same
+input are two payments. This check cannot tell a handler that ran again and gave the same bytes from a record; an answer that
+carries a time or a counter shows it.
+**In a working server.** [hardened-server.ts, lines 128 to 138](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L128-L138) refuses the copies;
+[record-server.ts](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/record-server.ts) gives each the stored answer.

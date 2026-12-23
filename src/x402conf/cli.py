@@ -37,7 +37,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final
 from xml.sax.saxutils import quoteattr
 
-from . import __version__
+from . import __version__, signed_report
 from . import advertised as AD
 from . import evidence as EV
 from . import external as EXT
@@ -45,7 +45,8 @@ from . import harness as H
 from . import mock as M
 from . import pacing as PG
 from . import spec as S
-from .discovery import same_origin
+from .buyer_facts import buyer_facts
+from .discovery import manifest_lines, manifests_asked, same_origin, well_known_url
 
 DOCS = "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/"
 REPO = "https://github.com/atsp-protocol/x402-conformance"
@@ -71,7 +72,7 @@ def _labels(check: str) -> dict[str, str]:
 
 def make_report(kind: str, target: str, checks: list[dict[str, Any]], via: str | None = None,
                 error: str | None = None, options: Mapping[str, Any] | None = None,
-                log: tuple[str, str] | None = None) -> dict[str, Any]:
+                log: tuple[str, str] | None = None, facts: dict[str, Any] | None = None) -> dict[str, Any]:
     rs = [{"check": c["check"], "pass": bool(c["pass"]), "status": c.get("status") or ("pass" if c["pass"] else "fail"),
            "severity": c.get("severity", "error"), "detail": c.get("detail"), **_labels(c["check"])} for c in checks]
     failed = [r for r in rs if not r["pass"] and r["status"] not in ("unsupported", "not_applicable")]
@@ -80,7 +81,9 @@ def make_report(kind: str, target: str, checks: list[dict[str, Any]], via: str |
     out: dict[str, Any] = {
         "schema": "x402-conformance.report/1", "tool": "x402-conformance", "version": __version__,
         "via": way, "kind": kind, "run_at": run_at, "target": target,
-        "evidence": EV.block(rs, target, way, run_at=run_at, options=options, log=log), "results": rs,
+        "evidence": EV.block(rs, target, way, run_at=run_at, options=options, log=log),
+        # XC-407: in a report about a paid route, what a buyer's program acts on; `facts` when the run has made it already
+        **({"buyer_facts": facts or buyer_facts(rs)} if kind in ("resource-402", "resource-server") else {}), "results": rs,
         "summary": {"checks": len(rs), "failed": len(failed), "failed_ids": [r["check"].split(" ")[0] for r in failed],
                     "unsupported": any(r["status"] == "unsupported" for r in rs), **({"not_applicable": na} if na else {})},
         "links": LINKS}
@@ -463,14 +466,17 @@ def _advertised(a: argparse.Namespace, pacer: PG.Pacer, stamp: str) -> int:
     try:
         with open(a.advertised, "rb") as f:
             origins, rows = AD.read(f.read())
+        sent = AD.bodies(rows, os.path.dirname(os.path.abspath(a.advertised)))
     except (OSError, AD.ListRefused) as e:
         print(f"x402conf resource: --advertised {a.advertised}: {e}; nothing was sent", file=sys.stderr)
         return 2
     reqlog = EV.RequestLog() if a.log else None
     send = pacer.wrap(reqlog.wrap(PG.urlopen_no_redirect) if reqlog else None)
-    run = AD.run(origins, rows, timeout=TIMEOUT or 15, opener=send)
+    run = AD.run(origins, rows, timeout=TIMEOUT or 15, opener=send, sent=sent, operator_permission=a.operator_permission,
+                 requests=pacer.requests)
     written = reqlog.write(a.log) if reqlog else None
-    options = {k: v for k, v in (("advertised", len(rows)), ("timeout", TIMEOUT), ("max_requests", pacer.max_requests)) if v}
+    options = {k: v for k, v in (("advertised", len(rows)), ("operator_permission", bool(a.operator_permission)),
+                                 ("timeout", TIMEOUT), ("max_requests", pacer.max_requests)) if v}
     run["evidence"] = make_report("resource-402", run["target"], run["checks"], options=options, log=written)["evidence"]
     print(json.dumps({"tool": f"x402-conformance {__version__}", **_evidence(), "run_at": stamp, "mode": run["mode"],
                       "via": H.via(), "links": LINKS, "results": [run], "pacing": pacer.summary()}, indent=1, sort_keys=True))
@@ -605,8 +611,9 @@ def parser() -> argparse.ArgumentParser:
                     help="reference to the operator's written permission for requests other than GET off loopback "
                          "(for example the row's consent issue URL); recorded in the results")
     rs.add_argument("--advertised", metavar="FILE", default=None,
-                    help="P17 alone: one unpaid GET for each address in your own list of what you advertise, held against "
-                         "the terms the list gives (docs/ADVERTISED.md); takes no PAID_URL")
+                    help="P17 alone: one unpaid request for each address in your own list of what you advertise, held "
+                         "against the terms the list gives (docs/ADVERTISED.md); a GET, or the POST, PUT or PATCH a row "
+                         "names, which off loopback needs --operator-permission; takes no PAID_URL")
     _pacing_args(rs)
     rs.add_argument("--log", metavar="FILE", default=None,
                     help="also write each request and its answer to FILE, one JSON line each, and put the file's sha256 "
@@ -628,15 +635,21 @@ def parser() -> argparse.ArgumentParser:
     rp.add_argument("--badge", help="write a shields.io endpoint badge (JSON) here")
     rp.add_argument("--fail-on-error", action="store_true", help=fe)
     _convention(rp)
-    ev = sub.add_parser("evidence", help="verify what a report says produced it: `evidence verify REPORT [--log FILE]`",
+    ev = sub.add_parser("evidence", help="verify what a report says produced it: `evidence verify REPORT [--log FILE]`; or who "
+                                         "signed it: `evidence verify-signature REPORT --repo OWNER/NAME`",
                         description="Recomputes the catalogue hash of the release a report names, and the log's hash with "
                                     "--log, and compares the source commit with that release's where it is known. Reads "
-                                    "files and nothing else.",
-                        epilog="Exit codes: 0 no difference (what could not be checked is named); 1 a difference; 2 the "
-                               "file could not be read.")
-    ev.add_argument("action", choices=["verify"])
+                                    "files and nothing else. verify-signature asks GitHub's gh tool whether that repository's "
+                                    "CI signed exactly this file (XC-396).",
+                        epilog="Exit codes: 0 no difference (what could not be checked is named), or the signature holds; 1 a "
+                               "difference, or not verified; 2 the file could not be read, or a wrong question.")
+    ev.add_argument("action", choices=["verify", "verify-signature"])
     ev.add_argument("report")
     ev.add_argument("--log", metavar="FILE", default=None)
+    ev.add_argument("--repo", metavar="OWNER/NAME", default=None,
+                    help="verify-signature: the repository whose CI must have signed exactly this file; asks GitHub's gh tool")
+    ev.add_argument("--commit", metavar="SHA", default=None,
+                    help="verify-signature: the commit of that repository it must have been signed at")
     sub.add_parser("devnet", help="F1-F6 over real /verify and /settle on Solana devnet (self-hosted reference)",
                    add_help=False)
     sub.add_parser("parity", help="one vector set against the TypeScript, Python and Go x402 libraries, offline "
@@ -1068,6 +1081,14 @@ def main(argv: list[str] | None = None) -> int:
     ap = parser()
     a = ap.parse_args(args)
     if a.mode == "evidence":   # it grades nothing, so it has no checks to list
+        if a.action == "verify-signature":
+            if a.repo is None or a.log is not None:
+                ap.error("evidence verify-signature needs --repo OWNER/NAME, and takes no --log")
+            rc, lines = signed_report.verify_signature(a.report, a.repo, a.commit)
+            print("\n".join(lines))
+            return rc
+        if a.repo is not None or a.commit is not None:
+            ap.error("--repo and --commit belong to evidence verify-signature")
         return evidence_verify(a.report, a.log)
     if a.list_checks:
         print(list_checks(a.mode))
@@ -1152,10 +1173,17 @@ def main(argv: list[str] | None = None) -> int:
                                      ("operator_permission", bool(a.operator_permission)), ("timeout", TIMEOUT),
                                      ("max_requests", pacer.max_requests)) if v}
         written = reqlog.write(a.log) if reqlog else None
-        reports = [make_report("resource-402", r["target"], r["checks"], options=options, log=written) for r in rruns]
+        reports = [make_report("resource-402", r["target"], r["checks"], options=options, log=written,
+                               facts=r.get("buyer_facts")) for r in rruns]
         for r, rep in zip(rruns, reports, strict=True):  # "evidence" at the top names the results format, so it stands here
-            r["evidence"] = rep["evidence"]
-        extra = {"method": method, "operator_permission": a.operator_permission} if method != "GET" else {}
+            r["evidence"], r["buyer_facts"] = rep["evidence"], rep["buyer_facts"]
+        extra: dict[str, Any] = ({"method": method, "operator_permission": a.operator_permission} if method != "GET" else {})
+        if a.well_known or a.well_known_url:   # XC-423: a manifest that was asked for and not found is said, not passed over
+            extra["manifests"] = manifests_asked(rruns, manifests, a.well_known_url)
+            graded = {a.well_known_url or well_known_url(r["target"]) for r in rruns for c in r.get("checks", [])
+                      if c["check"].split()[0] == "P10" and c.get("status") != "not_run"}
+            for line in manifest_lines(extra["manifests"], graded):
+                print(f"x402conf resource: {line}", file=sys.stderr)
         print(json.dumps({"tool": f"x402-conformance {__version__}", **_evidence(), "run_at": stamp,
                           "mode": mode, "via": H.via(), "links": LINKS, "results": rruns, **extra,
                           "pacing": pacer.summary()},

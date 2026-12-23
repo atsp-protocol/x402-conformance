@@ -124,8 +124,8 @@ export async function startHardenedServer(facilitatorUrl: string, network = DEVN
         return send(404, {}, { error: "not found" });
       }
 
-      // R28: the record is read and reserved in one step, before anything is awaited: of many requests with one payment,
-      // one goes on.
+      // R28: the record is read and reserved in one step, before anything is awaited: of many requests one goes on.
+      // R35: and with one payment only that one settles and is served; the others are refused.
       key = `${url.pathname} ${createHash("sha256").update(JSON.stringify(payload)).digest("hex")}`;
       const known = payments.get(key);
       if (known?.state === "settling") return refuse(409, "this payment is being settled", known);

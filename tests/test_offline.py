@@ -461,7 +461,7 @@ class Offline(unittest.TestCase):
         emitted |= {"D1", "G1"}
         emitted |= {"R21"}
         emitted |= {"X1", "X2"}
-        emitted |= {"R27", "R28", "R29", "R30", "R31", "R11g"}
+        emitted |= {"R27", "R28", "R29", "R30", "R31", "R35", "R11g"}
         self.assertEqual(emitted - set(S.CATALOG), set(), "checks with no catalog entry")
         for cid, e in S.CATALOG.items():
             with self.subTest(check=cid):
@@ -625,11 +625,13 @@ class Report(unittest.TestCase):
 
     def test_ts_catalog_matches_spec_catalog(self):
         src = open(os.path.join(os.path.dirname(__file__), "..", "ts", "src", "catalog.ts")).read()
-        head = "CATALOG: Record<string, { profile: string; basis: string; listing?: false }> = "
+        head = "CATALOG: Record<string, { profile: string; basis: string; listing?: false; deprecated?: string }> = "
         body = src.split(head, 1)[1].split(";\n", 1)[0]
-        # XC-345: the mark that an id decides no listing is the same in both catalogues
-        want = {k: {"profile": v["profile"], "basis": v["basis"], **({"listing": False} if v.get("listing") is False else {})}
-                for k, v in S.CATALOG.items()}
+        # XC-345: the mark that an id decides no listing is the same in both catalogues; XC-398: so is the id that follows a
+        # deprecated one
+        want = {k: {"profile": v["profile"], "basis": v["basis"], **({"listing": False} if v.get("listing") is False else {}),
+                    **({"deprecated": v["deprecated"]} if "deprecated" in v else {})} for k, v in S.CATALOG.items()}
+        self.assertEqual({k: v["deprecated"] for k, v in want.items() if "deprecated" in v}, {"R28": "R35"})
         self.assertEqual(json.loads(body), want)
         self.assertIn("export function decidesListing(id: string): boolean", src)
         self.assertIn(f'EVIDENCE_FORMAT = "{S.EVIDENCE_FORMAT}"', src)
@@ -1352,8 +1354,10 @@ def _p4(accepts: list) -> dict:
 
 
 def _entry(network: str, asset: str, amount: str, scheme: str = "exact") -> dict:
-    return {"scheme": scheme, "network": network, "asset": asset, "payTo": "rN7n3473SaZBCG4dFL83w7a1RXtXtbk2D9",
-            "amount": amount, "maxTimeoutSeconds": 600}
+    # an address of the network's own kind: an XRPL one on EVM would get P4's warning of XC-417 as well
+    evm = network.startswith("eip155:")
+    pay_to = "0x209693Bc6afc0C5328bA36FaF03C514EF312287C" if evm else "rN7n3473SaZBCG4dFL83w7a1RXtXtbk2D9"
+    return {"scheme": scheme, "network": network, "asset": asset, "payTo": pay_to, "amount": amount, "maxTimeoutSeconds": 600}
 
 
 XRPL_IOU_HEX = "524C555344000000000000000000000000000000"  # scheme_exact_xrpl.md L130 and L173

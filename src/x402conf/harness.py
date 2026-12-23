@@ -26,6 +26,7 @@ from typing import Any, cast
 from . import __version__, eip712, pacing
 from . import mock as M
 from . import spec as S
+from .buyer_facts import buyer_facts
 from .discovery import P10, bazaar_lint, check_bazaar, check_well_known, fetch_well_known, same_origin, well_known_url
 from .mock import Chain, Vectors
 from .pacing import RequestBudgetExceeded
@@ -277,9 +278,37 @@ def _amount_finding(a: dict[str, Any], amount_key: str, version: int) -> tuple[s
     return general, None
 
 
+_EVM_ADDRESS = re.compile(r"0x[0-9a-fA-F]{40}\Z")
+
+
+def _quoted(v: str) -> str:
+    """A seller's text: both suites quote it as a JSON string in ASCII, nothing raw."""
+    return json.dumps(v).replace("\x7f", "\\u007f")   # json.dumps leaves DEL as it is
+
+
+def _pay_to_warning(a: dict[str, Any]) -> str | None:
+    """XC-417: an exact offer whose payTo nobody can be paid at. V2 5.1.2 allows a role word there, so it is no failure."""
+    net, to = a.get("network"), a.get("payTo")
+    if a.get("scheme") != "exact" or not isinstance(net, str) or not isinstance(to, str) or not to:
+        return None
+    if net.startswith("eip155:"):
+        good, zero, form = bool(_EVM_ADDRESS.match(to)), to.lower() == "0x" + "0" * 40, "0x and 40 hexadecimal digits"
+    elif net.startswith("solana:"):
+        good, zero, form = S.is_solana_pubkey(to), to == "1" * 32, "32 bytes in base58"
+    else:
+        return None
+    if good and not zero:
+        return None
+    what = f"is the zero address of {net}, so a payment to it fails or is lost" if zero else f"is no address on {net} ({form})"
+    return (f"payTo {_quoted(to[:64])} {what}. The spec allows a role word such as merchant there, so it was not graded as a "
+            "failure; a stock client cannot pay to it")
+
+
 def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None, method: str = "GET",
-              body: bytes | None = None, operator_permission: str | None = None) -> Json:
-    """One unpaid request: GET, or the method and JSON body of a route paid on POST only (XC-145). A 402 arrives as an
+              body: bytes | None = None, operator_permission: str | None = None,
+              content_type: str = "application/json") -> Json:
+    """One unpaid request: GET, or the method and body of a route paid on POST only (XC-145), JSON unless content_type says
+    otherwise. A 402 arrives as an
     HTTPError from urllib; its status, headers and body are the result. The request body is never recorded. A method
     other than GET goes to a host off loopback only with operator_permission (the owner rule); without it, UsageError
     is raised before anything is sent, so a library caller meets the same gate as the CLI."""
@@ -293,7 +322,7 @@ def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None, metho
                          f"(--operator-permission); {host} is off loopback, so nothing was sent")
     sent = {"accept": "application/json", "user-agent": user_agent()}
     if body is not None:
-        sent["content-type"] = "application/json"
+        sent["content-type"] = content_type
     req = urllib.request.Request(url, data=body, method=method, headers=sent)
     t0 = time.time()
     try:
@@ -643,7 +672,8 @@ def check_402(resp: Json) -> list[CheckResult]:
     # A warning (XC-135, XC-143) is its own line in the detail, at warning severity, and does not fail P4.
     warns = [{"index": i, "network": a.get("network"), "severity": "warning", "warning": w}
              for i, a in enumerate(accepts) if isinstance(a, dict)
-             for w in [_amount_finding(a, "amount" if int(version) == 2 else "maxAmountRequired", int(version))[1]] if w]
+             for w in (_amount_finding(a, "amount" if int(version) == 2 else "maxAmountRequired", int(version))[1],
+                       _pay_to_warning(a)) if w]
     if warns:
         p4["warnings"] = warns[:10]
     out.append(result(P4, not bad, p4))
@@ -655,9 +685,7 @@ def check_402(resp: Json) -> list[CheckResult]:
         p15: Json = {"graded": graded, "problems": wrong[:10]}
         if wrong:
             w = wrong[0]
-
-            def q(v: str) -> str:   # a seller's text: both suites quote it as a JSON string in ASCII, nothing raw
-                return json.dumps(v).replace("\x7f", "\\u007f")   # json.dumps leaves DEL as it is
+            q = _quoted
             p15["error"] = (f"offer {w['index']} states the EIP-712 domain {q(w['offered']['name'])} version "
                             f"{q(w['offered']['version'])}; the token contract {w['asset']} on {w['network']} signs under "
                             f"{q(w['token']['name'])} version {q(w['token']['version'])}, so every payment for it is refused")
@@ -732,9 +760,12 @@ def run_resource(url: str, *, timeout: float = 15, opener: Opener | None = None,
     out = {"target": url, "mode": mode, "http": r["status"], "ms": r["ms"], "checks": checks}
     if method != "GET":
         out["method"] = method
+    manifests = {} if manifests is None else manifests
     if (well_known or well_known_at) and r["status"] == 402:
         out["checks"] += well_known_checks(url, offers_of(r), timeout=timeout, opener=opener, manifests=manifests,
                                            at=well_known_at)
+    # XC-407: what a buyer's program acts on, restated from this run; the manifest's hash only when it was read just now
+    read = manifests.get(well_known_at or well_known_url(url)) if well_known or well_known_at else None
     if (unpaid_head or malformed_header) and r["status"] == 402:
         from . import external as X
         skipped: list[str] = []
@@ -753,6 +784,8 @@ def run_resource(url: str, *, timeout: float = 15, opener: Opener | None = None,
             out["skipped"] = "; ".join(skipped)
         if operator_permission:
             out["operator_permission"] = operator_permission
+    required = payment_required_of(r) if r["status"] == 402 else None
+    out["buyer_facts"] = buyer_facts(out["checks"], required, (read or {}).get("sha256"))
     return out
 
 

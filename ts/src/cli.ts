@@ -6,8 +6,8 @@
 //                   (P1-P7, R24 and, on loopback or with --operator-permission, R16a; unpaid, paced)
 // x402conf-svm mcp --url <mcp endpoint> --tool <name> [--arguments JSON] [--no-initialize] [--operator-permission REF] [--min-interval 5]
 //                  [--max-requests N] [--out file]   (X1, P3-P5 and P7 on one unpaid tools/call, paced)
-// x402conf-svm client --start "<command>" [--network <CAIP-2>] [--returns-response] [--out file]
-//                  (C1-C3, C5-C8, C10 and C11 against a client the command starts; client-command.ts)
+// x402conf-svm client --start "<command>" [--network <CAIP-2>] [--holds payee,amount,...] [--returns-response] [--out file]
+//                  (C1-C8 and C10 to C12 against a client the command starts; client-command.ts)
 // x402conf-svm upto|batch|siwx --resource <url> [--start "<command>"]   (U1-U3, B1-B3, W1-W3, behind a double on loopback)
 // x402conf-svm a2a --agent <url> --url <url>; x402conf-svm discovery --url <url>   (G1; D1)
 // What probe's further flags and these commands need is in route-checks.ts.
@@ -43,6 +43,7 @@ import { CATALOG, EVIDENCE_FORMAT, checkId, decidesListing, label } from "./cata
 import { provenance } from "./provenance.js";
 import { MOCK_FAULTS, startMockResource } from "./mock-server.js";
 import { CLIENT_COMMAND_NETWORKS, ClientCommandError, runClientCommand } from "./client-command.js";
+import { TERMS, type Term } from "./client-terms.js";
 import { NEEDS, PROBE_FLAGS, probeRoutes, redeemWith, routeProblem, type Skipped } from "./route-checks.js";
 import { probeBatch, probeUpto, startSchemeDouble } from "./schemes.js";
 import { probeSiwx } from "./siwx.js";
@@ -72,7 +73,8 @@ usage:
   x402conf-svm siwx --resource <url> [--start "<command>"] [--port 4402] [--operator-permission REF] [--out file]
   x402conf-svm a2a --agent <url> --url <url> [--operator-permission REF] [--out file]
   x402conf-svm discovery --url <url> [--out file]
-  x402conf-svm client --start "<command>" [--network ${CLIENT_COMMAND_NETWORKS.join("|")}] [--returns-response] [--out file]
+  x402conf-svm client --start "<command>" [--network ${CLIENT_COMMAND_NETWORKS.join("|")}] [--holds ${TERMS.join(",")}]
+                      [--returns-response] [--out file]
   x402conf-svm demo [--fault ${MOCK_FAULTS.join("|")}] [--out file]
   x402conf-svm --help | --version
 
@@ -92,7 +94,7 @@ usage:
               it is gone, and one that starts it again in the background and returns (R14)
   --full      also run these route-and-double checks on --resource: R12 (probeParallel), R16 (probeHead),
               R17 (probeCacheLeak), R18 (probePending), R23 (probeAbort), R27 (probeVerifyFaults), R28
-              (probeIdenticalPayment) and R30 (probeSettlementResponse). A check whose prerequisite is absent
+              and R35 (probeIdenticalPayment) and R30 (probeSettlementResponse). A check whose prerequisite is absent
               (for example R12 on a route that does not declare payment-identifier) is reported unsupported
   --browser   also run R32 on --resource (loopback only): with an Origin header, PAYMENT-REQUIRED and PAYMENT-RESPONSE
               are exposed to a page and a preflight (OPTIONS) allows PAYMENT-SIGNATURE. It fails as a warning and
@@ -120,9 +122,13 @@ usage:
               (client) the command that makes ONE paid call with your client, to X402_RESOURCE_URL. It may pay on
               X402_CLIENT_NETWORK alone and at most X402_CLIENT_MAX_ATOMIC. Its last line on stdout says what the client handed
               its caller: {"response": {"status", "headers", "body"}}, {"value": ...} or {"error": "..."}; a code other than 0
-              is an error too. Run once or more for each check, against a seller of the suite's own on 127.0.0.1. The
+              is an error too. Run once or more for each check, against a seller of the suite's own on 127.0.0.1. C4 ends
+              it after its payment has settled and starts it again: X402_JOB names the job, the same after the restart, and
+              X402_STATE_DIR is a folder for what your client keeps of it. The
               command pays nothing and reads no key. Give your client a key that holds nothing, not one with money: some
               checks offer a payment that a good client refuses, and a faulty one signs it
+  --holds     (client) the agreed terms your client was given before it asked, by name: any of ${TERMS.join(", ")}. The command
+              gets them as JSON in X402_CLIENT_TERMS, and C12 asks for others, one at a time. Without it C12 is not applicable
   --returns-response  (client) your client is a fetch wrapper and hands back a Response by design (C5)
   --network   which offered network to pay on (default auto: the first of ${NETWORKS.join(", ")});
               (client) the network the seller offers (default ${CLIENT_COMMAND_NETWORKS[0]})
@@ -170,7 +176,7 @@ exit codes: 0 nothing failed (a check that could not be graded is reported unsup
 
 const BINDING = ["cheap", "expensive", "by-method", "by-query", "param", "siwx-cheap", "siwx-expensive"];
 const FLAGS = new Set(["--resource", "--port", "--start", "--out", "--network", "--url", "--crash-kill", "--crash-restart",
-  "--min-interval", "--max-requests", "--tool", "--arguments", "--operator-permission", "--method", "--body", "--log", "--agent", "--redeem",
+  "--min-interval", "--max-requests", "--tool", "--arguments", "--operator-permission", "--method", "--body", "--log", "--agent", "--redeem", "--holds",
   "--executed", "--body-cheap", "--body-dear", "--replica", "--error-route", "--redirect-route", "--throws-route", "--status-route",
   "--fault-hook",
   ...BINDING.map((b) => `--${b}`)]);
@@ -181,7 +187,7 @@ FLAGS.add("--timeout");
 /** The checks each subcommand grades with the flags it has: what --list-checks prints (XC-294). They are named one by one
  * and held against what a run really grades, in tests/test_listed_checks.py and tools/catalog_walk.py (XC-335). */
 const RUNS: Record<string, string> = {
-  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R11g R12 R13 R14 R15 R16 R17 R18 R19 R20 R20a R20b R20c R20d R21 R22 R23 R25 R27 R28 R29 R30 R31 R32",
+  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R11g R12 R13 R14 R15 R16 R17 R18 R19 R20 R20a R20b R20c R20d R21 R22 R23 R25 R27 R28 R29 R30 R31 R32 R35",
   resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P14 P15",
   live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P15 R16a R24",
   mcp: "P3 P4 P5 P7 X1 X2",
@@ -190,7 +196,7 @@ const RUNS: Record<string, string> = {
   siwx: "W1 W2 W3",
   a2a: "G1",
   discovery: "D1",
-  client: "C1 C2 C3 C5 C6 C7 C8 C10 C11",
+  client: "C1 C2 C3 C4 C5 C6 C7 C8 C10 C11 C12",
   demo: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10",
 };
 
@@ -219,6 +225,11 @@ export function exitFor(results: { check: string; pass: boolean; status?: string
 const counts = (results: Result[]): boolean => results.some((r) => !r.pass && r.status !== "unsupported" && r.status !== "not_applicable"
   && !((r as { severity?: string }).severity === "warning" && !decidesListing(checkId(r.check))));
 
+/** The agreed terms --holds names, or null when a name is none, or stands twice. */
+function holdsOf(text: string): Term[] | null {
+  const names = text.split(",").map((n) => n.trim());
+  return names.every((n) => (TERMS as readonly string[]).includes(n)) && new Set(names).size === names.length ? names as Term[] : null;
+}
 const timeoutMs = (o: Record<string, string>, d: number) => (o.timeout !== undefined ? Number(o.timeout) * 1000 : d);
 
 function bindingTargets(o: Record<string, string>): BindingTargets | string | null {
@@ -260,10 +271,13 @@ function parse(argv: string[]): Record<string, string> | number {
     console.error("x402conf-svm: --timeout must be more than 0 seconds"); return 2;
   }
   if (o.cmd === "client") {
-    const own = ["cmd", "start", "network", "returns-response", "out", "json", "timeout", "fail-on-unsupported"];
+    const own = ["cmd", "start", "network", "holds", "returns-response", "out", "json", "timeout", "fail-on-unsupported"];
     if (!o.start?.trim() || Object.keys(o).some((k) => !own.includes(k))) {
-      console.error("x402conf-svm: client takes --start \"<command>\" (and optionally --network, --returns-response, --timeout, " +
+      console.error("x402conf-svm: client takes --start \"<command>\" (and optionally --network, --holds, --returns-response, --timeout, " +
         `--json, --out, --fail-on-unsupported)\n\n${USAGE}`); return 2;
+    }
+    if (o.holds !== undefined && !holdsOf(o.holds)) {
+      console.error(`x402conf-svm: --holds takes names out of ${TERMS.join(", ")}, each once, with commas between them`); return 2;
     }
     if (o.network !== undefined && !(CLIENT_COMMAND_NETWORKS as readonly string[]).includes(o.network)) {
       console.error(`x402conf-svm: --network of client must be one of ${CLIENT_COMMAND_NETWORKS.join(", ")}`); return 2;
@@ -273,6 +287,7 @@ function parse(argv: string[]): Record<string, string> | number {
   const more = moreProblem(o);
   if (more) { console.error(`x402conf-svm: ${more}\n\n${USAGE}`); return 2; }
   if (BEHIND.includes(o.cmd) || o.cmd === "a2a" || o.cmd === "discovery") return o;
+  if (o.holds !== undefined) { console.error(`x402conf-svm: --holds goes with client\n\n${USAGE}`); return 2; }
   if (o["returns-response"]) { console.error(`x402conf-svm: --returns-response goes with client\n\n${USAGE}`); return 2; }
   if (o.full && o.cmd !== "probe") { console.error(`x402conf-svm: --full goes with probe\n\n${USAGE}`); return 2; }
   if (o.full && !o.resource) { console.error(`x402conf-svm: --full needs --resource\n\n${USAGE}`); return 2; }
@@ -418,7 +433,8 @@ function finish(o: Record<string, string>, kind: Kind, target: string, results: 
     { ...facts, options: { ...given(o), ...(facts.options ?? {}) } });
   Object.assign(doc, { schema: report.schema, via: report.via, kind,
     // evidence stays the name of the results format in these documents, so the object of XC-387 stands here (XC-385's rule)
-    provenance: { ...report.provenance, run: report.evidence }, summary: report.summary, links: report.links });
+    provenance: { ...report.provenance, run: report.evidence }, summary: report.summary, links: report.links,
+    ...(doc.buyer_facts ?? report.buyer_facts ? { buyer_facts: doc.buyer_facts ?? report.buyer_facts } : {}) });
   const text = JSON.stringify(doc, null, 1);
   if (o.out) writeFileSync(o.out, text + "\n");
   console.log(text);
@@ -458,7 +474,7 @@ async function resourceMain(o: Record<string, string>): Promise<number> {
     timeoutMs: timeoutMs(o, 15_000) });
   const doc: Record<string, unknown> = { tool: `x402-conformance-svm ${VERSION}`, run_at: report.run_at, target: o.url,
     // A non-GET run is "resource-unpaid", the mode the matrix tools already read beside "resource-GET-only".
-    mode: method === "GET" ? "resource-GET-only" : "resource-unpaid", checks: report.results, pacing: pacing(o, f),
+    mode: method === "GET" ? "resource-GET-only" : "resource-unpaid", checks: report.results, buyer_facts: report.buyer_facts, pacing: pacing(o, f),
     ...(method !== "GET" ? { method, operator_permission: o["operator-permission"] ?? null } : {}) };
   finish(o, "resource-402", o.url, report.results, doc, await f.facts());
   // As it was: any result that failed counts, a warning of P6 or P7 too. XC-346: a failed WARNING of an id added after
@@ -622,7 +638,7 @@ async function clientMain(o: Record<string, string>): Promise<number> {
     versions: { "x402-conformance-svm": VERSION, node: process.versions.node }, run_at: new Date().toISOString(), network };
   let results: Labelled[] = [];
   try {
-    results = (await runClientCommand(o.start, { network, returnsResponse: !!o["returns-response"], timeoutMs: timeoutMs(o, 30_000) }))
+    results = (await runClientCommand(o.start, { network, holds: holdsOf(o.holds ?? "") ?? [], returnsResponse: !!o["returns-response"], timeoutMs: timeoutMs(o, 30_000) }))
       .map(label);
   } catch (e) {
     doc.error = e instanceof ClientCommandError ? e.message : `the run crashed: ${e instanceof Error ? e.message : String(e)}`;
@@ -708,6 +724,7 @@ async function main(): Promise<number> {
     ...(o["operator-permission"] ? { operator_permission: o["operator-permission"] } : {}) };
   // XC-157: the operator's written permission for signed test payments off loopback; without it nothing paid goes there.
   const operatorPermission = o["operator-permission"];
+  let required: unknown;
   let results: Result[] = [];
   let server: SpawnedServer | null = null;
   const exited = () => server?.unexpectedExit ?? null;
@@ -738,7 +755,7 @@ async function main(): Promise<number> {
     if (exited()) throw new RunError(`${exited()} before it answered at ${resource} ${ports}`);
     if (!up) throw new RunError(`no answer from ${resource} within 60 s ${ports}`);
     const net = o.network as Network | "auto" | undefined;
-    if (o.resource) results = await probe(o.resource, double, { network: net, via: via(), operatorPermission,
+    if (o.resource) results = await probe(o.resource, double, { network: net, via: via(), operatorPermission, onRequired: (r) => { required = r; },
       ...(o.timeout !== undefined ? { deadlineMs: timeoutMs(o, 60_000) } : {}) });
     if (results.some((r) => r.check.startsWith("R0 ") && !r.pass && r.status !== "unsupported")) {
       console.error(`x402conf-svm: R0 failed at ${resource} ${ports}`);
@@ -793,7 +810,7 @@ async function main(): Promise<number> {
     await double?.close();
   }
   doc.results = results.map(label);
-  finish(o, "resource-server", resource, doc.results as Labelled[], doc);
+  finish(o, "resource-server", resource, doc.results as Labelled[], doc, { required });
   if (doc.error) { console.error(`x402conf-svm: ${doc.error}`); return 2; }
   // A failure outranks "unsupported": a run in which any check failed exits 1, whatever else could not be graded (XC-140).
   // With nothing failed, an unsupported check exits 3 only with --fail-on-unsupported (XC-294).

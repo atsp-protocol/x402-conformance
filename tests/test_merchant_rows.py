@@ -635,6 +635,11 @@ class ToRow(Case):
         self.assertEqual(rc, M.OK, out)
         mine = load(self.out, "run.json")["results"]
         theirs = H.run_resource(ENDPOINT, opener=Net())
+        # XC-407: the block for a buyer's program restates the results of a run for whoever reads its report. It grades
+        # nothing, and this tool writes evidence for a row, so it has none; everything else is compared.
+        self.assertNotIn("buyer_facts", mine[0])
+        self.assertIn("buyer_facts", theirs)
+        theirs.pop("buyer_facts")
         self.assertEqual([{**r, "ms": 0} for r in mine], [{**theirs, "ms": 0}])
 
     def test_a_run_that_does_not_pass_changes_nothing_and_says_one_neutral_line(self) -> None:

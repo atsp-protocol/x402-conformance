@@ -22,7 +22,9 @@
         "required": ["url", "amount", "network", "asset", "payTo", "source"],
         "properties": {
           "url": {"description": "The advertised address: https, or http on loopback.", "type": "string", "pattern": "^https?://"},
-          "method": {"description": "GET when it is left out. A row with another method is not asked for and is reported as not checked.", "type": "string", "pattern": "^[A-Za-z]+$"},
+          "method": {"description": "GET when it is left out. A row with POST, PUT or PATCH is asked for only with a body_file, and off loopback only with the command's --operator-permission; otherwise, and with any other method, it is reported as not checked.", "type": "string", "pattern": "^[A-Za-z]+$"},
+          "body_file": {"description": "What a POST, PUT or PATCH row sends: a file in the folder of this list or below it, at most 64 KiB. It is never repeated in the result.", "type": "string", "minLength": 1},
+          "content_type": {"description": "What body_file holds; application/json when it is left out.", "type": "string", "minLength": 3},
           "amount": {"description": "In atomic units, as text, the way the 402 writes it.", "type": "string", "minLength": 1},
           "network": {"description": "The network's CAIP-2 id.", "type": "string", "minLength": 1},
           "asset": {"type": "string", "minLength": 1},

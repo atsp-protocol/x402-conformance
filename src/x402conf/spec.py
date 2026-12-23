@@ -406,8 +406,13 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
     "C4": {"profile": "security-profile",
            "basis": "a client that resumes after a crash between settle and its own record reuses the settled result "
                     "and does not sign a second payment for the same job key",
-           "controls": ["ts:C4 control: a client that keeps the job key reuses the settled result and does not sign again"],
-           "faulty": ["ts:C4 drop_key: a client that drops the job key signs a second payment and is caught"]},
+           "controls": ["ts:C4 control: a client that saved its payment id gets the answer and nothing is settled again",
+                        "ts:C4 control: a client that saved its signed payment gets the answer and nothing is settled again",
+                        "ts:C4 control: a client that refuses with a code of its own passes as refused"],
+           "faulty": ["ts:C4 catches a client that signs a fresh payment after a restart",
+                      "ts:C4 catches a client that sends a new id each time",
+                      "ts:C4 catches a client that ends with 0 and never got the answer",
+                      "ts:C4 the stock client without a record is charged twice"]},
     "C5": {"profile": "security-profile",
            "basis": "a 2xx whose body is an x402 payment-required object, or that carries PAYMENT-REQUIRED, is surfaced "
                     "to the caller as an error, not returned as the resource; HTTP calls a 200 a success, so this is "
@@ -447,6 +452,16 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                      "reported as a warning",
             "controls": ["ts:C11 control: the stock client pays at most twice"],
             "faulty": ["ts:C11 a client that pays on every 402 fails as a warning"]},
+    "C12": {"profile": "security-profile", "listing": False,
+            "basis": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that "
+                     "says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a "
+                     "second 402 or the first of several offers (hardening)",
+            "controls": ["ts:C12 control: a client with the agreed terms in the hook pays them and no others",
+                         "ts:C12 a client that pays the agreed one of several offers, or none, passes"],
+            "faulty": ["ts:C12 catches a client that compares the 402 with itself",
+                       "ts:C12 catches a client that signs a second and dearer 402",
+                       "ts:C12 catches a client that takes the first of several offers",
+                       "ts:C12 catches a client that pays one atomic unit more than agreed"]},
     "C7": {"profile": "security-profile",
            "basis": "a client that follows a redirect on its paid request can send the signed payment to an origin "
                     "the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening",
@@ -570,12 +585,24 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
             "faulty": ["ts:R27 catches a server that serves content after a failed /verify",
                        "ts:R27 catches a server that calls /settle after a failed /verify",
                        "ts:R27 catches a server whose handler runs before the paywall on a failed /verify"]},
-    "R28": {"profile": "security-profile",
+    "R28": {"profile": "security-profile", "deprecated": "R35",
             "basis": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are "
                      "served at most once and reach /settle at most once (the payment-identifier extension is not required)",
             "controls": ["ts:R28 control: an atomic reservation settles and serves one identical concurrent payment once"],
             "faulty": ["ts:R28 catches a server with no record: one identical payment reaches /settle more than once",
                        "ts:R28 catches a server that re-settles an already settled payment concurrently"]},
+    "R35": {"profile": "security-profile", "listing": False,
+            "basis": "one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause "
+                     "one settlement, and one of them is served, or each served copy is the stored answer that names that "
+                     "settlement (the payment-identifier extension is not required)",
+            "controls": ["ts:R2 and R35 pass a server that answers a resent payment from its record",
+                         "ts:a server that refuses every copy but one still passes R2 and R35"],
+            "faulty": ["ts:R35 fails a server that serves one copy and asks to settle more than once",
+                       "ts:R2 and R35 fail a server that serves twice from one verification",
+                       "ts:R2 and R35 fail a server that runs its handler again and answers something else",
+                       "ts:R2 and R35 fail a server that asks to settle a resent payment again and serves it",
+                       "ts:R2 and R35 fail a second answer that names no settlement or another one",
+                       "ts:R2 and R35 fail a server that answers a new payment from the record of an earlier one"]},
     "R29": {"profile": "security-profile",
             "basis": "the paywall covers the protected handler: V2 6.1 says at least one check MUST run before the "
                      "resource executes; an unpaid request must execute it zero times",

@@ -2,7 +2,7 @@
 
 Written by `python3 tools/reviews.py --docs` from the files under `reviews/`; don't edit it by hand.
 
-**0 of 111 checks have a review by somebody outside the project.** A review says whether its author agrees
+**0 of 113 checks have a review by somebody outside the project.** A review says whether its author agrees
 with how this suite reads the specification for one check. It is no endorsement of the suite, and a check without one says so
 here. [GOVERNANCE.md](../GOVERNANCE.md#outside-reviews) says how to become a reviewer. A disagreement stays on this page and has
 a row in the [false-positive register](FALSE-POSITIVES.md#disagreements-from-outside-reviews).
@@ -101,6 +101,7 @@ None yet.
 | C8 | 0 | no outside review |
 | C10 | 0 | no outside review |
 | C11 | 0 | no outside review |
+| C12 | 0 | no outside review |
 | C7 | 0 | no outside review |
 | R23 | 0 | no outside review |
 | R25 | 0 | no outside review |
@@ -121,6 +122,7 @@ None yet.
 | F23 | 0 | no outside review |
 | R27 | 0 | no outside review |
 | R28 | 0 | no outside review |
+| R35 | 0 | no outside review |
 | R29 | 0 | no outside review |
 | R30 | 0 | no outside review |
 | R31 | 0 | no outside review |

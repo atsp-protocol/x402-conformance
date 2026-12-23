@@ -1,0 +1,83 @@
+{
+ "evidence": "x402-conformance-evidence/2",
+ "links": {
+  "badge": "[![Tested with x402-conformance](https://img.shields.io/badge/tested%20with-x402--conformance-2ea44f)](https://github.com/atsp-protocol/x402-conformance)",
+  "contribute": "https://github.com/atsp-protocol/x402-conformance/issues/new?template=corpus-case.yml",
+  "corpus": "https://github.com/atsp-protocol/x402-conformance/tree/main/corpus",
+  "fixes": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md",
+  "repo": "https://github.com/atsp-protocol/x402-conformance",
+  "using": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md"
+ },
+ "mode": "resource-GET-only",
+ "pacing": {
+  "max_requests": null,
+  "min_interval_s": 0.0,
+  "requests": [
+   {
+    "at": "2026-12-23T00:00:00Z",
+    "method": "GET",
+    "n": 1,
+    "status": 404,
+    "url": "http://127.0.0.1:4020/gone",
+    "waited_s": 1
+   }
+  ],
+  "sent": 1
+ },
+ "provenance": {
+  "publisher": "Optitransfer",
+  "repo": "https://github.com/atsp-protocol/x402-conformance",
+  "suite": "x402-conformance",
+  "version": "2.0.0"
+ },
+ "results": [
+  {
+   "checks": [
+    {
+     "basis": "V2 HTTP transport: payment required is signalled with HTTP 402",
+     "check": "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)",
+     "detail": {
+      "body_excerpt": "{\"error\": \"not found\"}",
+      "content_type": "application/json",
+      "http": 404,
+      "payment_required_header": false,
+      "warning": "not a paid route at this time",
+      "x402_body": false
+     },
+     "pass": false,
+     "profile": "normative",
+     "severity": "warning",
+     "status": "not_applicable"
+    }
+   ],
+   "evidence": {
+    "catalogue_schema": "x402-conformance.check-catalog/2",
+    "catalogue_sha256": "ea0db43eccccf8bd5d543f89dea5668e098c49b7e416dd2f47353376582cc5a5",
+    "checks": [
+     "P1"
+    ],
+    "log_file": "run.jsonl",
+    "log_sha256": "7bb250bec68a338189b66b6d575ab279d9f5d43bc0c4421b820bdae230fef3dc",
+    "options": {},
+    "os": "linux x86_64",
+    "run_as": "cli",
+    "run_at": "2026-12-23T00:00:00Z",
+    "runtime": "python 0",
+    "source_commit": "0000000000000000000000000000000000000000",
+    "suite_version": "2.0.0",
+    "target": "http://127.0.0.1:4020/gone"
+   },
+   "http": 404,
+   "mode": "resource-GET-only",
+   "ms": 1,
+   "target": "http://127.0.0.1:4020/gone"
+  }
+ ],
+ "run_at": "2026-12-23T00:00:00Z",
+ "tool": "x402-conformance 2.0.0",
+ "versions": {
+  "python": "0",
+  "x402-conformance": "2.0.0"
+ },
+ "via": "cli-py"
+}

@@ -1,0 +1,186 @@
+{
+ "evidence": "x402-conformance-evidence/2",
+ "links": {
+  "badge": "[![Tested with x402-conformance](https://img.shields.io/badge/tested%20with-x402--conformance-2ea44f)](https://github.com/atsp-protocol/x402-conformance)",
+  "contribute": "https://github.com/atsp-protocol/x402-conformance/issues/new?template=corpus-case.yml",
+  "corpus": "https://github.com/atsp-protocol/x402-conformance/tree/main/corpus",
+  "fixes": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md",
+  "repo": "https://github.com/atsp-protocol/x402-conformance",
+  "using": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md"
+ },
+ "mode": "resource-GET-only",
+ "pacing": {
+  "max_requests": null,
+  "min_interval_s": 0.0,
+  "requests": [
+   {
+    "at": "2026-12-23T00:00:00Z",
+    "method": "GET",
+    "n": 1,
+    "status": 402,
+    "url": "http://127.0.0.1:4020/paid",
+    "waited_s": 1
+   }
+  ],
+  "sent": 1
+ },
+ "provenance": {
+  "publisher": "Optitransfer",
+  "repo": "https://github.com/atsp-protocol/x402-conformance",
+  "suite": "x402-conformance",
+  "version": "2.0.0"
+ },
+ "results": [
+  {
+   "checks": [
+    {
+     "basis": "V2 HTTP transport: payment required is signalled with HTTP 402",
+     "check": "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)",
+     "detail": {
+      "http": 402
+     },
+     "pass": true,
+     "profile": "normative",
+     "severity": "error"
+    },
+    {
+     "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning)",
+     "check": "P12 the first 402 arrives within 10 seconds (no rule in the pinned spec: a warning)",
+     "detail": {
+      "limit_ms": 10000,
+      "ms": 1
+     },
+     "pass": true,
+     "profile": "resilience",
+     "severity": "warning"
+    },
+    {
+     "basis": "V2 HTTP transport: PAYMENT-REQUIRED carries base64 JSON; V1 5.1 body",
+     "check": "P2 the PaymentRequired object is present and decodes (V2: base64 JSON in PAYMENT-REQUIRED; V1: JSON body)",
+     "detail": {
+      "error": null,
+      "found_in": "PAYMENT-REQUIRED header"
+     },
+     "pass": true,
+     "profile": "normative",
+     "severity": "error"
+    },
+    {
+     "basis": "The spec sets no header budget; Node fetch fails above 16 KB of headers and aiohttp near 8 KB",
+     "check": "P6 the PAYMENT-REQUIRED header fits common client limits (warning above 8 KB, error above 16 KB)",
+     "detail": {
+      "all_headers_bytes": 1007,
+      "bytes": 936,
+      "error_above": 16384,
+      "line_bytes": 954,
+      "warn_above": 8192
+     },
+     "pass": true,
+     "profile": "resilience",
+     "severity": "warning"
+    },
+    {
+     "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning)",
+     "check": "P11 a JSON body sent beside PAYMENT-REQUIRED carries the same terms as the header (the pinned spec leaves the body to the server: a warning)",
+     "detail": {
+      "compared": 0,
+      "note": "the body states no accepts[]"
+     },
+     "pass": true,
+     "profile": "resilience",
+     "severity": "warning"
+    },
+    {
+     "basis": "V2 5.1.2: x402Version, resource and accepts are required",
+     "check": "P3 PaymentRequired has x402Version, resource and a non-empty accepts[] (V2 5.1.2; V1 5.1)",
+     "detail": {
+      "problems": [],
+      "x402Version": 2
+     },
+     "pass": true,
+     "profile": "normative",
+     "severity": "error"
+    },
+    {
+     "basis": "V2 5.1.2: required accepts fields; amount in atomic token units",
+     "check": "P4 every accepts[] entry has the required fields with valid types (V2 5.1.2; V1 5.1)",
+     "detail": {
+      "accepts": 2,
+      "problems": []
+     },
+     "pass": true,
+     "profile": "normative",
+     "severity": "error"
+    },
+    {
+     "basis": "EVM exact: extra.name and extra.version; SVM exact: extra.feePayer",
+     "check": "P5 scheme-specific extra fields are present (EVM exact: name and version; SVM exact: feePayer)",
+     "detail": {
+      "problems": []
+     },
+     "pass": true,
+     "profile": "normative",
+     "severity": "error"
+    },
+    {
+     "basis": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract",
+     "check": "P15 an EVM exact offer states its token's own EIP-712 domain name and version (EVM exact: extra.name and extra.version; graded for the tokens the suite has read from their contracts)",
+     "detail": {
+      "graded": 1,
+      "problems": []
+     },
+     "pass": true,
+     "profile": "normative",
+     "severity": "error"
+    },
+    {
+     "basis": "V2 6.1: extra.paymentFlow MUST be present when the resolved flow is not authorization (a warning: the upto SVM scheme spec allows omitting it)",
+     "check": "P7 an accepts[] entry whose payment flow is not authorization declares extra.paymentFlow (V2 6.1)",
+     "detail": {
+      "problems": []
+     },
+     "pass": true,
+     "profile": "normative",
+     "severity": "warning"
+    }
+   ],
+   "evidence": {
+    "catalogue_schema": "x402-conformance.check-catalog/2",
+    "catalogue_sha256": "ea0db43eccccf8bd5d543f89dea5668e098c49b7e416dd2f47353376582cc5a5",
+    "checks": [
+     "P1",
+     "P12",
+     "P2",
+     "P6",
+     "P11",
+     "P3",
+     "P4",
+     "P5",
+     "P15",
+     "P7"
+    ],
+    "log_file": "run.jsonl",
+    "log_sha256": "0372676a79835849493e478d63ca97c8b92850d082b787d30d7aad9145487d2e",
+    "options": {},
+    "os": "linux x86_64",
+    "run_as": "cli",
+    "run_at": "2026-12-23T00:00:00Z",
+    "runtime": "python 0",
+    "source_commit": "0000000000000000000000000000000000000000",
+    "suite_version": "9.9.9",
+    "target": "http://127.0.0.1:4020/paid"
+   },
+   "http": 402,
+   "mode": "resource-GET-only",
+   "ms": 1,
+   "target": "http://127.0.0.1:4020/paid"
+  }
+ ],
+ "run_at": "2026-12-23T00:00:00Z",
+ "tool": "x402-conformance 2.0.0",
+ "versions": {
+  "python": "0",
+  "x402-conformance": "2.0.0"
+ },
+ "via": "cli-py"
+}

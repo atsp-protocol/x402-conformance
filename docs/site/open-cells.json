@@ -52,7 +52,10 @@
   },
   {
    "id": "C4",
-   "ways": []
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
   },
   {
    "id": "C5",
@@ -91,6 +94,13 @@
   },
   {
    "id": "C11",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C12",
    "ways": [
     "typescript_cli",
     "library"
@@ -718,6 +728,14 @@
    ]
   },
   {
+   "id": "R35",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
    "id": "S0",
    "ways": [
     "python_cli",
@@ -920,7 +938,8 @@
     "R30",
     "R31",
     "R32",
-    "R33"
+    "R33",
+    "R35"
    ]
   },
   {
@@ -956,7 +975,8 @@
     "R14",
     "R20a",
     "R20c",
-    "R28"
+    "R28",
+    "R35"
    ]
   },
   {
@@ -983,12 +1003,6 @@
  "open": [
   {
    "kind": "check",
-   "name": "C4",
-   "open": "nothing a user can run reaches it",
-   "reason": "a model in the suite's own tests: no client can be given to it yet"
-  },
-  {
-   "kind": "check",
    "name": "F16",
    "open": "nothing a user can run reaches it",
    "reason": "graded in the suite's own tests: against a real facilitator it needs a signed payment for a network that facilitator does not offer"
@@ -1012,5 +1026,5 @@
    "reason": "its rules are held in the suite's own tests (`src/x402conf/extensions.py`); no check of the catalogue grades it yet"
   }
  ],
- "count": 5
+ "count": 4
 }

@@ -1,0 +1,194 @@
+{
+ "tool": "x402-conformance-svm 2.0.0",
+ "run_at": "2026-12-23T00:00:00Z",
+ "target": "http://127.0.0.1:4020/paid",
+ "mode": "resource-GET-only",
+ "checks": [
+  {
+   "check": "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)",
+   "pass": true,
+   "status": "pass",
+   "severity": "error",
+   "detail": {
+    "http": 402
+   },
+   "profile": "normative",
+   "basis": "V2 HTTP transport: payment required is signalled with HTTP 402"
+  },
+  {
+   "check": "P12 the first 402 arrives within 10 seconds (no rule in the pinned spec: a warning)",
+   "pass": true,
+   "status": "pass",
+   "severity": "warning",
+   "detail": {
+    "ms": 1,
+    "limit_ms": 10000
+   },
+   "profile": "resilience",
+   "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning)"
+  },
+  {
+   "check": "P2 the PaymentRequired object is present and decodes (V2: base64 JSON in PAYMENT-REQUIRED; V1: JSON body)",
+   "pass": true,
+   "status": "pass",
+   "severity": "error",
+   "detail": {
+    "found_in": "PAYMENT-REQUIRED header",
+    "error": null
+   },
+   "profile": "normative",
+   "basis": "V2 HTTP transport: PAYMENT-REQUIRED carries base64 JSON; V1 5.1 body"
+  },
+  {
+   "check": "P6 the PAYMENT-REQUIRED header fits common client limits (warning above 8 KB, error above 16 KB)",
+   "pass": true,
+   "status": "pass",
+   "severity": "warning",
+   "detail": {
+    "bytes": 936,
+    "warn_above": 8192,
+    "error_above": 16384,
+    "line_bytes": 954,
+    "all_headers_bytes": 1007
+   },
+   "profile": "resilience",
+   "basis": "The spec sets no header budget; Node fetch fails above 16 KB of headers and aiohttp near 8 KB"
+  },
+  {
+   "check": "P11 a JSON body sent beside PAYMENT-REQUIRED carries the same terms as the header (the pinned spec leaves the body to the server: a warning)",
+   "pass": true,
+   "status": "pass",
+   "severity": "warning",
+   "detail": {
+    "compared": 0,
+    "note": "the body states no accepts[]"
+   },
+   "profile": "resilience",
+   "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning)"
+  },
+  {
+   "check": "P3 PaymentRequired has x402Version, resource and a non-empty accepts[] (V2 5.1.2; V1 5.1)",
+   "pass": true,
+   "status": "pass",
+   "severity": "error",
+   "detail": {
+    "x402Version": 2,
+    "problems": []
+   },
+   "profile": "normative",
+   "basis": "V2 5.1.2: x402Version, resource and accepts are required"
+  },
+  {
+   "check": "P4 every accepts[] entry has the required fields with valid types (V2 5.1.2; V1 5.1)",
+   "pass": true,
+   "status": "pass",
+   "severity": "error",
+   "detail": {
+    "accepts": 2,
+    "problems": []
+   },
+   "profile": "normative",
+   "basis": "V2 5.1.2: required accepts fields; amount in atomic token units"
+  },
+  {
+   "check": "P5 scheme-specific extra fields are present (EVM exact: name and version; SVM exact: feePayer)",
+   "pass": true,
+   "status": "pass",
+   "severity": "error",
+   "detail": {
+    "problems": []
+   },
+   "profile": "normative",
+   "basis": "EVM exact: extra.name and extra.version; SVM exact: extra.feePayer"
+  },
+  {
+   "check": "P15 an EVM exact offer states its token's own EIP-712 domain name and version (EVM exact: extra.name and extra.version; graded for the tokens the suite has read from their contracts)",
+   "pass": true,
+   "status": "pass",
+   "severity": "error",
+   "detail": {
+    "graded": 1,
+    "problems": []
+   },
+   "profile": "normative",
+   "basis": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract"
+  },
+  {
+   "check": "P7 an accepts[] entry whose payment flow is not authorization declares extra.paymentFlow (V2 6.1)",
+   "pass": true,
+   "status": "pass",
+   "severity": "warning",
+   "detail": {
+    "problems": []
+   },
+   "profile": "normative",
+   "basis": "V2 6.1: extra.paymentFlow MUST be present when the resolved flow is not authorization (a warning: the upto SVM scheme spec allows omitting it)"
+  }
+ ],
+ "pacing": {
+  "min_interval_s": 5,
+  "max_requests": null,
+  "sent": 1,
+  "requests": [
+   {
+    "n": 1,
+    "at": "2026-12-23T00:00:00Z",
+    "method": "GET",
+    "url": "http://127.0.0.1:4020/paid",
+    "waited_ms": 0,
+    "status": 402
+   }
+  ]
+ },
+ "schema": "x402-conformance.report/1",
+ "via": "cli-ts",
+ "kind": "resource-402",
+ "provenance": {
+  "suite": "x402-conformance",
+  "version": "2.0.0",
+  "publisher": "Optitransfer",
+  "repo": "https://github.com/atsp-protocol/x402-conformance",
+  "run": {
+   "suite_version": "2.0.0",
+   "source_commit": "0000000000000000000000000000000000000000",
+   "catalogue_schema": "x402-conformance.check-catalog/2",
+   "catalogue_sha256": "ea0db43eccccf8bd5d543f89dea5668e098c49b7e416dd2f47353376582cc5a5",
+   "checks": [
+    "P1",
+    "P12",
+    "P2",
+    "P6",
+    "P11",
+    "P3",
+    "P4",
+    "P5",
+    "P15",
+    "P7"
+   ],
+   "target": "http://127.0.0.1:4020/paid",
+   "run_as": "cli",
+   "os": "linux x86_64",
+   "runtime": "node 0",
+   "options": {},
+   "run_at": "2026-12-23T00:00:00Z",
+   "log_file": "run.jsonl",
+   "log_sha256": "6452c6cc5ac12e6eb923ea373a83d5e52903473500f313895eef2847913dfc30"
+  }
+ },
+ "summary": {
+  "checks": 10,
+  "failed": 0,
+  "failed_ids": [],
+  "unsupported": false,
+  "passed": 10,
+  "unsupported_ids": []
+ },
+ "links": {
+  "repo": "https://github.com/atsp-protocol/x402-conformance",
+  "fixes": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md",
+  "corpus": "https://github.com/atsp-protocol/x402-conformance/tree/main/corpus",
+  "contribute": "https://github.com/atsp-protocol/x402-conformance/issues/new?template=corpus-case.yml",
+  "using": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md",
+  "badge": "[![Tested with x402-conformance](https://img.shields.io/badge/tested%20with-x402--conformance-2ea44f)](https://github.com/atsp-protocol/x402-conformance)"
+ }
+}

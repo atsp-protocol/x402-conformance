@@ -3,6 +3,7 @@
 // any other and can become a corpus case unchanged.
 import { readFileSync } from "node:fs";
 import { CATALOG } from "./catalog.js";
+import { buyerFacts, type BuyerFacts } from "./buyer-facts.js";
 import { evidenceOf, type Evidence, type RunFacts } from "./evidence.js";
 import { provenance, type Provenance } from "./provenance.js";
 
@@ -54,6 +55,8 @@ export interface Report {
   provenance: Provenance;
   /** What produced it: release, commit, catalogue, checks, runtime, options and log (XC-387). */
   evidence?: Evidence;
+  /** What a buyer's program acts on, restated from the results (XC-407): in a report about a paid route. */
+  buyer_facts?: BuyerFacts;
   results: CheckResult[];
   summary: { checks: number; failed: number; failed_ids: string[]; unsupported: boolean; not_applicable?: string[];
     /** Checks that passed; an unsupported check is never counted here (XC-140). */
@@ -84,7 +87,8 @@ export function makeReport(kind: Kind, target: string, results: Array<Parameters
   const run_at = new Date().toISOString();
   return {
     schema: REPORT_SCHEMA, tool: "x402-conformance-svm", version: VERSION, via, kind, run_at,
-    target, provenance: provenance(VERSION), evidence: evidenceOf(rs, target, via, VERSION, run_at, facts), results: rs,
+    target, provenance: provenance(VERSION), evidence: evidenceOf(rs, target, via, VERSION, run_at, facts),
+    ...(kind === "resource-402" || kind === "resource-server" ? { buyer_facts: buyerFacts(rs, facts?.required) } : {}), results: rs,
     summary: { checks: rs.length, failed: failed.length, failed_ids: failed.map((r) => checkId(r.check)),
       unsupported: unsupportedIds.length > 0, ...(na.length ? { not_applicable: na } : {}),
       passed: rs.filter((r) => r.pass && r.status === "pass").length, unsupported_ids: unsupportedIds },

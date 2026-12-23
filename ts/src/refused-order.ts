@@ -8,10 +8,10 @@
 // with a 4xx is a completion. A 402 after a payment is the protocol's own answer and is not graded; a refusal before the
 // payment was verified is P14's; a handler that fails, redirects or throws is R15's.
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
-import type { DeliveryOptions } from "./delivery.js";
+import { refuseDelivery, type DeliveryOptions } from "./delivery.js";
 import type { Double } from "./double.js";
 import { fetchNoFollow } from "./nofollow.js";
-import type { Result } from "./probe.js";
+import { methodDetail, routeInit, type Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
 import { whyNotPaid } from "./signer.js";
 
@@ -21,20 +21,22 @@ const NO_RULE = "V2 6.1: funds move only after the resource completes successful
   + "completion it does not say, so this is a warning";
 
 export interface RefusedOrder extends Result { severity: "warning" }
-const answer = (status: Result["status"], detail: Record<string, unknown>): RefusedOrder[] =>
-  [{ check: R33, pass: status === "pass", status, severity: "warning", detail: { ...detail, basis: NO_RULE } }];
 
-/** Runs R33 on `url`: a paid GET route of a server wired to `double`, whose handler refuses the request with a 4xx. */
+/** Runs R33 on `url`: a paid route of a server wired to `double`, whose handler refuses the request with a 4xx. A GET, or the
+ * method, body and content type of `opts` (XC-420). */
 export async function probeRefusedOrder(url: string, double: Double, opts: DeliveryOptions = {}): Promise<RefusedOrder[]> {
+  refuseDelivery([url], opts);
+  const answer = (status: Result["status"], detail: Record<string, unknown>): RefusedOrder[] =>
+    [{ check: R33, pass: status === "pass", status, severity: "warning", detail: { ...detail, ...methodDetail(opts), basis: NO_RULE } }];
   const ms = opts.timeoutMs ?? 15_000;
-  const get = async (headers: Record<string, string> = {}) => {
+  const ask = async (headers: Record<string, string> = {}) => {
     try {
-      const r = await fetchNoFollow(url, { headers, signal: AbortSignal.timeout(ms) });
+      const r = await fetchNoFollow(url, { ...routeInit(opts, headers), signal: AbortSignal.timeout(ms) });
       return { status: r.status, headers: r.headers, body: (await r.text()).slice(0, 65536) };
     } catch { return { status: 0, headers: new Headers(), body: "" }; }
   };
   double.mode = "reference";
-  const unpaid = await get();
+  const unpaid = await ask();
   let required: any = null;
   try { required = decodePaymentRequiredHeader(unpaid.headers.get("payment-required") ?? ""); } catch { required = null; }
   const accepted = required?.accepts?.find((a: any) => a.scheme === "exact" && (!opts.network || a.network === opts.network));
@@ -44,7 +46,7 @@ export async function probeRefusedOrder(url: string, double: Double, opts: Deliv
   const notPaid = whyNotPaid(accepted, url, opts.operatorPermission);
   if (notPaid) return answer("unsupported", { unpaid_status: 402, reason: notPaid });
   const calls = double.calls.length, successes = double.successes.length;
-  const paid = await get({ "PAYMENT-SIGNATURE": encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
+  const paid = await ask({ "PAYMENT-SIGNATURE": encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
     payload: freshPayload(accepted) } as any) });
   await new Promise((ok) => setTimeout(ok, 250));   // a server that settles after it answered has done so by now
   const asked = double.calls.slice(calls).map((c) => c.path);

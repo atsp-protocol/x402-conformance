@@ -6,7 +6,7 @@ import { probeIdenticalPayment } from "../src/same-payment.js";
 import { startGapServer, type GapFault } from "../example/gap-server.js";
 import type { Result } from "../src/probe.js";
 
-const one = (rs: Result[]) => rs[0];
+const one = (rs: Result[]) => rs.find((r) => r.check.startsWith("R28 "))!;
 async function run(fault: GapFault) {
   const double = await startDouble(0);
   const srv = await startGapServer(double.url, fault, BASE_SEPOLIA);

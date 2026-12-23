@@ -29,7 +29,7 @@ FAMILY = {
     "D": "A facilitator's discovery API (Bazaar), GET only",
     "G": "An A2A agent's paid skill, against the HTTP route it mirrors",
     "R": "Resource server behind the facilitator double",
-    "C": "Client, through a recording proxy; C4 is a model in the suite's own tests and grades no client",
+    "C": "Client, through a recording proxy; C4 ends a client that runs as a program, and starts it again",
     "U": "The upto scheme on a paid route, behind the scheme double",
     "B": "The batch-settlement scheme on a paid route and its redemption runs, behind the scheme double",
     "X": "Paid MCP tools, over the MCP transport (JSON-RPC over Streamable HTTP)",
@@ -55,7 +55,6 @@ RUNS["F16"] = "`python3 -m unittest tests.test_offline.F16`"
 # A model takes no part of the suite and nothing of the reader's. tools/check_admission.py lets an entry be one only with
 # these words (XC-415).
 MODEL = "a model in the suite's own tests that can't be pointed at anything of yours"
-RUNS["C4"] = f"{MODEL}: `node --test` on `ts/test/c4-resume.test.ts`"
 for _i in ("R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"):
     RUNS[_i] = ("`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, "
                 "MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)")
@@ -72,16 +71,18 @@ RUNS["R20c"] = RUNS["R20d"] = "`x402conf-svm probe --retry`, Action `retry` (ser
 LIB = {"R12": "probeParallel", "R13": "probeReplicas", "R15": "probeDelivery", "R16": "probeHead", "R16a": "probeUnpaidHead",
        "R17": "probeCacheLeak", "R18": "probePending", "R19": "probeFlows", "R21": "probePreempt",
        "R22": "probeStatus", "R23": "probeAbort", "R24": "probeMalformedHeader", "R27": "probeVerifyFaults",
-       "R28": "probeIdenticalPayment", "R29": "probeUnpaidExecution", "R30": "probeSettlementResponse",
-       "R31": "probeDuplicateHeaders", "R33": "probeRefusedOrder", "R11g": "probeBodyBinding",
+       "R28": "probeIdenticalPayment", "R35": "probeIdenticalPayment", "R29": "probeUnpaidExecution",
+       "R30": "probeSettlementResponse", "R31": "probeDuplicateHeaders", "R33": "probeRefusedOrder", "R11g": "probeBodyBinding",
        "X1": "checkMcpPaymentRequired",
        "X2": "probeMcpTransport"}
 for _i, _fn in LIB.items():
     RUNS[_i] = f"library only: `{_fn}` from `x402-conformance-svm`"
 # XC-392: from the command line against a client the user starts, or as a library call; both on loopback
 CLIENT = {"C1": "checkClientHandles402", "C2": "checkClientOfferPolicy", "C3": "checkClientKeepsV2",
+          "C4": "checkClientResumes",
           "C5": "checkClientRejectsPaymentRequiredContent", "C6": "checkClientReportsPrice", "C7": "checkClientRedirect",
-          "C8": "checkClientHeaderEncoding", "C10": "checkClientEchoesExtensions", "C11": "checkClientStopsPaying"}
+          "C8": "checkClientHeaderEncoding", "C10": "checkClientEchoesExtensions", "C11": "checkClientStopsPaying",
+          "C12": "checkClientKeepsTerms"}
 for _i, _fn in CLIENT.items():
     RUNS[_i] = f"`x402conf-svm client`, and `{_fn}` from `x402-conformance-svm`, loopback"
 # XC-393: from the command line with what each needs
@@ -89,7 +90,7 @@ for _i, _flag in {"R11g": "--body-cheap", "R13": "--replica", "R15": "--error-ro
                   "R22": "--status-route", "R29": "--executed", "R31": "--extended"}.items():
     RUNS[_i] = f"`x402conf-svm probe {_flag}`, and `{LIB[_i]}` from `x402-conformance-svm`"
 RUNS["X2"] = f"`x402conf-svm mcp --paid`, and `{LIB['X2']}` from `x402-conformance-svm`"
-FULL = ("R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30")
+FULL = ("R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30", "R35")
 for _i in FULL:
     RUNS[_i] = f"`x402conf-svm probe --full`, Action `full`, and `{LIB[_i]}` from `x402-conformance-svm`"
 RUNS["R32"] = "`x402conf-svm probe --browser`, Action `browser`, and `probeBrowserClient` from `x402-conformance-svm`"
@@ -179,7 +180,9 @@ ROUTES["D1"] = _route(["live_read_only", "hosted"], "a facilitator's base URL", 
                       hosted=(FULL_TOOL,))
 ROUTES["P14"] = _route(["live_read_only"], "a paid URL, with the method and the body the route is declared to take",
                        ["POST"], permission=OFF_LOOPBACK)
-ROUTES["P17"] = _route(["live_read_only"], "your own list of what you advertise (docs/ADVERTISED.md)", ["GET"])
+ROUTES["P17"] = _route(["live_read_only"], "your own list of what you advertise (docs/ADVERTISED.md)",
+                       ["GET", "POST"],
+                       permission="off loopback, for a row with POST, PUT or PATCH: --operator-permission")
 ROUTES["G1"] = _route(["live_read_only"], "an A2A agent's URL and the HTTP route it mirrors", ["POST", "GET"],
                       permission=OFF_LOOPBACK)
 ROUTES["X1"] = _route(["live_read_only"], "a paid MCP server's Streamable HTTP URL and a tool name", ["POST"],
@@ -189,14 +192,12 @@ for _i in (i for i in RUNS if i.startswith("C")):
     ROUTES[_i] = _route(["fault_injected_local"], "your x402 client, called against a loopback server", [], keys=THROWAWAY)
 for _i in CLIENT:
     ROUTES[_i]["keys"] = "your client's own: give it one that holds nothing, never one with money"
-ROUTES["C4"] = _route(["fault_injected_local"], "nothing of yours: a model in the suite's own tests, which grades no "
-                      "client", [])
 
 # The statuses a result can carry besides pass and fail.
 #   unsupported     nothing was graded: the target offers nothing this check can grade, or it was not run
 #   not_applicable  the check does not apply to this target
-NOT_APPLICABLE = {"P1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11"}
-NEVER_UNSUPPORTED = {i for i in RUNS if i[0] in "SFP"} | {"C4"}
+NOT_APPLICABLE = {"P1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11", "C12", "R28"}
+NEVER_UNSUPPORTED = {i for i in RUNS if i[0] in "SFP"}
 
 
 def statuses(i: str) -> list[str]:

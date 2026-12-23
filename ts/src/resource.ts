@@ -60,6 +60,24 @@ function positive(pattern: RegExp, s: string): boolean {
   return m !== null && /[1-9]/.test((m[1] ?? "") + (m[2] ?? ""));
 }
 
+/** A seller's text: both suites quote it as a JSON string in ASCII, nothing raw (as Python's json.dumps writes it). */
+const quoted = (s: string) => JSON.stringify(s).replace(/[\u007f-\uffff]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+
+/** XC-417: an exact offer whose payTo nobody can be paid at. V2 5.1.2 allows a role word there, so it is no failure. */
+function payToWarning(a: Record<string, any>): string | null {
+  const net = a.network, to = a.payTo;
+  if (a.scheme !== "exact" || typeof net !== "string" || typeof to !== "string" || !to) return null;
+  const evm = net.startsWith("eip155:");
+  if (!evm && !net.startsWith("solana:")) return null;
+  const good = evm ? /^0x[0-9a-fA-F]{40}$/.test(to) : isSolanaPubkey(to);
+  const zero = evm ? to.toLowerCase() === "0x" + "0".repeat(40) : to === "1".repeat(32);
+  if (good && !zero) return null;
+  const what = zero ? `is the zero address of ${net}, so a payment to it fails or is lost`
+    : `is no address on ${net} (${evm ? "0x and 40 hexadecimal digits" : "32 bytes in base58"})`;
+  return `payTo ${quoted(Array.from(to).slice(0, 64).join(""))} ${what}. The spec allows a role word such as merchant there, so it was not `
+    + "graded as a failure; a stock client cannot pay to it";
+}
+
 /** [problem, warning] for an accepts[] entry's amount under P4: at most one of them is set. */
 function amountFinding(a: Record<string, any>, amountKey: string, version: number): [string | null, string | null] {
   const amt = a[amountKey];
@@ -398,7 +416,7 @@ export function check402(resp: Answer): CheckResult[] {
   const warns = (accepts as unknown[]).flatMap((a, i) => {
     if (!obj(a)) return [];
     const [, w] = amountFinding(a, version === 2 ? "amount" : "maxAmountRequired", version);
-    return w ? [{ index: i, network: a.network ?? null, severity: "warning", warning: w }] : [];
+    return [w, payToWarning(a)].filter((x) => x !== null).map((warning) => ({ index: i, network: a.network ?? null, severity: "warning", warning }));
   });
   if (warns.length) p4.warnings = warns.slice(0, 10);
   out.push(r(P4, bad.length === 0, p4));
@@ -413,8 +431,7 @@ export function check402(resp: Answer): CheckResult[] {
     const p15: Record<string, unknown> = { graded, problems: wrong.slice(0, 10) };
     if (wrong.length) {
       const w = wrong[0] as any;
-      // a seller's text: both suites quote it as a JSON string in ASCII, nothing raw (as Python's json.dumps writes it)
-      const q = (s: string) => JSON.stringify(s).replace(/[\u007f-\uffff]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+      const q = quoted;
       p15.error = `offer ${w.index} states the EIP-712 domain ${q(w.offered.name)} version ${q(w.offered.version)}; ` +
         `the token contract ${w.asset} on ${w.network} signs under ${q(w.token.name)} version ${q(w.token.version)}, ` +
         "so every payment for it is refused";
@@ -457,6 +474,14 @@ export async function fetch402(url: string, opts: { timeoutMs?: number; via?: Vi
   return { status: res.status, headers, body: buf.toString("utf8"), url, ms: Date.now() - t0 };
 }
 
+/** The PaymentRequired of a 402 answer, the header first and then a V1 body; undefined when there is none to read. */
+export function requiredOf(answer: Answer): unknown {
+  try {
+    const h = answer.headers["payment-required"], pr: any = h ? decodeHeader(h.trim()) : JSON.parse(answer.body);
+    return pr && typeof pr === "object" && !Array.isArray(pr) && (h || pr.x402Version === 1) ? pr : undefined;
+  } catch { return undefined; }
+}
+
 /** P1-P7 against a URL: one unpaid request (GET, or the method and body given for a route paid on POST only), never
  * a payment. Each result names the method when it is not GET (XC-145). */
 export async function checkPaymentRequired(url: string,
@@ -466,7 +491,8 @@ export async function checkPaymentRequired(url: string,
   try {
     const answer = await fetch402(url, opts);
     const p14 = declaredRequest(answer.status, opts.method, opts.body);
-    return makeReport("resource-402", url, tagMethod([...check402(answer), ...(p14 ? [p14] : [])] as any, opts) as any, via);
+    return makeReport("resource-402", url, tagMethod([...check402(answer), ...(p14 ? [p14] : [])] as any, opts) as any, via, undefined,
+      { required: answer.status === 402 ? requiredOf(answer) : undefined });
   } catch (e) {
     return makeReport("resource-402", url, unreadable(e), via);
   }

@@ -4,7 +4,7 @@
 // completes successfully (V2 6.1), so each must end with zero /settle calls and no PAYMENT-RESPONSE.
 import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
-import type { Result } from "./probe.js";
+import { refuseRoute, routeInit, tagMethod, type Result, type RouteRequest } from "./probe.js";
 import { freshPayload } from "./retry.js";
 import { type OperatorPermission, whyNotPaid } from "./signer.js";
 
@@ -14,11 +14,21 @@ export const R15 = "R15 a paid request whose handler fails (5xx), redirects (3xx
 /** The failing routes to pay: any subset; a route left out is reported as not graded. */
 export interface FailingRoutes { error?: string; redirect?: string; throws?: string }
 
-export interface DeliveryOptions extends OperatorPermission { network?: string; timeoutMs?: number }
+/** `method` (POST, PUT or PATCH), `body` and `contentType` are for a route that is paid on that method (XC-420): the unpaid and the
+ * paid request alike carry them. Without them both are a GET. */
+export interface DeliveryOptions extends OperatorPermission, RouteRequest { network?: string; timeoutMs?: number }
+
+/** Refuses, before anything is sent, a method R15 and R33 do not send, a body with GET, and an unpaid POST to a host off
+ * loopback without the operator's permission: it can do something. */
+export function refuseDelivery(urls: readonly (string | undefined)[], opts: DeliveryOptions): void {
+  const m = (opts.method ?? "GET").toUpperCase();
+  if (!["GET", "POST", "PUT", "PATCH"].includes(m)) throw new RangeError(`R15 and R33 send GET, POST, PUT or PATCH (got ${m})`);
+  refuseRoute(urls, opts);
+}
 
 async function payOnce(url: string, double: Double, opts: DeliveryOptions) {
   const t = opts.timeoutMs ?? 15_000;
-  const r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(t) }).catch(() => null);
+  const r = await fetch(url, { ...routeInit(opts), redirect: "manual", signal: AbortSignal.timeout(t) }).catch(() => null);
   const h = r?.headers.get("payment-required");
   let required: any = null;
   try { required = h ? decodePaymentRequiredHeader(h) : null; } catch { required = null; }
@@ -31,7 +41,7 @@ async function payOnce(url: string, double: Double, opts: DeliveryOptions) {
   const before = { calls: double.calls.filter((c) => c.path === "/settle").length, ok: double.successes.length };
   const sig = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
     payload: freshPayload(accepted) } as any);
-  const paid = await fetch(url, { headers: { "PAYMENT-SIGNATURE": sig }, redirect: "manual", signal: AbortSignal.timeout(t) })
+  const paid = await fetch(url, { ...routeInit(opts, { "PAYMENT-SIGNATURE": sig }), redirect: "manual", signal: AbortSignal.timeout(t) })
     .catch((e) => ({ status: 0, headers: new Headers(), error: String(e) }) as any);
   await new Promise((ok) => setTimeout(ok, 250));   // a server that settles after it answered has done so by now
   const settleCalls = double.calls.filter((c) => c.path === "/settle").length - before.calls;
@@ -41,6 +51,7 @@ async function payOnce(url: string, double: Double, opts: DeliveryOptions) {
 
 /** Runs R15 against the failing routes of a server wired to `double`. */
 export async function probeDelivery(routes: FailingRoutes, double: Double, opts: DeliveryOptions = {}): Promise<Result[]> {
+  refuseDelivery([routes.error, routes.redirect, routes.throws], opts);
   const cases: Record<string, unknown> = {};
   let graded = 0;
   let pass = true;
@@ -60,6 +71,6 @@ export async function probeDelivery(routes: FailingRoutes, double: Double, opts:
     else if (c.settle_calls > 0) errors.push(`${name}: the server called /settle for a request it did not serve (answered ${c.status})`);
   }
   if (!graded) pass = false;
-  return [{ check: R15, pass, status: graded ? (pass ? "pass" : "fail") : "unsupported",
-    detail: { cases, ...(errors.length ? { error: errors.join("; ") } : {}) } }];
+  return tagMethod([{ check: R15, pass, status: graded ? (pass ? "pass" : "fail") : "unsupported",
+    detail: { cases, ...(errors.length ? { error: errors.join("; ") } : {}) } }], opts);
 }

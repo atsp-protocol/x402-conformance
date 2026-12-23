@@ -96,7 +96,7 @@ class X402:
                 os.environ.pop(H.VIA_ENV, None)
             else:
                 os.environ[H.VIA_ENV] = old
-        return self._keep(C.make_report("resource-402", url, run["checks"], via=VIA))
+        return self._keep(C.make_report("resource-402", url, run["checks"], via=VIA, facts=run.get("buyer_facts")))
 
     def probe(self, resource_url: str, *, start: str | None = None, network: str = "auto", port: int = 4402,
               timeout: float = 600) -> dict[str, Any]:
@@ -120,7 +120,7 @@ class X402:
             with open(out) as f:
                 doc = json.load(f)
         return self._keep(C.make_report("resource-server", resource_url, doc.get("results", []), via=VIA,
-                                        error=doc.get("error")))
+                                        error=doc.get("error"), facts=doc.get("buyer_facts")))
 
     @staticmethod
     def assert_passed(report: dict[str, Any]) -> None:

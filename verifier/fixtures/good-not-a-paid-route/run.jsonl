@@ -1,0 +1,2 @@
+{"schema": "x402-conformance.request-log/1", "written_by": "x402-conformance 2.0.0"}
+{"n": 1, "at": "2026-12-23T00:00:00Z", "method": "GET", "url": "http://127.0.0.1:4020/gone", "request_headers": [["Accept", "application/json"], ["User-agent", "x402-conformance/2.0.0 (+https://github.com/atsp-protocol/x402-conformance; via=cli-py)"]], "request_body": null, "status": 404, "headers": [["Content-Type", "application/json"], ["Content-Length", "22"]], "body": "{\"error\": \"not found\"}", "body_bytes_read": 22}

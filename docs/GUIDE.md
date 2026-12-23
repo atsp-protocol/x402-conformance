@@ -119,7 +119,10 @@ for a route paid on POST only), any network, V1 or V2:**
 - **P9** the bazaar discovery `info` in the 402 (the `info.input` example) doesn't validate against the `schema` that
   ships with it, so a catalog that validates it may skip the listing (only when the 402 carries the extension)
 - **P10** with `--well-known`: the host's `/.well-known/x402` doesn't list the paid URL, lists URLs off its own host,
-  or declares terms no live offer matches (warning; one extra `GET` per origin)
+  or declares terms no live offer matches (warning; one extra `GET` per origin). Only that one address is asked. A 404
+  there is no fault, since no manifest is owed, and P10 grades nothing; the run says so in a line and in its `manifests`
+  list. Some sellers serve `/.well-known/x402.json`: name a manifest at another address of the same origin with
+  `--well-known-url URL`
 - **P11** a JSON body beside `PAYMENT-REQUIRED` states another network, asset, recipient or amount than the header
   (warning; the spec leaves the body to the server, and a client that reads it is misled)
 - **P12** the 402 took more than 10 seconds (warning; the spec sets no time, and many clients stop waiting by then)
@@ -205,7 +208,8 @@ Your server must:
   or name the transaction (in `PAYMENT-RESPONSE` or the body), so the buyer who has paid can reconcile; it runs only
   with a fault hook you wire on loopback (`probeSettleFault`)
 - **R33** not charge an order that its own handler refuses with a 4xx, such as a 400 for a wrong order, or name the
-  transaction in that answer; you give it one route that refuses (`probeRefusedOrder`; a warning)
+  transaction in that answer; you give it one route that refuses (`probeRefusedOrder`; a warning). Both R15 and R33 take a
+  route that is paid on POST, PUT or PATCH, with `method`, `body` and `contentType`
 
 On a paid route that declares sign-in-with-x, your server must (`probeSiwx`):
 - **W1** check the message's `domain` and `uri` against its configured public origin, never against `Host` or
@@ -214,7 +218,7 @@ On a paid route that declares sign-in-with-x, your server must (`probeSiwx`):
 - **W3** refuse a message whose `issuedAt` is over five minutes old or in the future, or whose `expirationTime` has
   passed
 
-Your client must (`x402conf-svm client --start "<command>"` checks all but C4 against a client you start,
+Your client must (`x402conf-svm client --start "<command>"` checks all of them against a client you start,
 [USING.md](USING.md#check-your-client-from-the-command-line)):
 - **C1** never hand a 402 to its caller as a success: pay and get a 2xx, or reject with an error
   (`checkClientHandles402`)
@@ -222,8 +226,8 @@ Your client must (`x402conf-svm client --start "<command>"` checks all but C4 ag
   for a network outside its set (`checkClientOfferPolicy`)
 - **C3** pay with `PAYMENT-SIGNATURE` at `x402Version` 2 when the 402 also carries a V1 body, and never fall back to V1
   (`checkClientKeepsV2`)
-- **C4** after a crash between the settle and its own record, reuse the settled result for the job key and not sign a
-  second payment (graded on the reference pattern in the suite's own tests; there is no exported check for it yet)
+- **C4** when it is ended after its payment settled and started again, not pay a second time for the same job: get the answer with
+  the id it saved, or refuse
 - **C5** surface a 2xx whose body is an x402 payment-required object, or that carries `PAYMENT-REQUIRED`, as an error,
   never as the resource (`checkClientRejectsPaymentRequiredContent`)
 - **C6** when it reports the price of a 402 to its caller, report the amount and network of `PAYMENT-REQUIRED`, not
@@ -236,6 +240,8 @@ Your client must (`x402conf-svm client --start "<command>"` checks all but C4 ag
 - **C11** stop paying a seller that answers 402 to every paid request: at most two payments for one call; a warning,
   since the specification sets no number (`checkClientStopsPaying`)
   (`checkClientHeaderEncoding`)
+- **C12** sign no payment for other terms than the ones it was given before it asked (payee, asset, scheme, amount, resource):
+  graded only for the terms you say it holds, with `--holds` or `checkClientKeepsTerms`
 
 A client that has no payment path by design (it hands a 402 back to its caller as an error) is graded **not
 applicable** on C2 and C3 when you pass `{ signsPayments: false }` and it signs nothing; the report lists it under
@@ -387,7 +393,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 | `binding-siwx-urls` | empty | Two paid sign-in-with-x routes, cheap first, comma-separated, Base Sepolia (R11f) |
 | `crash` | `false` | `true` also runs R14: the probe kills your server after `/settle` succeeds and before the response, restarts it and presents the same payment (needs `resource-url`, and `start` or the two commands below) |
 | `crash-kill`, `crash-restart` | empty | For a server `start` didn't launch: a command that kills it hard and returns once it's gone, and one that starts it again in the background (R14) |
-| `full` | `false` | `true` also runs the route-and-double checks on `resource-url`: R12, R16, R17, R18, R23, R27, R28 and R30 (`--full`) |
+| `full` | `false` | `true` also runs the route-and-double checks on `resource-url`: R12, R16, R17, R18, R23, R27, R28, R30 and R35 (`--full`) |
 | `browser` | `false` | `true` also runs R32 on `resource-url`: a page in a browser can read the two payment headers, and a preflight allows `PAYMENT-SIGNATURE` (`--browser`). It fails as a warning and never fails the step |
 | `retry` | `false` | `true` also checks R20 retry double-pay on `resource-url` (`--retry`) |
 | `start` | empty | Command that starts your server; it receives `X402_FACILITATOR_URL` |
@@ -399,6 +405,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 | `fail-on-unsupported` | `false` | Also fail the job when nothing failed but a check could not be graded; without it the run reads `incomplete` and each such check is named in a warning |
 | `pr-comment` | `false` | `true` posts one sticky pull request comment with the result and a fix link per failed check (needs `permissions: { pull-requests: write }`) |
 | `github-token` | the job token | Token used for `pr-comment`; the default job token is enough |
+| `sign-report` | `false` | `true` signs the results files as they are, whatever they found, with the job's own identity ([what becomes public first](USING.md#sign-your-own-report)); needs `permissions: { id-token: write, attestations: write, contents: read }` |
 | `evidence` | `false` | `true` writes the run as one matrix row's evidence bundle (`run.json`, a README and `SHA256SUMS`) in `<results-dir>/evidence-bundle/<row>` and uploads it as an artifact; testnet and devnet only, a mainnet network is refused before any request ([docs/RUN-IT-YOURSELF.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/RUN-IT-YOURSELF.md)) |
 | `row` | empty | The matrix row name for `evidence` and `attest`, for example `myserver-1.2.0` |
 | `evidence-upload` | `true` | `false` keeps the evidence bundle in the `evidence-dir` output without uploading it |
@@ -414,6 +421,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 | `sarif` | `<results-dir>/x402-conformance.sarif`, SARIF 2.1.0 of the failed checks |
 | `junit` | `<results-dir>/junit.xml`, one test case per check |
 | `evidence-dir` | with `evidence: true`, the directory holding the row's evidence bundle |
+| `signed-reports` | with `sign-report: true`, the results files that were signed, one path a line |
 | `attestation` | with `attest: true`, the path of `x402-conformance-attestation.json` (signed and uploaded as an artifact) |
 
 **It fails closed.** If the probe can't run (its port is taken, your server exits or never answers, the build fails),
