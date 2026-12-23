@@ -81,7 +81,10 @@ function payToWarning(a: Record<string, any>): string | null {
 /** [problem, warning] for an accepts[] entry's amount under P4: at most one of them is set. */
 function amountFinding(a: Record<string, any>, amountKey: string, version: number): [string | null, string | null] {
   const amt = a[amountKey];
-  if (typeof amt === "string" && DIGITS.test(amt) && BigInt(amt) > 0n) return [null, null];
+  if (typeof amt === "string" && DIGITS.test(amt) && BigInt(amt) > 0n) {
+    // F1 has a facilitator refuse "010000", because it is no canonical number of atomic units; P4 reads it alike (XC-264)
+    return [amt[0] === "0" ? `${amountKey} '${amt.slice(0, 64)}' has a leading zero; atomic units are written without one` : null, null];
+  }
   const general = `${amountKey} must be a string of atomic units (an integer with no sign, decimal point or exponent)`;
   const net = a.network;
   if (typeof amt !== "string") return [general, null];

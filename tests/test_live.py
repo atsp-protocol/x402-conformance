@@ -199,8 +199,10 @@ class Live(unittest.TestCase):
         self.assertIn("60.0", wire)
         raw = {"payment-required": base64.b64encode(wire.encode()).decode()}
         self.assertEqual(fails(H.check_402(self._resp(headers=raw))), set())
-        for bad in (60.5, 0.0, -60.0, float("nan"), float("inf"), True, "60"):
+        for bad in (60.5, 0.0, -60.0, True, "60"):
             self.assertEqual(fails(H.check_402(self._resp(pr=entry(maxTimeoutSeconds=bad)))), {"P4"}, bad)
+        for word in (float("nan"), float("inf"), float("-inf")):   # XC-425: no JSON at all, so the header itself can't be read
+            self.assertEqual(fails(H.check_402(self._resp(pr=entry(maxTimeoutSeconds=word)))), {"P2"}, word)
         self.assertEqual(fails(H.check_402(self._resp(pr=entry(amount="10000\n")))), {"P4"})
         self.assertEqual(fails(H.check_402(self._resp(pr=entry(network="eip155:84532\n")))), {"P4"})
         self.assertIsNone(S.CAIP2.match("eip155:84532\n"))

@@ -32,7 +32,7 @@ from .mock import Chain, Vectors
 from .pacing import RequestBudgetExceeded
 from .token_domains import domain_of
 from .types import CheckResult, Facilitator, Json, Severity
-from .untrusted import loads
+from .untrusted import is_version, loads
 
 MAX_BYTES = 1 << 20
 UA = f"x402-conformance/{__version__} (+https://github.com/atsp-protocol/x402-conformance)"
@@ -108,6 +108,21 @@ S1 = "S1 SupportedResponse shape: kinds[], extensions[], signers{} (V2 7.3.1; V1
 S4 = "S4 Solana exact kinds advertise a valid extra.feePayer, listed as a signer (SVM exact; V2 7.3.1)"
 
 
+def _kind_problem(k: Any) -> str | None:
+    """Why an entry of kinds[] is no kind (V2 7.3.1; V1 7.3), or None: S1 names the entry with it (XC-258)."""
+    if not isinstance(k, dict):
+        return "not an object"
+    version = k.get("x402Version")
+    # 2 and 2.0 are one number in JSON, and some languages write a whole number the second way
+    if isinstance(version, bool) or not (isinstance(version, int) or isinstance(version, float) and version.is_integer()):
+        return "x402Version is missing or no whole number"
+    if not isinstance(k.get("scheme"), str) or not k["scheme"]:
+        return "scheme is missing or empty"
+    if not isinstance(k.get("network"), str) or not k["network"]:
+        return "network is missing or empty"
+    return None   # the form of a version-2 network is S2's: one fault has one name
+
+
 def check_supported(doc: Json) -> list[CheckResult]:
     out: list[CheckResult] = []
     kinds, ext, signers = doc.get("kinds"), doc.get("extensions"), doc.get("signers")
@@ -117,21 +132,19 @@ def check_supported(doc: Json) -> list[CheckResult]:
     # V1 (7.3) defines /supported as kinds[] only; extensions and signers arrived with V2 (7.3.1). A facilitator that
     # advertises only V1 kinds is graded as V1. One V2 kind makes the whole response a V2 response.
     v1_only = isinstance(kinds, list) and bool(klist) and not v2 and len(v1) == len(klist)
-    if v1_only:
-        shape = all(isinstance(k.get("scheme"), str) and isinstance(k.get("network"), str) for k in klist)
-        graded = "v1"
-    else:
-        shape = isinstance(kinds, list) and isinstance(ext, list) and isinstance(signers, dict)
-        graded = "v2"
-    out.append(result(S1, shape, {"graded_as": graded, "kinds": type(kinds).__name__,
-                                  "extensions": type(ext).__name__, "signers": type(signers).__name__}))
+    shape = isinstance(kinds, list) and (v1_only or isinstance(ext, list) and isinstance(signers, dict))
+    every = kinds if isinstance(kinds, list) else []
+    bad_kinds = [{"index": i, "problem": why, "kind": repr(k)[:120]} for i, k in enumerate(every) if (why := _kind_problem(k))]
+    out.append(result(S1, shape and not bad_kinds, {"graded_as": "v1" if v1_only else "v2", "kinds": type(kinds).__name__,
+                                                    "extensions": type(ext).__name__, "signers": type(signers).__name__,
+                                                    **({"bad_kinds": bad_kinds[:10]} if bad_kinds else {})}))
     bad_net = [k.get("network") for k in v2 if not S.CAIP2.match(str(k.get("network", "")))]
     out.append(result("S2 every V2 kind names its network in CAIP-2 (V2 11.1)", not bad_net,
                       {"v2_kinds": len(v2), "v1_kinds": len(v1), "non_caip2": bad_net[:10]}))
     sol = [k for k in v2 if str(k.get("network", "")).startswith("solana:")]
     # a network that is not a string (a list, an object) is no V1 name, and cannot be looked up in a set
     v1names = [k.get("network") for k in v2 if isinstance(k.get("network"), str) and k.get("network") in S.SOLANA_V1_NAMES]
-    unknown = [k.get("network") for k in sol if k.get("network") not in (S.SOLANA_MAINNET, S.SOLANA_DEVNET)]
+    unknown = [k.get("network") for k in sol if k.get("network") not in (S.SOLANA_MAINNET, S.SOLANA_DEVNET, S.SOLANA_TESTNET)]
     out.append(result("S3 Solana V2 kinds use the published CAIP-2 IDs, not V1 names", not v1names and not unknown,
                       {"solana_v2_kinds": [[k.get("scheme"), k.get("network")] for k in sol],
                        "v1_names_in_v2": v1names, "unrecognised_solana_ids": unknown}))
@@ -247,6 +260,9 @@ def _amount_finding(a: dict[str, Any], amount_key: str, version: int) -> tuple[s
     # Digits with one that is not zero: the value is greater than 0. Never int() it: the string comes from the server,
     # and past 4300 digits int() raises.
     if isinstance(amt, str) and _DIGITS.match(amt) and amt.strip("0"):
+        # F1 has a facilitator refuse "010000", because it is no canonical number of atomic units; P4 reads it alike (XC-264)
+        if amt[0] == "0":
+            return f"{amount_key} '{amt[:64]}' has a leading zero; atomic units are written without one", None
         return None, None
     general = f"{amount_key} must be a string of atomic units (an integer with no sign, decimal point or exponent)"
     net = a.get("network")
@@ -464,7 +480,7 @@ def _offer_terms(a: Any, version: Any) -> Json | None:
     V1 offer). None for an entry that is not an object."""
     if not isinstance(a, dict):
         return None
-    v1 = version == 1 and not isinstance(version, bool)
+    v1 = is_version(version, 1)
     amount = a.get("maxAmountRequired", a.get("amount")) if v1 else a.get("amount")
     return {"network": a.get("network"), "asset": a.get("asset"), "payTo": a.get("payTo"), "amount": amount}
 
@@ -617,7 +633,7 @@ def check_402(resp: Json) -> list[CheckResult]:
             body = loads(resp["body"] or b"null")
         except ValueError:
             body = None
-        if isinstance(body, dict) and body.get("x402Version") == 1:
+        if isinstance(body, dict) and is_version(body.get("x402Version"), 1):
             where, pr = "JSON body (V1)", body
         else:
             err = "no PAYMENT-REQUIRED header, and the body is not a V1 PaymentRequired"
@@ -648,7 +664,7 @@ def check_402(resp: Json) -> list[CheckResult]:
     version = pr.get("x402Version")
     accepts = pr.get("accepts")
     probs: list[str] = []
-    if version not in (1, 2):
+    if not is_version(version, 1, 2):
         probs.append(f"x402Version is {version!r}, not 1 or 2")
     if version == 2 and not (isinstance(pr.get("resource"), dict) and isinstance(pr["resource"].get("url"), str)):
         probs.append("resource.url missing (V2 ResourceInfo)")
@@ -657,7 +673,7 @@ def check_402(resp: Json) -> list[CheckResult]:
     if not (isinstance(accepts, list) and accepts):
         probs.append("accepts[] missing or empty")
     out.append(result(P3, not probs, {"x402Version": version, "problems": probs}))
-    if version not in (1, 2) or not (isinstance(accepts, list) and accepts):
+    if not is_version(version, 1, 2) or not (isinstance(accepts, list) and accepts):
         return out
     entries = [{"index": i, "scheme": a.get("scheme") if isinstance(a, dict) else None,
                 "network": a.get("network") if isinstance(a, dict) else None,
@@ -806,7 +822,10 @@ def well_known_checks(url: str, offers: list[Any], *, timeout: float = 15, opene
         r = result(P10, False, {"reason": "request cap", "error": wk["skipped"]})
         return [cast(CheckResult, {**r, "status": "not_run"})]
     if wk.get("error"):
-        return []
+        # XC-262: whoever asked for the manifest hears that it was not read, and why.
+        r = result(P10, False, {"reason": "the manifest could not be fetched", "error": wk["error"], "manifest": wk["url"]},
+                   severity="warning")
+        return [cast(CheckResult, {**r, "status": "not_run"})]
     return check_well_known(wk, url, offers)
 
 
@@ -1285,6 +1304,7 @@ def f16_rejects_unregistered(fac: Facilitator, network: str = F16_OTHER) -> tupl
 S5 = ("S5 every kind /supported advertises gets a structured /verify answer: valid, or invalid with a reason, never "
       "an error (V2 7.1, 7.3)")
 
+S5_GRADES = "the structure of each answer, not whether a kind accepts a payment"   # XC-259
 
 def _s5(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult | None:
     """Sends /verify once for each kind the facilitator advertises. A facilitator double with no supported() is not
@@ -1317,7 +1337,7 @@ def _s5(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult | None:
     bad = [a["kind"] for a in graded if not a["structured"]]
     error = ("no advertised kind could be sent, so nothing was graded" if not graded
              else f"{len(bad)} advertised kind(s) got no structured /verify answer" if bad else None)
-    return result(S5, bool(graded) and not bad, {"kinds": answers, **({"error": error} if error else {})})
+    return result(S5, bool(graded) and not bad, {"kinds": answers, "grades": S5_GRADES, **({"error": error} if error else {})})
 
 
 F3A = ("F3a a refused duplicate settlement carries a reason of its own, one the specification lists, not the reason a "
@@ -1423,10 +1443,16 @@ F8 = "F8 a failure confirmed on chain after settlement_pending is terminal, neve
 F9 = "F9 a 503, non-JSON or truncated /settle answer is never credited, and a retry then credits exactly once"
 
 
+def _no_chain(check: str) -> CheckResult:
+    """XC-263: the check needs a chain it can move forward. A facilitator without one is not at fault, and is not graded."""
+    why = "the facilitator exposes no simulated chain to advance, so there is nothing to grade"
+    return cast(CheckResult, {**result(check, False, {"reason": why}), "status": "not_applicable"})
+
+
 def _f7(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
     ch, p = _chain(fac), mk("pending_ok")
     if ch is None:
-        return result(F7, False, {"error": "facilitator double exposes no simulated chain to advance"})
+        return _no_chain(F7)
     rs = ResourceServerGuard(fac)
     first = fac.settle(p, req)
     if _reason(first) != S.SETTLEMENT_PENDING:
@@ -1446,7 +1472,7 @@ def _f7(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
 def _f8(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
     ch, p = _chain(fac), mk("pending_fail")
     if ch is None:
-        return result(F8, False, {"error": "facilitator double exposes no simulated chain to advance"})
+        return _no_chain(F8)
     rs = ResourceServerGuard(fac)
     first = fac.settle(p, req)
     if _reason(first) != S.SETTLEMENT_PENDING:
@@ -1462,7 +1488,7 @@ def _f8(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
 def _f9(fac: Facilitator, mk: Vectors, req: Json, make_guard: Callable[[Facilitator], ResourceServerGuard]) -> CheckResult:
     ch, p = _chain(fac), mk("transport_retry")
     if ch is None:
-        return result(F9, False, {"error": "facilitator double exposes no simulated chain to advance"})
+        return _no_chain(F9)
     rs = make_guard(fac)
     broken = {m: rs.settle_and_credit(p, req, simulate=m) for m in ("http503", "non_json", "truncated")}
     ch.set(p["tx"], Chain.CONFIRMED)

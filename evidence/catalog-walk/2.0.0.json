@@ -1907,7 +1907,7 @@
   {
    "id": "S5",
    "result": "ran",
-   "route": "`x402conf offline` (needs `supported()` on the facilitator), `x402conf demo`",
+   "route": "`x402conf offline` (needs `supported()` on the facilitator), `x402conf demo`; it grades the structure of each answer, not whether a kind accepts a payment",
    "walked": [
     "x402conf offline",
     "x402conf demo"

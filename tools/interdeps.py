@@ -321,6 +321,8 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "XC-396: what the Action signs, and who signed a report somebody was given; gh is a stand-in"),
     ("buyer-facts-tests", "test", ("tests/test_buyer_facts.py",),
      "XC-407: buyer_facts restates results and nothing else, the same from both languages"),
+    ("json-numbers-tests", "test", ("tests/test_json_numbers.py",),
+     "XC-425: Infinity, NaN and a version of true, the same verdicts from both languages"),
     ("registry-live-tests", "test", ("tests/test_registry_live.py",), "the read-back of our entries, against stand-ins"),
     ("reviews", "code", ("tools/reviews.py", "reviews/**", "docs/REVIEWS.md", "docs/site/reviews.json"),
      "XC-390: reviews of a check from outside the project, held to who opened the pull request, and their count"),

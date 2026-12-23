@@ -74,6 +74,18 @@ async function check(request, env, ctx) {
   return new Response(text, { status: res.status, headers: res.headers });
 }
 
+/** What the front answers by itself: a discovery file (XC-277) or the counters (XC-315); null for any other address. */
+async function ownPage(request, env) {
+  const path = new URL(request.url).pathname;
+  const w = wellKnown(path, env, catalog);
+  if (w) return w;
+  const s = await statsAnswer(path, env);
+  // counters that cannot be read are a refusal like any other (XC-360): built by the one function
+  if (s?.status === 503) return refusal(503, { error: "the counters cannot be read now", notDone: "the counters were not read",
+    retryAfterS: 60, id: idOf(request) }, { headers: { "access-control-allow-origin": "*" } });
+  return s;
+}
+
 export default {
   // The discovery files (XC-277) and read-only results that are the same for every caller (XC-290) are answered here;
   // everything else, /healthz and the paid full run included, goes through route (route.mjs, XC-359) to handleFetch
@@ -86,15 +98,13 @@ export default {
         if (!env.COORDINATOR || !env.COORDINATOR_SECRET || !request.headers.get("x-coordinator-secret")) return new Response("not found", { status: 404 });
         return await env.COORDINATOR.getByName("all").fetch(request);
       }
+      if (request.method === "GET" || request.method === "HEAD") {
+        const own = await ownPage(request, env);
+        // XC-384: a HEAD for a page of the front itself is its GET without the body, and wakes no container
+        if (own) return request.method === "HEAD" ? new Response(null, own) : own;
+      }
       if (request.method === "GET") {
         const path = new URL(request.url).pathname;
-        const w = wellKnown(path, env, catalog);
-        if (w) return w;
-        const s = await statsAnswer(path, env);
-        // counters that cannot be read are a refusal like any other (XC-360): built by the one function
-        if (s?.status === 503) return refusal(503, { error: "the counters cannot be read now", notDone: "the counters were not read",
-          retryAfterS: 60, id: idOf(request) }, { headers: { "access-control-allow-origin": "*" } });
-        if (s) return s;
         if (path === "/check") return await check(request, env, ctx);
         const res = await route(request, env);
         // the paid run over plain HTTP; a 402 or a failure is not a check run

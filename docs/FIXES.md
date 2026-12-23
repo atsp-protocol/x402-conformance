@@ -25,7 +25,8 @@ printed.
 ## S1
 **What failed.** A response with any `x402Version: 2` kind is missing `kinds` (array), `extensions` (array) or
 `signers` (object). A response whose kinds are all `x402Version: 1` is graded against V1 §7.3, which defines `kinds`
-only; it fails S1 only if a kind lacks `scheme` or `network`.
+only. In both, every entry of `kinds` has to be an object with a whole number as `x402Version`, a `scheme` and a `network`; the
+result names each entry that isn't, with its place in the list. The form of a V2 network is S2's.
 **Why it matters.** V2 §7.3.1 makes all three required. Clients and resource servers read `signers` to check who will
 pay fees and sign; without it they can't verify a fee payer.
 **How to fix it.** Return all three, even when empty: `{"kinds": [...], "extensions": [], "signers": {}}`. A
@@ -38,7 +39,8 @@ Keep V1 names only on `x402Version: 1` kinds.
 
 ## S3
 **What failed.** A Solana V2 kind uses a V1 name such as `solana-devnet`, or a `solana:` ID that isn't mainnet
-(`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`) or devnet (`solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`).
+(`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`), devnet (`solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`) or testnet
+(`solana:4uhcVJyU9pJkvQyS88uRDiswHXSCkY3z`, the ID in the x402 SDK; the pinned Solana guide names the other two).
 **How to fix it.** Use the published genesis-hash IDs from the Solana x402 guide. A typo here makes clients that match
 networks exactly skip your facilitator.
 
@@ -176,7 +178,8 @@ transport). If a proxy strips custom headers, allow it, and expose it to browser
 ## P4
 **What failed.** An `accepts` entry lacks `scheme`, `network`, `asset`, `payTo`, `amount` (V2; `maxAmountRequired` in
 V1) or `maxTimeoutSeconds`, or has the wrong type: the amount must be a string of atomic units (`"10000"`, not
-`"0.01"`), the network a CAIP-2 ID in V2, the timeout a positive integer. Exact offers on XRPL (`xrpl:`) follow the
+`"0.01"`, and without a leading zero: `"010000"` is no canonical number, and F1 has a facilitator refuse it), the network a
+CAIP-2 ID in V2, the timeout a positive integer. Exact offers on XRPL (`xrpl:`) follow the
 XRPL exact scheme instead: native XRP (`asset` `"XRP"`) is an integer string of drops (`"1000000"` is 1 XRP), and an
 issued currency (`asset` a 3-character code or 40 hex characters) is its decimal value (`"10.5"`, `"0.01"`): digits, at
 most one `.`, digits after it, no sign, above 0.

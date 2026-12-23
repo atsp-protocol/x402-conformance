@@ -1,7 +1,7 @@
 // The front Worker's request logic, kept out of the Durable Object so it can be tested in plain Node.
 //
-// The front answers /healthz itself, without touching the container, and every other request is forwarded to the
-// container behind a bounded wait: a caller who meets a cold container is held until the server inside answers its
+// The front answers /healthz itself, and a GET or HEAD for an address that nobody here has (XC-384), without touching the
+// container. Every other request is forwarded to the container behind a bounded wait: a caller who meets a cold container is held until the server inside answers its
 // health check, and a container that does not start or fails becomes a 503 with Retry-After, never an uncaught throw
 // (Cloudflare turns one into error 1101).
 export const START_TIMEOUT_MS = 30_000;
@@ -168,16 +168,44 @@ export async function containerFetch(request, container, { startTimeoutMs = STAR
   }
 }
 
+// XC-384: the addresses the server inside answers by GET (ts/mcp/src/http.ts and OAUTH_PATHS in ts/mcp/src/oauth.ts): a GET
+// or HEAD for any other is answered here. test/front.test.mjs holds the list to the server's source.
+export const FORWARDED = ["/mcp", "/check", "/full-run", "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource",
+  "/.well-known/oauth-protected-resource/mcp", "/register", "/authorize", "/oauth/callback", "/token"];
+export const AGENT_INDEX = "https://atsp-protocol.github.io/x402-conformance/agent/index.json";
+// What lets a page read the answer: CORS of ../../edge-cache.js, which the test holds equal (this file imports nothing).
+const READABLE = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "content-type, accept, authorization, mcp-session-id, mcp-protocol-version, x-request-id",
+  "access-control-allow-methods": "POST, GET, DELETE, OPTIONS",
+  "access-control-expose-headers": "mcp-session-id, mcp-protocol-version, retry-after, x-request-id, x-ran",
+};
+
+/** The 404 for a GET or HEAD of an address that is not on the list, or null when the request goes on. A GET that asks for
+ *  an event stream goes on whatever its address: a standard MCP client opens one where it posts, and the server's 405 is
+ *  the protocol's answer. Every other method goes on. */
+export function unknownAddress(request, env = {}) {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const url = new URL(request.url);
+  if (FORWARDED.includes(url.pathname)) return null;
+  if (request.method === "GET" && /\btext\/event-stream\b/i.test(request.headers.get("accept") ?? "")) return null;
+  const body = JSON.stringify({ error: "nothing is served at this address", mcp: `${env.MCP_BASE || url.origin}/mcp`, agent_index: AGENT_INDEX });
+  return new Response(request.method === "HEAD" ? null : body, { status: 404,
+    headers: { "content-type": "application/json", ...READABLE, [HEADER]: idOf(request) } });
+}
+
 let inProgress = 0;   // in this copy of the Worker
 /** The container for a request that finds `n` others in progress. */
 export const instanceFor = (n) => `pool-${Math.floor(n / PER_INSTANCE) % POOL}`;
 
-/** The front Worker: health from the Worker itself, everything else through the container, never an uncaught throw. */
+/** The front Worker: health and unknown addresses from the Worker itself, everything else through the container, never an uncaught throw. */
 export async function handleFetch(asked, env, opts = {}) {
   const request = withRequestId(asked);
   if (new URL(request.url).pathname === "/healthz") {
     return new Response("ok", { status: 200, headers: { "content-type": "text/plain" } });
   }
+  const nowhere = unknownAddress(request, env);
+  if (nowhere) return nowhere;
   const name = instanceFor(inProgress++);
   try {
     return await env.MCP.getByName(name).fetch(request);

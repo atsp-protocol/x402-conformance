@@ -534,6 +534,13 @@ def same_origin(url: str, manifest: str) -> bool:
     return a is not None and a == _origin(manifest)
 
 
+class _NotJson:
+    """What a 200 answer holds in place of a document when its body is not JSON (XC-262)."""
+
+
+NOT_JSON = _NotJson()
+
+
 def fetch_well_known(url: str, timeout: float = 15, opener: Any = None, at: str | None = None) -> Json:
     """One GET of the origin's /.well-known/x402, or of `at`, a manifest named in its place on the same origin (XC-337)."""
     from . import pacing
@@ -557,7 +564,7 @@ def fetch_well_known(url: str, timeout: float = 15, opener: Any = None, at: str 
     try:
         doc = untrusted.loads(body) if status == 200 else None
     except ValueError:
-        doc = ValueError
+        doc = NOT_JSON
     return {"url": req.full_url, "status": status, "doc": doc,
             "sha256": hashlib.sha256(body).hexdigest() if status == 200 else None,
             **({"html": True} if status == 200 and not isinstance(doc, dict) and _is_html(kind, body) else {}),
@@ -716,11 +723,11 @@ def check_well_known(wk: Json, target: str, offers: list[Any]) -> list[CheckResu
                        severity="warning")]
     if not isinstance(doc, dict):
         why = ("the manifest is not JSON: the address answered an HTML page" if wk.get("html")
-               else "the manifest is not a JSON object")
+               else "the manifest is not JSON" if doc is NOT_JSON else "the manifest is not a JSON object")
         return [result(P10, False, {"http": 200, "problems": [why]}, severity="warning")]
     host = urllib.parse.urlsplit(target).hostname or ""
     v = doc.get("x402Version")
-    if v is not None and v not in (1, 2):
+    if v is not None and not untrusted.is_version(v, 1, 2):
         probs.append(f"x402Version is {v!r}, not 1 or 2")
     urls = _resource_urls(doc)
     for u in urls:

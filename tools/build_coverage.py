@@ -38,7 +38,8 @@ FAMILY = {
 RUNS: dict[str, str] = {}
 for _i in ("S0", "S1", "S2", "S3", "S4"):
     RUNS[_i] = "`x402conf live`, Action `facilitators`, `x402conf demo` (the demo's own server)"
-RUNS["S5"] = "`x402conf offline` (needs `supported()` on the facilitator), `x402conf demo`"
+RUNS["S5"] = ("`x402conf offline` (needs `supported()` on the facilitator), `x402conf demo`; it grades the structure of each "
+              "answer, not whether a kind accepts a payment")
 RUNS["D1"] = ("`x402conf-svm discovery`, `checkDiscovery` from `x402-conformance-svm` (GET only), and MCP `x402_full_run`, "
               "where the site gave its permission")
 RUNS["G1"] = "`x402conf-svm a2a`, and `checkA2aMirrorsHttp` from `x402-conformance-svm`"

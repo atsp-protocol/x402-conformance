@@ -180,5 +180,36 @@ class WellKnown(unittest.TestCase):
         self.assertEqual(out["m"], 404, "free mode: no x402 manifest")
 
 
+class ManifestNotRead(unittest.TestCase):
+    """XC-262: whoever asked for the manifest hears what became of it: exactly one P10 row, each time."""
+
+    def rows(self, opener) -> list:
+        from x402conf import harness as H
+        return H.well_known_checks("http://127.0.0.1:9/paid", [], opener=opener)
+
+    def test_a_refused_connection_and_a_timeout_are_not_run_and_say_why(self) -> None:
+        import urllib.error
+        for error, word in ((urllib.error.URLError(ConnectionRefusedError(61, "Connection refused")), "refused"),
+                            (TimeoutError("timed out"), "timed out")):
+            def opener(*a, error=error, **k):
+                raise error
+            (r,) = self.rows(opener)
+            self.assertEqual((r["check"].split(" ")[0], r["status"], r["severity"]), ("P10", "not_run", "warning"))
+            self.assertIn("could not be fetched", r["detail"]["reason"])
+            self.assertIn(word, r["detail"]["error"])
+
+    def test_a_body_that_is_not_json_fails_and_says_so(self) -> None:
+        import io
+
+        class Answer(io.BytesIO):
+            status = 200
+
+        (r,) = self.rows(lambda *a, **k: Answer(b"hello"))
+        self.assertEqual((r["pass"], r.get("status")), (False, None))
+        self.assertEqual(r["detail"]["problems"], ["the manifest is not JSON"])
+        (r,) = self.rows(lambda *a, **k: Answer(b"[1]"))
+        self.assertEqual(r["detail"]["problems"], ["the manifest is not a JSON object"])
+
+
 if __name__ == "__main__":
     unittest.main()

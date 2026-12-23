@@ -115,7 +115,7 @@ class Bundle(unittest.TestCase):
         self.assertEqual([n for n in made if made[n] != ours[n]], [], "run verifier/fixtures/make.py")
 
     def test_the_verifier_and_the_suite_agree_on_every_check_the_verifier_grades(self) -> None:
-        answers = made_up_answers(3000)
+        answers = made_up_answers(3000) + both_mistakes_of_2_0_0()
         mine = [suite_grades(a) for a in answers]
         script = (
             f"import {{gradeAnswer}} from {json.dumps(VERIFIER.as_uri())}; let s = '';"
@@ -218,6 +218,7 @@ VALUES: list[Any] = [
     60.0,
     60.5,
     False,
+    True,
     [],
     {},
     "0",
@@ -275,8 +276,6 @@ def made_up_answers(n: int) -> list[tuple[int, list[list[str]], bytes]]:
                 del at[last]
             else:
                 at[last] = copy.deepcopy(rnd.choice(VALUES))
-        if isinstance(doc.get("x402Version"), bool):  # docs/RESULT-BUNDLE.md: where the two readings differ today
-            continue
         raw = json.dumps(doc, ensure_ascii=rnd.random() < 0.5).encode()
         status = rnd.choice([402] * 9 + [200, 301, 404, 503])
         headers, body = [["Content-Type", "application/json"]], b"{}"
@@ -303,6 +302,19 @@ def made_up_answers(n: int) -> list[tuple[int, list[list[str]], bytes]]:
 
 def entry(a: tuple[int, list[list[str]], bytes]) -> dict[str, Any]:
     return {"status": a[0], "headers": a[1], "body": a[2].decode("utf-8", "replace"), "body_bytes_read": len(a[2])}
+
+
+def both_mistakes_of_2_0_0() -> list[tuple[int, list[list[str]], bytes]]:
+    """What release 2.0.0's Python side passed and the verifier fails (XC-425), in a header and in a V1 body: asked every time
+    and not left to chance."""
+    out: list[tuple[int, list[list[str]], bytes]] = []
+    for doc, header in ((V2, True), (UPTO, True), (V1, True), (V1, False)):
+        text = json.dumps(doc)
+        words = [f'{text[:-1]}, "more": {w}}}' for w in ("Infinity", "-Infinity", "NaN")]
+        for raw in (json.dumps({**doc, "x402Version": True}), *words):
+            sent = [["PAYMENT-REQUIRED", base64.b64encode(raw.encode()).decode()]] if header else []
+            out.append((402, sent, b"{}" if header else raw.encode()))
+    return out
 
 
 def suite_grades(a: tuple[int, list[list[str]], bytes]) -> dict[str, str]:
