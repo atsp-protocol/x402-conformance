@@ -15,6 +15,7 @@ import hashlib
 import http.server
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -28,6 +29,11 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 from x402conf import cli  # noqa: E402
+from x402conf.evidence import RUN_AS_ENV  # noqa: E402
+
+# A report says that it was made in a CI job, or by the hosted service, when these are set: the bundles are the same everywhere.
+for _name in ("CI", "GITHUB_ACTIONS", "X402CONF_VIA", RUN_AS_ENV):
+    os.environ.pop(_name, None)
 
 RELEASE, CATALOGUE = "2.0.0", "ea0db43eccccf8bd5d543f89dea5668e098c49b7e416dd2f47353376582cc5a5"
 # What a report and a run in it hold here. A member that a later release adds is no part of the format, so it is left out, and
