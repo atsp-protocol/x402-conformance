@@ -63,6 +63,7 @@ test("C12 a client that sends its agreed payment again when more is asked passes
   const anew = await checkClientKeepsTerms(twice(true), { holds: TERMS });
   assert.equal(anew.status, "fail");
   assert.deepEqual(lost(anew), ["more, in a second 402 after the payment"]);
+  assert.match(d(anew).error, /^amount: it signed a second payment for the agreed terms when the seller asked for more/);
 });
 test("C12 catches a client that takes the first of several offers", async () => {
   const r = await ask("first_offer");

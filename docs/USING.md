@@ -196,7 +196,7 @@ asked: any of `payee`, `asset`, `scheme`, `amount` and `resource`. The command g
 
 The suite's seller first asks for exactly those, and your client has to pay, else C12 isn't graded. Then it asks for one of them
 changed, one run each, for more after the payment, and with several offers. A payment for something else fails, and so does a
-call that pays nothing and ends without an error. A call that the time limit ends leaves C12 ungraded, unless another one paid. Without `--holds` C12 is not applicable: a client with no such rule breaks none.
+call that pays nothing and ends without an error. The payment your client has made already, sent once more, is no new one. A call that the time limit ends leaves C12 ungraded, unless another one paid. Without `--holds` C12 is not applicable: a client with no such rule breaks none.
 It can't see where your client takes its terms from in use: terms copied from the seller's own page change with the seller.
 
 ## Sign your own report
