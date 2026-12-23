@@ -64116,6 +64116,12 @@ function extraProblems(a4) {
   }
   return [];
 }
+function p5HasARule(a4) {
+  if (!obj3(a4) || a4.scheme !== "exact" || !obj3(a4.extra ?? {}))
+    return false;
+  const net = String(a4.network ?? "");
+  return net.startsWith("eip155:") || net.startsWith("solana:") || EVM_V12.has(net) || SOLANA_V12.has(net);
+}
 var r = (check2, pass, detail, severity = "error") => ({ check: check2, pass, status: pass ? "pass" : "fail", severity, detail });
 var P1_EXCERPT_BYTES = 512;
 function p1Evidence(resp) {
@@ -64370,7 +64376,10 @@ function check402(resp) {
     const pp = extraProblems(a4);
     return pp.length ? [{ index: i3, network: a4.network ?? null, problems: pp }] : [];
   });
-  out.push(r(P5, xb.length === 0, { problems: xb.slice(0, 10) }));
+  out.push(r(P5, xb.length === 0, {
+    problems: xb.slice(0, 10),
+    graded: accepts.flatMap((a4, i3) => p5HasARule(a4) ? [i3] : [])
+  }));
   const [graded, wrong] = tokenDomainFindings(accepts);
   if (graded) {
     const p15 = { graded, problems: wrong.slice(0, 10) };
@@ -66875,13 +66884,13 @@ async function probeSettlementResponse(url2, double, opts = {}) {
   const notPaid = whyNotPaid(accepted, url2, opts.operatorPermission);
   if (notPaid)
     return [res10(false, "unsupported", { network: accepted.network, reason: notPaid })];
-  const header2 = encodePaymentSignatureHeader({
-    x402Version: 2,
-    resource: required2.resource,
-    accepted,
-    payload: payloadFor6(accepted)
-  });
   const paid = async (mode) => {
+    const header2 = encodePaymentSignatureHeader({
+      x402Version: 2,
+      resource: required2.resource,
+      accepted,
+      payload: payloadFor6(accepted)
+    });
     double.mode = mode;
     try {
       const r4 = await fetchNoFollow(url2, { ...init({ "PAYMENT-SIGNATURE": header2 }), signal: AbortSignal.timeout(timeout) });
