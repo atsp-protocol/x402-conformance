@@ -52,7 +52,7 @@ Pin `x402-conformance==2.0.0`, `x402-conformance-svm@2.0.0` or the Action at `@v
 
 It runs the checks, then opens one pull request that adds them to your CI and lists nothing. You merge; the agent never does. Commands are
 argv arrays, and consents and stop rules are in the file ([schema](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/schemas/adopt.schema.json)). A public listing is a second pull request, only if you ask.
-[`agent/index.json`](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/index.json) names the rest, such as the check catalogue; see also [AGENTS.md](https://github.com/atsp-protocol/x402-conformance/blob/main/AGENTS.md) and [llms.txt](https://atsp-protocol.github.io/x402-conformance/llms.txt). Test suites, MCP clients, the Vercel AI SDK, LangChain, Docker and GitLab CI: [docs/USING.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md).
+[`agent/index.json`](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/index.json) names the rest, such as the check catalogue; see also [AGENTS.md](https://github.com/atsp-protocol/x402-conformance/blob/main/AGENTS.md) and [llms.txt](https://atsp-protocol.github.io/x402-conformance/llms.txt). Test suites, MCP clients, the Vercel AI SDK, LangChain, Docker and GitLab CI: [docs/USING.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md). <!-- skill -->As a skill, for agents that read the open Agent Skills format (agentskills.io): `npx skills add atsp-protocol/x402-conformance`. That installer is another party's program, Vercel's `skills`, and it reports each install to its maker, without personal data by its own page; set `DISABLE_TELEMETRY=1` to turn that off, which turns off its security audits as well.<!-- /skill -->
 
 ## What it checks
 
@@ -71,7 +71,7 @@ argv arrays, and consents and stop rules are in the file ([schema](https://githu
 | X | Paid MCP tools over Streamable HTTP | X1, X2 |
 
 <!-- docs-aligned:counts -->
-The catalogue has 111 checks in 11 families: 49 normative, 35 security profile and 27 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 352 tasks and 1996 acceptance criteria; 228 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
+The catalogue has 111 checks in 11 families: 49 normative, 35 security profile and 27 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)); 34 cells of the coverage are open ([the list](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md#open-cells)). The contract, `proofline.json`, has 352 tasks and 1996 acceptance criteria; 228 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
 <!-- /docs-aligned:counts -->
 
 Every check, its spec text and its fix: [docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md) and

@@ -111,6 +111,22 @@ jobs:
           python3 tools/matrix_rows.py --labels "$RUNNER_TEMP/labels.json"
       - run: PYTHONPATH=src python -m x402conf offline > /dev/null
       - run: cd evidence/2026-10-20 && sha256sum -c SHA256SUMS
+  pin-rehearsal:
+    # XC-374: the pin that follows a release, made in a scratch copy with this tree as the release: a change that would turn
+    # a test or a criterion red after the tag is red on its own pull request.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: pip install pyyaml==6.0.2
+      - name: Nothing that reads the pin fails after the release that pyproject.toml names
+        run: |
+          python3 tools/pin_suite.py --rehearse "$(python3 -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")"
   ci-template:
     # XC-83: run docs/ci/x402-conformance-offline.yml, the offline job a repository can paste in, as written: the same
     # checkout and Python as the template, then its run steps in order (tests/test_ci_template.py --run). It installs the

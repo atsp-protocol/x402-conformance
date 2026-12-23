@@ -289,6 +289,9 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "XC-304: one live run of 100 simulated agents on our hosted surfaces, and its record"),
     ("agent-load-tests", "test", ("tests/test_agent_load.py",), "the 100-agent harness, against loopback doubles"),
     ("paid-front", "code", ("tools/paid_front_image.py",), "the paid route behind the front's own code, with the real image"),
+    ("open-cells", "code", ("tools/open_cells.py", "docs/site/open-cells.json"),
+     "XC-391: the open cells of the coverage in one list, and a roadmap that calls nothing future that has shipped"),
+    ("open-cells-tests", "test", ("tests/test_open_cells.py",), "the open cells and the roadmap gate, with planted lines"),
     ("cold-start", "code", ("tools/cold_start_probe.py", "evidence/cold-start/**"),
      "XC-356: one measured first call to the hosted MCP server after a start, and its record"),
     ("cold-start-tests", "test", ("tests/test_cold_start_probe.py",), "the cold-start probe, against loopback stand-ins"),
@@ -332,6 +335,13 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "the generator of the check table in docs/COVERAGE.md, the coverage ledger checker and the shared evidence guard"),
     ("stamp", "code", ("tools/stamp.mjs",),
      "XC-399: makes a stamp from a signed passing url-mode run, in two commands around the owner's own signing"),
+    ("monitor-tests", "test", ("tests/test_monitor.py",), "XC-400: the monitor's page agrees with its code, four tests"),
+    ("skill-file-tests", "test", ("tests/test_skill_file.py",),
+     "XC-382: the skill file keeps to its format and names nothing that does not exist, five tests"),
+    ("adopt-placeholders-tests", "test", ("tests/test_adopt_placeholders.py",),
+     "XC-370: every placeholder of the adoption workflow says how its value is found and checked, five tests"),
+    ("adopt-steps-tests", "test", ("tests/test_adopt_steps.py",),
+     "XC-378: every step of the adoption workflow states all of its members, six tests"),
     ("surface", "code", ("tools/surface.py",),
      "the public-surface snapshot tool and its 1.7.0 compatibility baseline, checked in CI"),
     ("system-map", "code", ("tools/system_map.py",),
@@ -783,6 +793,8 @@ GENERATORS = (  # (tool, args to check, args to write) run with --root; the inte
     ("tools/compat_matrix.py", ("--check",), ("--write",)),
     ("tools/matrix_rows.py", ("--check",), ("--write",)),
     ("tools/load_page.py", ("--check",), ()),
+    ("tools/open_cells.py", ("--write", "--check"), ("--write",)),
+    ("tools/open_cells.py", ("--roadmap", "--check"), ("--roadmap", "--check")),
 )
 
 
@@ -841,6 +853,11 @@ def id_list(ids: list[str]) -> str:
 SELF = "https://github.com/atsp-protocol/x402-conformance"
 
 
+def open_cells(root: str) -> int:
+    """The number tools/open_cells.py wrote (XC-391); its own --check, one of GENERATORS, holds the file to the code."""
+    return int(json.loads(read(root, "docs/site/open-cells.json") or '{"count": 0}')["count"])
+
+
 def render_blocks(root: str) -> dict[tuple[str, str], str]:
     cat = catalog(root)
     prof = {p: sum(1 for e in cat.values() if e.get("profile") == p) for p in ("normative", "security-profile", "resilience")}
@@ -850,7 +867,8 @@ def render_blocks(root: str) -> dict[tuple[str, str], str]:
     major = rel.split(".")[0] if rel else "1"
     counts = (f"The catalogue has {len(cat)} checks in {len(fams)} families: {prof['normative']} normative, "
               f"{prof['security-profile']} security profile and {prof['resilience']} resilience "
-              f"([docs/COVERAGE.md]({SELF}/blob/main/docs/COVERAGE.md)). "
+              f"([docs/COVERAGE.md]({SELF}/blob/main/docs/COVERAGE.md)); "
+              f"{open_cells(root)} cells of the coverage are open ([the list]({SELF}/blob/main/docs/COVERAGE.md#open-cells)). "
               f"The contract, `proofline.json`, has {st['tasks']} tasks and "
               f"{st['criteria']} acceptance criteria; {len(st['done'])} tasks are claimed done, and CI holds each of them "
               f"to every criterion ([docs/VV.md]({SELF}/blob/main/docs/VV.md)).")

@@ -1,7 +1,7 @@
 // The hosted surface's paid tier (XC-281): one paid MCP tool, x402_full_run (the Full External Assessment), sold through x402 itself over MCP
 // (specs/transports-v2/mcp.md), on testnets only: Base Sepolia or Solana devnet, nothing else. It is settled by a public
 // testnet facilitator fixed at start by the operator (the x402.org testnet facilitator), used without credentials.
-// The tool's pay-to addresses receive only testnet tokens. The suite itself still never pays anyone: here the endpoint
+// The tool's pay-to addresses receive only testnet tokens. The suite itself still never pays with real money: here the endpoint
 // is the one being paid.
 //
 // Nothing here holds a key. The operator sets, in the environment of the hosted process:

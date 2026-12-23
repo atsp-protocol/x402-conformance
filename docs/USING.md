@@ -264,6 +264,11 @@ graded as usual. `probeUnpaidHead` and `probeMalformedHeader` take `{ fetch, unp
 `createPacedFetch({ minIntervalMs, maxRequests })` and one shared unpaid `GET` can drive them against a live server. The
 [the guide](GUIDE.md#what-it-catches) says what each one checks.
 
+## Count how your own payments end
+
+`x402-conformance-svm/monitor` counts your settlements inside your own server, from the SDK's two settle hooks, and sends
+nothing anywhere. It is no check. [MONITOR.md](MONITOR.md) says what it does not see and how to switch it on.
+
 ## Hono, Express and other servers
 
 Any server works if its facilitator URL comes from configuration. CI runs the stock `@x402/hono`
@@ -283,6 +288,8 @@ Seven tools: `x402_check_payment_required` (P1-P7), `x402_demo` (P1-P7 and R0-R1
 `x402_stop_facilitator_double`, `x402_explain_check` (the FIXES.md section) and `x402_share_case` (an anonymised case
 and the issue link; it sends nothing). Listed in the MCP registry as `io.github.atsp-protocol/x402-conformance`. CI
 drives the server over real stdio with the MCP SDK client. [ts/mcp/README.md](../ts/mcp/README.md) has the details.
+
+<!-- skill -->As a skill, for agents that read the open Agent Skills format (agentskills.io): `npx skills add atsp-protocol/x402-conformance`. That installer is another party's program, Vercel's `skills`, and it reports each install to its maker, without personal data by its own page; set `DISABLE_TELEMETRY=1` to turn that off, which turns off its security audits as well.<!-- /skill -->
 
 ## Vercel AI SDK
 

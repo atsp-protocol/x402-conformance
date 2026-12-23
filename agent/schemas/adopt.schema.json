@@ -132,6 +132,120 @@
             "items": {
               "type": "string"
             }
+          },
+          "resolve": {
+            "description": "How the value is found: read by a command, produced by a named step, chosen by the agent inside the rule stated here, or asked of the user.",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "command"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "command"
+                  },
+                  "command": {
+                    "$ref": "#/$defs/command"
+                  },
+                  "reads": {
+                    "type": "string",
+                    "description": "Which part of the output is the value."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "step"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "step"
+                  },
+                  "step": {
+                    "type": "string",
+                    "description": "The id of the step that produces it."
+                  },
+                  "reads": {
+                    "type": "string",
+                    "description": "Which part of the output is the value."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "rule"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "rule"
+                  },
+                  "rule": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "question",
+                  "when"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "ask"
+                  },
+                  "question": {
+                    "type": "string"
+                  },
+                  "when": {
+                    "type": "string",
+                    "description": "The words of autonomy.ask_only_when: no other question is asked."
+                  }
+                }
+              }
+            ]
+          },
+          "check": {
+            "description": "What fails on a wrong value. A value that fails is not used.",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pattern"
+                ],
+                "properties": {
+                  "pattern": {
+                    "type": "string",
+                    "description": "A regular expression that the whole value must match, in the syntax Python and JavaScript share."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "command"
+                ],
+                "properties": {
+                  "command": {
+                    "$ref": "#/$defs/command",
+                    "description": "An argv that exits 0 only for a right value."
+                  }
+                }
+              }
+            ]
           }
         }
       }
@@ -342,7 +456,6 @@
         },
         "consent": {
           "type": "array",
-          "minItems": 1,
           "items": {
             "enum": [
               "repo-write",
@@ -350,13 +463,15 @@
               "listing-by-merge",
               "star"
             ]
-          }
+          },
+          "description": "The consents the step needs. Empty when it needs none."
         },
         "preconditions": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "What must be true before the step begins. Empty when nothing must."
         },
         "commands": {
           "type": "array",
@@ -414,7 +529,8 @@
           }
         },
         "on_failure": {
-          "type": "string"
+          "type": "string",
+          "description": "What to do when a command or the verify command of the step fails."
         },
         "notes": {
           "type": "array",
@@ -426,13 +542,15 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "The placeholders whose values an earlier step produced. Empty when it uses none of them."
         },
         "produces": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "The placeholders whose values this step finds or makes. Empty when it leaves none."
         },
         "skip_if": {
           "type": "object",
@@ -491,7 +609,12 @@
       "then": {
         "required": [
           "consent"
-        ]
+        ],
+        "properties": {
+          "consent": {
+            "minItems": 1
+          }
+        }
       }
     },
     "expect": {

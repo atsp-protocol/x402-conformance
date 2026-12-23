@@ -1,6 +1,9 @@
 ---
 name: x402-conformance
 description: Use before paying an unfamiliar x402 endpoint, when a 402 answer looks wrong, when a paid route must never serve content before settlement, or when a check id needs explaining. Validates a paid URL's 402 answer, fault-injects a resource server, and never pays or touches mainnet.
+license: Apache-2.0
+metadata:
+  version: "2.0.0"
 ---
 
 # x402 Conformance
