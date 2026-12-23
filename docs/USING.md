@@ -297,6 +297,30 @@ needs Node and nothing else, grades P1 to P7 a second time from the raw answer:
 It shares no code with the suite, but it is mine too: nobody outside this project has checked a result with a program of their
 own yet. A pass says that the parts fit together, not who made them. A bundle holds the service's address and its raw answers.
 
+## From a run to your own CI
+
+You have a report, from a run of yours or one that somebody made for you. This writes the CI file that repeats the same kind of run:
+
+```
+x402conf ci-file --from REPORT.json > .github/workflows/x402-conformance.yml            # GitHub Actions
+x402conf ci-file --from REPORT.json --gitlab                                            # the job for .gitlab-ci.yml
+npx -y x402-conformance-svm ci-file --from REPORT.json                                  # the same file, from Node
+```
+
+What the report can't know stays a placeholder such as `<START_COMMAND>`: the branch, how your project is installed and how your
+server starts. The head of the file lists each one with the way to find it, and the command names them again. The address is taken
+from the report only when it is a plain https address (for a server check, one on your own machine). One with a query stays out, and
+one with a piece of 20 or more mixed letters and digits, because either may be a key. The options of a run (`--retry`, `--browser`,
+`--crash`, `--full`) aren't carried over: the Action has inputs for them.
+
+Nothing of the report's results goes into the file: no finding, no count and no check id. The workflow reads your repository, uses
+no secret, never pays and publishes nothing, and nothing is sent when it is written. Read it before you commit it, as you
+would any file that runs in your CI, above all when the report isn't yours.
+
+A run of a client, a discovery API, an agent or an MCP tool, one with another method than GET, one over a list of advertised
+addresses and, for GitLab, a run against a facilitator have no such file: the CI step would check something else and show you a green tick
+for it. The command says so and ends with 2.
+
 ## Offline CI job: no wallet, no funds, no secrets
 
 [`docs/ci/x402-conformance-offline.yml`](ci/x402-conformance-offline.yml) is a GitHub Actions workflow you can copy

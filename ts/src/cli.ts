@@ -17,9 +17,10 @@
 // Exit codes: 0 all pass; 1 a check failed; 2 usage error, or the run could not be completed (port taken, server
 // exited or never answered); 3 nothing failed but a check is unsupported (the server offers no network the probe can
 // grade, or R3-R9 never reached their fault). A failed check exits 1 whatever else is unsupported (XC-140).
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { localPort, NETWORKS, PortInUseError, startDouble, startDoubleBeside, type Network } from "./double.js";
 import { probe, type Result } from "./probe.js";
+import { ciFile, NoFile } from "./ci-file.js";
 import { anonymise, funnelFooter, shareUrl } from "./corpus.js";
 import { requestLog, type RunFacts } from "./evidence.js";
 import { makeReport, VIAS, type Kind, type Via } from "./report.js";
@@ -75,6 +76,7 @@ usage:
   x402conf-svm discovery --url <url> [--out file]
   x402conf-svm client --start "<command>" [--network ${CLIENT_COMMAND_NETWORKS.join("|")}] [--holds ${TERMS.join(",")}]
                       [--returns-response] [--out file]
+  x402conf-svm ci-file --from <report.json> [--gitlab]      the CI file that repeats the kind of run the report is of
   x402conf-svm demo [--fault ${MOCK_FAULTS.join("|")}] [--out file]
   x402conf-svm --help | --version
 
@@ -446,7 +448,7 @@ function finish(o: Record<string, string>, kind: Kind, target: string, results: 
     console.error(link ? `x402conf-svm: anonymised case written to ${path}. Review it, then submit it here (nothing was sent):\n${link}`
       : `x402conf-svm: nothing failed, so there is no case to share (${path} records the passing run).`);
   }
-  console.error(funnelFooter(report));
+  console.error(funnelFooter(report, doc.subject));
 }
 
 type Logged = PacedFetch & { facts: () => Promise<RunFacts> };
@@ -699,8 +701,40 @@ async function demo(argv: string[]): Promise<number> {
   return exitFor(results, !!o["fail-on-unsupported"], results.some((r) => !r.pass && r.status !== "unsupported"));
 }
 
+const CI_FLAGS = new Set(["--from", "--gitlab"]);
+/** ci-file (XC-375): the file on stdout, what is left to fill in on stderr. It runs no check and sends nothing. */
+function ciFileMain(argv: string[]): number {
+  if (argv.includes("--help") || argv.includes("-h")) { console.log(USAGE); return 0; }
+  if (argv.includes("--list-checks")) {
+    console.log(JSON.stringify({ command: "ci-file", checks: [], note: "ci-file writes a CI file from a report; it runs no check" }, null, 1));
+    return 0;
+  }
+  let file: string | undefined, gitlab = false, bad = false;
+  for (let i = 0; i < argv.length; i++) {
+    if (!CI_FLAGS.has(argv[i])) bad = true;
+    else if (argv[i] === "--gitlab") gitlab = true;
+    else if (file !== undefined || !argv[i + 1] || argv[i + 1].startsWith("--")) bad = true;
+    else file = argv[++i];
+  }
+  if (bad || file === undefined) { console.error(`x402conf-svm: ci-file needs --from REPORT.json, and takes --gitlab\n\n${USAGE}`); return 2; }
+  let made: ReturnType<typeof ciFile>;
+  try {
+    if (statSync(file).size > 32 * 1024 * 1024) throw new NoFile("the file is too large to be a report");
+    made = ciFile(JSON.parse(readFileSync(file, "utf8")), { gitlab });
+  } catch (e) {
+    const why = e instanceof NoFile ? e.message : `it can't be read as JSON (${(e as Error).name})`;
+    console.error(`x402conf-svm ci-file: no file from ${file}: ${why}`);
+    return 2;
+  }
+  process.stdout.write(made.text);
+  console.error(`x402conf-svm ci-file: put this into ${gitlab ? ".gitlab-ci.yml" : ".github/workflows/x402-conformance.yml"}`
+    + (made.left.length ? `; still to fill in: ${made.left.join(", ")}` : ""));
+  return 0;
+}
+
 async function main(): Promise<number> {
   if (process.argv[2] === "demo") return demo(process.argv.slice(3));
+  if (process.argv[2] === "ci-file") return ciFileMain(process.argv.slice(3));
   const o = parse(process.argv.slice(2));
   if (typeof o === "number") return o;
   if (o.cmd === "resource") return resourceMain(o);
