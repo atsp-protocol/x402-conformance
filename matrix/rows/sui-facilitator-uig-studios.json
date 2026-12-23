@@ -18,7 +18,7 @@
   "testnet"
  ],
  "testnet_endpoint": "https://sui-facilitator.onrender.com",
- "version": "0.1.0+077135c",
+ "version": "0.1.0+f382028",
  "contact": "@DrVelvetFog",
  "consent": {
   "listing": true,
