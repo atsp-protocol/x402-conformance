@@ -806,6 +806,7 @@ GENERATORS = (  # (tool, args to check, args to write) run with --root; the inte
     ("tools/matrix_rows.py", ("--check",), ("--write",)),
     ("tools/load_page.py", ("--check",), ()),
     ("tools/reviews.py", ("--docs", "--check"), ("--docs",)),
+    ("tools/coverage_ledger.py", ("--check",), ("--write",)),
     ("tools/open_cells.py", ("--write", "--check"), ("--write",)),
     ("tools/open_cells.py", ("--roadmap", "--check"), ("--roadmap", "--check")),
 )

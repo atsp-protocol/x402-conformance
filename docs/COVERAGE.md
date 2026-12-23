@@ -195,11 +195,22 @@ built at pinned commits and run on loopback as my own instances are signed as XC
 ## Coverage ledger
 
 The [coverage ledger](coverage-ledger.json) lists every inventoried facilitator, chain family, SDK language, scheme,
-transport and extension, each with evidence from the suite's own loopback runs on reference code, a task id that will
-produce that evidence, or a stated out-of-reach reason (`hosted-only`, `mainnet-only`, `needs-credentials`,
-`needs-proprietary-runtime`, `spec-only-no-implementation`). It never carries a result for a third-party project that
-has not opted in; hosted-only facilitators are out of reach for `/verify` and `/settle` runs. `tools/coverage_ledger.py
---check` verifies it in CI, and `tools/evidence_guard.py` is the shared guard for coverage slices (testnet ids only,
+transport and extension. Each cell is in one of three states, with its proof:
+
+- `evidence`: a run of the suite's own on reference code is recorded, and the cell links its folder.
+- `checks, no run on record`: the catalogue has checks for it, and the cell names them. Each was run against correct and
+  faulty builds of the suite's own. No run on reference code is recorded yet. Runs of listed projects stand in
+  [MATRIX.md](MATRIX.md) and are not counted here.
+- `open`: neither. The cell names the task that can fill it, or says `no task yet`. An out-of-reach reason
+  (`hosted-only`, `mainnet-only`, `needs-credentials`, `needs-proprietary-runtime`, `spec-only-no-implementation`) may
+  stand beside it, and the cell is open all the same.
+
+An open cell of the ledger is an implementation, a chain or a language with nothing behind it. The open cells further down
+are another count: checks that nobody can run with a command, and schemes, transports and extensions without a check.
+
+The ledger never carries a result for a third-party project that has not opted in; hosted-only facilitators are out of
+reach for `/verify` and `/settle` runs. `tools/coverage_ledger.py --write` writes the states and the checks from the
+catalogue, `--check` verifies them in CI, and `tools/evidence_guard.py` is the shared guard for coverage slices (testnet ids only,
 loopback facilitator URLs only, no `/settle` unless the task allows it).
 
 ## Open cells
