@@ -165,6 +165,7 @@ flowchart LR
 | `ts/src/bazaar-lint.ts` | P13 (XC-347): two known traps in a bazaar declaration that a seller's own schema can allow, `bodyFields` and a NUL escape in a schema pattern; a warning, graded beside the 402's other checks when the 402 carries the extension. The port of `bazaar_lint` in `src/x402conf/discovery.py` |
 | `ts/src/token-domains.ts` | XC-353: the same rows as `src/x402conf/token_domains.py`, for P15 in Node; the Python test holds the two files to each other |
 | `ts/src/testing.ts`, `ts/src/report.ts` | `runConformance()`, the vitest and jest matchers, `assertX402Conformance()` and the shared `x402-conformance.report/1` format every entry point writes |
+| `ts/src/route-checks.ts` | XC-393: what each server-side check needs from the command line, `probe`'s flags for nine of them, and `batch`'s redemption command; the grading is the library function's own |
 | `ts/src/client-command.ts` | XC-392: `x402conf-svm client`: the nine client checks against a client the user starts as a program, each with a seller and a double of its own on loopback; it reads, makes and stores no key |
 | `ts/src/mock-server.ts` | The bundled mock resource server behind `x402conf-svm demo` and the seller of `x402conf-svm client` |
 | `ts/src/corpus.ts` | Opt-in `--share`: an anonymised corpus case and a pre-filled issue link; nothing is sent |

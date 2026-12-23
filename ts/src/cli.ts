@@ -8,6 +8,9 @@
 //                  [--max-requests N] [--out file]   (X1, P3-P5 and P7 on one unpaid tools/call, paced)
 // x402conf-svm client --start "<command>" [--network <CAIP-2>] [--returns-response] [--out file]
 //                  (C1-C3, C5-C8, C10 and C11 against a client the command starts; client-command.ts)
+// x402conf-svm upto|batch|siwx --resource <url> [--start "<command>"]   (U1-U3, B1-B3, W1-W3, behind a double on loopback)
+// x402conf-svm a2a --agent <url> --url <url>; x402conf-svm discovery --url <url>   (G1; D1)
+// What probe's further flags and these commands need is in route-checks.ts.
 // Starts the facilitator double on 127.0.0.1:<port>, optionally starts your resource server with
 // X402_FACILITATOR_URL pointing at it, waits for the resource to answer, runs R0-R10, and with the binding options
 // R11 (payment-to-request binding), and with --crash R14 (a crash between /settle and the response). Every result carries its profile, spec basis and fix link (evidence v2).
@@ -40,6 +43,11 @@ import { CATALOG, EVIDENCE_FORMAT, checkId, decidesListing, label } from "./cata
 import { provenance } from "./provenance.js";
 import { MOCK_FAULTS, startMockResource } from "./mock-server.js";
 import { CLIENT_COMMAND_NETWORKS, ClientCommandError, runClientCommand } from "./client-command.js";
+import { NEEDS, PROBE_FLAGS, probeRoutes, redeemWith, routeProblem, type Skipped } from "./route-checks.js";
+import { probeBatch, probeUpto, startSchemeDouble } from "./schemes.js";
+import { probeSiwx } from "./siwx.js";
+import { checkA2aMirrorsHttp, checkDiscovery } from "./discovery.js";
+import { probeMcpTransport } from "./mcp-transport.js";
 import { commandControl, probeCrash, SpawnedServer, type ServerControl } from "./crash.js";
 type Labelled = Result & { profile: string; basis: string; fix: string };
 
@@ -51,11 +59,19 @@ usage:
   x402conf-svm probe --resource <url> [binding options] [--retry] [--full] [--browser] [--port 4402] [--start "<command>"]
                      [--network auto|${NETWORKS.join("|")}] [--out file] [--share]
                      [--crash] [--crash-kill "<command>" --crash-restart "<command>"] [--operator-permission REF]
+                     [--extended] [--executed <url>] [--body-cheap FILE --body-dear FILE] [--replica <url>] [--error-route <url>]
+                     [--redirect-route <url>] [--throws-route <url>] [--status-route 201=<url>]... [--fault-hook <url>]
   x402conf-svm probe <binding options> [--port 4402] [--start "<command>"] [--out file] [--share] [--operator-permission REF]
   x402conf-svm resource --url <url> [--method POST --body FILE [--operator-permission REF]] [--min-interval 5] [--max-requests N] [--out file] [--share]
   x402conf-svm live --url <url> [--operator-permission REF] [--min-interval 5] [--max-requests N] [--out file]
   x402conf-svm mcp --url <mcp endpoint> --tool <name> [--arguments '<json>'] [--no-initialize] [--operator-permission REF]
-                   [--min-interval 5] [--max-requests N] [--out file]
+                   [--min-interval 5] [--max-requests N] [--out file] [--paid [--start "<command>"] [--port 4402]]
+  x402conf-svm upto --resource <url> [--start "<command>"] [--port 4402] [--network <CAIP-2>] [--operator-permission REF] [--out file]
+  x402conf-svm batch --resource <url> [--start "<command>"] [--redeem "<command>"] [--port 4402] [--network <CAIP-2>]
+                     [--operator-permission REF] [--out file]
+  x402conf-svm siwx --resource <url> [--start "<command>"] [--port 4402] [--operator-permission REF] [--out file]
+  x402conf-svm a2a --agent <url> --url <url> [--operator-permission REF] [--out file]
+  x402conf-svm discovery --url <url> [--out file]
   x402conf-svm client --start "<command>" [--network ${CLIENT_COMMAND_NETWORKS.join("|")}] [--returns-response] [--out file]
   x402conf-svm demo [--fault ${MOCK_FAULTS.join("|")}] [--out file]
   x402conf-svm --help | --version
@@ -81,6 +97,19 @@ usage:
   --browser   also run R32 on --resource (loopback only): with an Origin header, PAYMENT-REQUIRED and PAYMENT-RESPONSE
               are exposed to a page and a preflight (OPTIONS) allows PAYMENT-SIGNATURE. It fails as a warning and
               never changes the exit code: the specification has no rule for it, and CORS is the application's to add
+  --extended  also run R19, R21 and R31 on --resource: the flow of an upfront or escrow offer, a Permit2 payment that somebody else
+              settled first, and duplicate payment headers. A route without the offer a check needs is reported unsupported
+  --executed  also run R29: an address of yours that answers how often the paid handler has run, as one number
+  --body-cheap, --body-dear  also run R11g: two files with request bodies that have two prices on the same route (sent with POST)
+  --replica   also run R13: the same paid route on a second replica of your server
+  --error-route, --redirect-route, --throws-route  also run R15: a paid route whose handler answers 5xx, redirects or throws
+  --status-route  also run R22, once for each: the 2xx status a paid route's handler sets, then its URL, e.g. 201=http://...
+  --fault-hook  also run R25: an address on loopback that makes your server's next step after a settlement fail
+              With one of these flags the run names, in "skipped", the others' checks and what each needs; they fail nothing
+  --redeem    (batch) a command that runs one redemption of your server and prints, as its last line, one item for each channel it
+              tried: [{"channelId": "...", "ok": true}]. Without it B2 and B3 are skipped
+  --agent     (a2a) an A2A agent's address; --url is the HTTP route whose 402 it has to mirror (G1). It gets one unpaid POST
+  --paid      (mcp) also run X2: the paid tool behind the facilitator double, on loopback alone
   --retry     also run R20 on --resource: the client times out before /settle answers and retries, with a fresh
               payment under the same idempotency key (R20a) and with the same signed payment (R20b); the request
               must be paid once and the retry must get the earlier result. R20c grades the fresh-payment retry for
@@ -141,19 +170,26 @@ exit codes: 0 nothing failed (a check that could not be graded is reported unsup
 
 const BINDING = ["cheap", "expensive", "by-method", "by-query", "param", "siwx-cheap", "siwx-expensive"];
 const FLAGS = new Set(["--resource", "--port", "--start", "--out", "--network", "--url", "--crash-kill", "--crash-restart",
-  "--min-interval", "--max-requests", "--tool", "--arguments", "--operator-permission", "--method", "--body", "--log",
+  "--min-interval", "--max-requests", "--tool", "--arguments", "--operator-permission", "--method", "--body", "--log", "--agent", "--redeem",
+  "--executed", "--body-cheap", "--body-dear", "--replica", "--error-route", "--redirect-route", "--throws-route", "--status-route",
+  "--fault-hook",
   ...BINDING.map((b) => `--${b}`)]);
 const BOOL = new Set(["--share", "--crash", "--retry", "--full", "--browser", "--no-initialize", "--json", "--list-checks",
-  "--fail-on-unsupported", "--returns-response"]);
+  "--fail-on-unsupported", "--returns-response", "--extended", "--paid"]);
 FLAGS.add("--timeout");
 
 /** The checks each subcommand grades with the flags it has: what --list-checks prints (XC-294). They are named one by one
  * and held against what a run really grades, in tests/test_listed_checks.py and tools/catalog_walk.py (XC-335). */
 const RUNS: Record<string, string> = {
-  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R20d R23 R27 R28 R30 R32",
+  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R11g R12 R13 R14 R15 R16 R17 R18 R19 R20 R20a R20b R20c R20d R21 R22 R23 R25 R27 R28 R29 R30 R31 R32",
   resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P14 P15",
   live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P15 R16a R24",
-  mcp: "P3 P4 P5 P7 X1",
+  mcp: "P3 P4 P5 P7 X1 X2",
+  upto: "U1 U2 U3",
+  batch: "B1 B2 B3",
+  siwx: "W1 W2 W3",
+  a2a: "G1",
+  discovery: "D1",
   client: "C1 C2 C3 C5 C6 C7 C8 C10 C11",
   demo: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10",
 };
@@ -161,7 +197,7 @@ const RUNS: Record<string, string> = {
 export function listChecks(cmd: string): string {
   const runs = RUNS[cmd].split(" ");
   const checks = Object.entries(CATALOG).filter(([id]) => runs.includes(id))
-    .map(([id, c]) => ({ id, profile: c.profile, basis: c.basis }));
+    .map(([id, c]) => ({ id, profile: c.profile, basis: c.basis, ...(NEEDS[id] ? { needs: NEEDS[id] } : {}) }));
   return JSON.stringify({ command: cmd, checks }, null, 1);
 }
 
@@ -202,7 +238,7 @@ class RunError extends Error {}
 function parse(argv: string[]): Record<string, string> | number {
   if (argv.includes("--help") || argv.includes("-h")) { console.log(USAGE); return 0; }
   if (argv.includes("--version") || argv.includes("-V")) { console.log(VERSION); return 0; }
-  if (!["probe", "resource", "live", "mcp", "client"].includes(argv[0])) { console.error(USAGE); return 2; }
+  if (!["probe", "resource", "live", "mcp", "client", ...BEHIND, "a2a", "discovery"].includes(argv[0])) { console.error(USAGE); return 2; }
   if (argv.includes("--list-checks")) { console.log(listChecks(argv[0])); return 0; }
   const o: Record<string, string> = { cmd: argv[0] };
   for (let i = 1; i < argv.length; i += 2) {
@@ -212,7 +248,7 @@ function parse(argv: string[]): Record<string, string> | number {
       console.error(`x402conf-svm: unknown or incomplete option ${k}\n\n${USAGE}`);
       return 2;
     }
-    o[k.slice(2)] = v;
+    o[k.slice(2)] = k === "--status-route" && o["status-route"] ? `${o["status-route"]}\n${v}` : v;
   }
   if (o["min-interval"] !== undefined && !(Number(o["min-interval"]) >= 0)) {
     console.error("x402conf-svm: --min-interval must be 0 or more seconds"); return 2;
@@ -234,6 +270,9 @@ function parse(argv: string[]): Record<string, string> | number {
     }
     return o;
   }
+  const more = moreProblem(o);
+  if (more) { console.error(`x402conf-svm: ${more}\n\n${USAGE}`); return 2; }
+  if (BEHIND.includes(o.cmd) || o.cmd === "a2a" || o.cmd === "discovery") return o;
   if (o["returns-response"]) { console.error(`x402conf-svm: --returns-response goes with client\n\n${USAGE}`); return 2; }
   if (o.full && o.cmd !== "probe") { console.error(`x402conf-svm: --full goes with probe\n\n${USAGE}`); return 2; }
   if (o.full && !o.resource) { console.error(`x402conf-svm: --full needs --resource\n\n${USAGE}`); return 2; }
@@ -251,7 +290,7 @@ function parse(argv: string[]): Record<string, string> | number {
     console.error(`x402conf-svm: --tool, --arguments and --no-initialize go with mcp\n\n${USAGE}`); return 2;
   }
   if (o.cmd === "mcp") {
-    if (!o.url || !o.tool || o.share || o.resource || o.start || o.port || o.network || o.crash || o.retry || o.full ||
+    if (!o.url || !o.tool || o.share || o.resource || (!o.paid && (o.start || o.port)) || o.network || o.crash || o.retry || o.full ||
         o["crash-kill"] || o["crash-restart"] || BINDING.some((b) => o[b])) {
       console.error("x402conf-svm: mcp takes --url and --tool (and optionally --arguments, --no-initialize, " +
         `--min-interval, --max-requests, --operator-permission, --out)\n\n${USAGE}`);
@@ -315,6 +354,36 @@ function parse(argv: string[]): Record<string, string> | number {
   return o;
 }
 
+/** The commands that put a server of the caller's behind a double (XC-393). */
+const BEHIND = ["upto", "batch", "siwx"];
+const COMMON = ["cmd", "json", "out", "timeout", "fail-on-unsupported", "operator-permission"];
+const TAKES: Record<string, string[]> = {
+  upto: ["resource", "start", "port", "network"], batch: ["resource", "start", "port", "network", "redeem"],
+  siwx: ["resource", "start", "port"], a2a: ["agent", "url"], discovery: ["url"] };
+
+function moreProblem(o: Record<string, string>): string | null {
+  const own = TAKES[o.cmd];
+  if (own) {
+    const other = Object.keys(o).find((k) => !COMMON.includes(k) && !own.includes(k));
+    if (other) return `${o.cmd} takes no --${other}`;
+    for (const k of own.filter((f) => ["resource", "agent", "url"].includes(f))) {
+      if (!o[k] || !URL.canParse(o[k])) return `${o.cmd} needs --${k} <url>`;
+    }
+    if (o.port && !/^\d+$/.test(o.port)) return "--port must be a number";
+    if (o.network && !(NETWORKS as readonly string[]).includes(o.network)) return `--network must be one of ${NETWORKS.join(", ")}`;
+    if (o.cmd === "a2a" && !isLoopback(o.agent) && !(o["operator-permission"] ?? "").trim()) {
+      return `a2a off loopback needs --operator-permission REF (the operator's written permission: the agent gets a POST): ${o.agent}`;
+    }
+    return null;
+  }
+  if (o.agent !== undefined) return "--agent goes with a2a";
+  if (o.redeem !== undefined) return "--redeem goes with batch";
+  if (o.paid && o.cmd !== "mcp") return "--paid goes with mcp";
+  if (o.paid && !isLoopback(o.url ?? "")) return `--paid runs on loopback alone: ${o.url}`;
+  if (o.cmd !== "probe" && PROBE_FLAGS.some((f) => o[f] !== undefined)) return `--${PROBE_FLAGS.find((f) => o[f] !== undefined)} goes with probe`;
+  return o.cmd === "probe" ? routeProblem(o) : null;
+}
+
 function crashProblem(o: Record<string, string>): string | null {
   const kill = o["crash-kill"], restart = o["crash-restart"];
   if ((kill || restart) && !o.crash) return "--crash-kill and --crash-restart go with --crash";
@@ -336,7 +405,8 @@ function via(): Via {
 }
 
 /** The options that change what is graded, as they were given; a file's content is not repeated. */
-const GRADING = ["network", "method", "timeout", "max-requests", "retry", "full", "browser", "crash", "no-initialize", "tool", ...BINDING];
+const GRADING = ["network", "method", "timeout", "max-requests", "retry", "full", "browser", "crash", "no-initialize", "tool", "paid",
+  ...PROBE_FLAGS.filter((f) => !f.startsWith("body-")), ...BINDING];
 const given = (o: Record<string, string>): Record<string, unknown> => ({
   ...Object.fromEntries(GRADING.filter((k) => o[k] !== undefined).map((k) => [k.replaceAll("-", "_"), BOOL.has(`--${k}`) ? true : o[k]])),
   ...(o.body !== undefined ? { body: true } : {}), ...(o["operator-permission"] ? { operator_permission: true } : {}) });
@@ -455,17 +525,22 @@ async function mcpMain(o: Record<string, string>): Promise<number> {
   let results: Result[] = [];
   const skipped: string[] = [];
   try {
-    results = await checkMcpSeller({ url: o.url, tool: o.tool, arguments: JSON.parse(o.arguments ?? "{}") },
-      { fetch: f as typeof fetch, initialize: !o["no-initialize"], operatorPermission: o["operator-permission"], via: via(),
-        timeoutMs: timeoutMs(o, 15_000) });
+    const target = { url: o.url, tool: o.tool, arguments: JSON.parse(o.arguments ?? "{}") };
+    const how = { initialize: !o["no-initialize"], via: via(), timeoutMs: timeoutMs(o, 15_000) };
+    const unpaid = () => checkMcpSeller(target, { ...how, fetch: f as typeof fetch, operatorPermission: o["operator-permission"] });
+    // X2 pays through the double, so --paid runs on loopback alone (XC-393)
+    results = !o.paid ? await unpaid()
+      : await behindDouble(o, o.url, startDouble, async (d) => [...await unpaid(), ...await probeMcpTransport(target, d, how)]);
   } catch (e) {
-    if (!(e instanceof RequestBudgetExceeded)) throw e;
-    skipped.push(e.message);
+    if (e instanceof RunError) doc.error = e.message;
+    else if (e instanceof RequestBudgetExceeded) skipped.push(e.message);
+    else throw e;
   }
   doc.checks = results.map(label);
   doc.pacing = pacing(o, f);
   if (skipped.length) doc.skipped = skipped;
   finish(o, "resource-402", o.url, results, doc, await f.facts());
+  if (doc.error) { console.error(`x402conf-svm: ${doc.error}`); return 2; }
   return exitFor(results, !!o["fail-on-unsupported"],
     results.some((r) => !r.pass && r.status === "fail" && (r as any).severity !== "warning"));
 }
@@ -476,6 +551,69 @@ export function table(results: Labelled[]): string {
     (r.pass ? "" : `\n        fix: ${r.fix}`));
   const failed = results.filter((r) => !r.pass).length;
   return lines.join("\n") + `\n\n${results.length - failed}/${results.length} checks pass`;
+}
+
+/** Runs `grade` with a double on loopback and, with --start, the caller's server behind it, once it answers. */
+async function behindDouble<D extends { url: string; close(): Promise<void> }>(o: Record<string, string>, target: string,
+    startIt: (port: number) => Promise<D>, grade: (double: D, env: NodeJS.ProcessEnv) => Promise<Result[]>): Promise<Result[]> {
+  if (o.start && await answers(target, 1500)) {
+    throw new RunError(`something is already answering at ${target} before --start ran. Stop it or use a free port.`);
+  }
+  const double = await startIt(Number(o.port ?? "4402"))
+    .catch((e) => { throw new RunError(`the double failed to start: ${e instanceof Error ? e.message : e}`); });
+  const env = { ...process.env, X402_FACILITATOR_URL: double.url };
+  const server = o.start ? new SpawnedServer(o.start, env) : null;
+  try {
+    server?.start();
+    let up = false;
+    for (let i = 0; i < 60 && !up && !server?.unexpectedExit; i++) {
+      up = await answers(target, 2000);
+      if (!up) await new Promise((ok) => setTimeout(ok, 1000));
+    }
+    if (server?.unexpectedExit) throw new RunError(`${server.unexpectedExit} before it answered at ${target}`);
+    if (!up) throw new RunError(`no answer from ${target} within 60 s`);
+    const results = await grade(double, env);
+    if (server?.unexpectedExit) throw new RunError(`${server.unexpectedExit} during the run; the results are not trustworthy`);
+    return results;
+  } finally {
+    server?.stop();
+    await double.close();
+  }
+}
+
+/** upto, batch, siwx, a2a and discovery (XC-393): the library function of each family, unchanged. */
+async function familyMain(o: Record<string, string>): Promise<number> {
+  const target = o.resource ?? o.url;
+  const opts = { operatorPermission: o["operator-permission"], timeoutMs: timeoutMs(o, 15_000), ...(o.network ? { network: o.network } : {}) };
+  const doc: Record<string, unknown> = { tool: `x402-conformance-svm ${VERSION}`, evidence: EVIDENCE_FORMAT, provenance: provenance(VERSION),
+    versions: { "x402-conformance-svm": VERSION, node: process.versions.node }, run_at: new Date().toISOString(), target,
+    ...(opts.operatorPermission ? { operator_permission: opts.operatorPermission } : {}) };
+  let results: Result[] = [], skipped: Skipped[] = [];
+  try {
+    if (o.cmd === "upto") results = await behindDouble(o, target, startSchemeDouble, (d) => probeUpto(target, d, opts));
+    else if (o.cmd === "siwx") results = await behindDouble(o, target, startDouble, (d) => probeSiwx(target, d, opts));
+    else if (o.cmd === "a2a") results = await checkA2aMirrorsHttp({ a2aUrl: o.agent, httpUrl: o.url }, opts);
+    else if (o.cmd === "discovery") results = await checkDiscovery(o.url, opts);
+    else {
+      let broken: unknown = null;   // a --redeem that says nothing usable is not the server's fault: the run ends with its reason
+      results = await behindDouble(o, target, startSchemeDouble, (d, env) => probeBatch(target, d, { ...opts,
+        redeem: o.redeem ? () => redeemWith(o.redeem, env, timeoutMs(o, 60_000))().catch((e) => { broken ??= e; throw e; }) : async () => [] }));
+      if (broken) throw new RunError(broken instanceof Error ? broken.message : String(broken));
+      if (!o.redeem) {
+        skipped = ["B2", "B3"].map((id) => ({ id, needs: NEEDS[id] }));
+        results = results.filter((r) => checkId(r.check) === "B1");
+      }
+    }
+  } catch (e) {
+    results = [];
+    doc.error = e instanceof RunError ? e.message : `the run crashed: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  doc.results = results.map(label);
+  if (skipped.length) doc.skipped = skipped;
+  finish(o, o.cmd === "discovery" ? "facilitator-supported" : o.cmd === "a2a" ? "resource-402" : "resource-server", target,
+    doc.results as Labelled[], doc);
+  if (doc.error) { console.error(`x402conf-svm: ${doc.error}`); return 2; }
+  return exitFor(results, !!o["fail-on-unsupported"], counts(results));
 }
 
 async function clientMain(o: Record<string, string>): Promise<number> {
@@ -553,6 +691,7 @@ async function main(): Promise<number> {
   if (o.cmd === "live") return liveMain(o);
   if (o.cmd === "mcp") return mcpMain(o);
   if (o.cmd === "client") return clientMain(o);
+  if (TAKES[o.cmd]) return familyMain(o);
   const binding = bindingTargets(o) as BindingTargets | null;
   const resource = o.resource ?? binding?.cheap ?? binding?.byMethod ?? binding?.byQuery?.[0] ?? binding?.siwx?.cheap
     ?? binding?.parameterised?.replace("{id}", "1") ?? "";
@@ -626,6 +765,13 @@ async function main(): Promise<number> {
       results = results.concat(await probeVerifyFaults(o.resource, double, fopts));
       results = results.concat(await probeIdenticalPayment(o.resource, double, fopts));
       results = results.concat(await probeSettlementResponse(o.resource, double, fopts));
+    }
+    if (o.resource && double) {
+      const offered1 = results.find((r) => r.check.startsWith("R0 "))?.detail as any;
+      const more = await probeRoutes(o, double, { operatorPermission,
+        network: (o.network && o.network !== "auto" ? o.network : offered1?.graded_on) as string | undefined }, timeoutMs(o, 15_000));
+      results = results.concat(more.results);
+      if (more.skipped) doc.skipped = more.skipped;
     }
     // R32 runs only when it is asked for (XC-351): a run without the flag has the checks it had before.
     if (o.browser && o.resource && double) {

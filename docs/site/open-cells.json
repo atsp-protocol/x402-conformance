@@ -11,18 +11,21 @@
   {
    "id": "B1",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
   {
    "id": "B2",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
   {
    "id": "B3",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
@@ -96,6 +99,7 @@
   {
    "id": "D1",
    "ways": [
+    "typescript_cli",
     "hosted",
     "library"
    ]
@@ -233,6 +237,7 @@
   {
    "id": "G1",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
@@ -511,6 +516,7 @@
   {
    "id": "R11g",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
@@ -525,6 +531,7 @@
   {
    "id": "R13",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
@@ -538,6 +545,7 @@
   {
    "id": "R15",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
@@ -577,6 +585,7 @@
   {
    "id": "R19",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
@@ -621,12 +630,14 @@
   {
    "id": "R21",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
   {
    "id": "R22",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
@@ -650,6 +661,7 @@
   {
    "id": "R25",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
@@ -672,6 +684,7 @@
   {
    "id": "R29",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
@@ -686,6 +699,7 @@
   {
    "id": "R31",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
@@ -747,36 +761,42 @@
   {
    "id": "U1",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
   {
    "id": "U2",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
   {
    "id": "U3",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
   {
    "id": "W1",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
   {
    "id": "W2",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
   {
    "id": "W3",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   },
@@ -790,6 +810,7 @@
   {
    "id": "X2",
    "ways": [
+    "typescript_cli",
     "library"
    ]
   }
@@ -962,24 +983,6 @@
  "open": [
   {
    "kind": "check",
-   "name": "B1",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "B2",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "B3",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
    "name": "C4",
    "open": "nothing a user can run reaches it",
    "reason": "a model in the suite's own tests: no client can be given to it yet"
@@ -992,109 +995,7 @@
   },
   {
    "kind": "check",
-   "name": "G1",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "R11g",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "R13",
-   "open": "only a library call reaches it",
-   "reason": "it needs the addresses of two or more replicas of your server that share one store"
-  },
-  {
-   "kind": "check",
-   "name": "R15",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "R19",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "R21",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "R22",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "R25",
-   "open": "only a library call reaches it",
-   "reason": "it needs a fault hook in your own server"
-  },
-  {
-   "kind": "check",
-   "name": "R29",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "R31",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
    "name": "R33",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "U1",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "U2",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "U3",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "W1",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "W2",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "W3",
-   "open": "only a library call reaches it",
-   "reason": null
-  },
-  {
-   "kind": "check",
-   "name": "X2",
    "open": "only a library call reaches it",
    "reason": null
   },
@@ -1111,5 +1012,5 @@
    "reason": "its rules are held in the suite's own tests (`src/x402conf/extensions.py`); no check of the catalogue grades it yet"
   }
  ],
- "count": 25
+ "count": 5
 }

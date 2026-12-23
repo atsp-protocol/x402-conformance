@@ -40,8 +40,6 @@ REASONS = {
     "C4": "a model in the suite's own tests: no client can be given to it yet",
     "F16": "graded in the suite's own tests: against a real facilitator it needs a signed payment for a network that "
            "facilitator does not offer",
-    "R13": "it needs the addresses of two or more replicas of your server that share one store",
-    "R25": "it needs a fault hook in your own server",
     "eip2612-gas-sponsoring": HELD,
     "erc20-approval-gas-sponsoring": HELD,
 }

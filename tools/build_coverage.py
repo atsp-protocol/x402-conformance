@@ -39,9 +39,9 @@ RUNS: dict[str, str] = {}
 for _i in ("S0", "S1", "S2", "S3", "S4"):
     RUNS[_i] = "`x402conf live`, Action `facilitators`, `x402conf demo` (the demo's own server)"
 RUNS["S5"] = "`x402conf offline` (needs `supported()` on the facilitator), `x402conf demo`"
-RUNS["D1"] = ("`checkDiscovery` from `x402-conformance-svm` (GET only), and MCP `x402_full_run`, where the site gave its "
-              "permission")
-RUNS["G1"] = "library only: `checkA2aMirrorsHttp` from `x402-conformance-svm`"
+RUNS["D1"] = ("`x402conf-svm discovery`, `checkDiscovery` from `x402-conformance-svm` (GET only), and MCP `x402_full_run`, "
+              "where the site gave its permission")
+RUNS["G1"] = "`x402conf-svm a2a`, and `checkA2aMirrorsHttp` from `x402-conformance-svm`"
 for _i in ("P1", "P2", "P3", "P4", "P5", "P6", "P7"):
     RUNS[_i] = ("`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, "
                 + ("`x402conf-svm mcp` (the offer of a paid tool), " if _i in ("P3", "P4", "P5", "P7") else "")
@@ -62,9 +62,10 @@ for _i in ("R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"):
 for _i in ("R11", "R11a", "R11b", "R11c", "R11d", "R11e", "R11f"):
     RUNS[_i] = "`x402conf-svm probe` with the binding flags, Action `binding-*`"
 RUNS["R14"] = "`x402conf-svm probe --crash`, Action `crash`"
-RUNS["R25"] = "library only: `probeSettleFault` from `x402-conformance-svm`, with your server's fault hook, loopback"
+RUNS["R25"] = ("`x402conf-svm probe --fault-hook`, and `probeSettleFault` from `x402-conformance-svm`, "
+               "with your server's fault hook, loopback")
 for _i in ("W1", "W2", "W3"):
-    RUNS[_i] = "library only: `probeSiwx` from `x402-conformance-svm`"
+    RUNS[_i] = "`x402conf-svm siwx`, and `probeSiwx` from `x402-conformance-svm`"
 for _i in ("R20", "R20a", "R20b"):
     RUNS[_i] = "`x402conf-svm probe --retry`, Action `retry`; `checkClientRetry` for clients"
 RUNS["R20c"] = RUNS["R20d"] = "`x402conf-svm probe --retry`, Action `retry` (server only)"
@@ -83,14 +84,19 @@ CLIENT = {"C1": "checkClientHandles402", "C2": "checkClientOfferPolicy", "C3": "
           "C8": "checkClientHeaderEncoding", "C10": "checkClientEchoesExtensions", "C11": "checkClientStopsPaying"}
 for _i, _fn in CLIENT.items():
     RUNS[_i] = f"`x402conf-svm client`, and `{_fn}` from `x402-conformance-svm`, loopback"
+# XC-393: from the command line with what each needs
+for _i, _flag in {"R11g": "--body-cheap", "R13": "--replica", "R15": "--error-route", "R19": "--extended", "R21": "--extended",
+                  "R22": "--status-route", "R29": "--executed", "R31": "--extended"}.items():
+    RUNS[_i] = f"`x402conf-svm probe {_flag}`, and `{LIB[_i]}` from `x402-conformance-svm`"
+RUNS["X2"] = f"`x402conf-svm mcp --paid`, and `{LIB['X2']}` from `x402-conformance-svm`"
 FULL = ("R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30")
 for _i in FULL:
     RUNS[_i] = f"`x402conf-svm probe --full`, Action `full`, and `{LIB[_i]}` from `x402-conformance-svm`"
 RUNS["R32"] = "`x402conf-svm probe --browser`, Action `browser`, and `probeBrowserClient` from `x402-conformance-svm`"
 for _i in ("U1", "U2", "U3"):
-    RUNS[_i] = "library only: `probeUpto` from `x402-conformance-svm`"
-for _i in ("B1", "B2", "B3"):
-    RUNS[_i] = "library only: `probeBatch` from `x402-conformance-svm`"
+    RUNS[_i] = "`x402conf-svm upto`, and `probeUpto` from `x402-conformance-svm`"
+RUNS["B1"] = "`x402conf-svm batch`, and `probeBatch` from `x402-conformance-svm`"
+RUNS["B2"] = RUNS["B3"] = "`x402conf-svm batch --redeem`, and `probeBatch` from `x402-conformance-svm`"
 RUNS["R16a"] = ("`x402conf-svm live` and `x402conf resource --unpaid-head` (unpaid, paced; off loopback only with "
                 "`--operator-permission`), and `probeUnpaidHead` from `x402-conformance-svm`")
 RUNS["R24"] = ("`x402conf-svm live` and `x402conf resource --malformed-header` (unpaid, paced), and `probeMalformedHeader` "

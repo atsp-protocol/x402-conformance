@@ -135,6 +135,30 @@ without `--out`), and prints the issue link when a check failed.
 See [the guide](GUIDE.md#github-action). The Action writes the same reports, plus SARIF for code scanning and
 JUnit for test summaries.
 
+## Run the server checks that need more than one route
+
+Each of these runs the same function the library exports, against your server behind a stand-in on loopback. `--start` starts your
+server with `X402_FACILITATOR_URL` set, as in `probe`.
+
+| command | checks | what it needs |
+|---|---|---|
+| `x402conf-svm probe --resource URL --extended` | R19, R21, R31 | nothing more; a route without the offer a check needs is `unsupported` |
+| `... --executed URL` | R29 | an address of yours that answers how often the paid handler has run, as one number |
+| `... --body-cheap FILE --body-dear FILE` | R11g | two request bodies with two prices on the same route |
+| `... --replica URL` | R13 | the same route on a second replica |
+| `... --error-route URL`, `--redirect-route URL`, `--throws-route URL` | R15 | a paid route whose handler answers 5xx, redirects or throws |
+| `... --status-route 201=URL` (more than once if you like) | R22 | a paid route, after the 2xx status its handler sets |
+| `... --fault-hook URL` | R25 | an address on loopback that makes your server's next step after a settlement fail |
+| `x402conf-svm upto --resource URL` | U1 to U3 | a route with an `upto` offer |
+| `x402conf-svm batch --resource URL --redeem "<command>"` | B1 to B3 | a command that runs one redemption and prints `[{"channelId": "...", "ok": true}]` as its last line; without it B1 alone runs |
+| `x402conf-svm siwx --resource URL` | W1 to W3 | a paid route that declares sign-in-with-x, and the packages `@x402/extensions` and `viem` |
+| `x402conf-svm mcp --url URL --tool NAME --paid` | X2, beside X1 | loopback alone |
+| `x402conf-svm a2a --agent URL --url URL` | G1 | an A2A agent and the HTTP route it mirrors; off loopback `--operator-permission` |
+| `x402conf-svm discovery --url URL` | D1 | a facilitator's address; GET only |
+
+A plain `probe` does what it did before. With one of its new flags, the checks whose input is missing stand in `skipped`, each with what
+it needs: they are no results and fail nothing. `--list-checks` says the same in `needs`.
+
 ## Check your client from the command line
 
 `x402conf-svm client --start "<command>"` runs C1, C2, C3, C5 to C8, C10 and C11 against a client that is a program. The command makes

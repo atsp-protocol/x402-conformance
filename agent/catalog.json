@@ -81,7 +81,7 @@
         "text": "**What failed.** On your `batch-settlement` route a paid response had no commitment identifier, or reported a charge\nabove the per-request amount, or a valid deposit or voucher was refused, or a voucher you had already been paid with\nwas served again.\n**Why it matters.** With `batch-settlement` the money moves later, so the commitment is the only record of what the\nrequest paid. The scheme requires a non-empty identifier for it, and a voucher is cumulative: one that doesn't advance\nthe channel's charged total by the request's amount pays for nothing new, so serving it gives the content away.\n**How to fix it.** Keep the channel state the binding asks for (`chargedCumulativeAmount` per channel) and accept a\nvoucher only when its `maxClaimableAmount` is that total plus the request's amount; answer anything else with a\ncorrective 402 that carries the channel state. Return `extra.commitmentId` (or the channel snapshot) and\n`extra.chargedAmount` in `PAYMENT-RESPONSE` (see `ts/example/batch-server.ts`).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#b1"
       },
-      "where_it_runs": "library only: `probeBatch` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm batch`, and `probeBatch` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -129,7 +129,7 @@
         "text": "**What failed.** A redemption run claimed a channel more than once, or at a voucher older than its latest, or a run\nwith nothing new claimed vouchers again.\n**Why it matters.** Vouchers are cumulative, so the latest one supersedes every earlier one. Claiming the old ones as\nwell sends claims that cannot advance the onchain total and fail or waste a transaction, and a batch that fails on a\nstale row can take the good rows down with it.\n**How to fix it.** For each channel, claim only the latest voucher above what you have already claimed, record the\nclaimed amount when the claim succeeds, and skip channels with nothing new.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#b2"
       },
-      "where_it_runs": "library only: `probeBatch` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm batch --redeem`, and `probeBatch` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -177,7 +177,7 @@
         "text": "**What failed.** Part of a redemption run failed and your server reported the failed channels as claimed, or reported\nthe run without an item per channel, or the next run didn't claim the failed channels again (or claimed the others\ntwice).\n**Why it matters.** A voucher that is never claimed is revenue lost once the payer withdraws. Recording a failed batch\nas claimed hides that loss, and retrying the whole run claims the good channels twice.\n**How to fix it.** Track the outcome per batch and per channel: mark a channel claimed only when the claim that named\nit succeeded, report each channel with its own outcome, and leave failed ones due for the next run, well inside the\nwithdraw delay.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#b3"
       },
-      "where_it_runs": "library only: `probeBatch` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm batch --redeem`, and `probeBatch` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -728,7 +728,7 @@
         "text": "**What failed.** Your facilitator's discovery API did not answer in the V2 section 8 shapes: `/discovery/resources`\nlacked `x402Version`, `items` or numeric `pagination` (`limit`, `offset`, `total`), `/discovery/search` lacked\n`resources`, an item lacked `resource`, `type`, `x402Version`, a complete `accepts` entry or an ISO 8601\n`lastUpdated`, or the endpoint returned more items than `limit` or items off the requested `network`.\n**Why it matters.** Clients and marketplaces build their catalogues from these answers. A missing field or an ignored\nfilter shows a buyer offers on a network they did not ask for, or prices they cannot pay, and breaks the SDK's typed\nclient.\n**How to fix it.** Return the list as `{ x402Version: 2, items, pagination: { limit, offset, total } }` and search as\n`{ x402Version: 2, resources, partialResults?, pagination? }`, with every item carrying the V2 8.3 fields and each\n`accepts` entry a complete `PaymentRequirements`. Apply `limit` (1 to 100) and the `type`, `network`, `scheme` and\n`payTo` filters before you page (see `ts/example/discovery-server.ts`).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#d1"
       },
-      "where_it_runs": "`checkDiscovery` from `x402-conformance-svm` (GET only), and MCP `x402_full_run`, where the site gave its permission",
+      "where_it_runs": "`x402conf-svm discovery`, `checkDiscovery` from `x402-conformance-svm` (GET only), and MCP `x402_full_run`, where the site gave its permission",
       "route": {
         "kinds": [
           "live_read_only",
@@ -1897,7 +1897,7 @@
         "text": "**What failed.** Your agent's A2A answer to an unpaid request did not ask for the same payment as the HTTP route it\nmirrors: the task was not `input-required` with `x402.payment.status: \"payment-required\"`, `x402.payment.required` was\nmissing or not a V2 `PaymentRequired`, or its `accepts` differed from the route's `PAYMENT-REQUIRED` offers.\n**Why it matters.** An agent paying over A2A signs whatever the task asks for. When that differs from the HTTP price,\nthe same skill costs two different amounts, and a client that checks one surface is charged on the other.\n**How to fix it.** Build both answers from one source: the same resource server and route configuration, so the A2A\ntask carries the `PaymentRequired` that `createPaymentRequiredResponse` makes for the HTTP route. Put it in the status\nmessage's metadata, not in the text (see `ts/example/discovery-server.ts`).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#g1"
       },
-      "where_it_runs": "library only: `checkA2aMirrorsHttp` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm a2a`, and `checkA2aMirrorsHttp` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "live_read_only"
@@ -3348,7 +3348,7 @@
         "text": "**What failed.** A payment quoted for a cheaper POST request body was accepted with a dearer request body on the same route.\n**Why it matters.** When a route prices by request body, a payment for one body must not authorize a more expensive body.\n**How to fix it.** Recompute the requirements from the body actually received and match the payment's `accepted` offer against those requirements before `/verify` or `/settle`.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r11g"
       },
-      "where_it_runs": "library only: `probeBodyBinding` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm probe --body-cheap`, and `probeBodyBinding` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -3445,7 +3445,7 @@
         "text": "**What failed.** The same payment-identifier id sent to two replicas of the service, one after the other and then to\nboth at once, was settled more than once, or a served answer did not name the one settlement.\n**Why it matters.** Behind a load balancer a retry can reach any replica. A record held in each process's memory knows\nonly what that replica settled, so a retry that reaches the other one is charged again.\n**How to fix it.** Keep the idempotency record in a store every replica shares, with an atomic reserve as in R12, so\nany replica can serve a key another one settled.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r13"
       },
-      "where_it_runs": "library only: `probeReplicas` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm probe --replica`, and `probeReplicas` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -3555,7 +3555,7 @@
         "text": "**What failed.** The probe paid a route whose handler answers 5xx, one that redirects (3xx) and one that throws, and\nyour server called `/settle` for at least one of them, or sent a `PAYMENT-RESPONSE` with it. The result's `cases`\nsay which.\n**Why it matters.** In the default authorization flow funds move when `/settle` succeeds (V2 §6.1), and that should\nhappen only once the resource has been produced. A server that settles first, or treats any status below 400 as\nsuccess, charges the client for an error page, a redirect it still has to follow, or a crash.\n**How to fix it.** Run the handler first and buffer its response. Call `/settle` only when it answered 2xx; for a 3xx,\n4xx or 5xx, or when it throws, cancel the settlement and send the handler's response with no `PAYMENT-RESPONSE`.\n`ts/example/delivery-server.ts` shows one way to do it.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r15"
       },
-      "where_it_runs": "library only: `probeDelivery` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm probe --error-route`, and `probeDelivery` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -3813,7 +3813,7 @@
         "text": "**What failed.** On a route whose offer declares `extra.paymentFlow` `upfront` or `escrow`, your server served the\ncontent although the settle failed, answered a failed check without a reason, ran the resource before a check had\npassed, or took a payment signed for a flow the route never offered.\n**Why it matters.** In these flows funds move before the resource runs, so the settle is the check that gates\nexecution. A resource that runs first does its work, and its side effects, for a payment that may never settle. A\nserver that accepts a payment the client signed for another flow charges under terms the client did not agree to.\n**How to fix it.** Let the payment layer run the check for the declared flow before the handler, serve only on a\npassed check, and refuse a payment whose `accepted.extra.paymentFlow` is not the flow the route offered, with no\n`/settle` call. The probe sees content that came back without a passing check and payments that reached `/settle`;\na resource that ran behind a refusal is visible only from inside your server, so expose an execution count to the\ntesting API's `executed` option and the probe grades that too (see `ts/example/flow-server.ts`).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r19"
       },
-      "where_it_runs": "library only: `probeFlows` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm probe --extended`, and `probeFlows` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -4176,7 +4176,7 @@
         "text": "**What failed.** A Permit2 payment was granted although your server's own settle failed because a third party had\nalready submitted the signed transfer (the facilitator answered `permit2_invalid_nonce`), or a Permit2 payment that\nwas already spent unlocked the resource a second time, or the content went out before the settle answered.\n**Why it matters.** In the exact scheme's Permit2 method the signature names the `x402ExactPermit2Proxy` as spender,\nnot your facilitator, so anyone who sees the payment can settle it. The funds still reach `payTo`, but your server\ndid not make that settlement and cannot tell whose request it paid for. A server that reads a spent nonce as \"already\npaid\" lets one payment, or someone else's, unlock the resource as often as it is presented.\n**How to fix it.** Serve only when your own `/settle` answered success, and refuse anything else with the\nfacilitator's reason, `permit2_invalid_nonce` included. If you want a resent payment to get the result it paid for,\nreplay it from your own record of that grant (the same transaction in `PAYMENT-RESPONSE`), never from a failed settle.\nSettle before you serve (see `ts/example/preempt-server.ts`).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r21"
       },
-      "where_it_runs": "library only: `probePreempt` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm probe --extended`, and `probePreempt` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -4235,7 +4235,7 @@
         "text": "**What failed.** After a successful settle the client did not receive the handler's own 2xx status, or a header the\nhandler set (such as `Location` on a 201) was dropped. The result's `cases` say which route answered which status.\n**Why it matters.** The client treats the paid response as the handler's response. A 201 or 202 that arrives as 200,\nor a 201 whose `Location` was dropped, is a different result from the one the handler produced.\n**How to fix it.** Settle, then send the handler's status and headers unchanged and add the settlement header beside\nthem. Do not replace a 201 or 202 with 200. A handler that answers 3xx should not be settled at all (see R15).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r22"
       },
-      "where_it_runs": "library only: `probeStatus` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm probe --status-route`, and `probeStatus` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -4386,7 +4386,7 @@
         "text": "**What failed.** After the facilitator reported a successful settlement, a step of your server failed and it answered an error with no PAYMENT-RESPONSE and no transaction.\n**Why it matters.** The buyer has paid and is not served, and holds nothing to claim with: no transaction to show you or to look up on chain.\n**How to fix it.** Once `/settle` has succeeded, keep its result through any later failure. Serve if you can; if you cannot, answer with PAYMENT-RESPONSE set from the settlement (or the transaction in the body), so the buyer can reconcile and you can deliver or refund against it.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r25"
       },
-      "where_it_runs": "library only: `probeSettleFault` from `x402-conformance-svm`, with your server's fault hook, loopback",
+      "where_it_runs": "`x402conf-svm probe --fault-hook`, and `probeSettleFault` from `x402-conformance-svm`, with your server's fault hook, loopback",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -4535,7 +4535,7 @@
         "text": "**What failed.** An unpaid request executed the protected handler (the execution counter moved) even though the server answered 402.\n**Why it matters.** V2 6.1 requires at least one payment check before the resource executes; running the handler unpaid leaks compute or side effects.\n**How to fix it.** Check the paywall before any handler work and only invoke the handler after a passing check.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r29"
       },
-      "where_it_runs": "library only: `probeUnpaidExecution` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm probe --executed`, and `probeUnpaidExecution` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -4695,7 +4695,7 @@
         "text": "**What failed.** A request with duplicate or conflicting `PAYMENT-SIGNATURE` headers was served or reached `/settle` instead of getting a structured 400/402.\n**Why it matters.** Proxies and app servers may read different copies of a duplicate header, letting an attacker smuggle a second payment or bypass the paywall.\n**How to fix it.** Reject any request with more than one `PAYMENT-SIGNATURE` header with a structured 400 or 402 before verification and settlement.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r31"
       },
-      "where_it_runs": "library only: `probeDuplicateHeaders` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm probe --extended`, and `probeDuplicateHeaders` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -5527,7 +5527,7 @@
         "text": "**What failed.** Your `upto` route asked the facilitator to settle more than the maximum the client signed: the\nmetered charge went to `/settle` as it was, above `permit2Authorization.permitted.amount` (EVM) or `maxAmount` (Solana).\n**Why it matters.** The client authorised a ceiling, and the scheme says the settled amount must not exceed it. A\nfacilitator that follows the spec refuses the settle (`invalid_upto_evm_payload_settlement_exceeds_amount` on EVM),\nso the work is done and nothing is paid; one that doesn't charges the client more than it agreed to.\n**How to fix it.** Cap the charge at the authorised maximum before you settle: pass `min(metered, max)` as the\nsettlement override's `amount` (`setSettlementOverrides`, or the `amount` of `processSettlement`'s overrides), and\nstop or truncate work that would cost more than the ceiling (see `ts/example/upto-server.ts`).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#u1"
       },
-      "where_it_runs": "library only: `probeUpto` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm upto`, and `probeUpto` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -5585,7 +5585,7 @@
         "text": "**What failed.** The paid response of your `upto` route didn't report what it charged: `PAYMENT-RESPONSE` had no\n`amount`, or an amount other than the one the settle charged (often the authorised maximum), or another transaction.\n**Why it matters.** With `upto` the client signs a ceiling and learns the price only afterwards. The `amount` in the\nsettlement response is how it learns what it paid; without it, or with the ceiling in its place, the client's books\nare wrong and it cannot tell a fair charge from an unfair one.\n**How to fix it.** Return the facilitator's settlement response unchanged in `PAYMENT-RESPONSE`: it carries the\n`amount` the settle charged, `0` included. If you build the header yourself, take `amount` and `transaction` from the\nsettle response, never from the offer.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#u2"
       },
-      "where_it_runs": "library only: `probeUpto` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm upto`, and `probeUpto` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -5643,7 +5643,7 @@
         "text": "**What failed.** Your `upto` offer declared a payment flow the scheme doesn't allow on its network: `upfront`, or a\nflow other than `authorization` for Permit2 on EVM or `escrow` for the Solana payment channel.\n**Why it matters.** `upto` charges what the request used, which is known only after the handler runs, so the settle\ncannot come first. A client or facilitator that follows the declared flow either refuses the payment or settles the\nwrong amount at the wrong time.\n**How to fix it.** Leave `extra.paymentFlow` out and let the scheme's default apply, or declare the binding's own\nflow: `authorization` on EVM, `escrow` on Solana. P7 still warns when a Solana `upto` offer leaves it out, because V2\nsection 6.1 asks for it.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#u3"
       },
-      "where_it_runs": "library only: `probeUpto` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm upto`, and `probeUpto` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -5701,7 +5701,7 @@
         "text": "**What failed.** Your server accepted a sign-in-with-x message signed for another site: the message's `domain` and\n`uri` named that site, and the request's `Host` or `X-Forwarded-Host` header named it too.\n**Why it matters.** A signature a wallet made to sign in somewhere else can be replayed against your server by anyone\nwho controls a request header. The rule exists so a message is only good for the origin it was signed for.\n**How to fix it.** Validate `domain` and the `uri` origin against your configured public origin, the browser-visible\nURL, never against values taken from the request. With the SDK, pass `origin` to\n`createSIWxResourceServerExtension` as a constant from your configuration (see `ts/example/siwx-server.ts`).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#w1"
       },
-      "where_it_runs": "library only: `probeSiwx` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm siwx`, and `probeSiwx` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -5749,7 +5749,7 @@
         "text": "**What failed.** The same signed sign-in-with-x message, nonce and all, signed in a second time.\n**Why it matters.** Anyone who sees the header once, in a log, a proxy or a shared terminal, can sign in as that\nwallet for as long as the message is inside its time window.\n**How to fix it.** Record each nonce when you grant access and refuse a nonce you have seen. The SDK does this when\nyour storage implements both `hasUsedNonce` and `recordNonce`; the shipped `InMemorySIWxStorage` implements neither,\nso add them, or use a shared store when you run more than one instance (see `ts/example/siwx-server.ts`).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#w2"
       },
-      "where_it_runs": "library only: `probeSiwx` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm siwx`, and `probeSiwx` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -5807,7 +5807,7 @@
         "text": "**What failed.** A sign-in-with-x message outside its time window was accepted: `issuedAt` more than five minutes old,\n`issuedAt` in the future, or `expirationTime` in the past.\n**Why it matters.** The time window is what limits how long a leaked or captured message stays usable. Without it a\nmessage signs in indefinitely, and a future `issuedAt` extends that further.\n**How to fix it.** Run the full message validation before you check the signature or the payment record: the SDK's\n`validateSIWxMessage` checks `issuedAt` age and future dates, `expirationTime` and `notBefore`. Don't rewrite or drop\nthose fields before validating.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#w3"
       },
-      "where_it_runs": "library only: `probeSiwx` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm siwx`, and `probeSiwx` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"
@@ -5914,7 +5914,7 @@
         "text": "**What failed.** Your paid MCP tool returned the tool's result for a payment that was not settled: the settle never\nanswered, answered a broken body, was still pending, failed, or was a duplicate of a payment already settled. Or a\nsettled call came back without `_meta[\"x402/payment-response\"]` naming the transaction.\n**Why it matters.** The tool's output is what the caller pays for. Returning it when the settle failed, or before\nit ran, gives it away for nothing and lets one payment be spent again; an agent that never sees the payment response\ncannot reconcile what it was charged.\n**How to fix it.** Verify, run the tool, then settle, and return the tool's content only when the settle answered a\nwell-formed success. On any other outcome, a timeout included, return the payment error alone as a tool result with\n`isError: true`, and drop the content you computed. Put the settle response in `_meta[\"x402/payment-response\"]` on\nthe result you do return (see `ts/example/mcp-server.ts`).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#x2"
       },
-      "where_it_runs": "library only: `probeMcpTransport` from `x402-conformance-svm`",
+      "where_it_runs": "`x402conf-svm mcp --paid`, and `probeMcpTransport` from `x402-conformance-svm`",
       "route": {
         "kinds": [
           "fault_injected_local"

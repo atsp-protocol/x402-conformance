@@ -54,7 +54,7 @@ class ListedChecks(unittest.TestCase):
             self.assertTrue(any(p.startswith(f"{cid}: ") and words in p for p in found), found)
 
     def test_a_planted_and_a_missing_id_fail(self) -> None:
-        for command, extra, gone in (("x402conf offline", "F16", "F1"), ("x402conf-svm probe", "R31", "R30"),
+        for command, extra, gone in (("x402conf offline", "F16", "F1"), ("x402conf-svm probe", "R33", "R30"),
                                      ("x402conf devnet", "F7", "F6")):
             ids = self.listed[command]
             self.assertEqual(self.problems({**self.listed, command: [*ids, extra]}),

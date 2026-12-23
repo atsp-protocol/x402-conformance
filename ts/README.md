@@ -134,6 +134,9 @@ them.
 | C11 | `checkClientStopsPaying(client, url)` | stop after two payments when the seller answers 402 to every paid request (a warning: the specification sets no number) |
 | W1-W3 | `probeSiwx(url, double)` | on a paid route that declares sign-in-with-x: check `domain` and `uri` against the configured origin, never `Host` (W1); take each nonce once (W2); refuse a stale, future or expired message (W3). Needs `@x402/extensions` and `viem` |
 
+The server checks run from the command line too, each with what it needs:
+[USING.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md#run-the-server-checks-that-need-more-than-one-route).
+
 C1, C2, C3, C5 to C8, C10 and C11 also run from the command line, against a client that is a program:
 `npx -y x402-conformance-svm client --start "<command>"` (`--help` says what the command gets and prints).
 
