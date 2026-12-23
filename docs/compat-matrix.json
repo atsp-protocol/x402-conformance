@@ -302,6 +302,38 @@
     "R9": "pass",
     "R10": "pass"
    }
+  },
+  {
+   "row": "sui-facilitator-uig-studios",
+   "environment": "testnet",
+   "stack": "sui-facilitator-uig-studios",
+   "version": "0.1.0+f382028",
+   "network": "sui:testnet",
+   "checks_run": 4,
+   "checks_passed": 4,
+   "failed_count": 0,
+   "tool": "x402-conformance 2.1.0",
+   "run_at": "2026-12-23T21:50:43Z",
+   "run": "evidence/impl-matrix/sui-facilitator-uig-studios/run.json",
+   "sums": "evidence/impl-matrix/sui-facilitator-uig-studios/SHA256SUMS",
+   "sha256": {
+    "README.md": "ffa016d9d82ae0f8de1b2ae6cfa4f05204114b1c76f8e4cf18f5b82413d085d0",
+    "run.json": "4c576bfa6a77273cc1a3484aa41facb2d3cb8a6134cf2a6897c3eda5fdc031df"
+   },
+   "summary": null,
+   "consent": "https://github.com/atsp-protocol/x402-conformance/issues/540",
+   "nothing_to_grade": [
+    "S3",
+    "S4"
+   ],
+   "checks": {
+    "S0": "pass",
+    "S1": "pass",
+    "S2": "pass",
+    "S3": "not_applicable",
+    "S4": "not_applicable",
+    "F15": "pass"
+   }
   }
  ]
 }
