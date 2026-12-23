@@ -20,6 +20,7 @@ The oldest version read is the oldest one a current reader of this project still
 | format | schema | what it is | oldest version read |
 |---|---|---|---|
 | `x402-conformance.adoption/1` | [agent/schemas/adopt.schema.json](../agent/schemas/adopt.schema.json) | the adoption workflow, `agent/adopt.json` | this one |
+| `x402-conformance.adoption/2` | [agent/schemas/adopt-2.schema.json](../agent/schemas/adopt-2.schema.json) | the adoption workflow, second version, `agent/adopt-2.json` | `x402-conformance.adoption/1` |
 | `x402-conformance.advertised/1` | [agent/schemas/advertised.schema.json](../agent/schemas/advertised.schema.json) | what a seller advertises, the seller's own file | this one |
 | `x402-conformance.check-catalog/2` | [agent/schemas/catalog.schema.json](../agent/schemas/catalog.schema.json) | the check catalogue, `agent/catalog.json` | this one |
 | `x402-conformance.compat/1` | [agent/schemas/compat.schema.json](../agent/schemas/compat.schema.json) | this table, `agent/compat.json` | this one |

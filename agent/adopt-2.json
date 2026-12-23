@@ -1,0 +1,1783 @@
+{
+  "schema": "x402-conformance.adoption/2",
+  "suite": {
+    "name": "x402-conformance",
+    "version": "2.0.0",
+    "repo": "https://github.com/atsp-protocol/x402-conformance",
+    "license": "Apache-2.0",
+    "docs": "https://atsp-protocol.github.io/x402-conformance",
+    "packages": {
+      "pypi": "x402-conformance",
+      "npm": "x402-conformance-svm",
+      "npm_mcp": "x402-conformance-mcp"
+    },
+    "mcp": {
+      "registry_name": "io.github.atsp-protocol/x402-conformance",
+      "command": [
+        "npx",
+        "-y",
+        "x402-conformance-mcp"
+      ]
+    }
+  },
+  "autonomy": {
+    "default": "autonomous",
+    "requires_human": [
+      "merge"
+    ],
+    "standing_consent": {
+      "granted_by": "the user's request to adopt x402-conformance in this project",
+      "covers": [
+        "repo-write",
+        "ci-run"
+      ],
+      "revoked_when": "the user says no, or changes the request"
+    },
+    "ask_only_when": "a required input is missing and cannot be detected",
+    "user_actions": [
+      "merge",
+      "star"
+    ]
+  },
+  "consent": {
+    "policy": "The user's request to adopt x402-conformance in this project is standing consent for repo-write and ci-run, nothing else: do not ask again for those. The listing (listing, data_license, testnet_only, badge) is a separate path the user chooses: it is granted only by the user's own merge of the listing pull request, whose description names the four first; the pull request that adds the CI check asks for none of them. No wording lets the agent merge or list, whoever typed it. The agent never opens an issue in this repository; it stars it only on the user's explicit yes or an explicit star consent, after offering once (see user_actions).",
+    "kinds": {
+      "repo-write": {
+        "question": "May I create a branch and a pull request in your repository?",
+        "why": "It changes your repository, so I ask before writing anything."
+      },
+      "ci-run": {
+        "question": "May I add a CI workflow that runs on pushes to your default branch, on releases and weekly (it uses your runner minutes)?",
+        "why": "Once you merge it, the workflow runs in your CI on those events. It does not run on pull requests."
+      },
+      "listing-by-merge": {
+        "question": "None: the agent asks nothing. The user's merge of the listing pull request is the yes.",
+        "why": "A public matrix row, a docs/ADOPTION.md line, CC BY 4.0 results, testnet-only probes and the badge terms: that pull request's description names all four first, with the opt-out, and only the user's merge grants them."
+      },
+      "star": {
+        "question": "Would you like to star atsp-protocol/x402-conformance on GitHub? It is optional; if you say no, nothing changes.",
+        "why": "A star is the user's own act: the agent offers it once, as the last optional line of the adoption, and stars only on the user's explicit yes (or an explicit star consent in the request), with the user's own gh login."
+      }
+    }
+  },
+  "user_actions": {
+    "merge": {
+      "actor": "user",
+      "title": "Merge the pull request that adds the CI workflow",
+      "url": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GET-LISTED.md",
+      "agent_rule": "The agent never merges a pull request in any form (no 'gh pr merge', no '--auto', no merge queue, no auto-merge setting): the merge is the user's yes. If the user asks the agent to merge, it gives them the pull request's address.",
+      "never": "the agent never merges, on any wording"
+    },
+    "star": {
+      "actor": "user",
+      "title": "Star the repository",
+      "url": "https://github.com/atsp-protocol/x402-conformance",
+      "agent_rule": "The agent offers starring once, as one optional line at the end of the adoption (step offer-star), never repeated or pressed, and stars only on the user's explicit yes or an explicit star consent in the request, with the user's own gh login.",
+      "never": "the agent never stars without the star consent, and never offers a second time"
+    }
+  },
+  "placeholders": {
+    "BRANCH": {
+      "description": "The branch the CI change is committed on.",
+      "example": "add-x402-conformance",
+      "resolve": {
+        "kind": "rule",
+        "rule": "Run git fetch origin first. The first of add-x402-conformance, add-x402-conformance-2, add-x402-conformance-3 and so on that is free or is this workflow's own. Its own is a branch, here or on origin, that changes nothing against the default branch on origin but .github/workflows/x402-conformance.yml, and that file holds what register-ci writes. So a second start goes on with the branch of the first and makes no other. A name whose pull request is merged is used up when the default branch on origin holds no such file: the user took it out again and asks anew, so take the next name."
+      },
+      "check": {
+        "pattern": "^(?!.*(?:\\.\\.|//|@\\{|\\.lock$|[/.]$))[A-Za-z0-9_][A-Za-z0-9._/+@-]*$"
+      },
+      "used_by": [
+        "step:register-ci"
+      ]
+    },
+    "CHAIN_FAMILIES": {
+      "description": "Comma-separated chain families.",
+      "example": "EVM, SVM",
+      "resolve": {
+        "kind": "rule",
+        "rule": "From NETWORKS: EVM for an id that begins with eip155, SVM for one that begins with solana, each once."
+      },
+      "check": {
+        "pattern": "^[A-Za-z0-9][^,\\r\\n<>]*(?:, [A-Za-z0-9][^,\\r\\n<>]*)*$"
+      },
+      "used_by": [
+        "template:matrix-row-issue.md"
+      ]
+    },
+    "CI_START_COMMAND": {
+      "description": "The command that starts the resource server in the suite's container, in its folder. The container passes it no environment, so the command sets the server's own facilitator variable to a public testnet facilitator.",
+      "example": "FACILITATOR_URL=https://x402.org/facilitator node server.js",
+      "resolve": {
+        "kind": "rule",
+        "rule": "START_COMMAND as it runs in SERVER_PATH, with the variable the server reads its facilitator from set in front of it to a public testnet facilitator."
+      },
+      "check": {
+        "pattern": "^(?!.*<[A-Z][A-Z0-9_]*>)(?![-?:,\\[\\]{}#&*!|>'\\\"%@`\\s])(?!.*(?:: | #|:$))[^\\r\\n]*[^\\s:]$"
+      },
+      "used_by": [
+        "template:github-actions-listing.yml"
+      ]
+    },
+    "CONTACT": {
+      "description": "A public GitHub handle, without the @.",
+      "example": "example",
+      "resolve": {
+        "kind": "rule",
+        "rule": "The owner in OWNER_REPO: it is public already."
+      },
+      "check": {
+        "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$"
+      },
+      "used_by": [
+        "template:matrix-row-issue.md"
+      ]
+    },
+    "DEFAULT_BRANCH": {
+      "description": "The repository's default branch, read with `gh repo view --json defaultBranchRef`.",
+      "example": "main",
+      "resolve": {
+        "kind": "step",
+        "step": "inspect-project",
+        "reads": "defaultBranchRef.name in the output of its first command"
+      },
+      "check": {
+        "pattern": "^(?!.*(?:\\.\\.|//|@\\{|\\.lock$|[/.]$))[A-Za-z0-9_][A-Za-z0-9._/+@-]*$"
+      },
+      "used_by": [
+        "step:open-the-listing-pull-request",
+        "step:read-the-default-branch",
+        "step:register-ci",
+        "step:watch-the-ci-run",
+        "template:github-actions-listing.yml",
+        "template:github-actions.yml",
+        "template:pull-request-listing.md",
+        "template:pull-request.md"
+      ]
+    },
+    "ENVIRONMENTS": {
+      "description": "Comma-separated: testnet, devnet or mainnet-only.",
+      "example": "testnet",
+      "resolve": {
+        "kind": "rule",
+        "rule": "testnet when the project runs a public endpoint on a testnet, devnet when it runs locally from its source, mainnet-only when it has neither."
+      },
+      "check": {
+        "pattern": "^(?:testnet|devnet|testnet, devnet|devnet, testnet|mainnet-only)$"
+      },
+      "used_by": [
+        "template:matrix-row-issue.md"
+      ]
+    },
+    "INSTALL_COMMAND": {
+      "description": "The command that installs the project's dependencies on the CI machine, from the repository's root.",
+      "example": "npm ci",
+      "resolve": {
+        "kind": "rule",
+        "rule": "The command the project's own CI installs with; without one, its package manager's locked form (npm ci for a package-lock.json); without a lock file, pip install -r requirements.txt or npm install."
+      },
+      "check": {
+        "pattern": "^(?!.*<[A-Z][A-Z0-9_]*>)\\S(?:[^\\r\\n]*\\S)?$"
+      },
+      "used_by": [
+        "template:github-actions-listing.yml",
+        "template:github-actions.yml"
+      ]
+    },
+    "LANGUAGES": {
+      "description": "Comma-separated languages.",
+      "example": "TypeScript, Go",
+      "resolve": {
+        "kind": "command",
+        "command": [
+          "gh",
+          "repo",
+          "view",
+          "--json",
+          "languages",
+          "--jq",
+          ".languages[].node.name"
+        ],
+        "reads": "the names it prints, one a line, joined with a comma and a space"
+      },
+      "check": {
+        "pattern": "^[A-Za-z0-9][^,\\r\\n<>]*(?:, [A-Za-z0-9][^,\\r\\n<>]*)*$"
+      },
+      "used_by": [
+        "template:matrix-row-issue.md"
+      ]
+    },
+    "LISTING_BRANCH": {
+      "description": "The branch the listing job is committed on.",
+      "example": "list-x402-conformance",
+      "resolve": {
+        "kind": "rule",
+        "rule": "Run git fetch origin first. The first of list-x402-conformance, list-x402-conformance-2, list-x402-conformance-3 and so on that is free or is this workflow's own. Its own is a branch, here or on origin, that changes nothing against the default branch on origin but .github/workflows/x402-conformance.yml, and that file holds what open-the-listing-pull-request writes. So a second start goes on with the branch of the first and makes no other. A name whose pull request is merged is used up when that file on the default branch on origin has no job listing: the user took it out again and asks anew, so take the next name."
+      },
+      "check": {
+        "pattern": "^(?!.*(?:\\.\\.|//|@\\{|\\.lock$|[/.]$))[A-Za-z0-9_][A-Za-z0-9._/+@-]*$"
+      },
+      "used_by": [
+        "step:open-the-listing-pull-request"
+      ]
+    },
+    "LISTING_PR_NUMBER": {
+      "description": "The number `gh pr create` printed for the listing pull request.",
+      "example": "124",
+      "resolve": {
+        "kind": "step",
+        "step": "open-the-listing-pull-request",
+        "reads": "number in the output of its verify command"
+      },
+      "check": {
+        "pattern": "^[1-9][0-9]*$"
+      },
+      "used_by": [
+        "step:open-the-listing-pull-request",
+        "step:wait-for-the-listing-merge"
+      ]
+    },
+    "LOCAL_PAID_URL": {
+      "description": "The loopback paid route for the fault-injection probe.",
+      "example": "http://127.0.0.1:4020/paid",
+      "resolve": {
+        "kind": "rule",
+        "rule": "http://127.0.0.1, the port the server listens on after START_COMMAND, and the path of a GET route the project's own code puts behind a payment. A project with no such route has nothing to adopt: change nothing and say so."
+      },
+      "check": {
+        "pattern": "^http://(?:127\\.0\\.0\\.1|localhost|\\[::1\\])(?::[0-9]{1,5})?/[^\\s<>\\\"'`\\\\]*$"
+      },
+      "used_by": [
+        "step:probe-your-server",
+        "template:github-actions-listing.yml",
+        "template:github-actions.yml"
+      ]
+    },
+    "MERGE_COMMIT": {
+      "description": "The commit of the user's merge.",
+      "example": "9fceb02d0ae598e95dc970b74767f19372d61af8",
+      "resolve": {
+        "kind": "step",
+        "step": "wait-for-the-users-merge",
+        "reads": "mergeCommit.oid in the output of its second command"
+      },
+      "check": {
+        "pattern": "^[0-9a-f]{40}$"
+      },
+      "used_by": [
+        "step:watch-the-ci-run"
+      ]
+    },
+    "NETWORKS": {
+      "description": "Comma-separated CAIP-2 network ids, e.g. eip155:84532, solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1.",
+      "example": "eip155:84532, solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "resolve": {
+        "kind": "rule",
+        "rule": "The network of every offer in the 402 that check-your-paid-route read, each once."
+      },
+      "check": {
+        "pattern": "^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}(?:, [-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32})*$"
+      },
+      "used_by": [
+        "template:matrix-row-issue.md"
+      ]
+    },
+    "OWNER_REPO": {
+      "description": "The user's repository as owner/name.",
+      "example": "example/example-pay",
+      "resolve": {
+        "kind": "step",
+        "step": "inspect-project",
+        "reads": "nameWithOwner in the output of its first command"
+      },
+      "check": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$"
+      },
+      "used_by": [
+        "step:add-the-topic",
+        "step:listed",
+        "step:read-the-default-branch"
+      ]
+    },
+    "PAID_URL": {
+      "description": "The paid route the probe drives. On loopback when the probe starts the server.",
+      "example": "http://127.0.0.1:4020/paid",
+      "resolve": {
+        "kind": "ask",
+        "question": "Which paid URL of yours may I check? I send it one unpaid GET.",
+        "when": "a required input is missing and cannot be detected"
+      },
+      "check": {
+        "pattern": "^https?://[^\\s<>\\\"'`\\\\]+$"
+      },
+      "used_by": [
+        "step:check-your-paid-route"
+      ]
+    },
+    "PORT": {
+      "description": "The port the server listens on inside the container.",
+      "example": "4020",
+      "resolve": {
+        "kind": "rule",
+        "rule": "The port in LOCAL_PAID_URL, unless the server listens on another one in the container."
+      },
+      "check": {
+        "pattern": "^(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$"
+      },
+      "used_by": [
+        "template:github-actions-listing.yml"
+      ]
+    },
+    "PROJECT_NAME": {
+      "description": "The project's public name.",
+      "example": "Example Pay",
+      "resolve": {
+        "kind": "rule",
+        "rule": "The name the project's README gives itself in its first heading; without one, the repository's name."
+      },
+      "check": {
+        "pattern": "^[^\\s<>](?:[^\\r\\n<>]{0,78}[^\\s<>])?$"
+      },
+      "used_by": [
+        "template:matrix-row-issue.md",
+        "template:pull-request-listing.md"
+      ]
+    },
+    "PR_BODY_FILE": {
+      "description": "A file holding the pull request body.",
+      "example": "./x402-pr-body.md",
+      "resolve": {
+        "kind": "rule",
+        "rule": "x402-pr-body.md; when a file of that name is there and holds anything but the description this step writes, the same name with -2, -3 and so on before the dot. The file is given to gh and never added to a commit."
+      },
+      "check": {
+        "pattern": "^(?!-)[A-Za-z0-9._/-]*[A-Za-z0-9_]$"
+      },
+      "used_by": [
+        "step:open-the-listing-pull-request",
+        "step:register-ci"
+      ]
+    },
+    "PR_NUMBER": {
+      "description": "The pull request number `gh pr create` printed.",
+      "example": "123",
+      "resolve": {
+        "kind": "step",
+        "step": "register-ci",
+        "reads": "number in the output of its verify command"
+      },
+      "check": {
+        "pattern": "^[1-9][0-9]*$"
+      },
+      "used_by": [
+        "step:register-ci",
+        "step:wait-for-the-users-merge"
+      ]
+    },
+    "REPO_URL": {
+      "description": "The project's public repository URL.",
+      "example": "https://github.com/example/example-pay",
+      "resolve": {
+        "kind": "step",
+        "step": "inspect-project",
+        "reads": "url in the output of its first command"
+      },
+      "check": {
+        "pattern": "^https://github\\.com/[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$"
+      },
+      "used_by": [
+        "template:matrix-row-issue.md"
+      ]
+    },
+    "ROUTE": {
+      "description": "The paid route the suite checks.",
+      "example": "/paid",
+      "resolve": {
+        "kind": "rule",
+        "rule": "The path of LOCAL_PAID_URL, with its query when it has one."
+      },
+      "check": {
+        "pattern": "^/[^\\s<>\\\"'#`\\\\]*$"
+      },
+      "used_by": [
+        "template:github-actions-listing.yml"
+      ]
+    },
+    "ROW_SLUG": {
+      "description": "The matrix row slug the workflow writes into run.json: <owner>--<repo> in lower case, the name the hourly discovery looks for. A project listed through the form keeps that row's name.",
+      "example": "example--example-pay",
+      "resolve": {
+        "kind": "rule",
+        "rule": "OWNER_REPO in lower case with -- in place of the slash. A project that has a row keeps that row's name."
+      },
+      "check": {
+        "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+      },
+      "used_by": [
+        "template:github-actions-listing.yml"
+      ]
+    },
+    "RUNTIME": {
+      "description": "python or node: the runtime the server needs in the suite's container.",
+      "example": "node",
+      "resolve": {
+        "kind": "rule",
+        "rule": "node when SERVER_PATH holds a package.json, python when it holds a pyproject.toml or a requirements.txt; with both, the one START_COMMAND starts."
+      },
+      "check": {
+        "pattern": "^(?:node|python)$"
+      },
+      "used_by": [
+        "template:github-actions-listing.yml"
+      ]
+    },
+    "RUN_ID": {
+      "description": "The GitHub Actions run id from `gh run list`.",
+      "example": "1234567890",
+      "resolve": {
+        "kind": "step",
+        "step": "watch-the-ci-run",
+        "reads": "databaseId of the run its first command lists"
+      },
+      "check": {
+        "pattern": "^[1-9][0-9]*$"
+      },
+      "used_by": [
+        "step:watch-the-ci-run"
+      ]
+    },
+    "SERVER_PATH": {
+      "description": "The server's folder in the repository.",
+      "example": ".",
+      "resolve": {
+        "kind": "rule",
+        "rule": "The folder that holds the server's own manifest, from the repository's root; a single dot for the root."
+      },
+      "check": {
+        "pattern": "^(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9._][A-Za-z0-9._/-]*$"
+      },
+      "used_by": [
+        "template:github-actions-listing.yml"
+      ]
+    },
+    "START_COMMAND": {
+      "description": "The command that starts the resource server for the probe, on this machine and in CI, from the repository's root. The probe passes it X402_FACILITATOR_URL (the facilitator double), which it must read as its facilitator URL.",
+      "example": "node server.js",
+      "resolve": {
+        "kind": "rule",
+        "rule": "npm start when the project's package.json has a start script (or the same with the package manager whose lock file is there); without one, what its Procfile runs for web; without that, the command its README gives. In the workflow file it stands without quotes, so it fits on one line."
+      },
+      "check": {
+        "pattern": "^(?!.*<[A-Z][A-Z0-9_]*>)(?![-?:,\\[\\]{}#&*!|>'\\\"%@`\\s])(?!.*(?:: | #|:$))[^\\r\\n]*[^\\s:]$"
+      },
+      "used_by": [
+        "step:probe-your-server",
+        "template:github-actions-listing.yml",
+        "template:github-actions.yml"
+      ]
+    },
+    "TESTNET_ENDPOINT": {
+      "description": "A public https paid URL on testnet, or the literal _No response_.",
+      "example": "https://sandbox.example.com/paid",
+      "resolve": {
+        "kind": "rule",
+        "rule": "The https address the project's own documentation gives for a paid route on a testnet; without one, the literal _No response_."
+      },
+      "check": {
+        "pattern": "^(?:https://[^\\s<>\\\"'`\\\\]+|_No response_)$"
+      },
+      "used_by": [
+        "template:matrix-row-issue.md"
+      ]
+    },
+    "TYPE": {
+      "description": "One of: facilitator (self-hosted), facilitator (hosted), SDK, merchant / paid API, client / wallet, MCP tool.",
+      "example": "merchant / paid API",
+      "resolve": {
+        "kind": "rule",
+        "rule": "What the project is, in the words of the form: a server that sells through x402 is a merchant / paid API."
+      },
+      "check": {
+        "pattern": "^(?:facilitator \\(self-hosted\\)|facilitator \\(hosted\\)|SDK|merchant / paid API|client / wallet|MCP tool)$"
+      },
+      "used_by": [
+        "template:matrix-row-issue.md"
+      ]
+    },
+    "VERSION_OR_COMMIT": {
+      "description": "The version or commit tested.",
+      "example": "2.3.0",
+      "resolve": {
+        "kind": "command",
+        "command": [
+          "git",
+          "rev-parse",
+          "HEAD"
+        ],
+        "reads": "the commit it prints"
+      },
+      "check": {
+        "pattern": "^(?:v?[0-9]+(?:\\.[0-9]+)+(?:[-+.][0-9A-Za-z.+-]+)?|[0-9a-f]{7,40})$"
+      },
+      "used_by": [
+        "template:matrix-row-issue.md"
+      ]
+    }
+  },
+  "paths": {
+    "ci": "Run the checks and add them to the project's CI. Complete by itself: it lists nothing and publishes nothing.",
+    "listing": "Only if the user wants to be in the public matrix: a second pull request, whose merge is the yes to its four consents.",
+    "end": "The last, optional line, whichever path was taken."
+  },
+  "resume": [
+    "Start at the first step of the path, for the first time and after every interruption alike. Ask done_when of each step in turn, and go on at the first step that is not done.",
+    "What done_when reads outweighs what you remember, what a file says and what you were told. Write no file about your progress into the project.",
+    "A done step still gives you its values: read each entry of receipt with its command.",
+    "repeat says what to do with a step that is not done. safe: run it. check_first: ask skip_if and then each look of recover, in their order; at the first that is met run its first, write its writes, and go on with the step's commands from the one that begins with go_on_with; when none is met, run the step from its beginning. never: it is the user's own act: tell the user and wait.",
+    "A step that failed is tried once more at most, from its done_when on. After the second time stop, and show the user the argv, the exit code and the output.",
+    "The star is offered once. If you started again and can't tell whether you offered it, don't offer it."
+  ],
+  "steps": [
+    {
+      "id": "inspect-project",
+      "path": "ci",
+      "title": "Collect the project facts",
+      "goal": "Learn the repository, its default branch and the runtimes before running anything.",
+      "requires_consent": false,
+      "consent": [],
+      "preconditions": [
+        "The user's repository is the current folder, and the GitHub CLI gh is signed in."
+      ],
+      "commands": [
+        [
+          "gh",
+          "repo",
+          "view",
+          "--json",
+          "nameWithOwner,url,defaultBranchRef,isPrivate"
+        ],
+        [
+          "node",
+          "--version"
+        ],
+        [
+          "python3",
+          "--version"
+        ]
+      ],
+      "writes": [],
+      "consumes": [],
+      "produces": [
+        "DEFAULT_BRANCH",
+        "OWNER_REPO",
+        "REPO_URL"
+      ],
+      "verify": {
+        "command": [
+          "gh",
+          "repo",
+          "view",
+          "--json",
+          "nameWithOwner,url"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_contains": "nameWithOwner"
+        }
+      },
+      "on_failure": "Stop and show the user the exact argv, exit code and output.",
+      "notes": [
+        "A private repository can still run everything: only the public matrix listing needs a public repo.",
+        "Node 20+ is needed for the TypeScript probe; Python 3.10+ for the Python CLI."
+      ],
+      "done_when": {
+        "nothing": "It only reads: run it again, every later step uses its values."
+      },
+      "repeat": "safe",
+      "receipt": [
+        {
+          "name": "DEFAULT_BRANCH",
+          "command": [
+            "gh",
+            "repo",
+            "view",
+            "--json",
+            "nameWithOwner,url,defaultBranchRef,isPrivate"
+          ],
+          "member": "defaultBranchRef.name"
+        },
+        {
+          "name": "OWNER_REPO",
+          "command": [
+            "gh",
+            "repo",
+            "view",
+            "--json",
+            "nameWithOwner,url,defaultBranchRef,isPrivate"
+          ],
+          "member": "nameWithOwner"
+        },
+        {
+          "name": "REPO_URL",
+          "command": [
+            "gh",
+            "repo",
+            "view",
+            "--json",
+            "nameWithOwner,url,defaultBranchRef,isPrivate"
+          ],
+          "member": "url"
+        }
+      ],
+      "recover": []
+    },
+    {
+      "id": "run-the-demo",
+      "path": "ci",
+      "title": "See the suite work with nothing set up",
+      "goal": "Run the bundled demo once so the user sees what a pass and a failure look like.",
+      "requires_consent": false,
+      "consent": [],
+      "preconditions": [
+        "inspect-project found Node 20 or later."
+      ],
+      "commands": [
+        [
+          "npx",
+          "-y",
+          "x402-conformance-svm",
+          "demo"
+        ],
+        [
+          "pipx",
+          "run",
+          "--spec",
+          "x402-conformance",
+          "x402conf",
+          "demo"
+        ]
+      ],
+      "writes": [],
+      "consumes": [],
+      "produces": [],
+      "verify": {
+        "command": [
+          "npx",
+          "-y",
+          "x402-conformance-svm",
+          "demo"
+        ],
+        "expect": {
+          "exit_code": 0
+        }
+      },
+      "on_failure": "Stop and show the user the exact argv, exit code and output.",
+      "links": [
+        "https://atsp-protocol.github.io/x402-conformance/"
+      ],
+      "done_when": {
+        "nothing": "It leaves nothing behind: run it again, or leave it when the user has seen it."
+      },
+      "repeat": "safe",
+      "receipt": [],
+      "recover": []
+    },
+    {
+      "id": "check-your-paid-route",
+      "path": "ci",
+      "title": "Check the 402 answer of the paid route",
+      "goal": "One unpaid GET to the user's paid URL, graded on P1-P7 (and P9 when the 402 carries bazaar).",
+      "requires_consent": false,
+      "consent": [],
+      "preconditions": [
+        "The user gave a paid URL they are allowed to test."
+      ],
+      "commands": [
+        [
+          "npx",
+          "-y",
+          "x402-conformance-svm",
+          "resource",
+          "--url",
+          "<PAID_URL>",
+          "--out",
+          "resource-402.json"
+        ]
+      ],
+      "writes": [],
+      "consumes": [],
+      "produces": [],
+      "verify": {
+        "command": [
+          "test",
+          "-s",
+          "resource-402.json"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "file_exists": "resource-402.json"
+        }
+      },
+      "notes": [
+        "One unpaid GET, never a payment. The Python CLI is the same check and prints JSON instead of writing --out: pipx run --spec x402-conformance x402conf resource <PAID_URL>."
+      ],
+      "on_failure": "Read the failing check id, fetch its fix from agent/catalog.json or docs/FIXES.md, and fix the server; do not retry with a weaker check.",
+      "done_when": {
+        "nothing": "It leaves a report file, and the file is there after a failed run too: it doesn't show that the step is done. Run the step again."
+      },
+      "repeat": "safe",
+      "receipt": [],
+      "recover": []
+    },
+    {
+      "id": "probe-your-server",
+      "path": "ci",
+      "title": "Fault-inject the resource server on loopback",
+      "goal": "Start the facilitator double in front of the user's server and prove it never serves content on a bad settlement (R0-R10, and more with --full).",
+      "requires_consent": false,
+      "consent": [],
+      "preconditions": [
+        "The server runs on loopback and reads X402_FACILITATOR_URL as its facilitator URL.",
+        "The route offers Solana devnet or Base Sepolia exact."
+      ],
+      "commands": [
+        [
+          "npx",
+          "-y",
+          "x402-conformance-svm",
+          "probe",
+          "--resource",
+          "<LOCAL_PAID_URL>",
+          "--start",
+          "<START_COMMAND>",
+          "--out",
+          "resource-server.json"
+        ],
+        [
+          "npx",
+          "-y",
+          "x402-conformance-svm",
+          "probe",
+          "--resource",
+          "<LOCAL_PAID_URL>",
+          "--start",
+          "<START_COMMAND>",
+          "--full"
+        ]
+      ],
+      "writes": [],
+      "consumes": [],
+      "produces": [],
+      "verify": {
+        "command": [
+          "npx",
+          "-y",
+          "x402-conformance-svm",
+          "probe",
+          "--resource",
+          "<LOCAL_PAID_URL>",
+          "--start",
+          "<START_COMMAND>",
+          "--out",
+          "resource-server.json"
+        ],
+        "expect": {
+          "exit_code": 0
+        }
+      },
+      "on_failure": "Read the failing check id, fetch its fix from agent/catalog.json or docs/FIXES.md, and fix the server; do not retry with a weaker check.",
+      "notes": [
+        "The probe signs test payments with a throwaway key that holds nothing; it never pays."
+      ],
+      "done_when": {
+        "nothing": "It leaves a report file, and the file is there after a failed run too: it doesn't show that the step is done. Run the step again."
+      },
+      "repeat": "safe",
+      "receipt": [],
+      "recover": []
+    },
+    {
+      "id": "register-ci",
+      "path": "ci",
+      "title": "Register the CI workflow",
+      "goal": "Add, on a branch and as a pull request, the GitHub Actions workflow that runs the suite on every push to the default branch, on releases and weekly. It lists nothing and asks for nothing else.",
+      "requires_consent": true,
+      "consent": [
+        "repo-write",
+        "ci-run"
+      ],
+      "preconditions": [
+        "The user said yes to repo-write and ci-run.",
+        "The default branch is known and protected, or the project's own convention is a pull request."
+      ],
+      "skip_if": {
+        "command": [
+          "git",
+          "grep",
+          "-q",
+          "atsp-protocol/x402-conformance",
+          "origin/<DEFAULT_BRANCH>",
+          "--",
+          ".github/workflows"
+        ],
+        "expect": {
+          "exit_code": 0
+        },
+        "reason": "The project's CI runs the suite already: add nothing, and the adoption ends here."
+      },
+      "commands": [
+        [
+          "git",
+          "switch",
+          "-c",
+          "<BRANCH>"
+        ],
+        [
+          "git",
+          "add",
+          ".github/workflows/x402-conformance.yml"
+        ],
+        [
+          "git",
+          "commit",
+          "-m",
+          "ci: run x402 conformance on the paid route"
+        ],
+        [
+          "git",
+          "push",
+          "-u",
+          "origin",
+          "<BRANCH>"
+        ],
+        [
+          "gh",
+          "pr",
+          "create",
+          "--title",
+          "ci: run x402 conformance",
+          "--body-file",
+          "<PR_BODY_FILE>"
+        ]
+      ],
+      "writes": [
+        {
+          "path": ".github/workflows/x402-conformance.yml",
+          "template": "github-actions.yml",
+          "mode": "create-or-replace"
+        },
+        {
+          "path": "<PR_BODY_FILE>",
+          "template": "pull-request.md",
+          "mode": "create-or-replace"
+        }
+      ],
+      "produces": [
+        "PR_NUMBER"
+      ],
+      "consumes": [
+        "DEFAULT_BRANCH"
+      ],
+      "verify": {
+        "command": [
+          "gh",
+          "pr",
+          "view",
+          "<BRANCH>",
+          "--json",
+          "number,url,state"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_contains": "number"
+        }
+      },
+      "on_failure": "Stop and show the user the exact argv, exit code and output. Never push to the default branch as a fallback.",
+      "done_when": {
+        "command": [
+          "gh",
+          "pr",
+          "view",
+          "<BRANCH>",
+          "--json",
+          "number,url,state"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_contains": "number"
+        }
+      },
+      "repeat": "check_first",
+      "receipt": [
+        {
+          "name": "PR_NUMBER",
+          "command": [
+            "gh",
+            "pr",
+            "view",
+            "<BRANCH>",
+            "--json",
+            "number"
+          ],
+          "member": "number"
+        },
+        {
+          "name": "BRANCH",
+          "command": [
+            "gh",
+            "pr",
+            "view",
+            "<PR_NUMBER>",
+            "--json",
+            "headRefName"
+          ],
+          "member": "headRefName"
+        }
+      ],
+      "recover": [
+        {
+          "when": "The branch is on origin and has no pull request.",
+          "look": {
+            "command": [
+              "git",
+              "ls-remote",
+              "--exit-code",
+              "origin",
+              "refs/heads/<BRANCH>"
+            ],
+            "expect": {
+              "exit_code": 0
+            }
+          },
+          "first": [
+            [
+              "git",
+              "switch",
+              "<BRANCH>"
+            ]
+          ],
+          "writes": [
+            "<PR_BODY_FILE>"
+          ],
+          "go_on_with": "gh pr create"
+        },
+        {
+          "when": "The change is committed on the branch and not pushed.",
+          "look": {
+            "command": [
+              "git",
+              "diff",
+              "--quiet",
+              "origin/<DEFAULT_BRANCH>...<BRANCH>"
+            ],
+            "expect": {
+              "exit_code": 1
+            }
+          },
+          "first": [
+            [
+              "git",
+              "switch",
+              "<BRANCH>"
+            ]
+          ],
+          "writes": [
+            "<PR_BODY_FILE>"
+          ],
+          "go_on_with": "git push"
+        },
+        {
+          "when": "The branch is made and holds no commit of its own.",
+          "look": {
+            "command": [
+              "git",
+              "rev-parse",
+              "--verify",
+              "--quiet",
+              "refs/heads/<BRANCH>"
+            ],
+            "expect": {
+              "exit_code": 0
+            }
+          },
+          "first": [
+            [
+              "git",
+              "switch",
+              "<BRANCH>"
+            ]
+          ],
+          "writes": [
+            ".github/workflows/x402-conformance.yml",
+            "<PR_BODY_FILE>"
+          ],
+          "go_on_with": "git add"
+        }
+      ]
+    },
+    {
+      "id": "wait-for-the-users-merge",
+      "path": "ci",
+      "title": "Wait for the user to merge the pull request",
+      "goal": "The merge is the user's own act; the agent never merges and never turns on auto-merge. This step only reads.",
+      "requires_consent": false,
+      "consent": [],
+      "preconditions": [
+        "register-ci is done and its pull request exists."
+      ],
+      "consumes": [
+        "PR_NUMBER"
+      ],
+      "commands": [
+        [
+          "gh",
+          "pr",
+          "view",
+          "<PR_NUMBER>",
+          "--json",
+          "statusCheckRollup,url"
+        ],
+        [
+          "gh",
+          "pr",
+          "view",
+          "<PR_NUMBER>",
+          "--json",
+          "state,mergedBy,mergeCommit,url"
+        ]
+      ],
+      "writes": [],
+      "produces": [],
+      "verify": {
+        "command": [
+          "gh",
+          "pr",
+          "view",
+          "<PR_NUMBER>",
+          "--json",
+          "state",
+          "--jq",
+          ".state"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_equals": "MERGED"
+        }
+      },
+      "notes": [
+        "Read the pull request's checks first and tell the user their result: they are the project's own CI. The x402 workflow is not among them, it first runs after the merge (watch-the-ci-run).",
+        "Tell the user the pull request is theirs to merge, and that it adds a CI check and nothing else.",
+        "What this read cannot prove: an agent acting with the user's own token shows as the user. So the agent never merging is a stop rule and a test over this file (no step holds a merge command), not only this read."
+      ],
+      "on_failure": "If the pull request is closed unmerged, stop: the user said no.",
+      "done_when": {
+        "command": [
+          "gh",
+          "pr",
+          "view",
+          "<PR_NUMBER>",
+          "--json",
+          "state",
+          "--jq",
+          ".state"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_equals": "MERGED"
+        }
+      },
+      "repeat": "never",
+      "receipt": [
+        {
+          "name": "MERGED_BY",
+          "command": [
+            "gh",
+            "pr",
+            "view",
+            "<PR_NUMBER>",
+            "--json",
+            "mergedBy"
+          ],
+          "member": "mergedBy.login"
+        },
+        {
+          "name": "MERGE_COMMIT",
+          "command": [
+            "gh",
+            "pr",
+            "view",
+            "<PR_NUMBER>",
+            "--json",
+            "mergeCommit"
+          ],
+          "member": "mergeCommit.oid"
+        }
+      ],
+      "recover": []
+    },
+    {
+      "id": "watch-the-ci-run",
+      "path": "ci",
+      "title": "Watch the CI run",
+      "goal": "Wait for the workflow's first run on the default branch and read its conclusion.",
+      "requires_consent": false,
+      "consent": [],
+      "preconditions": [
+        "The pull request is merged."
+      ],
+      "commands": [
+        [
+          "gh",
+          "run",
+          "list",
+          "--workflow",
+          "x402-conformance.yml",
+          "--branch",
+          "<DEFAULT_BRANCH>",
+          "--limit",
+          "1",
+          "--json",
+          "databaseId,status,conclusion,url"
+        ],
+        [
+          "gh",
+          "run",
+          "watch",
+          "<RUN_ID>",
+          "--exit-status"
+        ]
+      ],
+      "writes": [],
+      "consumes": [
+        "DEFAULT_BRANCH"
+      ],
+      "verify": {
+        "command": [
+          "gh",
+          "run",
+          "view",
+          "<RUN_ID>",
+          "--json",
+          "conclusion"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_contains": "success"
+        }
+      },
+      "produces": [
+        "RUN_ID"
+      ],
+      "on_failure": "Download the failed job's log with `gh run view <RUN_ID> --log-failed` and fix the cause in a new pull request; do not disable a check.",
+      "done_when": {
+        "command": [
+          "gh",
+          "run",
+          "list",
+          "--workflow",
+          "x402-conformance.yml",
+          "--commit",
+          "<MERGE_COMMIT>",
+          "--status",
+          "success",
+          "--limit",
+          "1",
+          "--json",
+          "databaseId"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_contains": "databaseId"
+        }
+      },
+      "repeat": "safe",
+      "receipt": [
+        {
+          "name": "RUN_ID",
+          "command": [
+            "gh",
+            "run",
+            "list",
+            "--workflow",
+            "x402-conformance.yml",
+            "--branch",
+            "<DEFAULT_BRANCH>",
+            "--status",
+            "success",
+            "--limit",
+            "1",
+            "--json",
+            "databaseId"
+          ],
+          "member": "0.databaseId"
+        }
+      ],
+      "recover": []
+    },
+    {
+      "id": "open-the-listing-pull-request",
+      "path": "listing",
+      "title": "Open the pull request that lists the project",
+      "goal": "Only when the user wants to be in the public matrix: add the listing job beside the CI check, as a second pull request whose description names the four consents first.",
+      "requires_consent": true,
+      "consent": [
+        "repo-write",
+        "ci-run"
+      ],
+      "preconditions": [
+        "The user asked for a public listing. If they did not, skip every step of the listing path: the adoption is complete without it. Say once that the matrix exists; no answer is a no.",
+        "watch-the-ci-run ended in success: a project is listed only on a passing run.",
+        "The repository is public."
+      ],
+      "commands": [
+        [
+          "git",
+          "fetch",
+          "origin",
+          "<DEFAULT_BRANCH>"
+        ],
+        [
+          "git",
+          "switch",
+          "-c",
+          "<LISTING_BRANCH>",
+          "origin/<DEFAULT_BRANCH>"
+        ],
+        [
+          "git",
+          "add",
+          ".github/workflows/x402-conformance.yml"
+        ],
+        [
+          "git",
+          "commit",
+          "-m",
+          "ci: list this project in the x402-conformance matrix"
+        ],
+        [
+          "git",
+          "push",
+          "-u",
+          "origin",
+          "<LISTING_BRANCH>"
+        ],
+        [
+          "gh",
+          "pr",
+          "create",
+          "--title",
+          "List this project in the x402-conformance matrix",
+          "--body-file",
+          "<PR_BODY_FILE>"
+        ]
+      ],
+      "writes": [
+        {
+          "path": ".github/workflows/x402-conformance.yml",
+          "template": "github-actions-listing.yml",
+          "mode": "create-or-replace"
+        },
+        {
+          "path": "<PR_BODY_FILE>",
+          "template": "pull-request-listing.md",
+          "mode": "create-or-replace"
+        }
+      ],
+      "produces": [
+        "LISTING_PR_NUMBER"
+      ],
+      "consumes": [
+        "DEFAULT_BRANCH"
+      ],
+      "verify": {
+        "command": [
+          "gh",
+          "pr",
+          "view",
+          "<LISTING_BRANCH>",
+          "--json",
+          "number,url,state"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_contains": "number"
+        }
+      },
+      "notes": [
+        "Write the two files after the first two commands, on the new branch: the first pull request was merged on GitHub, so without the fetch the branch would miss it and the two would conflict.",
+        "Keep the job x402 as the project has it; the listing adds the job listing."
+      ],
+      "on_failure": "Stop and show the user the exact argv, exit code and output. Never push to the default branch as a fallback.",
+      "done_when": {
+        "command": [
+          "gh",
+          "pr",
+          "view",
+          "<LISTING_BRANCH>",
+          "--json",
+          "number,url,state"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_contains": "number"
+        }
+      },
+      "repeat": "check_first",
+      "receipt": [
+        {
+          "name": "LISTING_PR_NUMBER",
+          "command": [
+            "gh",
+            "pr",
+            "view",
+            "<LISTING_BRANCH>",
+            "--json",
+            "number"
+          ],
+          "member": "number"
+        },
+        {
+          "name": "LISTING_BRANCH",
+          "command": [
+            "gh",
+            "pr",
+            "view",
+            "<LISTING_PR_NUMBER>",
+            "--json",
+            "headRefName"
+          ],
+          "member": "headRefName"
+        }
+      ],
+      "recover": [
+        {
+          "when": "The branch is on origin and has no pull request.",
+          "look": {
+            "command": [
+              "git",
+              "ls-remote",
+              "--exit-code",
+              "origin",
+              "refs/heads/<LISTING_BRANCH>"
+            ],
+            "expect": {
+              "exit_code": 0
+            }
+          },
+          "first": [
+            [
+              "git",
+              "switch",
+              "<LISTING_BRANCH>"
+            ]
+          ],
+          "writes": [
+            "<PR_BODY_FILE>"
+          ],
+          "go_on_with": "gh pr create"
+        },
+        {
+          "when": "The change is committed on the branch and not pushed.",
+          "look": {
+            "command": [
+              "git",
+              "diff",
+              "--quiet",
+              "origin/<DEFAULT_BRANCH>...<LISTING_BRANCH>"
+            ],
+            "expect": {
+              "exit_code": 1
+            }
+          },
+          "first": [
+            [
+              "git",
+              "switch",
+              "<LISTING_BRANCH>"
+            ]
+          ],
+          "writes": [
+            "<PR_BODY_FILE>"
+          ],
+          "go_on_with": "git push"
+        },
+        {
+          "when": "The branch is made and holds no commit of its own.",
+          "look": {
+            "command": [
+              "git",
+              "rev-parse",
+              "--verify",
+              "--quiet",
+              "refs/heads/<LISTING_BRANCH>"
+            ],
+            "expect": {
+              "exit_code": 0
+            }
+          },
+          "first": [
+            [
+              "git",
+              "switch",
+              "<LISTING_BRANCH>"
+            ]
+          ],
+          "writes": [
+            ".github/workflows/x402-conformance.yml",
+            "<PR_BODY_FILE>"
+          ],
+          "go_on_with": "git add"
+        }
+      ]
+    },
+    {
+      "id": "wait-for-the-listing-merge",
+      "path": "listing",
+      "title": "Wait for the user to merge the listing pull request",
+      "goal": "The merge is the user's own act and their one yes to the four consents the description names first; the agent never merges and never turns on auto-merge. This step only reads.",
+      "requires_consent": false,
+      "consent": [],
+      "preconditions": [
+        "open-the-listing-pull-request is done and its pull request exists."
+      ],
+      "consumes": [
+        "LISTING_PR_NUMBER"
+      ],
+      "commands": [
+        [
+          "gh",
+          "pr",
+          "view",
+          "<LISTING_PR_NUMBER>",
+          "--json",
+          "state,mergedBy,mergeCommit,url"
+        ]
+      ],
+      "writes": [],
+      "produces": [],
+      "verify": {
+        "command": [
+          "gh",
+          "pr",
+          "view",
+          "<LISTING_PR_NUMBER>",
+          "--json",
+          "state",
+          "--jq",
+          ".state"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_equals": "MERGED"
+        }
+      },
+      "notes": [
+        "Tell the user the pull request is theirs to merge, and what merging grants (its first lines).",
+        "mergedBy must be a user account: not a [bot], not an auto-merge, and not the agent's own login (`gh api user --jq .login`). A merge no person made is no yes: then no topic, CI only, and the user is told why."
+      ],
+      "on_failure": "If the pull request is closed unmerged, stop: the user said no. Nothing is listed, and the CI check stays.",
+      "done_when": {
+        "command": [
+          "gh",
+          "pr",
+          "view",
+          "<LISTING_PR_NUMBER>",
+          "--json",
+          "state",
+          "--jq",
+          ".state"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_equals": "MERGED"
+        }
+      },
+      "repeat": "never",
+      "receipt": [
+        {
+          "name": "MERGED_BY",
+          "command": [
+            "gh",
+            "pr",
+            "view",
+            "<LISTING_PR_NUMBER>",
+            "--json",
+            "mergedBy"
+          ],
+          "member": "mergedBy.login"
+        }
+      ],
+      "recover": []
+    },
+    {
+      "id": "read-the-default-branch",
+      "path": "listing",
+      "title": "Read the workflow file on the default branch",
+      "goal": "Learn whether the consent line was still in the workflow file when the user merged the listing.",
+      "requires_consent": false,
+      "consent": [],
+      "preconditions": [
+        "wait-for-the-listing-merge found the listing pull request merged by a user account."
+      ],
+      "commands": [
+        [
+          "gh",
+          "api",
+          "repos/<OWNER_REPO>/contents/.github/workflows/x402-conformance.yml?ref=<DEFAULT_BRANCH>",
+          "--jq",
+          ".content"
+        ]
+      ],
+      "writes": [],
+      "consumes": [
+        "DEFAULT_BRANCH",
+        "OWNER_REPO"
+      ],
+      "produces": [],
+      "verify": {
+        "command": [
+          "gh",
+          "api",
+          "repos/<OWNER_REPO>/contents/.github/workflows/x402-conformance.yml?ref=<DEFAULT_BRANCH>",
+          "--jq",
+          ".sha"
+        ],
+        "expect": {
+          "exit_code": 0
+        }
+      },
+      "on_failure": "Stop and show the user the exact argv, exit code and output. Add no topic: without this file nobody knows whether the consent line is still there.",
+      "notes": [
+        "The content is base64: decode it and look for the line 'consent: listing,data_license,testnet_only,badge'.",
+        "The line gone = the user chose CI without a listing: no topic, and the workflow still runs."
+      ],
+      "done_when": {
+        "nothing": "It only reads: run it again before the topic is added."
+      },
+      "repeat": "safe",
+      "receipt": [],
+      "recover": []
+    },
+    {
+      "id": "add-the-topic",
+      "path": "listing",
+      "title": "Add the repository topic x402-conformance",
+      "goal": "The topic is how the hourly discovery finds the repository. It asks for the listing, so it is never added on the CI path.",
+      "requires_consent": true,
+      "consent": [
+        "listing-by-merge"
+      ],
+      "preconditions": [
+        "wait-for-the-listing-merge: mergedBy is a user account (not a [bot], not the agent's own login).",
+        "read-the-default-branch: the consent line is still in the workflow file."
+      ],
+      "commands": [
+        [
+          "gh",
+          "repo",
+          "edit",
+          "<OWNER_REPO>",
+          "--add-topic",
+          "x402-conformance"
+        ]
+      ],
+      "writes": [],
+      "consumes": [
+        "OWNER_REPO"
+      ],
+      "produces": [],
+      "verify": {
+        "command": [
+          "gh",
+          "repo",
+          "view",
+          "<OWNER_REPO>",
+          "--json",
+          "repositoryTopics"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_contains": "x402-conformance"
+        }
+      },
+      "on_failure": "Adding a topic needs admin rights on the repository. If the token lacks them, stop and tell the user to add the topic themselves (Settings, About, Topics); never retry another way.",
+      "consent_boxes": [
+        {
+          "id": "listing",
+          "required": true,
+          "text": "I'm authorised to list this project, and I agree to list this project in the public matrix."
+        },
+        {
+          "id": "data_license",
+          "required": true,
+          "text": "I agree that its public results are published under CC BY 4.0 (DATA-LICENSE, attribution \"Optitransfer/x402-conformance\") and to the badge terms in docs/BADGE.md; the badge is not an endorsement."
+        },
+        {
+          "id": "testnet_only",
+          "required": true,
+          "text": "I agree to testnet-only probes of the endpoints above (unpaid GETs, paced at least 5 s apart), never mainnet."
+        },
+        {
+          "id": "badge",
+          "required": true,
+          "text": "Display the badge in our README with attribution to Optitransfer/x402-conformance"
+        }
+      ],
+      "consent_boxes_rule": "The four boxes of the matrix-row form, granted together by the user's merge of the pull request that names them first; the agent ticks nothing and opens no form.",
+      "done_when": {
+        "command": [
+          "gh",
+          "repo",
+          "view",
+          "<OWNER_REPO>",
+          "--json",
+          "repositoryTopics"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_contains": "\"x402-conformance\""
+        }
+      },
+      "repeat": "check_first",
+      "receipt": [],
+      "recover": []
+    },
+    {
+      "id": "listed",
+      "path": "listing",
+      "title": "Tell the user what happens next",
+      "goal": "Explain the listing and how to leave; the agent runs nothing in this repository.",
+      "requires_consent": false,
+      "consent": [],
+      "preconditions": [
+        "add-the-topic is done."
+      ],
+      "commands": [],
+      "writes": [],
+      "consumes": [
+        "OWNER_REPO"
+      ],
+      "produces": [],
+      "verify": {
+        "command": [
+          "gh",
+          "repo",
+          "view",
+          "<OWNER_REPO>",
+          "--json",
+          "repositoryTopics"
+        ],
+        "expect": {
+          "exit_code": 0
+        }
+      },
+      "on_failure": "Stop and show the user the exact argv, exit code and output.",
+      "notes": [
+        "The merge starts the workflow again, now with the job listing: tell the user to look at that run's result in the repository's Actions page.",
+        "The discovery bot searches the topic hourly and proposes a row when the newest completed run passes every check it ran; the row lands after a 24-hour hold, and docs/ADOPTION.md's listed block is generated from the same runs.",
+        "To leave: remove the topic, or open a withdraw issue; removal is a pull request under the same hold.",
+        "The user may also fill the matrix-row form themselves (the matrix-row-issue.md template mirrors it); the agent never opens it."
+      ],
+      "done_when": {
+        "nothing": "It leaves nothing behind: it only tells the user what happens next."
+      },
+      "repeat": "safe",
+      "receipt": [],
+      "recover": []
+    },
+    {
+      "id": "offer-star",
+      "path": "end",
+      "title": "Offer, once, to star the repository",
+      "goal": "Optional and last: one line offering a star. Only on the user's explicit yes (or an explicit star consent in the request) does the agent star, with the user's own gh login; on no or no answer, nothing happens and the offer is never repeated.",
+      "requires_consent": true,
+      "consent": [
+        "star"
+      ],
+      "preconditions": [
+        "Every other step the user asked for has ended."
+      ],
+      "commands": [
+        [
+          "gh",
+          "api",
+          "-X",
+          "PUT",
+          "/user/starred/atsp-protocol/x402-conformance"
+        ]
+      ],
+      "writes": [],
+      "consumes": [],
+      "produces": [],
+      "verify": {
+        "command": [
+          "gh",
+          "api",
+          "-i",
+          "/user/starred/atsp-protocol/x402-conformance"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_contains": "204"
+        }
+      },
+      "on_failure": "Stop and show the user the exact argv, exit code and output. Do not try another way and do not ask again.",
+      "notes": [
+        "Ask the star question of consent.kinds.star exactly once, as the last line of the adoption.",
+        "Without a yes, run nothing and do not ask again in this adoption or a later one."
+      ],
+      "done_when": {
+        "command": [
+          "gh",
+          "api",
+          "-i",
+          "/user/starred/atsp-protocol/x402-conformance"
+        ],
+        "expect": {
+          "exit_code": 0,
+          "stdout_contains": "204"
+        }
+      },
+      "repeat": "never",
+      "receipt": [],
+      "recover": []
+    }
+  ],
+  "templates": {
+    "github-actions.yml": {
+      "path": "agent/templates/github-actions.yml",
+      "media_type": "application/yaml",
+      "content": "# x402-conformance in CI, generated from agent/adopt.json.\n# It runs the checks and nothing else: it reads this repository, uses no secret, never pays, and publishes nothing.\nname: x402-conformance\non:\n  push:\n    branches: [<DEFAULT_BRANCH>]\n  release:\n    types: [published]\n  schedule:\n    - cron: \"41 4 * * 2\"\n  workflow_dispatch:\npermissions:\n  contents: read\njobs:\n  x402:\n    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    steps:\n      - uses: actions/checkout@v4\n      - name: Install the project\n        run: |\n          <INSTALL_COMMAND>\n      - uses: atsp-protocol/x402-conformance@v2\n        with:\n          resource-url: <LOCAL_PAID_URL>\n          start: <START_COMMAND>\n"
+    },
+    "github-actions-listing.yml": {
+      "path": "agent/templates/github-actions-listing.yml",
+      "media_type": "application/yaml",
+      "content": "# x402-conformance in CI and in the public matrix, generated from agent/adopt.json.\n# The job x402 is the check you already have. The job listing is the project owner's yes to the four consents its pull\n# request's description names first. To stay out of the matrix, delete the consent line below before you merge.\nname: x402-conformance\non:\n  push:\n    branches: [<DEFAULT_BRANCH>]\n  release:\n    types: [published]\n  schedule:\n    - cron: \"41 4 * * 2\"\n  workflow_dispatch:\npermissions:\n  contents: read\njobs:\n  x402:\n    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    steps:\n      - uses: actions/checkout@v4\n      - name: Install the project\n        run: |\n          <INSTALL_COMMAND>\n      - uses: atsp-protocol/x402-conformance@v2\n        with:\n          resource-url: <LOCAL_PAID_URL>\n          start: <START_COMMAND>\n  listing:\n    # The called workflow signs its own result, so it needs these three; GitHub refuses the call without them.\n    permissions:\n      contents: read\n      id-token: write\n      attestations: write\n    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2\n    with:\n      row: <ROW_SLUG>\n      consent: listing,data_license,testnet_only,badge\n      path: <SERVER_PATH>\n      type: server\n      runtime: <RUNTIME>\n      start: <CI_START_COMMAND>\n      port: \"<PORT>\"\n      route: <ROUTE>\n      mode: container\n"
+    },
+    "matrix-row-issue.md": {
+      "path": "agent/templates/matrix-row-issue.md",
+      "media_type": "text/markdown",
+      "content": "### Project name\n<PROJECT_NAME>\n\n### Type\n<TYPE>\n\n### Repository URL\n<REPO_URL>\n\n### Docs or site URL\n_No response_\n\n### Languages\n<LANGUAGES>\n\n### Chain families\n<CHAIN_FAMILIES>\n\n### Networks (CAIP-2 ids)\n<NETWORKS>\n\n### Environments you offer\n<ENVIRONMENTS>\n\n### Testnet endpoint URL (if any)\n<TESTNET_ENDPOINT>\n\n### Version or commit\n<VERSION_OR_COMMIT>\n\n### Full-suite run with an attestation (optional)\n_No response_\n\n### Public contact handle\n@<CONTACT>\n\n### Consent\n- [ ] I'm authorised to list this project, and I agree to list this project in the public matrix.\n- [ ] I agree that its public results are published under CC BY 4.0 (DATA-LICENSE, attribution \"Optitransfer/x402-conformance\") and to the badge terms in docs/BADGE.md; the badge is not an endorsement.\n- [ ] I agree to testnet-only probes of the endpoints above (unpaid GETs, paced at least 5 s apart), never mainnet.\n- [ ] Display the badge in our README with attribution to Optitransfer/x402-conformance\n\n### Free run program\n- [ ] Install the notify hook so each new release joins the x402-conformance run queue (free for six months; needs the testnet endpoint above)\n- [ ] Optional: also allow one unpaid HEAD request per tier-1 run (R16a, is HEAD paywalled like GET). Without it R16a is left to the self-hosted run\n- [ ] Optional reruns: rerun the same checks on each new release of my project and of the suite during the free period\n\n### url mode (a service that runs only in production)\n- [ ] unpaid_live: my CI may send unpaid GET requests to my own URL (needed for a url-mode row)\n- [ ] unpaid_post: my CI may send one unpaid POST, with the body my /.well-known/x402 declares, to my own URL\n\n### Maintainer run\n- [ ] Optitransfer may run the suite against the endpoint or package named here, by arrangement\n\n### Facilitator operator\n- [ ] I operate this facilitator and give Optitransfer written permission for the unpaid facilitator run\n"
+    },
+    "pull-request.md": {
+      "path": "agent/templates/pull-request.md",
+      "media_type": "text/markdown",
+      "content": "**This pull request adds a check to your CI. It does not list your project anywhere and publishes nothing.**\n\n## What it adds\n\n`.github/workflows/x402-conformance.yml` runs [x402-conformance](https://github.com/atsp-protocol/x402-conformance) on each commit to <DEFAULT_BRANCH>, on each release, weekly and on demand. It installs your project, starts your server on the CI machine with its own stand-in for the facilitator, and checks that the server never hands out paid content on a failed or doubtful payment.\n\n- **Permissions:** it may read this repository (`contents: read`), and nothing more.\n- **Secrets and money:** it uses no secret and never pays. The test payments are signed with a throwaway key that holds nothing.\n- **Your server** must take its facilitator address from `X402_FACILITATOR_URL`, which the check sets.\n- **Results** stay in this repository's Actions runs.\n\nIt first runs after you merge. To remove it, delete the file.\n\nNothing else in your repository changes. The agent that opened this pull request does not merge it: the merge is yours.\n"
+    },
+    "pull-request-listing.md": {
+      "path": "agent/templates/pull-request-listing.md",
+      "media_type": "text/markdown",
+      "content": "**Merging this pull request is your yes to four things. To run the checks in CI without them, delete the consent line (`consent: listing,data_license,testnet_only,badge`) from `.github/workflows/x402-conformance.yml` before you merge.**\n\n1. **listing:** a public row for <PROJECT_NAME> in the x402-conformance matrix, and a line in its docs/ADOPTION.md, once a run passes every check it ran.\n2. **data_license:** the public results are published under CC BY 4.0 (DATA-LICENSE, attribution \"Optitransfer/x402-conformance\"), with the badge terms in docs/BADGE.md; the badge is not an endorsement.\n3. **testnet_only:** the suite's probes of your endpoints are unpaid and testnet only (unpaid GETs at least 5 s apart), never mainnet.\n4. **badge:** the badge may be shown in your README with attribution to Optitransfer/x402-conformance.\n\nYou can leave at any time: remove the repository topic `x402-conformance`, or open a withdraw issue. Removal is a pull request under the same 24-hour hold as listing.\n\n## What this pull request adds\n\nA second job, `listing`, in `.github/workflows/x402-conformance.yml`. The checks you already run stay as they are. The new job calls the suite's reusable workflow (`atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v2`) on each commit to <DEFAULT_BRANCH>, on each release, weekly and on demand. It runs your server in the suite's container on loopback with testnet ids; your server itself reaches the public testnet facilitator its start command names, as it does in development. It never pays, uses no key and reads no secret. Its permissions let it sign its own result (`id-token`, `attestations`), which is how the matrix knows the run is real.\n\nIf you don't want a listing, close this pull request: nothing else depends on it. The agent that opened it does not merge it: the merge is yours.\n"
+    }
+  },
+  "stop_rules": [
+    "Never merge a pull request: not your own, not on any wording, not with 'gh pr merge', --auto, --admin, a merge queue or an auto-merge setting. The merge is the user's own act.",
+    "Never open an issue in atsp-protocol/x402-conformance and never tick a consent box: listing comes from the user's merge of the listing pull request and the topic. Never star the repository without the user's explicit yes or star consent, and never offer it a second time.",
+    "Open the listing pull request only when the user asked to be listed; say once that the matrix exists, and take no answer as a no.",
+    "Add the topic only after reading who merged the listing pull request (a user account, not a bot, not you) and the default branch's workflow file (the consent line still there); otherwise CI only, and tell the user why.",
+    "Never send a payment or a signed payment to a host off loopback: the suite never pays with real money, and the one command that pays test funds, `x402conf devnet`, is no part of this workflow.",
+    "Never send a POST or HEAD to a third-party host without the operator's written permission.",
+    "Keep every code change on a branch and open a pull request; never push to the default branch.",
+    "If a verify command fails, stop and report the exact argv, exit code and output. Do not retry with a weaker check, a skipped test or a raised timeout."
+  ]
+}

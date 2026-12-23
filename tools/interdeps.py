@@ -377,6 +377,8 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("adopt-kit", "code", ("tools/adopt_runner.py",),
      "XC-371: the reference runner of the adoption workflow, its doubles, and the check of any agent's run"),
     ("adopt-kit-tests", "test", ("tests/test_adopt_conformance.py",), "XC-371: the adoption kit\'s eight tests"),
+    ("adopt-resume-tests", "test", ("tests/test_adopt_resume.py",),
+     "XC-380: the second version of the workflow, and the runner cut off everywhere and started again, twelve tests"),
     ("skill-file-tests", "test", ("tests/test_skill_file.py",),
      "XC-382: the skill file keeps to its format and names nothing that does not exist, five tests"),
     ("adopt-placeholders-tests", "test", ("tests/test_adopt_placeholders.py",),
