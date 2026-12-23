@@ -435,7 +435,7 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("compat-matrix", "code", ("tools/compat_matrix.py", "tools/row_from_evidence.py",
                                 "tools/maintainer_run.py", "tools/url_run.py", ".github/workflows/maintainer-run.yml",
                                 ".github/workflows/compat-matrix.yml",
-                       "tools/matrix_rows.py", "matrix/**", ".github/workflows/matrix-row.yml",
+                       "tools/matrix_rows.py", "tools/plain_block.py", "matrix/**", ".github/workflows/matrix-row.yml",
                        "tools/matrix_freshness.py", ".github/workflows/matrix-freshness.yml",
                        "tools/run_queue.py", ".github/workflows/run-queue.yml", "tools/attestation.py",
                        "tools/matrix_withdraw.py", "tools/release_watch.py", "tools/merchant_rows.py",

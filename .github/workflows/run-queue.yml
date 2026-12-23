@@ -328,7 +328,7 @@ jobs:
           [ "$rc" -eq 3 ] && { echo "no change to the row"; exit 0; }
           if [ "$rc" -ne 0 ]; then
             cat "$RUNNER_TEMP/out.txt"
-            { echo "The attestation of $REF (run $RUN) could not be verified, so the row is unchanged:"; echo;
+            { echo "The attestation of \`$REF\` (run $RUN) could not be verified, so the row is unchanged:"; echo;
               sed 's/^attestation: /- /' "$RUNNER_TEMP/out.txt"; } > "$RUNNER_TEMP/c.md"
             GH_TOKEN="$PR_TOKEN" gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/c.md"
             exit 1
@@ -342,6 +342,6 @@ jobs:
           git diff --cached --quiet && { echo "no change to the row"; exit 0; }
           git commit -qm "Full suite (self-hosted): $SLUG $REF, verified attestation"
           git push -q origin "$branch"
-          printf 'Tier 2 for `%s` %s: the attestation of %s/actions/runs/%s was verified (gh attestation verify: signed by GitHub Actions OIDC for %s at the attested commit and tag; tools/attestation.py: pinned suite, every applicable check present). Nothing was run here. For review; nothing merges automatically. Pull requests opened by this workflow do not start CI on their own, so a maintainer runs it before merging.\n' "$SLUG" "$REF" "https://github.com/$REPO" "$RUN" "$REPO" > "$RUNNER_TEMP/pr.md"
+          printf 'Tier 2 for `%s` `%s`: the attestation of %s/actions/runs/%s was verified (gh attestation verify: signed by GitHub Actions OIDC for %s at the attested commit and tag; tools/attestation.py: pinned suite, every applicable check present). Nothing was run here. For review; nothing merges automatically. Pull requests opened by this workflow do not start CI on their own, so a maintainer runs it before merging.\n' "$SLUG" "$REF" "https://github.com/$REPO" "$RUN" "$REPO" > "$RUNNER_TEMP/pr.md"
           GH_TOKEN="$PR_TOKEN" gh pr create --base main --head "$branch" --title "Full suite (self-hosted): $SLUG $REF" --body-file "$RUNNER_TEMP/pr.md" --label matrix-row
-          GH_TOKEN="$PR_TOKEN" gh issue comment "$ISSUE" --body "The attestation of your full-suite run for $REF was verified; the pull request upgrading your row to Full suite (self-hosted) is up for review."
+          GH_TOKEN="$PR_TOKEN" gh issue comment "$ISSUE" --body "The attestation of your full-suite run for \`$REF\` was verified; the pull request upgrading your row to Full suite (self-hosted) is up for review."
