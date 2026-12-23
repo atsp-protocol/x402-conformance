@@ -34,6 +34,7 @@ Over MCP (install with `{ "mcpServers": { "x402-conformance": { "command": "npx"
 | `x402_stop_facilitator_double` | stop the double |
 | `x402_explain_check` | what a check tests and how to fix it |
 | `x402_share_case` | prepare an anonymised corpus case and the issue link |
+| `x402_adoption_plan` | read the adoption plan for one path; it returns the plan and does nothing else |
 | `x402_adopt` | the adoption plan for this repository: it asks the user before any step, and an answer is never consent to a listing, which only the user's own merge of a second pull request grants |
 
 With nothing to install, a client that takes a remote server can use <!-- hosted:mcp -->`https://mcp.x402conformance.dev/mcp`<!-- /hosted:mcp -->

@@ -9,7 +9,7 @@
 
 export const METRICS = ["checks_run", "mcp_sessions", "tool_calls", "range_hits", "cache_hits"];
 // The tools the hosted surface serves; tests/test_stats.py holds this list equal to the code that registers them.
-export const TOOLS = ["x402_check_payment_required", "x402_explain_check", "x402_share_case", "x402_full_run"];
+export const TOOLS = ["x402_check_payment_required", "x402_explain_check", "x402_share_case", "x402_adoption_plan", "x402_full_run"];
 const CHECK_TOOLS = ["x402_check_payment_required", "x402_full_run"];
 const HOUR = 3_600_000;
 const KEEP_HOURS = 8 * 24;

@@ -1767,6 +1767,8 @@ graph LR
   open_cells["open-cells<br/>code"]
   open_cells_tests["open-cells-tests<br/>test"]
   cold_start["cold-start<br/>code"]
+  hosted_plan["hosted-plan<br/>code"]
+  hosted_plan_tests["hosted-plan-tests<br/>test"]
   cold_start_tests["cold-start-tests<br/>test"]
   agent_e2e["agent-e2e<br/>code"]
   agent_e2e_tests["agent-e2e-tests<br/>test"]
@@ -1974,6 +1976,8 @@ graph LR
 | open-cells | code | `tools/open_cells.py`; `docs/site/open-cells.json` | XC-391: the open cells of the coverage in one list, and a roadmap that calls nothing future that has shipped |
 | open-cells-tests | test | `tests/test_open_cells.py` | the open cells and the roadmap gate, with planted lines |
 | cold-start | code | `tools/cold_start_probe.py`; `evidence/cold-start/**` | XC-356: one measured first call to the hosted MCP server after a start, and its record |
+| hosted-plan | code | `tools/hosted_plan_probe.py`; `evidence/hosted-plan/**` | XC-372: one read of the hosted adoption plan after the deploy that brings it, and its record |
+| hosted-plan-tests | test | `tests/test_hosted_plan_probe.py` | the hosted plan's probe, against loopback stand-ins |
 | cold-start-tests | test | `tests/test_cold_start_probe.py` | the cold-start probe, against loopback stand-ins |
 | agent-e2e | code | `tools/agent_e2e.py`; `evidence/agent-e2e/**`; `.github/workflows/agent-e2e-live.yml` | XC-288: a fresh agent walks the entry points on loopback doubles and runs a demo check; XC-301: the same walk against the deployed surfaces, nightly; their transcripts |
 | agent-e2e-tests | test | `tests/test_agent_e2e.py` | the agent walk's four tests |

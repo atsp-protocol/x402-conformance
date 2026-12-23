@@ -214,6 +214,19 @@ console.log(JSON.stringify({ body: await r.text(), keysBefore, keysAfter: __cach
         self.assertEqual([o["body"]["id"] for o in r["out"]], [1, 2, 3, 4, 5], "each answer carries its own caller's id")
         self.assertEqual(r["out"][1]["body"]["result"], r["out"][0]["body"]["result"])
 
+    def test_the_adoption_plan_is_kept_by_its_path_and_no_path_is_the_path_ci(self) -> None:
+        """XC-372: the plan is a file of the package, the same for every caller."""
+        name = "x402_adoption_plan"
+        plan = {name: {"status": 200, "result": {"content": [{"type": "text", "text": "the plan"}]}}}
+        asked = [{}, {"arguments": {}}, {"arguments": {"path": "ci"}}, {"arguments": {"path": "listing"}},
+                 {"arguments": {"path": 7}}]
+        r = mcp(plan, [[i, {"name": name, **a}, "tools/call"] for i, a in enumerate(asked, 1)])
+        self.assertEqual([o["cache"] for o in r["out"]], [None, "hit", "hit", None, None])
+        self.assertEqual(r["cache"], {"hits": 2, "puts": 2}, "ci and listing; a path that is no text is never kept")
+        refused = {name: {"status": 200, "result": {"isError": True, "content": [{"type": "text", "text": "no path"}]}}}
+        r = mcp(refused, [[i, {"name": name, "arguments": {"path": "merge"}}, "tools/call"] for i in (1, 2)])
+        self.assertEqual(r["cache"], {"hits": 0, "puts": 0}, "a refusal is not kept")
+
     def test_nothing_failing_caller_specific_or_paid_is_cached(self) -> None:
         answers = {"x402_explain_check": {"status": 200, "result": {
                        "isError": True, "content": [{"type": "text", "text": "no such check"}]}},

@@ -283,10 +283,11 @@ use the CLI's `--start` or the Action.
 { "mcpServers": { "x402-conformance": { "command": "npx", "args": ["-y", "x402-conformance-mcp"] } } }
 ```
 
-Seven tools: `x402_check_payment_required` (P1-P7), `x402_demo` (P1-P7 and R0-R10 on a built-in demo server, no wallet),
+Nine tools: `x402_check_payment_required` (P1-P7), `x402_demo` (P1-P7 and R0-R10 on a built-in demo server, no wallet),
 `x402_start_facilitator_double`, `x402_probe_resource_server` (R0-R10, loopback only) and
-`x402_stop_facilitator_double`, `x402_explain_check` (the FIXES.md section) and `x402_share_case` (an anonymised case
-and the issue link; it sends nothing). Listed in the MCP registry as `io.github.atsp-protocol/x402-conformance`. CI
+`x402_stop_facilitator_double`, `x402_explain_check` (the FIXES.md section), `x402_share_case` (an anonymised case
+and the issue link; it sends nothing), `x402_adoption_plan` (the plan for adding the checks to a project; it returns the plan
+and does nothing else) and `x402_adopt` (the same plan once the user has said yes through the client). Listed in the MCP registry as `io.github.atsp-protocol/x402-conformance`. CI
 drives the server over real stdio with the MCP SDK client. [ts/mcp/README.md](../ts/mcp/README.md) has the details.
 
 <!-- skill -->As a skill, for agents that read the open Agent Skills format (agentskills.io): `npx skills add atsp-protocol/x402-conformance`. That installer is another party's program, Vercel's `skills`, and it reports each install to its maker, without personal data by its own page; set `DISABLE_TELEMETRY=1` to turn that off, which turns off its security audits as well.<!-- /skill -->
