@@ -20,7 +20,10 @@
     "max_instances": 10 }],
   "durable_objects": { "bindings": [{ "name": "MCP", "class_name": "McpContainer" },
     // the usage counters (XC-315); the Range Worker binds the same class, so this Worker is deployed first
-    { "name": "STATS", "class_name": "UsageStats" }] },
+    { "name": "STATS", "class_name": "UsageStats" },
+    // one admission for all containers (XC-357), used once the secret COORDINATOR_SECRET is set (DEPLOY.md)
+    { "name": "COORDINATOR", "class_name": "RunCoordinator" }] },
   "exports": { "McpContainer": { "type": "durable-object", "storage": "sqlite" },
-    "UsageStats": { "type": "durable-object", "storage": "sqlite" } }
+    "UsageStats": { "type": "durable-object", "storage": "sqlite" },
+    "RunCoordinator": { "type": "durable-object", "storage": "sqlite" } }
 }

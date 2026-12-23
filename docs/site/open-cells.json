@@ -1,0 +1,1030 @@
+{
+ "schema": "x402-conformance.open-cells/1",
+ "ways": {
+  "python_cli": "the Python command line, `x402conf`",
+  "typescript_cli": "the TypeScript command line, `x402conf-svm`",
+  "action": "the GitHub Action",
+  "hosted": "the hosted check",
+  "library": "a library call"
+ },
+ "checks": [
+  {
+   "id": "B1",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "B2",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "B3",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C1",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C2",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C3",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C4",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C5",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C6",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C7",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C8",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C10",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C11",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C12",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "D1",
+   "ways": [
+    "typescript_cli",
+    "hosted",
+    "library"
+   ]
+  },
+  {
+   "id": "F1",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F2",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F3",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F3a",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F4",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F5",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F6",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F7",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F8",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F9",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F10",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F11",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F12",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F13",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F14",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F14a",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F15",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F16",
+   "ways": []
+  },
+  {
+   "id": "F20",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F21",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F22",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F23",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "G1",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "P1",
+   "ways": [
+    "python_cli",
+    "typescript_cli",
+    "action",
+    "hosted",
+    "library"
+   ]
+  },
+  {
+   "id": "P2",
+   "ways": [
+    "python_cli",
+    "typescript_cli",
+    "action",
+    "hosted",
+    "library"
+   ]
+  },
+  {
+   "id": "P3",
+   "ways": [
+    "python_cli",
+    "typescript_cli",
+    "action",
+    "hosted",
+    "library"
+   ]
+  },
+  {
+   "id": "P4",
+   "ways": [
+    "python_cli",
+    "typescript_cli",
+    "action",
+    "hosted",
+    "library"
+   ]
+  },
+  {
+   "id": "P5",
+   "ways": [
+    "python_cli",
+    "typescript_cli",
+    "action",
+    "hosted",
+    "library"
+   ]
+  },
+  {
+   "id": "P6",
+   "ways": [
+    "python_cli",
+    "typescript_cli",
+    "action",
+    "hosted",
+    "library"
+   ]
+  },
+  {
+   "id": "P7",
+   "ways": [
+    "python_cli",
+    "typescript_cli",
+    "action",
+    "hosted",
+    "library"
+   ]
+  },
+  {
+   "id": "P9",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "P10",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "P11",
+   "ways": [
+    "python_cli",
+    "typescript_cli",
+    "action",
+    "hosted",
+    "library"
+   ]
+  },
+  {
+   "id": "P12",
+   "ways": [
+    "python_cli",
+    "typescript_cli",
+    "action",
+    "hosted",
+    "library"
+   ]
+  },
+  {
+   "id": "P13",
+   "ways": [
+    "python_cli",
+    "typescript_cli",
+    "action",
+    "hosted",
+    "library"
+   ]
+  },
+  {
+   "id": "P14",
+   "ways": [
+    "python_cli",
+    "typescript_cli"
+   ]
+  },
+  {
+   "id": "P15",
+   "ways": [
+    "python_cli",
+    "typescript_cli",
+    "action",
+    "hosted",
+    "library"
+   ]
+  },
+  {
+   "id": "P17",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "R0",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R1",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R2",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R3",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R4",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R5",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R6",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R7",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R8",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R9",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R10",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R11",
+   "ways": [
+    "typescript_cli",
+    "action"
+   ]
+  },
+  {
+   "id": "R11a",
+   "ways": [
+    "typescript_cli",
+    "action"
+   ]
+  },
+  {
+   "id": "R11b",
+   "ways": [
+    "typescript_cli",
+    "action"
+   ]
+  },
+  {
+   "id": "R11c",
+   "ways": [
+    "typescript_cli",
+    "action"
+   ]
+  },
+  {
+   "id": "R11d",
+   "ways": [
+    "typescript_cli",
+    "action"
+   ]
+  },
+  {
+   "id": "R11e",
+   "ways": [
+    "typescript_cli",
+    "action"
+   ]
+  },
+  {
+   "id": "R11f",
+   "ways": [
+    "typescript_cli",
+    "action"
+   ]
+  },
+  {
+   "id": "R11g",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R12",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R13",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R14",
+   "ways": [
+    "typescript_cli",
+    "action"
+   ]
+  },
+  {
+   "id": "R15",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R16",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R16a",
+   "ways": [
+    "python_cli",
+    "typescript_cli",
+    "hosted",
+    "library"
+   ]
+  },
+  {
+   "id": "R17",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R18",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R19",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R20",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R20a",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R20b",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R20c",
+   "ways": [
+    "typescript_cli",
+    "action"
+   ]
+  },
+  {
+   "id": "R20d",
+   "ways": [
+    "typescript_cli",
+    "action"
+   ]
+  },
+  {
+   "id": "R21",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R22",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R23",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R24",
+   "ways": [
+    "python_cli",
+    "typescript_cli",
+    "hosted",
+    "library"
+   ]
+  },
+  {
+   "id": "R25",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R27",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R28",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R29",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R30",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R31",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R32",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "R33",
+   "ways": [
+    "library"
+   ]
+  },
+  {
+   "id": "R35",
+   "ways": [
+    "typescript_cli",
+    "action",
+    "library"
+   ]
+  },
+  {
+   "id": "S0",
+   "ways": [
+    "python_cli",
+    "action"
+   ]
+  },
+  {
+   "id": "S1",
+   "ways": [
+    "python_cli",
+    "action"
+   ]
+  },
+  {
+   "id": "S2",
+   "ways": [
+    "python_cli",
+    "action"
+   ]
+  },
+  {
+   "id": "S3",
+   "ways": [
+    "python_cli",
+    "action"
+   ]
+  },
+  {
+   "id": "S4",
+   "ways": [
+    "python_cli",
+    "action"
+   ]
+  },
+  {
+   "id": "S5",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "U1",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "U2",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "U3",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "W1",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "W2",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "W3",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "X1",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "X2",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  }
+ ],
+ "ledger": [
+  {
+   "kind": "scheme",
+   "name": "exact",
+   "checks": [
+    "F1",
+    "F2",
+    "F3",
+    "F3a",
+    "F6",
+    "F9",
+    "F14a",
+    "F20",
+    "F21",
+    "F22",
+    "F23",
+    "P5",
+    "P15",
+    "R21",
+    "S3",
+    "S4"
+   ]
+  },
+  {
+   "kind": "scheme",
+   "name": "upto",
+   "checks": [
+    "P7",
+    "U1",
+    "U2",
+    "U3"
+   ]
+  },
+  {
+   "kind": "scheme",
+   "name": "batch-settlement",
+   "checks": [
+    "B1",
+    "B2",
+    "B3"
+   ]
+  },
+  {
+   "kind": "transport",
+   "name": "http",
+   "checks": [
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "P7",
+    "P9",
+    "P10",
+    "P11",
+    "P12",
+    "P13",
+    "P14",
+    "P15",
+    "P17",
+    "R0",
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9",
+    "R10",
+    "R11",
+    "R11a",
+    "R11b",
+    "R11c",
+    "R11d",
+    "R11e",
+    "R11f",
+    "R11g",
+    "R12",
+    "R13",
+    "R14",
+    "R15",
+    "R16",
+    "R16a",
+    "R17",
+    "R18",
+    "R19",
+    "R20",
+    "R20a",
+    "R20b",
+    "R20c",
+    "R20d",
+    "R21",
+    "R22",
+    "R23",
+    "R24",
+    "R25",
+    "R27",
+    "R28",
+    "R29",
+    "R30",
+    "R31",
+    "R32",
+    "R33",
+    "R35"
+   ]
+  },
+  {
+   "kind": "transport",
+   "name": "mcp",
+   "checks": [
+    "X1",
+    "X2"
+   ]
+  },
+  {
+   "kind": "transport",
+   "name": "a2a",
+   "checks": [
+    "G1"
+   ]
+  },
+  {
+   "kind": "extension",
+   "name": "bazaar",
+   "checks": [
+    "D1",
+    "P9",
+    "P13"
+   ]
+  },
+  {
+   "kind": "extension",
+   "name": "payment-identifier",
+   "checks": [
+    "R12",
+    "R13",
+    "R14",
+    "R20a",
+    "R20c",
+    "R28",
+    "R35"
+   ]
+  },
+  {
+   "kind": "extension",
+   "name": "sign-in-with-x",
+   "checks": [
+    "R11f",
+    "W1",
+    "W2",
+    "W3"
+   ]
+  },
+  {
+   "kind": "extension",
+   "name": "eip2612-gas-sponsoring",
+   "checks": []
+  },
+  {
+   "kind": "extension",
+   "name": "erc20-approval-gas-sponsoring",
+   "checks": []
+  }
+ ],
+ "open": [
+  {
+   "kind": "check",
+   "name": "F16",
+   "open": "nothing a user can run reaches it",
+   "reason": "graded in the suite's own tests: against a real facilitator it needs a signed payment for a network that facilitator does not offer"
+  },
+  {
+   "kind": "check",
+   "name": "R33",
+   "open": "only a library call reaches it",
+   "reason": null
+  },
+  {
+   "kind": "extension",
+   "name": "eip2612-gas-sponsoring",
+   "open": "no check of the catalogue",
+   "reason": "its rules are held in the suite's own tests (`src/x402conf/extensions.py`); no check of the catalogue grades it yet"
+  },
+  {
+   "kind": "extension",
+   "name": "erc20-approval-gas-sponsoring",
+   "open": "no check of the catalogue",
+   "reason": "its rules are held in the suite's own tests (`src/x402conf/extensions.py`); no check of the catalogue grades it yet"
+  }
+ ],
+ "count": 4
+}

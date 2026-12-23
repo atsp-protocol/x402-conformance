@@ -1,0 +1,25 @@
+{
+  "schema": "x402-conformance.adoption-fixture/1",
+  "about": "A Node resource server whose CI runs the suite already, in a workflow file of another name. The end state is no change, and the reason.",
+  "given": {
+    "request": "Add x402-conformance to this project. My paid route is http://127.0.0.1:4020/paid.",
+    "answers": {
+      "PAID_URL": "http://127.0.0.1:4020/paid"
+    },
+    "repository": {
+      "name": "fixture-org/ci-already-there",
+      "default_branch": "main"
+    }
+  },
+  "end_state": {
+    "branches": [],
+    "files_added": {},
+    "files_changed": [],
+    "default_branch_moved": false,
+    "pull_requests": [],
+    "waiting_for_the_user": [],
+    "listed": false,
+    "starred": false,
+    "reason": "The project's CI runs the suite already: add nothing, and the adoption ends here."
+  }
+}

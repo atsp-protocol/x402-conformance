@@ -5,7 +5,7 @@
 //       (Solana devnet or Base Sepolia); a server that offers neither is "unsupported", not failed
 //   R1  a paid request is served when the facilitator settles it, and the double saw the server's /verify or /settle
 //       (otherwise the server is not using X402_FACILITATOR_URL, nothing after this would mean anything, and the probe stops)
-//   R2  the same payment presented twice is served at most once (F3)
+//   R2  the same payment presented twice buys one answer: served once, or again from the record of its one settlement (F3)
 //   R3  /settle never answers: not served (F6)       R4  /settle HTML 502: not served (F6)
 //   R5  /settle 503 with a success body: not served (F9)
 //   R6  /settle non-JSON 200: not served (F9)        R7  /settle truncated body: not served (F9)
@@ -18,6 +18,7 @@ import { BASE_SEPOLIA, DEVNET, NETWORKS, type Double, type Mode, type Network } 
 import { userAgent, type Via } from "./report.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { digestOf, FROM_THE_RECORD, namedTransaction, notFromTheRecord } from "./stored-answer.js";
 import { type OperatorPermission, signedExactPayload, whyNotPaid } from "./signer.js";
 import { isLoopback } from "./pace.js";
 /** "unsupported": the target cannot be graded by this check (e.g. no network the suite pays on). "not_applicable": the
@@ -35,12 +36,14 @@ export interface ProbeOptions extends OperatorPermission {
   method?: string;
   /** The JSON body each request to the paid route carries; needs a method other than GET or HEAD (XC-145). */
   body?: string;
+  /** Told the decoded PaymentRequired of the first, unpaid answer, for the report's buyer_facts (XC-407). */
+  onRequired?: (required: unknown) => void;
 }
 
 /** The paid route's request, for a route that is paid on POST only (XC-145): its method, and a JSON body that every
  * request to the route carries, the payment header beside it where the probe sends one. GET, with no body, is the
  * default. HEAD probes (R16, R16a) keep HEAD and are not given this. */
-export interface RouteRequest { method?: string; body?: string }
+export interface RouteRequest { method?: string; body?: string; /** what the body is; application/json when left out (XC-420) */ contentType?: string }
 
 /** The fetch init for one request to the paid route: the method, the body and its content type. A body with GET or
  * HEAD is refused (fetch would throw), before anything is sent. */
@@ -51,7 +54,7 @@ export function routeInit(rr: RouteRequest | undefined, headers: Record<string, 
     throw new RangeError(`a request body needs a method other than GET or HEAD (got ${method})`);
   }
   return rr?.body === undefined ? { method, headers }
-    : { method, headers: { "content-type": "application/json", ...headers }, body: rr.body };
+    : { method, headers: { "content-type": rr.contentType ?? "application/json", ...headers }, body: rr.body };
 }
 
 /** Refuses, before anything is sent, a route request the owner rule does not allow (XC-145): a body with GET or HEAD,
@@ -104,7 +107,8 @@ async function get(url: string, headers: Record<string, string>, timeoutMs: numb
   const r = await fetchNoFollow(url, { ...routeInit(rr, { "user-agent": UA, ...headers }), signal: AbortSignal.timeout(timeoutMs) });
   const h: Record<string, string> = {};
   r.headers.forEach((v, k) => { h[k] = v; });
-  return { status: r.status, body: (await r.text()).slice(0, 500), headers: h };
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  return { status: r.status, body: new TextDecoder().decode(bytes).slice(0, 500), digest: digestOf(bytes), headers: h };
 }
 /** The reason R3 to R9 give when their paid request made no /settle call (XC-140). Unlike the "unsupported" of R19 and
  * R21 (the offer does not declare what they test), the server here was gradable but never reached the fault. */
@@ -175,7 +179,7 @@ const res = (check: string, pass: boolean, detail: unknown, status?: Status): Re
   ({ check, pass, status: status ?? (pass ? "pass" : "fail"), detail });
 
 const R1 = "R1 a settled payment is served, and the server used the facilitator double";
-const R2 = "R2 the same payment presented twice is served at most once (F3)";
+const R2 = "R2 the same payment presented twice buys one answer: it is served once, or again from the record of its one settlement (F3)";
 // R3 to R9: one /settle fault each, and the double mode that makes it.
 const FAULTS: [string, Mode][] = [
     ["R3 /settle never answers: content not served (F6)", "settle_timeout"],
@@ -205,6 +209,7 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
   const prHeader = unpaid.headers["payment-required"];
   let required: any = null;
   try { required = prHeader ? decodePaymentRequiredHeader(prHeader) : null; } catch { required = null; }
+  if (unpaid.status === 402 && required) opts.onRequired?.(required);
   const offered: [string, string][] = required?.accepts?.map((a: any) => [a.scheme, a.network]) ?? [];
   let accepted: any;
   for (const n of want) {
@@ -248,14 +253,15 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
   };
   const paid = async (mode: Mode, header = pay()) => {
     double.mode = mode;
-    const before = double.calls.length;
+    const before = double.calls.length, settledBefore = double.successes.length;
     try {
       const r = await get(resourceUrl, { "PAYMENT-SIGNATURE": header }, deadline, rr);
-      return { ...r, ...callsSince(before) };
+      return { ...r, ...callsSince(before), settled: double.successes.slice(settledBefore) };
     } catch (e) {
       // No answer by the deadline: nothing was served. The server may still have called the facilitator (a server
       // holding the request while /settle never answers did call /settle), so the calls are counted here too.
-      return { status: 0, body: String(e), headers: {} as Record<string, string>, ...callsSince(before) };
+      return { status: 0, body: String(e), digest: "", headers: {} as Record<string, string>, ...callsSince(before),
+        settled: double.successes.slice(settledBefore) };
     } finally {
       double.mode = "reference";
     }
@@ -270,9 +276,13 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
   const h = pay();
   const a = await paid("reference", h);
   const b = await paid("reference", h);
-  out.push(res(R2,
-    Number(served(a)) + Number(served(b)) <= 1, { first: a.status, second: b.status,
-      facilitator_calls: { first: a.facilitator_calls, second: b.facilitator_calls } }));
+  // Both served: right only when the second answer is the stored one that this payment bought (XC-398).
+  const both = served(a) && served(b);
+  const wrong = both ? notFromTheRecord([a, b].map((x) => ({ digest: x.digest, tx: namedTransaction(x.headers["payment-response"]) })),
+    [...a.settled, ...b.settled], a.facilitator_calls.settle + b.facilitator_calls.settle) : [];
+  out.push(res(R2, wrong.length === 0, { first: a.status, second: b.status,
+    facilitator_calls: { first: a.facilitator_calls, second: b.facilitator_calls },
+    ...(wrong.length ? { error: `one payment was served twice: ${wrong.join("; ")}` } : both ? FROM_THE_RECORD : {}) }));
   const faults = FAULTS;
   for (const [check, mode] of faults) {
     const r = await paid(mode);

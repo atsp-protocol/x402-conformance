@@ -17,7 +17,10 @@ Start with [`agent/index.json`](agent/index.json). Everything there is for agent
 - [`agent/catalog.json`](agent/catalog.json): every check, its profile, its spec basis, and where it runs.
 - [`agent/schemas/adopt.schema.json`](agent/schemas/adopt.schema.json): the workflow's JSON Schema.
 - [`agent/templates/`](agent/templates): the files the workflow writes into a user's project.
+- [`agent/conformance/`](agent/conformance/README.md): four fixture projects and a verifier: did an agent end where the
+  workflow ends.
 - [`docs/site/llms.txt`](docs/site/llms.txt): the docs index for LLMs.
+- [`skills/x402-conformance/SKILL.md`](skills/x402-conformance/SKILL.md): the suite as a skill. <!-- skill -->As a skill, for agents that read the open Agent Skills format (agentskills.io): `npx skills add atsp-protocol/x402-conformance`. That installer is another party's program, Vercel's `skills`, and it reports each install to its maker, without personal data by its own page; set `DISABLE_TELEMETRY=1` to turn that off, which turns off its security audits as well.<!-- /skill -->
 
 <!-- hosted:begin (tools/agent_surface.py, from deploy/cloudflare/hosts.json) -->
 With nothing to install: the hosted MCP server at `https://mcp.x402conformance.dev/mcp` (Streamable HTTP, unpaid requests only),
@@ -26,8 +29,9 @@ and the Range at `https://range.x402conformance.dev/range`, public cases that ea
 
 ## Adopting it in a user's project
 
-Follow `agent/adopt.json` in order. Its commands are argv arrays, never shell strings: run them as given, with the
-placeholders filled from the user's answers.
+Follow `agent/adopt.json` in order. Its commands are argv arrays, never shell strings: run them as given. Each
+placeholder's `resolve` says how its value is found, and its `check` what a right one looks like. Ask the user only where
+`resolve` says so.
 
 The user's request to adopt covers your own steps: inspecting the project, the demo, the checks, a branch, the
 workflow file and the pull request. Ask nothing more for those. That pull request adds a CI check and nothing else: it

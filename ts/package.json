@@ -57,16 +57,25 @@
       "types": "./dist/src/testing.d.ts",
       "default": "./dist/src/testing.js"
     },
+    "./stamp": {
+      "types": "./dist/src/stamp.d.ts",
+      "default": "./dist/src/stamp.js"
+    },
+    "./monitor": {
+      "types": "./dist/src/monitor.d.ts",
+      "default": "./dist/src/monitor.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
     "dist/src",
+    "src/stamp-keys.json",
     "README.md"
   ],
   "scripts": {
     "build": "tsc -p .",
     "test": "tsc -p . && node --test --test-reporter=spec dist/test/*.test.js && vitest run --config vitest.config.mjs --passWithNoTests",
-    "prepack": "tsc -p ."
+    "prepack": "python3 ../tools/source_commit.py --pack && tsc -p . && node -e \"const fs=require('fs');fs.rmSync('dist/src/source-commit.txt',{force:true});if(fs.existsSync('src/source-commit.txt'))fs.copyFileSync('src/source-commit.txt','dist/src/source-commit.txt')\""
   },
   "dependencies": {
     "@noble/curves": "1.9.7",
@@ -85,7 +94,7 @@
     "@x402/hono": "2.34.0",
     "@x402/svm": "2.34.0",
     "express": "4.22.3",
-    "hono": "4.13.16",
+    "hono": "4.13.28",
     "typescript": "5.6.3",
     "viem": "2.57.7",
     "vitest": "4.1.12"

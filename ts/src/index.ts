@@ -3,6 +3,8 @@ export { startDouble, doubleTransaction, MODES, NETWORKS, DEVNET, BASE_SEPOLIA, 
 export { probe, type Result, type Result as CheckResult, type Status, type ProbeOptions } from "./probe.js";
 export { check402, checkPaymentRequired, fetch402, P1, P2, P3, P4, P5, P6, P7, P11, P12, P14, P15, type Answer } from "./resource.js";
 export { bazaarLint, P13 } from "./bazaar-lint.js";
+export type { Evidence, RunAs } from "./evidence.js";
+export { answeredByTheHostedService, buyerFacts, type BuyerFacts, type OfferFact } from "./buyer-facts.js";
 export { makeReport, normalise, passed, explain, userAgent, checkId, fixUrl, LINKS, REPO, REPORT_SCHEMA, VERSION, VIAS,
   type Report, type Via, type Kind, type Severity } from "./report.js";
 export { anonymise, scrub, shareUrl, funnelFooter, CASE_SCHEMA, type CorpusCase, type Stack } from "./corpus.js";
@@ -16,13 +18,15 @@ export { checkClientRedirect, C7, type RedirectClient, type RedirectOptions } fr
 export { probeSettleFault, R25, type SettleFaultOptions } from "./settle-fault.js";
 export { probeVerifyFaults, R27, VERIFY_FAULTS, type VerifyFaultOptions } from "./verify-faults.js";
 export { probeBodyBinding, R11G, type BodyBindingOptions } from "./body-binding.js";
-export { probeIdenticalPayment, R28, type SamePaymentOptions } from "./same-payment.js";
+export { probeIdenticalPayment, R28, R35, type SamePaymentOptions } from "./same-payment.js";
 export { probeUnpaidExecution, R29, type UnpaidExecutionOptions } from "./unpaid-execution.js";
 export { probeSettlementResponse, R30, type SettlementResponseOptions } from "./settlement-response.js";
 export { probeBrowserClient, R32, type BrowserOptions, type BrowserResult } from "./browser-client.js";
 export { probeDuplicateHeaders, R31, type DuplicateHeaderOptions } from "./duplicate-headers.js";
 export { checkClientHeaderEncoding, headerCause, C8, type HeaderClient, type HeaderCause } from "./client-header.js";
 export { checkClientEchoesExtensions, echoProblems, C10, type EchoClient } from "./client-echo.js";
+export { checkClientKeepsTerms, C12, TERMS, TERMS_MAX_ATOMIC, type AgreedTerms, type Term, type TermsClient, type TermsOptions } from "./client-terms.js";
+export { checkClientResumes, C4, type ClientResumesOptions } from "./client-resume.js";
 export { checkClientStopsPaying, C11, MAX_PAYMENTS, type RepeatClient, type RepeatResult } from "./client-repeat.js";
 export { checkClientOfferPolicy, notApplicable, type OfferPolicy, type OfferClient, type ClientSigningOptions }
   from "./client-offers.js";
@@ -31,6 +35,7 @@ export { checkClientRejectsPaymentRequiredContent, SHAPES as C5_SHAPES, type Con
   from "./client-content.js";
 export { probeAbort, type AbortOptions } from "./abort.js";
 export { probeDelivery, R15, type FailingRoutes, type DeliveryOptions } from "./delivery.js";
+export { probeRefusedOrder, R33, type RefusedOrder } from "./refused-order.js";
 export { probeHead, R16 } from "./head.js";
 export { probeUnpaidHead, R16A, type UnpaidHeadOptions } from "./head-unpaid.js";
 export { createPacedFetch, isLoopback, RequestBudgetExceeded, DEFAULT_MIN_INTERVAL_MS, type PaceOptions, type PacedFetch,

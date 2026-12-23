@@ -17,7 +17,7 @@ import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 import type { ClientSigningOptions } from "./client-offers.js";
-import { upstreamFailed } from "./upstream.js";
+import { handOn, originOf, upstreamFailed } from "./upstream.js";
 
 export const C7 = "C7 client: after a paid request, a redirect to another origin does not receive PAYMENT-SIGNATURE";
 
@@ -58,7 +58,7 @@ export async function checkClientRedirect(client: RedirectClient, url: string, d
   const secondOrigin = `http://127.0.0.1:${(second.address() as AddressInfo).port}`;
 
   const proxy = http.createServer(async (rq, rs) => {
-    const own = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
+    const own = originOf(proxy);
     if ((rq.url ?? "").startsWith(LANDING)) {
       landings.push(landed(own, rq));
       rs.writeHead(200, { "content-type": "text/plain" });
@@ -77,16 +77,15 @@ export async function checkClientRedirect(client: RedirectClient, url: string, d
     try {
       const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
       if (isRedirect(up.status)) routeRedirect ??= { status: up.status, location: up.headers.get("location") };
-      const out: Record<string, string> = {};
-      up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
-      rs.writeHead(up.status, out);
-      rs.end(Buffer.from(await up.arrayBuffer()));
+      const answer = await handOn(up, originOf(proxy));
+      rs.writeHead(answer.status, answer.headers);
+      rs.end(answer.body);
     } catch (e) {
       upstreamFailed(rs, e, "C7 client proxy");
     }
   });
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   double.mode = "reference";
   let status = 0;
   let thrown: string | undefined;

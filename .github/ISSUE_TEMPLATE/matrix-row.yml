@@ -153,7 +153,7 @@ body:
         this only if you operate the facilitator named in this issue. It is your written permission for one GET
         /supported and at most six unpaid /verify and /settle fault bodies, with no signature and no payment, on
         your devnet or testnet facilitator, at least 5 s apart. Name the facilitator's https URL and its testnet id in
-        this issue; mainnet is never run.
+        this issue (docs/MATRIX.md lists the test networks); mainnet is never run.
       options:
         - label: I operate this facilitator and give Optitransfer written permission for the unpaid facilitator run
           required: false

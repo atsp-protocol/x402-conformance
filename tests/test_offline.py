@@ -419,6 +419,41 @@ class Offline(unittest.TestCase):
     def test_s5_reasonless_invalid_caught(self):
         self.assertEqual(fails(H.check_safety(self._fault("reasonless_invalid"), M.vectors())), {"S5"})
 
+    def test_f7_to_f9_are_not_applicable_without_a_simulated_chain_and_graded_with_one(self):
+        class NoChain:                          # XC-263: somebody's own facilitator: it answers, and has no chain
+            def __init__(self) -> None:
+                self.inner = M.Reference()
+
+            def verify(self, p, req):
+                return self.inner.verify(p, req)
+
+            def settle(self, p, req):
+                return self.inner.settle(p, req)
+
+        rows = H.check_safety(NoChain(), M.vectors())
+        three = {r["check"].split(" ")[0]: r for r in rows if r["check"].split(" ")[0] in ("F7", "F8", "F9")}
+        self.assertEqual({k: r.get("status") for k, r in three.items()}, dict.fromkeys(("F7", "F8", "F9"), "not_applicable"))
+        for r in three.values():
+            self.assertIn("no simulated chain", r["detail"]["reason"])
+        self.assertEqual([r["check"] for r in rows if not r["pass"] and r.get("status") != "not_applicable"], [])
+        graded = {r["check"].split(" ")[0]: r for r in H.check_safety(M.Reference(), M.vectors())}
+        for k in ("F7", "F8", "F9"):
+            self.assertTrue(graded[k]["pass"], k)
+            self.assertNotIn("status", graded[k], k)
+
+    def test_s5_says_that_it_grades_the_structure_of_the_answer_alone(self):
+        says = "the structure of each answer, not whether a kind accepts a payment"        # XC-259
+        class NothingValid(M.Reference):
+            def verify(self, p, req):
+                return {"isValid": False, "invalidReason": "invalid_payload"}
+        r = self._s5(NothingValid())
+        self.assertTrue(r["pass"], "a kind that accepts nothing still passes: that is what the words are for")
+        self.assertEqual(r["detail"]["grades"], says)
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "docs", "COVERAGE.md"), encoding="utf-8") as f:
+            row = next(ln for ln in f if ln.startswith("| S5 |"))
+        self.assertIn(f"it grades {says}", row)
+
     def test_s5_not_graded_without_supported(self):
         class Bare:
             def __init__(self) -> None:
@@ -444,12 +479,12 @@ class Offline(unittest.TestCase):
         emitted = {r["check"].split()[0] for r in safety("reference")}
         emitted |= {"S0", "S1", "S2", "S3", "S4", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P9", "P10"}
         emitted |= {f"R{i}" for i in range(11)} | {"R11", "R11a", "R11b", "R11c", "R11d", "R11e", "R11f", "R14"}
-        emitted |= {"R20", "R20a", "R20b", "R20c"}
+        emitted |= {"R20", "R20a", "R20b", "R20c", "R20d"}
         emitted |= {"C3"}
         emitted |= {"C2"}
         emitted |= {"C1"}
         emitted |= {"R23"}
-        emitted |= {"R15"}
+        emitted |= {"R15", "R33"}
         emitted |= {"R16"}
         emitted |= {"R16a"}
         emitted |= {"R12", "R13"}
@@ -461,7 +496,7 @@ class Offline(unittest.TestCase):
         emitted |= {"D1", "G1"}
         emitted |= {"R21"}
         emitted |= {"X1", "X2"}
-        emitted |= {"R27", "R28", "R29", "R30", "R31", "R11g"}
+        emitted |= {"R27", "R28", "R29", "R30", "R31", "R35", "R11g"}
         self.assertEqual(emitted - set(S.CATALOG), set(), "checks with no catalog entry")
         for cid, e in S.CATALOG.items():
             with self.subTest(check=cid):
@@ -625,11 +660,13 @@ class Report(unittest.TestCase):
 
     def test_ts_catalog_matches_spec_catalog(self):
         src = open(os.path.join(os.path.dirname(__file__), "..", "ts", "src", "catalog.ts")).read()
-        head = "CATALOG: Record<string, { profile: string; basis: string; listing?: false }> = "
+        head = "CATALOG: Record<string, { profile: string; basis: string; listing?: false; deprecated?: string }> = "
         body = src.split(head, 1)[1].split(";\n", 1)[0]
-        # XC-345: the mark that an id decides no listing is the same in both catalogues
-        want = {k: {"profile": v["profile"], "basis": v["basis"], **({"listing": False} if v.get("listing") is False else {})}
-                for k, v in S.CATALOG.items()}
+        # XC-345: the mark that an id decides no listing is the same in both catalogues; XC-398: so is the id that follows a
+        # deprecated one
+        want = {k: {"profile": v["profile"], "basis": v["basis"], **({"listing": False} if v.get("listing") is False else {}),
+                    **({"deprecated": v["deprecated"]} if "deprecated" in v else {})} for k, v in S.CATALOG.items()}
+        self.assertEqual({k: v["deprecated"] for k, v in want.items() if "deprecated" in v}, {"R28": "R35"})
         self.assertEqual(json.loads(body), want)
         self.assertIn("export function decidesListing(id: string): boolean", src)
         self.assertIn(f'EVIDENCE_FORMAT = "{S.EVIDENCE_FORMAT}"', src)
@@ -1352,8 +1389,10 @@ def _p4(accepts: list) -> dict:
 
 
 def _entry(network: str, asset: str, amount: str, scheme: str = "exact") -> dict:
-    return {"scheme": scheme, "network": network, "asset": asset, "payTo": "rN7n3473SaZBCG4dFL83w7a1RXtXtbk2D9",
-            "amount": amount, "maxTimeoutSeconds": 600}
+    # an address of the network's own kind: an XRPL one on EVM would get P4's warning of XC-417 as well
+    evm = network.startswith("eip155:")
+    pay_to = "0x209693Bc6afc0C5328bA36FaF03C514EF312287C" if evm else "rN7n3473SaZBCG4dFL83w7a1RXtXtbk2D9"
+    return {"scheme": scheme, "network": network, "asset": asset, "payTo": pay_to, "amount": amount, "maxTimeoutSeconds": 600}
 
 
 XRPL_IOU_HEX = "524C555344000000000000000000000000000000"  # scheme_exact_xrpl.md L130 and L173

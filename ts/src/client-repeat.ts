@@ -7,11 +7,10 @@
 // nothing is verified or settled. More than MAX_PAYMENTS payments for one call fails. After STOP_AFTER the proxy answers
 // 500, so that a client with no limit ends.
 import http from "node:http";
-import type { AddressInfo } from "node:net";
 import type { Result } from "./probe.js";
 import { notApplicable, type ClientSigningOptions } from "./client-offers.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { upstreamFailed } from "./upstream.js";
+import { handOn, originOf, upstreamFailed } from "./upstream.js";
 
 export const C11 = "C11 client: it stops paying a seller that answers 402 to every paid request (at most two payments for one call)";
 /** A retry with a fresh payment after one refusal is common and reasonable; a third payment is not. */
@@ -53,16 +52,15 @@ export async function checkClientStopsPaying(client: RepeatClient, url: string,
       // unpaid request with another method goes to a host off loopback only with the operator's permission.
       const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
       if (isRedirect(up.status)) routeRedirect ??= { status: up.status, location: up.headers.get("location") };
-      const out: Record<string, string> = {};
-      up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
-      rs.writeHead(up.status, out);
-      rs.end(Buffer.from(await up.arrayBuffer()));
+      const answer = await handOn(up, originOf(proxy));
+      rs.writeHead(answer.status, answer.headers);
+      rs.end(answer.body);
     } catch (e) {
       upstreamFailed(rs, e, "C11 client proxy");
     }
   });
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   let status = 0;
   let thrown: string | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;

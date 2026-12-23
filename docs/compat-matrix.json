@@ -4,8 +4,8 @@
   {
    "row": "a2a-live-node",
    "environment": "testnet",
-   "stack": "a2a-live",
-   "version": "node",
+   "stack": "a2a-live-node",
+   "version": "1.8.0",
    "network": null,
    "checks_run": 10,
    "checks_passed": 10,

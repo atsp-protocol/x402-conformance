@@ -26,7 +26,8 @@ Sigstore signature (GitHub artifact attestations, the job's OIDC identity) again
 it this tool refuses, and writes nothing, unless:
 
   - the attestation is for this row, and its vendor repository is the row's repository
-  - it was made on a release tag (ref_type tag), within the row's free program window
+  - it was made on a release tag (ref_type tag). There is no end date: a project's own signed run is verified and
+    listed after its free program as inside it (XC-409)
   - the signed subject is this exact file (sha256), and the signing identity is GitHub Actions OIDC for a workflow in
     the row's repository at the attested commit, tag and run
   - every check of the pinned suite (matrix/queue/suite.json) is present with pass, fail, warn or not_applicable, and
@@ -182,9 +183,6 @@ def verify(opt: dict[str, str], root: str) -> tuple[dict[str, object] | None, li
     if not pin.get("tag"):
         return None, ["no suite release is pinned yet (matrix/queue/suite.json): nothing can be verified"]
     now = opt.get("--now", "")[:10]
-    if not row.get("program_end") or (now and now > str(row["program_end"])):
-        return None, [f"the free program for {slug} has ended or was not joined: verification and listing are part of "
-                      "it; the row stays listed with its last result"]
     try:
         att = load(opt["--file"])
     except (OSError, ValueError, KeyError):
@@ -564,6 +562,26 @@ def check(root: str) -> list[str]:
     return bad
 
 
+def main_verify(argv: list[str], opt: dict[str, str], root: str) -> int:
+    try:
+        gate = passing(load(opt["--file"]))
+    except (OSError, ValueError, KeyError):
+        gate = ""  # verify() refuses a missing or unreadable file
+    if gate:
+        print(f"attestation: {gate}")
+        return REFUSED_NOT_PASSING
+    doc, bad = verify(opt, root)
+    for b in bad:
+        print(f"attestation: {b}")
+    if doc is None:
+        print("attestation: refused, nothing written")
+        return 1
+    s = doc["summary"]
+    print(f"attestation: verified for {doc['slug']}: {s['passed']}/{s['applicable']} applicable checks passed, "  # type: ignore[index]
+          f"{s['not_applicable']} not applicable; suite {doc['suite_status']}")  # type: ignore[index]
+    return apply(doc, root) if "--apply" in argv else 0
+
+
 def main(argv: list[str]) -> int:
     keys = ("--file", "--slug", "--gh-json", "--now", "--root", "--file-env", "--row-file", "--expect-commit", "--out")
     opt = {k: argv[argv.index(k) + 1] for k in keys if k in argv and argv.index(k) + 1 < len(argv)}
@@ -572,24 +590,12 @@ def main(argv: list[str]) -> int:
         return output(opt)
     if argv[:1] == ["verify"] and "--suite" in argv:
         return main_suite(argv, opt, root)
-    if argv[:1] == ["verify"]:
-        try:
-            gate = passing(load(opt["--file"]))
-        except (OSError, ValueError, KeyError):
-            gate = ""  # verify() refuses a missing or unreadable file
-        if gate:
-            print(f"attestation: {gate}")
-            return REFUSED_NOT_PASSING
-        doc, bad = verify(opt, root)
-        for b in bad:
-            print(f"attestation: {b}")
-        if doc is None:
-            print("attestation: refused, nothing written")
-            return 1
-        s = doc["summary"]
-        print(f"attestation: verified for {doc['slug']}: {s['passed']}/{s['applicable']} applicable checks passed, "  # type: ignore[index]
-              f"{s['not_applicable']} not applicable; suite {doc['suite_status']}")  # type: ignore[index]
-        return apply(doc, root) if "--apply" in argv else 0
+    if argv[:1] == ["verify"] and "--root" in argv:   # another tool of ours reads the lines (matrix_freshness.py)
+        return main_verify(argv, opt, root)
+    if argv[:1] == ["verify"]:   # a workflow writes them into a comment: a refusal is one block there (XC-430)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from plain_block import refusals_as_block
+        return refusals_as_block(lambda: main_verify(argv, opt, root), as_they_are=(0, REFUSED_NOT_PASSING))
     if argv[:1] == ["check"]:
         bad = check(root)
         for b in bad:

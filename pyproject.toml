@@ -57,7 +57,7 @@ pytest = ["pytest>=7"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-x402conf = ["py.typed", "fixtures/*.json", "devnet/node/*.mjs", "devnet/node/package.json", "devnet/node/package-lock.json"]
+x402conf = ["py.typed", "source_commit.txt", "fixtures/*.json", "devnet/node/*.mjs", "devnet/node/package.json", "devnet/node/package-lock.json"]
 
 [tool.ruff]
 line-length = 128

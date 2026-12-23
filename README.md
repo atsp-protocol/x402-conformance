@@ -10,26 +10,25 @@
 [![GitHub Marketplace](https://img.shields.io/badge/Marketplace-x402%20Conformance-blue?logo=github)](https://github.com/marketplace/actions/x402-conformance)
 [![x402 Conformance MCP on mcprush](https://mcprush.com/badge/x402-conformance-mcp/score.svg)](https://mcprush.com/to/x402-conformance-mcp?ref=badge)
 [![licence](https://img.shields.io/github/license/atsp-protocol/x402-conformance)](https://github.com/atsp-protocol/x402-conformance/blob/main/LICENSE)
-[![Tested with x402-conformance](https://img.shields.io/badge/tested%20with-x402--conformance-2ea44f)](https://github.com/atsp-protocol/x402-conformance)
 
 **[Conformance matrix](https://atsp-protocol.github.io/x402-conformance/matrix/)** · **[Get listed](https://atsp-protocol.github.io/x402-conformance/get-listed/)** · **[Who uses it](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ADOPTION.md)**
 
-Open conformance and safety checks for [x402](https://github.com/x402-foundation/x402) facilitators and resource
-servers, for the properties a seller's money depends on. It never spends real money. Experimental: checks map to spec
-text; a pass means "tested with", not "certified". [The full guide](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md) has every detail.
+Open conformance and safety checks for [x402](https://github.com/x402-foundation/x402) facilitators, resource servers,
+clients and paid MCP tools, for the properties a seller's money depends on. It never spends real money. Experimental:
+checks map to spec text; a pass means "tested with", not "certified". [The full guide](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md) has every detail.
 
 ## 60-second quickstart
 
 ```
 npx -y x402-conformance-svm demo                       # R0-R10 against a bundled mock, no setup
-pipx run --spec x402-conformance x402conf demo         # S0-S4, P1-P7, then the offline self-test
+pipx run --spec x402-conformance x402conf demo         # S0-S4, P1-P7, P11, P12 on a mock, then the offline self-test
 pipx run --spec x402-conformance x402conf resource https://your.api/paid-route   # your 402 answer, one unpaid GET
 npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js"   # fault injection
 ```
 
 In CI: `uses: atsp-protocol/x402-conformance@v2` with `resource-url` and `start` ([the Action](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#github-action)).
-Exit codes: `0` nothing failed; `1` a check failed; `2` usage or run error; `3` nothing failed, but a check is unsupported
-(only with `--fail-on-unsupported`; by default the run reads incomplete, exits 0 and a warning names it; [all of them](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#cli)).
+Exit codes: `0` nothing failed; `1` a check failed (`x402conf live`, `resource` and `report`: only with `--fail-on-error`); `2` usage or run
+error; `3` nothing failed, but a check is unsupported (only with `--fail-on-unsupported`; by default the run reads incomplete, exits 0 and a warning names it; [all of them](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#cli)).
 
 ## Install
 
@@ -37,9 +36,9 @@ Exit codes: `0` nothing failed; `1` a check failed; `2` usage or run error; `3` 
 |---|---|
 | GitHub Action | `uses: atsp-protocol/x402-conformance@v2` |
 | Python CLI | `pip install x402-conformance` (command `x402conf`) |
-| TypeScript probe | `npx -y x402-conformance-svm --help` |
+| TypeScript CLI and server probe | `npx -y x402-conformance-svm --help` |
 | MCP server | `npx -y x402-conformance-mcp` |
-| Hosted, nothing to install | MCP server <!-- hosted:mcp -->`https://mcp.x402conformance.dev/mcp`<!-- /hosted:mcp -->; the Range, cases that each trip one check: <!-- hosted:range -->`https://range.x402conformance.dev/range`<!-- /hosted:range --> |
+| Hosted, nothing to install | MCP server <!-- hosted:mcp -->`https://mcp.x402conformance.dev/mcp`<!-- /hosted:mcp -->; the Range, cases that each trip one check: <!-- hosted:range -->`https://range.x402conformance.dev/range`<!-- /hosted:range -->; [how it behaves under load](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/LOAD.md) |
 
 <!-- docs-aligned:pins -->
 Pin `x402-conformance==2.0.0`, `x402-conformance-svm@2.0.0` or the Action at `@v2.0.0` if you want a fixed version; `@v2` follows the latest 2.x release.
@@ -47,28 +46,32 @@ Pin `x402-conformance==2.0.0`, `x402-conformance-svm@2.0.0` or the Action at `@v
 
 ## For agents
 
-[AGENTS.md](https://github.com/atsp-protocol/x402-conformance/blob/main/AGENTS.md), the machine-readable [`agent/`](https://github.com/atsp-protocol/x402-conformance/tree/main/agent) folder, the MCP server
-above, and [llms.txt](https://atsp-protocol.github.io/x402-conformance/llms.txt). Test suites, MCP clients, the
-Vercel AI SDK, LangChain, Docker and GitLab CI: [docs/USING.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md).
+**The adoption workflow is machine-readable: [`agent/adopt.json`](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/adopt.json).** Give your agent this line:
+
+> Follow https://atsp-protocol.github.io/x402-conformance/agent/adopt.json to add x402-conformance to this project.
+
+It runs the checks, then opens one pull request that adds them to your CI and lists nothing. You merge; the agent never does. Commands are
+argv arrays, and consents and stop rules are in the file ([schema](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/schemas/adopt.schema.json)). A public listing is a second pull request, only if you ask.
+[`agent/index.json`](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/index.json) names the rest, such as the check catalogue; see also [AGENTS.md](https://github.com/atsp-protocol/x402-conformance/blob/main/AGENTS.md) and [llms.txt](https://atsp-protocol.github.io/x402-conformance/llms.txt). Test suites, MCP clients, the Vercel AI SDK, LangChain, Docker and GitLab CI: [docs/USING.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md). <!-- skill -->As a skill, for agents that read the open Agent Skills format (agentskills.io): `npx skills add atsp-protocol/x402-conformance`. That installer is another party's program, Vercel's `skills`, and it reports each install to its maker, without personal data by its own page; set `DISABLE_TELEMETRY=1` to turn that off, which turns off its security audits as well.<!-- /skill -->
 
 ## What it checks
 
 | family | what it checks | checks |
 |---|---|---|
-| S | Facilitator, `GET /supported` | S0, S1, S2, S3, S4, S5 |
-| P | Any paid URL's 402 answer, one unpaid GET | P1, P2, P3, P4, P5, P6, P7, P9, P10, P11, P12, P13, P14, P15 |
-| F | Facilitator safety, against doubles and on devnet | F1, F2, F3, F3a, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F14a, F15, F16, F20, F21, F22, F23 |
+| S | Facilitator, `GET /supported`; S5 compares it with `/verify` | S0, S1, S2, S3, S4, S5 |
+| P | Any paid URL's 402 answer, one unpaid request; P10 also reads its `/.well-known/x402`, P17 your own list of what you advertise | P1, P2, P3, P4, P5, P6, P7, P9, P10, P11, P12, P13, P14, P15, P17 |
+| F | Facilitator safety, against doubles; F1 to F6 also on devnet | F1, F2, F3, F3a, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F14a, F15, F16, F20, F21, F22, F23 |
 | D | A facilitator's discovery API (Bazaar) | D1 |
-| R | Resource server behind the facilitator double | R0, R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R11a, R11b, R11c, R11d, R11e, R11f, R11g, R12, R13, R14, R15, R16, R16a, R17, R18, R19, R20, R20a, R20b, R20c, R21, R22, R23, R24, R25, R27, R28, R29, R30, R31, R32 |
+| R | Resource server behind the facilitator double | R0, R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R11a, R11b, R11c, R11d, R11e, R11f, R11g, R12, R13, R14, R15, R16, R16a, R17, R18, R19, R20, R20a, R20b, R20c, R20d, R21, R22, R23, R24, R25, R27, R28, R29, R30, R31, R32, R33, R35 |
 | G | An A2A agent's paid skill | G1 |
-| C | Client, through a recording proxy | C1, C2, C3, C4, C5, C6, C7, C8, C10, C11 |
+| C | Client, through a recording proxy; C4 ends a client that runs as a program, and starts it again | C1, C2, C3, C4, C5, C6, C7, C8, C10, C11, C12 |
 | W | Sign-in-with-x on a paid route | W1, W2, W3 |
 | U | The upto scheme | U1, U2, U3 |
 | B | The batch-settlement scheme | B1, B2, B3 |
 | X | Paid MCP tools over Streamable HTTP | X1, X2 |
 
 <!-- docs-aligned:counts -->
-The catalogue has 108 checks in 11 families: 49 normative, 35 security profile and 24 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)). The contract, `proofline.json`, has 349 tasks and 1978 acceptance criteria; 222 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
+The catalogue has 113 checks in 11 families: 49 normative, 37 security profile and 27 resilience ([docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md)); 4 cells of the coverage are open ([the list](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md#open-cells)). The contract, `proofline.json`, has 372 tasks and 2115 acceptance criteria; 274 tasks are claimed done, and CI holds each of them to every criterion ([docs/VV.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/VV.md)).
 <!-- /docs-aligned:counts -->
 
 Every check, its spec text and its fix: [docs/COVERAGE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/COVERAGE.md) and
@@ -78,7 +81,7 @@ Every check, its spec text and its fix: [docs/COVERAGE.md](https://github.com/at
 
 <!-- matrix:start -->
 
-Categories: Facilitators (0), Service providers (7), SDKs and libraries (0), Clients and wallets (0), MCP tools (1). The category tabs on the Pages matrix and rows.json use the CATEGORIES table in tools/matrix_rows.py.
+Categories: Facilitators (0), Service providers (8), SDKs and libraries (0), Clients and wallets (0), MCP tools (1). 2 of them wait for their first run and are not in the table below. The category tabs on the Pages matrix and rows.json use the CATEGORIES table in tools/matrix_rows.py.
 
 Projects listed with their consent. A listing means the checks its run exercised passed; checks are mappings to spec text, and a listing is not a certification of x402 conformance. A row shows the latest version whose run passed every check it ran. Generated by `python3 tools/matrix_rows.py --write`; the full table is on the [Pages matrix](https://atsp-protocol.github.io/x402-conformance/matrix/) and in [docs/MATRIX.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/MATRIX.md).
 
@@ -86,6 +89,7 @@ Projects listed with their consent. A listing means the checks its run exercised
 |---|---|---|---|---|---|---|---|
 | [a2a-live-node](https://github.com/khoap1220-hue/a2a-live-node) | merchant-paid-api | Maintainer-verified (live) | 1.8.0 | 10/10 | v1.7.2 | 2026-12-16 | [![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/a2a-live-node.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#a2a-live-node) |
 | [Agent Tip Jar](https://github.com/matt8poi/agent-tip-jar) | merchant-paid-api | Live unpaid (project CI) | 1.7.0 | 10/10 | v1.7.2 | 2026-12-17 | [![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/agent-tip-jar.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#agent-tip-jar) |
+| [inamprotocol](https://github.com/inamprotocol/inam-protocol) | merchant-paid-api | Maintainer-verified (live unpaid) | 0.47.0 | 9/9 | v2.0.0 | 2026-12-22 | [![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/inamprotocol.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#inamprotocol) |
 | [Paydlux](https://github.com/Mesher589/paydlux) | merchant-paid-api | Live unpaid (project CI) | 928d34982e3b59f420610cbf6beef6f2bf393e86 | 8/8 | v1.7.2 | 2026-12-17 | [![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/paydlux.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#paydlux) |
 | [sipiteno](https://github.com/Sipi-bot/sipiteno-x402) | merchant-paid-api | Live unpaid (project CI) | 1.0.0 | 10/10 | v1.7.2 | 2026-12-16 | [![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/sipiteno.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#sipiteno) |
 | [sitesy](https://github.com/asheeran/sitesy-website-intelligence) | merchant-paid-api | Maintainer-verified (live unpaid) | 1.0.1 | 9/9 | v1.7.2 | 2026-12-17 | [![Tested with x402-conformance · Optitransfer](https://atsp-protocol.github.io/x402-conformance/badge/sitesy.svg)](https://atsp-protocol.github.io/x402-conformance/matrix/#sitesy) |
@@ -102,12 +106,8 @@ server, client or facilitator, and take on custom private runs and advisory work
 
 ## Safety
 
-The suite holds no keys of yours and never pays; off loopback it sends a paid check only with the operator's written
-permission (`--operator-permission`). A facilitator maintainer run sends one GET
-/supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no payment, only to a
-devnet or testnet endpoint whose operator gave written permission; it never follows a redirect.
-A client run installs the project's published client release in a container with no network at run time; the client signs only with a throwaway key made in the container, pays only the suite's loopback double, and nothing leaves the container.
-[The full safety section](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#safety).
+The suite holds no keys of yours and never pays with real money; the one command that pays, `x402conf devnet`, uses test funds on Solana's public
+test network. Off loopback it sends a paid check only with the operator's written permission (`--operator-permission`). A facilitator maintainer run sends one GET /supported and at most six unpaid /verify and /settle fault bodies, with no signature and no payment, only to a devnet or testnet endpoint whose operator gave written permission; it never follows a redirect. A client run installs the project's published client release in a container with no network at run time; the client signs only with a throwaway key made in the container, pays only the suite's loopback double, and nothing leaves the container. [The full safety section](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#safety).
 
 ## More
 

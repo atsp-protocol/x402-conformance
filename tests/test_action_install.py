@@ -40,6 +40,31 @@ class ActionInstall(unittest.TestCase):
             if c.startswith("npm ci"):
                 self.assertIn("--ignore-scripts", c, c)
 
+    def test_the_build_tool_starts_docker_for_its_two_uses_alone(self):
+        # --help and a mistyped word once started the container and wrote action-dist/ again
+        import os
+        import stat
+        import subprocess
+        import sys
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            called = Path(tmp) / "called"
+            docker = Path(tmp) / "docker"
+            docker.write_text(f'#!/bin/sh\necho x >> "{called}"\nexit 1\n', encoding="utf-8")
+            docker.chmod(docker.stat().st_mode | stat.S_IXUSR)
+            env = {**os.environ, "PATH": tmp + os.pathsep + os.environ["PATH"]}
+
+            def run(*words):
+                return subprocess.run([sys.executable, str(ROOT / "tools" / "build_action.py"), *words], env=env,
+                                      capture_output=True, text=True, timeout=60)
+            shown = run("--help")
+            self.assertEqual((shown.returncode, "--check" in shown.stdout), (0, True))
+            for words in (["--chek"], ["--check", "x"], ["build"]):
+                self.assertEqual(run(*words).returncode, 2, words)
+            self.assertFalse(called.exists(), "none of these starts a container")
+            run("--check")
+            self.assertTrue(called.exists(), "--check still does")
+
     def test_the_lockfile_is_committed(self):
         self.assertTrue((ROOT / "ts" / "package-lock.json").is_file())
 

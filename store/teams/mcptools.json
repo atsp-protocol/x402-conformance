@@ -95,6 +95,30 @@
     "destructiveHint": false,
     "openWorldHint": false
    }
+  },
+  {
+   "name": "x402_adoption_plan",
+   "title": "Read the plan for adding x402-conformance to a project",
+   "description": "Returns the plan and does nothing else: the steps of agent/adopt.json for one path, with every placeholder and the rule for its value, the files the steps write, what only the user may do, and the stop rules. It sends no request, writes nothing and records no consent: ask the user before you follow it.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "enum": [
+       "ci",
+       "listing"
+      ],
+      "description": "ci (the default): add the checks to the project's CI. listing: that, and then a second pull request for the public matrix, only if the user asks for it"
+     }
+    },
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
   }
  ]
 }

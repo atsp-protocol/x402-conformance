@@ -1,0 +1,82 @@
+{
+ "note": "The answer a right verifier gives for each bundle here. `says` is a part of what ours prints; another verifier may use words of its own. good-rewritten-as-a-whole was changed as a whole: no verifier can see that without a signature.",
+ "bundles": {
+  "bad-catalogue": {
+   "verified": false,
+   "says": "catalogue_sha256: not the catalogue of release 2.0.0"
+  },
+  "bad-check-left-out": {
+   "verified": false,
+   "says": "P5: the raw answer says fail, and the report leaves the check out"
+  },
+  "bad-evidence-member-gone": {
+   "verified": false,
+   "says": "evidence: it has no run_as"
+  },
+  "bad-file-beside-it": {
+   "verified": false,
+   "says": "notes.txt: it lies in the folder"
+  },
+  "bad-file-named-like-a-member": {
+   "verified": false,
+   "says": "constructor: it lies in the folder"
+  },
+  "bad-grade-lifted": {
+   "verified": false,
+   "says": "P4: the report says pass, the raw answer says fail"
+  },
+  "bad-log-changed": {
+   "verified": false,
+   "says": "run.jsonl: it was changed"
+  },
+  "bad-log-changed-and-hashed-again": {
+   "verified": false,
+   "says": "log_sha256: not the hash of this log"
+  },
+  "bad-no-bundle": {
+   "verified": false,
+   "says": "this is no result bundle"
+  },
+  "bad-no-request-in-the-log": {
+   "verified": false,
+   "says": "the log holds no unpaid request"
+  },
+  "bad-other-target": {
+   "verified": false,
+   "says": "target: the evidence names another address"
+  },
+  "bad-report-changed": {
+   "verified": false,
+   "says": "run.json: it was changed"
+  },
+  "bad-unknown-release": {
+   "verified": false,
+   "says": "no catalogue hash for release 9.9.9"
+  },
+  "bad-writes-on-the-screen": {
+   "verified": false,
+   "says": "run.json: it was changed"
+  },
+  "good-from-typescript": {
+   "verified": true
+  },
+  "good-not-a-paid-route": {
+   "verified": true
+  },
+  "good-rewritten-as-a-whole": {
+   "verified": true
+  },
+  "good-two-addresses": {
+   "verified": true
+  },
+  "good-v1": {
+   "verified": true
+  },
+  "good-v2": {
+   "verified": true
+  },
+  "good-with-failed-checks": {
+   "verified": true
+  }
+ }
+}

@@ -1,9 +1,14 @@
 // The front Worker never throws, whatever the container does: cold, never starting, throwing, hanging or failing.
 // Run: node --test deploy/cloudflare/mcp-container/test/front.test.mjs
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { containerFetch, handleFetch, READY_ASK_MS, START_HEADER, START_TIMEOUT_MS } from "../src/front.mjs";
-import { MCP_TTL_S, forCache } from "../../edge-cache.js";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { AGENT_INDEX, containerFetch, FORWARDED, handleFetch, READY_ASK_MS, refusal, START_HEADER, START_TIMEOUT_MS } from "../src/front.mjs";
+import { PATH as COORDINATOR_PATH } from "../src/coordinator.mjs";
+import { CORS, MCP_TTL_S, forCache } from "../../edge-cache.js";
 
 const req = (path = "/mcp") => new Request("https://x402conf-mcp.example" + path);
 const fast = { startTimeoutMs: 40, answerTimeoutMs: 40 };
@@ -24,6 +29,57 @@ test("a front that cannot reach the container answers 503, never throws", async 
   const r = await handleFetch(req(), env);
   assert.equal(r.status, 503);
   assert.equal(r.headers.get("retry-after"), "5");
+});
+
+/** The three facts of a refusal, the same in the body and in the headers. */
+async function factsOf(r) {
+  const b = await r.json();
+  assert.match(b.request_id, /^[0-9a-f]{32}$/);
+  assert.equal(r.headers.get("x-request-id"), b.request_id);
+  assert.equal(r.headers.get("retry-after"), String(b.retry_after_s));
+  assert.equal(r.headers.get("x-ran"), b.ran === null ? "unknown" : String(b.ran));
+  assert.ok(b.not_done.length > 10);
+  return b;
+}
+
+test("a 503 from the front says that nothing ran, when to come back, and carries a request id", async () => {
+  const never = { running: false, start: async () => {}, getTcpPort: () => ({ fetch: async () => { throw new Error("no"); } }) };
+  const broken = { running: false, start: async () => { throw new Error("no start"); }, getTcpPort: () => ({}) };
+  for (const c of [never, broken]) {
+    const b = await factsOf(await containerFetch(req(), c, fast));
+    assert.equal(b.ran, false);
+    assert.match(b.not_done, /no check was run and nothing was charged/);
+    assert.equal(b.retry_after_s, 5);
+  }
+  // once the request was passed on nobody at the front can say whether it ran, and the answer does not claim it
+  const seen = [];
+  const silent = { running: true, getTcpPort: () => ({ fetch: async (q) => {
+    if (new URL(q.url).pathname === "/healthz") return new Response("ok");
+    seen.push(q.headers.get("x-request-id"));
+    return new Promise(() => {});
+  } }) };
+  const lost = await factsOf(await containerFetch(req("/full-run"), silent, fast));
+  assert.equal(lost.ran, null);
+  assert.match(lost.not_done, /not known whether it ran.*never a second one/);
+  assert.deepEqual(seen, [lost.request_id], "the server inside was given the same id");
+  const noStub = await factsOf(await handleFetch(req(), { MCP: { getByName: () => ({ fetch: async () => { throw new Error("cold"); } }) } }));
+  assert.equal(noStub.ran, null);
+});
+
+test("a 429 says that nothing ran, when to come back, and carries a request id", async () => {
+  // the server inside limits; the front hands its answer on as it is, under the id the front gave the request
+  const container = { running: true, getTcpPort: () => ({ fetch: async (q) => new URL(q.url).pathname === "/healthz" ? new Response("ok")
+    : refusal(429, { error: "limited", notDone: "no tool was called, no check was run and nothing was charged", retryAfterS: 60,
+      id: q.headers.get("x-request-id") }, { rpc: -32000 }) }) };
+  const r = await containerFetch(req(), container, fast);
+  assert.equal(r.status, 429);
+  const b = await factsOf(r.clone());
+  assert.equal(b.ran, false); assert.equal(b.retry_after_s, 60);
+  const { ran, not_done, retry_after_s, request_id } = b;
+  assert.deepEqual(b.error.data, { ran, not_done, retry_after_s, request_id }, "and where a JSON-RPC client looks");
+  const mine = "0123456789abcdef".repeat(2);
+  const named = await containerFetch(new Request(req(), { headers: { "x-request-id": mine } }), container, fast);
+  assert.equal((await factsOf(named)).request_id, mine);
 });
 
 test("a cold container that never runs answers 503 after the bounded wait", async () => {
@@ -220,4 +276,119 @@ test("a container that dies at every start ends in 503 for each caller, with no 
   assert.deepEqual([...new Set(await Promise.all(callers))], [503]);
   assert.ok(Math.max(...took) < 1700, `a caller waited ${Math.max(...took)} ms`);
   assert.ok(starts >= 2 && starts <= 1 + Math.ceil((Date.now() - t0) / 1000), `${starts} starts`);
+});
+
+// XC-384: which addresses go to the container.
+const BASE = "https://x402conf-mcp.example";
+/** A namespace of containers that notes what reached it. */
+function pool() {
+  const seen = [];
+  return { seen, MCP: { getByName: () => ({ fetch: async (q) => {
+    seen.push(`${q.method} ${new URL(q.url).pathname}`);
+    return new Response("from the container");
+  } }) } };
+}
+const UNKNOWN = ["/", "/robots.txt", "/favicon.ico", "/.well-known/nothing.json", "/mcp/", "/MCP", "/check/x", "/full-run2", "/wp-login.php?x=/mcp"];
+
+test("a GET or HEAD for an unknown address is answered 404 without touching the container", async () => {
+  const env = pool();
+  for (const method of ["GET", "HEAD"]) for (const path of UNKNOWN) {
+    const r = await handleFetch(new Request(BASE + path, { method }), env);
+    assert.equal(r.status, 404, `${method} ${path}`);
+    assert.equal(r.headers.get(START_HEADER), null);
+    if (method === "HEAD") assert.equal(await r.text(), "");
+  }
+  // the exception for an event stream is a GET's alone
+  const head = await handleFetch(new Request(BASE + "/nowhere", { method: "HEAD", headers: { accept: "text/event-stream" } }), env);
+  assert.equal(head.status, 404);
+  assert.deepEqual(env.seen, []);
+});
+
+test("the 404 names the MCP address and the agent index and a page can read it", async () => {
+  for (const [env, mcp] of [[{ MCP_BASE: "https://mcp.example" }, "https://mcp.example/mcp"], [{}, `${BASE}/mcp`]]) {
+    const r = await handleFetch(req("/nowhere"), { ...pool(), ...env });
+    assert.equal(r.headers.get("content-type"), "application/json");
+    for (const [name, value] of Object.entries(CORS)) assert.equal(r.headers.get(name), value, name);
+    assert.match(r.headers.get("x-request-id"), /^[0-9a-f]{32}$/);
+    const text = await r.text();
+    assert.ok(!text.includes("\n"), "one line");
+    assert.deepEqual(JSON.parse(text), { error: "nothing is served at this address", mcp, agent_index: AGENT_INDEX });
+  }
+  // the agent index is the page the site serves from agent/index.json
+  assert.ok(AGENT_INDEX.startsWith("https://") && AGENT_INDEX.endsWith("/agent/index.json"));
+  assert.ok(readFileSync(new URL("../../../../docs/site/llms.txt", import.meta.url), "utf8").includes(AGENT_INDEX), "the address the site itself names");
+});
+
+/** Every address the server's own source answers by GET: each path written in http.ts, but "/" (its default for a request
+ *  without one) and /healthz (the front's own), and the sign-in addresses. */
+function served(http, oauth) {
+  const paths = [...http.matchAll(/["'`](\/[^"'`\s]*)["'`]/g)].map((m) => m[1]).filter((p) => p !== "/" && p !== "/healthz");
+  const list = /export const OAUTH_PATHS = \[([^\]]*)\]/.exec(oauth);
+  assert.ok(paths.length && list, "the source is no longer written the way this test reads it");
+  return [...new Set([...paths, ...[...list[1].matchAll(/"([^"]+)"/g)].map((m) => m[1])])].sort();
+}
+
+test("every address the server answers by GET is forwarded and the list equals the one in the server source", async () => {
+  const [http, oauth] = ["http", "oauth"].map((f) => readFileSync(new URL(`../../../../ts/mcp/src/${f}.ts`, import.meta.url), "utf8"));
+  assert.deepEqual([...FORWARDED].sort(), served(http, oauth));
+  // an address added to the server alone is seen, whichever way it is written
+  for (const [h, o] of [[http + '\nif (path === "/monitor") {}', oauth], [http + "\nif (path.startsWith('/monitor')) {}", oauth],
+    [http, oauth.replace('"/token"]', '"/token", "/monitor"]')]]) assert.ok(served(h, o).includes("/monitor"));
+  const env = pool();
+  for (const method of ["GET", "HEAD"]) for (const path of FORWARDED) {
+    assert.equal((await handleFetch(new Request(`${BASE}${path}?url=x`, { method }), env)).status, 200, `${method} ${path}`);
+    assert.equal(env.seen.pop(), `${method} ${path}`);
+  }
+});
+
+test("a GET that asks for an event stream is forwarded whatever its address", async () => {
+  const env = pool();
+  for (const accept of ["text/event-stream", "application/json, text/event-stream", "Text/Event-Stream;q=0.9"]) for (const path of UNKNOWN) {
+    await handleFetch(new Request(BASE + path, { headers: { accept } }), env);
+    assert.equal(env.seen.pop(), `GET ${new URL(BASE + path).pathname}`, `${accept} ${path}`);
+  }
+});
+
+test("a POST to any address is forwarded as before", async () => {
+  const env = pool();
+  for (const method of ["POST", "OPTIONS", "DELETE"]) for (const path of [...UNKNOWN, "/mcp", "/register", "/token"]) {
+    await handleFetch(new Request(BASE + path, { method }), env);
+    assert.equal(env.seen.pop(), `${method} ${new URL(BASE + path).pathname}`);
+  }
+});
+
+test("an address of the front itself is answered as before", async () => {
+  // the whole front (index.js), with a stand-in for the one import that exists at Cloudflare alone
+  const kit = mkdtempSync(join(tmpdir(), "front-"));
+  after(() => rmSync(kit, { recursive: true, force: true }));
+  cpSync(fileURLToPath(new URL("../../", import.meta.url)), kit, { recursive: true, filter: (p) => !p.includes("node_modules") });
+  writeFileSync(join(kit, "package.json"), '{"type":"module"}');
+  const file = join(kit, "mcp-container", "src", "index.js"), named = 'import { DurableObject } from "cloudflare:workers";';
+  const source = readFileSync(file, "utf8");
+  assert.ok(source.includes(named));
+  writeFileSync(file, source.replace(named, "class DurableObject {}"));
+  const { default: front } = await import(pathToFileURL(file).href);
+  const totals = { windows: { day: {}, week: {}, month: {}, total: {} } };
+  const env = { ...pool(), MCP_BASE: "https://mcp.example", RANGE_BASE: "https://range.example", SUITE_VERSION: "0.0.0",
+    STATS: { getByName: () => ({ fetch: async () => Response.json(totals) }), idFromName: () => "all", get: () => ({ fetch: async () => Response.json(totals) }) } };
+  const own = ["/healthz", "/llms.txt", "/openapi.json", "/agent/catalog.json", "/mcp/server-card", "/.well-known/agent.json",
+    "/.well-known/agent-card.json", "/.well-known/ai-catalog.json", "/stats"];
+  for (const path of own) {
+    const got = await front.fetch(new Request(BASE + path), env, {});
+    assert.equal(got.status, 200, path);
+    assert.ok((await got.text()).length > 1, path);
+    // and a HEAD is that answer without its body: no 404 for a page that is there
+    const head = await front.fetch(new Request(BASE + path, { method: "HEAD" }), env, {});
+    assert.equal(head.status, 200, `HEAD ${path}`);
+    assert.equal(head.headers.get("content-type"), got.headers.get("content-type"), path);
+    assert.notEqual(head.headers.get("content-length"), "0", path);
+    if (path !== "/healthz") assert.equal(await head.text(), "", path);
+  }
+  assert.equal((await front.fetch(new Request(`${BASE}/.well-known/x402`), env, {})).status, 404, "not configured: its own 404, as before");
+  const inner = await front.fetch(new Request(BASE + COORDINATOR_PATH), env, {});
+  assert.deepEqual([inner.status, await inner.text()], [404, "not found"], "the coordinator's address keeps its own answer");
+  assert.deepEqual(env.seen, []);
+  assert.equal((await front.fetch(new Request(`${BASE}/robots.txt`), env, {})).status, 404);
+  assert.deepEqual(env.seen, [], "nor does an unknown one reach a container through the whole front");
+  assert.equal(await (await front.fetch(new Request(`${BASE}/full-run`, { method: "HEAD" }), env, {})).text(), "from the container");
 });

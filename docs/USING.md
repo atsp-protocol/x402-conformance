@@ -52,13 +52,20 @@ Then your own endpoints:
 
 ```
 x402conf resource https://your.api/paid                              # P1-P7, P11, P12, P15 (and P9, P13), one unpaid GET (Python)
-x402conf resource https://your.api/paid --well-known                 # + P10: the origin's /.well-known/x402, one GET
+x402conf resource https://your.api/paid --well-known                 # + P10: the origin's /.well-known/x402, one GET; "manifests" says if it was read
 x402conf resource https://your.api/test/paid --well-known-url https://your.api/test/x402.json   # P10 on that file, not the root one
 npx -y x402-conformance-svm live --url https://your.api/paid --max-requests 16  # P1-P7, P11, P12, P15, R24 (+ R16a, see below)
 x402conf resource https://your.api/paid --well-known --malformed-header      # + R24: twelve unpaid GETs (Python)
 npx -y x402-conformance-svm resource --url https://your.api/paid      # the same P1-P7, P11, P12 and P15, in Node
 npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --share
 npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --retry  # + R20
+```
+
+To hold what you advertise, in your docs and listings, against what your server answers, give the suite your own list of
+it (P17, [ADVERTISED.md](ADVERTISED.md)):
+
+```
+x402conf resource --advertised advertised.json --fail-on-error                              # one unpaid request a row
 ```
 
 A route that is paid on POST only, such as a JSON-RPC endpoint, answers a GET as an unpriced or unknown route, so P1
@@ -127,6 +134,167 @@ without `--out`), and prints the issue link when a check failed.
 
 See [the guide](GUIDE.md#github-action). The Action writes the same reports, plus SARIF for code scanning and
 JUnit for test summaries.
+
+## Run the server checks that need more than one route
+
+Each of these runs the same function the library exports, against your server behind a stand-in on loopback. `--start` starts your
+server with `X402_FACILITATOR_URL` set, as in `probe`.
+
+| command | checks | what it needs |
+|---|---|---|
+| `x402conf-svm probe --resource URL --extended` | R19, R21, R31 | nothing more; a route without the offer a check needs is `unsupported` |
+| `... --executed URL` | R29 | an address of yours that answers how often the paid handler has run, as one number |
+| `... --body-cheap FILE --body-dear FILE` | R11g | two request bodies with two prices on the same route |
+| `... --replica URL` | R13 | the same route on a second replica |
+| `... --error-route URL`, `--redirect-route URL`, `--throws-route URL` | R15 | a paid route whose handler answers 5xx, redirects or throws |
+| `... --status-route 201=URL` (more than once if you like) | R22 | a paid route, after the 2xx status its handler sets |
+| `... --fault-hook URL` | R25 | an address on loopback that makes your server's next step after a settlement fail |
+| `x402conf-svm upto --resource URL` | U1 to U3 | a route with an `upto` offer |
+| `x402conf-svm batch --resource URL --redeem "<command>"` | B1 to B3 | a command that runs one redemption and prints `[{"channelId": "...", "ok": true}]` as its last line; without it B1 alone runs |
+| `x402conf-svm siwx --resource URL` | W1 to W3 | a paid route that declares sign-in-with-x, and the packages `@x402/extensions` and `viem` |
+| `x402conf-svm mcp --url URL --tool NAME --paid` | X2, beside X1 | loopback alone |
+| `x402conf-svm a2a --agent URL --url URL` | G1 | an A2A agent and the HTTP route it mirrors; off loopback `--operator-permission` |
+| `x402conf-svm discovery --url URL` | D1 | a facilitator's address; GET only |
+
+A plain `probe` does what it did before. With one of its new flags, the checks whose input is missing stand in `skipped`, each with what
+it needs: they are no results and fail nothing. `--list-checks` says the same in `needs`.
+
+## Check your client from the command line
+
+`x402conf-svm client --start "<command>"` runs C1 to C8 and C10 to C12 against a client that is a program. The command makes
+one paid call with your client, to the address in `X402_RESOURCE_URL`, and may pay on `X402_CLIENT_NETWORK` alone and at most
+`X402_CLIENT_MAX_ATOMIC`. Its last line on stdout says what the client handed its caller, as one JSON object:
+
+| line | the client |
+|---|---|
+| `{"response": {"status": 200, "headers": {}, "body": "..."}}` | handed back a `Response` |
+| `{"value": ...}` | resolved with anything else |
+| `{"error": "..."}`, or a code other than 0 | rejected |
+
+    npx -y x402-conformance-svm client --start "node pay-once.mjs"
+
+C4 starts the command two or three times: it ends the first one, with everything it started, after the payment has settled, and looks
+whether the second one pays again. For that the command also gets `X402_JOB`, the name of the job, which is the same after the restart
+and another one for every other call and every other run, and `X402_STATE_DIR`, a folder for what your client keeps of the job: empty for every call but
+the restart, and removed after it. What C4 doesn't show is in [FIXES.md](FIXES.md#c4).
+
+C1 passes a client that pays and one that refuses with an error. Its `outcome` says which: `paid: 1 payment settled`, or `not paid: ...`.
+
+The command runs at least once for each check, each time against a seller and a facilitator stand-in of the suite's own on 127.0.0.1.
+This command pays nothing and reads no key: what your client signs with is its own.
+**Give it a key that holds nothing, not one with money: some checks offer a payment that a good client refuses, and a faulty one
+signs it.** The suite does not follow where your command connects to. `--network` picks the network the seller offers, Base Sepolia (the default) or Solana devnet;
+`--timeout` ends a run of the command (30 seconds without it); `--returns-response` says that your client is a fetch wrapper that
+hands back a `Response` by design, for C5. A command that cannot be started, or that ends with 0 and no such line, ends the run with
+2, and nothing is graded.
+
+**C12: does your client refuse terms it didn't agree to?** `--holds payee,amount` says which terms your client was given before it
+asked: any of `payee`, `asset`, `scheme`, `amount` and `resource`. The command gets them as one JSON object in
+`X402_CLIENT_TERMS`, and that is all it may compare with:
+
+    npx -y x402-conformance-svm client --start "node pay-once.mjs" --holds payee,asset,scheme,amount,resource
+
+The suite's seller first asks for exactly those, and your client has to pay, else C12 isn't graded. Then it asks for one of them
+changed, one run each, for more after the payment, and with several offers. A payment for something else fails, and so does a
+call that pays nothing and ends without an error. The payment your client has made already, sent once more, is no new one. A call that the time limit ends leaves C12 ungraded, unless another one paid. Without `--holds` C12 is not applicable: a client with no such rule breaks none.
+It can't see where your client takes its terms from in use: terms copied from the seller's own page change with the seller.
+
+## Sign your own report
+
+A report says what produced it, but whoever is handed one can't tell whether it is the file your run wrote. The Action can
+sign it with your own CI's identity, and anybody can check that signature.
+
+**First, what becomes public.** For a public repository the signature goes to a public log and can't be taken back. It holds
+your repository's name, the workflow, the commit and the hash of each report. The report itself is not published. A private
+repository's signature is kept by GitHub for those who may read the repository, where your plan has that.
+
+Then the input. The report is signed as it is, a failed check included; one without the `evidence` object is refused, and
+the step says so:
+
+<!-- runnable: actions -->
+```yaml
+on: { release: { types: [published] } }
+jobs:
+  x402:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, id-token: write, attestations: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: atsp-protocol/x402-conformance@v2
+        with:
+          resource-url: http://127.0.0.1:4020/paid
+          start: PORT=4020 node server.js
+          sign-report: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: x402-report, path: x402-conformance/resource-server.json }
+```
+
+`sign-report` comes with the release after 2.0.0. Whoever is given `resource-server.json` checks it with GitHub's
+[`gh`](https://cli.github.com) tool installed and signed in:
+
+    x402conf evidence verify-signature resource-server.json --repo owner/name
+    x402conf evidence verify-signature resource-server.json --repo owner/name --commit <40 hex digits>
+
+It passes when exactly this file was signed by a workflow of that repository on a runner that GitHub hosts, and names the
+repository, the commit and the workflow. The commit is the signature's word, because the report names none of yours. One
+changed byte, another repository, another commit than the one given, or no `gh`: "not verified", and it ends above zero.
+
+**What a signature does not prove:** that the results were not altered inside your own CI before they were signed, or that
+your service behaves the same today. It says who made the file, not that the run passed. It is no certification, and no
+receipt of mine.
+
+## For a buyer's program: read `buyer_facts`
+
+A report about a paid route says in one block what a program needs before it pays, in the same words from every entry point:
+
+```json
+"buyer_facts": {
+  "reported_by": "self_reported",
+  "offers": [{"scheme": "exact", "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+              "amount": "10000", "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C"}],
+  "repeated_payment": {"state": "not_tested", "by_check": {"R2": "not_tested", "R20b": "not_tested", "R35": "not_tested"}},
+  "failed_call": {"state": "not_tested", "by_check": {"R15": "not_tested", "R33": "not_tested"}}
+}
+```
+
+**Read `reported_by` before you act on `passed`.** `self_reported` is the word of whoever ran it, the seller's own first of all. It
+stays the seller's word until the report is [signed](#sign-your-own-report), and then it is the word of the seller's own CI. `hosted`
+counts only in an answer you fetched from the hosted service yourself: a copy of a file can say anything.
+
+- `offers`: one entry for each offer of the 402 that was read, amounts in atomic units, or `not_tested` when no 402 was read. The 402
+  is a stranger's text: a value that doesn't have the form of its field is `null`.
+- `manifest_sha256`: only when the seller's manifest was read.
+- `repeated_payment` (R2, R20b, R35): what a payment does that is sent twice. `failed_call` (R15, R33): what a failed call costs.
+
+Three words, and no true or false. `passed` stands only when every named check ran and passed. `failed`: one of them failed; go to
+that result, because a check can fail for more than one reason. `not_tested`: everything else. The free check of a stranger's
+address sends one unpaid request, so it fills `offers` and says `not_tested` for the rest: only a seller's run on its own server can
+say more. A program reads it like this:
+
+```js
+const f = report.buyer_facts;                                            // an older report has none
+const trusted = f?.reported_by === "hosted" && fetchedFromTheService;    // whose word it is, before "passed" counts for anything
+const twice = f?.repeated_payment.state ?? "not_tested";
+if (twice === "failed") stop();                                          // bad news needs no trust: whoever says it
+else if (twice === "passed" && trusted) goOn();
+else decideWithoutIt();                                                  // "not_tested", and a "passed" from somebody unknown
+```
+
+`evidence` says what produced the report, `buyer_facts` what was found; no member stands in both.
+
+## Check a result without this suite
+
+A report with its raw answers is a [result bundle](RESULT-BUNDLE.md): `run.json`, the log and `SHA256SUMS` in one folder. The
+page says what is in it, member by member, and [`verifier/verify-bundle.mjs`](../verifier/verify-bundle.mjs), one file that
+needs Node and nothing else, grades P1 to P7 a second time from the raw answer:
+
+    x402conf resource https://api.example.com/paid --log run.jsonl > run.json
+    sha256sum run.json run.jsonl > SHA256SUMS
+    node verify-bundle.mjs .
+
+It shares no code with the suite, but it is mine too: nobody outside this project has checked a result with a program of their
+own yet. A pass says that the parts fit together, not who made them. A bundle holds the service's address and its raw answers.
 
 ## Offline CI job: no wallet, no funds, no secrets
 
@@ -246,14 +414,23 @@ three more client checks, each behind a recording proxy on loopback: `checkClien
 here the client returns or throws whatever it hands its caller on a 402), `checkClientRedirect(client, url, double)`
 (C7) and `checkClientHeaderEncoding(client, url, double)` (C8); two more for a client, new in 2.0.0:
 `checkClientEchoesExtensions(client, url, double)` (C10: it sends back the extensions it was offered) and
-`checkClientStopsPaying(client, url)` (C11: it stops paying a seller that never serves; a warning); and one more for your server,
+`checkClientStopsPaying(client, url)` (C11: it stops paying a seller that never serves; a warning); `checkClientKeepsTerms(client, { holds })` (C12: a client that was
+given agreed terms signs for no others; `client` gets the address and the terms in `holds`); and one more for your server,
 `probeSettleFault(url, double, { hook })` (R25), where `hook` is a loopback URL of yours that makes the server's next
-step after a settlement fail; without it R25 is reported as unsupported. C2 and C3 take a last
+step after a settlement fail; without it R25 is reported as unsupported. `probeRefusedOrder(url, double)` (R33, a
+warning) takes a route of yours whose handler refuses the request with a 4xx, such as a 400 for a wrong order: that must
+not be charged, or the answer names the transaction. Give R15 and R33 `{ method: "POST", body, contentType }` for a route that is
+paid on POST: many sellers ask for money before they have read the order, so a buyer pays and then hears 422. C2 and C3 take a last
 argument `{ signsPayments: false }` for a client with no payment path by design: if it signs nothing, the result is
 `not_applicable` (the report lists it in `summary.not_applicable` and `passed()` ignores it); if it signs anyway, it is
 graded as usual. `probeUnpaidHead` and `probeMalformedHeader` take `{ fetch, unpaidGetStatus }`, so a paced fetch from
 `createPacedFetch({ minIntervalMs, maxRequests })` and one shared unpaid `GET` can drive them against a live server. The
 [the guide](GUIDE.md#what-it-catches) says what each one checks.
+
+## Count how your own payments end
+
+`x402-conformance-svm/monitor` counts your settlements inside your own server, from the SDK's two settle hooks, and sends
+nothing anywhere. It is no check. [MONITOR.md](MONITOR.md) says what it does not see and how to switch it on.
 
 ## Hono, Express and other servers
 
@@ -269,11 +446,19 @@ use the CLI's `--start` or the Action.
 { "mcpServers": { "x402-conformance": { "command": "npx", "args": ["-y", "x402-conformance-mcp"] } } }
 ```
 
-Seven tools: `x402_check_payment_required` (P1-P7), `x402_demo` (P1-P7 and R0-R10 on a built-in demo server, no wallet),
+Nine tools: `x402_check_payment_required` (P1-P7), `x402_demo` (P1-P7 and R0-R10 on a built-in demo server, no wallet),
 `x402_start_facilitator_double`, `x402_probe_resource_server` (R0-R10, loopback only) and
-`x402_stop_facilitator_double`, `x402_explain_check` (the FIXES.md section) and `x402_share_case` (an anonymised case
-and the issue link; it sends nothing). Listed in the MCP registry as `io.github.atsp-protocol/x402-conformance`. CI
+`x402_stop_facilitator_double`, `x402_explain_check` (the FIXES.md section), `x402_share_case` (an anonymised case
+and the issue link; it sends nothing), `x402_adoption_plan` (the plan for adding the checks to a project; it returns the plan
+and does nothing else) and `x402_adopt` (the same plan once the user has said yes through the client). Listed in the MCP registry as `io.github.atsp-protocol/x402-conformance`; `registry/live.json` says where else it stands, and a weekly job reads the live entries back. CI
 drives the server over real stdio with the MCP SDK client. [ts/mcp/README.md](../ts/mcp/README.md) has the details.
+
+<!-- skill -->As a skill, for agents that read the open Agent Skills format (agentskills.io): `npx skills add atsp-protocol/x402-conformance`. That installer is another party's program, Vercel's `skills`, and it reports each install to its maker, without personal data by its own page; set `DISABLE_TELEMETRY=1` to turn that off, which turns off its security audits as well.<!-- /skill -->
+
+**For agents and registries that look by address.** The hosted server publishes what it offers at
+`https://mcp.x402conformance.dev/.well-known/ai-catalog.json`: its agent card, its MCP server and the skill. The MCP server's
+own card is at `https://mcp.x402conformance.dev/mcp/server-card`. Both are written by `tools/ai_catalog.py`, which names the
+drafts they follow. The server card's format is experimental and may change. Neither document says anything about anybody else.
 
 ## Vercel AI SDK
 
@@ -304,7 +489,7 @@ One image with the Python CLI, the Node probe and the MCP server (Node 22, Pytho
 docker run --rm ghcr.io/atsp-protocol/x402-conformance:2 x402conf resource https://your.api/paid
 docker run --rm -v "$PWD:/work" ghcr.io/atsp-protocol/x402-conformance:2 \
   x402conf-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js"
-  x402conf-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --full   # also run R12, R16, R17, R18, R23, R27, R28, R30
+  x402conf-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --full   # also run R12, R16, R17, R18, R23, R27, R28, R30, R35
   x402conf-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --browser   # also run R32: can a page in a browser read the payment
 docker run -i --rm ghcr.io/atsp-protocol/x402-conformance:2            # no arguments: the MCP server on stdio
 docker run --rm ghcr.io/atsp-protocol/x402-conformance:2 help

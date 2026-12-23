@@ -80,7 +80,7 @@ class AgentSurface(unittest.TestCase):
         gated = 0
         for s in self.adopt["steps"]:
             if not s["requires_consent"]:
-                self.assertNotIn("consent", s, s["id"])
+                self.assertEqual(s["consent"], [], s["id"])   # XC-378: none is said, as an empty list
                 continue
             gated += 1
             self.assertTrue(s.get("consent"), s["id"])

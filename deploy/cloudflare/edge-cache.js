@@ -3,7 +3,8 @@
 //   the Range: every GET answer (its 402s included: they are static and identical for every caller by design), keyed
 //     by path and a digest of the Range's answer table, so a new table is never served an old answer; 300 s.
 //   the MCP surface: tools/call of x402_explain_check (keyed by check id) and of x402_check_payment_required (keyed by
-//     target URL), each with the suite version, 60 s; the result only, re-stamped with each caller's JSON-RPC id.
+//     target URL), each with the suite version, 60 s; the result only, re-stamped with each caller's JSON-RPC id. The same
+//     for x402_adoption_plan (XC-372), keyed by its path: a file of the package, and no path is the path ci.
 //   resources/read of an x402:// resource, resources/list and resources/templates/list (XC-313): files of the package,
 //     the same for every caller; 60 s.
 //   GET /check (XC-312): the report, keyed by target URL and suite version, 60 s, under the check tool's own rule.
@@ -12,13 +13,14 @@
 
 export const RANGE_TTL_S = 300;
 export const MCP_TTL_S = 60;
-export const MCP_CACHEABLE = { x402_explain_check: "id", x402_check_payment_required: "url" };
+export const MCP_CACHEABLE = { x402_explain_check: "id", x402_check_payment_required: "url", x402_adoption_plan: "path" };
+const DEFAULT_ARGUMENT = { x402_adoption_plan: "ci" };
 /** What a browser needs to read an answer (XC-343): the headers ts/mcp/src/http.ts sets on every fresh one. */
 export const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-headers": "content-type, accept, authorization, mcp-session-id, mcp-protocol-version",
+  "access-control-allow-headers": "content-type, accept, authorization, mcp-session-id, mcp-protocol-version, x-request-id",
   "access-control-allow-methods": "POST, GET, DELETE, OPTIONS",
-  "access-control-expose-headers": "mcp-session-id, mcp-protocol-version",
+  "access-control-expose-headers": "mcp-session-id, mcp-protocol-version, retry-after, x-request-id, x-ran",
 };
 const KEY_HOST = "https://edge-cache.x402-conformance.internal";
 
@@ -44,7 +46,7 @@ function asked(msg) {
   if (msg.method !== "tools/call") return null;
   const name = msg.params?.name;
   const field = Object.prototype.hasOwnProperty.call(MCP_CACHEABLE, name) ? MCP_CACHEABLE[name] : null;
-  const value = field ? msg.params?.arguments?.[field] : undefined;
+  const value = field ? msg.params?.arguments?.[field] ?? DEFAULT_ARGUMENT[name] : undefined;
   return typeof value === "string" && value ? [name, value] : null;
 }
 
@@ -82,7 +84,7 @@ export function mcpCacheable(msg, result) {
   if (!result || typeof result !== "object" || result.isError === true) return false;
   if (RESOURCE_METHODS.includes(msg.method)) return true;   // an unknown resource is a JSON-RPC error: it has no result
   const name = msg.params?.name;
-  if (name === "x402_explain_check") return true;
+  if (name === "x402_explain_check" || name === "x402_adoption_plan") return true;
   if (name === "x402_check_payment_required") {
     return reportCacheable(reportOf(result.content?.[0]?.text));
   }

@@ -234,6 +234,7 @@ describe("nofollow", { concurrency: 4 }, () => {
         probeBatch: (u, _d, sd) => L.probeBatch(u, sd, { redeem: async () => [], timeoutMs: 3000 }),
         probeUpto: (u, _d, sd) => L.probeUpto(u, sd, { timeoutMs: 3000 }),
         probeDelivery: (u, d) => L.probeDelivery({ error: u, redirect: u, throws: u }, d, { timeoutMs: 3000 }),
+        probeRefusedOrder: (u, d) => L.probeRefusedOrder(u, d, { timeoutMs: 3000 }),
         probeMcpTransport: (u, d) => L.probeMcpTransport({ url: u, tool: "x" }, d, { timeoutMs: 3000 }),
         probePreempt: (u, d) => L.probePreempt(u, d, { timeoutMs: 3000 }),
         probeSettleFault: (u, d) => L.probeSettleFault(u, d, { hook: "http://127.0.0.1:9/fault", deadlineMs: 3000 }),
@@ -264,6 +265,8 @@ describe("nofollow", { concurrency: 4 }, () => {
         checkClientStopsPaying: (u) => L.checkClientStopsPaying(c, u),
       };
       const EXEMPT: Record<string, string> = {
+        checkClientKeepsTerms: "it takes no address: its seller is its own, on loopback, and answers no redirect",
+        checkClientResumes: "it asks nothing itself: the user's command asks a seller of the suite's own on loopback",
         checkId: "a helper that reads a check's id from its name; it sends nothing",
         checkMcpOffer: "grades a PaymentRequired object passed in; it sends nothing",
         probeCrash: "R14 restarts the server through the caller's kill and restart and sends with http.request, which never "

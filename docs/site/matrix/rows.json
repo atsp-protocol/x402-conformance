@@ -2,7 +2,7 @@
  "schema": "x402-conformance.matrix-pages/2",
  "license": "CC BY 4.0",
  "attribution": "Optitransfer/x402-conformance, https://github.com/atsp-protocol/x402-conformance",
- "catalogue": 108,
+ "catalogue": 113,
  "categories": {
   "facilitators": "Facilitators",
   "services": "Service providers",
@@ -76,6 +76,497 @@
   "example": true
  },
  "rows": [
+  {
+   "slug": "inamprotocol",
+   "project": "inamprotocol",
+   "type": "merchant-paid-api",
+   "repo": "https://github.com/inamprotocol/inam-protocol",
+   "site": null,
+   "languages": [],
+   "chains": [],
+   "networks": [
+    "eip155:8453"
+   ],
+   "environment": "live-not-run",
+   "tier": "maintainer-live",
+   "tier_label": "Maintainer-verified (live unpaid)",
+   "version": "0.47.0",
+   "contact": null,
+   "suite_tag": "v2.0.0",
+   "suite_status": "current",
+   "checks_passed": 9,
+   "checks_applicable": 9,
+   "exercised": 9,
+   "not_applicable": 0,
+   "needs_self_hosted": 0,
+   "na_reasons": {},
+   "last_run": "2026-12-22",
+   "tested_with": "tested with v2.0.0",
+   "readme_badge": "not checked yet",
+   "free_run": false,
+   "program_end": "2027-06-15",
+   "evidence": "https://github.com/atsp-protocol/x402-conformance/blob/main/evidence/owner-add/inamprotocol/evidence.json",
+   "badge": "https://atsp-protocol.github.io/x402-conformance/badge/inamprotocol.svg",
+   "source_issue": null,
+   "category": "services",
+   "category_label": "Service providers",
+   "how": "Live unpaid",
+   "attestation": null,
+   "checks": [
+    {
+     "id": "S0",
+     "status": "not_run"
+    },
+    {
+     "id": "S1",
+     "status": "not_run"
+    },
+    {
+     "id": "S2",
+     "status": "not_run"
+    },
+    {
+     "id": "S3",
+     "status": "not_run"
+    },
+    {
+     "id": "S4",
+     "status": "not_run"
+    },
+    {
+     "id": "S5",
+     "status": "not_run"
+    },
+    {
+     "id": "P1",
+     "status": "pass"
+    },
+    {
+     "id": "P2",
+     "status": "pass"
+    },
+    {
+     "id": "P3",
+     "status": "pass"
+    },
+    {
+     "id": "P4",
+     "status": "pass"
+    },
+    {
+     "id": "P5",
+     "status": "pass"
+    },
+    {
+     "id": "P6",
+     "status": "pass"
+    },
+    {
+     "id": "P7",
+     "status": "pass"
+    },
+    {
+     "id": "P9",
+     "status": "pass"
+    },
+    {
+     "id": "P10",
+     "status": "pass"
+    },
+    {
+     "id": "P11",
+     "status": "private"
+    },
+    {
+     "id": "P12",
+     "status": "not_run"
+    },
+    {
+     "id": "P13",
+     "status": "private"
+    },
+    {
+     "id": "P14",
+     "status": "not_run"
+    },
+    {
+     "id": "P15",
+     "status": "private"
+    },
+    {
+     "id": "P17",
+     "status": "not_run"
+    },
+    {
+     "id": "F1",
+     "status": "not_run"
+    },
+    {
+     "id": "F2",
+     "status": "not_run"
+    },
+    {
+     "id": "F3",
+     "status": "not_run"
+    },
+    {
+     "id": "F3a",
+     "status": "not_run"
+    },
+    {
+     "id": "F4",
+     "status": "not_run"
+    },
+    {
+     "id": "F5",
+     "status": "not_run"
+    },
+    {
+     "id": "F6",
+     "status": "not_run"
+    },
+    {
+     "id": "F7",
+     "status": "not_run"
+    },
+    {
+     "id": "F8",
+     "status": "not_run"
+    },
+    {
+     "id": "F9",
+     "status": "not_run"
+    },
+    {
+     "id": "F10",
+     "status": "not_run"
+    },
+    {
+     "id": "F11",
+     "status": "not_run"
+    },
+    {
+     "id": "F12",
+     "status": "not_run"
+    },
+    {
+     "id": "F13",
+     "status": "not_run"
+    },
+    {
+     "id": "F14",
+     "status": "not_run"
+    },
+    {
+     "id": "F14a",
+     "status": "not_run"
+    },
+    {
+     "id": "F15",
+     "status": "not_run"
+    },
+    {
+     "id": "F16",
+     "status": "not_run"
+    },
+    {
+     "id": "R0",
+     "status": "not_run"
+    },
+    {
+     "id": "R1",
+     "status": "not_run"
+    },
+    {
+     "id": "R2",
+     "status": "not_run"
+    },
+    {
+     "id": "R3",
+     "status": "not_run"
+    },
+    {
+     "id": "R4",
+     "status": "not_run"
+    },
+    {
+     "id": "R5",
+     "status": "not_run"
+    },
+    {
+     "id": "R6",
+     "status": "not_run"
+    },
+    {
+     "id": "R7",
+     "status": "not_run"
+    },
+    {
+     "id": "R8",
+     "status": "not_run"
+    },
+    {
+     "id": "R9",
+     "status": "not_run"
+    },
+    {
+     "id": "R10",
+     "status": "not_run"
+    },
+    {
+     "id": "R11",
+     "status": "not_run"
+    },
+    {
+     "id": "R11a",
+     "status": "not_run"
+    },
+    {
+     "id": "R11b",
+     "status": "not_run"
+    },
+    {
+     "id": "R11c",
+     "status": "not_run"
+    },
+    {
+     "id": "R11d",
+     "status": "not_run"
+    },
+    {
+     "id": "R11e",
+     "status": "not_run"
+    },
+    {
+     "id": "R11f",
+     "status": "not_run"
+    },
+    {
+     "id": "W1",
+     "status": "not_run"
+    },
+    {
+     "id": "W2",
+     "status": "not_run"
+    },
+    {
+     "id": "W3",
+     "status": "not_run"
+    },
+    {
+     "id": "R12",
+     "status": "not_run"
+    },
+    {
+     "id": "R13",
+     "status": "not_run"
+    },
+    {
+     "id": "R14",
+     "status": "not_run"
+    },
+    {
+     "id": "R15",
+     "status": "not_run"
+    },
+    {
+     "id": "R16",
+     "status": "not_run"
+    },
+    {
+     "id": "R16a",
+     "status": "not_run"
+    },
+    {
+     "id": "D1",
+     "status": "not_run"
+    },
+    {
+     "id": "G1",
+     "status": "not_run"
+    },
+    {
+     "id": "R17",
+     "status": "not_run"
+    },
+    {
+     "id": "R18",
+     "status": "not_run"
+    },
+    {
+     "id": "R19",
+     "status": "not_run"
+    },
+    {
+     "id": "R20",
+     "status": "not_run"
+    },
+    {
+     "id": "R20a",
+     "status": "not_run"
+    },
+    {
+     "id": "R20b",
+     "status": "not_run"
+    },
+    {
+     "id": "R20c",
+     "status": "not_run"
+    },
+    {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
+     "id": "R21",
+     "status": "not_run"
+    },
+    {
+     "id": "C3",
+     "status": "not_run"
+    },
+    {
+     "id": "C2",
+     "status": "not_run"
+    },
+    {
+     "id": "C1",
+     "status": "not_run"
+    },
+    {
+     "id": "C4",
+     "status": "not_run"
+    },
+    {
+     "id": "C5",
+     "status": "not_run"
+    },
+    {
+     "id": "C6",
+     "status": "not_run"
+    },
+    {
+     "id": "C8",
+     "status": "not_run"
+    },
+    {
+     "id": "C10",
+     "status": "not_run"
+    },
+    {
+     "id": "C11",
+     "status": "not_run"
+    },
+    {
+     "id": "C12",
+     "status": "not_run"
+    },
+    {
+     "id": "C7",
+     "status": "not_run"
+    },
+    {
+     "id": "R23",
+     "status": "not_run"
+    },
+    {
+     "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
+     "status": "not_run"
+    },
+    {
+     "id": "R24",
+     "status": "not_run"
+    },
+    {
+     "id": "R22",
+     "status": "not_run"
+    },
+    {
+     "id": "U1",
+     "status": "not_run"
+    },
+    {
+     "id": "U2",
+     "status": "not_run"
+    },
+    {
+     "id": "U3",
+     "status": "not_run"
+    },
+    {
+     "id": "B1",
+     "status": "not_run"
+    },
+    {
+     "id": "B2",
+     "status": "not_run"
+    },
+    {
+     "id": "B3",
+     "status": "not_run"
+    },
+    {
+     "id": "X1",
+     "status": "not_run"
+    },
+    {
+     "id": "X2",
+     "status": "not_run"
+    },
+    {
+     "id": "F20",
+     "status": "not_run"
+    },
+    {
+     "id": "F21",
+     "status": "not_run"
+    },
+    {
+     "id": "F22",
+     "status": "not_run"
+    },
+    {
+     "id": "F23",
+     "status": "not_run"
+    },
+    {
+     "id": "R27",
+     "status": "not_run"
+    },
+    {
+     "id": "R28",
+     "status": "not_run"
+    },
+    {
+     "id": "R35",
+     "status": "not_run"
+    },
+    {
+     "id": "R29",
+     "status": "not_run"
+    },
+    {
+     "id": "R30",
+     "status": "not_run"
+    },
+    {
+     "id": "R31",
+     "status": "not_run"
+    },
+    {
+     "id": "R32",
+     "status": "not_run"
+    },
+    {
+     "id": "R11g",
+     "status": "not_run"
+    }
+   ]
+  },
   {
    "slug": "agent-tip-jar",
    "project": "Agent Tip Jar",
@@ -247,6 +738,10 @@
     },
     {
      "id": "P15",
+     "status": "not_run"
+    },
+    {
+     "id": "P17",
      "status": "not_run"
     },
     {
@@ -466,6 +961,10 @@
      "status": "not_applicable"
     },
     {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
      "id": "R21",
      "status": "not_applicable"
     },
@@ -506,6 +1005,10 @@
      "status": "not_run"
     },
     {
+     "id": "C12",
+     "status": "not_run"
+    },
+    {
      "id": "C7",
      "status": "not_applicable"
     },
@@ -515,6 +1018,10 @@
     },
     {
      "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
      "status": "not_run"
     },
     {
@@ -579,6 +1086,10 @@
     },
     {
      "id": "R28",
+     "status": "not_run"
+    },
+    {
+     "id": "R35",
      "status": "not_run"
     },
     {
@@ -779,6 +1290,10 @@
      "status": "not_run"
     },
     {
+     "id": "P17",
+     "status": "not_run"
+    },
+    {
      "id": "F1",
      "status": "not_applicable"
     },
@@ -995,6 +1510,10 @@
      "status": "not_applicable"
     },
     {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
      "id": "R21",
      "status": "not_applicable"
     },
@@ -1035,6 +1554,10 @@
      "status": "not_run"
     },
     {
+     "id": "C12",
+     "status": "not_run"
+    },
+    {
      "id": "C7",
      "status": "not_applicable"
     },
@@ -1044,6 +1567,10 @@
     },
     {
      "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
      "status": "not_run"
     },
     {
@@ -1108,6 +1635,10 @@
     },
     {
      "id": "R28",
+     "status": "not_run"
+    },
+    {
+     "id": "R35",
      "status": "not_run"
     },
     {
@@ -1251,6 +1782,10 @@
      "status": "not_run"
     },
     {
+     "id": "P17",
+     "status": "not_run"
+    },
+    {
      "id": "F1",
      "status": "not_run"
     },
@@ -1467,6 +2002,10 @@
      "status": "not_run"
     },
     {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
      "id": "R21",
      "status": "not_run"
     },
@@ -1507,6 +2046,10 @@
      "status": "not_run"
     },
     {
+     "id": "C12",
+     "status": "not_run"
+    },
+    {
      "id": "C7",
      "status": "not_run"
     },
@@ -1516,6 +2059,10 @@
     },
     {
      "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
      "status": "not_run"
     },
     {
@@ -1580,6 +2127,10 @@
     },
     {
      "id": "R28",
+     "status": "not_run"
+    },
+    {
+     "id": "R35",
      "status": "not_run"
     },
     {
@@ -1778,6 +2329,10 @@
      "status": "not_run"
     },
     {
+     "id": "P17",
+     "status": "not_run"
+    },
+    {
      "id": "F1",
      "status": "not_applicable"
     },
@@ -1994,6 +2549,10 @@
      "status": "not_applicable"
     },
     {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
      "id": "R21",
      "status": "not_applicable"
     },
@@ -2034,6 +2593,10 @@
      "status": "not_run"
     },
     {
+     "id": "C12",
+     "status": "not_run"
+    },
+    {
      "id": "C7",
      "status": "not_applicable"
     },
@@ -2043,6 +2606,10 @@
     },
     {
      "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
      "status": "not_run"
     },
     {
@@ -2107,6 +2674,10 @@
     },
     {
      "id": "R28",
+     "status": "not_run"
+    },
+    {
+     "id": "R35",
      "status": "not_run"
     },
     {
@@ -2255,6 +2826,10 @@
      "status": "not_run"
     },
     {
+     "id": "P17",
+     "status": "not_run"
+    },
+    {
      "id": "F1",
      "status": "not_run"
     },
@@ -2471,6 +3046,10 @@
      "status": "not_run"
     },
     {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
      "id": "R21",
      "status": "not_run"
     },
@@ -2511,6 +3090,10 @@
      "status": "not_run"
     },
     {
+     "id": "C12",
+     "status": "not_run"
+    },
+    {
      "id": "C7",
      "status": "not_run"
     },
@@ -2520,6 +3103,10 @@
     },
     {
      "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
      "status": "not_run"
     },
     {
@@ -2584,6 +3171,10 @@
     },
     {
      "id": "R28",
+     "status": "not_run"
+    },
+    {
+     "id": "R35",
      "status": "not_run"
     },
     {
@@ -2781,6 +3372,10 @@
      "status": "not_run"
     },
     {
+     "id": "P17",
+     "status": "not_run"
+    },
+    {
      "id": "F1",
      "status": "not_applicable"
     },
@@ -2997,6 +3592,10 @@
      "status": "not_applicable"
     },
     {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
      "id": "R21",
      "status": "not_applicable"
     },
@@ -3037,6 +3636,10 @@
      "status": "not_run"
     },
     {
+     "id": "C12",
+     "status": "not_run"
+    },
+    {
      "id": "C7",
      "status": "not_applicable"
     },
@@ -3046,6 +3649,10 @@
     },
     {
      "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
      "status": "not_run"
     },
     {
@@ -3110,6 +3717,10 @@
     },
     {
      "id": "R28",
+     "status": "not_run"
+    },
+    {
+     "id": "R35",
      "status": "not_run"
     },
     {
@@ -3255,6 +3866,10 @@
     },
     {
      "id": "P15",
+     "status": "not_run"
+    },
+    {
+     "id": "P17",
      "status": "not_run"
     },
     {
@@ -3474,6 +4089,10 @@
      "status": "not_run"
     },
     {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
      "id": "R21",
      "status": "not_run"
     },
@@ -3514,6 +4133,10 @@
      "status": "not_run"
     },
     {
+     "id": "C12",
+     "status": "not_run"
+    },
+    {
      "id": "C7",
      "status": "not_run"
     },
@@ -3523,6 +4146,10 @@
     },
     {
      "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
      "status": "not_run"
     },
     {
@@ -3587,6 +4214,10 @@
     },
     {
      "id": "R28",
+     "status": "not_run"
+    },
+    {
+     "id": "R35",
      "status": "not_run"
     },
     {

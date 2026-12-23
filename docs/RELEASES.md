@@ -1,11 +1,18 @@
 # Releases
 
 Every release of x402-conformance, with what it added and where it is published. [CHANGELOG.md](../CHANGELOG.md) has
-the full entry for each change, [RELEASES.md](../RELEASES.md) at the repository root is the same history as one table,
+the full entry for each change. A release is tagged only from a commit whose pin rehearsal is green
+(`python3 tools/pin_suite.py --rehearse X.Y.Z`). [RELEASES.md](../RELEASES.md) at the repository root is the same history as one table,
 and [COVERAGE.md](COVERAGE.md) is what the suite covers today; this page is the narrative per release. Each GitHub release carries
 `RELEASE-SUMS-<tag>.json`, the SHA-256 of every published artefact, and `RELEASE-SUMS-<tag>.dsse.json`, that manifest
 signed with my owner key (`guard/owner.pub`). Release tags from v1.4.0 on are signed with my SSH release key, and the
 `v1` tag always points at the latest 1.x release.
+
+Each package names the commit it was built from (XC-387). npm writes it by itself when it packs. The Python package needs
+one command first, from a clean checkout of the release tag:
+
+    python3 tools/source_commit.py      # writes the commit, refuses a tree with uncommitted changes
+    python3 -m build
 
 The npm MCP package is published with `npm run release` in `ts/mcp`, after `x402-conformance-svm`. In this repository it
 depends on the core package by path (`file:..`), which no registry can serve, so the release command publishes a packed
@@ -63,7 +70,7 @@ every snippet an adopter copies now names `@v2` (XC-297). It closes the release 
 - An agent takes an adoption up to the opened pull request. The merge and the listing are the user's own acts, on any
   wording (XC-289); the agent index, llms.txt, AGENTS.md, the README and the skill name the hosted addresses (XC-305).
 - Off unless the owner configures it: sign-in on the hosted MCP server for stores that require it (XC-309). An uptime
-  check of both hosted surfaces runs every 5 minutes (XC-314).
+  check of both hosted surfaces is set to every 5 minutes and runs about every 30 (XC-314).
 - Changelog entries are one file per change, assembled at release (XC-299); a square mark and its icon set (XC-307).
 - F16 now passes only a refusal for a network reason (XC-255): a grading change for facilitators that refused the
   signed payment for another reason.
@@ -208,7 +215,8 @@ XC-164.
 - MCP: **X1** a paid tool's payment-required result and **X2** the R0 to R10 faults on a paid tool call, whose result
   comes back only on a final, first-time settle (XC-33), and `x402conf-svm mcp`, one paced unpaid `tools/call` of a
   live paid tool graded X1 and the offer checks (XC-89).
-- Client: **C4** a client that resumes a settled job reuses that result and does not sign again (XC-58); **C5** a
+- Client: **C4** a client that resumes a settled job reuses that result and does not sign again (XC-58; in this release a
+  model in the suite's own tests, and no check of a client); **C5** a
   payment-required answer is never delivered as content (XC-131); C2 and C3 are not applicable, shown as N/A in every
   report, for a client declared not to sign (XC-87).
 - Changes to existing checks: R16a passes an unpaid HEAD refused with 405 (XC-86); R24 sends twelve malformed header

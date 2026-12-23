@@ -125,8 +125,12 @@ def check(range_base: str, mcp_base: str, fetch: Fetch = http_fetch,
     results.append({"check": "initialize", "ok": s == 200 and bool(name), "http": s, "server": name})
     try:
         p1 = [c for c in grade(f"{range_base}/range/P1") if str(c.get("check", "")).split(" ")[0] == "P1"]
-        tripped = bool(p1) and all(c.get("pass") is False for c in p1)
-        results.append({"check": "range P1", "ok": tripped, "graded": len(p1)})
+        # The Range serves P1's planted answer with a 200. A Range that is down fails P1 as well, so the status has to be seen.
+        seen = [d.get("http") if isinstance(d := c.get("detail"), dict) else None for c in p1]
+        tripped = bool(p1) and all(c.get("pass") is False for c in p1) and all(h == 200 for h in seen)
+        row = {"check": "range P1", "ok": tripped, "graded": len(p1), "http": seen[0] if seen else None}
+        why = next((d["error"] for c in p1 if isinstance(d := c.get("detail"), dict) and "error" in d), None)
+        results.append(row if tripped or why is None else {**row, "error": str(why)[:300]})
     except OffHost:
         raise
     except Exception as e:  # noqa: BLE001 - an unreachable Range is a failed check, not a crash

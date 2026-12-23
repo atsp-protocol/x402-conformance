@@ -58,21 +58,21 @@
       }
      },
      "429": {
-      "description": "More than the allowed requests a minute from one address; retry after Retry-After seconds",
+      "description": "More than the allowed requests a minute from one address, or to the whole service. Nothing ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "type": "object"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
      },
      "503": {
-      "description": "No slot came free in time, or the service is starting; retry after Retry-After seconds",
+      "description": "No slot came free in time, or the service is starting or did not answer. ran says whether anything ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Error"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
@@ -84,7 +84,7 @@
    "get": {
     "operationId": "fullRun",
     "summary": "The paid x402 Full External Assessment of one URL, testnets only",
-    "description": "Served only when the paid tier is on. P1-P7; R16a and R24 with a permission record from the URL's origin; D1 with a facilitator that serves one. Local or self-hosted runs cover the rest.",
+    "description": "Served only when the paid tier is on. P1-P7, P11-P13 and P15; R16a and R24 with a permission record from the URL's origin; D1 with a facilitator that serves one. Local or self-hosted runs cover the rest.",
     "parameters": [
      {
       "name": "url",
@@ -95,6 +95,24 @@
        "format": "uri"
       },
       "description": "The paid URL, http or https. Percent-encode it."
+     },
+     {
+      "name": "PAYMENT-SIGNATURE",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The signed payment, base64 JSON"
+     },
+     {
+      "name": "X402-FREE-RUN-CODE",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Instead of a payment: the code a settled payment gets when it is sent again within ten minutes. It buys one run"
      },
      {
       "name": "facilitator",
@@ -118,32 +136,72 @@
        }
       }
      },
+     "400": {
+      "description": "Not charged: the run could not be made",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentState"
+        }
+       }
+      }
+     },
      "402": {
-      "description": "Payment required: the PAYMENT-REQUIRED header holds the terms",
+      "description": "Payment required: the PAYMENT-REQUIRED header holds the terms. Nothing was charged",
       "content": {
        "application/json": {
         "schema": {
          "type": "object"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "The free-run code is not known, was used or is too old",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentState"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "This payment waits or runs, was settled, or has an outcome that is not known. No new offer: read state, and never make a second payment on unknown",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentState"
         }
        }
       }
      },
      "429": {
-      "description": "More than the allowed requests a minute from one address; retry after Retry-After seconds",
+      "description": "More than the allowed requests a minute from one address, or to the whole service. Nothing ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "type": "object"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
      },
      "503": {
-      "description": "No slot came free in time, or the service is starting; retry after Retry-After seconds",
+      "description": "No slot came free in time (not charged), or the service is starting or did not answer. ran says whether anything ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Error"
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "504": {
+      "description": "Not charged: the run did not end in time and was stopped",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentState"
         }
        }
       }
@@ -178,21 +236,21 @@
       }
      },
      "429": {
-      "description": "More than the allowed requests a minute from one address; retry after Retry-After seconds",
+      "description": "More than the allowed requests a minute from one address, or to the whole service. Nothing ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "type": "object"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
      },
      "503": {
-      "description": "No slot came free in time, or the service is starting; retry after Retry-After seconds",
+      "description": "No slot came free in time, or the service is starting or did not answer. ran says whether anything ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Error"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
@@ -240,7 +298,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Error"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
@@ -297,7 +355,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Error"
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
@@ -462,6 +520,44 @@
        "text/plain": {
         "schema": {
          "type": "string"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/.well-known/ai-catalog.json": {
+   "get": {
+    "operationId": "aiCatalog",
+    "summary": "What this host offers, for agents and registries",
+    "description": "An AI catalog with three entries: the agent card, the MCP server's card and the skill.",
+    "responses": {
+     "200": {
+      "description": "The catalog",
+      "content": {
+       "application/ai-catalog+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/mcp/server-card": {
+   "get": {
+    "operationId": "serverCard",
+    "summary": "The card of the MCP server",
+    "description": "Name, version, description and the one remote address. The format is experimental and may change.",
+    "responses": {
+     "200": {
+      "description": "The card",
+      "content": {
+       "application/mcp-server-card+json": {
+        "schema": {
+         "type": "object"
         }
        }
       }
@@ -811,7 +907,8 @@
          "enum": [
           "pass",
           "fail",
-          "unsupported"
+          "unsupported",
+          "not_applicable"
          ]
         },
         "severity": {
@@ -852,6 +949,224 @@
      },
      "links": {
       "type": "object"
+     },
+     "buyer_facts": {
+      "type": "object",
+      "description": "What a buyer's program acts on, restated from the results. Read reported_by first: self_reported is the word of whoever ran it.",
+      "required": [
+       "reported_by",
+       "offers",
+       "repeated_payment",
+       "failed_call"
+      ],
+      "properties": {
+       "reported_by": {
+        "enum": [
+         "hosted",
+         "self_reported"
+        ]
+       },
+       "offers": {
+        "oneOf": [
+         {
+          "const": "not_tested"
+         },
+         {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "scheme",
+            "network",
+            "asset",
+            "amount",
+            "payTo"
+           ],
+           "properties": {
+            "scheme": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+            },
+            "network": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "pattern": "^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$"
+            },
+            "asset": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "amount": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "pattern": "^[0-9]{1,78}$"
+            },
+            "payTo": {
+             "type": [
+              "string",
+              "null"
+             ]
+            }
+           }
+          }
+         }
+        ]
+       },
+       "manifest_sha256": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+       },
+       "repeated_payment": {
+        "type": "object",
+        "required": [
+         "state",
+         "by_check"
+        ],
+        "properties": {
+         "state": {
+          "enum": [
+           "passed",
+           "failed",
+           "not_tested"
+          ]
+         },
+         "by_check": {
+          "type": "object",
+          "required": [
+           "R2",
+           "R20b",
+           "R35"
+          ],
+          "additionalProperties": {
+           "enum": [
+            "passed",
+            "failed",
+            "not_tested"
+           ]
+          }
+         }
+        }
+       },
+       "failed_call": {
+        "type": "object",
+        "required": [
+         "state",
+         "by_check"
+        ],
+        "properties": {
+         "state": {
+          "enum": [
+           "passed",
+           "failed",
+           "not_tested"
+          ]
+         },
+         "by_check": {
+          "type": "object",
+          "required": [
+           "R15",
+           "R33"
+          ],
+          "additionalProperties": {
+           "enum": [
+            "passed",
+            "failed",
+            "not_tested"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "evidence": {
+      "type": "object",
+      "description": "What produced the report. `x402conf evidence verify` checks it.",
+      "required": [
+       "suite_version",
+       "source_commit",
+       "catalogue_schema",
+       "catalogue_sha256",
+       "checks",
+       "target",
+       "run_as",
+       "os",
+       "runtime",
+       "options",
+       "run_at",
+       "log_file",
+       "log_sha256"
+      ],
+      "properties": {
+       "suite_version": {
+        "type": "string"
+       },
+       "source_commit": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^[0-9a-f]{40}$"
+       },
+       "catalogue_schema": {
+        "type": "string"
+       },
+       "catalogue_sha256": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+       },
+       "checks": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "target": {
+        "type": "string"
+       },
+       "run_as": {
+        "enum": [
+         "cli",
+         "ci",
+         "mcp",
+         "hosted"
+        ]
+       },
+       "os": {
+        "type": "string"
+       },
+       "runtime": {
+        "type": "string"
+       },
+       "options": {
+        "type": "object"
+       },
+       "run_at": {
+        "type": "string"
+       },
+       "log_file": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "log_sha256": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^[0-9a-f]{64}$"
+       }
+      }
      }
     }
    },
@@ -863,6 +1178,98 @@
     "properties": {
      "error": {
       "type": "string"
+     }
+    }
+   },
+   "Refusal": {
+    "type": "object",
+    "required": [
+     "error",
+     "ran",
+     "not_done",
+     "retry_after_s",
+     "request_id"
+    ],
+    "properties": {
+     "error": {
+      "description": "In words; on a JSON-RPC answer the error object, with the same facts in its data"
+     },
+     "ran": {
+      "enum": [
+       false,
+       null
+      ],
+      "description": "false: nothing ran. null: the request was passed on and no answer came back, so it is not known. Also in X-Ran"
+     },
+     "not_done": {
+      "type": "string",
+      "description": "What did not happen, in words"
+     },
+     "retry_after_s": {
+      "type": "integer",
+      "description": "Seconds; also in Retry-After"
+     },
+     "request_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "An id to quote; also in X-Request-Id. Send your own in that form and it is used. It holds nothing of the caller"
+     }
+    }
+   },
+   "PaymentState": {
+    "type": "object",
+    "required": [
+     "error",
+     "state",
+     "transaction",
+     "retry_same_payment",
+     "retry_after_s",
+     "code",
+     "valid_until"
+    ],
+    "properties": {
+     "error": {
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "not_charged",
+       "running",
+       "settled",
+       "unknown"
+      ]
+     },
+     "transaction": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "retry_same_payment": {
+      "type": "boolean"
+     },
+     "retry_after_s": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "code": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "valid_until": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "run_id": {
+      "type": "string",
+      "description": "The id of the run this payment belongs to, when it is known: the X-Request-Id of the request that started it"
      }
     }
    }

@@ -6,7 +6,7 @@
  ],
  "counts": {
   "normative": 49,
-  "hardening": 59
+  "hardening": 64
  },
  "rows": [
   {
@@ -130,6 +130,14 @@
    "anchor": null,
    "reason": "resilience: the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning",
    "property": "the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning"
+  },
+  {
+   "id": "C12",
+   "class": "hardening",
+   "profile": "security-profile",
+   "anchor": null,
+   "reason": "security-profile: no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a second 402 or the first of several offers (hardening)",
+   "property": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a second 402 or the first of several offers (hardening)"
   },
   {
    "id": "D1",
@@ -562,6 +570,14 @@
    "property": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract"
   },
   {
+   "id": "P17",
+   "class": "hardening",
+   "profile": "resilience",
+   "anchor": null,
+   "reason": "resilience: No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no rule. Graded only from the seller's own list: each address it advertises answers 402, and one live offer has the network, asset, payTo and amount it advertises",
+   "property": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no rule. Graded only from the seller's own list: each address it advertises answers 402, and one live offer has the network, asset, payTo and amount it advertises"
+  },
+  {
    "id": "R0",
    "class": "normative",
    "profile": "normative",
@@ -884,6 +900,14 @@
    "property": "payment-identifier: a retry re-signed under an id the server has already settled is refused (409, or a 4xx naming the id) or gets the original result, and is never settled again"
   },
   {
+   "id": "R20d",
+   "class": "hardening",
+   "profile": "resilience",
+   "anchor": null,
+   "reason": "resilience: no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+   "property": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)"
+  },
+  {
    "id": "R21",
    "class": "hardening",
    "profile": "security-profile",
@@ -982,6 +1006,22 @@
    "anchor": null,
    "reason": "resilience: the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning",
    "property": "the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning"
+  },
+  {
+   "id": "R33",
+   "class": "hardening",
+   "profile": "resilience",
+   "anchor": null,
+   "reason": "resilience: V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)",
+   "property": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)"
+  },
+  {
+   "id": "R35",
+   "class": "hardening",
+   "profile": "security-profile",
+   "anchor": null,
+   "reason": "security-profile: one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement (the payment-identifier extension is not required)",
+   "property": "one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement (the payment-identifier extension is not required)"
   },
   {
    "id": "S0",

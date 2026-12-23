@@ -8,27 +8,40 @@
 // link-local or metadata address. Volume is never refused (XC-313): only clear abuse is limited, and each limit is
 // logged, never with an address or a URL.
 import { lookup } from "node:dns/promises";
+import { readFileSync } from "node:fs";
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { isIP } from "node:net";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createServer } from "./server.js";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import type { Via } from "x402-conformance-svm";
-import { AGENT_TOOLS, checkPaymentRequiredTool, isHttp } from "./tools.js";
+import { answeredByTheHostedService, type Via } from "x402-conformance-svm";
+import { AGENT_TOOLS, ALSO_HOSTED, checkPaymentRequiredTool, isHttp } from "./tools.js";
 import { handleCheck } from "./check-http.js";
-import { createPaidTier, handleFullRun, inRunQueue, paidConfigFromEnv, registerPaidTool, type PaidConfig, type PaidTier } from "./paid.js";
+import { CODE_HEADER, callerGone, runStop, unexpected } from "./charge.js";
+import { LIMITED, refusal, requestId, requestIds, sendRefusal } from "./refusal.js";
+import { createPaidTier, handleFullRun, inRunQueue, paidConfigFromEnv, paymentRule, registerPaidTool, type PaidConfig, type PaidTier } from "./paid.js";
 import { OAUTH_PATHS, bearer, handleOAuth, oauthConfigFromEnv, unauthorized, type OAuthConfig } from "./oauth.js";
 
 // XC-309: OAuth sign-in beside anonymous access, only when the owner configured it (oauthConfigFromEnv). Without it,
 // every request is served exactly as before, an Authorization header included.
 let oauth: OAuthConfig | null = null;
+// A report made in this process says that it was hosted (XC-387): the check tool, GET /check and the paid run alike.
+process.env.X402CONF_RUN_AS = "hosted";
+// Its buyer_facts says "hosted" only under the project's own public address (XC-407). The front Worker hands that address on in two
+// settings: the paid tier's, which is left out when that tier is off, and the coordinator's. A copy of this server that somebody
+// else runs has another address, or none, and says what every other report says, self_reported.
+// The address is read from agent/index.json, which ships with this server and is generated from deploy/cloudflare/hosts.json.
+const index: { entry_points: { url?: string }[] } = JSON.parse(readFileSync(new URL("../agent/index.json", import.meta.url), "utf8"));
+export const OUR_HOST = new URL(index.entry_points.find((e) => e.url?.endsWith("/mcp"))!.url!).host;
+export const isOurs = (base: string | undefined): boolean => { try { const u = new URL(base ?? ""); return u.protocol === "https:" && u.host === OUR_HOST; } catch { return false; } };
+if ([process.env.X402_PAID_PUBLIC_BASE, process.env.X402_COORDINATOR_URL].some(isOurs)) answeredByTheHostedService();
 export function setOAuth(cfg: OAuthConfig | null): void { oauth = cfg; }
 
 // The hosted set: the read-only agent tools except x402_demo, which starts a server on loopback that this process
 // would then have to reach, and the outbound guard refuses every loopback address (a hosted demo is not a live run).
 // The one that sends requests to a target waits its turn, as GET /check does (XC-341).
-export const HOSTED_TOOLS = AGENT_TOOLS.filter((t) => t.name !== "x402_demo").map((t) => t.name !== checkPaymentRequiredTool.name ? t
+export const HOSTED_TOOLS = [...AGENT_TOOLS, ...ALSO_HOSTED].filter((t) => t.name !== "x402_demo").map((t) => t.name !== checkPaymentRequiredTool.name ? t
   : { ...t, run: (args: any, via: Via) => isHttp(args.url) ? inRunQueue(args.url, () => t.run(args, via)) : t.run(args, via) });
 
 // The real fetch, captured here: installGuard replaces the global, so the guard must never call the global itself.
@@ -58,7 +71,7 @@ export function nodeSend(url: URL, init: any, cap = MAX_OUTBOUND_BODY): Promise<
   return new Promise((resolve, reject) => {
     const req = (url.protocol === "https:" ? httpsRequest : httpRequest)(url, {
       method: init.method ?? "GET", headers: init.headers ? Object.fromEntries(new Headers(init.headers)) : {},
-      lookup: init.lookup, servername: url.hostname, signal: init.signal,
+      lookup: init.lookup, servername: url.hostname, signal: init.signal, agent: init.agent,
     }, (res) => {
       const chunks: Buffer[] = [];
       let size = 0, over = false;
@@ -154,6 +167,11 @@ export function hextets(address: string): number[] | null {
 
 /** fetch with a host policy: http(s) only, no credentials, no redirects, and every resolved address public. */
 export async function guardedFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
+  const stop = runStop.getStore();   // a paid run that is stopped sends nothing more, and its open request ends (XC-405)
+  if (stop) {
+    stop.throwIfAborted();
+    init = { ...init, signal: init.signal ? AbortSignal.any([init.signal, stop]) : stop };
+  }
   const refuse = (what: string, why: string): Error => {
     logLimit(`limited: the outbound guard refused a request (${why})`);   // never the URL or the host
     return new Error(what);
@@ -169,8 +187,9 @@ export async function guardedFetch(input: string | URL | Request, init: RequestI
   for (const a of addresses) {
     if (isPrivateAddress(a)) throw refuse(`refused ${host}: it resolves to a private or local address`, "a private or local address");
   }
-  // connect to the address just checked (not to a fresh DNS answer), with the original host for TLS and Host
-  return send(url, { ...init, redirect: "manual", lookup: pinnedLookup(addresses[0]) });
+  // connect to the address just checked (not to a fresh DNS answer), with the original host for TLS and Host; on a
+  // connection of its own, because one that is kept open for the next request holds this one's URL in memory (XC-387)
+  return send(url, { ...init, redirect: "manual", lookup: pinnedLookup(addresses[0]), agent: false });
 }
 
 const trusted = new Set<string>();
@@ -232,9 +251,9 @@ async function body(req: IncomingMessage): Promise<unknown> {
 
 function cors(res: ServerResponse): void {
   res.setHeader("access-control-allow-origin", "*");
-  res.setHeader("access-control-allow-headers", "content-type, accept, authorization, mcp-session-id, mcp-protocol-version");
+  res.setHeader("access-control-allow-headers", "content-type, accept, authorization, mcp-session-id, mcp-protocol-version, x-request-id");
   res.setHeader("access-control-allow-methods", "POST, GET, DELETE, OPTIONS");
-  res.setHeader("access-control-expose-headers", "mcp-session-id, mcp-protocol-version");
+  res.setHeader("access-control-expose-headers", "mcp-session-id, mcp-protocol-version, retry-after, x-request-id, x-ran");
 }
 
 /** The caller's address for the rate limit. Behind Cloudflare (TRUST_PROXY=cloudflare), the address Cloudflare reports
@@ -245,7 +264,14 @@ export function clientAddress(req: IncomingMessage, trust = process.env.TRUST_PR
   return req.socket.remoteAddress ?? "unknown";
 }
 
+/** Every request runs under its id: the front Worker's, or one made here. Every answer carries it (XC-358). */
 export function handler(req: IncomingMessage, res: ServerResponse): void {
+  const id = requestId(req.headers["x-request-id"]);
+  res.setHeader("x-request-id", id);
+  requestIds.run(id, () => serve(req, res));
+}
+
+function serve(req: IncomingMessage, res: ServerResponse): void {
   cors(res);
   if (req.method === "OPTIONS") { res.writeHead(204).end(); return; }
   if (req.method === "GET" && (req.url ?? "/") === "/healthz") { res.writeHead(200, { "content-type": "text/plain" }).end("ok"); return; }
@@ -253,8 +279,8 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
   // a count of its own, so a hundred agents behind one address are not limited by it, and a flood of them still is.
   const stream = req.method === "GET" && (req.url ?? "/").split("?")[0] === "/mcp";
   if (!allowed(clientAddress(req) + (stream ? " stream" : ""))) {
-    res.writeHead(429, { "content-type": "application/json", "retry-after": "60" });
-    res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: `limited: more than ${MAX_PER_WINDOW} requests a minute from one client` }, id: null }));
+    sendRefusal(res, refusal(LIMITED, { error: `limited: more than ${MAX_PER_WINDOW} requests a minute from one client`,
+      notDone: "no tool was called, no check was run and nothing was charged", retryAfterS: 60 }, { rpc: -32000 }));
     return;
   }
   const path = (req.url ?? "/").split("?")[0];
@@ -271,14 +297,17 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
   if (paidTier && req.method === "GET" && (req.url ?? "").split("?")[0] === "/full-run") {
     const tier = paidTier;
     void handleFullRun(req, res, tier).catch((e: unknown) => {
-      if (!res.headersSent) res.writeHead(500, { "content-type": "application/json" });
-      res.end(JSON.stringify({ error: String(e instanceof Error ? e.message : e) }));
+      const paid = req.headers["payment-signature"] !== undefined || req.headers[CODE_HEADER] !== undefined;
+      const body = unexpected(e, paid);
+      if (!res.headersSent) res.writeHead(500, { "content-type": "application/json", "cache-control": "no-store", "retry-after": String(body.retry_after_s) });
+      res.end(JSON.stringify(body));
     });
     return;
   }
+  const caller = { arrived: Date.now(), gone: callerGone(res) };
   void (async () => {
     const server = createServer(HOSTED_TOOLS);
-    if (paidTier) registerPaidTool(server, paidTier);
+    if (paidTier) registerPaidTool(server, paidTier, caller);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on("close", () => { void transport.close(); void server.close(); });
     await server.connect(transport);
@@ -295,7 +324,9 @@ export function start(port = Number(process.env.PORT ?? 8080)): ReturnType<typeo
   // The paid tier, when configured, is ready before the first request; a misconfigured tier never starts.
   void (async () => {
     setOAuth(oauthConfigFromEnv(process.env));
-    await loadPaidTier(paidConfigFromEnv(process.env));
+    const paid = paidConfigFromEnv(process.env);
+    await loadPaidTier(paid);
+    if (paid) process.stderr.write(`x402-conformance-mcp-http: payments: ${paymentRule()}\n`);
     server.listen(port, "0.0.0.0");
   })().catch((e: unknown) => {
     process.stderr.write(`x402-conformance-mcp-http: startup: ${e instanceof Error ? e.message : String(e)}\n`);

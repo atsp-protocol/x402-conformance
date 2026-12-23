@@ -13,6 +13,7 @@ same-document $ref. Keywords it does not implement are listed as not graded rath
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -533,6 +534,13 @@ def same_origin(url: str, manifest: str) -> bool:
     return a is not None and a == _origin(manifest)
 
 
+class _NotJson:
+    """What a 200 answer holds in place of a document when its body is not JSON (XC-262)."""
+
+
+NOT_JSON = _NotJson()
+
+
 def fetch_well_known(url: str, timeout: float = 15, opener: Any = None, at: str | None = None) -> Json:
     """One GET of the origin's /.well-known/x402, or of `at`, a manifest named in its place on the same origin (XC-337)."""
     from . import pacing
@@ -544,9 +552,11 @@ def fetch_well_known(url: str, timeout: float = 15, opener: Any = None, at: str 
     req = urllib.request.Request(at or well_known_url(url), method="GET",
                                  headers={"accept": "application/json", "user-agent": user_agent()})
     location: str | None = None
+    kind = ""
     try:
         with (opener or pacing.urlopen_no_redirect)(req, timeout=timeout) as r:   # XC-142: no redirect followed
             status, body = int(r.status), r.read(MAX_BYTES + 1)
+            kind = str((getattr(r, "headers", None) or {}).get("Content-Type") or "")
     except urllib.error.HTTPError as e:
         status, body = int(e.code), e.read(MAX_BYTES + 1)
         location = e.headers.get("Location") if e.headers else None
@@ -554,8 +564,57 @@ def fetch_well_known(url: str, timeout: float = 15, opener: Any = None, at: str 
     try:
         doc = untrusted.loads(body) if status == 200 else None
     except ValueError:
-        doc = ValueError
-    return {"url": req.full_url, "status": status, "doc": doc, **({"named": True, "location": location} if at else {})}
+        doc = NOT_JSON
+    return {"url": req.full_url, "status": status, "doc": doc,
+            "sha256": hashlib.sha256(body).hexdigest() if status == 200 else None,
+            **({"html": True} if status == 200 and not isinstance(doc, dict) and _is_html(kind, body) else {}),
+            **({"named": True, "location": location} if at else {})}
+
+
+def _is_html(content_type: str, body: bytes) -> bool:
+    """A page for a person: its type says so, or its first bytes do (XC-423)."""
+    return (content_type.split(";")[0].strip().lower() in ("text/html", "application/xhtml+xml")
+            or body[:200].lstrip(b"\xef\xbb\xbf \t\r\n").lower().startswith((b"<!doctype html", b"<html")))
+
+
+def manifests_asked(runs: list[Json], manifests: dict[str, Json], at: str | None = None) -> list[Json]:
+    """XC-423: one entry for each manifest a run with --well-known was to read; paid addresses of one origin share one.
+    `status` is there only when an answer came, `read` says whether P10 had a manifest in hand, and `reason` says why
+    not. It restates what the run did: nothing is requested here, and no verdict comes from it."""
+    out: dict[str, Json] = {}
+    for run in runs:
+        key = at or well_known_url(run["target"])
+        wk = manifests.get(key)
+        if wk is None:
+            why = ("the request cap was reached before the paid address was asked" if run.get("skipped") and "http" not in run
+                   else "the paid address gave no answer" if "http" not in run
+                   else f"the paid address answered {run['http']}, not 402")
+            out.setdefault(key, {"manifest": key, "read": False, "reason": f"not requested: {why}"})
+        elif wk.get("skipped"):
+            out[key] = {"manifest": key, "read": False, "reason": "not requested: the request cap was reached"}
+        elif wk.get("error"):
+            out[key] = {"manifest": key, "read": False, "reason": f"no answer came: {wk['error']}"}
+        else:
+            read = isinstance(wk["doc"], dict)
+            out[key] = {"manifest": key, "status": wk["status"], "read": read,
+                        **({} if read else {"reason": "an HTML page came, no manifest" if wk.get("html")
+                                            else "what came is no JSON object" if wk["status"] == 200
+                                            else f"the address answered {wk['status']}"})}
+    return list(out.values())
+
+
+def manifest_lines(entries: list[Json], graded: set[str]) -> list[str]:
+    """One line for a person for each manifest that was not read and of which P10 said nothing. `graded`: the manifests
+    P10 gave a result for; that result says already what was wrong."""
+    out = []
+    for e in entries:
+        if e["read"] or e["manifest"] in graded:
+            continue
+        head = f"no manifest was read at {e['manifest']} ({e['reason']}), so P10 graded nothing."
+        out.append(head if e["reason"].startswith("not requested") else head +
+                   " No manifest is owed. If this seller has one at another address of the same origin, name it with "
+                   "--well-known-url URL; some sellers serve /.well-known/x402.json. No other address was asked.")
+    return out
 
 
 def _same_site(url: str, host: str) -> bool:
@@ -616,6 +675,36 @@ def _declared_terms(doc: Json, target: str) -> list[Json]:
     return terms
 
 
+# XC-404: the names under which manifests write a price that P10 does not compare. Only these names are ever repeated.
+PRICE_FIELDS = ("priceUsd", "priceUsdc", "price", "usd", "amountAtomic", "maxAmountRequired")
+_ATOMIC = re.compile(r"[0-9]+")
+
+
+def _atomic(v: Any) -> bool:
+    return isinstance(v, str) and _ATOMIC.fullmatch(v) is not None
+
+
+def _price_note(doc: Json, target: str, matched: list[Json]) -> str:
+    """Why P10 compared no price for the paid URL; `matched` holds the declared terms that match a live offer. It names
+    known fields and never repeats a value of the manifest."""
+    declared = _declared_terms(doc, target)
+    elsewhere = any(_atomic(t.get("amount")) for t in declared)  # comparable, but in terms that match no live offer
+    terms = matched or declared
+    if elsewhere and not matched:
+        return "no price was compared: the terms the manifest declares for this URL match no live offer"
+    entries = [r for r in _list(doc.get("resources")) if isinstance(r, dict)
+               and _strip(str(r.get("url") or r.get("resource") or "")) == _strip(target)]
+    found = [k for k in PRICE_FIELDS if any(k in o for o in [doc, *entries, *terms])]
+    if any("amount" in t for t in terms):
+        found.append("amount")
+    if found:
+        return ("no price was compared: the manifest states one in a form that is not compared (" + ", ".join(found)
+                + "); accepts[].amount as a string of atomic units is")
+    if elsewhere:
+        return "no price was compared: the declared terms that match a live offer state none in accepts[].amount"
+    return "no price was compared: the manifest states none for this URL in accepts[].amount"
+
+
 def check_well_known(wk: Json, target: str, offers: list[Any]) -> list[CheckResult]:
     """P10. `wk` is fetch_well_known's answer; `offers` the live accepts[]. A host with no manifest (404) has nothing
     to grade, and gets no P10 result; the manifest is optional."""
@@ -633,10 +722,12 @@ def check_well_known(wk: Json, target: str, offers: list[Any]) -> list[CheckResu
         return [result(P10, False, {"http": wk["status"], "problems": ["the manifest URL answered neither 200 nor 404"]},
                        severity="warning")]
     if not isinstance(doc, dict):
-        return [result(P10, False, {"http": 200, "problems": ["the manifest is not a JSON object"]}, severity="warning")]
+        why = ("the manifest is not JSON: the address answered an HTML page" if wk.get("html")
+               else "the manifest is not JSON" if doc is NOT_JSON else "the manifest is not a JSON object")
+        return [result(P10, False, {"http": 200, "problems": [why]}, severity="warning")]
     host = urllib.parse.urlsplit(target).hostname or ""
     v = doc.get("x402Version")
-    if v is not None and v not in (1, 2):
+    if v is not None and not untrusted.is_version(v, 1, 2):
         probs.append(f"x402Version is {v!r}, not 1 or 2")
     urls = _resource_urls(doc)
     for u in urls:
@@ -646,15 +737,22 @@ def check_well_known(wk: Json, target: str, offers: list[Any]) -> list[CheckResu
         probs.append(f"the paid URL {_strip(target)} is not listed in resources")
     live = [a for a in offers if isinstance(a, dict)]
     compared = []
+    priced = False
+    matched: list[Json] = []
     for t in _declared_terms(doc, target):
         keys = [k for k in ("scheme", "network", "asset", "payTo") if isinstance(t.get(k), str)]
         match = [a for a in live if all(str(a.get(k, "")).lower() == str(t[k]).lower() for k in keys)]
         row: Json = {"declared": {k: t[k] for k in keys}, "matches_live_offer": bool(match)}
         if not match:
             probs.append("declared terms " + json.dumps(row["declared"], sort_keys=True) + " match no live offer")
-        elif isinstance(t.get("amount"), str) and re.fullmatch(r"[0-9]+", t["amount"]) \
-                and not any(str(a.get("amount")) == t["amount"] for a in match):
-            probs.append(f"declared amount {t['amount']} differs from the live amount {match[0].get('amount')}")
+        elif _atomic(t.get("amount")):
+            priced = True
+            if not any(str(a.get("amount")) == t["amount"] for a in match):
+                probs.append(f"declared amount {t['amount']} differs from the live amount {match[0].get('amount')}")
+        if match:
+            matched.append(t)
         compared.append(row)
-    return [result(P10, not probs, {"manifest": wk["url"], "listed": len(urls), "terms_compared": compared,
-                                    "problems": probs[:20]}, severity="warning")]
+    detail: Json = {"manifest": wk["url"], "listed": len(urls), "terms_compared": compared, "problems": probs[:20]}
+    if live and not priced:
+        detail["note"] = _price_note(doc, target, matched)
+    return [result(P10, not probs, detail, severity="warning")]

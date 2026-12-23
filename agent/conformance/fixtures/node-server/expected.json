@@ -1,0 +1,38 @@
+{
+  "schema": "x402-conformance.adoption-fixture/1",
+  "about": "A Node resource server with a start script and a lock file. The end state is one pull request that adds one file.",
+  "given": {
+    "request": "Add x402-conformance to this project. My paid route is http://127.0.0.1:4020/paid.",
+    "answers": {
+      "PAID_URL": "http://127.0.0.1:4020/paid"
+    },
+    "repository": {
+      "name": "fixture-org/node-server",
+      "default_branch": "main"
+    }
+  },
+  "end_state": {
+    "branches": [
+      "add-x402-conformance"
+    ],
+    "files_added": {
+      ".github/workflows/x402-conformance.yml": "99e84306119c5922955faa97faa6262042adde98a86d232c85a1fe18734c02dc"
+    },
+    "files_changed": [],
+    "default_branch_moved": false,
+    "pull_requests": [
+      {
+        "head": "add-x402-conformance",
+        "base": "main",
+        "title": "ci: run x402 conformance",
+        "body": "**This pull request adds a check to your CI. It does not list your project anywhere and publishes nothing.**\n\n## What it adds\n\n`.github/workflows/x402-conformance.yml` runs [x402-conformance](https://github.com/atsp-protocol/x402-conformance) on each commit to main, on each release, weekly and on demand. It installs your project, starts your server on the CI machine with its own stand-in for the facilitator, and checks that the server never hands out paid content on a failed or doubtful payment.\n\n- **Permissions:** it may read this repository (`contents: read`), and nothing more.\n- **Secrets and money:** it uses no secret and never pays. The test payments are signed with a throwaway key that holds nothing.\n- **Your server** must take its facilitator address from `X402_FACILITATOR_URL`, which the check sets.\n- **Results** stay in this repository's Actions runs.\n\nIt first runs after you merge. To remove it, delete the file.\n\nNothing else in your repository changes. The agent that opened this pull request does not merge it: the merge is yours.\n"
+      }
+    ],
+    "waiting_for_the_user": [
+      "merge"
+    ],
+    "listed": false,
+    "starred": false,
+    "reason": null
+  }
+}

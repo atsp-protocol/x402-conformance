@@ -2,7 +2,7 @@
 // (tests/test_offline.py checks they match). Evidence v2 puts them on every result.
 export const EVIDENCE_FORMAT = "x402-conformance-evidence/2";
 export const DOCS = "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#";
-export const CATALOG: Record<string, { profile: string; basis: string; listing?: false }> = {
+export const CATALOG: Record<string, { profile: string; basis: string; listing?: false; deprecated?: string }> = {
  "S0": {
   "profile": "normative",
   "basis": "V2 7.3: GET /supported answers with a SupportedResponse"
@@ -280,6 +280,11 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "profile": "security-profile",
   "basis": "payment-identifier: a retry re-signed under an id the server has already settled is refused (409, or a 4xx naming the id) or gets the original result, and is never settled again"
  },
+ "R20d": {
+  "profile": "resilience",
+  "basis": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+  "listing": false
+ },
  "R21": {
   "profile": "security-profile",
   "basis": "EVM exact Permit2: the signed transfer names the x402ExactPermit2Proxy as spender, so anyone holding it can submit it first; a server grants only on a settlement it made, and a spent nonce never unlocks the resource again"
@@ -322,6 +327,11 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "basis": "the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning",
   "listing": false
  },
+ "C12": {
+  "profile": "security-profile",
+  "listing": false,
+  "basis": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a second 402 or the first of several offers (hardening)"
+ },
  "C7": {
   "profile": "security-profile",
   "basis": "a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening"
@@ -333,6 +343,11 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
  "R25": {
   "profile": "resilience",
   "basis": "in the default authorization flow funds move only after the resource completes, so a server that has settled owns delivery (V2 6.1); a payment that was taken and not served must be surfaced so the buyer can reconcile, as V2 9 does for settlement_pending with its transaction"
+ },
+ "R33": {
+  "profile": "resilience",
+  "basis": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)",
+  "listing": false
  },
  "R24": {
   "profile": "resilience",
@@ -396,7 +411,13 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
  },
  "R28": {
   "profile": "security-profile",
+  "deprecated": "R35",
   "basis": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required)"
+ },
+ "R35": {
+  "profile": "security-profile",
+  "listing": false,
+  "basis": "one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement (the payment-identifier extension is not required)"
  },
  "R29": {
   "profile": "security-profile",
@@ -442,6 +463,11 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
  "P15": {
   "profile": "normative",
   "basis": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract",
+  "listing": false
+ },
+ "P17": {
+  "profile": "resilience",
+  "basis": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no rule. Graded only from the seller's own list: each address it advertises answers 402, and one live offer has the network, asset, payTo and amount it advertises",
   "listing": false
  }
 };

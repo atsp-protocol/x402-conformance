@@ -22,7 +22,7 @@ reach the suite's install or the evidence directory.
 
 facilitator (XC-171): the row's own devnet or testnet facilitator (row.maintainer.facilitator, a plain https URL), only
 when the row also carries consent.facilitator_operator (the facilitator's operator gave written permission) and a
-testnet id from TESTNETS (row.maintainer.testnet_id). One GET /supported and at most seven unpaid /verify and /settle
+testnet id from FACILITATOR_TESTNETS (row.maintainer.testnet_id). One GET /supported and at most six unpaid /verify and /settle
 fault bodies (F15; F16 needs a signed payload, XC-255), at least 5 s apart, with no signature and no payment
 (src/x402conf/unpaid_facilitator.py). A
 row of this kind is run as this kind whichever kind the dispatch names; --path is refused.
@@ -81,6 +81,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from x402conf import spec as S  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 OWNER = "mgillr"
 FINISHED = "maintainer run finished"
@@ -97,7 +100,7 @@ PKG_NAME = re.compile(r"^(@[a-z0-9][a-z0-9._-]*/)?[A-Za-z0-9][A-Za-z0-9._-]{0,12
 # An allowlist (a denylist misses chains): only these testnet ids may appear in a row a maintainer run reads.
 TESTNETS = frozenset({
     "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",  # Solana devnet
-    "solana:4uhcVJyU9pJkvQyS88uRDiswHXSCkY3z",  # Solana testnet
+    S.SOLANA_TESTNET,  # Solana testnet, the constant S3 reads
     "eip155:84532",  # Base Sepolia
     "eip155:11155111",  # Ethereum Sepolia
     "eip155:80002",  # Polygon Amoy
@@ -113,6 +116,23 @@ TESTNETS = frozenset({
     "eip155:97",  # BNB Smart Chain testnet
     "sui:testnet",  # Sui testnet, https://github.com/ChainAgnostic/namespaces/blob/main/sui/caip2.md
     "eip155:5042002",  # Arc testnet, https://docs.arc.io/arc/references/connect-to-arc
+})
+# XC-414: the test networks a facilitator row may name beside those. A package or a live run has nothing that settles on them,
+# so every other row keeps TESTNETS. No mainnet, and no id without a published source, which stands on its own line.
+FACILITATOR_TESTNETS = TESTNETS | frozenset({
+    "stellar:testnet",  # Stellar testnet, https://github.com/x402-foundation/x402/blob/main/typescript/packages/mechanisms/stellar/src/constants.ts
+    "casper:casper-test",  # Casper testnet, https://github.com/x402-foundation/x402/blob/main/typescript/packages/mechanisms/casper/src/constants.ts
+    "xrpl:1",  # XRPL testnet, https://github.com/x402-foundation/x402/blob/main/typescript/packages/mechanisms/xrpl/src/constants.ts
+    "hedera:testnet",  # Hedera testnet, https://github.com/x402-foundation/x402/blob/main/typescript/packages/mechanisms/hedera/src/constants.ts
+    "near:testnet",  # NEAR testnet, https://github.com/x402-foundation/x402/blob/main/typescript/packages/mechanisms/near/src/constants.ts
+    "aptos:2",  # Aptos testnet, https://github.com/x402-foundation/x402/blob/main/typescript/packages/mechanisms/aptos/src/constants.ts
+    "algorand:SGO1GKSzyE7IEPItTxCByw9x8FmnrCDe",  # Algorand testnet, https://github.com/x402-foundation/x402/blob/main/typescript/packages/mechanisms/avm/src/constants.ts
+    "eip155:46630",  # Robinhood Chain Testnet, https://github.com/ethereum-lists/chains/blob/master/_data/chains/eip155-46630.json
+    "eip155:11142220",  # Celo Sepolia, https://github.com/ethereum-lists/chains/blob/master/_data/chains/eip155-11142220.json
+    "eip155:181228",  # HPP Sepolia, https://github.com/ethereum-lists/chains/blob/master/_data/chains/eip155-181228.json
+    "eip155:72344",  # Radius Test Network, https://github.com/ethereum-lists/chains/blob/master/_data/chains/eip155-72344.json
+    "eip155:42431",  # Tempo Testnet Moderato, https://github.com/ethereum-lists/chains/blob/master/_data/chains/eip155-42431.json
+    "mvx:T",  # MultiversX Testnet, https://github.com/ChainAgnostic/namespaces/blob/main/mvx/caip2.md
 })
 NOT_TESTNET = "the row names a network that is not a listed testnet (a mainnet id, or one this suite does not know)"
 # A dispatch never says what to run: these inputs are refused outright.
@@ -160,6 +180,11 @@ def check_out(out: str, root: Path) -> Path:
     return Path(out)
 
 
+def testnets_of(kind: object) -> frozenset[str]:
+    """The test networks a row of this maintainer kind may name: the longer list is a facilitator's alone (XC-414)."""
+    return FACILITATOR_TESTNETS if kind == "facilitator" else TESTNETS
+
+
 def load_row(root: Path, slug: str) -> dict[str, Any]:
     if not SLUG.fullmatch(slug):
         raise Refused("bad slug")
@@ -179,7 +204,7 @@ def load_row(root: Path, slug: str) -> dict[str, Any]:
     m: dict[str, Any] = raw if isinstance(raw, dict) else {}
     if m.get("testnet_id"):
         nets.add(str(m["testnet_id"]))
-    if nets - TESTNETS:
+    if nets - testnets_of(m.get("kind")):
         raise Refused(NOT_TESTNET)
     return row
 
@@ -322,7 +347,7 @@ def facilitator_target(row: dict[str, Any]) -> tuple[str, str]:
     tid = str(m.get("testnet_id") or "")
     if not tid:
         raise Refused("the row names no testnet id for its facilitator")
-    if tid not in TESTNETS:
+    if tid not in FACILITATOR_TESTNETS:
         raise Refused(NOT_TESTNET)
     return url, tid
 
@@ -337,7 +362,7 @@ def run_facilitator(target: str, tid: str, private: Path, transport: Callable[..
     from x402conf import unpaid_facilitator as U
 
     kw: dict[str, Any] = {k: v for k, v in (("transport", transport), ("clock", clock), ("sleep", sleep)) if v}
-    doc = U.run(target, tid, TESTNETS, **kw)
+    doc = U.run(target, tid, FACILITATOR_TESTNETS, **kw)
     doc.update({"tier": TIER_FACILITATOR, "tool": f"x402-conformance {__version__}",
                 "versions": {"x402-conformance": __version__},
                 "run_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
@@ -980,7 +1005,7 @@ def url_self_run(row: str, url: str, out: Path, env: dict[str, str], runner: Cal
     files = {"resource-402.json": {"results": [{"target": url, "checks": got.get("checks") or []}]}}
     doc = {"schema": RUN_SCHEMA, "row": row, "consent": consent, "type": "server", "mode": "url", "url": url,
            "networks": got.get("networks") or [], "requests": got.get("requests") or [],
-           "offer": got.get("offer") or {},
+           "offer": got.get("offer") or {}, "recipients": got.get("recipients") or [],
            "results": results_map("server", files, got.get("offer") or {}, AL.graded_url(consent)),
            "suite": suite_ident()}
     ident = run_ident(env, time.time() if started is None else started)

@@ -90,6 +90,36 @@
    ],
    "profile": "resilience"
   },
+  "C12": {
+   "caught": 4,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C12 catches a client that compares the 402 with itself' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C12 catches a client that compares the 402 with itself"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C12 catches a client that signs a second and dearer 402' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C12 catches a client that signs a second and dearer 402"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C12 catches a client that takes the first of several offers' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C12 catches a client that takes the first of several offers"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C12 catches a client that pays one atomic unit more than agreed' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C12 catches a client that pays one atomic unit more than agreed"
+    }
+   ],
+   "profile": "security-profile"
+  },
   "C2": {
    "caught": 2,
    "faults": [
@@ -121,13 +151,31 @@
    "profile": "security-profile"
   },
   "C4": {
-   "caught": 1,
+   "caught": 4,
    "faults": [
     {
      "caught": true,
-     "how": "a TypeScript test titled 'C4 drop_key: a client that drops the job key signs a second payment and is caught' exists under ts/test/ (run by the ts CI job)",
+     "how": "a TypeScript test titled 'C4 catches a client that signs a fresh payment after a restart' exists under ts/test/ (run by the ts CI job)",
      "kind": "ts",
-     "ref": "ts:C4 drop_key: a client that drops the job key signs a second payment and is caught"
+     "ref": "ts:C4 catches a client that signs a fresh payment after a restart"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C4 catches a client that sends a new id each time' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C4 catches a client that sends a new id each time"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C4 catches a client that ends with 0 and never got the answer' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C4 catches a client that ends with 0 and never got the answer"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C4 the stock client without a record is charged twice' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C4 the stock client without a record is charged twice"
     }
    ],
    "profile": "security-profile"
@@ -696,6 +744,24 @@
    ],
    "profile": "normative"
   },
+  "P17": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "tests.test_advertised.Grade.test_an_advertised_address_that_answers_404_or_redirects_fails: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_advertised.Grade.test_an_advertised_address_that_answers_404_or_redirects_fails"
+    },
+    {
+     "caught": true,
+     "how": "tests.test_advertised.Grade.test_an_advertised_price_that_no_live_offer_has_fails_and_the_field_is_named: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_advertised.Grade.test_an_advertised_price_that_no_live_offer_has_fails_and_the_field_is_named"
+    }
+   ],
+   "profile": "resilience"
+  },
   "P2": {
    "caught": 1,
    "faults": [
@@ -1152,6 +1218,24 @@
    ],
    "profile": "security-profile"
   },
+  "R20d": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R20d catches a server that marks a payment as used before it is verified and refuses it for good' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R20d catches a server that marks a payment as used before it is verified and refuses it for good"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R20d catches a server that serves the second try from its record although nothing was settled' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R20d catches a server that serves the second try from its record although nothing was settled"
+    }
+   ],
+   "profile": "resilience"
+  },
   "R21": {
    "caught": 2,
    "faults": [
@@ -1243,7 +1327,7 @@
    "profile": "resilience"
   },
   "R27": {
-   "caught": 3,
+   "caught": 4,
    "faults": [
     {
      "caught": true,
@@ -1262,6 +1346,12 @@
      "how": "a TypeScript test titled 'R27 catches a server whose handler runs before the paywall on a failed /verify' exists under ts/test/ (run by the ts CI job)",
      "kind": "ts",
      "ref": "ts:R27 catches a server whose handler runs before the paywall on a failed /verify"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R27 catches a holding server that serves content on a later fault' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R27 catches a holding server that serves content on a later fault"
     }
    ],
    "profile": "resilience"
@@ -1373,6 +1463,66 @@
     }
    ],
    "profile": "resilience"
+  },
+  "R33": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled \"R33 catches a server that settles a handler's 400 and says nothing of it\" exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R33 catches a server that settles a handler's 400 and says nothing of it"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R33 catches a server that settles anything but a 5xx' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R33 catches a server that settles anything but a 5xx"
+    }
+   ],
+   "profile": "resilience"
+  },
+  "R35": {
+   "caught": 6,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R35 fails a server that serves one copy and asks to settle more than once' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R35 fails a server that serves one copy and asks to settle more than once"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R2 and R35 fail a server that serves twice from one verification' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R2 and R35 fail a server that serves twice from one verification"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R2 and R35 fail a server that runs its handler again and answers something else' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R2 and R35 fail a server that runs its handler again and answers something else"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R2 and R35 fail a server that asks to settle a resent payment again and serves it' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R2 and R35 fail a server that asks to settle a resent payment again and serves it"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R2 and R35 fail a second answer that names no settlement or another one' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R2 and R35 fail a second answer that names no settlement or another one"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R2 and R35 fail a server that answers a new payment from the record of an earlier one' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R2 and R35 fail a server that answers a new payment from the record of an earlier one"
+    }
+   ],
+   "profile": "security-profile"
   },
   "R4": {
    "caught": 2,
@@ -1681,6 +1831,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "5bebe1785a3ba8bce425271e28e974654e8a7354971baf520a580dc81f27db1e",
+ "generated_from": "4848b71f381cafa9731f2026bc5826d03fad419a00f12defd3b2990328d17f39",
  "schema": "x402-conformance.mutation-matrix/1"
 }

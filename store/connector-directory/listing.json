@@ -44,6 +44,15 @@
     "destructiveHint": false,
     "openWorldHint": false
    }
+  },
+  {
+   "name": "x402_adoption_plan",
+   "title": "Read the plan for adding x402-conformance to a project",
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
   }
  ],
  "use_cases": [

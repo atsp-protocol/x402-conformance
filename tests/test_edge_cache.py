@@ -214,6 +214,19 @@ console.log(JSON.stringify({ body: await r.text(), keysBefore, keysAfter: __cach
         self.assertEqual([o["body"]["id"] for o in r["out"]], [1, 2, 3, 4, 5], "each answer carries its own caller's id")
         self.assertEqual(r["out"][1]["body"]["result"], r["out"][0]["body"]["result"])
 
+    def test_the_adoption_plan_is_kept_by_its_path_and_no_path_is_the_path_ci(self) -> None:
+        """XC-372: the plan is a file of the package, the same for every caller."""
+        name = "x402_adoption_plan"
+        plan = {name: {"status": 200, "result": {"content": [{"type": "text", "text": "the plan"}]}}}
+        asked = [{}, {"arguments": {}}, {"arguments": {"path": "ci"}}, {"arguments": {"path": "listing"}},
+                 {"arguments": {"path": 7}}]
+        r = mcp(plan, [[i, {"name": name, **a}, "tools/call"] for i, a in enumerate(asked, 1)])
+        self.assertEqual([o["cache"] for o in r["out"]], [None, "hit", "hit", None, None])
+        self.assertEqual(r["cache"], {"hits": 2, "puts": 2}, "ci and listing; a path that is no text is never kept")
+        refused = {name: {"status": 200, "result": {"isError": True, "content": [{"type": "text", "text": "no path"}]}}}
+        r = mcp(refused, [[i, {"name": name, "arguments": {"path": "merge"}}, "tools/call"] for i in (1, 2)])
+        self.assertEqual(r["cache"], {"hits": 0, "puts": 0}, "a refusal is not kept")
+
     def test_nothing_failing_caller_specific_or_paid_is_cached(self) -> None:
         answers = {"x402_explain_check": {"status": 200, "result": {
                        "isError": True, "content": [{"type": "text", "text": "no such check"}]}},
@@ -289,6 +302,34 @@ console.log(JSON.stringify({ out, reached }));
         self.assertEqual(r["out"]["/healthz"]["status"], 200, "the front answers /healthz itself (front.mjs)")
         self.assertEqual(r["reached"], [], "none of the discovery files or /healthz reaches the container")
 
+
+    def test_every_way_to_a_container_asks_for_the_service_limit_first(self) -> None:
+        # XC-359, through the Worker's own entry: a caller past the limit reaches no container on any path
+        script = """
+const { default: front } = await import("./mcp-container/src/index.js");
+const reached = [], asked = [];
+const env = { SUITE_VERSION: "SV", COORDINATOR_SECRET: "s", LIMITED: true,
+  COORDINATOR: { getByName: () => ({ fetch: async (req) => { asked.push((await req.json()).op);
+    return Response.json(env.LIMITED ? { limited: "client", retry_after_s: 7 } : { limited: null }); } }) },
+  MCP: { getByName: () => ({ fetch: async (req) => {
+    reached.push(new URL(req.url).pathname); return new Response("{}"); } }) } };
+const ways = [["GET", "/check?url=https%3A%2F%2Fexample.com"],
+  ["GET", "/full-run?url=https%3A%2F%2Fexample.com"], ["GET", "/mcp"],
+  ["DELETE", "/mcp"], ["POST", "/mcp"], ["POST", "/register"]];
+const out = {};
+for (const limited of [true, false]) { env.LIMITED = limited; for (const [method, path] of ways) {
+  const r = await front.fetch(new Request("https://mcp.invalid" + path, { method, body: method === "POST" ? "{}" : undefined,
+    headers: { "cf-connecting-ip": "203.0.113.7" } }), env, {});
+  out[`${limited} ${method} ${path.split("?")[0]}`] = [r.status, r.headers.get("retry-after")]; } }
+const health = await front.fetch(new Request("https://mcp.invalid/healthz"), env, {});
+console.log(JSON.stringify({ out, reached, asked, health: health.status }));
+"""
+        r = run_node(script, stub_durable_object)
+        ways = ["GET /check", "GET /full-run", "GET /mcp", "DELETE /mcp", "POST /mcp", "POST /register"]
+        self.assertEqual({w: r["out"][f"true {w}"] for w in ways}, {w: [429, "7"] for w in ways})
+        self.assertEqual({w: r["out"][f"false {w}"][0] for w in ways}, {w: 200 for w in ways})
+        self.assertEqual(r["reached"], [w.split()[1] for w in ways], "only the calls that were not limited")
+        self.assertEqual((r["asked"], r["health"]), (["count"] * 12, 200), "one count for each, none for /healthz")
 
     def test_the_container_starts_with_the_owners_paid_settings_and_refuses_without_the_public_base(self) -> None:
         r = container_start(OWNER_PAID)

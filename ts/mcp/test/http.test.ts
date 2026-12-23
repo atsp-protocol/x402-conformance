@@ -8,7 +8,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { HOSTED_TOOLS, MAX_PER_WINDOW, allowed, clientAddress, guardedFetch, handler, installGuard, isPrivateAddress,
   pinnedLookup, setLimitLogForTests, setResolveForTests, setSendForTests } from "../src/http.js";
-import { AGENT_TOOLS } from "../src/tools.js";
+import { AGENT_TOOLS, ALSO_HOSTED } from "../src/tools.js";
 
 describe("the outbound guard", () => {
   test("refuses loopback, private, link-local, metadata, multicast and IPv6 local addresses", () => {
@@ -180,7 +180,7 @@ describe("the hosted MCP surface", () => {
     const names = (listed.body as any).result.tools.map((t: any) => t.name).sort();
     assert.deepEqual(names, HOSTED_TOOLS.map((t) => t.name).sort());
     assert.ok(!names.includes("x402_demo"), "the demo needs a loopback server the guard refuses");
-    assert.equal(HOSTED_TOOLS.length, AGENT_TOOLS.length - 1);
+    assert.equal(HOSTED_TOOLS.length, AGENT_TOOLS.length - 1 + ALSO_HOSTED.length);
     for (const n of ["x402_probe_resource_server", "x402_start_facilitator_double"]) assert.ok(!names.includes(n));
   });
   test("refuses a malformed body with a JSON-RPC error, never a crash", async () => {

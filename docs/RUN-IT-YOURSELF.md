@@ -76,7 +76,7 @@ jobs:
 
 The job summary lists every check and ends with the "Tested with x402-conformance" line and the version. The
 `evidence`, `row`, `attest` and `not-applicable` inputs came in 1.7.0, so every 2.x release has them: follow `@v2`, or
-pin one (`@v2.0.0`); an attestation made with `@main` is listed with the suite version it was tested with until a release is pinned.
+pin one (`@v2.0.0`); an attestation made with `@main` is listed with the suite version it was tested with until a release is pinned. To hand your own report to somebody else: [Sign your own report](USING.md#sign-your-own-report).
 
 ## MCP
 
@@ -149,12 +149,12 @@ endpoints.
 ## Free run program
 
 For six months from your consent, free: tier-1 external runs of your public testnet endpoint (one initial run, then
-one per new release), and verification and listing of your tier-2 attestations. Tier-1 runs are unpaid GETs (and one HEAD only if
+one per new release). Verifying and listing your own signed runs (tier 2) is free and has no end date. Tier-1 runs are unpaid GETs (and one HEAD only if
 you allow it) from outside your stack, with no hosted facilitator, no mainnet and no spend, and the queue never runs your code. Full
 tier-1 results go to you privately first. In return your project is listed with its results and displays the badge in
 its README with attribution to Optitransfer/x402-conformance. You also install the notify hook,
 [templates/x402-conformance-notify.yml](templates/x402-conformance-notify.yml), as
 `.github/workflows/x402-conformance-notify.yml`; it runs on release published only, asks for the tier-1 rerun and,
 with `X402_CONFORMANCE_FULL_SUITE` set, runs the full suite and submits its attestation. After six months the row stays
-listed with its last result, marked stale. Self-runs with the Action above stay free and unlimited. See
+listed with its last result, and only the tier-1 reruns end; ask for them again on your row's issue, free. Self-runs with the Action above stay free and unlimited. See
 [MATRIX.md, Free run program](MATRIX.md#free-run-program).

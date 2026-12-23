@@ -166,6 +166,15 @@
       "listing": false
     },
     {
+      "id": "P17",
+      "profile": "resilience",
+      "property": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no rule. Graded only from the seller's own list: each address it advertises answers 402, and one live offer has the network, asset, payTo and amount it advertises",
+      "basis": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no rule. Graded only from the seller's own list: each address it advertises answers 402, and one live offer has the network, asset, payTo and amount it advertises",
+      "first_release": "unreleased",
+      "status": "active",
+      "listing": false
+    },
+    {
       "id": "F1",
       "profile": "normative",
       "property": "V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed",
@@ -599,6 +608,15 @@
       "status": "active"
     },
     {
+      "id": "R20d",
+      "profile": "resilience",
+      "property": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+      "basis": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+      "first_release": "unreleased",
+      "status": "active",
+      "listing": false
+    },
+    {
       "id": "R21",
       "profile": "security-profile",
       "property": "EVM exact Permit2: the signed transfer names the x402ExactPermit2Proxy as spender, so anyone holding it can submit it first; a server grants only on a settlement it made, and a spent nonce never unlocks the resource again",
@@ -681,6 +699,15 @@
       "listing": false
     },
     {
+      "id": "C12",
+      "profile": "security-profile",
+      "property": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a second 402 or the first of several offers (hardening)",
+      "basis": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a second 402 or the first of several offers (hardening)",
+      "first_release": "unreleased",
+      "status": "active",
+      "listing": false
+    },
+    {
       "id": "C7",
       "profile": "security-profile",
       "property": "a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening",
@@ -703,6 +730,15 @@
       "basis": "in the default authorization flow funds move only after the resource completes, so a server that has settled owns delivery (V2 6.1); a payment that was taken and not served must be surfaced so the buyer can reconcile, as V2 9 does for settlement_pending with its transaction",
       "first_release": "v1.7.1",
       "status": "active"
+    },
+    {
+      "id": "R33",
+      "profile": "resilience",
+      "property": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)",
+      "basis": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)",
+      "first_release": "unreleased",
+      "status": "active",
+      "listing": false
     },
     {
       "id": "R24",
@@ -830,7 +866,16 @@
       "property": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required)",
       "basis": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required)",
       "first_release": "v1.8.0",
-      "status": "active"
+      "status": "deprecated"
+    },
+    {
+      "id": "R35",
+      "profile": "security-profile",
+      "property": "one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement (the payment-identifier extension is not required)",
+      "basis": "one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement (the payment-identifier extension is not required)",
+      "first_release": "unreleased",
+      "status": "active",
+      "listing": false
     },
     {
       "id": "R29",

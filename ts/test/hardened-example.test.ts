@@ -8,7 +8,7 @@ import { BASE_SEPOLIA, DEVNET, startHardenedServer } from "../example/hardened-s
 import { startExample } from "../example/server.js";
 
 const PROBE = ["R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"];
-const FULL = ["R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30"];
+const FULL = ["R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30", "R35"];
 
 /** Every check of `probe --full` against one server, in the order the command runs them: id to status. */
 async function grade(start: (facilitator: string) => Promise<{ url: string; close(): Promise<void> }>, network: string) {

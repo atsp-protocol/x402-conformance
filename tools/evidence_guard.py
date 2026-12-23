@@ -10,7 +10,7 @@ TESTNET_IDS = frozenset({
     "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "tvm:-3", "algorand:SGO1GKSzyE7IEPItTxCByw9x8FmnrCDe",
     "stellar:testnet", "aptos:2", "hedera:testnet", "keeta:testnet", "near:testnet",
     "canton:testnet", "ccd:testnet", "xrpl:1", "cardano:preprod", "sui:testnet", "atto:dev",
-    "casper:testnet",
+    "casper:casper-test",
 })
 MAINNET_HINTS = ("eip155:1", "eip155:8453", "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "tvm:-239",
                  "hedera:mainnet", "near:mainnet", "canton:mainnet", "sui:mainnet", "cardano:mainnet")

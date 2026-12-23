@@ -12,6 +12,7 @@ esbuild, from ts/package-lock.json exactly (npm ci, no install scripts):
     python3 tools/build_action.py           build action-dist/ (needs Docker)
     python3 tools/build_action.py --check   rebuild in the same image and exit 1 unless every file is byte for byte the
                                             committed one
+    python3 tools/build_action.py --help    this text; it starts nothing
 """
 from __future__ import annotations
 
@@ -80,6 +81,12 @@ def build(out: str) -> None:
 
 
 def main(argv: list[str]) -> int:
+    if "--help" in argv or "-h" in argv:
+        print(__doc__)
+        return 0
+    if argv not in ([], ["--check"]):   # a mistyped word must not start a build
+        print("usage: python3 tools/build_action.py [--check | --help]", file=sys.stderr)
+        return 2
     if "--check" in argv:
         # inside the repository, not the system temp folder: Docker Desktop shares the checkout, not /var/folders
         with tempfile.TemporaryDirectory(prefix=".action-check-", dir=ROOT) as d:

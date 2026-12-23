@@ -3,6 +3,8 @@
 // any other and can become a corpus case unchanged.
 import { readFileSync } from "node:fs";
 import { CATALOG } from "./catalog.js";
+import { buyerFacts, type BuyerFacts } from "./buyer-facts.js";
+import { evidenceOf, type Evidence, type RunFacts } from "./evidence.js";
 import { provenance, type Provenance } from "./provenance.js";
 
 export const VERSION: string = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
@@ -51,6 +53,10 @@ export interface Report {
   target: string;
   /** Who made the tool that wrote this report (XC-95). */
   provenance: Provenance;
+  /** What produced it: release, commit, catalogue, checks, runtime, options and log (XC-387). */
+  evidence?: Evidence;
+  /** What a buyer's program acts on, restated from the results (XC-407): in a report about a paid route. */
+  buyer_facts?: BuyerFacts;
   results: CheckResult[];
   summary: { checks: number; failed: number; failed_ids: string[]; unsupported: boolean; not_applicable?: string[];
     /** Checks that passed; an unsupported check is never counted here (XC-140). */
@@ -73,14 +79,16 @@ export function normalise(r: { check: string; pass: boolean; status?: Status; se
 }
 
 export function makeReport(kind: Kind, target: string, results: Array<Parameters<typeof normalise>[0]>,
-    via: Via = "library", error?: string): Report {
+    via: Via = "library", error?: string, facts?: RunFacts): Report {
   const rs = results.map(normalise);
   const failed = rs.filter((r) => !r.pass && r.status !== "unsupported" && r.status !== "not_applicable");
   const na = rs.filter((r) => r.status === "not_applicable").map((r) => checkId(r.check));
   const unsupportedIds = rs.filter((r) => r.status === "unsupported").map((r) => checkId(r.check));
+  const run_at = new Date().toISOString();
   return {
-    schema: REPORT_SCHEMA, tool: "x402-conformance-svm", version: VERSION, via, kind, run_at: new Date().toISOString(),
-    target, provenance: provenance(VERSION), results: rs,
+    schema: REPORT_SCHEMA, tool: "x402-conformance-svm", version: VERSION, via, kind, run_at,
+    target, provenance: provenance(VERSION), evidence: evidenceOf(rs, target, via, VERSION, run_at, facts),
+    ...(kind === "resource-402" || kind === "resource-server" ? { buyer_facts: buyerFacts(rs, facts?.required) } : {}), results: rs,
     summary: { checks: rs.length, failed: failed.length, failed_ids: failed.map((r) => checkId(r.check)),
       unsupported: unsupportedIds.length > 0, ...(na.length ? { not_applicable: na } : {}),
       passed: rs.filter((r) => r.pass && r.status === "pass").length, unsupported_ids: unsupportedIds },

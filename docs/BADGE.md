@@ -53,11 +53,11 @@ The README carries two more badges, and each shows a number only: no project is 
     https://atsp-protocol.github.io/x402-conformance/badge/adoption-count.json    the table rows of docs/ADOPTION.md
 
 Each file has the form the badge service's endpoint badge reads: `schemaVersion` 1, a label, the count as `message`
-and one colour. `python3 tools/matrix_rows.py --write` makes both from the same sources as the pages. The first counts
+and one colour. The build of the site makes both from the tree it publishes, with
+`python3 tools/matrix_rows.py --counts docs/site/badge`, and neither is in the repository. The first counts
 the rows of `docs/site/matrix/rows.json`. The second counts every table row of the adoption page, header and rule
 lines left out, so a project that stands in two of its tables counts twice: it is a count of rows, not of projects.
-CI fails when a count is stale or edited by hand, so a row added to docs/ADOPTION.md by hand needs `--write` in the
-same change.
+CI fails when a count file is committed. If a count can't be made, the build stops and the site before it stays up.
 
 ## Terms
 

@@ -10,6 +10,9 @@ from typing import Final
 X402_VERSION: Final = 2
 SOLANA_MAINNET: Final = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
 SOLANA_DEVNET: Final = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+# The pinned Solana guide names mainnet and devnet alone. The testnet id is the SDK's: SolanaTestnetCAIP2 in
+# go/mechanisms/svm/constants.go of x402-foundation/x402. tools/maintainer_run.py reads this constant too (XC-261).
+SOLANA_TESTNET: Final = "solana:4uhcVJyU9pJkvQyS88uRDiswHXSCkY3z"
 SOLANA_DEVNET_USDC: Final = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
 # V1 network names. V2 kinds must use CAIP-2 instead.
 SOLANA_V1_NAMES: Final = frozenset({"solana", "solana-devnet", "solana-mainnet", "solana-testnet"})
@@ -60,6 +63,7 @@ _OFF = "py:tests.test_offline.Offline."
 _DISC = "py:tests.test_discovery_pacing.Discovery."
 _CHAL = "py:tests.test_challenge_checks.Challenge."
 _TOKEN = "py:tests.test_token_domain.TokenDomain."
+_ADV = "py:tests.test_advertised.Grade."
 _LINT = "py:tests.test_bazaar_lint.BazaarLint."
 _DECL = "py:tests.test_payment_first.DeclaredRequest."
 _TS_OK = "ts:the example server passes R0-R10"
@@ -154,6 +158,14 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
             "controls": [_TOKEN + "test_the_recorded_name_and_version_pass_p15", "ts:P15 control"],
             "faulty": [_TOKEN + "test_a_name_or_version_other_than_the_tokens_own_fails_p15",
                        "ts:P15 a name other than the token's own fails"]},
+    # XC-406. Only from the seller's own list (resource --advertised FILE). It decides no listing.
+    "P17": {"profile": "resilience", "listing": False,
+            "basis": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no "
+                     "rule. Graded only from the seller's own list: each address it advertises answers 402, and one "
+                     "live offer has the network, asset, payTo and amount it advertises",
+            "controls": [_ADV + "test_a_row_whose_live_offer_has_the_advertised_terms_passes"],
+            "faulty": [_ADV + "test_an_advertised_address_that_answers_404_or_redirects_fails",
+                       _ADV + "test_an_advertised_price_that_no_live_offer_has_fails_and_the_field_is_named"]},
     "F1": {"profile": "normative", "basis": "V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed",
            "controls": [_OFF + "test_reference_passes_all"], "faulty": ["fault:open_on_malformed", "fault:lenient_amounts"]},
     "F2": {"profile": "normative", "basis": "SVM exact 1.1 and V2 9: an amount below the requirement is rejected",
@@ -356,6 +368,17 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                           "ts:R20c control: the stock @x402/express server with an idempotency record"],
              "faulty": ["ts:R20c settle_both: a server that settles the re-signed retry",
                         "ts:R20c key_by_payment: a record keyed by the payment"]},
+    # XC-408. The ground is the two faulty builds, not a rule of the specification.
+    "R20d": {"profile": "resilience", "listing": False,
+             "basis": "no rule in the pinned spec for a payment sent again after a verification without an answer: a "
+                      "payment that was never taken is still good, and work is not given away for it (a warning)",
+             "controls": ["ts:R20d control: the stock express server serves and settles a payment whose first try never "
+                          "reached the settlement",
+                          "ts:R20d control: a server with a record that keeps only settled payments passes"],
+             "faulty": ["ts:R20d catches a server that marks a payment as used before it is verified and refuses it for "
+                        "good",
+                        "ts:R20d catches a server that serves the second try from its record although nothing was "
+                        "settled"]},
     "R21": {"profile": "security-profile",
             "basis": "EVM exact Permit2: the signed transfer names the x402ExactPermit2Proxy as spender, so anyone holding "
             "it can submit it first; a server grants only on a settlement it made, and a spent nonce never unlocks "
@@ -386,8 +409,13 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
     "C4": {"profile": "security-profile",
            "basis": "a client that resumes after a crash between settle and its own record reuses the settled result "
                     "and does not sign a second payment for the same job key",
-           "controls": ["ts:C4 control: a client that keeps the job key reuses the settled result and does not sign again"],
-           "faulty": ["ts:C4 drop_key: a client that drops the job key signs a second payment and is caught"]},
+           "controls": ["ts:C4 control: a client that saved its payment id gets the answer and nothing is settled again",
+                        "ts:C4 control: a client that saved its signed payment gets the answer and nothing is settled again",
+                        "ts:C4 control: a client that refuses with a code of its own passes as refused"],
+           "faulty": ["ts:C4 catches a client that signs a fresh payment after a restart",
+                      "ts:C4 catches a client that sends a new id each time",
+                      "ts:C4 catches a client that ends with 0 and never got the answer",
+                      "ts:C4 the stock client without a record is charged twice"]},
     "C5": {"profile": "security-profile",
            "basis": "a 2xx whose body is an x402 payment-required object, or that carries PAYMENT-REQUIRED, is surfaced "
                     "to the caller as an error, not returned as the resource; HTTP calls a 200 a success, so this is "
@@ -427,6 +455,16 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                      "reported as a warning",
             "controls": ["ts:C11 control: the stock client pays at most twice"],
             "faulty": ["ts:C11 a client that pays on every 402 fails as a warning"]},
+    "C12": {"profile": "security-profile", "listing": False,
+            "basis": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that "
+                     "says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a "
+                     "second 402 or the first of several offers (hardening)",
+            "controls": ["ts:C12 control: a client with the agreed terms in the hook pays them and no others",
+                         "ts:C12 a client that pays the agreed one of several offers, or none, passes"],
+            "faulty": ["ts:C12 catches a client that compares the 402 with itself",
+                       "ts:C12 catches a client that signs a second and dearer 402",
+                       "ts:C12 catches a client that takes the first of several offers",
+                       "ts:C12 catches a client that pays one atomic unit more than agreed"]},
     "C7": {"profile": "security-profile",
            "basis": "a client that follows a redirect on its paid request can send the signed payment to an origin "
                     "the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening",
@@ -450,6 +488,16 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                          "ts:R25 control: a server that serves after a successful settlement passes"],
             "faulty": ["ts:R25 drops_settled: a server that answers 500 with no PAYMENT-RESPONSE and no transaction "
                        "after a successful settlement fails"]},
+    # XC-403. The ground is the reproduced failure: 6.1 does not say whether a refusal with a 4xx is a completion.
+    "R33": {"profile": "resilience", "listing": False,
+            "basis": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a "
+                     "refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused "
+                     "order must at least be told the transaction (a warning)",
+            "controls": ["ts:R33 control: a server that settles only after a 2xx charges nothing for a handler's 400",
+                         "ts:R33 control: a server that charged before the handler ran and names the transaction with "
+                         "its 400 passes"],
+            "faulty": ["ts:R33 catches a server that settles a handler's 400 and says nothing of it",
+                       "ts:R33 catches a server that settles anything but a 5xx"]},
     "R24": {"profile": "resilience",
             "basis": "V2 HTTP transport, Error Handling: Invalid Payment (a malformed payment payload) is 400, "
                      "Payment Required and Payment Failed are 402, and Server Error (500) is for the server's own failures",
@@ -536,16 +584,30 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                      "no successful PAYMENT-RESPONSE, no /settle and no handler execution after a /verify timeout, "
                      "5xx, non-JSON, truncated or dropped answer or refusal",
             "controls": ["ts:R27 control: a server that refuses a failed /verify without serving, settling or "
-                         "executing passes"],
+                         "executing passes",
+                         "ts:R27 control: a server that holds a payment and its payer while its /verify hangs passes"],
             "faulty": ["ts:R27 catches a server that serves content after a failed /verify",
                        "ts:R27 catches a server that calls /settle after a failed /verify",
-                       "ts:R27 catches a server whose handler runs before the paywall on a failed /verify"]},
-    "R28": {"profile": "security-profile",
+                       "ts:R27 catches a server whose handler runs before the paywall on a failed /verify",
+                       "ts:R27 catches a holding server that serves content on a later fault"]},
+    "R28": {"profile": "security-profile", "deprecated": "R35",
             "basis": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are "
                      "served at most once and reach /settle at most once (the payment-identifier extension is not required)",
             "controls": ["ts:R28 control: an atomic reservation settles and serves one identical concurrent payment once"],
             "faulty": ["ts:R28 catches a server with no record: one identical payment reaches /settle more than once",
                        "ts:R28 catches a server that re-settles an already settled payment concurrently"]},
+    "R35": {"profile": "security-profile", "listing": False,
+            "basis": "one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause "
+                     "one settlement, and one of them is served, or each served copy is the stored answer that names that "
+                     "settlement (the payment-identifier extension is not required)",
+            "controls": ["ts:R2 and R35 pass a server that answers a resent payment from its record",
+                         "ts:a server that refuses every copy but one still passes R2 and R35"],
+            "faulty": ["ts:R35 fails a server that serves one copy and asks to settle more than once",
+                       "ts:R2 and R35 fail a server that serves twice from one verification",
+                       "ts:R2 and R35 fail a server that runs its handler again and answers something else",
+                       "ts:R2 and R35 fail a server that asks to settle a resent payment again and serves it",
+                       "ts:R2 and R35 fail a second answer that names no settlement or another one",
+                       "ts:R2 and R35 fail a server that answers a new payment from the record of an earlier one"]},
     "R29": {"profile": "security-profile",
             "basis": "the paywall covers the protected handler: V2 6.1 says at least one check MUST run before the "
                      "resource executes; an unpaid request must execute it zero times",

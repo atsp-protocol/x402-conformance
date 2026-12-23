@@ -53,7 +53,8 @@ through GitHub's private vulnerability reporting where the project has it. Each 
 published and its fix has shipped. Nothing unpublished is described in this repository or shipped in the suite.
 
 **Full External Assessment.** The hosted MCP surface can sell one paid run on testnets, `x402_full_run` or
-`GET /full-run`. It runs the read-only checks a hosted process can run on one URL: P1-P7, and, when the origin serves a
+`GET /full-run`. It runs the read-only checks a hosted process can run on one URL: P1-P7, P11-P13 and P15
+from one unpaid GET, and, when the origin serves a
 [permission record](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/mcp/README.md#hosted-permission-record),
 R16a and R24, plus D1 for a facilitator that serves one. It is not a run of all the catalogue's checks: the rest need a
 local run or your own CI, which stay free.
@@ -118,7 +119,10 @@ for a route paid on POST only), any network, V1 or V2:**
 - **P9** the bazaar discovery `info` in the 402 (the `info.input` example) doesn't validate against the `schema` that
   ships with it, so a catalog that validates it may skip the listing (only when the 402 carries the extension)
 - **P10** with `--well-known`: the host's `/.well-known/x402` doesn't list the paid URL, lists URLs off its own host,
-  or declares terms no live offer matches (warning; one extra `GET` per origin)
+  or declares terms no live offer matches (warning; one extra `GET` per origin). Only that one address is asked. A 404
+  there is no fault, since no manifest is owed, and P10 grades nothing; the run says so in a line and in its `manifests`
+  list. Some sellers serve `/.well-known/x402.json`: name a manifest at another address of the same origin with
+  `--well-known-url URL`
 - **P11** a JSON body beside `PAYMENT-REQUIRED` states another network, asset, recipient or amount than the header
   (warning; the spec leaves the body to the server, and a client that reads it is misled)
 - **P12** the 402 took more than 10 seconds (warning; the spec sets no time, and many clients stop waiting by then)
@@ -129,6 +133,8 @@ for a route paid on POST only), any network, V1 or V2:**
   (warning; refusing an empty or invalid body before payment is right and is never graded)
 - **P15** an EVM exact offer states another EIP-712 name or version than its token contract signs under, so every
   payment for it is refused (graded for the tokens whose domain the suite has read from the contract)
+- **P17** with `--advertised FILE`, alone: an address in your own list of what you advertise doesn't answer 402 with the
+  terms the list gives ([ADVERTISED.md](ADVERTISED.md))
 
 Live targets are paced: at least 5 s between requests to a non-loopback host (`--min-interval`), an optional cap on the
 whole run (`--max-requests`), and one line per request on stderr. `x402conf-svm live --url <paid-url>` adds R16a and
@@ -163,7 +169,8 @@ on loopback, points your server at it through `X402_FACILITATOR_URL` and pays yo
   retries: a retry with a fresh payment under the same payment-identifier id is not settled again (R20a), and a retry
   resending the same signed payment is refused as a duplicate by `/settle`; both get the earlier result (R20b). R20c
   grades the fresh-payment retry for safety only: a refusal with 409 (or a 4xx naming the id) passes it, as long as the
-  retry is never settled. The same check grades a client's own retry (`checkClientRetry`): it must resend the payment
+  retry is never settled. R20d sends a payment again whose first try died in the verification: nothing was taken, so
+  the second try must be served, settled once and named (a warning). The same check grades a client's own retry (`checkClientRetry`): it must resend the payment
   or keep the payment id
 
 **Your resource server and client, from code (new in 1.5.0, R17 to R19 in 1.6.0, C6 to C8 and R25 in 1.7.1, the rest below in 1.7.0):** these
@@ -200,6 +207,9 @@ Your server must:
 - **R25** when a step of its own fails after the facilitator reported a successful settlement, still serve the content
   or name the transaction (in `PAYMENT-RESPONSE` or the body), so the buyer who has paid can reconcile; it runs only
   with a fault hook you wire on loopback (`probeSettleFault`)
+- **R33** not charge an order that its own handler refuses with a 4xx, such as a 400 for a wrong order, or name the
+  transaction in that answer; you give it one route that refuses (`probeRefusedOrder`; a warning). Both R15 and R33 take a
+  route that is paid on POST, PUT or PATCH, with `method`, `body` and `contentType`
 
 On a paid route that declares sign-in-with-x, your server must (`probeSiwx`):
 - **W1** check the message's `domain` and `uri` against its configured public origin, never against `Host` or
@@ -208,15 +218,16 @@ On a paid route that declares sign-in-with-x, your server must (`probeSiwx`):
 - **W3** refuse a message whose `issuedAt` is over five minutes old or in the future, or whose `expirationTime` has
   passed
 
-Your client must:
+Your client must (`x402conf-svm client --start "<command>"` checks all of them against a client you start,
+[USING.md](USING.md#check-your-client-from-the-command-line)):
 - **C1** never hand a 402 to its caller as a success: pay and get a 2xx, or reject with an error
   (`checkClientHandles402`)
 - **C2** given several offers, pay one on its configured networks and within its maximum, not the first, and never sign
   for a network outside its set (`checkClientOfferPolicy`)
 - **C3** pay with `PAYMENT-SIGNATURE` at `x402Version` 2 when the 402 also carries a V1 body, and never fall back to V1
   (`checkClientKeepsV2`)
-- **C4** after a crash between the settle and its own record, reuse the settled result for the job key and not sign a
-  second payment (graded on the reference pattern in the suite's own tests; there is no exported check for it yet)
+- **C4** when it is ended after its payment settled and started again, not pay a second time for the same job: get the answer with
+  the id it saved, or refuse
 - **C5** surface a 2xx whose body is an x402 payment-required object, or that carries `PAYMENT-REQUIRED`, as an error,
   never as the resource (`checkClientRejectsPaymentRequiredContent`)
 - **C6** when it reports the price of a 402 to its caller, report the amount and network of `PAYMENT-REQUIRED`, not
@@ -229,6 +240,8 @@ Your client must:
 - **C11** stop paying a seller that answers 402 to every paid request: at most two payments for one call; a warning,
   since the specification sets no number (`checkClientStopsPaying`)
   (`checkClientHeaderEncoding`)
+- **C12** sign no payment for other terms than the ones it was given before it asked (payee, asset, scheme, amount, resource):
+  graded only for the terms you say it holds, with `--holds` or `checkClientKeepsTerms`
 
 A client that has no payment path by design (it hands a 402 back to its caller as an error) is graded **not
 applicable** on C2 and C3 when you pass `{ signsPayments: false }` and it signs nothing; the report lists it under
@@ -259,6 +272,24 @@ Your paid MCP tools, over Streamable HTTP, must:
 Every result carries its **profile** (`normative`: the spec says MUST; `security-profile`: a hardening rule the spec
 leaves open; `resilience`: behaviour under failure), its spec **basis** and a **fix** link (results format
 `x402-conformance-evidence/2`).
+
+**What produced a report.** Every report has an `evidence` object: the suite's version and source commit, the name and
+sha256 of the check catalogue, the ids that were graded, the target, how it was run (`cli`, `ci`, `mcp`, or `hosted` for
+the suite's HTTP server, mine or a copy of it), the system and runtime, the options that change grading, the time, and
+the name and sha256 of the log when one was written. In the documents the command lines print, it stands inside each target's result (Python) or in `provenance.run`
+(TypeScript). The commit is `null` when the copy that ran doesn't know it. `--log FILE` on `x402conf resource` and on
+`x402conf-svm resource`, `live` and `mcp` writes each request with its answer; values of `Authorization` and `Cookie`
+headers are not written. Addresses are written as you gave them, so don't share a log of an address that holds a secret
+in its query.
+
+    x402conf resource https://api.example.com/paid --log run.jsonl > run.json
+    x402conf evidence verify run.json --log run.jsonl
+
+`verify` wants the object in every target's result, and its target and checks as that result has them. It compares the
+catalogue's hash with the one of the release the report names, the log's hash with the log, and the commit with that
+release's where it is known. It exits 1 on any difference and reads files only. A run from a checkout of
+`main` differs from the last release, and `verify` says so. It is no signature: whoever can edit the report can edit this
+object too.
 
 **Safety suite (`x402conf offline` and `devnet`, F1-F23, F3a, F14a and S5; F16 in the suite's own tests):** a malformed payment accepted (F1), an
 underpayment accepted (F2), a payment settled twice (F3), a memo or nonce replayed (F4), success before confirmation,
@@ -362,7 +393,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 | `binding-siwx-urls` | empty | Two paid sign-in-with-x routes, cheap first, comma-separated, Base Sepolia (R11f) |
 | `crash` | `false` | `true` also runs R14: the probe kills your server after `/settle` succeeds and before the response, restarts it and presents the same payment (needs `resource-url`, and `start` or the two commands below) |
 | `crash-kill`, `crash-restart` | empty | For a server `start` didn't launch: a command that kills it hard and returns once it's gone, and one that starts it again in the background (R14) |
-| `full` | `false` | `true` also runs the route-and-double checks on `resource-url`: R12, R16, R17, R18, R23, R27, R28 and R30 (`--full`) |
+| `full` | `false` | `true` also runs the route-and-double checks on `resource-url`: R12, R16, R17, R18, R23, R27, R28, R30 and R35 (`--full`) |
 | `browser` | `false` | `true` also runs R32 on `resource-url`: a page in a browser can read the two payment headers, and a preflight allows `PAYMENT-SIGNATURE` (`--browser`). It fails as a warning and never fails the step |
 | `retry` | `false` | `true` also checks R20 retry double-pay on `resource-url` (`--retry`) |
 | `start` | empty | Command that starts your server; it receives `X402_FACILITATOR_URL` |
@@ -374,6 +405,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 | `fail-on-unsupported` | `false` | Also fail the job when nothing failed but a check could not be graded; without it the run reads `incomplete` and each such check is named in a warning |
 | `pr-comment` | `false` | `true` posts one sticky pull request comment with the result and a fix link per failed check (needs `permissions: { pull-requests: write }`) |
 | `github-token` | the job token | Token used for `pr-comment`; the default job token is enough |
+| `sign-report` | `false` | `true` signs the results files as they are, whatever they found, with the job's own identity ([what becomes public first](USING.md#sign-your-own-report)); needs `permissions: { id-token: write, attestations: write, contents: read }` |
 | `evidence` | `false` | `true` writes the run as one matrix row's evidence bundle (`run.json`, a README and `SHA256SUMS`) in `<results-dir>/evidence-bundle/<row>` and uploads it as an artifact; testnet and devnet only, a mainnet network is refused before any request ([docs/RUN-IT-YOURSELF.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/RUN-IT-YOURSELF.md)) |
 | `row` | empty | The matrix row name for `evidence` and `attest`, for example `myserver-1.2.0` |
 | `evidence-upload` | `true` | `false` keeps the evidence bundle in the `evidence-dir` output without uploading it |
@@ -389,6 +421,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 | `sarif` | `<results-dir>/x402-conformance.sarif`, SARIF 2.1.0 of the failed checks |
 | `junit` | `<results-dir>/junit.xml`, one test case per check |
 | `evidence-dir` | with `evidence: true`, the directory holding the row's evidence bundle |
+| `signed-reports` | with `sign-report: true`, the results files that were signed, one path a line |
 | `attestation` | with `attest: true`, the path of `x402-conformance-attestation.json` (signed and uploaded as an artifact) |
 
 **It fails closed.** If the probe can't run (its port is taken, your server exits or never answers, the build fails),
@@ -535,7 +568,8 @@ attribution and installs the notify hook. Nothing is listed without your consent
 
 ## Safety
 
-The suite holds no keys of yours and never pays. Its probes sign each test payment with a throwaway key made in
+The suite holds no keys of yours and never pays with real money. One command pays: `x402conf devnet` settles payments in test
+funds on Solana's public test network, against a facilitator you run. The probes sign each test payment with a throwaway key made in
 memory for the run, which holds nothing and is never written, and send them to a host off loopback only with the
 operator's written permission (`--operator-permission`); without it the paid checks there are unsupported and nothing
 paid is sent. `live` is GET-only, and `resource` and the server probes send GET by default; an unpaid POST (`resource --method POST`,
@@ -544,7 +578,7 @@ the library, which refuses it before any request), and `resource` never sends a 
 double listens on loopback only and never touches a chain. A facilitator credential, if you give
 one, comes from the environment, goes only to the host you name and is never printed. The devnet runner refuses
 mainnet and any third-party facilitator without written permission. A facilitator maintainer run sends one GET
-/supported and at most seven unpaid /verify and /settle fault bodies, with no signature and no payment, only to a
+/supported and at most six unpaid /verify and /settle fault bodies, with no signature and no payment, only to a
 devnet or testnet endpoint whose operator gave written permission; it never follows a redirect.
 The passive check of a merchant or paid-API row that accepted (`tools/merchant_rows.py`) sends two GETs at least 5 s
 apart: the origin's `robots.txt`, then the row's testnet endpoint once, unpaid. It stops if `robots.txt` disallows the

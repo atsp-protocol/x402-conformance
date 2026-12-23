@@ -29,7 +29,7 @@ FAMILY = {
     "D": "A facilitator's discovery API (Bazaar), GET only",
     "G": "An A2A agent's paid skill, against the HTTP route it mirrors",
     "R": "Resource server behind the facilitator double",
-    "C": "Client, through a recording proxy",
+    "C": "Client, through a recording proxy; C4 ends a client that runs as a program, and starts it again",
     "U": "The upto scheme on a paid route, behind the scheme double",
     "B": "The batch-settlement scheme on a paid route and its redemption runs, behind the scheme double",
     "X": "Paid MCP tools, over the MCP transport (JSON-RPC over Streamable HTTP)",
@@ -38,9 +38,11 @@ FAMILY = {
 RUNS: dict[str, str] = {}
 for _i in ("S0", "S1", "S2", "S3", "S4"):
     RUNS[_i] = "`x402conf live`, Action `facilitators`, `x402conf demo` (the demo's own server)"
-RUNS["S5"] = "`x402conf offline` (needs `supported()` on the facilitator), `x402conf demo`"
-RUNS["D1"] = "library only: `checkDiscovery` from `x402-conformance-svm` (GET only)"
-RUNS["G1"] = "library only: `checkA2aMirrorsHttp` from `x402-conformance-svm`"
+RUNS["S5"] = ("`x402conf offline` (needs `supported()` on the facilitator), `x402conf demo`; it grades the structure of each "
+              "answer, not whether a kind accepts a payment")
+RUNS["D1"] = ("`x402conf-svm discovery`, `checkDiscovery` from `x402-conformance-svm` (GET only), and MCP `x402_full_run`, "
+              "where the site gave its permission")
+RUNS["G1"] = "`x402conf-svm a2a`, and `checkA2aMirrorsHttp` from `x402-conformance-svm`"
 for _i in ("P1", "P2", "P3", "P4", "P5", "P6", "P7"):
     RUNS[_i] = ("`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, "
                 + ("`x402conf-svm mcp` (the offer of a paid tool), " if _i in ("P3", "P4", "P5", "P7") else "")
@@ -51,42 +53,52 @@ for _i in ("F1", "F2", "F3", "F4", "F5", "F6"):
 for _i in ("F3a", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "F14a", "F15", "F20", "F21", "F22", "F23"):
     RUNS[_i] = "`x402conf offline`, `x402conf demo`"
 RUNS["F16"] = "`python3 -m unittest tests.test_offline.F16`"
-RUNS["C4"] = "`node --test` on `ts/test/c4-resume.test.ts`"
-RUNS["C5"] = "library only: `checkClientRejectsPaymentRequiredContent` from `x402-conformance-svm`, loopback"
-RUNS["C6"] = "library only: `checkClientReportsPrice` from `x402-conformance-svm`, loopback"
-RUNS["C7"] = "library only: `checkClientRedirect` from `x402-conformance-svm`, loopback"
-RUNS["C8"] = "library only: `checkClientHeaderEncoding` from `x402-conformance-svm`, loopback"
-RUNS["C10"] = "library only: `checkClientEchoesExtensions` from `x402-conformance-svm`, loopback"
-RUNS["C11"] = "library only: `checkClientStopsPaying` from `x402-conformance-svm`, loopback"
+# A model takes no part of the suite and nothing of the reader's. tools/check_admission.py lets an entry be one only with
+# these words (XC-415).
+MODEL = "a model in the suite's own tests that can't be pointed at anything of yours"
 for _i in ("R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"):
     RUNS[_i] = ("`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, "
                 "MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)")
 for _i in ("R11", "R11a", "R11b", "R11c", "R11d", "R11e", "R11f"):
     RUNS[_i] = "`x402conf-svm probe` with the binding flags, Action `binding-*`"
 RUNS["R14"] = "`x402conf-svm probe --crash`, Action `crash`"
-RUNS["R25"] = "library only: `probeSettleFault` from `x402-conformance-svm`, with your server's fault hook, loopback"
+RUNS["R25"] = ("`x402conf-svm probe --fault-hook`, and `probeSettleFault` from `x402-conformance-svm`, "
+               "with your server's fault hook, loopback")
 for _i in ("W1", "W2", "W3"):
-    RUNS[_i] = "library only: `probeSiwx` from `x402-conformance-svm`"
+    RUNS[_i] = "`x402conf-svm siwx`, and `probeSiwx` from `x402-conformance-svm`"
 for _i in ("R20", "R20a", "R20b"):
     RUNS[_i] = "`x402conf-svm probe --retry`, Action `retry`; `checkClientRetry` for clients"
-RUNS["R20c"] = "`x402conf-svm probe --retry`, Action `retry` (server only)"
+RUNS["R20c"] = RUNS["R20d"] = "`x402conf-svm probe --retry`, Action `retry` (server only)"
 LIB = {"R12": "probeParallel", "R13": "probeReplicas", "R15": "probeDelivery", "R16": "probeHead", "R16a": "probeUnpaidHead",
        "R17": "probeCacheLeak", "R18": "probePending", "R19": "probeFlows", "R21": "probePreempt",
        "R22": "probeStatus", "R23": "probeAbort", "R24": "probeMalformedHeader", "R27": "probeVerifyFaults",
-       "R28": "probeIdenticalPayment", "R29": "probeUnpaidExecution", "R30": "probeSettlementResponse",
-       "R31": "probeDuplicateHeaders", "R11g": "probeBodyBinding", "C1": "checkClientHandles402",
-       "C2": "checkClientOfferPolicy", "C3": "checkClientKeepsV2", "X1": "checkMcpPaymentRequired",
+       "R28": "probeIdenticalPayment", "R35": "probeIdenticalPayment", "R29": "probeUnpaidExecution",
+       "R30": "probeSettlementResponse", "R31": "probeDuplicateHeaders", "R33": "probeRefusedOrder", "R11g": "probeBodyBinding",
+       "X1": "checkMcpPaymentRequired",
        "X2": "probeMcpTransport"}
 for _i, _fn in LIB.items():
     RUNS[_i] = f"library only: `{_fn}` from `x402-conformance-svm`"
-FULL = ("R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30")
+# XC-392: from the command line against a client the user starts, or as a library call; both on loopback
+CLIENT = {"C1": "checkClientHandles402", "C2": "checkClientOfferPolicy", "C3": "checkClientKeepsV2",
+          "C4": "checkClientResumes",
+          "C5": "checkClientRejectsPaymentRequiredContent", "C6": "checkClientReportsPrice", "C7": "checkClientRedirect",
+          "C8": "checkClientHeaderEncoding", "C10": "checkClientEchoesExtensions", "C11": "checkClientStopsPaying",
+          "C12": "checkClientKeepsTerms"}
+for _i, _fn in CLIENT.items():
+    RUNS[_i] = f"`x402conf-svm client`, and `{_fn}` from `x402-conformance-svm`, loopback"
+# XC-393: from the command line with what each needs
+for _i, _flag in {"R11g": "--body-cheap", "R13": "--replica", "R15": "--error-route", "R19": "--extended", "R21": "--extended",
+                  "R22": "--status-route", "R29": "--executed", "R31": "--extended"}.items():
+    RUNS[_i] = f"`x402conf-svm probe {_flag}`, and `{LIB[_i]}` from `x402-conformance-svm`"
+RUNS["X2"] = f"`x402conf-svm mcp --paid`, and `{LIB['X2']}` from `x402-conformance-svm`"
+FULL = ("R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30", "R35")
 for _i in FULL:
     RUNS[_i] = f"`x402conf-svm probe --full`, Action `full`, and `{LIB[_i]}` from `x402-conformance-svm`"
 RUNS["R32"] = "`x402conf-svm probe --browser`, Action `browser`, and `probeBrowserClient` from `x402-conformance-svm`"
 for _i in ("U1", "U2", "U3"):
-    RUNS[_i] = "library only: `probeUpto` from `x402-conformance-svm`"
-for _i in ("B1", "B2", "B3"):
-    RUNS[_i] = "library only: `probeBatch` from `x402-conformance-svm`"
+    RUNS[_i] = "`x402conf-svm upto`, and `probeUpto` from `x402-conformance-svm`"
+RUNS["B1"] = "`x402conf-svm batch`, and `probeBatch` from `x402-conformance-svm`"
+RUNS["B2"] = RUNS["B3"] = "`x402conf-svm batch --redeem`, and `probeBatch` from `x402-conformance-svm`"
 RUNS["R16a"] = ("`x402conf-svm live` and `x402conf resource --unpaid-head` (unpaid, paced; off loopback only with "
                 "`--operator-permission`), and `probeUnpaidHead` from `x402-conformance-svm`")
 RUNS["R24"] = ("`x402conf-svm live` and `x402conf resource --malformed-header` (unpaid, paced), and `probeMalformedHeader` "
@@ -97,6 +109,8 @@ RUNS["P9"] = "`x402conf resource`, when the 402 carries the bazaar extension"
 RUNS["P13"] = ("`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest "
                "`check_payment_required`, MCP `x402_check_payment_required`, when the 402 carries the bazaar extension")
 RUNS["P14"] = "`x402conf resource` and `x402conf-svm resource`, with `--method POST --body FILE`"
+# XC-406: only from the seller's own list
+RUNS["P17"] = "`x402conf resource`, with `--advertised FILE`"
 # XC-346: graded from the same one unpaid request as P1 to P7, wherever those run
 for _i in ("P11", "P12"):
     RUNS[_i] = RUNS["P1"]
@@ -158,7 +172,7 @@ for _i in (i for i in RUNS if i.startswith(("R", "W", "U", "B"))):
     ROUTES[_i] = _route(["fault_injected_local"], "your paid route on loopback, using the double as its facilitator",
                         ["GET", "POST"], keys=THROWAWAY)
 for _i in ("R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R11a", "R11b", "R11c", "R11d",
-           "R11e", "R11f", "R14", "R20", "R20a", "R20b", "R20c", *FULL, "R32"):
+           "R11e", "R11f", "R14", "R20", "R20a", "R20b", "R20c", "R20d", *FULL, "R32"):
     ROUTES[_i]["kinds"] = ["fault_injected_local", "own_ci"]
 ROUTES["R16a"] = _route(["live_read_only", "hosted"], "a paid URL that answers GET", ["HEAD"], permission=RECORD,
                         hosted=(FULL_TOOL,))
@@ -167,6 +181,9 @@ ROUTES["D1"] = _route(["live_read_only", "hosted"], "a facilitator's base URL", 
                       hosted=(FULL_TOOL,))
 ROUTES["P14"] = _route(["live_read_only"], "a paid URL, with the method and the body the route is declared to take",
                        ["POST"], permission=OFF_LOOPBACK)
+ROUTES["P17"] = _route(["live_read_only"], "your own list of what you advertise (docs/ADVERTISED.md)",
+                       ["GET", "POST"],
+                       permission="off loopback, for a row with POST, PUT or PATCH: --operator-permission")
 ROUTES["G1"] = _route(["live_read_only"], "an A2A agent's URL and the HTTP route it mirrors", ["POST", "GET"],
                       permission=OFF_LOOPBACK)
 ROUTES["X1"] = _route(["live_read_only"], "a paid MCP server's Streamable HTTP URL and a tool name", ["POST"],
@@ -174,12 +191,14 @@ ROUTES["X1"] = _route(["live_read_only"], "a paid MCP server's Streamable HTTP U
 ROUTES["X2"] = _route(["fault_injected_local"], "your paid MCP server on loopback", ["POST"], keys=THROWAWAY)
 for _i in (i for i in RUNS if i.startswith("C")):
     ROUTES[_i] = _route(["fault_injected_local"], "your x402 client, called against a loopback server", [], keys=THROWAWAY)
+for _i in CLIENT:
+    ROUTES[_i]["keys"] = "your client's own: give it one that holds nothing, never one with money"
 
 # The statuses a result can carry besides pass and fail.
 #   unsupported     nothing was graded: the target offers nothing this check can grade, or it was not run
 #   not_applicable  the check does not apply to this target
-NOT_APPLICABLE = {"P1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11"}
-NEVER_UNSUPPORTED = {i for i in RUNS if i[0] in "SFP"} | {"C4"}
+NOT_APPLICABLE = {"P1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11", "C12", "R28"}
+NEVER_UNSUPPORTED = {i for i in RUNS if i[0] in "SFP"}
 
 
 def statuses(i: str) -> list[str]:

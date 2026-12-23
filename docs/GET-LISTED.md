@@ -3,6 +3,9 @@
 The matrix is opt-in only: a project is listed, with its results and badge, only after it consents and a run passes
 every check it ran. The fastest route is your own CI calling the reusable workflow.
 
+A listing, a matrix row, a badge, a stamp and a pass cost nothing, now and later, and nobody can pay for one. The
+whole rule is in [GOVERNANCE.md](https://github.com/atsp-protocol/x402-conformance/blob/main/GOVERNANCE.md#neutrality).
+
 **Only want the checks in your CI?** Then you need nothing on this page. Use the Action,
 `uses: atsp-protocol/x402-conformance@v2`, with `resource-url` and `start`: it needs `contents: read` and lists nothing. A
 ready workflow file is [agent/templates/github-actions.yml](https://github.com/atsp-protocol/x402-conformance/blob/main/agent/templates/github-actions.yml).
@@ -136,9 +139,11 @@ Remove the repository topic, or open a withdraw issue. Removal is a pull request
 
 ## Older routes
 
-The two older templates still work unchanged: `docs/templates/x402-conformance.yml` (the vendor workflow) and
-`docs/templates/x402-conformance-notify.yml` (the notify hook). Both start with the line
-`Older route, still supported: see GET-LISTED.md`.
+The two older templates still work: `docs/templates/x402-conformance.yml` (the vendor workflow) and
+`docs/templates/x402-conformance-notify.yml` (the notify hook). Both start with the comment
+`# Older route, still supported: see GET-LISTED.md`. In 1.8.0 and 2.0.0 that line had no
+`#`, and GitHub refused the file; the code blocks of the get-listed page began with the word `yaml`. If you copied one of them,
+put a `#` before that line, or take the word out.
 
 ## FAQ
 

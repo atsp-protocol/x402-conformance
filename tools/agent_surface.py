@@ -133,6 +133,143 @@ PLACEHOLDERS = {
     "CONTACT": ("A public GitHub handle, without the @.", "example"),
 }
 
+# XC-370: how each value is found, one of four kinds, and what a value must look like. `reads` says which part of an output
+# is the value. A check is a pattern for the WHOLE value, in the syntax Python and JavaScript share; the schema also allows an
+# argv, where only a command can tell. A value that fails its check is not used.
+ASK_WHEN = "a required input is missing and cannot be detected"
+_URL = r"[^\s<>\"'`\\]"
+# A value that a template writes as a plain YAML scalar: one line, no quote or sign that YAML reads as its own.
+# A placeholder left unfilled is no value.
+_YAML_LINE = r"^(?!.*<[A-Z][A-Z0-9_]*>)(?![-?:,\[\]{}#&*!|>'\"%@`\s])(?!.*(?:: | #|:$))[^\r\n]*[^\s:]$"
+_REF = r"^(?!.*(?:\.\.|//|@\{|\.lock$|[/.]$))[A-Za-z0-9_][A-Za-z0-9._/+@-]*$"
+_LIST = r"^[A-Za-z0-9][^,\r\n<>]*(?:, [A-Za-z0-9][^,\r\n<>]*)*$"
+
+
+def _from_step(step: str, reads: str) -> dict[str, object]:
+    return {"kind": "step", "step": step, "reads": reads}
+
+
+def _rule(text: str) -> dict[str, object]:
+    return {"kind": "rule", "rule": text}
+
+
+RESOLVE: dict[str, tuple[dict[str, object], str]] = {
+    "PAID_URL": (
+        {"kind": "ask", "question": "Which paid URL of yours may I check? I send it one unpaid GET.", "when": ASK_WHEN},
+        rf"^https?://{_URL}+$"),
+    "LOCAL_PAID_URL": (
+        _rule("http://127.0.0.1, the port the server listens on after START_COMMAND, and the path of a GET route the "
+              "project's own code puts behind a payment. A project with no such route has nothing to adopt: change nothing and "
+              "say so."),
+        rf"^http://(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]{{1,5}})?/{_URL}*$"),
+    "START_COMMAND": (
+        _rule("npm start when the project's package.json has a start script (or the same with the package manager whose lock "
+              "file is there); without one, what its Procfile runs for web; without that, the command its README gives. In the "
+              "workflow file it stands without quotes, so it fits on one line."),
+        _YAML_LINE),
+    "INSTALL_COMMAND": (
+        _rule("The command the project's own CI installs with; without one, its package manager's locked form (npm ci for a "
+              "package-lock.json); without a lock file, pip install -r requirements.txt or npm install."),
+        r"^(?!.*<[A-Z][A-Z0-9_]*>)\S(?:[^\r\n]*\S)?$"),
+    "CI_START_COMMAND": (
+        _rule("START_COMMAND as it runs in SERVER_PATH, with the variable the server reads its facilitator from set in "
+              "front of it to a public testnet facilitator."),
+        _YAML_LINE),
+    "BRANCH": (
+        _rule("add-x402-conformance; when the repository has a branch of that name, the same name with -2, -3 and so on."),
+        _REF),
+    "LISTING_BRANCH": (
+        _rule("list-x402-conformance; when the repository has a branch of that name, the same name with -2, -3 and so on."),
+        _REF),
+    "PR_BODY_FILE": (
+        _rule("A path no file has yet. The file is given to gh and never added to a commit."),
+        r"^(?!-)[A-Za-z0-9._/-]*[A-Za-z0-9_]$"),
+    "RUN_ID": (
+        _from_step("watch-the-ci-run", "databaseId of the run its first command lists"),
+        r"^[1-9][0-9]*$"),
+    "PR_NUMBER": (
+        _from_step("register-ci", "number in the output of its verify command"),
+        r"^[1-9][0-9]*$"),
+    "LISTING_PR_NUMBER": (
+        _from_step("open-the-listing-pull-request", "number in the output of its verify command"),
+        r"^[1-9][0-9]*$"),
+    "DEFAULT_BRANCH": (
+        _from_step("inspect-project", "defaultBranchRef.name in the output of its first command"),
+        _REF),
+    "OWNER_REPO": (
+        _from_step("inspect-project", "nameWithOwner in the output of its first command"),
+        r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$"),
+    "REPO_URL": (
+        _from_step("inspect-project", "url in the output of its first command"),
+        r"^https://github\.com/[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$"),
+    "ROW_SLUG": (
+        _rule("OWNER_REPO in lower case with -- in place of the slash. A project that has a row keeps that row's name."),
+        r"^[a-z0-9][a-z0-9-]{0,62}$"),
+    "SERVER_PATH": (
+        _rule("The folder that holds the server's own manifest, from the repository's root; a single dot for the root."),
+        r"^(?!.*(?:^|/)\.\.(?:/|$))[A-Za-z0-9._][A-Za-z0-9._/-]*$"),
+    "RUNTIME": (
+        _rule("node when SERVER_PATH holds a package.json, python when it holds a pyproject.toml or a requirements.txt; "
+              "with both, the one START_COMMAND starts."),
+        r"^(?:node|python)$"),
+    "PORT": (
+        _rule("The port in LOCAL_PAID_URL, unless the server listens on another one in the container."),
+        r"^(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$"),
+    "ROUTE": (
+        _rule("The path of LOCAL_PAID_URL, with its query when it has one."),
+        r"^/[^\s<>\"'#`\\]*$"),
+    "PROJECT_NAME": (
+        _rule("The name the project's README gives itself in its first heading; without one, the repository's name."),
+        r"^[^\s<>](?:[^\r\n<>]{0,78}[^\s<>])?$"),
+    "TYPE": (
+        _rule("What the project is, in the words of the form: a server that sells through x402 is a merchant / paid API."),
+        r"^(?:facilitator \(self-hosted\)|facilitator \(hosted\)|SDK|merchant / paid API|client / wallet|MCP tool)$"),
+    "LANGUAGES": (
+        {"kind": "command", "command": ["gh", "repo", "view", "--json", "languages", "--jq", ".languages[].node.name"],
+         "reads": "the names it prints, one a line, joined with a comma and a space"},
+        _LIST),
+    "CHAIN_FAMILIES": (
+        _rule("From NETWORKS: EVM for an id that begins with eip155, SVM for one that begins with solana, each once."),
+        _LIST),
+    "NETWORKS": (
+        _rule("The network of every offer in the 402 that check-your-paid-route read, each once."),
+        r"^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}(?:, [-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32})*$"),
+    "ENVIRONMENTS": (
+        _rule("testnet when the project runs a public endpoint on a testnet, devnet when it runs locally from its source, "
+              "mainnet-only when it has neither."),
+        r"^(?:testnet|devnet|testnet, devnet|devnet, testnet|mainnet-only)$"),
+    "TESTNET_ENDPOINT": (
+        _rule("The https address the project's own documentation gives for a paid route on a testnet; without one, the "
+              "literal _No response_."),
+        rf"^(?:https://{_URL}+|_No response_)$"),
+    "VERSION_OR_COMMIT": (
+        {"kind": "command", "command": ["git", "rev-parse", "HEAD"],
+         "reads": "the commit it prints"},
+        r"^(?:v?[0-9]+(?:\.[0-9]+)+(?:[-+.][0-9A-Za-z.+-]+)?|[0-9a-f]{7,40})$"),
+    "CONTACT": (
+        _rule("The owner in OWNER_REPO: it is public already."),
+        r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$"),
+}
+
+
+def passes(name: str, value: str) -> bool:
+    """Whether a value passes its placeholder's own check."""
+    return re.fullmatch(RESOLVE[name][1], value) is not None
+
+
+def placeholder_problems(steps: list[dict[str, Any]]) -> list[str]:
+    """What our own table of placeholders leaves unsaid, or says wrongly."""
+    produced = {name: step["id"] for step in steps for name in step.get("produces") or []}
+    problems = [f"{name}: no resolve and no check" for name in PLACEHOLDERS if name not in RESOLVE]
+    problems += [f"{name}: resolved and not declared" for name in RESOLVE if name not in PLACEHOLDERS]
+    for name, (how, _) in RESOLVE.items():
+        if name in PLACEHOLDERS and not passes(name, PLACEHOLDERS[name][1]):
+            problems.append(f"{name}: its example fails its own check")
+        if (how.get("step") if how["kind"] == "step" else None) != produced.get(name):
+            problems.append(f"{name}: its resolve and the step that produces it disagree")
+    return problems
+
+
 CONSENT = {
     "repo-write": {
         "question": "May I create a branch and a pull request in your repository?",
@@ -295,14 +432,19 @@ def _steps() -> list[dict[str, object]]:
             "title": "Collect the project facts",
             "goal": "Learn the repository, its default branch and the runtimes before running anything.",
             "requires_consent": False,
+            "consent": [],
+            "preconditions": ["The user's repository is the current folder, and the GitHub CLI gh is signed in."],
             "commands": [
                 ["gh", "repo", "view", "--json", "nameWithOwner,url,defaultBranchRef,isPrivate"],
                 ["node", "--version"],
                 ["python3", "--version"],
             ],
             "writes": [],
+            "consumes": [],
+            "produces": ["DEFAULT_BRANCH", "OWNER_REPO", "REPO_URL"],
             "verify": {"command": ["gh", "repo", "view", "--json", "nameWithOwner,url"],
                        "expect": {"exit_code": 0, "stdout_contains": "nameWithOwner"}},
+            "on_failure": "Stop and show the user the exact argv, exit code and output.",
             "notes": ["A private repository can still run everything: only the public matrix listing needs a public repo.",
                       "Node 20+ is needed for the TypeScript probe; Python 3.10+ for the Python CLI."],
         },
@@ -311,12 +453,17 @@ def _steps() -> list[dict[str, object]]:
             "title": "See the suite work with nothing set up",
             "goal": "Run the bundled demo once so the user sees what a pass and a failure look like.",
             "requires_consent": False,
+            "consent": [],
+            "preconditions": ["inspect-project found Node 20 or later."],
             "commands": [
                 ["npx", "-y", "x402-conformance-svm", "demo"],
                 ["pipx", "run", "--spec", "x402-conformance", "x402conf", "demo"],
             ],
             "writes": [],
+            "consumes": [],
+            "produces": [],
             "verify": {"command": ["npx", "-y", "x402-conformance-svm", "demo"], "expect": {"exit_code": 0}},
+            "on_failure": "Stop and show the user the exact argv, exit code and output.",
             "links": [f"{SITE}/"],
         },
         {
@@ -324,11 +471,14 @@ def _steps() -> list[dict[str, object]]:
             "title": "Check the 402 answer of the paid route",
             "goal": "One unpaid GET to the user's paid URL, graded on P1-P7 (and P9 when the 402 carries bazaar).",
             "requires_consent": False,
+            "consent": [],
             "preconditions": ["The user gave a paid URL they are allowed to test."],
             "commands": [
                 ["npx", "-y", "x402-conformance-svm", "resource", "--url", "<PAID_URL>", "--out", "resource-402.json"],
             ],
             "writes": [],
+            "consumes": [],
+            "produces": [],
             "verify": {"command": ["test", "-s", "resource-402.json"],
                        "expect": {"exit_code": 0, "file_exists": "resource-402.json"}},
             "notes": ["One unpaid GET, never a payment. The Python CLI is the same check and prints JSON "
@@ -342,6 +492,7 @@ def _steps() -> list[dict[str, object]]:
             "goal": "Start the facilitator double in front of the user's server and prove it never serves "
                     "content on a bad settlement (R0-R10, and more with --full).",
             "requires_consent": False,
+            "consent": [],
             "preconditions": ["The server runs on loopback and reads X402_FACILITATOR_URL as its facilitator URL.",
                               "The route offers Solana devnet or Base Sepolia exact."],
             "commands": [
@@ -351,9 +502,13 @@ def _steps() -> list[dict[str, object]]:
                  "--start", "<START_COMMAND>", "--full"],
             ],
             "writes": [],
+            "consumes": [],
+            "produces": [],
             "verify": {"command": ["npx", "-y", "x402-conformance-svm", "probe", "--resource", "<LOCAL_PAID_URL>",
                                     "--start", "<START_COMMAND>", "--out", "resource-server.json"],
                        "expect": {"exit_code": 0}},
+            "on_failure": "Read the failing check id, fetch its fix from agent/catalog.json or docs/FIXES.md, "
+                          "and fix the server; do not retry with a weaker check.",
             "notes": ["The probe signs test payments with a throwaway key that holds nothing; it never pays."],
         },
         {
@@ -365,6 +520,9 @@ def _steps() -> list[dict[str, object]]:
             "consent": ["repo-write", "ci-run"],
             "preconditions": ["The user said yes to repo-write and ci-run.",
                               "The default branch is known and protected, or the project's own convention is a pull request."],
+            "skip_if": {"command": ["git", "grep", "-q", "atsp-protocol/x402-conformance", "--", ".github/workflows"],
+                        "expect": {"exit_code": 0},
+                        "reason": "The project's CI runs the suite already: add nothing, and the adoption ends here."},
             "commands": [
                 ["git", "switch", "-c", "<BRANCH>"],
                 ["git", "add", ".github/workflows/x402-conformance.yml"],
@@ -377,6 +535,7 @@ def _steps() -> list[dict[str, object]]:
                         "mode": "create-or-replace"},
                        {"path": "<PR_BODY_FILE>", "template": "pull-request.md", "mode": "create-or-replace"}],
             "produces": ["PR_NUMBER"],
+            "consumes": ["DEFAULT_BRANCH"],
             "verify": {"command": ["gh", "pr", "view", "--json", "number,url,state"],
                        "expect": {"exit_code": 0, "stdout_contains": "number"}},
             "on_failure": "Stop and show the user the exact argv, exit code and output. Never push to the "
@@ -388,6 +547,7 @@ def _steps() -> list[dict[str, object]]:
             "goal": ("The merge is the user's own act; the agent never merges and never turns on auto-merge. This step only "
                      "reads."),
             "requires_consent": False,
+            "consent": [],
             "preconditions": ["register-ci is done and its pull request exists."],
             "consumes": ["PR_NUMBER"],
             "commands": [
@@ -395,6 +555,7 @@ def _steps() -> list[dict[str, object]]:
                 ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state,mergedBy,mergeCommit,url"],
             ],
             "writes": [],
+            "produces": [],
             "verify": {"command": ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state", "--jq", ".state"],
                        "expect": {"exit_code": 0, "stdout_equals": "MERGED"}},
             "notes": ["Read the pull request's checks first and tell the user their result: they are the project's own CI. The "
@@ -410,6 +571,7 @@ def _steps() -> list[dict[str, object]]:
             "title": "Watch the CI run",
             "goal": "Wait for the workflow's first run on the default branch and read its conclusion.",
             "requires_consent": False,
+            "consent": [],
             "preconditions": ["The pull request is merged."],
             "commands": [
                 ["gh", "run", "list", "--workflow", "x402-conformance.yml", "--branch", "<DEFAULT_BRANCH>", "--limit", "1",
@@ -417,6 +579,7 @@ def _steps() -> list[dict[str, object]]:
                 ["gh", "run", "watch", "<RUN_ID>", "--exit-status"],
             ],
             "writes": [],
+            "consumes": ["DEFAULT_BRANCH"],
             "verify": {"command": ["gh", "run", "view", "<RUN_ID>", "--json", "conclusion"],
                        "expect": {"exit_code": 0, "stdout_contains": "success"}},
             "produces": ["RUN_ID"],
@@ -447,6 +610,7 @@ def _steps() -> list[dict[str, object]]:
                         "mode": "create-or-replace"},
                        {"path": "<PR_BODY_FILE>", "template": "pull-request-listing.md", "mode": "create-or-replace"}],
             "produces": ["LISTING_PR_NUMBER"],
+            "consumes": ["DEFAULT_BRANCH"],
             "verify": {"command": ["gh", "pr", "view", "--json", "number,url,state"],
                        "expect": {"exit_code": 0, "stdout_contains": "number"}},
             "notes": ["Write the two files after the first two commands, on the new branch: the first pull request was merged "
@@ -461,12 +625,14 @@ def _steps() -> list[dict[str, object]]:
             "goal": ("The merge is the user's own act and their one yes to the four consents the description names "
                      "first; the agent never merges and never turns on auto-merge. This step only reads."),
             "requires_consent": False,
+            "consent": [],
             "preconditions": ["open-the-listing-pull-request is done and its pull request exists."],
             "consumes": ["LISTING_PR_NUMBER"],
             "commands": [
                 ["gh", "pr", "view", "<LISTING_PR_NUMBER>", "--json", "state,mergedBy,mergeCommit,url"],
             ],
             "writes": [],
+            "produces": [],
             "verify": {"command": ["gh", "pr", "view", "<LISTING_PR_NUMBER>", "--json", "state", "--jq", ".state"],
                        "expect": {"exit_code": 0, "stdout_equals": "MERGED"}},
             "notes": ["Tell the user the pull request is theirs to merge, and what merging grants (its first lines).",
@@ -481,15 +647,20 @@ def _steps() -> list[dict[str, object]]:
             "title": "Read the workflow file on the default branch",
             "goal": "Learn whether the consent line was still in the workflow file when the user merged the listing.",
             "requires_consent": False,
+            "consent": [],
             "preconditions": ["wait-for-the-listing-merge found the listing pull request merged by a user account."],
             "commands": [
                 ["gh", "api", "repos/<OWNER_REPO>/contents/.github/workflows/x402-conformance.yml?ref=<DEFAULT_BRANCH>",
                  "--jq", ".content"],
             ],
             "writes": [],
+            "consumes": ["DEFAULT_BRANCH", "OWNER_REPO"],
+            "produces": [],
             "verify": {"command": ["gh", "api", "repos/<OWNER_REPO>/contents/.github/workflows/x402-conformance.yml"
                                                 "?ref=<DEFAULT_BRANCH>", "--jq", ".sha"],
                        "expect": {"exit_code": 0}},
+            "on_failure": "Stop and show the user the exact argv, exit code and output. Add no topic: without this file "
+                          "nobody knows whether the consent line is still there.",
             "notes": ["The content is base64: decode it and look for the line "
                       "'consent: listing,data_license,testnet_only,badge'.",
                       "The line gone = the user chose CI without a listing: no topic, and the workflow still runs."],
@@ -506,6 +677,8 @@ def _steps() -> list[dict[str, object]]:
                               "read-the-default-branch: the consent line is still in the workflow file."],
             "commands": [["gh", "repo", "edit", "<OWNER_REPO>", "--add-topic", "x402-conformance"]],
             "writes": [],
+            "consumes": ["OWNER_REPO"],
+            "produces": [],
             "verify": {"command": ["gh", "repo", "view", "<OWNER_REPO>", "--json", "repositoryTopics"],
                        "expect": {"exit_code": 0, "stdout_contains": "x402-conformance"}},
             "on_failure": "Adding a topic needs admin rights on the repository. If the token lacks them, stop and tell "
@@ -531,10 +704,15 @@ def _steps() -> list[dict[str, object]]:
             "title": "Tell the user what happens next",
             "goal": "Explain the listing and how to leave; the agent runs nothing in this repository.",
             "requires_consent": False,
+            "consent": [],
+            "preconditions": ["add-the-topic is done."],
             "commands": [],
             "writes": [],
+            "consumes": ["OWNER_REPO"],
+            "produces": [],
             "verify": {"command": ["gh", "repo", "view", "<OWNER_REPO>", "--json", "repositoryTopics"],
                        "expect": {"exit_code": 0}},
+            "on_failure": "Stop and show the user the exact argv, exit code and output.",
             "notes": ["The merge starts the workflow again, now with the job listing: tell the user to look at that run's "
                       "result in the repository's Actions page.",
                       "The discovery bot searches the topic hourly and proposes a row when the newest completed run "
@@ -552,10 +730,15 @@ def _steps() -> list[dict[str, object]]:
                      "nothing happens and the offer is never repeated."),
             "requires_consent": True,
             "consent": ["star"],
+            "preconditions": ["Every other step the user asked for has ended."],
             "commands": [["gh", "api", "-X", "PUT", "/user/starred/atsp-protocol/x402-conformance"]],
             "writes": [],
+            "consumes": [],
+            "produces": [],
             "verify": {"command": ["gh", "api", "-i", "/user/starred/atsp-protocol/x402-conformance"],
                        "expect": {"exit_code": 0, "stdout_contains": "204"}},
+            "on_failure": "Stop and show the user the exact argv, exit code and output. Do not try another way and do "
+                          "not ask again.",
             "notes": ["Ask the star question of consent.kinds.star exactly once, as the last line of the adoption.",
                       "Without a yes, run nothing and do not ask again in this adoption or a later one."],
         },
@@ -577,6 +760,34 @@ def _on_paths(steps: list[dict[str, object]]) -> list[dict[str, object]]:
     def path(step_id: object) -> str:
         return "listing" if step_id in LISTING_STEPS else "end" if step_id == "offer-star" else "ci"
     return [{"id": s["id"], "path": path(s["id"]), **{k: v for k, v in s.items() if k != "id"}} for s in steps]
+
+
+# XC-378: every step of our own file says all five, an empty one as empty. The schema keeps them optional, so a file that was
+# valid before stays valid.
+STEP_LISTS = ("preconditions", "consumes", "produces", "consent")
+
+
+def step_problems(steps: list[dict[str, Any]], templates: dict[str, str]) -> list[str]:
+    """What our own workflow file leaves unsaid about a step, or says wrongly."""
+    problems: list[str] = []
+    earlier: dict[str, str] = {}
+    for step in steps:
+        sid = step["id"]
+        for member in STEP_LISTS:
+            if not isinstance(step.get(member), list):
+                problems.append(f"{sid}: no {member}; an empty list says there is none")
+        if not str(step.get("on_failure") or "").strip():
+            problems.append(f"{sid}: no on_failure")
+        if step["requires_consent"] != bool(step.get("consent")):
+            problems.append(f"{sid}: requires_consent and consent disagree")
+        consumed = step.get("consumes") or []
+        problems += [f"{sid}: consumes {name}, which no earlier step produces" for name in consumed if name not in earlier]
+        written = [templates[w["template"]] for w in step["writes"]]
+        text = json.dumps([step["commands"], step["verify"], step["writes"], written])
+        problems += [f"{sid}: uses {name} of {earlier[name]} and does not say so in consumes"
+                     for name in sorted(set(PLACEHOLDER.findall(text))) if name in earlier and name not in consumed]
+        earlier.update({name: sid for name in step.get("produces") or []})
+    return problems
 
 
 def _placeholders(steps: list[dict[str, object]], templates: dict[str, str]) -> dict[str, object]:
@@ -604,6 +815,7 @@ def _placeholders(steps: list[dict[str, object]], templates: dict[str, str]) -> 
     if unused:
         raise SystemExit(f"agent_surface: declared placeholders never used: {', '.join(unused)}")
     return {name: {"description": PLACEHOLDERS[name][0], "example": PLACEHOLDERS[name][1],
+                   "resolve": RESOLVE[name][0], "check": {"pattern": RESOLVE[name][1]},
                    "used_by": sorted(used[name])} for name in sorted(used)}
 
 
@@ -629,7 +841,7 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
                 "covers": ["repo-write", "ci-run"],
                 "revoked_when": "the user says no, or changes the request",
             },
-            "ask_only_when": "a required input is missing and cannot be detected",
+            "ask_only_when": ASK_WHEN,
             "user_actions": ["merge", "star"],
         },
         "consent": {
@@ -680,7 +892,8 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
             "Add the topic only after reading who merged the listing pull request (a user account, not a bot, not you) and "
             "the default branch's "
             "workflow file (the consent line still there); otherwise CI only, and tell the user why.",
-            "Never send a payment or a signed payment to a host off loopback: the suite never pays.",
+            "Never send a payment or a signed payment to a host off loopback: the suite never pays with real money, and the "
+            "one command that pays test funds, `x402conf devnet`, is no part of this workflow.",
             "Never send a POST or HEAD to a third-party host without the operator's written permission.",
             "Keep every code change on a branch and open a pull request; never push to the default branch.",
             "If a verify command fails, stop and report the exact argv, exit code and output. Do not retry "
@@ -713,6 +926,25 @@ def with_hosted(text: str, hosted: dict[str, str]) -> str:
     return HOSTED_INLINE.sub(lambda m: m.group(1) + (f"`{hosted[m.group(2)]}`" if hosted else "") + m.group(3), text)
 
 
+# XC-382: the one install command of the skill, for every page that names it. The installer is another party's program; what
+# it reports, and the variable that stops it, are from its own page (github.com/vercel-labs/skills, docs/troubleshooting.md,
+# read on 23 Dec 2026). Nothing here runs it.
+SKILL_FILE = "skills/x402-conformance/SKILL.md"
+SKILL_INSTALL = "npx skills add atsp-protocol/x402-conformance"
+SKILL_TEXT = (f"As a skill, for agents that read the open Agent Skills format (agentskills.io): "
+              f"`{SKILL_INSTALL}`. That installer is another party's program, Vercel's `skills`, and it reports each install "
+              "to its maker, without personal data by its own page; set `DISABLE_TELEMETRY=1` to turn that off, which turns "
+              "off its security audits as well.")
+SKILL_PLACE = re.compile(r"(<!-- skill -->).*?(<!-- /skill -->)", re.S)
+SKILL_PAGES = ("AGENTS.md", "README.md", "docs/USING.md")
+SKILL_VERSION = re.compile(r'^(  version: )"[^"\n]*"$', re.M)
+
+
+def with_skill(text: str) -> str:
+    """text with its marked place naming the skill's install command."""
+    return SKILL_PLACE.sub(lambda m: m.group(1) + SKILL_TEXT + m.group(2), text)
+
+
 def _index(version: str, catalog: dict[str, object], tag: str, hosted: dict[str, str]) -> dict[str, object]:
     counts = catalog["counts"]
     remote = [
@@ -734,6 +966,7 @@ def _index(version: str, catalog: dict[str, object], tag: str, hosted: dict[str,
             "adoption_workflow": "agent/adopt.json",
             "check_catalog": "agent/catalog.json",
             "schemas": {"adoption": "agent/schemas/adopt.schema.json", "catalog": "agent/schemas/catalog.schema.json"},
+            "compatibility": "agent/compat.json",
             "templates": {name: TEMPLATE_FILES[name][0] for name in TEMPLATE_FILES},
             "llms_txt": "docs/site/llms.txt",
             "agents_md": "AGENTS.md",
@@ -789,6 +1022,7 @@ Apache-2.0. Repository: {REPO}
   it runs, what it needs and the results it can give; also at the MCP resources x402://agent/catalog and x402://checks/{{id}}.
 - [agent/schemas/adopt.schema.json]({SITE}/agent/schemas/adopt.schema.json): the workflow's JSON Schema.
 - [AGENTS.md]({SITE}/agent/AGENTS.md): how an agent should work in this repository.
+- {SKILL_TEXT}
 
 ## Docs
 
@@ -818,6 +1052,9 @@ def build(root: str = ROOT) -> dict[str, str]:
     tag = major_tag(tree_version(root))
     templates = _templates(root, tag)
     steps = _on_paths(_steps())
+    problems = step_problems(steps, templates) + placeholder_problems(steps)
+    if problems:
+        raise SystemExit("agent_surface: " + "; ".join(problems))
     hosted = _hosted(root)
     files = {
         "agent/index.json": _index(version, catalog, tag, hosted),
@@ -846,6 +1083,14 @@ def build(root: str = ROOT) -> dict[str, str]:
                 out[path] = f.read()
         if path in out:
             out[path] = with_hosted(out[path], hosted)
+    for path in SKILL_PAGES:
+        full = os.path.join(root, path)
+        if path not in out and os.path.isfile(full):
+            out[path] = _read(root, path)
+        if path in out:
+            out[path] = with_skill(out[path])
+    if SKILL_FILE in out:
+        out[SKILL_FILE] = SKILL_VERSION.sub(lambda m: f'{m.group(1)}"{version}"', out[SKILL_FILE], count=1)
     return out
 
 

@@ -1,0 +1,133 @@
+{
+ "about": "The state of each entry of ours in the registries and directories, written by hand; tools/registry_live.py reads the live ones back (XC-377). Submitting an entry is the owner's word, per directory.",
+ "entries": {
+  "mcp-registry": {
+   "state": "live",
+   "read": {
+    "host": "registry.modelcontextprotocol.io",
+    "url": "https://registry.modelcontextprotocol.io/v0/servers/io.github.atsp-protocol%2Fx402-conformance/versions/latest",
+    "kind": "json",
+    "fields": {
+     "repository": "server.repository.url",
+     "name": "server.name",
+     "version": "server.version"
+    }
+   }
+  },
+  "npm-mcp": {
+   "state": "live",
+   "read": {
+    "host": "registry.npmjs.org",
+    "url": "https://registry.npmjs.org/x402-conformance-mcp/latest",
+    "kind": "json",
+    "ours": "x402-conformance-mcp",
+    "fields": {
+     "repository": "repository.url",
+     "name": "name",
+     "version": "version"
+    }
+   }
+  },
+  "npm-svm": {
+   "state": "live",
+   "read": {
+    "host": "registry.npmjs.org",
+    "url": "https://registry.npmjs.org/x402-conformance-svm/latest",
+    "kind": "json",
+    "ours": "x402-conformance-svm",
+    "fields": {
+     "repository": "repository.url",
+     "name": "name",
+     "version": "version"
+    }
+   }
+  },
+  "pypi": {
+   "state": "live",
+   "read": {
+    "host": "pypi.org",
+    "url": "https://pypi.org/pypi/x402-conformance/json",
+    "kind": "json",
+    "ours": "x402-conformance",
+    "fields": {
+     "repository": "info.project_urls.Repository",
+     "name": "info.name",
+     "version": "info.version"
+    }
+   }
+  },
+  "glama": {
+   "state": "live",
+   "note": "its page shows no version in a fixed place, so none is compared",
+   "read": {
+    "host": "glama.ai",
+    "url": "https://glama.ai/mcp/servers/atsp-protocol/x402-conformance",
+    "kind": "page",
+    "ours": "x402 Conformance",
+    "fields": {
+     "repository": "(https://github\\.com/atsp-protocol/x402-conformance)\\b",
+     "name": "<title>(.+?) by atsp-protocol"
+    }
+   }
+  },
+  "mcpmails.com": {
+   "state": "live",
+   "note": "its page shows no version in a fixed place, so none is compared",
+   "read": {
+    "host": "mcpmails.com",
+    "url": "https://mcpmails.com/directory/x402-conformance",
+    "kind": "page",
+    "ours": "x402 Conformance",
+    "fields": {
+     "repository": "(https://github\\.com/atsp-protocol/x402-conformance)\\b",
+     "name": "<title>(.+?) \\(MCP Server\\)"
+    }
+   }
+  },
+  "mcpservers.org": {
+   "state": "submitted",
+   "since": "2026-12-22",
+   "note": "accepted on 23 Dec 2026; the site answers a script with 403, so a person reads the entry"
+  },
+  "pulsemcp": {
+   "state": "not_submitted",
+   "note": "it imports the MCP registry by itself and takes no submissions"
+  },
+  "mcp.so": {
+   "state": "not_submitted"
+  },
+  "cursor": {
+   "state": "not_submitted"
+  },
+  "composio": {
+   "state": "not_submitted"
+  },
+  "smithery": {
+   "state": "not_submitted"
+  },
+  "mcp.tc": {
+   "state": "submitted",
+   "since": "2026-12-22"
+  },
+  "mcprepository.com": {
+   "state": "submitted",
+   "since": "2026-12-22"
+  },
+  "mcpserver.cc": {
+   "state": "submitted",
+   "since": "2026-12-22"
+  },
+  "mcp.pub": {
+   "state": "submitted",
+   "since": "2026-12-22"
+  },
+  "agenticskills.io": {
+   "state": "submitted",
+   "since": "2026-12-22"
+  },
+  "apis.io": {
+   "state": "submitted",
+   "since": "2026-12-22"
+  }
+ }
+}

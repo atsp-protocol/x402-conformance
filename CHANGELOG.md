@@ -1,5 +1,18 @@
 # Changelog
 ## Unreleased
+- XC-398: R28, "served at most once", is deprecated. Its published words stay, and it still runs. R35 takes its place: a copy that
+  gets the stored answer of the one settlement passes too.
+- XC-398: said late: 1.8.0 changed the published texts of F15 and F16 without a word here. F15 accepts any structured refusal
+  (HTTP 400 or 422, or `isValid` false with a reason) where it named `invalid_payload`, and F16 asks for a correctly signed
+  payment for the other network. Their ids and today's texts stay.
+- XC-215: every workflow we hand out can be copied as it stands. The first line of the two older templates (`docs/templates/`), the
+  notice that they are the older route, had no `#`, and GitHub refused the whole file; the code blocks of the
+  [get-listed page](https://atsp-protocol.github.io/x402-conformance/get-listed/) began with the word `yaml` and had an empty line
+  after each line. If you copied one of the three from 1.8.0 or 2.0.0, put a `#` before that first line, or take the word out.
+
+- XC-93: the table of runs in docs/MATRIX.md and docs/compat-matrix.json reads a facilitator's run by arrangement check by check; it
+  would have said 0 of 1 for one that passed. A run by arrangement stands there with the project's name and version as the run says
+  them, no longer cut at the last hyphen of its name.
 
 ## 2.0.0 (2026-12-22)
 - XC-304: the 100-agent harness paces itself at half of the hosted limit for one client (300 MCP calls a minute); it was

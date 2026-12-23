@@ -1,14 +1,20 @@
-// A resource server for R15, no settlement when the paid handler fails, on @x402/core's x402HTTPResourceServer with
-// the exact scheme on Solana devnet or Base Sepolia. Four paid GET routes ($0.01 each):
+// A resource server for R15 and R33, no settlement when the paid handler fails or refuses, on @x402/core's x402HTTPResourceServer with
+// the exact scheme on Solana devnet or Base Sepolia. Six paid routes ($0.01 each), on GET
+// or on the method the caller names:
 //   /ok      the handler answers 200 (the control)
 //   /fail    the handler answers 500
 //   /moved   the handler answers 302 with a Location
 //   /throws  the handler throws
+//   /refuses the handler answers 400: something is wrong with the order
+//   /cannot  the handler answers 422: it can't read the order
 // The control runs the handler first and settles only when it answered 2xx, so a failed, redirected or thrown request
 // is never charged (V2 6.1: in the authorization flow funds move only after the resource completes successfully).
 // DELIVERY_FAULT shows what R15 catches:
 //   settle_first      settles once /verify passes, then runs the handler (serve-after-settle)
 //   settle_below_400  runs the handler first but settles anything below 400, so a redirect is charged
+// and, of the same shape, what R33 catches; both say nothing of the settlement in their answer:
+//   settle_unnamed    settles once /verify passes, then runs the handler
+//   settle_below_500  runs the handler first but settles anything that is not a 5xx
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { HTTPFacilitatorClient, x402HTTPResourceServer, x402ResourceServer } from "@x402/core/server";
@@ -18,7 +24,7 @@ import { ExactEvmScheme } from "@x402/evm/exact/server";
 
 export const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 export const BASE_SEPOLIA = "eip155:84532";
-export const DELIVERY_FAULTS = ["settle_first", "settle_below_400"] as const;
+export const DELIVERY_FAULTS = ["settle_first", "settle_below_400", "settle_unnamed", "settle_below_500"] as const;
 export type DeliveryFault = "" | (typeof DELIVERY_FAULTS)[number];
 
 interface Out { status: number; headers: Record<string, string>; body: unknown }
@@ -27,13 +33,17 @@ const HANDLERS: Record<string, () => Out> = {
   "/ok": () => ({ status: 200, headers: {}, body: { content: "paid content" } }),
   "/fail": () => ({ status: 500, headers: {}, body: { error: "the handler failed" } }),
   "/moved": () => ({ status: 302, headers: { location: "/ok" }, body: { moved: "/ok" } }),
+  "/refuses": () => ({ status: 400, headers: {}, body: { error: "the order names no such item" } }),
+  "/cannot": () => ({ status: 422, headers: {}, body: { error: "the order can't be read" } }),
   "/throws": () => { throw new Error("the handler threw"); },
 };
 
-export interface DeliveryServer { base: string; close(): Promise<void>; handled: Record<string, number> }
+/** What a request brought: the method, its content type, its body, and whether a payment came with it. */
+export interface Asked { method: string; path: string; type?: string; body: string; paid: boolean }
+export interface DeliveryServer { base: string; close(): Promise<void>; handled: Record<string, number>; asked: Asked[] }
 
 export async function startDeliveryServer(facilitatorUrl: string, fault: DeliveryFault = "", network = DEVNET,
-    port = 0): Promise<DeliveryServer> {
+    port = 0, method = "GET"): Promise<DeliveryServer> {
   const rs = new x402ResourceServer(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 }));
   const evm = network === BASE_SEPOLIA;
   if (evm) rs.register(BASE_SEPOLIA, new ExactEvmScheme());
@@ -44,10 +54,10 @@ export async function startDeliveryServer(facilitatorUrl: string, fault: Deliver
     : { scheme: "exact", network, payTo: "11111111111111111111111111111112",
       price: { asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", amount: "10000" } };
   const routes: Record<string, unknown> = {};
-  for (const p of Object.keys(HANDLERS)) routes[`GET ${p}`] = { accepts, description: "delivery example" };
+  for (const p of Object.keys(HANDLERS)) routes[`${method} ${p}`] = { accepts, description: "delivery example" };
   const app = new x402HTTPResourceServer(rs, routes as any);
   await app.initialize();
-  const handled: Record<string, number> = {};
+  const handled: Record<string, number> = {}, asked: Asked[] = [];
   const run = (path: string): Out => {
     handled[path] = (handled[path] ?? 0) + 1;
     try { return HANDLERS[path](); } catch (e) { return { status: 500, headers: {}, body: { error: String(e).slice(0, 100) } }; }
@@ -68,29 +78,33 @@ export async function startDeliveryServer(facilitatorUrl: string, fault: Deliver
     };
     try {
       const paymentHeader = adapter.getHeader("payment-signature") ?? adapter.getHeader("x-payment");
+      let body = "";
+      for await (const c of rq) body += c;
+      asked.push({ method: adapter.getMethod(), path: url.pathname, type: adapter.getHeader("content-type"), body, paid: paymentHeader !== undefined });
       const r = await app.processHTTPRequest({ adapter, path: url.pathname, method: adapter.getMethod(), paymentHeader });
       if (r.type === "no-payment-required") return send({ status: 404, headers: {}, body: { error: "not found" } });
       if (r.type === "payment-error") return send({ status: r.response.status, headers: r.response.headers, body: r.response.body });
       const settle = async () => {
         try { return await app.processSettlement(r.paymentPayload, r.paymentRequirements, r.declaredExtensions); } catch { return null; }
       };
-      if (fault === "settle_first") {
+      if (fault === "settle_first" || fault === "settle_unnamed") {
         const s = await settle();
         if (!s?.success) return send({ status: 402, headers: {}, body: { error: "settlement failed" } });
         const o = run(url.pathname);
-        return send({ ...o, headers: { ...o.headers, ...s.headers } });
+        return send(fault === "settle_unnamed" ? o : { ...o, headers: { ...o.headers, ...s.headers } });
       }
       const o = run(url.pathname);
-      const charge = fault === "settle_below_400" ? o.status < 400 : o.status >= 200 && o.status < 300;
+      const below = ({ settle_below_400: 400, settle_below_500: 500 } as Record<string, number>)[fault];
+      const charge = below ? o.status < below : o.status >= 200 && o.status < 300;
       if (!charge) return send(o);
       const s = await settle();
       if (!s?.success) return send({ status: 402, headers: {}, body: { error: "settlement failed" } });
-      return send({ ...o, headers: { ...o.headers, ...s.headers } });
+      return send(fault === "settle_below_500" ? o : { ...o, headers: { ...o.headers, ...s.headers } });
     } catch (e) {
       send({ status: 500, headers: {}, body: { error: String(e).slice(0, 200) } });
     }
   });
   await new Promise<void>((ok) => server.listen(port, "127.0.0.1", ok));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return { base, handled, close: () => new Promise((ok) => { server.closeAllConnections(); server.close(() => ok()); }) };
+  return { base, handled, asked, close: () => new Promise((ok) => { server.closeAllConnections(); server.close(() => ok()); }) };
 }

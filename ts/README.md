@@ -7,7 +7,7 @@ is historical: it grades Base Sepolia too. The double never touches a chain, a k
 
 ```
 npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --out results.json
-npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --full   # + R12, R16, R17, R18, R23, R27, R28, R30
+npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --full   # + R12, R16, R17, R18, R23, R27, R28, R30, R35
 npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --browser   # + R32: a page in a browser can read the payment (a warning, never a failed run)
 npx -y x402-conformance-svm resource --url https://your.api/paid --out answer.json   # P1-P7, P11, P12, P15 (P13 with bazaar; P14 with --method POST --body FILE): one unpaid request, any network
 npx -y x402-conformance-svm live --url https://your.api/paid --out live.json       # P1-P7, P11-P13, P15, R24 (+ R16a with --operator-permission off loopback), 5 s apart
@@ -93,7 +93,8 @@ same payment-identifier id (and `Idempotency-Key`); R20b resends the same signed
 settled once and the retry must get the earlier result or a `PAYMENT-RESPONSE` naming the first transaction. A stock
 `@x402/express` server passes when it keeps an idempotency record keyed by the request
 ([example/retry-server.ts](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/retry-server.ts));
-with no record it pays twice. `checkClientRetry(client, url, double)` grades a client's own retry the same way: it must
+with no record it pays twice. R20d sends a payment again whose first try died in the verification, before anything was
+settled: it must be served and charged once (a warning). `checkClientRetry(client, url, double)` grades a client's own retry the same way: it must
 resend the payment or keep the payment id.
 
 **From code only: R12, R13, R15, R16, R16a, R22, R23, R24 and C1 to C3 (1.5.0), and R21 (1.7.0).** These checks are exports of the
@@ -106,7 +107,7 @@ them.
 |---|---|---|
 | R12 | `probeParallel(url, double, { parallel? })` | settle one payment-identifier id once when eight requests carry it at the same time, each with a fresh payment, and name that settlement in every served answer |
 | R13 | `probeReplicas(urlA, urlB, double)` | settle one payment-identifier id once across two replicas: sent to one, then the other, then both at once |
-| R15 | `probeDelivery({ error, redirect, throws }, double)` | not settle, and send no `PAYMENT-RESPONSE`, when the paid handler answers 5xx, redirects or throws |
+| R15 | `probeDelivery({ error, redirect, throws }, double)`; `{ method, body, contentType }` for routes paid on POST | not settle, and send no `PAYMENT-RESPONSE`, when the paid handler answers 5xx, redirects or throws |
 | R16 | `probeHead(url, double)` | not settle a paid `HEAD`: no 2xx, no `/settle` call, no `PAYMENT-RESPONSE` |
 | R16a | `probeUnpaidHead(url)` | answer an unpaid `HEAD` with the same 402 and `PAYMENT-REQUIRED` offer as `GET`, or refuse it with 405, so it never reaches the handler |
 | D1 | `checkDiscovery(facilitatorUrl)` | serve `/discovery/resources` and `/discovery/search` in the V2 section 8 shapes, with complete items, and honour `limit` and the `network` filter. GET only, no double |
@@ -119,6 +120,7 @@ them.
 | R23 | `probeAbort(url, double)` | not charge a client that disconnects while `/settle` is in flight, or charge it once and give a resend of the same payment the settled result |
 | R24 | `probeMalformedHeader(url, double)` | answer twelve malformed `PAYMENT-SIGNATURE` values with 402 or 400 and a structured error, never a 5xx, a dropped connection or the content |
 | R25 | `probeSettleFault(url, double, { hook })` | when a step after a successful settlement fails, serve anyway, or answer with the transaction named in PAYMENT-RESPONSE or the body, never a bare error; runs only with your server's fault hook on loopback |
+| R33 | `probeRefusedOrder(url, double)`, a route whose handler refuses the request with a 4xx; `{ method, body, contentType }` for a route paid on POST | settle nothing for an order it refuses, or name the transaction in PAYMENT-RESPONSE or the body (a warning) |
 | X1 | `checkMcpPaymentRequired({ url, tool })` | answer an unpaid call of a paid MCP tool with a tool result: `isError: true`, the `PaymentRequired` object in `structuredContent` and the same JSON in `content[0].text` (MCP transport). Sends no payment |
 | X2 | `probeMcpTransport({ url, tool }, double)` | return a paid MCP tool's result only on a final first-time settle, with `_meta["x402/payment-response"]`, and nothing on a `/settle` timeout, a broken answer, `settlement_pending`, a failed settle or a duplicate |
 | C1 | `checkClientHandles402(client, url, double)` | never hand a 402 to its caller as a success: pay and get a 2xx, or reject with an error |
@@ -130,7 +132,14 @@ them.
 | C8 | `checkClientHeaderEncoding(client, url, double)` | send `PAYMENT-SIGNATURE` as base64-encoded JSON, never raw JSON or another encoding |
 | C10 | `checkClientEchoesExtensions(client, url, double)` | send back every extension the route offered, with the info it received unchanged; what you add is no fault |
 | C11 | `checkClientStopsPaying(client, url)` | stop after two payments when the seller answers 402 to every paid request (a warning: the specification sets no number) |
+| C12 | `checkClientKeepsTerms(client, { holds })` | sign no payment for other terms than the ones it was given before it asked; only the terms in `holds` are graded |
 | W1-W3 | `probeSiwx(url, double)` | on a paid route that declares sign-in-with-x: check `domain` and `uri` against the configured origin, never `Host` (W1); take each nonce once (W2); refuse a stale, future or expired message (W3). Needs `@x402/extensions` and `viem` |
+
+The server checks run from the command line too, each with what it needs:
+[USING.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md#run-the-server-checks-that-need-more-than-one-route).
+
+C1 to C8 and C10 to C12 also run from the command line, against a client that is a program:
+`npx -y x402-conformance-svm client --start "<command>"` (`--help` says what the command gets and prints).
 
 C2 and C3 take `{ signsPayments: false }` for a client that has no payment path by design: if it signs nothing the
 check is `not_applicable` (N/A in reports, never a failure); if it signs anyway it is graded as usual.
@@ -161,6 +170,10 @@ throws for a failing server; `start` may also return a promise. `expect.extend(x
 the same message for node:test. `saveReport(report, { dir?, share?, stack? })` writes the report to `dir`, else
 `X402CONF_REPORT_DIR`, else `./x402-conformance`, with `share: true` also an anonymised corpus case, and returns the paths
 and the share link. `checkPaymentRequired(url)` is exported here too.
+
+**In your own server.** `x402-conformance-svm/monitor` counts how your payments end (settled, refused or unknown), from the
+SDK's two settle hooks. It sends nothing and is no check:
+[docs/MONITOR.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/MONITOR.md).
 
 **Exit codes.** 0 nothing failed; 1 a check failed; 2 usage error, or the run couldn't complete (a port in use, your server
 exited or never answered); 3, only with `--fail-on-unsupported`, unsupported: your server offers no network the probe grades, or a check could not run

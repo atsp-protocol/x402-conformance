@@ -27,14 +27,53 @@ The same server runs from the Docker image, which starts it on stdio when given 
 | `x402_stop_facilitator_double` | none | stops the double |
 | `x402_explain_check` | `id`, for example `R3`, `P5` or `R11a` | what a check tests and how to fix a failure, from docs/FIXES.md |
 | `x402_share_case` | `report` from another x402 tool; optional `framework`, `sdk`, `sdk_version`, `network` | an anonymised corpus case and a pre-filled issue link; nothing is sent, the user decides |
+| `x402_adoption_plan` | `path`, optional: `ci` (the default) or `listing` | the adoption plan for that path: its steps, every placeholder with its rule, the files to write, what only the user may do, and the stop rules. It returns the plan and does nothing else: no request, no write, no consent recorded |
 | `x402_adopt` | none | the adoption plan (agent/adopt.json) once the user has asked to adopt; with no recorded request it asks the user through the client (MCP elicitation) first. It never lists a project: the first pull request adds a CI check only, and a listing is the user's own merge of a second one |
-| `x402_full_run` | `url`, http or https; `facilitator`, optional (`operator_permission` is accepted and unlocks nothing) | hosted surface only, when its paid tier is on: the Full External Assessment of one URL, read-only: P1-P7 from one unpaid GET, plus one GET per origin for its [permission record](#hosted-permission-record); with that record, R16a (an unpaid HEAD), R24 (malformed payment headers) and, for a facilitator, D1 (its discovery endpoints). Local or self-hosted runs cover the rest of the suite. Paid through x402 on testnets only, free inside a project's free-run window; it never pays the target |
+| `x402_full_run` | `url`, http or https; `facilitator`, optional (`operator_permission` is accepted and unlocks nothing) | hosted surface only, when its paid tier is on: the Full External Assessment of one URL, read-only: P1-P7, P11-P13 and P15 from one unpaid GET, plus one GET per origin for its [permission record](#hosted-permission-record); with that record, R16a (an unpaid HEAD), R24 (malformed payment headers) and, for a facilitator, D1 (its discovery endpoints). Local or self-hosted runs cover the rest of the suite. Paid through x402 on testnets only, free inside a project's free-run window; it never pays the target |
 
 ### Hosted, without MCP
 
 `GET https://mcp.x402conformance.dev/check?url=<paid URL>` answers the report `x402_check_payment_required` gives, as
 JSON, free. Percent-encode the URL. [openapi.json](https://mcp.x402conformance.dev/openapi.json) describes every hosted
 HTTP route.
+
+### When the hosted server refuses
+
+A 429 (more than 600 requests a minute from one address, or 6,000 to the whole service) and a 503 (no slot came free, the service is starting, or it did not
+answer) carry the same facts in the JSON body and as headers. On a JSON-RPC answer they are in `error.data` too, and on a tool's
+"busy" result in `_meta["x402-conformance/refusal"]`.
+
+| field | header | meaning |
+|---|---|---|
+| `ran` | `X-Ran` | `false`: nothing ran. `null` (`unknown`): the request was passed on and no answer came back, so it is not known |
+| `not_done` | | what did not happen, in words; for a paid request also that nothing was charged |
+| `retry_after_s` | `Retry-After` | when to come back |
+| `request_id` | `X-Request-Id` | an id to quote. Send your own, 32 hexadecimal digits in lower case, and it is used |
+
+### When a paid run is not served
+
+`x402_full_run` and `GET /full-run` take one payment for one run. An answer that is no run carries these fields, in the
+JSON body of the route and in `_meta["x402-conformance/payment-state"]` of the tool:
+
+| field | meaning |
+|---|---|
+| `state` | `not_charged`, `running`, `settled` or `unknown` |
+| `transaction` | the transaction, when the facilitator just named one; else null |
+| `retry_same_payment`, `retry_after_s` | send the same payment again, and when |
+| `code`, `valid_until` | a code for one free run, and how long it is good |
+
+- `unknown`: the facilitator's answer was lost or the settlement is still under way. Do not make a second payment. Look at
+  the transaction or your balance, and send the same payment again.
+- `settled`: the payment was charged. If the result did not reach you, send the same payment again within ten minutes: it
+  is refused with a `code`. Send the code instead of a payment, in the header `X402-FREE-RUN-CODE` or as
+  `_meta["x402-conformance/free-run-code"]`, for one free run of any URL.
+- The answer to a payment that was sent before can carry `run_id`: the `X-Request-Id` of the request whose run it belongs to.
+  Every answer of the server carries that header.
+- What stays: if you leave, or the container dies, while the settlement is under way, you can be charged without an answer.
+  The code is for that, but a container that has restarted, or another one, knows nothing of your payment, and after ten
+  minutes it is forgotten. The server cannot know whether an answer arrived, so whoever paid can take the free run. A caller
+  who has left is not charged as far as the server can see it. Whether it always sees one who
+  hangs up at Cloudflare's edge is not known; the one who did in a trial with test money, on 22 Dec 2026, was not charged.
 
 ### Hosted permission record
 

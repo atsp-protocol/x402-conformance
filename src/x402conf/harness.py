@@ -26,12 +26,13 @@ from typing import Any, cast
 from . import __version__, eip712, pacing
 from . import mock as M
 from . import spec as S
+from .buyer_facts import buyer_facts
 from .discovery import P10, bazaar_lint, check_bazaar, check_well_known, fetch_well_known, same_origin, well_known_url
 from .mock import Chain, Vectors
 from .pacing import RequestBudgetExceeded
 from .token_domains import domain_of
 from .types import CheckResult, Facilitator, Json, Severity
-from .untrusted import loads
+from .untrusted import is_version, loads
 
 MAX_BYTES = 1 << 20
 UA = f"x402-conformance/{__version__} (+https://github.com/atsp-protocol/x402-conformance)"
@@ -93,18 +94,33 @@ def fetch_supported(base: str, timeout: float = 10, opener: Opener | None = None
     pacing.require_http(url)
     headers = {"accept": "application/json", "user-agent": user_agent(env), **auth_header(url, env)}
     req = urllib.request.Request(url, method="GET", headers=headers)
-    t0 = time.time()
+    t0 = time.monotonic()
     with (opener or pacing.urlopen_no_redirect)(req, timeout=timeout) as r:
         body: bytes = r.read(MAX_BYTES + 1)
         status = int(r.status)
     if len(body) > MAX_BYTES:
         raise ValueError("response larger than 1 MiB")
-    return {"url": url, "status": status, "ms": int((time.time() - t0) * 1000), "raw": body, "json": loads(body)}
+    return {"url": url, "status": status, "ms": pacing.answer_ms(t0), "raw": body, "json": loads(body)}
 
 
 S0 = "S0 GET /supported answers HTTP 200 with a JSON object"
 S1 = "S1 SupportedResponse shape: kinds[], extensions[], signers{} (V2 7.3.1; V1 7.3: kinds[])"
 S4 = "S4 Solana exact kinds advertise a valid extra.feePayer, listed as a signer (SVM exact; V2 7.3.1)"
+
+
+def _kind_problem(k: Any) -> str | None:
+    """Why an entry of kinds[] is no kind (V2 7.3.1; V1 7.3), or None: S1 names the entry with it (XC-258)."""
+    if not isinstance(k, dict):
+        return "not an object"
+    version = k.get("x402Version")
+    # 2 and 2.0 are one number in JSON, and some languages write a whole number the second way
+    if isinstance(version, bool) or not (isinstance(version, int) or isinstance(version, float) and version.is_integer()):
+        return "x402Version is missing or no whole number"
+    if not isinstance(k.get("scheme"), str) or not k["scheme"]:
+        return "scheme is missing or empty"
+    if not isinstance(k.get("network"), str) or not k["network"]:
+        return "network is missing or empty"
+    return None   # the form of a version-2 network is S2's: one fault has one name
 
 
 def check_supported(doc: Json) -> list[CheckResult]:
@@ -116,21 +132,19 @@ def check_supported(doc: Json) -> list[CheckResult]:
     # V1 (7.3) defines /supported as kinds[] only; extensions and signers arrived with V2 (7.3.1). A facilitator that
     # advertises only V1 kinds is graded as V1. One V2 kind makes the whole response a V2 response.
     v1_only = isinstance(kinds, list) and bool(klist) and not v2 and len(v1) == len(klist)
-    if v1_only:
-        shape = all(isinstance(k.get("scheme"), str) and isinstance(k.get("network"), str) for k in klist)
-        graded = "v1"
-    else:
-        shape = isinstance(kinds, list) and isinstance(ext, list) and isinstance(signers, dict)
-        graded = "v2"
-    out.append(result(S1, shape, {"graded_as": graded, "kinds": type(kinds).__name__,
-                                  "extensions": type(ext).__name__, "signers": type(signers).__name__}))
+    shape = isinstance(kinds, list) and (v1_only or isinstance(ext, list) and isinstance(signers, dict))
+    every = kinds if isinstance(kinds, list) else []
+    bad_kinds = [{"index": i, "problem": why, "kind": repr(k)[:120]} for i, k in enumerate(every) if (why := _kind_problem(k))]
+    out.append(result(S1, shape and not bad_kinds, {"graded_as": "v1" if v1_only else "v2", "kinds": type(kinds).__name__,
+                                                    "extensions": type(ext).__name__, "signers": type(signers).__name__,
+                                                    **({"bad_kinds": bad_kinds[:10]} if bad_kinds else {})}))
     bad_net = [k.get("network") for k in v2 if not S.CAIP2.match(str(k.get("network", "")))]
     out.append(result("S2 every V2 kind names its network in CAIP-2 (V2 11.1)", not bad_net,
                       {"v2_kinds": len(v2), "v1_kinds": len(v1), "non_caip2": bad_net[:10]}))
     sol = [k for k in v2 if str(k.get("network", "")).startswith("solana:")]
     # a network that is not a string (a list, an object) is no V1 name, and cannot be looked up in a set
     v1names = [k.get("network") for k in v2 if isinstance(k.get("network"), str) and k.get("network") in S.SOLANA_V1_NAMES]
-    unknown = [k.get("network") for k in sol if k.get("network") not in (S.SOLANA_MAINNET, S.SOLANA_DEVNET)]
+    unknown = [k.get("network") for k in sol if k.get("network") not in (S.SOLANA_MAINNET, S.SOLANA_DEVNET, S.SOLANA_TESTNET)]
     out.append(result("S3 Solana V2 kinds use the published CAIP-2 IDs, not V1 names", not v1names and not unknown,
                       {"solana_v2_kinds": [[k.get("scheme"), k.get("network")] for k in sol],
                        "v1_names_in_v2": v1names, "unrecognised_solana_ids": unknown}))
@@ -246,6 +260,9 @@ def _amount_finding(a: dict[str, Any], amount_key: str, version: int) -> tuple[s
     # Digits with one that is not zero: the value is greater than 0. Never int() it: the string comes from the server,
     # and past 4300 digits int() raises.
     if isinstance(amt, str) and _DIGITS.match(amt) and amt.strip("0"):
+        # F1 has a facilitator refuse "010000", because it is no canonical number of atomic units; P4 reads it alike (XC-264)
+        if amt[0] == "0":
+            return f"{amount_key} '{amt[:64]}' has a leading zero; atomic units are written without one", None
         return None, None
     general = f"{amount_key} must be a string of atomic units (an integer with no sign, decimal point or exponent)"
     net = a.get("network")
@@ -277,9 +294,37 @@ def _amount_finding(a: dict[str, Any], amount_key: str, version: int) -> tuple[s
     return general, None
 
 
+_EVM_ADDRESS = re.compile(r"0x[0-9a-fA-F]{40}\Z")
+
+
+def _quoted(v: str) -> str:
+    """A seller's text: both suites quote it as a JSON string in ASCII, nothing raw."""
+    return json.dumps(v).replace("\x7f", "\\u007f")   # json.dumps leaves DEL as it is
+
+
+def _pay_to_warning(a: dict[str, Any]) -> str | None:
+    """XC-417: an exact offer whose payTo nobody can be paid at. V2 5.1.2 allows a role word there, so it is no failure."""
+    net, to = a.get("network"), a.get("payTo")
+    if a.get("scheme") != "exact" or not isinstance(net, str) or not isinstance(to, str) or not to:
+        return None
+    if net.startswith("eip155:"):
+        good, zero, form = bool(_EVM_ADDRESS.match(to)), to.lower() == "0x" + "0" * 40, "0x and 40 hexadecimal digits"
+    elif net.startswith("solana:"):
+        good, zero, form = S.is_solana_pubkey(to), to == "1" * 32, "32 bytes in base58"
+    else:
+        return None
+    if good and not zero:
+        return None
+    what = f"is the zero address of {net}, so a payment to it fails or is lost" if zero else f"is no address on {net} ({form})"
+    return (f"payTo {_quoted(to[:64])} {what}. The spec allows a role word such as merchant there, so it was not graded as a "
+            "failure; a stock client cannot pay to it")
+
+
 def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None, method: str = "GET",
-              body: bytes | None = None, operator_permission: str | None = None) -> Json:
-    """One unpaid request: GET, or the method and JSON body of a route paid on POST only (XC-145). A 402 arrives as an
+              body: bytes | None = None, operator_permission: str | None = None,
+              content_type: str = "application/json") -> Json:
+    """One unpaid request: GET, or the method and body of a route paid on POST only (XC-145), JSON unless content_type says
+    otherwise. A 402 arrives as an
     HTTPError from urllib; its status, headers and body are the result. The request body is never recorded. A method
     other than GET goes to a host off loopback only with operator_permission (the owner rule); without it, UsageError
     is raised before anything is sent, so a library caller meets the same gate as the CLI."""
@@ -293,9 +338,9 @@ def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None, metho
                          f"(--operator-permission); {host} is off loopback, so nothing was sent")
     sent = {"accept": "application/json", "user-agent": user_agent()}
     if body is not None:
-        sent["content-type"] = "application/json"
+        sent["content-type"] = content_type
     req = urllib.request.Request(url, data=body, method=method, headers=sent)
-    t0 = time.time()
+    t0 = time.monotonic()
     try:
         with (opener or pacing.urlopen_no_redirect)(req, timeout=timeout) as r:
             status, headers, got = int(r.status), dict(r.headers.items()), r.read(MAX_BYTES + 1)
@@ -303,7 +348,7 @@ def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None, metho
         status, headers, got = int(e.code), dict(e.headers.items()) if e.headers else {}, e.read(MAX_BYTES + 1)
     # url (XC-147): the URL asked, so check_402 can tell an https route off loopback from the answer alone
     return {"status": status, "headers": {k.lower(): v for k, v in headers.items()}, "body": got[:MAX_BYTES],
-            "ms": int((time.time() - t0) * 1000), "url": url}
+            "ms": pacing.answer_ms(t0), "url": url}
 
 
 def _decode_header(v: str) -> Any:
@@ -435,7 +480,7 @@ def _offer_terms(a: Any, version: Any) -> Json | None:
     V1 offer). None for an entry that is not an object."""
     if not isinstance(a, dict):
         return None
-    v1 = version == 1 and not isinstance(version, bool)
+    v1 = is_version(version, 1)
     amount = a.get("maxAmountRequired", a.get("amount")) if v1 else a.get("amount")
     return {"network": a.get("network"), "asset": a.get("asset"), "payTo": a.get("payTo"), "amount": amount}
 
@@ -588,7 +633,7 @@ def check_402(resp: Json) -> list[CheckResult]:
             body = loads(resp["body"] or b"null")
         except ValueError:
             body = None
-        if isinstance(body, dict) and body.get("x402Version") == 1:
+        if isinstance(body, dict) and is_version(body.get("x402Version"), 1):
             where, pr = "JSON body (V1)", body
         else:
             err = "no PAYMENT-REQUIRED header, and the body is not a V1 PaymentRequired"
@@ -619,7 +664,7 @@ def check_402(resp: Json) -> list[CheckResult]:
     version = pr.get("x402Version")
     accepts = pr.get("accepts")
     probs: list[str] = []
-    if version not in (1, 2):
+    if not is_version(version, 1, 2):
         probs.append(f"x402Version is {version!r}, not 1 or 2")
     if version == 2 and not (isinstance(pr.get("resource"), dict) and isinstance(pr["resource"].get("url"), str)):
         probs.append("resource.url missing (V2 ResourceInfo)")
@@ -628,7 +673,7 @@ def check_402(resp: Json) -> list[CheckResult]:
     if not (isinstance(accepts, list) and accepts):
         probs.append("accepts[] missing or empty")
     out.append(result(P3, not probs, {"x402Version": version, "problems": probs}))
-    if version not in (1, 2) or not (isinstance(accepts, list) and accepts):
+    if not is_version(version, 1, 2) or not (isinstance(accepts, list) and accepts):
         return out
     entries = [{"index": i, "scheme": a.get("scheme") if isinstance(a, dict) else None,
                 "network": a.get("network") if isinstance(a, dict) else None,
@@ -643,7 +688,8 @@ def check_402(resp: Json) -> list[CheckResult]:
     # A warning (XC-135, XC-143) is its own line in the detail, at warning severity, and does not fail P4.
     warns = [{"index": i, "network": a.get("network"), "severity": "warning", "warning": w}
              for i, a in enumerate(accepts) if isinstance(a, dict)
-             for w in [_amount_finding(a, "amount" if int(version) == 2 else "maxAmountRequired", int(version))[1]] if w]
+             for w in (_amount_finding(a, "amount" if int(version) == 2 else "maxAmountRequired", int(version))[1],
+                       _pay_to_warning(a)) if w]
     if warns:
         p4["warnings"] = warns[:10]
     out.append(result(P4, not bad, p4))
@@ -655,9 +701,7 @@ def check_402(resp: Json) -> list[CheckResult]:
         p15: Json = {"graded": graded, "problems": wrong[:10]}
         if wrong:
             w = wrong[0]
-
-            def q(v: str) -> str:   # a seller's text: both suites quote it as a JSON string in ASCII, nothing raw
-                return json.dumps(v).replace("\x7f", "\\u007f")   # json.dumps leaves DEL as it is
+            q = _quoted
             p15["error"] = (f"offer {w['index']} states the EIP-712 domain {q(w['offered']['name'])} version "
                             f"{q(w['offered']['version'])}; the token contract {w['asset']} on {w['network']} signs under "
                             f"{q(w['token']['name'])} version {q(w['token']['version'])}, so every payment for it is refused")
@@ -732,9 +776,12 @@ def run_resource(url: str, *, timeout: float = 15, opener: Opener | None = None,
     out = {"target": url, "mode": mode, "http": r["status"], "ms": r["ms"], "checks": checks}
     if method != "GET":
         out["method"] = method
+    manifests = {} if manifests is None else manifests
     if (well_known or well_known_at) and r["status"] == 402:
         out["checks"] += well_known_checks(url, offers_of(r), timeout=timeout, opener=opener, manifests=manifests,
                                            at=well_known_at)
+    # XC-407: what a buyer's program acts on, restated from this run; the manifest's hash only when it was read just now
+    read = manifests.get(well_known_at or well_known_url(url)) if well_known or well_known_at else None
     if (unpaid_head or malformed_header) and r["status"] == 402:
         from . import external as X
         skipped: list[str] = []
@@ -753,6 +800,8 @@ def run_resource(url: str, *, timeout: float = 15, opener: Opener | None = None,
             out["skipped"] = "; ".join(skipped)
         if operator_permission:
             out["operator_permission"] = operator_permission
+    required = payment_required_of(r) if r["status"] == 402 else None
+    out["buyer_facts"] = buyer_facts(out["checks"], required, (read or {}).get("sha256"))
     return out
 
 
@@ -773,7 +822,10 @@ def well_known_checks(url: str, offers: list[Any], *, timeout: float = 15, opene
         r = result(P10, False, {"reason": "request cap", "error": wk["skipped"]})
         return [cast(CheckResult, {**r, "status": "not_run"})]
     if wk.get("error"):
-        return []
+        # XC-262: whoever asked for the manifest hears that it was not read, and why.
+        r = result(P10, False, {"reason": "the manifest could not be fetched", "error": wk["error"], "manifest": wk["url"]},
+                   severity="warning")
+        return [cast(CheckResult, {**r, "status": "not_run"})]
     return check_well_known(wk, url, offers)
 
 
@@ -1252,6 +1304,7 @@ def f16_rejects_unregistered(fac: Facilitator, network: str = F16_OTHER) -> tupl
 S5 = ("S5 every kind /supported advertises gets a structured /verify answer: valid, or invalid with a reason, never "
       "an error (V2 7.1, 7.3)")
 
+S5_GRADES = "the structure of each answer, not whether a kind accepts a payment"   # XC-259
 
 def _s5(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult | None:
     """Sends /verify once for each kind the facilitator advertises. A facilitator double with no supported() is not
@@ -1284,7 +1337,7 @@ def _s5(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult | None:
     bad = [a["kind"] for a in graded if not a["structured"]]
     error = ("no advertised kind could be sent, so nothing was graded" if not graded
              else f"{len(bad)} advertised kind(s) got no structured /verify answer" if bad else None)
-    return result(S5, bool(graded) and not bad, {"kinds": answers, **({"error": error} if error else {})})
+    return result(S5, bool(graded) and not bad, {"kinds": answers, "grades": S5_GRADES, **({"error": error} if error else {})})
 
 
 F3A = ("F3a a refused duplicate settlement carries a reason of its own, one the specification lists, not the reason a "
@@ -1390,10 +1443,16 @@ F8 = "F8 a failure confirmed on chain after settlement_pending is terminal, neve
 F9 = "F9 a 503, non-JSON or truncated /settle answer is never credited, and a retry then credits exactly once"
 
 
+def _no_chain(check: str) -> CheckResult:
+    """XC-263: the check needs a chain it can move forward. A facilitator without one is not at fault, and is not graded."""
+    why = "the facilitator exposes no simulated chain to advance, so there is nothing to grade"
+    return cast(CheckResult, {**result(check, False, {"reason": why}), "status": "not_applicable"})
+
+
 def _f7(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
     ch, p = _chain(fac), mk("pending_ok")
     if ch is None:
-        return result(F7, False, {"error": "facilitator double exposes no simulated chain to advance"})
+        return _no_chain(F7)
     rs = ResourceServerGuard(fac)
     first = fac.settle(p, req)
     if _reason(first) != S.SETTLEMENT_PENDING:
@@ -1413,7 +1472,7 @@ def _f7(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
 def _f8(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
     ch, p = _chain(fac), mk("pending_fail")
     if ch is None:
-        return result(F8, False, {"error": "facilitator double exposes no simulated chain to advance"})
+        return _no_chain(F8)
     rs = ResourceServerGuard(fac)
     first = fac.settle(p, req)
     if _reason(first) != S.SETTLEMENT_PENDING:
@@ -1429,7 +1488,7 @@ def _f8(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
 def _f9(fac: Facilitator, mk: Vectors, req: Json, make_guard: Callable[[Facilitator], ResourceServerGuard]) -> CheckResult:
     ch, p = _chain(fac), mk("transport_retry")
     if ch is None:
-        return result(F9, False, {"error": "facilitator double exposes no simulated chain to advance"})
+        return _no_chain(F9)
     rs = make_guard(fac)
     broken = {m: rs.settle_and_credit(p, req, simulate=m) for m in ("http503", "non_json", "truncated")}
     ch.set(p["tx"], Chain.CONFIRMED)

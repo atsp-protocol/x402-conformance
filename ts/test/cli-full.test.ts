@@ -46,7 +46,7 @@ function resultIds(r: Run, out: string): Set<string> {
   return new Set(results.map((x: any) => String(x.check).split(" ")[0]));
 }
 
-test("probe --full runs R12, R16, R17, R18, R23, R27, R28 and R30 against the bundled example server", async () => {
+test("probe --full runs R12, R16, R17, R18, R23, R27, R28, R30 and R35 against the bundled example server", async () => {
   const [port, dport] = await twoPorts();
   const out = join(tmpdir(), `x402-cli-full-${process.pid}.json`);
   try {
@@ -54,7 +54,7 @@ test("probe --full runs R12, R16, R17, R18, R23, R27, R28 and R30 against the bu
       "--start", `PORT=${port} EXAMPLE_NETWORK=eip155:84532 node ${SERVER}`, "--full",
       "--port", String(dport), "--network", "eip155:84532", "--out", out]);
     const ids = resultIds(r, out);
-    for (const id of ["R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30"]) {
+    for (const id of ["R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30", "R35"]) {
       assert.ok(ids.has(id), `missing ${id}: ${[...ids].join(",")}\n${why(r)}`);
     }
   } finally { rmSync(out, { force: true }); }

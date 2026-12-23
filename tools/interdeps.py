@@ -271,7 +271,7 @@ def versions(root: str, at: str | None = None) -> dict[str, str]:
 # (id, kind, globs, what). The first component whose glob matches a file owns it, so specific ones come first.
 COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("interdeps", "code", ("tools/interdeps.py",), "this map's generator, drift check and PR gate"),
-    ("governance", "doc", ("GOVERNANCE.md", "tools/check_ids.py"),
+    ("governance", "doc", ("GOVERNANCE.md", "tools/check_ids.py", "tools/check_admission.py"),
      "how the project is run, and the tool that writes and checks the stable check-id registry"),
     ("spec-anchors", "code", ("tools/spec_anchors.py",),
      "pins each normative check id to a line of the vendored upstream spec and checks the USENIX crosswalk"),
@@ -282,18 +282,56 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("launch-page", "code", ("tools/launch_page.py", "docs/LAUNCH.md"),
      "XC-295: the launch write-up, built only from published matrix rows with a listing consent record"),
     ("launch-page-tests", "test", ("tests/test_launch_page.py",), "the launch page's four tests"),
+    ("load-page", "code", ("tools/load_page.py", "docs/LOAD.md"),
+     "XC-362: the page of the load runs, one row for each record, written from the records"),
+    ("load-page-tests", "test", ("tests/test_load_page.py",), "the load page's six tests"),
     ("agent-load", "code", ("tools/agent_load.py", "evidence/agent-load/**"),
      "XC-304: one live run of 100 simulated agents on our hosted surfaces, and its record"),
     ("agent-load-tests", "test", ("tests/test_agent_load.py",), "the 100-agent harness, against loopback doubles"),
+    ("paid-front", "code", ("tools/paid_front_image.py",), "the paid route behind the front's own code, with the real image"),
+    ("open-cells", "code", ("tools/open_cells.py", "docs/site/open-cells.json"),
+     "XC-391: the open cells of the coverage in one list, and a roadmap that calls nothing future that has shipped"),
+    ("open-cells-tests", "test", ("tests/test_open_cells.py",), "the open cells and the roadmap gate, with planted lines"),
     ("cold-start", "code", ("tools/cold_start_probe.py", "evidence/cold-start/**"),
      "XC-356: one measured first call to the hosted MCP server after a start, and its record"),
+    ("keep-rows", "code", ("tools/keep_rows.py", ".github/workflows/matrix-row-keep.yml"),
+     "XC-427: open matrix rows stay mergeable, and a row check that breaks off is said in its issue"),
+    ("keep-rows-tests", "test", ("tests/test_keep_rows.py",), "XC-427: twelve tests on repositories made for them"),
+    ("adoption-numbers", "code",
+     ("tools/adoption_numbers.py", "docs/site/adoption/**", ".github/workflows/adoption-numbers.yml"),
+     "XC-376: the adoption page, its history of one line a week, and the workflow that opens a pull request with it"),
+    ("adoption-numbers-tests", "test", ("tests/test_adoption_numbers.py",), "XC-376: the adoption page's eight tests"),
+    ("ai-catalog", "code", ("tools/ai_catalog.py", "evidence/hosted-catalog/**"),
+     "XC-383: writes the hosted server's AI catalog and server card, reads both once after the deploy, and the record"),
+    ("ai-catalog-tests", "test", ("tests/test_ai_catalog.py",), "XC-383: the AI catalog's seven tests"),
+    ("hosted-plan", "code", ("tools/hosted_plan_probe.py", "evidence/hosted-plan/**"),
+     "XC-372: one read of the hosted adoption plan after the deploy that brings it, and its record"),
+    ("hosted-plan-tests", "test", ("tests/test_hosted_plan_probe.py",), "the hosted plan's probe, against loopback stand-ins"),
+    ("independence-tests", "test", ("tests/test_independence.py",),
+     "XC-409: what decides a listing, a row, a badge, a stamp or a verdict reads no payment, and the pages say so"),
     ("cold-start-tests", "test", ("tests/test_cold_start_probe.py",), "the cold-start probe, against loopback stand-ins"),
     ("agent-e2e", "code", ("tools/agent_e2e.py", "evidence/agent-e2e/**", ".github/workflows/agent-e2e-live.yml"),
      "XC-288: a fresh agent walks the entry points on loopback doubles and runs a demo check; XC-301: the same walk "
      "against the deployed surfaces, nightly; their transcripts"),
     ("agent-e2e-tests", "test", ("tests/test_agent_e2e.py",), "the agent walk's four tests"),
+    ("registry-live", "code", ("tools/registry_live.py", "registry/live.json", ".github/workflows/registry-live.yml"),
+     "XC-377: each entry of ours in a registry or directory with its state; the live ones are read back once a week"),
+    ("verifier", "code", ("verifier/verify-bundle.mjs", "docs/RESULT-BUNDLE.md"),
+     "XC-397: the format of a result bundle and a verifier that shares no code with the suite"),
+    ("verifier-tests", "test", ("verifier/test/**", "verifier/fixtures/**", "tests/test_result_bundle.py"),
+     "the verifier alone, against good and spoiled bundles, and held against the suite's own grades"),
+    ("signed-report-tests", "test", ("tests/test_signed_report.py",),
+     "XC-396: what the Action signs, and who signed a report somebody was given; gh is a stand-in"),
+    ("buyer-facts-tests", "test", ("tests/test_buyer_facts.py",),
+     "XC-407: buyer_facts restates results and nothing else, the same from both languages"),
+    ("json-numbers-tests", "test", ("tests/test_json_numbers.py",),
+     "XC-425: Infinity, NaN and a version of true, the same verdicts from both languages"),
+    ("registry-live-tests", "test", ("tests/test_registry_live.py",), "the read-back of our entries, against stand-ins"),
+    ("reviews", "code", ("tools/reviews.py", "reviews/**", "docs/REVIEWS.md", "docs/site/reviews.json"),
+     "XC-390: reviews of a check from outside the project, held to who opened the pull request, and their count"),
+    ("reviews-tests", "test", ("tests/test_reviews.py",), "the rules of a review, planted ones refused, and the pages"),
     ("uptime", "code", ("tools/uptime.py", ".github/workflows/uptime.yml"),
-     "XC-314: every 5 minutes, healthz, an MCP initialize and the Range's P1 on the hosts.json hosts; one issue opened "
+     "XC-314: about every 30 minutes, healthz, an MCP initialize and the Range's P1 on the hosts.json hosts; one issue opened "
      "on a failure and closed on recovery; the site reads the latest run"),
     ("uptime-tests", "test", ("tests/test_uptime.py",), "the uptime monitor's four tests"),
     ("oauth-tests", "test", ("tests/test_oauth.py",),
@@ -320,12 +358,24 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("catalog-walk-tests", "test", ("tests/test_every_route.py",), "the walk's four tests"),
     ("full-catalog-tests", "test", ("tests/test_full_catalog.py",),
      "XC-324: every public field of agent/catalog.json equals its source, one versioned shape, the same bytes everywhere"),
-    ("agent-surface", "code", ("tools/agent_surface.py", "AGENTS.md", "agent/**", "skills/**"),
+    ("agent-surface", "code", ("tools/agent_surface.py", "tools/schema_compat.py", "AGENTS.md", "agent/**", "skills/**"),
      "the machine-readable agent surface: the adoption workflow, the check catalogue and its templates, "
      "generated by tools/agent_surface.py and checked in CI"),
     ("coverage", "code", ("tools/build_coverage.py", "tools/coverage_ledger.py", "tools/evidence_guard.py",
                           "tools/release_gate.py", "docs/coverage-ledger.json"),
      "the generator of the check table in docs/COVERAGE.md, the coverage ledger checker and the shared evidence guard"),
+    ("stamp", "code", ("tools/stamp.mjs",),
+     "XC-399: makes a stamp from a signed passing url-mode run, in two commands around the owner's own signing"),
+    ("monitor-tests", "test", ("tests/test_monitor.py",), "XC-400: the monitor's page agrees with its code, four tests"),
+    ("adopt-kit", "code", ("tools/adopt_runner.py",),
+     "XC-371: the reference runner of the adoption workflow, its doubles, and the check of any agent's run"),
+    ("adopt-kit-tests", "test", ("tests/test_adopt_conformance.py",), "XC-371: the adoption kit\'s eight tests"),
+    ("skill-file-tests", "test", ("tests/test_skill_file.py",),
+     "XC-382: the skill file keeps to its format and names nothing that does not exist, five tests"),
+    ("adopt-placeholders-tests", "test", ("tests/test_adopt_placeholders.py",),
+     "XC-370: every placeholder of the adoption workflow says how its value is found and checked, five tests"),
+    ("adopt-steps-tests", "test", ("tests/test_adopt_steps.py",),
+     "XC-378: every step of the adoption workflow states all of its members, six tests"),
     ("surface", "code", ("tools/surface.py",),
      "the public-surface snapshot tool and its 1.7.0 compatibility baseline, checked in CI"),
     ("system-map", "code", ("tools/system_map.py",),
@@ -349,7 +399,7 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "the cross-SDK parity oracle: the runner, the report and one harness per SDK at the pinned upstream release"),
     ("devnet", "code", ("src/x402conf/devnet/**", "src/x402conf/fixtures/**"),
      "the devnet runner, its node helpers and fixtures"),
-    ("py-suite", "code", ("src/x402conf/**", "pyproject.toml", "tools/token_domains.py"),
+    ("py-suite", "code", ("src/x402conf/**", "pyproject.toml", "tools/token_domains.py", "tools/source_commit.py"),
      "the Python suite: CLI, harness, mock and package, and the reader of its token-domain table (XC-353)"),
     ("py-tests", "test", ("tests/**",), "the Python tests"),
     ("quickstarts", "code", ("tools/quickstart.sh", "examples/.gitignore", "examples/express/**", "examples/hono/**",
@@ -388,7 +438,7 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("compat-matrix", "code", ("tools/compat_matrix.py", "tools/row_from_evidence.py",
                                 "tools/maintainer_run.py", "tools/url_run.py", ".github/workflows/maintainer-run.yml",
                                 ".github/workflows/compat-matrix.yml",
-                       "tools/matrix_rows.py", "matrix/**", ".github/workflows/matrix-row.yml",
+                       "tools/matrix_rows.py", "tools/plain_block.py", "matrix/**", ".github/workflows/matrix-row.yml",
                        "tools/matrix_freshness.py", ".github/workflows/matrix-freshness.yml",
                        "tools/run_queue.py", ".github/workflows/run-queue.yml", "tools/attestation.py",
                        "tools/matrix_withdraw.py", "tools/release_watch.py", "tools/merchant_rows.py",
@@ -776,6 +826,11 @@ GENERATORS = (  # (tool, args to check, args to write) run with --root; the inte
     ("tools/mutation_matrix.py", ("--check",), ("--write",)),
     ("tools/compat_matrix.py", ("--check",), ("--write",)),
     ("tools/matrix_rows.py", ("--check",), ("--write",)),
+    ("tools/load_page.py", ("--check",), ()),
+    ("tools/reviews.py", ("--docs", "--check"), ("--docs",)),
+    ("tools/coverage_ledger.py", ("--check",), ("--write",)),
+    ("tools/open_cells.py", ("--write", "--check"), ("--write",)),
+    ("tools/open_cells.py", ("--roadmap", "--check"), ("--roadmap", "--check")),
 )
 
 
@@ -834,6 +889,11 @@ def id_list(ids: list[str]) -> str:
 SELF = "https://github.com/atsp-protocol/x402-conformance"
 
 
+def open_cells(root: str) -> int:
+    """The number tools/open_cells.py wrote (XC-391); its own --check, one of GENERATORS, holds the file to the code."""
+    return int(json.loads(read(root, "docs/site/open-cells.json") or '{"count": 0}')["count"])
+
+
 def render_blocks(root: str) -> dict[tuple[str, str], str]:
     cat = catalog(root)
     prof = {p: sum(1 for e in cat.values() if e.get("profile") == p) for p in ("normative", "security-profile", "resilience")}
@@ -843,7 +903,8 @@ def render_blocks(root: str) -> dict[tuple[str, str], str]:
     major = rel.split(".")[0] if rel else "1"
     counts = (f"The catalogue has {len(cat)} checks in {len(fams)} families: {prof['normative']} normative, "
               f"{prof['security-profile']} security profile and {prof['resilience']} resilience "
-              f"([docs/COVERAGE.md]({SELF}/blob/main/docs/COVERAGE.md)). "
+              f"([docs/COVERAGE.md]({SELF}/blob/main/docs/COVERAGE.md)); "
+              f"{open_cells(root)} cells of the coverage are open ([the list]({SELF}/blob/main/docs/COVERAGE.md#open-cells)). "
               f"The contract, `proofline.json`, has {st['tasks']} tasks and "
               f"{st['criteria']} acceptance criteria; {len(st['done'])} tasks are claimed done, and CI holds each of them "
               f"to every criterion ([docs/VV.md]({SELF}/blob/main/docs/VV.md)).")

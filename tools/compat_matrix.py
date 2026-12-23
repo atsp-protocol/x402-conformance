@@ -102,7 +102,8 @@ def rows(root: str) -> tuple[list[dict[str, object]], list[str]]:
         m = CONSENT_LINE.search(open(readme, encoding="utf-8").read()) if os.path.isfile(readme) else None
         results = run.get("results", [])
         target = ""
-        if run.get("mode") in ("resource-GET-only", "resource-unpaid"):  # the queue's tier-1 run (XC-98, XC-110)
+        # the queue's tier-1 run (XC-98, XC-110), and a facilitator's by arrangement: each names its checks one level down
+        if run.get("mode") in ("resource-GET-only", "resource-unpaid", "facilitator-unpaid"):
             target = next((str(r.get("target")) for r in results if isinstance(r, dict) and r.get("target")), "")
             results = [{"check": c.get("check"), "pass": c.get("pass") is True or c.get("severity") != "error",
                         "status": "pass" if c.get("pass") is True or c.get("severity") != "error" else "fail"}
@@ -110,6 +111,9 @@ def rows(root: str) -> tuple[list[dict[str, object]], list[str]]:
         stack, _, version = name.rpartition("-")
         first = results[0].get("detail") if results and isinstance(results[0], dict) else None
         network = first.get("graded_on") if isinstance(first, dict) else None
+        if run.get("run_by") == "maintainer":  # a run by arrangement says itself what it ran, at which version
+            stack, version = str(run.get("slug") or name), str(run.get("version") or "")
+            network = network or run.get("testnet_id")
         ran = [r for r in results if isinstance(r, dict) and r.get("status") not in NOT_RUN]
         passed = [r for r in ran if r.get("status") == "pass" or (r.get("pass") is True and r.get("status") is None)]
         out.append({

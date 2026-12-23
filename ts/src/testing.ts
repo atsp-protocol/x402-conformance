@@ -39,9 +39,10 @@ export async function runConformance(opts: RunOptions): Promise<Report> {
   let srv: StartedServer | undefined;
   try {
     srv = await opts.start(double.url);
-    const results = await probe(srv.url, double, { network: opts.network, deadlineMs: opts.deadlineMs ?? 20_000, via,
+    let required: unknown;
+    const results = await probe(srv.url, double, { onRequired: (r) => { required = r; }, network: opts.network, deadlineMs: opts.deadlineMs ?? 20_000, via,
       method: opts.method, body: opts.body });
-    return makeReport("resource-server", srv.url, results, via);
+    return makeReport("resource-server", srv.url, results, via, undefined, { required });
   } catch (e) {
     return makeReport("resource-server", srv?.url ?? "(server did not start)", [], via,
       `the run could not complete: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300));

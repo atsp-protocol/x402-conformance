@@ -80,6 +80,13 @@
     "BRANCH": {
       "description": "The branch the CI change is committed on.",
       "example": "add-x402-conformance",
+      "resolve": {
+        "kind": "rule",
+        "rule": "add-x402-conformance; when the repository has a branch of that name, the same name with -2, -3 and so on."
+      },
+      "check": {
+        "pattern": "^(?!.*(?:\\.\\.|//|@\\{|\\.lock$|[/.]$))[A-Za-z0-9_][A-Za-z0-9._/+@-]*$"
+      },
       "used_by": [
         "step:register-ci"
       ]
@@ -87,6 +94,13 @@
     "CHAIN_FAMILIES": {
       "description": "Comma-separated chain families.",
       "example": "EVM, SVM",
+      "resolve": {
+        "kind": "rule",
+        "rule": "From NETWORKS: EVM for an id that begins with eip155, SVM for one that begins with solana, each once."
+      },
+      "check": {
+        "pattern": "^[A-Za-z0-9][^,\\r\\n<>]*(?:, [A-Za-z0-9][^,\\r\\n<>]*)*$"
+      },
       "used_by": [
         "template:matrix-row-issue.md"
       ]
@@ -94,6 +108,13 @@
     "CI_START_COMMAND": {
       "description": "The command that starts the resource server in the suite's container, in its folder. The container passes it no environment, so the command sets the server's own facilitator variable to a public testnet facilitator.",
       "example": "FACILITATOR_URL=https://x402.org/facilitator node server.js",
+      "resolve": {
+        "kind": "rule",
+        "rule": "START_COMMAND as it runs in SERVER_PATH, with the variable the server reads its facilitator from set in front of it to a public testnet facilitator."
+      },
+      "check": {
+        "pattern": "^(?!.*<[A-Z][A-Z0-9_]*>)(?![-?:,\\[\\]{}#&*!|>'\\\"%@`\\s])(?!.*(?:: | #|:$))[^\\r\\n]*[^\\s:]$"
+      },
       "used_by": [
         "template:github-actions-listing.yml"
       ]
@@ -101,6 +122,13 @@
     "CONTACT": {
       "description": "A public GitHub handle, without the @.",
       "example": "example",
+      "resolve": {
+        "kind": "rule",
+        "rule": "The owner in OWNER_REPO: it is public already."
+      },
+      "check": {
+        "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$"
+      },
       "used_by": [
         "template:matrix-row-issue.md"
       ]
@@ -108,6 +136,14 @@
     "DEFAULT_BRANCH": {
       "description": "The repository's default branch, read with `gh repo view --json defaultBranchRef`.",
       "example": "main",
+      "resolve": {
+        "kind": "step",
+        "step": "inspect-project",
+        "reads": "defaultBranchRef.name in the output of its first command"
+      },
+      "check": {
+        "pattern": "^(?!.*(?:\\.\\.|//|@\\{|\\.lock$|[/.]$))[A-Za-z0-9_][A-Za-z0-9._/+@-]*$"
+      },
       "used_by": [
         "step:open-the-listing-pull-request",
         "step:read-the-default-branch",
@@ -121,6 +157,13 @@
     "ENVIRONMENTS": {
       "description": "Comma-separated: testnet, devnet or mainnet-only.",
       "example": "testnet",
+      "resolve": {
+        "kind": "rule",
+        "rule": "testnet when the project runs a public endpoint on a testnet, devnet when it runs locally from its source, mainnet-only when it has neither."
+      },
+      "check": {
+        "pattern": "^(?:testnet|devnet|testnet, devnet|devnet, testnet|mainnet-only)$"
+      },
       "used_by": [
         "template:matrix-row-issue.md"
       ]
@@ -128,6 +171,13 @@
     "INSTALL_COMMAND": {
       "description": "The command that installs the project's dependencies on the CI machine, from the repository's root.",
       "example": "npm ci",
+      "resolve": {
+        "kind": "rule",
+        "rule": "The command the project's own CI installs with; without one, its package manager's locked form (npm ci for a package-lock.json); without a lock file, pip install -r requirements.txt or npm install."
+      },
+      "check": {
+        "pattern": "^(?!.*<[A-Z][A-Z0-9_]*>)\\S(?:[^\\r\\n]*\\S)?$"
+      },
       "used_by": [
         "template:github-actions-listing.yml",
         "template:github-actions.yml"
@@ -136,6 +186,22 @@
     "LANGUAGES": {
       "description": "Comma-separated languages.",
       "example": "TypeScript, Go",
+      "resolve": {
+        "kind": "command",
+        "command": [
+          "gh",
+          "repo",
+          "view",
+          "--json",
+          "languages",
+          "--jq",
+          ".languages[].node.name"
+        ],
+        "reads": "the names it prints, one a line, joined with a comma and a space"
+      },
+      "check": {
+        "pattern": "^[A-Za-z0-9][^,\\r\\n<>]*(?:, [A-Za-z0-9][^,\\r\\n<>]*)*$"
+      },
       "used_by": [
         "template:matrix-row-issue.md"
       ]
@@ -143,6 +209,13 @@
     "LISTING_BRANCH": {
       "description": "The branch the listing job is committed on.",
       "example": "list-x402-conformance",
+      "resolve": {
+        "kind": "rule",
+        "rule": "list-x402-conformance; when the repository has a branch of that name, the same name with -2, -3 and so on."
+      },
+      "check": {
+        "pattern": "^(?!.*(?:\\.\\.|//|@\\{|\\.lock$|[/.]$))[A-Za-z0-9_][A-Za-z0-9._/+@-]*$"
+      },
       "used_by": [
         "step:open-the-listing-pull-request"
       ]
@@ -150,6 +223,14 @@
     "LISTING_PR_NUMBER": {
       "description": "The number `gh pr create` printed for the listing pull request.",
       "example": "124",
+      "resolve": {
+        "kind": "step",
+        "step": "open-the-listing-pull-request",
+        "reads": "number in the output of its verify command"
+      },
+      "check": {
+        "pattern": "^[1-9][0-9]*$"
+      },
       "used_by": [
         "step:wait-for-the-listing-merge"
       ]
@@ -157,6 +238,13 @@
     "LOCAL_PAID_URL": {
       "description": "The loopback paid route for the fault-injection probe.",
       "example": "http://127.0.0.1:4020/paid",
+      "resolve": {
+        "kind": "rule",
+        "rule": "http://127.0.0.1, the port the server listens on after START_COMMAND, and the path of a GET route the project's own code puts behind a payment. A project with no such route has nothing to adopt: change nothing and say so."
+      },
+      "check": {
+        "pattern": "^http://(?:127\\.0\\.0\\.1|localhost|\\[::1\\])(?::[0-9]{1,5})?/[^\\s<>\\\"'`\\\\]*$"
+      },
       "used_by": [
         "step:probe-your-server",
         "template:github-actions-listing.yml",
@@ -166,6 +254,13 @@
     "NETWORKS": {
       "description": "Comma-separated CAIP-2 network ids, e.g. eip155:84532, solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1.",
       "example": "eip155:84532, solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "resolve": {
+        "kind": "rule",
+        "rule": "The network of every offer in the 402 that check-your-paid-route read, each once."
+      },
+      "check": {
+        "pattern": "^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}(?:, [-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32})*$"
+      },
       "used_by": [
         "template:matrix-row-issue.md"
       ]
@@ -173,6 +268,14 @@
     "OWNER_REPO": {
       "description": "The user's repository as owner/name.",
       "example": "example/example-pay",
+      "resolve": {
+        "kind": "step",
+        "step": "inspect-project",
+        "reads": "nameWithOwner in the output of its first command"
+      },
+      "check": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$"
+      },
       "used_by": [
         "step:add-the-topic",
         "step:listed",
@@ -182,6 +285,14 @@
     "PAID_URL": {
       "description": "The paid route the probe drives. On loopback when the probe starts the server.",
       "example": "http://127.0.0.1:4020/paid",
+      "resolve": {
+        "kind": "ask",
+        "question": "Which paid URL of yours may I check? I send it one unpaid GET.",
+        "when": "a required input is missing and cannot be detected"
+      },
+      "check": {
+        "pattern": "^https?://[^\\s<>\\\"'`\\\\]+$"
+      },
       "used_by": [
         "step:check-your-paid-route"
       ]
@@ -189,6 +300,13 @@
     "PORT": {
       "description": "The port the server listens on inside the container.",
       "example": "4020",
+      "resolve": {
+        "kind": "rule",
+        "rule": "The port in LOCAL_PAID_URL, unless the server listens on another one in the container."
+      },
+      "check": {
+        "pattern": "^(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$"
+      },
       "used_by": [
         "template:github-actions-listing.yml"
       ]
@@ -196,6 +314,13 @@
     "PROJECT_NAME": {
       "description": "The project's public name.",
       "example": "Example Pay",
+      "resolve": {
+        "kind": "rule",
+        "rule": "The name the project's README gives itself in its first heading; without one, the repository's name."
+      },
+      "check": {
+        "pattern": "^[^\\s<>](?:[^\\r\\n<>]{0,78}[^\\s<>])?$"
+      },
       "used_by": [
         "template:matrix-row-issue.md",
         "template:pull-request-listing.md"
@@ -204,6 +329,13 @@
     "PR_BODY_FILE": {
       "description": "A file holding the pull request body.",
       "example": "./x402-pr-body.md",
+      "resolve": {
+        "kind": "rule",
+        "rule": "A path no file has yet. The file is given to gh and never added to a commit."
+      },
+      "check": {
+        "pattern": "^(?!-)[A-Za-z0-9._/-]*[A-Za-z0-9_]$"
+      },
       "used_by": [
         "step:open-the-listing-pull-request",
         "step:register-ci"
@@ -212,6 +344,14 @@
     "PR_NUMBER": {
       "description": "The pull request number `gh pr create` printed.",
       "example": "123",
+      "resolve": {
+        "kind": "step",
+        "step": "register-ci",
+        "reads": "number in the output of its verify command"
+      },
+      "check": {
+        "pattern": "^[1-9][0-9]*$"
+      },
       "used_by": [
         "step:wait-for-the-users-merge"
       ]
@@ -219,6 +359,14 @@
     "REPO_URL": {
       "description": "The project's public repository URL.",
       "example": "https://github.com/example/example-pay",
+      "resolve": {
+        "kind": "step",
+        "step": "inspect-project",
+        "reads": "url in the output of its first command"
+      },
+      "check": {
+        "pattern": "^https://github\\.com/[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$"
+      },
       "used_by": [
         "template:matrix-row-issue.md"
       ]
@@ -226,6 +374,13 @@
     "ROUTE": {
       "description": "The paid route the suite checks.",
       "example": "/paid",
+      "resolve": {
+        "kind": "rule",
+        "rule": "The path of LOCAL_PAID_URL, with its query when it has one."
+      },
+      "check": {
+        "pattern": "^/[^\\s<>\\\"'#`\\\\]*$"
+      },
       "used_by": [
         "template:github-actions-listing.yml"
       ]
@@ -233,6 +388,13 @@
     "ROW_SLUG": {
       "description": "The matrix row slug the workflow writes into run.json: <owner>--<repo> in lower case, the name the hourly discovery looks for. A project listed through the form keeps that row's name.",
       "example": "example--example-pay",
+      "resolve": {
+        "kind": "rule",
+        "rule": "OWNER_REPO in lower case with -- in place of the slash. A project that has a row keeps that row's name."
+      },
+      "check": {
+        "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+      },
       "used_by": [
         "template:github-actions-listing.yml"
       ]
@@ -240,6 +402,13 @@
     "RUNTIME": {
       "description": "python or node: the runtime the server needs in the suite's container.",
       "example": "node",
+      "resolve": {
+        "kind": "rule",
+        "rule": "node when SERVER_PATH holds a package.json, python when it holds a pyproject.toml or a requirements.txt; with both, the one START_COMMAND starts."
+      },
+      "check": {
+        "pattern": "^(?:node|python)$"
+      },
       "used_by": [
         "template:github-actions-listing.yml"
       ]
@@ -247,6 +416,14 @@
     "RUN_ID": {
       "description": "The GitHub Actions run id from `gh run list`.",
       "example": "1234567890",
+      "resolve": {
+        "kind": "step",
+        "step": "watch-the-ci-run",
+        "reads": "databaseId of the run its first command lists"
+      },
+      "check": {
+        "pattern": "^[1-9][0-9]*$"
+      },
       "used_by": [
         "step:watch-the-ci-run"
       ]
@@ -254,6 +431,13 @@
     "SERVER_PATH": {
       "description": "The server's folder in the repository.",
       "example": ".",
+      "resolve": {
+        "kind": "rule",
+        "rule": "The folder that holds the server's own manifest, from the repository's root; a single dot for the root."
+      },
+      "check": {
+        "pattern": "^(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9._][A-Za-z0-9._/-]*$"
+      },
       "used_by": [
         "template:github-actions-listing.yml"
       ]
@@ -261,6 +445,13 @@
     "START_COMMAND": {
       "description": "The command that starts the resource server for the probe, on this machine and in CI, from the repository's root. The probe passes it X402_FACILITATOR_URL (the facilitator double), which it must read as its facilitator URL.",
       "example": "node server.js",
+      "resolve": {
+        "kind": "rule",
+        "rule": "npm start when the project's package.json has a start script (or the same with the package manager whose lock file is there); without one, what its Procfile runs for web; without that, the command its README gives. In the workflow file it stands without quotes, so it fits on one line."
+      },
+      "check": {
+        "pattern": "^(?!.*<[A-Z][A-Z0-9_]*>)(?![-?:,\\[\\]{}#&*!|>'\\\"%@`\\s])(?!.*(?:: | #|:$))[^\\r\\n]*[^\\s:]$"
+      },
       "used_by": [
         "step:probe-your-server",
         "template:github-actions-listing.yml",
@@ -270,6 +461,13 @@
     "TESTNET_ENDPOINT": {
       "description": "A public https paid URL on testnet, or the literal _No response_.",
       "example": "https://sandbox.example.com/paid",
+      "resolve": {
+        "kind": "rule",
+        "rule": "The https address the project's own documentation gives for a paid route on a testnet; without one, the literal _No response_."
+      },
+      "check": {
+        "pattern": "^(?:https://[^\\s<>\\\"'`\\\\]+|_No response_)$"
+      },
       "used_by": [
         "template:matrix-row-issue.md"
       ]
@@ -277,6 +475,13 @@
     "TYPE": {
       "description": "One of: facilitator (self-hosted), facilitator (hosted), SDK, merchant / paid API, client / wallet, MCP tool.",
       "example": "merchant / paid API",
+      "resolve": {
+        "kind": "rule",
+        "rule": "What the project is, in the words of the form: a server that sells through x402 is a merchant / paid API."
+      },
+      "check": {
+        "pattern": "^(?:facilitator \\(self-hosted\\)|facilitator \\(hosted\\)|SDK|merchant / paid API|client / wallet|MCP tool)$"
+      },
       "used_by": [
         "template:matrix-row-issue.md"
       ]
@@ -284,6 +489,18 @@
     "VERSION_OR_COMMIT": {
       "description": "The version or commit tested.",
       "example": "2.3.0",
+      "resolve": {
+        "kind": "command",
+        "command": [
+          "git",
+          "rev-parse",
+          "HEAD"
+        ],
+        "reads": "the commit it prints"
+      },
+      "check": {
+        "pattern": "^(?:v?[0-9]+(?:\\.[0-9]+)+(?:[-+.][0-9A-Za-z.+-]+)?|[0-9a-f]{7,40})$"
+      },
       "used_by": [
         "template:matrix-row-issue.md"
       ]
@@ -301,6 +518,10 @@
       "title": "Collect the project facts",
       "goal": "Learn the repository, its default branch and the runtimes before running anything.",
       "requires_consent": false,
+      "consent": [],
+      "preconditions": [
+        "The user's repository is the current folder, and the GitHub CLI gh is signed in."
+      ],
       "commands": [
         [
           "gh",
@@ -319,6 +540,12 @@
         ]
       ],
       "writes": [],
+      "consumes": [],
+      "produces": [
+        "DEFAULT_BRANCH",
+        "OWNER_REPO",
+        "REPO_URL"
+      ],
       "verify": {
         "command": [
           "gh",
@@ -332,6 +559,7 @@
           "stdout_contains": "nameWithOwner"
         }
       },
+      "on_failure": "Stop and show the user the exact argv, exit code and output.",
       "notes": [
         "A private repository can still run everything: only the public matrix listing needs a public repo.",
         "Node 20+ is needed for the TypeScript probe; Python 3.10+ for the Python CLI."
@@ -343,6 +571,10 @@
       "title": "See the suite work with nothing set up",
       "goal": "Run the bundled demo once so the user sees what a pass and a failure look like.",
       "requires_consent": false,
+      "consent": [],
+      "preconditions": [
+        "inspect-project found Node 20 or later."
+      ],
       "commands": [
         [
           "npx",
@@ -360,6 +592,8 @@
         ]
       ],
       "writes": [],
+      "consumes": [],
+      "produces": [],
       "verify": {
         "command": [
           "npx",
@@ -371,6 +605,7 @@
           "exit_code": 0
         }
       },
+      "on_failure": "Stop and show the user the exact argv, exit code and output.",
       "links": [
         "https://atsp-protocol.github.io/x402-conformance/"
       ]
@@ -381,6 +616,7 @@
       "title": "Check the 402 answer of the paid route",
       "goal": "One unpaid GET to the user's paid URL, graded on P1-P7 (and P9 when the 402 carries bazaar).",
       "requires_consent": false,
+      "consent": [],
       "preconditions": [
         "The user gave a paid URL they are allowed to test."
       ],
@@ -397,6 +633,8 @@
         ]
       ],
       "writes": [],
+      "consumes": [],
+      "produces": [],
       "verify": {
         "command": [
           "test",
@@ -419,6 +657,7 @@
       "title": "Fault-inject the resource server on loopback",
       "goal": "Start the facilitator double in front of the user's server and prove it never serves content on a bad settlement (R0-R10, and more with --full).",
       "requires_consent": false,
+      "consent": [],
       "preconditions": [
         "The server runs on loopback and reads X402_FACILITATOR_URL as its facilitator URL.",
         "The route offers Solana devnet or Base Sepolia exact."
@@ -449,6 +688,8 @@
         ]
       ],
       "writes": [],
+      "consumes": [],
+      "produces": [],
       "verify": {
         "command": [
           "npx",
@@ -466,6 +707,7 @@
           "exit_code": 0
         }
       },
+      "on_failure": "Read the failing check id, fetch its fix from agent/catalog.json or docs/FIXES.md, and fix the server; do not retry with a weaker check.",
       "notes": [
         "The probe signs test payments with a throwaway key that holds nothing; it never pays."
       ]
@@ -484,6 +726,20 @@
         "The user said yes to repo-write and ci-run.",
         "The default branch is known and protected, or the project's own convention is a pull request."
       ],
+      "skip_if": {
+        "command": [
+          "git",
+          "grep",
+          "-q",
+          "atsp-protocol/x402-conformance",
+          "--",
+          ".github/workflows"
+        ],
+        "expect": {
+          "exit_code": 0
+        },
+        "reason": "The project's CI runs the suite already: add nothing, and the adoption ends here."
+      },
       "commands": [
         [
           "git",
@@ -534,6 +790,9 @@
       "produces": [
         "PR_NUMBER"
       ],
+      "consumes": [
+        "DEFAULT_BRANCH"
+      ],
       "verify": {
         "command": [
           "gh",
@@ -555,6 +814,7 @@
       "title": "Wait for the user to merge the pull request",
       "goal": "The merge is the user's own act; the agent never merges and never turns on auto-merge. This step only reads.",
       "requires_consent": false,
+      "consent": [],
       "preconditions": [
         "register-ci is done and its pull request exists."
       ],
@@ -580,6 +840,7 @@
         ]
       ],
       "writes": [],
+      "produces": [],
       "verify": {
         "command": [
           "gh",
@@ -609,6 +870,7 @@
       "title": "Watch the CI run",
       "goal": "Wait for the workflow's first run on the default branch and read its conclusion.",
       "requires_consent": false,
+      "consent": [],
       "preconditions": [
         "The pull request is merged."
       ],
@@ -635,6 +897,9 @@
         ]
       ],
       "writes": [],
+      "consumes": [
+        "DEFAULT_BRANCH"
+      ],
       "verify": {
         "command": [
           "gh",
@@ -726,6 +991,9 @@
       "produces": [
         "LISTING_PR_NUMBER"
       ],
+      "consumes": [
+        "DEFAULT_BRANCH"
+      ],
       "verify": {
         "command": [
           "gh",
@@ -751,6 +1019,7 @@
       "title": "Wait for the user to merge the listing pull request",
       "goal": "The merge is the user's own act and their one yes to the four consents the description names first; the agent never merges and never turns on auto-merge. This step only reads.",
       "requires_consent": false,
+      "consent": [],
       "preconditions": [
         "open-the-listing-pull-request is done and its pull request exists."
       ],
@@ -768,6 +1037,7 @@
         ]
       ],
       "writes": [],
+      "produces": [],
       "verify": {
         "command": [
           "gh",
@@ -796,6 +1066,7 @@
       "title": "Read the workflow file on the default branch",
       "goal": "Learn whether the consent line was still in the workflow file when the user merged the listing.",
       "requires_consent": false,
+      "consent": [],
       "preconditions": [
         "wait-for-the-listing-merge found the listing pull request merged by a user account."
       ],
@@ -809,6 +1080,11 @@
         ]
       ],
       "writes": [],
+      "consumes": [
+        "DEFAULT_BRANCH",
+        "OWNER_REPO"
+      ],
+      "produces": [],
       "verify": {
         "command": [
           "gh",
@@ -821,6 +1097,7 @@
           "exit_code": 0
         }
       },
+      "on_failure": "Stop and show the user the exact argv, exit code and output. Add no topic: without this file nobody knows whether the consent line is still there.",
       "notes": [
         "The content is base64: decode it and look for the line 'consent: listing,data_license,testnet_only,badge'.",
         "The line gone = the user chose CI without a listing: no topic, and the workflow still runs."
@@ -850,6 +1127,10 @@
         ]
       ],
       "writes": [],
+      "consumes": [
+        "OWNER_REPO"
+      ],
+      "produces": [],
       "verify": {
         "command": [
           "gh",
@@ -895,8 +1176,16 @@
       "title": "Tell the user what happens next",
       "goal": "Explain the listing and how to leave; the agent runs nothing in this repository.",
       "requires_consent": false,
+      "consent": [],
+      "preconditions": [
+        "add-the-topic is done."
+      ],
       "commands": [],
       "writes": [],
+      "consumes": [
+        "OWNER_REPO"
+      ],
+      "produces": [],
       "verify": {
         "command": [
           "gh",
@@ -910,6 +1199,7 @@
           "exit_code": 0
         }
       },
+      "on_failure": "Stop and show the user the exact argv, exit code and output.",
       "notes": [
         "The merge starts the workflow again, now with the job listing: tell the user to look at that run's result in the repository's Actions page.",
         "The discovery bot searches the topic hourly and proposes a row when the newest completed run passes every check it ran; the row lands after a 24-hour hold, and docs/ADOPTION.md's listed block is generated from the same runs.",
@@ -926,6 +1216,9 @@
       "consent": [
         "star"
       ],
+      "preconditions": [
+        "Every other step the user asked for has ended."
+      ],
       "commands": [
         [
           "gh",
@@ -936,6 +1229,8 @@
         ]
       ],
       "writes": [],
+      "consumes": [],
+      "produces": [],
       "verify": {
         "command": [
           "gh",
@@ -948,6 +1243,7 @@
           "stdout_contains": "204"
         }
       },
+      "on_failure": "Stop and show the user the exact argv, exit code and output. Do not try another way and do not ask again.",
       "notes": [
         "Ask the star question of consent.kinds.star exactly once, as the last line of the adoption.",
         "Without a yes, run nothing and do not ask again in this adoption or a later one."
@@ -986,7 +1282,7 @@
     "Never open an issue in atsp-protocol/x402-conformance and never tick a consent box: listing comes from the user's merge of the listing pull request and the topic. Never star the repository without the user's explicit yes or star consent, and never offer it a second time.",
     "Open the listing pull request only when the user asked to be listed; say once that the matrix exists, and take no answer as a no.",
     "Add the topic only after reading who merged the listing pull request (a user account, not a bot, not you) and the default branch's workflow file (the consent line still there); otherwise CI only, and tell the user why.",
-    "Never send a payment or a signed payment to a host off loopback: the suite never pays.",
+    "Never send a payment or a signed payment to a host off loopback: the suite never pays with real money, and the one command that pays test funds, `x402conf devnet`, is no part of this workflow.",
     "Never send a POST or HEAD to a third-party host without the operator's written permission.",
     "Keep every code change on a branch and open a pull request; never push to the default branch.",
     "If a verify command fails, stop and report the exact argv, exit code and output. Do not retry with a weaker check, a skipped test or a raised timeout."

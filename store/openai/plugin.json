@@ -30,7 +30,8 @@
     "capabilities": [
      "Check an x402 402 answer (P1-P7)",
      "Explain a check and how to fix it",
-     "Prepare an anonymised corpus case"
+     "Prepare an anonymised corpus case",
+     "Read the plan for adding x402-conformance to a project"
     ],
     "websiteURL": "https://atsp-protocol.github.io/x402-conformance/",
     "supportURL": "https://atsp-protocol.github.io/x402-conformance/legal/support/",

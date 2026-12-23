@@ -22,7 +22,7 @@
         "properties": {
           "check": { "type": "string", "pattern": "^[A-Z]+[0-9]+[a-z]? " },
           "pass": { "type": "boolean" },
-          "status": { "enum": ["pass", "fail", "unsupported"] },
+          "status": { "enum": ["pass", "fail", "unsupported", "not_applicable"] },
           "severity": { "enum": ["error", "warning"] },
           "detail": {}
         }
@@ -36,6 +36,27 @@
         "failed_ids": { "type": "array", "items": { "type": "string" } }, "unsupported": { "type": "boolean" }
       }
     },
-    "links": { "type": "object" }
+    "links": { "type": "object" },
+    "buyer_facts": {"type": "object", "description": "What a buyer's program acts on, restated from the results. Read reported_by first: self_reported is the word of whoever ran it.", "required": ["reported_by", "offers", "repeated_payment", "failed_call"], "properties": {"reported_by": {"enum": ["hosted", "self_reported"]}, "offers": {"oneOf": [{"const": "not_tested"}, {"type": "array", "items": {"type": "object", "required": ["scheme", "network", "asset", "amount", "payTo"], "properties": {"scheme": {"type": ["string", "null"], "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"}, "network": {"type": ["string", "null"], "pattern": "^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$"}, "asset": {"type": ["string", "null"]}, "amount": {"type": ["string", "null"], "pattern": "^[0-9]{1,78}$"}, "payTo": {"type": ["string", "null"]}}}}]}, "manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "repeated_payment": {"type": "object", "required": ["state", "by_check"], "properties": {"state": {"enum": ["passed", "failed", "not_tested"]}, "by_check": {"type": "object", "required": ["R2", "R20b", "R35"], "additionalProperties": {"enum": ["passed", "failed", "not_tested"]}}}}, "failed_call": {"type": "object", "required": ["state", "by_check"], "properties": {"state": {"enum": ["passed", "failed", "not_tested"]}, "by_check": {"type": "object", "required": ["R15", "R33"], "additionalProperties": {"enum": ["passed", "failed", "not_tested"]}}}}}},
+    "evidence": {
+      "type": "object",
+      "description": "What produced the report. `x402conf evidence verify` checks it.",
+      "required": ["suite_version", "source_commit", "catalogue_schema", "catalogue_sha256", "checks", "target", "run_as", "os", "runtime", "options", "run_at", "log_file", "log_sha256"],
+      "properties": {
+        "suite_version": { "type": "string" },
+        "source_commit": { "type": ["string", "null"], "pattern": "^[0-9a-f]{40}$" },
+        "catalogue_schema": { "type": "string" },
+        "catalogue_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "checks": { "type": "array", "items": { "type": "string" } },
+        "target": { "type": "string" },
+        "run_as": { "enum": ["cli", "ci", "mcp", "hosted"] },
+        "os": { "type": "string" },
+        "runtime": { "type": "string" },
+        "options": { "type": "object" },
+        "run_at": { "type": "string" },
+        "log_file": { "type": ["string", "null"] },
+        "log_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" }
+      }
+    }
   }
 }

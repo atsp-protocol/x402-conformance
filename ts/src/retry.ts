@@ -13,11 +13,13 @@
 //                payment-identifier id is never settled. It passes when the server refuses the retry with 409 (or
 //                another 4xx naming the id) or returns the original result, with one successful /settle in all. R20a
 //                stays strict: a 409 refusal loses the result the client paid for, so it fails R20a and passes R20c
+//   R20d         (server) the same signed payment sent again when the first try never reached the settlement: the double
+//                drops the connection of the first try's /verify, so nothing is served and nothing is settled. The second
+//                try makes the first charge: it is served, settled once and names that settlement. A warning (XC-408)
 //   R20b client  checkClientRetry: a client's own timeout-and-retry is watched through a recording proxy. It passes when
 //                the retry reuses the signed payment or carries the same payment-identifier id, and is flagged when it
 //                re-signs a fresh payment with no key
 import http from "node:http";
-import type { AddressInfo } from "node:net";
 import { randomBytes } from "node:crypto";
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, decodePaymentSignatureHeader,
   encodePaymentSignatureHeader } from "@x402/core/http";
@@ -26,10 +28,13 @@ import { refuseRoute, routeInit, tagMethod, type Result, type RouteRequest } fro
 import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, signedExactPayload, whyNotPaid } from "./signer.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { upstreamFailed } from "./upstream.js";
+import { handOn, originOf, upstreamFailed } from "./upstream.js";
 export const PAYMENT_IDENTIFIER = "payment-identifier";
 /** XC-136: the reason R12, R13, R20a and R20c give when the route's 402 does not declare payment-identifier. */
 export const NOT_DECLARED = "the route's 402 does not declare the payment-identifier extension, so this check was not graded";
+
+export const R20D = "R20d a payment whose first try never reached the settlement is served and charged once when it is sent again";
+export const R20D_NO_RULE = "the pinned specification has no rule on a payment that is sent again after a verification without an answer";
 
 export interface RetryOptions extends OperatorPermission, RouteRequest {
   /** Pay on this network when the route offers several. */
@@ -126,6 +131,7 @@ async function probeRetryRun(url: string, double: Double, opts: RetryOptions): P
   if (notPaid) {
     const why = { network: accepted.network, reason: notPaid };
     for (const check of [ctl, R20A, R20C, R20B]) out.push({ check, pass: false, status: "unsupported", detail: why });
+    out.push(first20d("unsupported", why));
     return out;
   }
   out.push(res(ctl, true, { network: accepted.network, declares_payment_identifier: !!required.extensions?.[PAYMENT_IDENTIFIER] }));
@@ -209,7 +215,48 @@ async function probeRetryRun(url: string, double: Double, opts: RetryOptions): P
     }
   }
   out.push(r20c);
+  out.push(await firstCharge(url, double, opts, header));
   return out;
+}
+
+interface FirstCharge extends Result { severity: "warning" }
+const first20d = (status: Result["status"], detail: Record<string, unknown>): FirstCharge =>
+  ({ check: R20D, pass: status === "pass", status, severity: "warning", detail: { ...detail, basis: R20D_NO_RULE } });
+
+/** R20d (XC-408). The first try dies in the verification, so the same payment sent again makes the first charge. */
+async function firstCharge(url: string, double: Double, opts: RetryOptions, header: (id: string) => string): Promise<Result> {
+  const id = newPaymentId();
+  const headers = { "PAYMENT-SIGNATURE": header(id), "Idempotency-Key": id };
+  const calls = double.calls.length, successes = double.successes.length;
+  const settles = () => double.calls.slice(calls).filter((c) => c.path === "/settle").length;
+  double.settleDelayMs = 0;
+  double.mode = "verify_dropped";
+  const first = await send(url, headers, 15_000, opts).finally(() => { double.mode = "reference"; });
+  const one = { timed_out: first.timedOut, status: first.status };
+  // A try without an answer is not dead: a server that is still asking /verify settles it once the double is back to
+  // normal, and then rightly refuses the second. That is a race, so there is no verdict.
+  if (first.status === 0) {
+    return first20d("unsupported", { first: one, reason: first.timedOut
+      ? "the first try had no answer within 15 s and may still be running, so the second may not be the first charge"
+      : "the first try got no answer and may still be running, so the second may not be the first charge" });
+  }
+  if (served(first.status) || settles() > 0) {
+    return first20d("unsupported", { first: one, settle_calls: settles(), reason: "the first try was served or reached the "
+      + "settlement although the verification gave no answer (R27 grades that), so the second is no first charge" });
+  }
+  if (!double.calls.slice(calls).some((c) => c.path === "/verify")) return first20d("unsupported", { first: one, reason: REFUSED });
+  const second = await send(url, headers, 15_000, opts);
+  const charges = double.successes.slice(successes);
+  const tx = charges[0] ?? null;
+  const named = !!tx && (second.ref === tx || second.body.includes(tx));
+  const ok = served(second.status);
+  const error = charges.length > 1 ? "one payment was settled more than once"
+    : !tx ? (ok ? "the second try was served although nothing was settled for this payment"
+      : "the second try was refused although this payment was never taken")
+    : !ok ? "the payment was settled, and the second try was not served"
+    : !named ? "the second try was served and settled, and the answer does not name the settlement" : null;
+  return first20d(error ? "fail" : "pass", { first: one, second: { status: second.status, settlement_ref: second.ref },
+    successful_settles: charges.length, transaction: tx, ...(error ? { error } : {}) });
 }
 
 /** A client under test: it fetches `url` with its own timeout-and-retry policy and returns the final response. */
@@ -237,16 +284,15 @@ export async function checkClientRetry(client: RetryingClient, url: string, doub
     }
     try {
       const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
-      const out: Record<string, string> = {};
-      up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
-      rs.writeHead(up.status, out);
-      rs.end(Buffer.from(await up.arrayBuffer()));
+      const answer = await handOn(up, originOf(proxy));
+      rs.writeHead(answer.status, answer.headers);
+      rs.end(answer.body);
     } catch (e) {
       upstreamFailed(rs, e, "retry proxy");
     }
   });
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   // One unpaid request first, so a server that syncs with its facilitator on first use has done so before the
   // client's clock starts: the client's timeout must land on the paid attempt, not on start-up.
   await fetchNoFollow(url, { signal: AbortSignal.timeout(15_000) }).then((r) => r.arrayBuffer()).catch(() => null);

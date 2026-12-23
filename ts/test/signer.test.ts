@@ -96,6 +96,7 @@ function paidRuns(u: string, dear: string) {
     probeCacheLeak: (d: any) => L.probeCacheLeak(u, d, { network: BASE_SEPOLIA, timeoutMs: 4000 }),
     probeAbort: (d: any) => L.probeAbort(u, d, { network: BASE_SEPOLIA, settleStartMs: 1500 } as any),
     probeDelivery: (d: any) => L.probeDelivery({ error: u }, d, { network: BASE_SEPOLIA, timeoutMs: 4000 }),
+    probeRefusedOrder: (d: any) => L.probeRefusedOrder(u, d, { network: BASE_SEPOLIA, timeoutMs: 4000 }),
     probeStatus: (d: any) => L.probeStatus({ paid: { url: u, status: 200 } } as any, d, { network: BASE_SEPOLIA, timeoutMs: 4000 }),
     probeBinding: (d: any) => L.probeBinding({ cheap: u, expensive: dear }, d, BASE_SEPOLIA),
     probeVerifyFaults: (d: any) => L.probeVerifyFaults(u, d, { network: BASE_SEPOLIA, timeoutMs: 600 }),
@@ -124,6 +125,8 @@ const NOT_PAID_HERE: Record<string, string> = {
   checkClientRedirect: "a client check: the client under test pays, not the probe",
   checkClientHeaderEncoding: "a client check: the client under test pays, not the probe",
   checkClientEchoesExtensions: "a client check: the client under test pays, not the probe",
+  checkClientKeepsTerms: "a client check: the client under test pays, and nothing is verified or settled",
+  checkClientResumes: "a client check: the command under test pays, and the check signs nothing",
   checkClientStopsPaying: "a client check: the client under test pays, and the check passes no payment on",
   probeSiwx: "pays from its own sign-in-with-x wallet: run in its own case below",
   probePreempt: "Permit2 (out of XC-157's scope)", probeUpto: "the upto scheme (out of XC-157's scope)",
@@ -169,22 +172,27 @@ test("signer: recovers to the throwaway address, every payment of every exported
     // Inside the try, so a red enumeration still closes the double and the sellers and the file exits.
     assert.deepEqual(missing, [], "an exported probe with no run and no reason");
     const sent: Record<string, number> = {};
+    const ownPayer = new Set<any>();   // XC-424: R27 pays each fault from a throwaway address of its own
     for (const [n, run] of Object.entries(runs)) {
       const before = cheap.payments.length + dear.payments.length;
       await run(d);
       sent[n] = cheap.payments.length + dear.payments.length - before;
+      if (n === "probeVerifyFaults") for (const p of cheap.payments.slice(-sent[n])) ownPayer.add(p);
     }
     await L.probeFlows(flows.url, d, { network: BASE_SEPOLIA });
     for (const [n, k] of Object.entries(sent)) assert.ok(k > 0, `${n} sent no payment`);
     assert.ok(flows.payments.length > 0, "probeFlows sent no payment");
+    assert.equal(ownPayer.size, L.VERIFY_FAULTS.length);
+    assert.equal(new Set([...ownPayer].map((p) => p.payload.authorization.from)).size, ownPayer.size, "R27: one address for each fault");
     const all = [...cheap.payments.map((p) => [p, offer("10000")]), ...dear.payments.map((p) => [p, offer("20000")]),
       ...flows.payments.map((p) => [p, offer("10000", { name: "USDC", version: "2", paymentFlow: "upfront" })])];
     for (const [p, acc] of all) {
       // Under the domain of the offer the payment carries (p.accepted): R11b signs over an altered payTo, asset or
       // network on purpose, and its signature recovers under that offer, not the route's.
       const signer = await recovered(p.accepted ?? acc, p.payload);
-      assert.equal(signer, RUN_ADDRESS, `a payment recovers to ${signer}`);
-      assert.equal(String(p.payload.authorization.from).toLowerCase(), RUN_ADDRESS);
+      const from = String(p.payload.authorization.from).toLowerCase();
+      assert.equal(signer, ownPayer.has(p) ? from : RUN_ADDRESS, `a payment recovers to ${signer}`);
+      assert.equal(from === RUN_ADDRESS, !ownPayer.has(p), "the run's address pays everything else, and none of R27's");
     }
   } finally { await cheap.close(); await dear.close(); await flows.close(); await d.close(); }
 });
@@ -456,6 +464,7 @@ async function offLoopbackRuns(permission?: string) {
     probeCacheLeak: async () => L.probeCacheLeak(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
     probeAbort: async () => L.probeAbort(await via(cheap.url), d, { network: BASE_SEPOLIA, settleStartMs: 1500, ...op } as any),
     probeDelivery: async () => L.probeDelivery({ error: await via(cheap.url) }, d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
+    probeRefusedOrder: async () => L.probeRefusedOrder(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
     probeStatus: async () => L.probeStatus({ paid: { url: await via(cheap.url), status: 200 } } as any, d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
     // probeBinding stops after a refused R11 control, so each of its three paid paths runs on its own.
     probeBinding: async () => L.probeBinding({ cheap: await via(cheap.url), expensive: await via(dear.url) }, d, BASE_SEPOLIA, op),
