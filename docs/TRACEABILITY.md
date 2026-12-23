@@ -7,7 +7,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | class | checks |
 |---|---|
 | normative | 49 |
-| hardening | 63 |
+| hardening | 64 |
 
 ## Checks
 
@@ -26,6 +26,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | C8 | normative | `specs/transports-v2/http.md` lines 59-60 at `0e6e8c55d86b`: V2 HTTP transport: PAYMENT-SIGNATURE carries base64-encoded JSON, a base64-encoded PaymentPayload object, whatever the scheme (transports-v2/http.md, the PAYMENT-SIGNATURE header and the header table) |
 | C10 | normative | `specs/x402-specification-v2.md` line 150 at `0e6e8c55d86b`: V2, extensions: "The client must include at least the info received; it may append additional info but cannot delete or overwrite existing info" (x402-specification-v2.md) |
 | C11 | hardening | resilience: the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning |
+| C12 | hardening | security-profile: no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a second 402 or the first of several offers (hardening) |
 | D1 | normative | `specs/x402-specification-v2.md` lines 500-514 at `0e6e8c55d86b`: V2 8 and the bazaar extension: GET /discovery/resources returns x402Version, items and pagination (limit, offset, total), GET /discovery/search returns resources; every item has resource, type, x402Version, accepts and lastUpdated (8.3), and limit and the network filter are honoured |
 | F1 | normative | `specs/x402-specification-v2.md` line 600 at `0e6e8c55d86b`: V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed |
 | F2 | normative | `specs/schemes/exact/scheme_exact_svm.md` line 187 at `0e6e8c55d86b`: SVM exact 1.1 and V2 9: an amount below the requirement is rejected |

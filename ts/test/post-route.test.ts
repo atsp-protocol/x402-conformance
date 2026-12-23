@@ -346,6 +346,7 @@ const SENDS_TO_NO_PROBED_HOST: Record<string, string> = {
   checkClientRedirect: "a client check: it starts a recording proxy and a second origin on loopback and lets the caller's client pay through them",
   checkClientHeaderEncoding: "a client check: it starts a recording proxy on loopback and lets the caller's client pay through it",
   checkClientEchoesExtensions: "a client check: it starts a recording proxy on loopback and lets the caller's client pay through it",
+  checkClientKeepsTerms: "a client check: it takes no address, and the seller it starts on loopback is its own",
   checkClientStopsPaying: "a client check: it starts a recording proxy on loopback, lets the caller's client pay it and passes no payment on",
   echoProblems: "compares two objects passed in",
   headerCause: "reads a header value passed in",

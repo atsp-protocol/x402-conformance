@@ -2,7 +2,7 @@
  "schema": "x402-conformance.matrix-pages/2",
  "license": "CC BY 4.0",
  "attribution": "Optitransfer/x402-conformance, https://github.com/atsp-protocol/x402-conformance",
- "catalogue": 112,
+ "catalogue": 113,
  "categories": {
   "facilitators": "Facilitators",
   "services": "Service providers",
@@ -455,6 +455,10 @@
     },
     {
      "id": "C11",
+     "status": "not_run"
+    },
+    {
+     "id": "C12",
      "status": "not_run"
     },
     {
@@ -998,6 +1002,10 @@
     },
     {
      "id": "C11",
+     "status": "not_run"
+    },
+    {
+     "id": "C12",
      "status": "not_run"
     },
     {
@@ -1546,6 +1554,10 @@
      "status": "not_run"
     },
     {
+     "id": "C12",
+     "status": "not_run"
+    },
+    {
      "id": "C7",
      "status": "not_applicable"
     },
@@ -2031,6 +2043,10 @@
     },
     {
      "id": "C11",
+     "status": "not_run"
+    },
+    {
+     "id": "C12",
      "status": "not_run"
     },
     {
@@ -2577,6 +2593,10 @@
      "status": "not_run"
     },
     {
+     "id": "C12",
+     "status": "not_run"
+    },
+    {
      "id": "C7",
      "status": "not_applicable"
     },
@@ -3067,6 +3087,10 @@
     },
     {
      "id": "C11",
+     "status": "not_run"
+    },
+    {
+     "id": "C12",
      "status": "not_run"
     },
     {
@@ -3612,6 +3636,10 @@
      "status": "not_run"
     },
     {
+     "id": "C12",
+     "status": "not_run"
+    },
+    {
      "id": "C7",
      "status": "not_applicable"
     },
@@ -4102,6 +4130,10 @@
     },
     {
      "id": "C11",
+     "status": "not_run"
+    },
+    {
+     "id": "C12",
      "status": "not_run"
     },
     {

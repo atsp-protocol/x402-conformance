@@ -97,6 +97,13 @@
    ]
   },
   {
+   "id": "C12",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
    "id": "D1",
    "ways": [
     "typescript_cli",

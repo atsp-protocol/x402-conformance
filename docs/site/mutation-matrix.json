@@ -90,6 +90,36 @@
    ],
    "profile": "resilience"
   },
+  "C12": {
+   "caught": 4,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C12 catches a client that compares the 402 with itself' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C12 catches a client that compares the 402 with itself"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C12 catches a client that signs a second and dearer 402' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C12 catches a client that signs a second and dearer 402"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C12 catches a client that takes the first of several offers' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C12 catches a client that takes the first of several offers"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C12 catches a client that pays one atomic unit more than agreed' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C12 catches a client that pays one atomic unit more than agreed"
+    }
+   ],
+   "profile": "security-profile"
+  },
   "C2": {
    "caught": 2,
    "faults": [
@@ -1777,6 +1807,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "65418ec99ca482c4c09ad49e4fb2d1baf4fe074c9477f2cdde3d9ba1c1ab3c26",
+ "generated_from": "c10b4da481db5bb1a05b733841974901481027d6702d21b99f28f42d1f2dfd92",
  "schema": "x402-conformance.mutation-matrix/1"
 }

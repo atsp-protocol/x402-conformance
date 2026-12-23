@@ -81,7 +81,8 @@ for _i, _fn in LIB.items():
 # XC-392: from the command line against a client the user starts, or as a library call; both on loopback
 CLIENT = {"C1": "checkClientHandles402", "C2": "checkClientOfferPolicy", "C3": "checkClientKeepsV2",
           "C5": "checkClientRejectsPaymentRequiredContent", "C6": "checkClientReportsPrice", "C7": "checkClientRedirect",
-          "C8": "checkClientHeaderEncoding", "C10": "checkClientEchoesExtensions", "C11": "checkClientStopsPaying"}
+          "C8": "checkClientHeaderEncoding", "C10": "checkClientEchoesExtensions", "C11": "checkClientStopsPaying",
+          "C12": "checkClientKeepsTerms"}
 for _i, _fn in CLIENT.items():
     RUNS[_i] = f"`x402conf-svm client`, and `{_fn}` from `x402-conformance-svm`, loopback"
 # XC-393: from the command line with what each needs
@@ -195,7 +196,7 @@ ROUTES["C4"] = _route(["fault_injected_local"], "nothing of yours: a model in th
 # The statuses a result can carry besides pass and fail.
 #   unsupported     nothing was graded: the target offers nothing this check can grade, or it was not run
 #   not_applicable  the check does not apply to this target
-NOT_APPLICABLE = {"P1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11", "R28"}
+NOT_APPLICABLE = {"P1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11", "C12", "R28"}
 NEVER_UNSUPPORTED = {i for i in RUNS if i[0] in "SFP"} | {"C4"}
 
 

@@ -447,6 +447,16 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                      "reported as a warning",
             "controls": ["ts:C11 control: the stock client pays at most twice"],
             "faulty": ["ts:C11 a client that pays on every 402 fails as a warning"]},
+    "C12": {"profile": "security-profile", "listing": False,
+            "basis": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that "
+                     "says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a "
+                     "second 402 or the first of several offers (hardening)",
+            "controls": ["ts:C12 control: a client with the agreed terms in the hook pays them and no others",
+                         "ts:C12 a client that pays the agreed one of several offers, or none, passes"],
+            "faulty": ["ts:C12 catches a client that compares the 402 with itself",
+                       "ts:C12 catches a client that signs a second and dearer 402",
+                       "ts:C12 catches a client that takes the first of several offers",
+                       "ts:C12 catches a client that pays one atomic unit more than agreed"]},
     "C7": {"profile": "security-profile",
            "basis": "a client that follows a redirect on its paid request can send the signed payment to an origin "
                     "the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening",

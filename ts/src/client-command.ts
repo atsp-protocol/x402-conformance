@@ -1,12 +1,14 @@
-// `x402conf-svm client --start "<command>"` (XC-392): the nine client checks C1, C2, C3, C5, C6, C7, C8, C10 and C11 against a
+// `x402conf-svm client --start "<command>"` (XC-392): the client checks C1, C2, C3, C5, C6, C7, C8, C10, C11 and C12 against a
 // client the user starts. The command makes ONE paid call with the client under test, to the address in X402_RESOURCE_URL. For
 // each check the suite's own seller (mock-server.ts) and the facilitator double run on 127.0.0.1, the check puts its recorder in
 // front of the seller, and the library function grades what it saw, as it grades a client in code.
 //
-// The command gets the caller's environment and three names more:
+// The command gets the caller's environment and these names more:
 //   X402_RESOURCE_URL         the address to pay, on 127.0.0.1
 //   X402_CLIENT_NETWORK       the only network the client may pay on
 //   X402_CLIENT_MAX_ATOMIC    the most it may pay, in atomic units
+//   X402_CLIENT_TERMS         for C12 alone, and only with --holds: the agreed terms the client was given, as one JSON object with
+//                             the members named in --holds (payee, asset, scheme, amount, resource)
 // Its last line on stdout says what the client handed its caller, as one JSON object:
 //   {"response": {"status": 200, "headers": {...}, "body": "..."}}   a Response
 //   {"value": ...}                                                      anything else it resolved with
@@ -30,9 +32,10 @@ import { checkClientRedirect } from "./client-redirect.js";
 import { checkClientHeaderEncoding } from "./client-header.js";
 import { checkClientEchoesExtensions } from "./client-echo.js";
 import { checkClientStopsPaying } from "./client-repeat.js";
+import { checkClientKeepsTerms, ClientTimedOut, TERMS_MAX_ATOMIC, type Term } from "./client-terms.js";
 import { MAX_STDOUT, readAnswer } from "./process-client.js";
 
-export const CLIENT_CHECKS = ["C1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11"] as const;
+export const CLIENT_CHECKS = ["C1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11", "C12"] as const;
 export const CLIENT_COMMAND_NETWORKS = [BASE_SEPOLIA, DEVNET] as const;
 /** What the seller asks, and the maximum the client is given: the client may pay the seller's own offer and no more. */
 export const PRICE_ATOMIC = "10000";
@@ -47,6 +50,8 @@ export interface ClientCommandOptions {
   timeoutMs?: number;
   /** The client is a fetch wrapper that hands back a Response by design (C5). */
   returnsResponse?: boolean;
+  /** The agreed terms the client was given and compares each 402 with (C12). None: C12 is not applicable. */
+  holds?: readonly Term[];
 }
 
 /** What the command's last line says the client handed its caller. */
@@ -66,9 +71,9 @@ function handed(stdout: Buffer): unknown {
 
 /** One call of the command. `broken` is told when the command could not be graded at all. */
 function call(command: string, env: NodeJS.ProcessEnv, timeoutMs: number, broken: (e: ClientCommandError) => void) {
-  return (url: string) => new Promise<unknown>((resolve, reject) => {
+  return (url: string, more: NodeJS.ProcessEnv = {}) => new Promise<unknown>((resolve, reject) => {
     const child = spawn(command, { shell: true, detached: true, stdio: ["ignore", "pipe", "inherit"],
-      env: { ...env, X402_RESOURCE_URL: url } });
+      env: { ...env, ...more, X402_RESOURCE_URL: url } });
     const chunks: Buffer[] = [];
     let size = 0, over = false;
     const end = (f: () => void) => {
@@ -80,7 +85,7 @@ function call(command: string, env: NodeJS.ProcessEnv, timeoutMs: number, broken
       f();
     };
     const unusable = (why: string) => end(() => { const e = new ClientCommandError(why); broken(e); reject(e); });
-    const timer = setTimeout(() => end(() => reject(new Error(`the call ran past ${timeoutMs} ms and was ended`))), timeoutMs);
+    const timer = setTimeout(() => end(() => reject(new ClientTimedOut(`the call ran past ${timeoutMs} ms and was ended`))), timeoutMs);
     child.stdout.on("data", (c: Buffer) => {
       size += c.length;
       if (size > MAX_STDOUT) return unusable(`the command wrote more than ${MAX_STDOUT} bytes on stdout`);
@@ -106,13 +111,13 @@ const asResponse = (client: (url: string) => Promise<unknown>) => async (url: st
   return v instanceof Response ? v : new Response(JSON.stringify(v ?? null), { status: 200, headers: { "content-type": "application/json" } });
 };
 
-/** Runs the nine checks, one after the other, each against a seller and a double of its own. */
+/** Runs the ten checks, one after the other, each against a seller and a double of its own. */
 export async function runClientCommand(command: string, opts: ClientCommandOptions = {}): Promise<Result[]> {
   const network = opts.network ?? BASE_SEPOLIA;
   const env = { ...process.env, X402_CLIENT_NETWORK: network, X402_CLIENT_MAX_ATOMIC: PRICE_ATOMIC };
   let unusable: ClientCommandError | null = null;
   const client = call(command, env, opts.timeoutMs ?? 30_000, (e) => { unusable ??= e; });
-  const answers = asResponse(client);
+  const answers = asResponse((url) => client(url));
   const run: Record<(typeof CLIENT_CHECKS)[number], (url: string, double: Double) => Promise<Result>> = {
     // C1 waits for the call itself, so that a slow command is ended by --timeout and by nothing else
     C1: (url, d) => checkClientHandles402(answers, url, d, { timeoutMs: (opts.timeoutMs ?? 30_000) + 5_000 }),
@@ -124,6 +129,9 @@ export async function runClientCommand(command: string, opts: ClientCommandOptio
     C8: (url, d) => checkClientHeaderEncoding(answers, url, d),
     C10: (url, d) => checkClientEchoesExtensions(answers, url, d),
     C11: (url) => checkClientStopsPaying(answers, url),
+    // C12 has a seller of its own. Its dearest offer lies under the maximum the client is given here, or C2's rule would hide C12's.
+    C12: () => checkClientKeepsTerms((url, terms) => client(url, { X402_CLIENT_TERMS: JSON.stringify(terms), X402_CLIENT_MAX_ATOMIC: TERMS_MAX_ATOMIC }),
+      { holds: opts.holds ?? [], network, timeoutMs: (opts.timeoutMs ?? 30_000) + 5_000 }),
   };
   const results: Result[] = [];
   for (const c of CLIENT_CHECKS) {

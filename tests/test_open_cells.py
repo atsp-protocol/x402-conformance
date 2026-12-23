@@ -88,7 +88,7 @@ class Cells(unittest.TestCase):
         self.assertEqual(closed["count"], reg["count"] - 1)
 
     def test_the_nine_client_checks_have_a_command_path(self) -> None:
-        nine = {"C1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11"}
+        nine = {"C1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11", "C12"}
         cli = (ROOT / "ts" / "src" / "cli.ts").read_text(encoding="utf-8")
         listed = re.search(r'^  client: "([^"]+)",$', cli, re.M)   # what --list-checks prints for the client command
         assert listed is not None

@@ -1,6 +1,6 @@
 {
  "reviewed": 0,
- "checks": 112,
+ "checks": 113,
  "by_check": {
   "S0": {
    "reviews": 0,
@@ -343,6 +343,10 @@
    "verdicts": {}
   },
   "C11": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "C12": {
    "reviews": 0,
    "verdicts": {}
   },

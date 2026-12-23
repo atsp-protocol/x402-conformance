@@ -161,7 +161,7 @@ it needs: they are no results and fail nothing. `--list-checks` says the same in
 
 ## Check your client from the command line
 
-`x402conf-svm client --start "<command>"` runs C1, C2, C3, C5 to C8, C10 and C11 against a client that is a program. The command makes
+`x402conf-svm client --start "<command>"` runs C1, C2, C3, C5 to C8 and C10 to C12 against a client that is a program. The command makes
 one paid call with your client, to the address in `X402_RESOURCE_URL`, and may pay on `X402_CLIENT_NETWORK` alone and at most
 `X402_CLIENT_MAX_ATOMIC`. Its last line on stdout says what the client handed its caller, as one JSON object:
 
@@ -180,6 +180,17 @@ signs it.** The suite does not follow where your command connects to. `--network
 `--timeout` ends a run of the command (30 seconds without it); `--returns-response` says that your client is a fetch wrapper that
 hands back a `Response` by design, for C5. A command that cannot be started, or that ends with 0 and no such line, ends the run with
 2, and nothing is graded.
+
+**C12: does your client refuse terms it didn't agree to?** `--holds payee,amount` says which terms your client was given before it
+asked: any of `payee`, `asset`, `scheme`, `amount` and `resource`. The command gets them as one JSON object in
+`X402_CLIENT_TERMS`, and that is all it may compare with:
+
+    npx -y x402-conformance-svm client --start "node pay-once.mjs" --holds payee,asset,scheme,amount,resource
+
+The suite's seller first asks for exactly those, and your client has to pay, else C12 isn't graded. Then it asks for one of them
+changed, one run each, for more after the payment, and with several offers. A payment for something else fails, and so does a
+call that pays nothing and ends without an error. A call that the time limit ends leaves C12 ungraded, unless another one paid. Without `--holds` C12 is not applicable: a client with no such rule breaks none.
+It can't see where your client takes its terms from in use: terms copied from the seller's own page change with the seller.
 
 ## Sign your own report
 
@@ -357,7 +368,8 @@ three more client checks, each behind a recording proxy on loopback: `checkClien
 here the client returns or throws whatever it hands its caller on a 402), `checkClientRedirect(client, url, double)`
 (C7) and `checkClientHeaderEncoding(client, url, double)` (C8); two more for a client, new in 2.0.0:
 `checkClientEchoesExtensions(client, url, double)` (C10: it sends back the extensions it was offered) and
-`checkClientStopsPaying(client, url)` (C11: it stops paying a seller that never serves; a warning); and one more for your server,
+`checkClientStopsPaying(client, url)` (C11: it stops paying a seller that never serves; a warning); `checkClientKeepsTerms(client, { holds })` (C12: a client that was
+given agreed terms signs for no others; `client` gets the address and the terms in `holds`); and one more for your server,
 `probeSettleFault(url, double, { hook })` (R25), where `hook` is a loopback URL of yours that makes the server's next
 step after a settlement fail; without it R25 is reported as unsupported. `probeRefusedOrder(url, double)` (R33, a
 warning) takes a route of yours whose handler refuses the request with a 4xx, such as a 400 for a wrong order: that must

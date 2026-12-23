@@ -236,6 +236,8 @@ Your client must (`x402conf-svm client --start "<command>"` checks all but C4 ag
 - **C11** stop paying a seller that answers 402 to every paid request: at most two payments for one call; a warning,
   since the specification sets no number (`checkClientStopsPaying`)
   (`checkClientHeaderEncoding`)
+- **C12** sign no payment for other terms than the ones it was given before it asked (payee, asset, scheme, amount, resource):
+  graded only for the terms you say it holds, with `--holds` or `checkClientKeepsTerms`
 
 A client that has no payment path by design (it hands a 402 back to its caller as an error) is graded **not
 applicable** on C2 and C3 when you pass `{ signsPayments: false }` and it signs nothing; the report lists it under

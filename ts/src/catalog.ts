@@ -327,6 +327,11 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "basis": "the x402 specification sets no number of payment attempts; a seller that answers 402 to every paid request takes payment after payment from a client with no limit of its own: hardening, reported as a warning",
   "listing": false
  },
+ "C12": {
+  "profile": "security-profile",
+  "listing": false,
+  "basis": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a second 402 or the first of several offers (hardening)"
+ },
  "C7": {
   "profile": "security-profile",
   "basis": "a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening"

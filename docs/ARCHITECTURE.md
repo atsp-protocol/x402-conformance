@@ -73,6 +73,7 @@ flowchart LR
 | `ts/src/client-header.ts` | C8: the PAYMENT-SIGNATURE a client sends is base64-encoded JSON, read through a recording proxy in front of a paid route |
 | `ts/src/client-echo.ts` | C10: the extensions a route offers are in the payment a client sends, with the info it received unchanged, read through a recording proxy |
 | `ts/src/client-repeat.ts` | C11: a client stops paying a seller that answers 402 to every paid request; the proxy never lets a payment through; fails as a warning |
+| `ts/src/client-terms.ts` | C12 (XC-422): a client that was given agreed terms signs no payment for others; a seller of its own asks for one held term changed at a time, for more after the payment, and with several offers; nothing is verified or settled |
 | `ts/src/client-price.ts` | C6: a client that reports a 402's price reports PAYMENT-REQUIRED's amount and network, read through a recording proxy that makes the body disagree |
 | `ts/src/client-redirect.ts` | C7: after a paid request, a redirect to another origin does not receive PAYMENT-SIGNATURE, read through a recording proxy that answers the paid request with 302 to a second loopback origin |
 | `ts/src/settle-fault.ts` | R25: a server that fails after the facilitator reported a successful settlement names the payment (PAYMENT-RESPONSE or the transaction) or serves the content |

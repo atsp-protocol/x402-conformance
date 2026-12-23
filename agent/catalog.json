@@ -3,17 +3,17 @@
   "suite_version": "2.0.0",
   "catalogue_scope": "main: every check in the tree, including the ones not in the latest release",
   "counts": {
-    "total": 112,
+    "total": 113,
     "released": 108,
-    "unreleased": 4,
+    "unreleased": 5,
     "by_profile": {
       "normative": 49,
       "resilience": 27,
-      "security-profile": 36
+      "security-profile": 37
     },
     "by_family": {
       "B": 3,
-      "C": 10,
+      "C": 11,
       "D": 1,
       "F": 22,
       "G": 1,
@@ -334,6 +334,57 @@
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#c11"
       },
       "where_it_runs": "`x402conf-svm client`, and `checkClientStopsPaying` from `x402-conformance-svm`, loopback",
+      "route": {
+        "kinds": [
+          "fault_injected_local"
+        ],
+        "needs": "your x402 client, called against a loopback server",
+        "method": [],
+        "network": null,
+        "keys": "your client's own: give it one that holds nothing, never one with money",
+        "permission": null,
+        "hosted": []
+      },
+      "statuses": [
+        "pass",
+        "fail",
+        "unsupported",
+        "not_applicable"
+      ]
+    },
+    {
+      "id": "C12",
+      "family": "C",
+      "profile": "security-profile",
+      "property": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a second 402 or the first of several offers (hardening)",
+      "basis": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a second 402 or the first of several offers (hardening)",
+      "first_release": "unreleased",
+      "released_in": "unreleased",
+      "status": "active",
+      "listing": false,
+      "controls": [
+        "ts:C12 control: a client with the agreed terms in the hook pays them and no others",
+        "ts:C12 a client that pays the agreed one of several offers, or none, passes"
+      ],
+      "faulty_builds": [
+        "ts:C12 catches a client that compares the 402 with itself",
+        "ts:C12 catches a client that signs a second and dearer 402",
+        "ts:C12 catches a client that takes the first of several offers",
+        "ts:C12 catches a client that pays one atomic unit more than agreed"
+      ],
+      "title": "A client that was given agreed terms before it asked signs no payment for others: another payee, token, scheme, amount (one atomic unit more, or fifty times) or resource, a dearer 402 after the payment, or the first of several offers",
+      "spec": {
+        "row": "C12",
+        "tests_that": "A client that was given agreed terms before it asked signs no payment for others: another payee, token, scheme, amount (one atomic unit more, or fifty times) or resource, a dearer 402 after the payment, or the first of several offers. `checkClientKeepsTerms` runs a seller of its own; only the terms the client says it holds are asked about",
+        "text": "Security profile. No rule in the pinned spec: it leaves spending controls to the implementation (V2 12.1)",
+        "quote": null,
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
+      },
+      "fix": {
+        "text": "**What failed.** Your client says it holds agreed terms, and it signed a payment when the seller asked for something else. The result names the term: payee, asset, scheme, amount or resource, and what the seller had asked for.\n**Why it matters.** The 402 is the seller's word. A client that compares it with nothing fixed before it pays whoever the answer names, whatever it asks, up to the client's own maximum. The specification asks no client for such a rule, so C12 is hardening, and is graded only for the terms you say your client holds.\n**How to fix it.** Compare each 402 with your terms before you sign, the second one of a call too, and compare the offer you are about to sign, not another one of the list. Compare amounts exactly. In the stock SDK the hook `onBeforePaymentCreation` is the place. If a term doesn't hold, sign nothing and tell your caller.\n**What this check can't see.** Where your client takes its terms from in use. Terms copied from the seller's own page change with the seller: a client that holds those passes C12 and is not protected. Take them from what you agreed on before you asked.",
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#c12"
+      },
+      "where_it_runs": "`x402conf-svm client`, and `checkClientKeepsTerms` from `x402-conformance-svm`, loopback",
       "route": {
         "kinds": [
           "fault_injected_local"
