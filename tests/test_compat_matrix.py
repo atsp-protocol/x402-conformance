@@ -190,7 +190,7 @@ class RowFormat(unittest.TestCase):
         self.assertEqual({k: got[k] for k in want}, want)
         self.assertEqual((got["checks"]["S3"], got["checks"]["S4"]), ("not_applicable", "not_applicable"))
         with open(os.path.join(self.tmp, "docs", "MATRIX.md"), encoding="utf-8") as f:
-            self.assertIn("| 4/4 (S3, S4 not applicable: the facilitator advertises no Solana kind", f.read())
+            self.assertIn("| 4/4 (S3, S4 not applicable: no Solana kind of x402 version 2 for this check", f.read())
         got = row(S3={"solana_v2_kinds": [["exact", "solana:x"]], "v1_names_in_v2": []}, S4={"solana_exact_kinds": 1})
         self.assertEqual((got["checks_run"], got["checks_passed"]), (6, 6))
         got = row("S4", **empty)

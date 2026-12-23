@@ -560,6 +560,15 @@ class Listing(unittest.TestCase):
         self.assertEqual((full["passed"], full["not_applicable"] + 2), (6, c["not_applicable"]))
         self.assertEqual((full["needs_self_hosted"], full["catalogue"]), (c["needs_self_hosted"], c["catalogue"]))
 
+    def test_a_solana_kind_of_version_1_alone_is_not_denied_by_the_reason(self) -> None:
+        # S3 and S4 read version-2 kinds: this facilitator has a Solana kind, and they still had nothing to grade
+        kinds = [*REF_SUPPORTED["kinds"], {"x402Version": 1, "scheme": "exact", "network": "solana-devnet"}]
+        got, seen, svg = self.listed({**REF_SUPPORTED, "kinds": kinds})
+        self.assertEqual(got["counts"]["passed"], 4)
+        why = "no Solana kind of x402 version 2 for this check was advertised, so there was nothing to grade"
+        self.assertEqual({seen["na_reasons"][i] for i in ("S3", "S4")}, {why})
+        self.assertIn("· S0-S2, F15 ·", svg)
+
     def test_with_a_solana_kind_the_six_are_counted_and_named_as_before(self) -> None:
         got, seen, svg = self.listed(WITH_SOLANA)
         self.assertEqual((got["counts"]["passed"], got["counts"]["applicable"]), (6, 6))

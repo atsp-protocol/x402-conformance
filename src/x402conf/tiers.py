@@ -46,10 +46,10 @@ TIER_LABEL: Final = {TIER1: "External-verified", TIER2: "Full suite (self-hosted
 # What the facilitator kind grades, and how its badge says so. Every other facilitator check needs the self-hosted
 # run; resource-server and client checks do not apply to a facilitator.
 FACILITATOR_GRADED: Final = ("S0", "S1", "S2", "S3", "S4", "F15")
-SOLANA_CHECKS: Final = ("S3", "S4")   # they look at Solana kinds alone
+SOLANA_CHECKS: Final = ("S3", "S4")   # they look at Solana kinds of x402 version 2 alone
 FACILITATOR_COVERS: Final = "S0-S4, F15"   # F16 needs a signed payload: the self-hosted run (XC-255)
 SELF_HOSTED: Final = "needs the self-hosted run"
-NO_SOLANA: Final = "the facilitator advertises no Solana kind, so there was nothing to grade"
+NO_SOLANA: Final = "no Solana kind of x402 version 2 for this check was advertised, so there was nothing to grade"
 NA_FACILITATOR: Final = "the row is a facilitator: resource-server checks do not apply"
 NA_CLIENT: Final = "client checks apply to clients and wallets, not to this row"
 # What the queue runs from outside, unpaid, paced >= 5 s apart: one GET of the paid URL and one of /.well-known/x402
