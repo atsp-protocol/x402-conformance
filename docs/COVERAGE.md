@@ -18,7 +18,7 @@ anchor) or hardening (beyond the spec, with the reason), and gives the count of 
 - **D**: A facilitator's discovery API (Bazaar), GET only: D1 (1 checks)
 - **R**: Resource server behind the facilitator double: R0, R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R11a, R11b, R11c, R11d, R11e, R11f, R11g, R12, R13, R14, R15, R16, R16a, R17, R18, R19, R20, R20a, R20b, R20c, R20d, R21, R22, R23, R24, R25, R27, R28, R29, R30, R31, R32, R33 (45 checks)
 - **G**: An A2A agent's paid skill, against the HTTP route it mirrors: G1 (1 checks)
-- **C**: Client, through a recording proxy: C1, C2, C3, C4, C5, C6, C7, C8, C10, C11 (10 checks)
+- **C**: Client, through a recording proxy; C4 is a model in the suite's own tests and grades no client: C1, C2, C3, C4, C5, C6, C7, C8, C10, C11 (10 checks)
 - **W**: Sign-in-with-x on a paid route, behind the facilitator double: W1, W2, W3 (3 checks)
 - **U**: The upto scheme on a paid route, behind the scheme double: U1, U2, U3 (3 checks)
 - **B**: The batch-settlement scheme on a paid route and its redemption runs, behind the scheme double: B1, B2, B3 (3 checks)
@@ -37,7 +37,7 @@ Every check has at least one control that passes and one faulty build it catches
 | C1 | security-profile | V2 4 and HTTP transport: a 402 is Payment Required or Payment Failed, not Success, so a client pays and retries or raises an error | library only: `checkClientHandles402` from `x402-conformance-svm` | 3 | 3 |
 | C2 | security-profile | given several offers a client pays one within its own networks and maximum amount, not the first; V2 12.1: spending controls are implementation-specific | library only: `checkClientOfferPolicy` from `x402-conformance-svm` | 1 | 2 |
 | C3 | security-profile | V2 HTTP transport: PAYMENT-REQUIRED is canonical; V2 5.2.2 accepted is Required, and a V1 payload (V1 5.2.2) has none | library only: `checkClientKeepsV2` from `x402-conformance-svm` | 1 | 1 |
-| C4 | security-profile | a client that resumes after a crash between settle and its own record reuses the settled result and does not sign a second payment for the same job key | `node --test` on `ts/test/c4-resume.test.ts` | 1 | 1 |
+| C4 | security-profile | a client that resumes after a crash between settle and its own record reuses the settled result and does not sign a second payment for the same job key | a model in the suite's own tests that can't be pointed at anything of yours: `node --test` on `ts/test/c4-resume.test.ts` | 1 | 1 |
 | C5 | security-profile | a 2xx whose body is an x402 payment-required object, or that carries PAYMENT-REQUIRED, is surfaced to the caller as an error, not returned as the resource; HTTP calls a 200 a success, so this is hardening against a misconfigured paywall or proxy, not a spec MUST | library only: `checkClientRejectsPaymentRequiredContent` from `x402-conformance-svm`, loopback | 2 | 3 |
 | C6 | security-profile | a client that reports the price of a 402 to its caller reports PAYMENT-REQUIRED's amount and network, which is canonical in the V2 HTTP transport, not a JSON body that disagrees with it; reporting a price is not a spec rule, so this is hardening | library only: `checkClientReportsPrice` from `x402-conformance-svm`, loopback | 1 | 2 |
 | C7 | security-profile | a client that follows a redirect on its paid request can send the signed payment to an origin the buyer never chose; no spec rule covers redirects on a paid request, so this is hardening | library only: `checkClientRedirect` from `x402-conformance-svm`, loopback | 2 | 1 |
