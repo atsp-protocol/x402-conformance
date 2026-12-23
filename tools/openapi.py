@@ -64,6 +64,46 @@ def sign_in(off: dict, text: dict) -> dict:
     }
 
 
+def monitor(refused: dict, error: dict, off: dict) -> dict:
+    """The receiver of the payment monitor's counts (XC-401), served only when the owner switches it on."""
+    word, number = {"type": "string"}, {"type": "integer", "minimum": 0}
+    five = ["network", "scheme", "phase", "outcome", "reason"]
+    row = {"type": "object", "required": [*five, "count"], "additionalProperties": False,
+           "properties": {**{f: word for f in five}, "count": {"type": "integer", "minimum": 1}}}
+    report = {"type": "object", "required": ["format", "id", "not_confirmed", "counts"], "additionalProperties": False,
+      "properties": {
+        "format": {"const": "x402-conformance.monitor/1"},
+        "id": {"type": "string", "pattern": "^[0-9a-f]{64}$",
+          "description": "The SHA-256 of the key's 32 bytes, in hex. Never the key"},
+        "not_confirmed": {**number, "description": "Earlier counts whose report was not confirmed: they may have arrived"},
+        "counts": {"type": "array", "items": row}}}
+    kept = {"type": "object", "required": ["format", "kept_days", "hours"], "properties": {
+        "format": {"const": "x402-conformance.monitor/1"}, "kept_days": number, "hours": {"type": "array", "items": {
+            "type": "object", "required": ["hour", "not_confirmed", "counts"], "properties": {
+                "hour": word, "not_confirmed": number, "counts": {"type": "array", "items": row}}}}}}
+    on = "Served only when the operator switches it on. "
+    key = {"security": [{"monitorKey": []}]}
+    unread = answer("The counts cannot be reached now; retry after Retry-After seconds", refused)
+    no_key = answer("The key is missing or has another form", error)
+    return {
+        "post": {"operationId": "monitorReport", "summary": "Send one report of the payment monitor", "description": on +
+                 "Counts only, at most 8 KB. The hour is the receiver's. See docs/MONITOR.md.",
+                 "requestBody": {"required": True, "content": {"application/json": {"schema": report}}},
+                 "responses": {"204": {"description": "Kept"},
+                   "400": answer("Not a report in this format; nothing of it was kept", error),
+                               "404": off, "413": answer("Larger than 8 KB", error),
+                               "429": answer("More than 60 reports of one id in a minute, or no more new ids today. "
+                                             "The report was not kept", refused), "503": unread}},
+        "get": {"operationId": "monitorCounts", "summary": "The counts kept for a key, by hour", "description": on +
+                "To the holder of the key alone.", **key,
+                "responses": {"200": answer("The hours that are not over 35 days old; none for a key that is not known", kept),
+                              "401": no_key, "404": off, "503": unread}},
+        "delete": {"operationId": "monitorDelete", "summary": "Delete everything kept for a key, at once",
+          "description": on.strip(), **key,
+                   "responses": {"204": {"description": "Deleted, or there was nothing"}, "401": no_key, "404": off,
+                     "503": unread}}}
+
+
 def document(root: str = ROOT) -> dict:
     report = {k: v for k, v in load(root, "corpus/report.schema.json").items() if k not in ("$schema", "$id")}
     ref, error = {"$ref": "#/components/schemas/Report"}, {"$ref": "#/components/schemas/Error"}
@@ -131,6 +171,7 @@ def document(root: str = ROOT) -> dict:
             parameters=[{"name": "metric", "in": "path", "required": True, "description": "The counter",
                          "schema": {"type": "string", "enum": ["checks_run", "mcp_sessions", "tool_calls", "range_hits",
                                                                "cache_hits"]}}]),
+        "/monitor": monitor(refused, error, off),
         "/openapi.json": get("openapi", "This document", "OpenAPI 3.1.", {"200": answer("This document")}),
         "/llms.txt": get("llms", "What is hosted here, for a language model", "Plain text with the hosted addresses.",
                          {"200": answer("The text", text, "text/plain"), "404": off}),
@@ -161,7 +202,9 @@ def document(root: str = ROOT) -> dict:
             "externalDocs": {"description": "The repository", "url": REPO},
             "servers": [{"url": load(root, "deploy/cloudflare/hosts.json")["mcp_base"]}],
             "paths": paths,
-            "components": {"schemas": {"Report": report, "Error": {
+            "components": {"securitySchemes": {"monitorKey": {
+                "type": "http", "scheme": "bearer", "description": "The 64 hex characters of the seller's own monitor key"}},
+                "schemas": {"Report": report, "Error": {
                 "type": "object", "required": ["error"], "properties": {"error": {"type": "string"}}},
                 "Refusal": {"type": "object", "required": ["error", "ran", "not_done", "retry_after_s",
                                                             "request_id"], "properties": {

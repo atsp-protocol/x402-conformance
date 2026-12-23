@@ -178,6 +178,19 @@ Nothing is stored: client ids, codes and tokens are signed with OAUTH_SIGNING_KE
 in an hour); the GitHub token is used once to read the login and id and dropped. Changing the signing key signs every
 client out. Setting some of the five but not all makes the container refuse to start.
 
+The payment monitor's receiver (XC-401, [docs/MONITOR.md](../../docs/MONITOR.md)) is off: `/monitor` answers `404` and nothing is kept.
+It is switched on by the owner alone, and only when the privacy page that says what it keeps is on `main` and on the project site:
+
+    printf on | npx wrangler secret put MONITOR_RECEIVER
+
+- Any other value leaves it off. To stop it: `npx wrangler secret delete MONITOR_RECEIVER`. What is kept then goes when it is 35
+  days old. Until then its holder can't delete it with the key, which the privacy page promises: once somebody uses the receiver,
+  switch it off for a fault and not for good.
+- `MONITOR_REPORTS_PER_MINUTE` (60, for one id) and `MONITOR_NEW_IDS_PER_DAY` (500, for everybody together) stand in
+  `wrangler.jsonc`. Together they hold the cost: a report is two or three requests to a Durable Object and one row written.
+- Each id has a Durable Object of its own, which deletes an hour when it is 35 days old and itself after the last one. No container
+  starts for any of it, and it logs nothing.
+
 Then write the commit into the image's sources, so that each report of the hosted check names it, and deploy. The first
 command refuses a tree with uncommitted changes:
 

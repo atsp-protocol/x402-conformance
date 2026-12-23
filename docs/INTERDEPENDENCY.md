@@ -1944,6 +1944,7 @@ graph LR
   coverage["coverage<br/>code"]
   stamp["stamp<br/>code"]
   monitor_tests["monitor-tests<br/>test"]
+  monitor_receiver_tests["monitor-receiver-tests<br/>test"]
   adopt_kit["adopt-kit<br/>code"]
   adopt_kit_tests["adopt-kit-tests<br/>test"]
   adopt_resume_tests["adopt-resume-tests<br/>test"]
@@ -2176,6 +2177,7 @@ graph LR
 | coverage | code | `tools/build_coverage.py`; `tools/coverage_ledger.py`; `tools/evidence_guard.py`; `tools/release_gate.py`; `docs/coverage-ledger.json` | the generator of the check table in docs/COVERAGE.md, the coverage ledger checker and the shared evidence guard |
 | stamp | code | `tools/stamp.mjs` | XC-399: makes a stamp from a signed passing url-mode run, in two commands around the owner's own signing |
 | monitor-tests | test | `tests/test_monitor.py` | XC-400: the monitor's page agrees with its code, four tests |
+| monitor-receiver-tests | test | `tests/test_monitor_receiver.py` | XC-401: the hosted receiver of the monitor's counts, and what the pages say of it, sixteen tests |
 | adopt-kit | code | `tools/adopt_runner.py` | XC-371: the reference runner of the adoption workflow, its doubles, and the check of any agent's run |
 | adopt-kit-tests | test | `tests/test_adopt_conformance.py` | XC-371: the adoption kit's eight tests |
 | adopt-resume-tests | test | `tests/test_adopt_resume.py` | XC-380: the second version of the workflow, and the runner cut off everywhere and started again, twelve tests |

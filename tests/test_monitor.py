@@ -62,7 +62,10 @@ class Monitor(unittest.TestCase):
         users = [str(p.relative_to(ROOT)) for d in ("ts/src", "ts/mcp/src", "src", "tools") for p in (ROOT / d).rglob("*")
                  if p.suffix in (".ts", ".mjs", ".py") and p.name != "monitor.ts"
                  and re.search(r"""["'][^"']*/monitor(?:\.js)?["']|paymentMonitor""", p.read_text(encoding="utf-8"))]
-        self.assertEqual([u for u in users if u != "tools/interdeps.py"], [])
+        # the hosted output (XC-401) reads the row's type and nothing else; tools/openapi.py names the receiver's path
+        self.assertEqual(sorted(set(users) - {"tools/interdeps.py", "tools/openapi.py"}), ["ts/src/monitor-hosted.ts"])
+        self.assertEqual(re.findall(r"^import .*$", (ROOT / "ts/src/monitor-hosted.ts").read_text(encoding="utf-8"), re.M),
+                         ['import type { MonitorCount } from "./monitor.js";'])
 
 
 if __name__ == "__main__":

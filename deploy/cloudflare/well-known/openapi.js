@@ -364,6 +364,303 @@ export default {
     }
    }
   },
+  "/monitor": {
+   "post": {
+    "operationId": "monitorReport",
+    "summary": "Send one report of the payment monitor",
+    "description": "Served only when the operator switches it on. Counts only, at most 8 KB. The hour is the receiver's. See docs/MONITOR.md.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "format",
+         "id",
+         "not_confirmed",
+         "counts"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "format": {
+          "const": "x402-conformance.monitor/1"
+         },
+         "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "The SHA-256 of the key's 32 bytes, in hex. Never the key"
+         },
+         "not_confirmed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Earlier counts whose report was not confirmed: they may have arrived"
+         },
+         "counts": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "network",
+            "scheme",
+            "phase",
+            "outcome",
+            "reason",
+            "count"
+           ],
+           "additionalProperties": false,
+           "properties": {
+            "network": {
+             "type": "string"
+            },
+            "scheme": {
+             "type": "string"
+            },
+            "phase": {
+             "type": "string"
+            },
+            "outcome": {
+             "type": "string"
+            },
+            "reason": {
+             "type": "string"
+            },
+            "count": {
+             "type": "integer",
+             "minimum": 1
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Kept"
+     },
+     "400": {
+      "description": "Not a report in this format; nothing of it was kept",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not configured on this deployment",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Larger than 8 KB",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "More than 60 reports of one id in a minute, or no more new ids today. The report was not kept",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "The counts cannot be reached now; retry after Retry-After seconds",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "monitorCounts",
+    "summary": "The counts kept for a key, by hour",
+    "description": "Served only when the operator switches it on. To the holder of the key alone.",
+    "security": [
+     {
+      "monitorKey": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The hours that are not over 35 days old; none for a key that is not known",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "format",
+          "kept_days",
+          "hours"
+         ],
+         "properties": {
+          "format": {
+           "const": "x402-conformance.monitor/1"
+          },
+          "kept_days": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "hours": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "hour",
+             "not_confirmed",
+             "counts"
+            ],
+            "properties": {
+             "hour": {
+              "type": "string"
+             },
+             "not_confirmed": {
+              "type": "integer",
+              "minimum": 0
+             },
+             "counts": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "required": [
+                "network",
+                "scheme",
+                "phase",
+                "outcome",
+                "reason",
+                "count"
+               ],
+               "additionalProperties": false,
+               "properties": {
+                "network": {
+                 "type": "string"
+                },
+                "scheme": {
+                 "type": "string"
+                },
+                "phase": {
+                 "type": "string"
+                },
+                "outcome": {
+                 "type": "string"
+                },
+                "reason": {
+                 "type": "string"
+                },
+                "count": {
+                 "type": "integer",
+                 "minimum": 1
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "The key is missing or has another form",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not configured on this deployment",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "The counts cannot be reached now; retry after Retry-After seconds",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "operationId": "monitorDelete",
+    "summary": "Delete everything kept for a key, at once",
+    "description": "Served only when the operator switches it on.",
+    "security": [
+     {
+      "monitorKey": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Deleted, or there was nothing"
+     },
+     "401": {
+      "description": "The key is missing or has another form",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not configured on this deployment",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "The counts cannot be reached now; retry after Retry-After seconds",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/openapi.json": {
    "get": {
     "operationId": "openapi",
@@ -824,6 +1121,13 @@ export default {
   }
  },
  "components": {
+  "securitySchemes": {
+   "monitorKey": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "The 64 hex characters of the seller's own monitor key"
+   }
+  },
   "schemas": {
    "Report": {
     "title": "x402-conformance.report/1",

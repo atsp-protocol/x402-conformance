@@ -378,6 +378,8 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("stamp", "code", ("tools/stamp.mjs",),
      "XC-399: makes a stamp from a signed passing url-mode run, in two commands around the owner's own signing"),
     ("monitor-tests", "test", ("tests/test_monitor.py",), "XC-400: the monitor's page agrees with its code, four tests"),
+    ("monitor-receiver-tests", "test", ("tests/test_monitor_receiver.py",),
+     "XC-401: the hosted receiver of the monitor's counts, and what the pages say of it, sixteen tests"),
     ("adopt-kit", "code", ("tools/adopt_runner.py",),
      "XC-371: the reference runner of the adoption workflow, its doubles, and the check of any agent's run"),
     ("adopt-kit-tests", "test", ("tests/test_adopt_conformance.py",), "XC-371: the adoption kit\'s eight tests"),

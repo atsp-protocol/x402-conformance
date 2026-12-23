@@ -490,8 +490,9 @@ graded as usual. `probeUnpaidHead` and `probeMalformedHeader` take `{ fetch, unp
 
 ## Count how your own payments end
 
-`x402-conformance-svm/monitor` counts your settlements inside your own server, from the SDK's two settle hooks, and sends
-nothing anywhere. It is no check. [MONITOR.md](MONITOR.md) says what it does not see and how to switch it on.
+`x402-conformance-svm/monitor` counts your settlements inside your own server, from the SDK's two settle hooks. The
+counts stay there unless you also switch on the hosted receiver, `x402-conformance-svm/monitor-hosted`. It is no check.
+[MONITOR.md](MONITOR.md) says what it does not see, how to switch it on and what a report holds.
 
 ## Hono, Express and other servers
 

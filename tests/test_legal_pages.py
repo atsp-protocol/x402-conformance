@@ -83,6 +83,21 @@ class LegalPages(unittest.TestCase):
         path.write_text('{"retention_days": 30}', encoding="utf-8")   # another period than the text states
         self.refused("legal.json 30")
 
+    def test_each_number_of_days_is_held_against_its_own_subject(self) -> None:
+        text = (ROOT / "docs" / "legal" / "privacy.md").read_text(encoding="utf-8")
+        self.assertEqual(legal_pages.retention_days(ROOT, text), 90)
+        self.assertEqual((text.count("35 days"), text.count("90 days")), (1, 1))
+        kept = (ROOT / "deploy/cloudflare/mcp-container/src/monitor.mjs").read_text(encoding="utf-8")
+        self.assertIn(f"export const KEEP_DAYS = {legal_pages.MONITOR_DAYS};", kept)
+        swapped = text.replace("90 days", "x days").replace("35 days", "90 days").replace("x days", "35 days")
+        bad = [text.replace(old, new) for old, new in (("35 days", "36 days"), ("35 days", "90 days"), ("35 days", "a while"),
+                                                       ("90 days", "35 days"), ("90 days", "a while"))]
+        for wrong in (*bad, swapped, text + "\nLogs are kept for 7 days.\n"):
+            with self.assertRaises(legal_pages.Refused):
+                legal_pages.retention_days(ROOT, wrong)
+        # a page without the monitor is held against legal.json alone, as before
+        self.assertEqual(legal_pages.retention_days(ROOT, "We keep the logs for 90 days."), 90)
+
     def test_the_privacy_policy_names_the_sign_in_data_its_retention_and_no_stored_token(self) -> None:
         text = " ".join((ROOT / "docs" / "legal" / "privacy.md").read_text(encoding="utf-8").split())
         for part in ("GitHub login and numeric id", "the scope of the token", "We keep nothing", "expires after one hour",

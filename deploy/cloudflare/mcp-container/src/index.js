@@ -9,6 +9,7 @@ import { CORS, MCP_TTL_S, checkKey, forCache, mcpCacheable, mcpKey, reportCachea
 import { wellKnown } from "../../well-known/well-known.js";
 import { Coordinator, PATH as COORDINATOR_PATH } from "./coordinator.mjs";
 import { containerFetch, idOf, refusal, unavailable, withRequestId } from "./front.mjs";
+import { Monitor, PATH as MONITOR_PATH, limitsOf, monitorAnswer } from "./monitor.mjs";
 import { route } from "./route.mjs";
 import { Counters, event, mcpEvents, record, statsAnswer } from "../../stats.js";
 import catalog from "../../well-known/catalog.js";
@@ -49,6 +50,13 @@ export class UsageStats extends DurableObject {
 // XC-357: the one admission for all containers, in memory only: its storage is never touched.
 export class RunCoordinator extends DurableObject {
   async fetch(request) { return (this.coordinator ??= new Coordinator()).handle(request, this.env.COORDINATOR_SECRET); }
+}
+
+// XC-401: the counts a seller's payment monitor sends, one object for each id, and one that counts the new ids of a day.
+export class MonitorCounts extends DurableObject {
+  get monitor() { return this.held ??= new Monitor(this.ctx.storage, limitsOf(this.env)); }
+  async fetch(request) { return this.monitor.handle(request); }
+  async alarm() { return this.monitor.alarm(); }
 }
 
 const parsed = (text) => { try { return JSON.parse(text); } catch { return null; } };
@@ -98,6 +106,7 @@ export default {
         if (!env.COORDINATOR || !env.COORDINATOR_SECRET || !request.headers.get("x-coordinator-secret")) return new Response("not found", { status: 404 });
         return await env.COORDINATOR.getByName("all").fetch(request);
       }
+      if (new URL(request.url).pathname === MONITOR_PATH) return await monitorAnswer(request, env);   // never a container
       if (request.method === "GET" || request.method === "HEAD") {
         const own = await ownPage(request, env);
         // XC-384: a HEAD for a page of the front itself is its GET without the body, and wakes no container

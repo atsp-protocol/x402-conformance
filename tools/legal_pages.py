@@ -26,6 +26,8 @@ ROOT = Path(__file__).resolve().parent.parent
 LEGAL = Path("docs/legal")
 PAGES = {"privacy": "Privacy", "terms": "Terms", "support": "Support"}
 TOKEN = "{{SUPPORT_CONTACT}}"
+MONITOR = "**The payment monitor.**"
+MONITOR_DAYS = 35   # KEEP_DAYS of the receiver (deploy/cloudflare/mcp-container/src/monitor.mjs)
 CONTACT = re.compile(r"[^\s@<>\"'&]+@[^\s@<>\"'&]+\.[A-Za-z]{2,}")
 
 
@@ -53,15 +55,24 @@ def approved_texts(root: Path) -> dict[str, str]:
     return out
 
 
+def stated_days(parts: list[str]) -> set[int]:
+    return {int(n) for part in parts for n in re.findall(r"(\d+)\s+days", part)}
+
+
 def retention_days(root: Path, privacy: str) -> int:
-    """legal.json's retention period, which the privacy text must state."""
+    """legal.json's retention period, which the privacy text must state. The paragraph on the payment monitor states the
+    period of its counts and no other (XC-401); a number of days anywhere else is held against legal.json."""
     try:
         days = json.loads((root / LEGAL / "legal.json").read_text(encoding="utf-8")).get("retention_days")
     except (OSError, ValueError, AttributeError):
         days = None
     if type(days) is not int or days < 1:
         raise Refused("docs/legal/legal.json has no retention_days")
-    stated = {int(n) for n in re.findall(r"(\d+)\s+days", privacy)}
+    parts = re.split(r"\n\s*\n", privacy)
+    counts = [p for p in parts if p.startswith(MONITOR)]
+    if counts and stated_days(counts) != {MONITOR_DAYS}:
+        raise Refused(f"the privacy text states {sorted(stated_days(counts))} days for the monitor, not {MONITOR_DAYS}")
+    stated = stated_days([p for p in parts if p not in counts])
     if stated != {days}:
         raise Refused(f"the privacy text states {sorted(stated)} days and legal.json {days}")
     return days

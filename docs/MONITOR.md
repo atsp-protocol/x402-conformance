@@ -3,8 +3,9 @@
 A check looks at one moment, and an unpaid check never sees a settlement. Your server sees all of them. The monitor counts how
 they end, inside your server: settled, refused or unknown.
 
-It sends nothing, to me or to anybody else. It is off until you register it, and it costs nothing. A count is no check and
-changes no result, listing or badge.
+It is off until you register it, and it costs nothing. The counts stay in your server and go only to the output you write. If
+you have several processes, or no metrics of your own, you can have them sent to [a receiver I host](#several-processes-the-hosted-receiver):
+that is off as well, until you set its address and a key. A count is no check and changes no result, listing or badge.
 
 ## What it does not see
 
@@ -111,3 +112,58 @@ anything into this field, an address included, so any other text is counted as `
 - `invalid_exact_svm_verification_failed`
 - `duplicate_settlement`
 - `transaction_failed`
+
+## Several processes: the hosted receiver
+
+Everything above works without me. If your server runs as several processes, or you have no metrics of your own, the counts of all
+of them can be read in one place that I host. It costs nothing, and nothing is sent until you set two things: the address and a key.
+The package holds no address.
+
+Make one key and keep it like a password. Give the same one to each of your processes:
+
+```sh
+openssl rand -hex 32
+```
+
+```js
+import { paymentMonitor } from "x402-conformance-svm/monitor";
+import { hostedOutput } from "x402-conformance-svm/monitor-hosted";
+
+const monitor = paymentMonitor({ output: hostedOutput({ url: process.env.MONITOR_URL, key: process.env.MONITOR_KEY }) });
+server.onAfterSettle(monitor.afterSettle).onSettleFailure(monitor.settleFailure);
+```
+
+The address is `https://mcp.x402conformance.dev/monitor`. While I have the receiver switched off it answers `404` and keeps nothing.
+When neither value is set, nothing is sent. One without the other, a key of another form or an address that is not `https` is an error
+when your server starts; `http` is taken on loopback only.
+
+What a report holds: the format's version, an id, the new counts by network, scheme, phase, outcome and reason, and how many earlier
+counts were not confirmed. The id is the SHA-256 of the key. The key itself is never in a report. What the monitor never takes, no report
+has.
+
+- A report goes out every `intervalMs`, one at a time, over `https`. It follows no redirect and is given up after three seconds. When
+  there is nothing new, none is sent. Your sales never wait for it.
+- It is never sent again, so no count arrives twice. The counts of a report that was not confirmed are named in the next one, as
+  `not_confirmed`: they may have arrived or not. When that next report is lost too they are named once more, so the number can be too
+  high and never too low.
+- The hour is the receiver's own: it says when the report came in, not when the settlement ended.
+- A report holds at most 8 KB. Rows that don't fit are added to one row in which every field is `other`. The receiver does the same past
+  256 rows an hour.
+
+Read and delete with the key:
+
+```sh
+curl -H "Authorization: Bearer $MONITOR_KEY" "$MONITOR_URL"
+curl -X DELETE -H "Authorization: Bearer $MONITOR_KEY" "$MONITOR_URL"
+```
+
+An hour is kept for 35 days. An id that has sent nothing for 35 days is deleted whole. The counts are in no public total, listing, badge
+or report, and I show them to nobody but the holder of the key. [The privacy page](legal/privacy.md) says what I keep.
+
+What it can't do:
+
+- Whoever learns your id can add false counts to it. They can read nothing and delete nothing with it. If that happens, make a new key.
+- Whoever has your key can read and delete your counts. If you lose it, nobody can give them back to you.
+- An id may send 60 reports a minute. 500 new ids are taken a day, for everybody together, so one caller can use them up for that day.
+  Over either limit the answer is `429`, and ids that are known go on.
+- It gives no warning when payments start to fail, and there is no sender for other languages.
