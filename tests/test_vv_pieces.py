@@ -328,6 +328,13 @@ class Workflow(unittest.TestCase):
         with open(os.path.join(ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
             self.jobs = yaml.safe_load(f)["jobs"]
 
+    def test_the_shards_wait_for_no_job_and_vv_waits_for_every_shard(self) -> None:
+        self.assertNotIn("needs", self.jobs["vv-shard"])
+        self.assertNotIn("if", self.jobs["vv-shard"])
+        self.assertEqual(self.jobs["vv"]["needs"], ["vv-shard"])
+        steps = "\n".join(str(s) for s in self.jobs["vv-shard"]["steps"])
+        self.assertNotIn("download-artifact", steps, "a shard uses nothing that another job made")
+
     def test_the_matrix_has_18_shards_and_no_timeout_was_raised(self) -> None:
         self.assertEqual(self.jobs["vv-shard"]["strategy"]["matrix"]["shard"], list(range(18)))
         self.assertEqual(vv.ci_shard_count(), 18)
