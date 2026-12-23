@@ -9,13 +9,12 @@
 //         error. It also fails, grading nothing, when the route does not answer 402 with payment requirements or the
 //         client never received that answer
 import http from "node:http";
-import type { AddressInfo } from "node:net";
 import { decodePaymentRequiredHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { upstreamFailed } from "./upstream.js";
+import { handOn, originOf, upstreamFailed } from "./upstream.js";
 /** A client under test: it fetches `url` with its own payment handling and returns what it hands its caller. */
 export type PayingClient = (url: string) => Promise<Response>;
 
@@ -64,16 +63,15 @@ export async function checkClientHandles402(client: PayingClient, url: string, d
         { method, headers, body: method === "GET" || method === "HEAD" ? undefined : Buffer.concat(chunks) });
       entry.status = up.status;
       entry.offer = up.status === 402 && offers(up.headers.get("payment-required"));
-      const out: Record<string, string> = {};
-      up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
-      rs.writeHead(up.status, out);
-      rs.end(Buffer.from(await up.arrayBuffer()));
+      const answer = await handOn(up, originOf(proxy));
+      rs.writeHead(answer.status, answer.headers);
+      rs.end(answer.body);
     } catch (e) {
       upstreamFailed(rs, e, "client-status proxy");
     }
   });
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   double.mode = "reference";
   double.settleDelayMs = 0;
   const before = double.successes.length;
@@ -97,10 +95,11 @@ export async function checkClientHandles402(client: PayingClient, url: string, d
   }
   await new Promise<void>((ok) => { proxy.closeAllConnections(); proxy.close(() => ok()); });
   const asked = seen.some((s) => s.offer);
-  const paid = seen.filter((s) => s.paid).length;
+  const paid = seen.filter((s) => s.paid).length, settles = double.successes.length - before;
   const detail = { requests: seen.length, answered_402: seen.filter((s) => s.status === 402).length, paid_attempts: paid,
     final_status: final, rejected, ...(clientError ? { client_error: clientError } : {}),
-    successful_settles: double.successes.length - before };
+    successful_settles: settles, outcome: settles > 0 ? `paid: ${settles} payment${settles === 1 ? "" : "s"} settled`
+      : paid ? "not paid: a payment was sent and none was settled" : "not paid: the client sent no payment" };
   let error: string | undefined;
   if (!asked) error = "the client never received a 402 with payment requirements, so nothing was graded";
   else if (rejected) error = undefined;

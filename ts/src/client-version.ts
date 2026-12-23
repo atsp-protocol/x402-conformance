@@ -4,7 +4,6 @@
 // PAYMENT-SIGNATURE at x402Version 2. It fails when it pays with X-PAYMENT or at x402Version 1, or never pays. Only a V2
 // payment is forwarded to the route, so a V1 payment never reaches /settle.
 import http from "node:http";
-import type { AddressInfo } from "node:net";
 import { decodePaymentRequiredHeader, decodePaymentSignatureHeader } from "@x402/core/http";
 import { BASE_SEPOLIA, DEVNET, type Double } from "./double.js";
 import type { Result } from "./probe.js";
@@ -12,7 +11,7 @@ import { notApplicable, type ClientSigningOptions } from "./client-offers.js";
 import { headerCause, type HeaderCause } from "./client-header.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { upstreamFailed } from "./upstream.js";
+import { handOn, originOf, upstreamFailed } from "./upstream.js";
 export const C3 = "C3 client: when a 402 offers V2 and V1, the client pays with V2 and never falls back to V1";
 
 /** V1 network names for the V2 networks the suite runs on (V1 used names, not CAIP-2). */
@@ -68,10 +67,9 @@ export async function checkClientKeepsV2(client: VersionClient, url: string, dou
     }
     try {
       const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
-      const out: Record<string, string> = {};
-      up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
-      let body: Buffer = Buffer.from(await up.arrayBuffer());
-      const h = up.headers.get("payment-required");
+      const { headers: out, ...answer } = await handOn(up, originOf(proxy));
+      let body = answer.body;
+      const h = out["payment-required"];
       let required: any = null;
       try { required = up.status === 402 && h ? decodePaymentRequiredHeader(h) : null; } catch { required = null; }
       if (Array.isArray(required?.accepts) && required.accepts.length) {
@@ -87,7 +85,7 @@ export async function checkClientKeepsV2(client: VersionClient, url: string, dou
     }
   });
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   double.mode = "reference";
   double.settleDelayMs = 0;
   const before = double.successes.length;

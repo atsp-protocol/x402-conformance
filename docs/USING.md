@@ -178,6 +178,8 @@ whether the second one pays again. For that the command also gets `X402_JOB`, th
 and another one for every other call and every other run, and `X402_STATE_DIR`, a folder for what your client keeps of the job: empty for every call but
 the restart, and removed after it. What C4 doesn't show is in [FIXES.md](FIXES.md#c4).
 
+C1 passes a client that pays and one that refuses with an error. Its `outcome` says which: `paid: 1 payment settled`, or `not paid: ...`.
+
 The command runs at least once for each check, each time against a seller and a facilitator stand-in of the suite's own on 127.0.0.1.
 This command pays nothing and reads no key: what your client signs with is its own.
 **Give it a key that holds nothing, not one with money: some checks offer a payment that a good client refuses, and a faulty one

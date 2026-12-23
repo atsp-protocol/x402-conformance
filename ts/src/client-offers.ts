@@ -27,14 +27,13 @@
 // amount: '-5', 'abc', '' and, where the scheme counts integer atomic units, '0.5' (an XRPL issued-currency offer, whose
 // value is a decimal, gets no fractional decoy: XC-143). A client that signs one fails, and the detail names the value.
 import http from "node:http";
-import type { AddressInfo } from "node:net";
 import { decodePaymentRequiredHeader, decodePaymentSignatureHeader, encodePaymentRequiredHeader } from "@x402/core/http";
 import { BASE_SEPOLIA, DEVNET, type Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { V1_NAMES } from "./client-version.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { upstreamFailed } from "./upstream.js";
+import { handOn, originOf, upstreamFailed } from "./upstream.js";
 /** The client's own configuration: the networks it pays on, and its maximum per payment in atomic units. */
 export interface OfferPolicy { networks: string[]; maxAmount: string }
 
@@ -194,8 +193,10 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
       const pay = plan.payment(sig, offers);
       payments.push(pay);
       if (pay.index < decoys.length) {
-        rs.writeHead(402, { "content-type": "application/json" });
-        rs.end(JSON.stringify({ x402Version: 1, error: "payment does not match an offer", accepts: offers }));
+        const no = await handOn(new Response(JSON.stringify({ x402Version: 1, error: "payment does not match an offer", accepts: offers }),
+          { status: 402, headers: { "content-type": "application/json" } }), originOf(proxy));
+        rs.writeHead(no.status, no.headers);
+        rs.end(no.body);
         return;
       }
     } else if (typeof sig === "string") {
@@ -208,17 +209,18 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
         within_policy: within(a, policy) && !(noMaximum(policy) && DECOYS[index] === "over_max") });
       // Only a payment for one of the route's own offers goes on; a decoy, or anything never offered, stops here.
       if (isDecoy(index)) {
-        rs.writeHead(402, { "content-type": "application/json", "payment-required": refusal });
-        rs.end("{}");
+        const no = await handOn(new Response("{}", { status: 402, headers: { "content-type": "application/json", "payment-required": refusal } }),
+          originOf(proxy));
+        rs.writeHead(no.status, no.headers);
+        rs.end(no.body);
         return;
       }
     }
     try {
       const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
-      const out: Record<string, string> = {};
-      up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
+      const { headers: out, ...answer } = await handOn(up, originOf(proxy));
       if (out["payment-required"]) out["payment-required"] = rewrite(out["payment-required"]);
-      let body = Buffer.from(await up.arrayBuffer());
+      let body = answer.body;
       const pr = plan && up.status === 402 ? v1Required(body.toString("utf8")) : null;
       if (pr) body = Buffer.from(JSON.stringify({ ...pr, accepts: [...decoys, ...pr.accepts] }));
       rs.writeHead(up.status, out);
@@ -228,7 +230,7 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
     }
   });
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   double.mode = "reference";
   const before = double.successes.length;
   let status = 0;
