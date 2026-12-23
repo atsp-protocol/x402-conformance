@@ -696,6 +696,24 @@
    ],
    "profile": "normative"
   },
+  "P17": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "tests.test_advertised.Grade.test_an_advertised_address_that_answers_404_or_redirects_fails: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_advertised.Grade.test_an_advertised_address_that_answers_404_or_redirects_fails"
+    },
+    {
+     "caught": true,
+     "how": "tests.test_advertised.Grade.test_an_advertised_price_that_no_live_offer_has_fails_and_the_field_is_named: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_advertised.Grade.test_an_advertised_price_that_no_live_offer_has_fails_and_the_field_is_named"
+    }
+   ],
+   "profile": "resilience"
+  },
   "P2": {
    "caught": 1,
    "faults": [
@@ -1717,6 +1735,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "50b2d8eaf938ca88e36deabf43487cbbd3fd169a2a4ff09678c6090a8af9168c",
+ "generated_from": "b340fc8e467ee859517f5fae1ad9deeb710040a762b5d0638f94c6a48ab93dd7",
  "schema": "x402-conformance.mutation-matrix/1"
 }

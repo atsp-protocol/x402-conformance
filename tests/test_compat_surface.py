@@ -32,7 +32,9 @@ class Surface(unittest.TestCase):
 
     def test_a_removed_option_fails_the_test(self):
         broken = json.loads(json.dumps(self.cur))
-        removed = broken["python_cli"]["options"].pop(0)
+        # one that a release has: an option that is new since then may be taken back, and may stand first in the list
+        removed = self.want["python_cli"]["options"][0]
+        broken["python_cli"]["options"].remove(removed)
         self.assertTrue(any(removed in m for m in surface.missing_entries(self.want, broken)))
         broken2 = json.loads(json.dumps(self.cur))
         broken2["mcp_tools"] = broken2["mcp_tools"][:-1]

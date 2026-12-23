@@ -61,6 +61,13 @@ npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start 
 npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --retry  # + R20
 ```
 
+To hold what you advertise, in your docs and listings, against what your server answers, give the suite your own list of
+it (P17, [ADVERTISED.md](ADVERTISED.md)):
+
+```
+x402conf resource --advertised advertised.json --fail-on-error                              # one unpaid GET a row
+```
+
 A route that is paid on POST only, such as a JSON-RPC endpoint, answers a GET as an unpriced or unknown route, so P1
 fails on it. Give the method and a JSON body, and the one request is that POST:
 

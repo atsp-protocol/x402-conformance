@@ -282,6 +282,9 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("launch-page", "code", ("tools/launch_page.py", "docs/LAUNCH.md"),
      "XC-295: the launch write-up, built only from published matrix rows with a listing consent record"),
     ("launch-page-tests", "test", ("tests/test_launch_page.py",), "the launch page's four tests"),
+    ("load-page", "code", ("tools/load_page.py", "docs/LOAD.md"),
+     "XC-362: the page of the load runs, one row for each record, written from the records"),
+    ("load-page-tests", "test", ("tests/test_load_page.py",), "the load page's six tests"),
     ("agent-load", "code", ("tools/agent_load.py", "evidence/agent-load/**"),
      "XC-304: one live run of 100 simulated agents on our hosted surfaces, and its record"),
     ("agent-load-tests", "test", ("tests/test_agent_load.py",), "the 100-agent harness, against loopback doubles"),
@@ -779,6 +782,7 @@ GENERATORS = (  # (tool, args to check, args to write) run with --root; the inte
     ("tools/mutation_matrix.py", ("--check",), ("--write",)),
     ("tools/compat_matrix.py", ("--check",), ("--write",)),
     ("tools/matrix_rows.py", ("--check",), ("--write",)),
+    ("tools/load_page.py", ("--check",), ()),
 )
 
 

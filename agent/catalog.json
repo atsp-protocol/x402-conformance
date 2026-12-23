@@ -3,12 +3,12 @@
   "suite_version": "2.0.0",
   "catalogue_scope": "main: every check in the tree, including the ones not in the latest release",
   "counts": {
-    "total": 110,
+    "total": 111,
     "released": 108,
-    "unreleased": 2,
+    "unreleased": 3,
     "by_profile": {
       "normative": 49,
-      "resilience": 26,
+      "resilience": 27,
       "security-profile": 35
     },
     "by_family": {
@@ -17,7 +17,7 @@
       "D": 1,
       "F": 22,
       "G": 1,
-      "P": 14,
+      "P": 15,
       "R": 45,
       "S": 6,
       "U": 3,
@@ -2299,6 +2299,54 @@
           "x402_check_payment_required",
           "x402_full_run"
         ]
+      },
+      "statuses": [
+        "pass",
+        "fail"
+      ]
+    },
+    {
+      "id": "P17",
+      "family": "P",
+      "profile": "resilience",
+      "property": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no rule. Graded only from the seller's own list: each address it advertises answers 402, and one live offer has the network, asset, payTo and amount it advertises",
+      "basis": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no rule. Graded only from the seller's own list: each address it advertises answers 402, and one live offer has the network, asset, payTo and amount it advertises",
+      "first_release": "unreleased",
+      "released_in": "unreleased",
+      "status": "active",
+      "listing": false,
+      "controls": [
+        "py:tests.test_advertised.Grade.test_a_row_whose_live_offer_has_the_advertised_terms_passes"
+      ],
+      "faulty_builds": [
+        "py:tests.test_advertised.Grade.test_an_advertised_address_that_answers_404_or_redirects_fails",
+        "py:tests.test_advertised.Grade.test_an_advertised_price_that_no_live_offer_has_fails_and_the_field_is_named"
+      ],
+      "title": "Each address a seller advertises answers 402 with the terms it advertises: one live offer has the row's network, asset, payTo and amount",
+      "spec": {
+        "row": "P17",
+        "tests_that": "Each address a seller advertises answers 402 with the terms it advertises: one live offer has the row's network, asset, payTo and amount. Graded only from the seller's own list (`resource --advertised FILE`), one unpaid GET for each row; it decides no listing",
+        "text": "Resilience. The pinned specification has no rule on what a seller writes in its docs or in a listing; the ground is two reproduced failures. The proposal, and where to object: `docs/proposals/checks/P17.md`",
+        "quote": null,
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
+      },
+      "fix": {
+        "text": "**What failed.** An address in your own list of what you advertise did not answer with a 402 that has the terms in the list. The\nresult names the row, and what was wrong: the status, the terms that differ, or that no answer came.\n**Why it matters.** A buyer comes with what you advertise. A 404 ends the visit; another price or another recipient is refused by a\ncareful client; and a 200 gives the work away.\n**How to fix it.** Decide which of the two is right. If the server is, change what you advertise, in every place that has it, and the\nlist with it. If the list is, bring the address back, for example by giving the short address the same route and price as the full\none, or put the price right. When a row answers 200, look at what stands in front of your server: a proxy that rewrites an address\nafter the payment check serves it unpaid. [ADVERTISED.md](ADVERTISED.md) says how the list is made.",
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p17"
+      },
+      "where_it_runs": "`x402conf resource`, with `--advertised FILE`",
+      "route": {
+        "kinds": [
+          "live_read_only"
+        ],
+        "needs": "your own list of what you advertise (docs/ADVERTISED.md)",
+        "method": [
+          "GET"
+        ],
+        "network": null,
+        "keys": null,
+        "permission": null,
+        "hosted": []
       },
       "statuses": [
         "pass",

@@ -549,6 +549,16 @@ def declared_body() -> Iterator[str]:
         shutil.rmtree(d, ignore_errors=True)
 
 
+def advertised_list(folder: str, url: str, amount: str) -> str:
+    """XC-406. A seller's list with one row: the address, and the terms of OFFER at this amount."""
+    at = "/".join(url.split("/")[:3])
+    doc = {"schema": "x402-conformance.advertised/1", "origins": [at], "rows": [
+        {"url": url, "amount": amount, **{k: OFFER[k] for k in ("network", "asset", "payTo")}, "source": "generated"}]}
+    path = Path(folder) / f"advertised-{amount}.json"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    return str(path)
+
+
 # XC-347. A declaration that is right, and one with bodyFields, which its own schema allows: P9 passes both, P13 names it.
 BAZAAR_CLEAN = {"bazaar": {"info": {"input": {"type": "http", "method": "GET", "queryParams": {"limit": 3}}},
                            "schema": BAZAAR_SCHEMA}}
@@ -657,7 +667,7 @@ def run_all() -> dict[str, Said]:
             paid_402(other_terms) as other, ExitStack() as slow, \
             paid_402(extensions=BAZAAR_CLEAN) as bazaar, paid_402(extensions=BAZAAR_BODYFIELDS) as fields, \
             paid_402() as takes_post, paid_402(post=400) as refuses_post, declared_body() as request, \
-            paid_402(accept=WRONG_DOMAIN) as wrong:
+            paid_402(accept=WRONG_DOMAIN) as wrong, tempfile.TemporaryDirectory() as lists:
         job("x402conf-svm mcp", command, ["x402conf-svm", "mcp", "--url", tool, "--tool", "forecast", "--no-initialize"])
         job("x402conf live", command, ["x402conf", "live", base])
         job("x402conf live", command, ["x402conf", "live", nothing])
@@ -677,6 +687,10 @@ def run_all() -> dict[str, Said]:
             if not name.endswith(" live"):
                 job(name, command, [*name.split(), *url, takes_post, "--method", "POST", "--body", request])
                 job(name, command, [*name.split(), *url, refuses_post, "--method", "POST", "--body", request])
+            # XC-406. P17: a seller's list whose row is right, and one with the price the route had before
+            if name == "x402conf resource":
+                for amount in (OFFER["amount"], "1"):
+                    job(name, command, [*name.split(), "--advertised", advertised_list(lists, takes_post, amount)])
             for c in cases:
                 # the Range's P6 header is 20 KB: Node reads no answer over 16 KB, and both TypeScript commands report
                 # that under P6 (XC-352). The header of fat_header above is the P6 case whose size they can measure.

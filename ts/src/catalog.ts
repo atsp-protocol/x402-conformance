@@ -453,6 +453,11 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "profile": "normative",
   "basis": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract",
   "listing": false
+ },
+ "P17": {
+  "profile": "resilience",
+  "basis": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no rule. Graded only from the seller's own list: each address it advertises answers 402, and one live offer has the network, asset, payTo and amount it advertises",
+  "listing": false
  }
 };
 

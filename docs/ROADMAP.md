@@ -2,7 +2,7 @@
 
 **Where it stands.** 2.0.0 is the current release (2026-12-22), and it is still marked experimental. S0 to S4 check a
 facilitator's `GET /supported`; S5, F1 to F23 and F14a run against fault-injected facilitator doubles (F16 is graded in the suite's own tests) (and F1 to F6 over
-real `/verify` and `/settle` on Solana devnet); P1 to P7, P11, P12, P14 and P15 check any paid URL's 402 answer with one unpaid request; R0 to
+real `/verify` and `/settle` on Solana devnet); P1 to P7, P11, P12, P14 and P15 check any paid URL's 402 answer with one unpaid request, and P17 holds a seller's own list of what it advertises against its server; R0 to
 R10, R14 and R20 (with R20a to R20d) put a misbehaving facilitator in front of your own paid route on Solana devnet or Base
 Sepolia from the CLI and the Action, R11 and R11a to R11g check payment-to-request binding on that route, R32 (with
 `--browser`) checks that a page in a browser can read the payment, and R12, R13, R15 to R19, R16a, R21 to R25, R27 to R31,

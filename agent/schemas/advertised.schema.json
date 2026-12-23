@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atsp-protocol.github.io/x402-conformance/agent/schemas/advertised.schema.json",
+  "title": "x402-conformance.advertised/1",
+  "description": "What a seller advertises: the list that x402conf resource --advertised FILE holds against the seller's server (P17). The seller writes and keeps it; docs/ADVERTISED.md says how.",
+  "type": "object",
+  "required": ["schema", "origins", "rows"],
+  "properties": {
+    "schema": {"const": "x402-conformance.advertised/1"},
+    "origins": {
+      "description": "The scheme and host of each server the list is about. A row on another one is refused before anything is sent.",
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "pattern": "^https?://[^/?#@\\s]+/?$"}
+    },
+    "rows": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": ["url", "amount", "network", "asset", "payTo", "source"],
+        "properties": {
+          "url": {"description": "The advertised address: https, or http on loopback.", "type": "string", "pattern": "^https?://"},
+          "method": {"description": "GET when it is left out. A row with another method is not asked for and is reported as not checked.", "type": "string", "pattern": "^[A-Za-z]+$"},
+          "amount": {"description": "In atomic units, as text, the way the 402 writes it.", "type": "string", "minLength": 1},
+          "network": {"description": "The network's CAIP-2 id.", "type": "string", "minLength": 1},
+          "asset": {"type": "string", "minLength": 1},
+          "payTo": {"type": "string", "minLength": 1},
+          "source": {"description": "generated: the release writes the row. hand-written: a person did.", "enum": ["generated", "hand-written"]}
+        }
+      }
+    }
+  }
+}

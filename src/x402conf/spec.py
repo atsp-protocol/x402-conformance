@@ -60,6 +60,7 @@ _OFF = "py:tests.test_offline.Offline."
 _DISC = "py:tests.test_discovery_pacing.Discovery."
 _CHAL = "py:tests.test_challenge_checks.Challenge."
 _TOKEN = "py:tests.test_token_domain.TokenDomain."
+_ADV = "py:tests.test_advertised.Grade."
 _LINT = "py:tests.test_bazaar_lint.BazaarLint."
 _DECL = "py:tests.test_payment_first.DeclaredRequest."
 _TS_OK = "ts:the example server passes R0-R10"
@@ -154,6 +155,14 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
             "controls": [_TOKEN + "test_the_recorded_name_and_version_pass_p15", "ts:P15 control"],
             "faulty": [_TOKEN + "test_a_name_or_version_other_than_the_tokens_own_fails_p15",
                        "ts:P15 a name other than the token's own fails"]},
+    # XC-406. Only from the seller's own list (resource --advertised FILE). It decides no listing.
+    "P17": {"profile": "resilience", "listing": False,
+            "basis": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no "
+                     "rule. Graded only from the seller's own list: each address it advertises answers 402, and one "
+                     "live offer has the network, asset, payTo and amount it advertises",
+            "controls": [_ADV + "test_a_row_whose_live_offer_has_the_advertised_terms_passes"],
+            "faulty": [_ADV + "test_an_advertised_address_that_answers_404_or_redirects_fails",
+                       _ADV + "test_an_advertised_price_that_no_live_offer_has_fails_and_the_field_is_named"]},
     "F1": {"profile": "normative", "basis": "V2 9 invalid_payload; V2 5.1.2 atomic units; SVM exact: fail closed",
            "controls": [_OFF + "test_reference_passes_all"], "faulty": ["fault:open_on_malformed", "fault:lenient_amounts"]},
     "F2": {"profile": "normative", "basis": "SVM exact 1.1 and V2 9: an amount below the requirement is rejected",
