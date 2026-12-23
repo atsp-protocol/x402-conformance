@@ -19,7 +19,8 @@ const INSTRUCTIONS = "x402 conformance and safety checks. x402_check_payment_req
   "with one unpaid GET. To test a resource server you run: x402_start_facilitator_double, start your server with " +
   "that facilitator URL, x402_probe_resource_server, then x402_stop_facilitator_double. x402_demo shows a full run " +
   "with no setup. x402_explain_check explains a failure; x402_share_case prepares an anonymised corpus case the " +
-  "user can choose to submit. Nothing pays or touches mainnet; the probe signs its test payments with a " +
+  "user can choose to submit. x402_adoption_plan returns the plan for adding the checks to a project, and does nothing " +
+  "else. Nothing pays or touches mainnet; the probe signs its test payments with a " +
   "throwaway key that holds nothing. Resources: x402://agent/index (start here), x402://agent/adopt, " +
   "x402://agent/catalog, x402://checks/{id} and x402://fixes/{id}.";
 

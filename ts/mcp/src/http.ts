@@ -15,7 +15,7 @@ import { createServer } from "./server.js";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import type { Via } from "x402-conformance-svm";
-import { AGENT_TOOLS, checkPaymentRequiredTool, isHttp } from "./tools.js";
+import { AGENT_TOOLS, ALSO_HOSTED, checkPaymentRequiredTool, isHttp } from "./tools.js";
 import { handleCheck } from "./check-http.js";
 import { CODE_HEADER, callerGone, runStop, unexpected } from "./charge.js";
 import { LIMITED, refusal, requestId, requestIds, sendRefusal } from "./refusal.js";
@@ -32,7 +32,7 @@ export function setOAuth(cfg: OAuthConfig | null): void { oauth = cfg; }
 // The hosted set: the read-only agent tools except x402_demo, which starts a server on loopback that this process
 // would then have to reach, and the outbound guard refuses every loopback address (a hosted demo is not a live run).
 // The one that sends requests to a target waits its turn, as GET /check does (XC-341).
-export const HOSTED_TOOLS = AGENT_TOOLS.filter((t) => t.name !== "x402_demo").map((t) => t.name !== checkPaymentRequiredTool.name ? t
+export const HOSTED_TOOLS = [...AGENT_TOOLS, ...ALSO_HOSTED].filter((t) => t.name !== "x402_demo").map((t) => t.name !== checkPaymentRequiredTool.name ? t
   : { ...t, run: (args: any, via: Via) => isHttp(args.url) ? inRunQueue(args.url, () => t.run(args, via)) : t.run(args, via) });
 
 // The real fetch, captured here: installGuard replaces the global, so the guard must never call the global itself.

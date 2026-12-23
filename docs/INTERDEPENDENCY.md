@@ -1767,9 +1767,13 @@ graph LR
   open_cells["open-cells<br/>code"]
   open_cells_tests["open-cells-tests<br/>test"]
   cold_start["cold-start<br/>code"]
+  hosted_plan["hosted-plan<br/>code"]
+  hosted_plan_tests["hosted-plan-tests<br/>test"]
   cold_start_tests["cold-start-tests<br/>test"]
   agent_e2e["agent-e2e<br/>code"]
   agent_e2e_tests["agent-e2e-tests<br/>test"]
+  registry_live["registry-live<br/>code"]
+  registry_live_tests["registry-live-tests<br/>test"]
   uptime["uptime<br/>code"]
   uptime_tests["uptime-tests<br/>test"]
   oauth_tests["oauth-tests<br/>test"]
@@ -1791,6 +1795,8 @@ graph LR
   coverage["coverage<br/>code"]
   stamp["stamp<br/>code"]
   monitor_tests["monitor-tests<br/>test"]
+  adopt_kit["adopt-kit<br/>code"]
+  adopt_kit_tests["adopt-kit-tests<br/>test"]
   skill_file_tests["skill-file-tests<br/>test"]
   adopt_placeholders_tests["adopt-placeholders-tests<br/>test"]
   adopt_steps_tests["adopt-steps-tests<br/>test"]
@@ -1972,9 +1978,13 @@ graph LR
 | open-cells | code | `tools/open_cells.py`; `docs/site/open-cells.json` | XC-391: the open cells of the coverage in one list, and a roadmap that calls nothing future that has shipped |
 | open-cells-tests | test | `tests/test_open_cells.py` | the open cells and the roadmap gate, with planted lines |
 | cold-start | code | `tools/cold_start_probe.py`; `evidence/cold-start/**` | XC-356: one measured first call to the hosted MCP server after a start, and its record |
+| hosted-plan | code | `tools/hosted_plan_probe.py`; `evidence/hosted-plan/**` | XC-372: one read of the hosted adoption plan after the deploy that brings it, and its record |
+| hosted-plan-tests | test | `tests/test_hosted_plan_probe.py` | the hosted plan's probe, against loopback stand-ins |
 | cold-start-tests | test | `tests/test_cold_start_probe.py` | the cold-start probe, against loopback stand-ins |
 | agent-e2e | code | `tools/agent_e2e.py`; `evidence/agent-e2e/**`; `.github/workflows/agent-e2e-live.yml` | XC-288: a fresh agent walks the entry points on loopback doubles and runs a demo check; XC-301: the same walk against the deployed surfaces, nightly; their transcripts |
 | agent-e2e-tests | test | `tests/test_agent_e2e.py` | the agent walk's four tests |
+| registry-live | code | `tools/registry_live.py`; `registry/live.json`; `.github/workflows/registry-live.yml` | XC-377: each entry of ours in a registry or directory with its state; the live ones are read back once a week |
+| registry-live-tests | test | `tests/test_registry_live.py` | the read-back of our entries, against stand-ins |
 | uptime | code | `tools/uptime.py`; `.github/workflows/uptime.yml` | XC-314: every 5 minutes, healthz, an MCP initialize and the Range's P1 on the hosts.json hosts; one issue opened on a failure and closed on recovery; the site reads the latest run |
 | uptime-tests | test | `tests/test_uptime.py` | the uptime monitor's four tests |
 | oauth-tests | test | `tests/test_oauth.py` | XC-309: sign-in on the hosted MCP surface against a loopback identity-provider double, six tests |
@@ -1996,6 +2006,8 @@ graph LR
 | coverage | code | `tools/build_coverage.py`; `tools/coverage_ledger.py`; `tools/evidence_guard.py`; `tools/release_gate.py`; `docs/coverage-ledger.json` | the generator of the check table in docs/COVERAGE.md, the coverage ledger checker and the shared evidence guard |
 | stamp | code | `tools/stamp.mjs` | XC-399: makes a stamp from a signed passing url-mode run, in two commands around the owner's own signing |
 | monitor-tests | test | `tests/test_monitor.py` | XC-400: the monitor's page agrees with its code, four tests |
+| adopt-kit | code | `tools/adopt_runner.py` | XC-371: the reference runner of the adoption workflow, its doubles, and the check of any agent's run |
+| adopt-kit-tests | test | `tests/test_adopt_conformance.py` | XC-371: the adoption kit's eight tests |
 | skill-file-tests | test | `tests/test_skill_file.py` | XC-382: the skill file keeps to its format and names nothing that does not exist, five tests |
 | adopt-placeholders-tests | test | `tests/test_adopt_placeholders.py` | XC-370: every placeholder of the adoption workflow says how its value is found and checked, five tests |
 | adopt-steps-tests | test | `tests/test_adopt_steps.py` | XC-378: every step of the adoption workflow states all of its members, six tests |

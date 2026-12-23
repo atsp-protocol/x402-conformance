@@ -138,7 +138,7 @@ console.log(JSON.stringify(out));
             self.assertEqual({m: w[m] for m in METRICS}, {"checks_run": 3, "mcp_sessions": 1, "tool_calls": 5,
                                                           "range_hits": 2, "cache_hits": 4})
             self.assertEqual(w["tools"], {"x402_check_payment_required": 3, "x402_explain_check": 1, "x402_share_case": 1,
-                                          "x402_full_run": 0})
+                                          "x402_adoption_plan": 0, "x402_full_run": 0})
         for m, b in r["badges"].items():
             badge = json.loads(b["body"])
             self.assertEqual((b["status"], set(badge)), (200, {"schemaVersion", "label", "message", "color"}), m)
@@ -148,10 +148,10 @@ console.log(JSON.stringify(out));
         self.assertEqual(r["none"]["status"], 404)
         # the tool list is the hosted one, read from the code that registers it
         names = set(re.findall(r'name: "(x402_[a-z_]+)"', read("ts/mcp/src/tools.ts").split("export const AGENT_TOOLS")[0]))
-        agent = re.search(r"export const AGENT_TOOLS[^=]*= \[(.*?)\]", read("ts/mcp/src/tools.ts"), re.S)
-        self.assertIsNotNone(agent)
+        lists = re.findall(r"export const (?:AGENT_TOOLS|ALSO_HOSTED)\b[^=]*= \[(.*?)\]", read("ts/mcp/src/tools.ts"), re.S)
+        self.assertEqual(len(lists), 2)
         consts = dict(re.findall(r'export const (\w+Tool)\b[^=]*= \{\s*name: "(x402_[a-z_]+)"', read("ts/mcp/src/tools.ts")))
-        hosted = {consts[c] for c in re.findall(r"\w+Tool\b", agent.group(1))} - {"x402_demo"} | {"x402_full_run"}
+        hosted = {consts[c] for c in re.findall(r"\w+Tool\b", " ".join(lists))} - {"x402_demo"} | {"x402_full_run"}
         self.assertLessEqual(hosted - {"x402_full_run"}, names)
         self.assertEqual(set(d["windows"]["all"]["tools"]), hosted)
 
