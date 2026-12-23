@@ -22,7 +22,7 @@ reach the suite's install or the evidence directory.
 
 facilitator (XC-171): the row's own devnet or testnet facilitator (row.maintainer.facilitator, a plain https URL), only
 when the row also carries consent.facilitator_operator (the facilitator's operator gave written permission) and a
-testnet id from TESTNETS (row.maintainer.testnet_id). One GET /supported and at most seven unpaid /verify and /settle
+testnet id from TESTNETS (row.maintainer.testnet_id). One GET /supported and at most six unpaid /verify and /settle
 fault bodies (F15; F16 needs a signed payload, XC-255), at least 5 s apart, with no signature and no payment
 (src/x402conf/unpaid_facilitator.py). A
 row of this kind is run as this kind whichever kind the dispatch names; --path is refused.

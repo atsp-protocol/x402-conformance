@@ -276,7 +276,7 @@ check is never published: a project is listed only with a run that passed every 
 results go to the project privately.
 
 **What stays out.** Hosted facilitators are not called, except in a facilitator maintainer run by arrangement, with the
-operator's written permission: one `GET /supported` and at most seven unpaid `/verify` and `/settle` fault bodies
+operator's written permission: one `GET /supported` and at most six unpaid `/verify` and `/settle` fault bodies
 ([MATRIX.md](MATRIX.md)); a hosted service is covered only where its code is open
 and I can build and run it on loopback, and the rest are listed in the ledger as out of reach. No mainnet: chains whose
 SDK default is mainnet-only get a testnet twin only where one exists with a compatible token. Settles happen only where
