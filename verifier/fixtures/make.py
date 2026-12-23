@@ -107,6 +107,9 @@ class Seller(http.server.BaseHTTPRequestHandler):
 def fixed(text: str, port: int) -> str:
     text = text.replace(f"127.0.0.1:{port}", "127.0.0.1:4020")
     text = re.sub(r'"catalogue_sha256": ?"[0-9a-f]{64}"', f'"catalogue_sha256": "{CATALOGUE}"', text)
+    # the bundles name one release, whichever one makes them: its number and its catalogue belong together
+    text = re.sub(r'(x402-conformance(?:-svm)?(?:": ?"| |/))\d+\.\d+\.\d+', rf"\g<1>{RELEASE}", text)
+    text = re.sub(r'"(version|suite_version)": ?"\d+\.\d+\.\d+"', rf'"\1": "{RELEASE}"', text)
     text = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z", AT, text)
     text = re.sub(r'"source_commit": ?("[0-9a-f]{40}"|null)', f'"source_commit": "{COMMIT}"', text)
     text = re.sub(r'"os": ?"[^"]+"', '"os": "linux x86_64"', text)
