@@ -226,6 +226,19 @@ changed byte, another repository, another commit than the one given, or no `gh`:
 your service behaves the same today. It says who made the file, not that the run passed. It is no certification, and no
 receipt of mine.
 
+## Check a result without this suite
+
+A report with its raw answers is a [result bundle](RESULT-BUNDLE.md): `run.json`, the log and `SHA256SUMS` in one folder. The
+page says what is in it, member by member, and [`verifier/verify-bundle.mjs`](../verifier/verify-bundle.mjs), one file that
+needs Node and nothing else, grades P1 to P7 a second time from the raw answer:
+
+    x402conf resource https://api.example.com/paid --log run.jsonl > run.json
+    sha256sum run.json run.jsonl > SHA256SUMS
+    node verify-bundle.mjs .
+
+It shares no code with the suite, but it is mine too: nobody outside this project has checked a result with a program of their
+own yet. A pass says that the parts fit together, not who made them. A bundle holds the service's address and its raw answers.
+
 ## Offline CI job: no wallet, no funds, no secrets
 
 [`docs/ci/x402-conformance-offline.yml`](ci/x402-conformance-offline.yml) is a GitHub Actions workflow you can copy
