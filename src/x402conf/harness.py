@@ -822,7 +822,10 @@ def well_known_checks(url: str, offers: list[Any], *, timeout: float = 15, opene
         r = result(P10, False, {"reason": "request cap", "error": wk["skipped"]})
         return [cast(CheckResult, {**r, "status": "not_run"})]
     if wk.get("error"):
-        return []
+        # XC-262: whoever asked for the manifest hears that it was not read, and why.
+        r = result(P10, False, {"reason": "the manifest could not be fetched", "error": wk["error"], "manifest": wk["url"]},
+                   severity="warning")
+        return [cast(CheckResult, {**r, "status": "not_run"})]
     return check_well_known(wk, url, offers)
 
 
