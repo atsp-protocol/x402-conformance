@@ -890,6 +890,16 @@ JSON body carrying `error`.
 **Why it matters.** The buyer has paid and is not served, and holds nothing to claim with: no transaction to show you or to look up on chain.
 **How to fix it.** Once `/settle` has succeeded, keep its result through any later failure. Serve if you can; if you cannot, answer with PAYMENT-RESPONSE set from the settlement (or the transaction in the body), so the buyer can reconcile and you can deliver or refund against it.
 
+## R33
+**What failed.** A buyer paid, your handler refused the order with a 4xx, and the payment was settled all the same. The
+answer names no transaction, so the buyer can't see that the money is gone. It is a warning: the pinned specification
+doesn't say whether a refusal is a completed request.
+**Why it matters.** An order with a mistake in it costs the buyer its price, and a program that corrects the mistake and
+sends again pays twice.
+**How to fix it.** Settle only after the handler answered with a 2xx. With `@x402/express` that is the default: it settles
+nothing when the handler answers 400 or above. If your scheme settles before the handler runs, check the order before you
+settle; when you refuse it afterwards, put the transaction into the answer (`PAYMENT-RESPONSE`, or its body) and pay it back.
+
 ## X1
 **What failed.** Called without a payment, your paid MCP tool did not answer the way the MCP transport requires: it
 returned a JSON-RPC error instead of a tool result, `isError` was not `true`, `structuredContent` was missing or not a

@@ -74,7 +74,7 @@ LIB = {"R12": "probeParallel", "R13": "probeReplicas", "R15": "probeDelivery", "
        "R17": "probeCacheLeak", "R18": "probePending", "R19": "probeFlows", "R21": "probePreempt",
        "R22": "probeStatus", "R23": "probeAbort", "R24": "probeMalformedHeader", "R27": "probeVerifyFaults",
        "R28": "probeIdenticalPayment", "R29": "probeUnpaidExecution", "R30": "probeSettlementResponse",
-       "R31": "probeDuplicateHeaders", "R11g": "probeBodyBinding", "C1": "checkClientHandles402",
+       "R31": "probeDuplicateHeaders", "R33": "probeRefusedOrder", "R11g": "probeBodyBinding", "C1": "checkClientHandles402",
        "C2": "checkClientOfferPolicy", "C3": "checkClientKeepsV2", "X1": "checkMcpPaymentRequired",
        "X2": "probeMcpTransport"}
 for _i, _fn in LIB.items():

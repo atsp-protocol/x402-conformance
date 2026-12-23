@@ -32,6 +32,7 @@ export { checkClientRejectsPaymentRequiredContent, SHAPES as C5_SHAPES, type Con
   from "./client-content.js";
 export { probeAbort, type AbortOptions } from "./abort.js";
 export { probeDelivery, R15, type FailingRoutes, type DeliveryOptions } from "./delivery.js";
+export { probeRefusedOrder, R33, type RefusedOrder } from "./refused-order.js";
 export { probeHead, R16 } from "./head.js";
 export { probeUnpaidHead, R16A, type UnpaidHeadOptions } from "./head-unpaid.js";
 export { createPacedFetch, isLoopback, RequestBudgetExceeded, DEFAULT_MIN_INTERVAL_MS, type PaceOptions, type PacedFetch,

@@ -62707,6 +62707,11 @@ var CATALOG = {
     "profile": "resilience",
     "basis": "in the default authorization flow funds move only after the resource completes, so a server that has settled owns delivery (V2 6.1); a payment that was taken and not served must be surfaced so the buyer can reconcile, as V2 9 does for settlement_pending with its transaction"
   },
+  "R33": {
+    "profile": "resilience",
+    "basis": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)",
+    "listing": false
+  },
   "R24": {
     "profile": "resilience",
     "basis": "V2 HTTP transport, Error Handling: Invalid Payment (a malformed payment payload) is 400, Payment Required and Payment Failed are 402, and Server Error (500) is for the server's own failures"
@@ -62834,7 +62839,7 @@ import { writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
 // dist/src/catalogue-hash.js
-var CATALOGUE_SHA256 = "f03f32ba43679867cbe477d1cd78c5390cb477327a1a762b915101911c064423";
+var CATALOGUE_SHA256 = "bbb3faead82324dc9d05246ea731d2bf09539cc44e604a910ad1d502bed8339c";
 
 // dist/src/nofollow.js
 var fetchNoFollow = (input2, init = {}) => (

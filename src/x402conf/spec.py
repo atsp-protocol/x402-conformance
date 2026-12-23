@@ -461,6 +461,16 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                          "ts:R25 control: a server that serves after a successful settlement passes"],
             "faulty": ["ts:R25 drops_settled: a server that answers 500 with no PAYMENT-RESPONSE and no transaction "
                        "after a successful settlement fails"]},
+    # XC-403. The ground is the reproduced failure: 6.1 does not say whether a refusal with a 4xx is a completion.
+    "R33": {"profile": "resilience", "listing": False,
+            "basis": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a "
+                     "refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused "
+                     "order must at least be told the transaction (a warning)",
+            "controls": ["ts:R33 control: a server that settles only after a 2xx charges nothing for a handler's 400",
+                         "ts:R33 control: a server that charged before the handler ran and names the transaction with "
+                         "its 400 passes"],
+            "faulty": ["ts:R33 catches a server that settles a handler's 400 and says nothing of it",
+                       "ts:R33 catches a server that settles anything but a 5xx"]},
     "R24": {"profile": "resilience",
             "basis": "V2 HTTP transport, Error Handling: Invalid Payment (a malformed payment payload) is 400, "
                      "Payment Required and Payment Failed are 402, and Server Error (500) is for the server's own failures",
