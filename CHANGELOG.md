@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- XC-398: R28, "served at most once", is deprecated. Its published words stay, and it still runs. R35 takes its place: a copy that
+  gets the stored answer of the one settlement passes too.
+- XC-398: said late: 1.8.0 changed the published texts of F15 and F16 without a word here. F15 accepts any structured refusal
+  (HTTP 400 or 422, or `isValid` false with a reason) where it named `invalid_payload`, and F16 asks for a correctly signed
+  payment for the other network. Their ids and today's texts stay.
 
 ## 2.0.0 (2026-12-22)
 - XC-304: the 100-agent harness paces itself at half of the hosted limit for one client (300 MCP calls a minute); it was

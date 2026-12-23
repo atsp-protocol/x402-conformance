@@ -79,7 +79,8 @@ flowchart LR
 | `ts/src/refused-order.ts` | R33 (XC-403): an order that the seller's handler refuses with a 4xx other than 402 is not charged, or the answer names the transaction; a warning that decides no listing |
 | `ts/src/verify-faults.ts` | R27: /verify timeout, 5xx, non-JSON, truncated, dropped or refused answers must fail closed (no content, no success PAYMENT-RESPONSE, no /settle, no handler execution) |
 | `ts/src/body-binding.ts` | R11g: a payment quoted for a cheaper POST request body presented with a dearer body is refused before /settle |
-| `ts/src/same-payment.ts` | R28: concurrent requests carrying the identical signed payment are served at most once and call /settle once |
+| `ts/src/same-payment.ts` | R28 (deprecated) and R35, from the same requests: concurrent requests carrying the identical signed payment call /settle once, and one is served, or for R35 each from the record |
+| `ts/src/stored-answer.ts` | XC-398: when a second served copy of one payment is the stored answer it bought; the one rule R2 and R35 share |
 | `ts/src/unpaid-execution.ts` | R29: an unpaid request is answered 402 without executing the protected handler (execution counter) |
 | `ts/src/settlement-response.ts` | R30: PAYMENT-RESPONSE is a well-formed SettlementResponse (transaction, network, failure errorReason) |
 | `ts/src/browser-client.ts` | R32, only with `probe --browser` and on loopback: with an Origin header the two payment headers are exposed to a page and a preflight allows PAYMENT-SIGNATURE; fails as a warning |

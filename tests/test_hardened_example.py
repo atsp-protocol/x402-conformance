@@ -4,7 +4,7 @@ import re
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-IDS = ("R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30")
+IDS = ("R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30", "R35")
 LINK = re.compile(r"\[hardened-server\.ts, lines (\d+) to (\d+)\]\(https://github\.com/atsp-protocol/x402-conformance/blob/main/"
                   r"ts/example/hardened-server\.ts#L(\d+)-L(\d+)\)")
 

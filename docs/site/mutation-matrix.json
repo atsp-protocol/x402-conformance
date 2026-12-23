@@ -1428,6 +1428,48 @@
    ],
    "profile": "resilience"
   },
+  "R35": {
+   "caught": 6,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R35 fails a server that serves one copy and asks to settle more than once' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R35 fails a server that serves one copy and asks to settle more than once"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R2 and R35 fail a server that serves twice from one verification' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R2 and R35 fail a server that serves twice from one verification"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R2 and R35 fail a server that runs its handler again and answers something else' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R2 and R35 fail a server that runs its handler again and answers something else"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R2 and R35 fail a server that asks to settle a resent payment again and serves it' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R2 and R35 fail a server that asks to settle a resent payment again and serves it"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R2 and R35 fail a second answer that names no settlement or another one' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R2 and R35 fail a second answer that names no settlement or another one"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R2 and R35 fail a server that answers a new payment from the record of an earlier one' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R2 and R35 fail a server that answers a new payment from the record of an earlier one"
+    }
+   ],
+   "profile": "security-profile"
+  },
   "R4": {
    "caught": 2,
    "faults": [
@@ -1735,6 +1777,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "b340fc8e467ee859517f5fae1ad9deeb710040a762b5d0638f94c6a48ab93dd7",
+ "generated_from": "65418ec99ca482c4c09ad49e4fb2d1baf4fe074c9477f2cdde3d9ba1c1ab3c26",
  "schema": "x402-conformance.mutation-matrix/1"
 }

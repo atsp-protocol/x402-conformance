@@ -6,7 +6,7 @@ real `/verify` and `/settle` on Solana devnet); P1 to P7, P11, P12, P14 and P15 
 R10, R14 and R20 (with R20a to R20d) put a misbehaving facilitator in front of your own paid route on Solana devnet or Base
 Sepolia from the CLI and the Action, R11 and R11a to R11g check payment-to-request binding on that route, R32 (with
 `--browser`) checks that a page in a browser can read the payment, and R12, R13, R15 to R19, R16a, R21 to R25, R27 to R31,
-R33, W1 to W3, D1, G1, U1 to U3, B1 to B3, X1 and X2 run from code; P9, P10 and P13 check discovery metadata and the host
+R33, R35, W1 to W3, D1, G1, U1 to U3, B1 to B3, X1 and X2 run from code; P9, P10 and P13 check discovery metadata and the host
 manifest; C1 to C8, C10 and C11 grade a client; and the Lean models cover the credit
 rule, nonces, timeouts, `settlement_pending` and concurrent settles. Two projects run the suite in their own CI ([ADOPTION.md](ADOPTION.md)).
 [RELEASES.md](RELEASES.md) lists every release and what it added.

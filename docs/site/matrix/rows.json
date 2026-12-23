@@ -2,7 +2,7 @@
  "schema": "x402-conformance.matrix-pages/2",
  "license": "CC BY 4.0",
  "attribution": "Optitransfer/x402-conformance, https://github.com/atsp-protocol/x402-conformance",
- "catalogue": 111,
+ "catalogue": 112,
  "categories": {
   "facilitators": "Facilitators",
   "services": "Service providers",
@@ -535,6 +535,10 @@
     },
     {
      "id": "R28",
+     "status": "not_run"
+    },
+    {
+     "id": "R35",
      "status": "not_run"
     },
     {
@@ -1074,6 +1078,10 @@
     },
     {
      "id": "R28",
+     "status": "not_run"
+    },
+    {
+     "id": "R35",
      "status": "not_run"
     },
     {
@@ -1618,6 +1626,10 @@
      "status": "not_run"
     },
     {
+     "id": "R35",
+     "status": "not_run"
+    },
+    {
      "id": "R29",
      "status": "not_run"
     },
@@ -2099,6 +2111,10 @@
     },
     {
      "id": "R28",
+     "status": "not_run"
+    },
+    {
+     "id": "R35",
      "status": "not_run"
     },
     {
@@ -2641,6 +2657,10 @@
      "status": "not_run"
     },
     {
+     "id": "R35",
+     "status": "not_run"
+    },
+    {
      "id": "R29",
      "status": "not_run"
     },
@@ -3127,6 +3147,10 @@
     },
     {
      "id": "R28",
+     "status": "not_run"
+    },
+    {
+     "id": "R35",
      "status": "not_run"
     },
     {
@@ -3668,6 +3692,10 @@
      "status": "not_run"
     },
     {
+     "id": "R35",
+     "status": "not_run"
+    },
+    {
      "id": "R29",
      "status": "not_run"
     },
@@ -4154,6 +4182,10 @@
     },
     {
      "id": "R28",
+     "status": "not_run"
+    },
+    {
+     "id": "R35",
      "status": "not_run"
     },
     {

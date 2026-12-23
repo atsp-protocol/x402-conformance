@@ -92,7 +92,7 @@ usage:
               it is gone, and one that starts it again in the background and returns (R14)
   --full      also run these route-and-double checks on --resource: R12 (probeParallel), R16 (probeHead),
               R17 (probeCacheLeak), R18 (probePending), R23 (probeAbort), R27 (probeVerifyFaults), R28
-              (probeIdenticalPayment) and R30 (probeSettlementResponse). A check whose prerequisite is absent
+              and R35 (probeIdenticalPayment) and R30 (probeSettlementResponse). A check whose prerequisite is absent
               (for example R12 on a route that does not declare payment-identifier) is reported unsupported
   --browser   also run R32 on --resource (loopback only): with an Origin header, PAYMENT-REQUIRED and PAYMENT-RESPONSE
               are exposed to a page and a preflight (OPTIONS) allows PAYMENT-SIGNATURE. It fails as a warning and
@@ -181,7 +181,7 @@ FLAGS.add("--timeout");
 /** The checks each subcommand grades with the flags it has: what --list-checks prints (XC-294). They are named one by one
  * and held against what a run really grades, in tests/test_listed_checks.py and tools/catalog_walk.py (XC-335). */
 const RUNS: Record<string, string> = {
-  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R11g R12 R13 R14 R15 R16 R17 R18 R19 R20 R20a R20b R20c R20d R21 R22 R23 R25 R27 R28 R29 R30 R31 R32",
+  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R11g R12 R13 R14 R15 R16 R17 R18 R19 R20 R20a R20b R20c R20d R21 R22 R23 R25 R27 R28 R29 R30 R31 R32 R35",
   resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P14 P15",
   live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P15 R16a R24",
   mcp: "P3 P4 P5 P7 X1 X2",

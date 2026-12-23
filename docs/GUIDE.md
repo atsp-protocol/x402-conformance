@@ -387,7 +387,7 @@ The [quickstart](#60-second-quickstart) workflow runs as is. Inputs:
 | `binding-siwx-urls` | empty | Two paid sign-in-with-x routes, cheap first, comma-separated, Base Sepolia (R11f) |
 | `crash` | `false` | `true` also runs R14: the probe kills your server after `/settle` succeeds and before the response, restarts it and presents the same payment (needs `resource-url`, and `start` or the two commands below) |
 | `crash-kill`, `crash-restart` | empty | For a server `start` didn't launch: a command that kills it hard and returns once it's gone, and one that starts it again in the background (R14) |
-| `full` | `false` | `true` also runs the route-and-double checks on `resource-url`: R12, R16, R17, R18, R23, R27, R28 and R30 (`--full`) |
+| `full` | `false` | `true` also runs the route-and-double checks on `resource-url`: R12, R16, R17, R18, R23, R27, R28, R30 and R35 (`--full`) |
 | `browser` | `false` | `true` also runs R32 on `resource-url`: a page in a browser can read the two payment headers, and a preflight allows `PAYMENT-SIGNATURE` (`--browser`). It fails as a warning and never fails the step |
 | `retry` | `false` | `true` also checks R20 retry double-pay on `resource-url` (`--retry`) |
 | `start` | empty | Command that starts your server; it receives `X402_FACILITATOR_URL` |

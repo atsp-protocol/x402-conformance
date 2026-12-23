@@ -20,6 +20,7 @@ from typing import Any
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import build_coverage  # noqa: E402
+from x402conf.spec import CATALOG as spec_catalog  # noqa: E402
 
 MCP = os.path.join(ROOT, "ts", "mcp")
 BIN = os.path.join(MCP, "dist", "src", "bin.js")
@@ -121,7 +122,12 @@ class FullCatalog(unittest.TestCase):
         anchors = {e["id"]: e.get("anchor") for e in registry["checks"]}
         fixes = "\n" + read("docs/FIXES.md")
         self.assertEqual(set(self.checks), set(coverage))
-        self.assertEqual(set(self.checks), {i for i, e in ids.items() if e["status"] == "active"})
+        # XC-398: a deprecated check that has a follower still runs, so it stays in the catalogue and is called deprecated there
+        self.assertEqual({i for i, c in self.checks.items() if c["status"] == "active"},
+                         {i for i, e in ids.items() if e["status"] == "active"})
+        followed = {i for i in ids if spec_catalog[i].get("deprecated") in self.checks}
+        self.assertEqual({i for i, c in self.checks.items() if c["status"] != "active"}, followed)
+        self.assertEqual({ids[i]["status"] for i in followed}, {"deprecated"})
         for i, c in self.checks.items():
             with self.subTest(check=i):
                 _, profile, basis, where, controls, faulty = coverage[i]

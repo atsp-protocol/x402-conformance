@@ -7,7 +7,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | class | checks |
 |---|---|
 | normative | 49 |
-| hardening | 62 |
+| hardening | 63 |
 
 ## Checks
 
@@ -110,6 +110,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | R31 | hardening | security-profile: HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served |
 | R32 | hardening | resilience: the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning |
 | R33 | hardening | resilience: V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning) |
+| R35 | hardening | security-profile: one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement (the payment-identifier extension is not required) |
 | S0 | normative | `specs/x402-specification-v2.md` lines 439-441 at `0e6e8c55d86b`: V2 7.3: GET /supported answers with a SupportedResponse |
 | S1 | normative | `specs/x402-specification-v2.md` lines 477-483 at `0e6e8c55d86b`: V2 7.3.1 SupportedResponse: kinds, extensions, signers; V1 7.3: kinds |
 | S2 | normative | `specs/x402-specification-v2.md` lines 627-629 at `0e6e8c55d86b`: V2 11.1: networks are CAIP-2 |

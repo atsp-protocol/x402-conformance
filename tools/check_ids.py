@@ -155,7 +155,9 @@ def make_entry(cid: str, meta: dict[str, Any], first: str, status: str) -> dict[
 
 def build_registry(current: dict[str, dict[str, Any]], since: dict[str, dict[str, Any]],
                    first: dict[str, str]) -> list[dict[str, str]]:
-    out = [make_entry(cid, meta, first.get(cid, "unreleased"), "active") for cid, meta in current.items()]
+    # a check with a follower still runs, and the register calls it deprecated (XC-398)
+    out = [make_entry(cid, meta, first.get(cid, "unreleased"), "deprecated" if meta.get("deprecated") else "active")
+           for cid, meta in current.items()]
     for cid, meta in since.items():
         if cid not in current:
             out.append(make_entry(cid, meta, first.get(cid, "unreleased"), "deprecated"))
@@ -183,12 +185,19 @@ def write_registry(path: str, ids: list[dict[str, str]]) -> None:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Write or check the stable check-id registry.")
     p.add_argument("--check", action="store_true", help="fail if the registry is stale or an id changed meaning")
-    p.add_argument("--since", default="", help="release tag whose published ids must still match, e.g. v1.6.0")
+    p.add_argument("--since", default="",
+                   help="release tag whose published ids must still match, e.g. v1.6.0; latest: the newest one")
     p.add_argument("--root", default=".")
     args = p.parse_args(argv)
     root = os.path.abspath(args.root)
     current = current_catalog(root)
     since: dict[str, dict[str, Any]] = {}
+    if args.since == "latest":
+        tags = release_tags(root)
+        if not tags:
+            print("no release tags in this clone: fetch the tags (git fetch --tags) and run again")
+            return 1
+        args.since = tags[-1]
     if args.since:
         if subprocess.call(
                 ["git", "-C", root, "rev-parse", "--verify", "--quiet", args.since + "^{commit}"],

@@ -2,7 +2,7 @@
 // (tests/test_offline.py checks they match). Evidence v2 puts them on every result.
 export const EVIDENCE_FORMAT = "x402-conformance-evidence/2";
 export const DOCS = "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#";
-export const CATALOG: Record<string, { profile: string; basis: string; listing?: false }> = {
+export const CATALOG: Record<string, { profile: string; basis: string; listing?: false; deprecated?: string }> = {
  "S0": {
   "profile": "normative",
   "basis": "V2 7.3: GET /supported answers with a SupportedResponse"
@@ -406,7 +406,13 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
  },
  "R28": {
   "profile": "security-profile",
+  "deprecated": "R35",
   "basis": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required)"
+ },
+ "R35": {
+  "profile": "security-profile",
+  "listing": false,
+  "basis": "one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement (the payment-identifier extension is not required)"
  },
  "R29": {
   "profile": "security-profile",

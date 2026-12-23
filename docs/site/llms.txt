@@ -4,7 +4,7 @@
 > never double-credits, credits too early or credits on a broken answer. It never spends real money: a live
 > service, mainnet included, gets unpaid requests only, and its probes sign test payments with a throwaway key.
 
-Version 2.0.0: 108 checks released, 3 on main not yet released.
+Version 2.0.0: 108 checks released, 4 on main not yet released.
 Apache-2.0. Repository: https://github.com/atsp-protocol/x402-conformance
 
 ## Machine-readable

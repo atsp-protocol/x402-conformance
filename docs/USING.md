@@ -430,7 +430,7 @@ One image with the Python CLI, the Node probe and the MCP server (Node 22, Pytho
 docker run --rm ghcr.io/atsp-protocol/x402-conformance:2 x402conf resource https://your.api/paid
 docker run --rm -v "$PWD:/work" ghcr.io/atsp-protocol/x402-conformance:2 \
   x402conf-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js"
-  x402conf-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --full   # also run R12, R16, R17, R18, R23, R27, R28, R30
+  x402conf-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --full   # also run R12, R16, R17, R18, R23, R27, R28, R30, R35
   x402conf-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js" --browser   # also run R32: can a page in a browser read the payment
 docker run -i --rm ghcr.io/atsp-protocol/x402-conformance:2            # no arguments: the MCP server on stdio
 docker run --rm ghcr.io/atsp-protocol/x402-conformance:2 help

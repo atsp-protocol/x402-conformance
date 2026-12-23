@@ -72,8 +72,8 @@ RUNS["R20c"] = RUNS["R20d"] = "`x402conf-svm probe --retry`, Action `retry` (ser
 LIB = {"R12": "probeParallel", "R13": "probeReplicas", "R15": "probeDelivery", "R16": "probeHead", "R16a": "probeUnpaidHead",
        "R17": "probeCacheLeak", "R18": "probePending", "R19": "probeFlows", "R21": "probePreempt",
        "R22": "probeStatus", "R23": "probeAbort", "R24": "probeMalformedHeader", "R27": "probeVerifyFaults",
-       "R28": "probeIdenticalPayment", "R29": "probeUnpaidExecution", "R30": "probeSettlementResponse",
-       "R31": "probeDuplicateHeaders", "R33": "probeRefusedOrder", "R11g": "probeBodyBinding",
+       "R28": "probeIdenticalPayment", "R35": "probeIdenticalPayment", "R29": "probeUnpaidExecution",
+       "R30": "probeSettlementResponse", "R31": "probeDuplicateHeaders", "R33": "probeRefusedOrder", "R11g": "probeBodyBinding",
        "X1": "checkMcpPaymentRequired",
        "X2": "probeMcpTransport"}
 for _i, _fn in LIB.items():
@@ -89,7 +89,7 @@ for _i, _flag in {"R11g": "--body-cheap", "R13": "--replica", "R15": "--error-ro
                   "R22": "--status-route", "R29": "--executed", "R31": "--extended"}.items():
     RUNS[_i] = f"`x402conf-svm probe {_flag}`, and `{LIB[_i]}` from `x402-conformance-svm`"
 RUNS["X2"] = f"`x402conf-svm mcp --paid`, and `{LIB['X2']}` from `x402-conformance-svm`"
-FULL = ("R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30")
+FULL = ("R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30", "R35")
 for _i in FULL:
     RUNS[_i] = f"`x402conf-svm probe --full`, Action `full`, and `{LIB[_i]}` from `x402-conformance-svm`"
 RUNS["R32"] = "`x402conf-svm probe --browser`, Action `browser`, and `probeBrowserClient` from `x402-conformance-svm`"
@@ -195,7 +195,7 @@ ROUTES["C4"] = _route(["fault_injected_local"], "nothing of yours: a model in th
 # The statuses a result can carry besides pass and fail.
 #   unsupported     nothing was graded: the target offers nothing this check can grade, or it was not run
 #   not_applicable  the check does not apply to this target
-NOT_APPLICABLE = {"P1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11"}
+NOT_APPLICABLE = {"P1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11", "R28"}
 NEVER_UNSUPPORTED = {i for i in RUNS if i[0] in "SFP"} | {"C4"}
 
 

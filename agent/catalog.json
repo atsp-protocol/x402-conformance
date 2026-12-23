@@ -3,13 +3,13 @@
   "suite_version": "2.0.0",
   "catalogue_scope": "main: every check in the tree, including the ones not in the latest release",
   "counts": {
-    "total": 111,
+    "total": 112,
     "released": 108,
-    "unreleased": 3,
+    "unreleased": 4,
     "by_profile": {
       "normative": 49,
       "resilience": 27,
-      "security-profile": 35
+      "security-profile": 36
     },
     "by_family": {
       "B": 3,
@@ -18,7 +18,7 @@
       "F": 22,
       "G": 1,
       "P": 15,
-      "R": 45,
+      "R": 46,
       "S": 6,
       "U": 3,
       "W": 3,
@@ -3870,7 +3870,7 @@
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "**What failed.** The same payment presented twice was served twice (F3).\n**How to fix it.** Reject a payment whose transaction you've already served, or rely on the facilitator's\n`duplicate_settlement` answer and never serve on it.",
+        "text": "**What failed.** The same payment presented twice was served twice, and the second answer was not the stored one (F3).\nThe copies are right in one case: each is the stored answer that this payment bought. Three things hold\ntogether then: no further `/settle` call was made for a copy, every served copy carries a `PAYMENT-RESPONSE` that names the\none settlement, and every served body is byte for byte the first one. The result says which of them did not hold.\n**How to fix it.** Reject a payment whose transaction you've already served, or answer it from the record of the one\nsettlement, as R20b asks for a retry. Never serve on the facilitator's `duplicate_settlement` answer.\n**If you answer from a record.** Whoever holds the signed payment can get the answer again. Limit that: let the stored answer end\nafter a time, and bind the record to the request. Key it by the payment and never by the request alone: two orders with the same\ninput are two payments. This check cannot tell a handler that ran again and gave the same bytes from a record; an answer that\ncarries a time or a counter shows it.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r2"
       },
       "where_it_runs": "`x402conf-svm probe`, Action `resource-url`, `runConformance`, pytest `probe`, MCP `x402_probe_resource_server`, `x402conf-svm demo` (the demo's own server)",
@@ -4466,7 +4466,7 @@
       "basis": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required)",
       "first_release": "v1.8.0",
       "released_in": "v1.8.0",
-      "status": "active",
+      "status": "deprecated",
       "controls": [
         "ts:R28 control: an atomic reservation settles and serves one identical concurrent payment once"
       ],
@@ -4477,13 +4477,13 @@
       "title": "Eight simultaneous requests carrying one identical signed payment are served at most once and call `/settle` at most once; an atomic-reservation control passes, non-atomic/no-record builds fail",
       "spec": {
         "row": "R28",
-        "tests_that": "Eight simultaneous requests carrying one identical signed payment are served at most once and call `/settle` at most once; an atomic-reservation control passes, non-atomic/no-record builds fail",
+        "tests_that": "Eight simultaneous requests carrying one identical signed payment are served at most once and call `/settle` at most once; an atomic-reservation control passes, non-atomic/no-record builds fail. Deprecated: R35 takes its place",
         "text": "Security profile. One signed payment is one grant (payment-identifier deduplication, without requiring the extension)",
         "quote": null,
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "**What failed.** Concurrent requests carrying the identical signed `PAYMENT-SIGNATURE` were served more than once or called `/settle` more than once.\n**Why it matters.** One signed payment is one grant; a non-atomic check-then-set lets the same payment race through several times.\n**How to fix it.** Reserve the payment key atomically before any await and settle once; serve at most one request and return a conflict/refusal for duplicates.\n**In a working server.** [hardened-server.ts, lines 127 to 138](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L127-L138).",
+        "text": "**Deprecated.** [R35](#r35) takes its place: it asks the same of the same eight requests and accepts a copy that gets the stored\nanswer of the one settlement. Where R35 passes on more than one served copy, R28 isn't graded, and its result says so.\n**What failed.** Concurrent requests carrying the identical signed `PAYMENT-SIGNATURE` were served more than once or called `/settle` more than once.\n**Why it matters.** One signed payment is one grant; a non-atomic check-then-set lets the same payment race through several times.\n**How to fix it.** Reserve the payment key atomically before any await and settle once; serve at most one request and return a conflict/refusal for duplicates.\n**In a working server.** [hardened-server.ts, lines 127 to 138](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L127-L138).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r28"
       },
       "where_it_runs": "`x402conf-svm probe --full`, Action `full`, and `probeIdenticalPayment` from `x402-conformance-svm`",
@@ -4505,7 +4505,8 @@
       "statuses": [
         "pass",
         "fail",
-        "unsupported"
+        "unsupported",
+        "not_applicable"
       ]
     },
     {
@@ -4802,6 +4803,62 @@
       "route": {
         "kinds": [
           "fault_injected_local"
+        ],
+        "needs": "your paid route on loopback, using the double as its facilitator",
+        "method": [
+          "GET",
+          "POST"
+        ],
+        "network": null,
+        "keys": "a throwaway test key the suite makes; it holds nothing",
+        "permission": null,
+        "hosted": []
+      },
+      "statuses": [
+        "pass",
+        "fail",
+        "unsupported"
+      ]
+    },
+    {
+      "id": "R35",
+      "family": "R",
+      "profile": "security-profile",
+      "property": "one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement (the payment-identifier extension is not required)",
+      "basis": "one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement (the payment-identifier extension is not required)",
+      "first_release": "unreleased",
+      "released_in": "unreleased",
+      "status": "active",
+      "listing": false,
+      "controls": [
+        "ts:R2 and R35 pass a server that answers a resent payment from its record",
+        "ts:a server that refuses every copy but one still passes R2 and R35"
+      ],
+      "faulty_builds": [
+        "ts:R35 fails a server that serves one copy and asks to settle more than once",
+        "ts:R2 and R35 fail a server that serves twice from one verification",
+        "ts:R2 and R35 fail a server that runs its handler again and answers something else",
+        "ts:R2 and R35 fail a server that asks to settle a resent payment again and serves it",
+        "ts:R2 and R35 fail a second answer that names no settlement or another one",
+        "ts:R2 and R35 fail a server that answers a new payment from the record of an earlier one"
+      ],
+      "title": "The same eight requests cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement, byte for byte the first; a server that refuses the copies and one that answers from its record pass; one that settles again, runs its handler again, names no settlement or another one, or answers a new payment from an earlier one's record fails",
+      "spec": {
+        "row": "R35",
+        "tests_that": "The same eight requests cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement, byte for byte the first; a server that refuses the copies and one that answers from its record pass; one that settles again, runs its handler again, names no settlement or another one, or answers a new payment from an earlier one's record fails",
+        "text": "Security profile. One signed payment buys one answer (without requiring payment-identifier). It takes the place of R28, whose published text says \"served at most once\"",
+        "quote": null,
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
+      },
+      "fix": {
+        "text": "**What failed.** Concurrent requests carrying the identical signed `PAYMENT-SIGNATURE` called `/settle` more than once, or were\nserved more than once by something else than the stored answer.\nThe copies are right in one case: each is the stored answer that this payment bought. Three things hold\ntogether then: no further `/settle` call was made for a copy, every served copy carries a `PAYMENT-RESPONSE` that names the\none settlement, and every served body is byte for byte the first one. The result says which of them did not hold.\n**Why it matters.** One signed payment buys one answer; a non-atomic check-then-set lets the same payment race through several times.\n**How to fix it.** Reserve the payment key atomically before any await and settle once; then serve one request and refuse the\nduplicates, or let them wait for the first and give each the stored answer.\n**If you answer from a record.** Whoever holds the signed payment can get the answer again. Limit that: let the stored answer end\nafter a time, and bind the record to the request. Key it by the payment and never by the request alone: two orders with the same\ninput are two payments. This check cannot tell a handler that ran again and gave the same bytes from a record; an answer that\ncarries a time or a counter shows it.\n**In a working server.** [hardened-server.ts, lines 128 to 138](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/hardened-server.ts#L128-L138) refuses the copies;\n[record-server.ts](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/record-server.ts) gives each the stored answer.",
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r35"
+      },
+      "where_it_runs": "`x402conf-svm probe --full`, Action `full`, and `probeIdenticalPayment` from `x402-conformance-svm`",
+      "route": {
+        "kinds": [
+          "fault_injected_local",
+          "own_ci"
         ],
         "needs": "your paid route on loopback, using the double as its facilitator",
         "method": [

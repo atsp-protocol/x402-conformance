@@ -84,6 +84,7 @@ jobs:
         run: |
           git fetch origin tag v1.4.0 tag v1.5.0 tag v1.6.0
           python3 tools/check_ids.py --check --since v1.6.0
+          python3 tools/check_ids.py --check --since latest
       - name: Check spec anchors offline
         run: |
           python3 tools/spec_anchors.py --check --offline

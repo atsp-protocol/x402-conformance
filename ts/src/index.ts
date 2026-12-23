@@ -17,7 +17,7 @@ export { checkClientRedirect, C7, type RedirectClient, type RedirectOptions } fr
 export { probeSettleFault, R25, type SettleFaultOptions } from "./settle-fault.js";
 export { probeVerifyFaults, R27, VERIFY_FAULTS, type VerifyFaultOptions } from "./verify-faults.js";
 export { probeBodyBinding, R11G, type BodyBindingOptions } from "./body-binding.js";
-export { probeIdenticalPayment, R28, type SamePaymentOptions } from "./same-payment.js";
+export { probeIdenticalPayment, R28, R35, type SamePaymentOptions } from "./same-payment.js";
 export { probeUnpaidExecution, R29, type UnpaidExecutionOptions } from "./unpaid-execution.js";
 export { probeSettlementResponse, R30, type SettlementResponseOptions } from "./settlement-response.js";
 export { probeBrowserClient, R32, type BrowserOptions, type BrowserResult } from "./browser-client.js";

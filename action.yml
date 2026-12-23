@@ -77,7 +77,7 @@ inputs:
   full:
     description: >-
       'true' to also run the library-only route-and-double checks on resource-url after R0-R10: R12, R16, R17, R18,
-      R23, R27, R28 and R30. Checks whose prerequisite is absent are reported unsupported. Loopback only.
+      R23, R27, R28, R30 and R35. Checks whose prerequisite is absent are reported unsupported. Loopback only.
     required: false
     default: "false"
   browser:
