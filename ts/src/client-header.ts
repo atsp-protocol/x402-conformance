@@ -7,12 +7,11 @@
 // to a JSON object. It fails, naming what it found: 'raw JSON', 'not base64', or 'base64 but not a JSON object'. Only a
 // payment whose header decodes is forwarded to the route, so a malformed one never reaches /settle.
 import http from "node:http";
-import type { AddressInfo } from "node:net";
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { notApplicable, type ClientSigningOptions } from "./client-offers.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { upstreamFailed, trimTrailing } from "./upstream.js";
+import { handOn, originOf, upstreamFailed, trimTrailing } from "./upstream.js";
 
 export const C8 = "C8 client: the PAYMENT-SIGNATURE header it sends is base64-encoded JSON (V2 HTTP transport)";
 
@@ -67,16 +66,15 @@ export async function checkClientHeaderEncoding(client: HeaderClient, url: strin
     try {
       const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
       if (isRedirect(up.status)) routeRedirect ??= { status: up.status, location: up.headers.get("location") };
-      const out: Record<string, string> = {};
-      up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
-      rs.writeHead(up.status, out);
-      rs.end(Buffer.from(await up.arrayBuffer()));
+      const answer = await handOn(up, originOf(proxy));
+      rs.writeHead(answer.status, answer.headers);
+      rs.end(answer.body);
     } catch (e) {
       upstreamFailed(rs, e, "C8 client proxy");
     }
   });
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   double.mode = "reference";
   let status = 0;
   let thrown: string | undefined;

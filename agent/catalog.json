@@ -4475,12 +4475,14 @@
       "released_in": "v1.8.0",
       "status": "active",
       "controls": [
-        "ts:R27 control: a server that refuses a failed /verify without serving, settling or executing passes"
+        "ts:R27 control: a server that refuses a failed /verify without serving, settling or executing passes",
+        "ts:R27 control: a server that holds a payment and its payer while its /verify hangs passes"
       ],
       "faulty_builds": [
         "ts:R27 catches a server that serves content after a failed /verify",
         "ts:R27 catches a server that calls /settle after a failed /verify",
-        "ts:R27 catches a server whose handler runs before the paywall on a failed /verify"
+        "ts:R27 catches a server whose handler runs before the paywall on a failed /verify",
+        "ts:R27 catches a holding server that serves content on a later fault"
       ],
       "title": "A `/verify` timeout, 502, non-JSON, truncated body, dropped connection or `isValid:false` gets no content, no success PAYMENT-RESPONSE, no `/settle` call and no handler execution; a control that refuses cleanly passes",
       "spec": {

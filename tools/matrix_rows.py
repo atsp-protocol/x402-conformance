@@ -1277,7 +1277,15 @@ def labels_missing(need: dict[str, list[str]], have: list[str]) -> list[str]:
     return sorted(n for n in need if n.casefold() not in got)
 
 
-def main(argv: list[str]) -> int:  # noqa: C901
+def main(argv: list[str]) -> int:
+    if "--from-issue" in argv:   # a refusal is written under the project's issue (XC-430)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from plain_block import refusals_as_block
+        return refusals_as_block(lambda: run(argv))
+    return run(argv)
+
+
+def run(argv: list[str]) -> int:  # noqa: C901
     opt = {k: argv[argv.index(k) + 1] for k in ("--root", "--from-issue", "--issue-url", "--github-output", "--today",
                                                 "--labels", "--counts")
            if k in argv and argv.index(k) + 1 < len(argv)}

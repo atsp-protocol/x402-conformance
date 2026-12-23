@@ -178,6 +178,8 @@ whether the second one pays again. For that the command also gets `X402_JOB`, th
 and another one for every other call and every other run, and `X402_STATE_DIR`, a folder for what your client keeps of the job: empty for every call but
 the restart, and removed after it. What C4 doesn't show is in [FIXES.md](FIXES.md#c4).
 
+C1 passes a client that pays and one that refuses with an error. Its `outcome` says which: `paid: 1 payment settled`, or `not paid: ...`.
+
 The command runs at least once for each check, each time against a seller and a facilitator stand-in of the suite's own on 127.0.0.1.
 This command pays nothing and reads no key: what your client signs with is its own.
 **Give it a key that holds nothing, not one with money: some checks offer a payment that a good client refuses, and a faulty one
@@ -194,7 +196,7 @@ asked: any of `payee`, `asset`, `scheme`, `amount` and `resource`. The command g
 
 The suite's seller first asks for exactly those, and your client has to pay, else C12 isn't graded. Then it asks for one of them
 changed, one run each, for more after the payment, and with several offers. A payment for something else fails, and so does a
-call that pays nothing and ends without an error. A call that the time limit ends leaves C12 ungraded, unless another one paid. Without `--holds` C12 is not applicable: a client with no such rule breaks none.
+call that pays nothing and ends without an error. The payment your client has made already, sent once more, is no new one. A call that the time limit ends leaves C12 ungraded, unless another one paid. Without `--holds` C12 is not applicable: a client with no such rule breaks none.
 It can't see where your client takes its terms from in use: terms copied from the seller's own page change with the seller.
 
 ## Sign your own report

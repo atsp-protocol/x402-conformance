@@ -20,7 +20,6 @@
 //                the retry reuses the signed payment or carries the same payment-identifier id, and is flagged when it
 //                re-signs a fresh payment with no key
 import http from "node:http";
-import type { AddressInfo } from "node:net";
 import { randomBytes } from "node:crypto";
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, decodePaymentSignatureHeader,
   encodePaymentSignatureHeader } from "@x402/core/http";
@@ -29,7 +28,7 @@ import { refuseRoute, routeInit, tagMethod, type Result, type RouteRequest } fro
 import { facilitatorCallsSince, type OperatorPermission, REFUSED, refusedBeforeFacilitator, signedExactPayload, whyNotPaid } from "./signer.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { upstreamFailed } from "./upstream.js";
+import { handOn, originOf, upstreamFailed } from "./upstream.js";
 export const PAYMENT_IDENTIFIER = "payment-identifier";
 /** XC-136: the reason R12, R13, R20a and R20c give when the route's 402 does not declare payment-identifier. */
 export const NOT_DECLARED = "the route's 402 does not declare the payment-identifier extension, so this check was not graded";
@@ -285,16 +284,15 @@ export async function checkClientRetry(client: RetryingClient, url: string, doub
     }
     try {
       const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
-      const out: Record<string, string> = {};
-      up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
-      rs.writeHead(up.status, out);
-      rs.end(Buffer.from(await up.arrayBuffer()));
+      const answer = await handOn(up, originOf(proxy));
+      rs.writeHead(answer.status, answer.headers);
+      rs.end(answer.body);
     } catch (e) {
       upstreamFailed(rs, e, "retry proxy");
     }
   });
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   // One unpaid request first, so a server that syncs with its facilitator on first use has done so before the
   // client's clock starts: the client's timeout must land on the paid attempt, not on start-up.
   await fetchNoFollow(url, { signal: AbortSignal.timeout(15_000) }).then((r) => r.arrayBuffer()).catch(() => null);

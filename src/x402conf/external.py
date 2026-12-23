@@ -26,7 +26,7 @@ from collections.abc import Callable
 from typing import Any, cast
 
 from . import pacing
-from .pacing import RequestBudgetExceeded, is_loopback
+from .pacing import RequestBudgetExceeded, answer_ms, is_loopback
 from .types import CheckResult, Json
 from .untrusted import loads
 
@@ -222,7 +222,7 @@ def malformed_header(url: str, get_status: int, *, timeout: float = 15, opener: 
     if left is not None and REQUESTS["R24"] <= left < len(values):
         values = values[:REQUESTS["R24"]]
     for i, (name, value) in enumerate(values):
-        t0 = time.time()
+        t0 = time.monotonic()
         try:
             r = _send(url, "GET", {"PAYMENT-SIGNATURE": value}, timeout, opener)
         except RequestBudgetExceeded as e:
@@ -239,7 +239,7 @@ def malformed_header(url: str, get_status: int, *, timeout: float = 15, opener: 
         structured = _structured(st, r["headers"].get("payment-required"), r["body"])
         ok = st in (400, 402) and structured
         case: dict[str, Any] = {"header": name, "status": st, "structured_error": structured, "pass": ok,
-                                "ms": int((time.time() - t0) * 1000)}
+                                "ms": answer_ms(t0)}
         if not ok:
             case["body"] = r["body"][:200].decode("utf-8", "replace")
         cases.append(case)

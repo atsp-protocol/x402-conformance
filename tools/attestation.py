@@ -562,6 +562,26 @@ def check(root: str) -> list[str]:
     return bad
 
 
+def main_verify(argv: list[str], opt: dict[str, str], root: str) -> int:
+    try:
+        gate = passing(load(opt["--file"]))
+    except (OSError, ValueError, KeyError):
+        gate = ""  # verify() refuses a missing or unreadable file
+    if gate:
+        print(f"attestation: {gate}")
+        return REFUSED_NOT_PASSING
+    doc, bad = verify(opt, root)
+    for b in bad:
+        print(f"attestation: {b}")
+    if doc is None:
+        print("attestation: refused, nothing written")
+        return 1
+    s = doc["summary"]
+    print(f"attestation: verified for {doc['slug']}: {s['passed']}/{s['applicable']} applicable checks passed, "  # type: ignore[index]
+          f"{s['not_applicable']} not applicable; suite {doc['suite_status']}")  # type: ignore[index]
+    return apply(doc, root) if "--apply" in argv else 0
+
+
 def main(argv: list[str]) -> int:
     keys = ("--file", "--slug", "--gh-json", "--now", "--root", "--file-env", "--row-file", "--expect-commit", "--out")
     opt = {k: argv[argv.index(k) + 1] for k in keys if k in argv and argv.index(k) + 1 < len(argv)}
@@ -570,24 +590,12 @@ def main(argv: list[str]) -> int:
         return output(opt)
     if argv[:1] == ["verify"] and "--suite" in argv:
         return main_suite(argv, opt, root)
-    if argv[:1] == ["verify"]:
-        try:
-            gate = passing(load(opt["--file"]))
-        except (OSError, ValueError, KeyError):
-            gate = ""  # verify() refuses a missing or unreadable file
-        if gate:
-            print(f"attestation: {gate}")
-            return REFUSED_NOT_PASSING
-        doc, bad = verify(opt, root)
-        for b in bad:
-            print(f"attestation: {b}")
-        if doc is None:
-            print("attestation: refused, nothing written")
-            return 1
-        s = doc["summary"]
-        print(f"attestation: verified for {doc['slug']}: {s['passed']}/{s['applicable']} applicable checks passed, "  # type: ignore[index]
-              f"{s['not_applicable']} not applicable; suite {doc['suite_status']}")  # type: ignore[index]
-        return apply(doc, root) if "--apply" in argv else 0
+    if argv[:1] == ["verify"] and "--root" in argv:   # another tool of ours reads the lines (matrix_freshness.py)
+        return main_verify(argv, opt, root)
+    if argv[:1] == ["verify"]:   # a workflow writes them into a comment: a refusal is one block there (XC-430)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from plain_block import refusals_as_block
+        return refusals_as_block(lambda: main_verify(argv, opt, root), as_they_are=(0, REFUSED_NOT_PASSING))
     if argv[:1] == ["check"]:
         bad = check(root)
         for b in bad:

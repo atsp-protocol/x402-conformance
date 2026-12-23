@@ -1327,7 +1327,7 @@
    "profile": "resilience"
   },
   "R27": {
-   "caught": 3,
+   "caught": 4,
    "faults": [
     {
      "caught": true,
@@ -1346,6 +1346,12 @@
      "how": "a TypeScript test titled 'R27 catches a server whose handler runs before the paywall on a failed /verify' exists under ts/test/ (run by the ts CI job)",
      "kind": "ts",
      "ref": "ts:R27 catches a server whose handler runs before the paywall on a failed /verify"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R27 catches a holding server that serves content on a later fault' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R27 catches a holding server that serves content on a later fault"
     }
    ],
    "profile": "resilience"
@@ -1825,6 +1831,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "25997657a19ed04a879fca8eda82199b2e9da51eae722b19a6f82566159cceb9",
+ "generated_from": "4848b71f381cafa9731f2026bc5826d03fad419a00f12defd3b2990328d17f39",
  "schema": "x402-conformance.mutation-matrix/1"
 }
