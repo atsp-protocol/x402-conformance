@@ -584,10 +584,12 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                      "no successful PAYMENT-RESPONSE, no /settle and no handler execution after a /verify timeout, "
                      "5xx, non-JSON, truncated or dropped answer or refusal",
             "controls": ["ts:R27 control: a server that refuses a failed /verify without serving, settling or "
-                         "executing passes"],
+                         "executing passes",
+                         "ts:R27 control: a server that holds a payment and its payer while its /verify hangs passes"],
             "faulty": ["ts:R27 catches a server that serves content after a failed /verify",
                        "ts:R27 catches a server that calls /settle after a failed /verify",
-                       "ts:R27 catches a server whose handler runs before the paywall on a failed /verify"]},
+                       "ts:R27 catches a server whose handler runs before the paywall on a failed /verify",
+                       "ts:R27 catches a holding server that serves content on a later fault"]},
     "R28": {"profile": "security-profile", "deprecated": "R35",
             "basis": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are "
                      "served at most once and reach /settle at most once (the payment-identifier extension is not required)",

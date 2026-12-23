@@ -172,22 +172,27 @@ test("signer: recovers to the throwaway address, every payment of every exported
     // Inside the try, so a red enumeration still closes the double and the sellers and the file exits.
     assert.deepEqual(missing, [], "an exported probe with no run and no reason");
     const sent: Record<string, number> = {};
+    const ownPayer = new Set<any>();   // XC-424: R27 pays each fault from a throwaway address of its own
     for (const [n, run] of Object.entries(runs)) {
       const before = cheap.payments.length + dear.payments.length;
       await run(d);
       sent[n] = cheap.payments.length + dear.payments.length - before;
+      if (n === "probeVerifyFaults") for (const p of cheap.payments.slice(-sent[n])) ownPayer.add(p);
     }
     await L.probeFlows(flows.url, d, { network: BASE_SEPOLIA });
     for (const [n, k] of Object.entries(sent)) assert.ok(k > 0, `${n} sent no payment`);
     assert.ok(flows.payments.length > 0, "probeFlows sent no payment");
+    assert.equal(ownPayer.size, L.VERIFY_FAULTS.length);
+    assert.equal(new Set([...ownPayer].map((p) => p.payload.authorization.from)).size, ownPayer.size, "R27: one address for each fault");
     const all = [...cheap.payments.map((p) => [p, offer("10000")]), ...dear.payments.map((p) => [p, offer("20000")]),
       ...flows.payments.map((p) => [p, offer("10000", { name: "USDC", version: "2", paymentFlow: "upfront" })])];
     for (const [p, acc] of all) {
       // Under the domain of the offer the payment carries (p.accepted): R11b signs over an altered payTo, asset or
       // network on purpose, and its signature recovers under that offer, not the route's.
       const signer = await recovered(p.accepted ?? acc, p.payload);
-      assert.equal(signer, RUN_ADDRESS, `a payment recovers to ${signer}`);
-      assert.equal(String(p.payload.authorization.from).toLowerCase(), RUN_ADDRESS);
+      const from = String(p.payload.authorization.from).toLowerCase();
+      assert.equal(signer, ownPayer.has(p) ? from : RUN_ADDRESS, `a payment recovers to ${signer}`);
+      assert.equal(from === RUN_ADDRESS, !ownPayer.has(p), "the run's address pays everything else, and none of R27's");
     }
   } finally { await cheap.close(); await dear.close(); await flows.close(); await d.close(); }
 });
