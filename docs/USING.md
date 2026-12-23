@@ -412,7 +412,8 @@ given agreed terms signs for no others; `client` gets the address and the terms 
 `probeSettleFault(url, double, { hook })` (R25), where `hook` is a loopback URL of yours that makes the server's next
 step after a settlement fail; without it R25 is reported as unsupported. `probeRefusedOrder(url, double)` (R33, a
 warning) takes a route of yours whose handler refuses the request with a 4xx, such as a 400 for a wrong order: that must
-not be charged, or the answer names the transaction. C2 and C3 take a last
+not be charged, or the answer names the transaction. Give R15 and R33 `{ method: "POST", body, contentType }` for a route that is
+paid on POST: many sellers ask for money before they have read the order, so a buyer pays and then hears 422. C2 and C3 take a last
 argument `{ signsPayments: false }` for a client with no payment path by design: if it signs nothing, the result is
 `not_applicable` (the report lists it in `summary.not_applicable` and `passed()` ignores it); if it signs anyway, it is
 graded as usual. `probeUnpaidHead` and `probeMalformedHeader` take `{ fetch, unpaidGetStatus }`, so a paced fetch from

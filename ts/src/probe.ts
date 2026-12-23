@@ -43,7 +43,7 @@ export interface ProbeOptions extends OperatorPermission {
 /** The paid route's request, for a route that is paid on POST only (XC-145): its method, and a JSON body that every
  * request to the route carries, the payment header beside it where the probe sends one. GET, with no body, is the
  * default. HEAD probes (R16, R16a) keep HEAD and are not given this. */
-export interface RouteRequest { method?: string; body?: string }
+export interface RouteRequest { method?: string; body?: string; /** what the body is; application/json when left out (XC-420) */ contentType?: string }
 
 /** The fetch init for one request to the paid route: the method, the body and its content type. A body with GET or
  * HEAD is refused (fetch would throw), before anything is sent. */
@@ -54,7 +54,7 @@ export function routeInit(rr: RouteRequest | undefined, headers: Record<string, 
     throw new RangeError(`a request body needs a method other than GET or HEAD (got ${method})`);
   }
   return rr?.body === undefined ? { method, headers }
-    : { method, headers: { "content-type": "application/json", ...headers }, body: rr.body };
+    : { method, headers: { "content-type": rr.contentType ?? "application/json", ...headers }, body: rr.body };
 }
 
 /** Refuses, before anything is sent, a route request the owner rule does not allow (XC-145): a body with GET or HEAD,

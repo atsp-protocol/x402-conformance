@@ -208,7 +208,8 @@ Your server must:
   or name the transaction (in `PAYMENT-RESPONSE` or the body), so the buyer who has paid can reconcile; it runs only
   with a fault hook you wire on loopback (`probeSettleFault`)
 - **R33** not charge an order that its own handler refuses with a 4xx, such as a 400 for a wrong order, or name the
-  transaction in that answer; you give it one route that refuses (`probeRefusedOrder`; a warning)
+  transaction in that answer; you give it one route that refuses (`probeRefusedOrder`; a warning). Both R15 and R33 take a
+  route that is paid on POST, PUT or PATCH, with `method`, `body` and `contentType`
 
 On a paid route that declares sign-in-with-x, your server must (`probeSiwx`):
 - **W1** check the message's `domain` and `uri` against its configured public origin, never against `Host` or

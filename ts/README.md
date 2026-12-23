@@ -107,7 +107,7 @@ them.
 |---|---|---|
 | R12 | `probeParallel(url, double, { parallel? })` | settle one payment-identifier id once when eight requests carry it at the same time, each with a fresh payment, and name that settlement in every served answer |
 | R13 | `probeReplicas(urlA, urlB, double)` | settle one payment-identifier id once across two replicas: sent to one, then the other, then both at once |
-| R15 | `probeDelivery({ error, redirect, throws }, double)` | not settle, and send no `PAYMENT-RESPONSE`, when the paid handler answers 5xx, redirects or throws |
+| R15 | `probeDelivery({ error, redirect, throws }, double)`; `{ method, body, contentType }` for routes paid on POST | not settle, and send no `PAYMENT-RESPONSE`, when the paid handler answers 5xx, redirects or throws |
 | R16 | `probeHead(url, double)` | not settle a paid `HEAD`: no 2xx, no `/settle` call, no `PAYMENT-RESPONSE` |
 | R16a | `probeUnpaidHead(url)` | answer an unpaid `HEAD` with the same 402 and `PAYMENT-REQUIRED` offer as `GET`, or refuse it with 405, so it never reaches the handler |
 | D1 | `checkDiscovery(facilitatorUrl)` | serve `/discovery/resources` and `/discovery/search` in the V2 section 8 shapes, with complete items, and honour `limit` and the `network` filter. GET only, no double |
@@ -120,7 +120,7 @@ them.
 | R23 | `probeAbort(url, double)` | not charge a client that disconnects while `/settle` is in flight, or charge it once and give a resend of the same payment the settled result |
 | R24 | `probeMalformedHeader(url, double)` | answer twelve malformed `PAYMENT-SIGNATURE` values with 402 or 400 and a structured error, never a 5xx, a dropped connection or the content |
 | R25 | `probeSettleFault(url, double, { hook })` | when a step after a successful settlement fails, serve anyway, or answer with the transaction named in PAYMENT-RESPONSE or the body, never a bare error; runs only with your server's fault hook on loopback |
-| R33 | `probeRefusedOrder(url, double)`, a route whose handler refuses the request with a 4xx | settle nothing for an order it refuses, or name the transaction in PAYMENT-RESPONSE or the body (a warning) |
+| R33 | `probeRefusedOrder(url, double)`, a route whose handler refuses the request with a 4xx; `{ method, body, contentType }` for a route paid on POST | settle nothing for an order it refuses, or name the transaction in PAYMENT-RESPONSE or the body (a warning) |
 | X1 | `checkMcpPaymentRequired({ url, tool })` | answer an unpaid call of a paid MCP tool with a tool result: `isError: true`, the `PaymentRequired` object in `structuredContent` and the same JSON in `content[0].text` (MCP transport). Sends no payment |
 | X2 | `probeMcpTransport({ url, tool }, double)` | return a paid MCP tool's result only on a final first-time settle, with `_meta["x402/payment-response"]`, and nothing on a `/settle` timeout, a broken answer, `settlement_pending`, a failed settle or a duplicate |
 | C1 | `checkClientHandles402(client, url, double)` | never hand a 402 to its caller as a success: pay and get a 2xx, or reject with an error |

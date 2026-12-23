@@ -401,7 +401,7 @@ const SENDERS: Record<string, [number, string]> = {
   "client-run.ts:runClientChecks": [3, CLIENT + " (the client's process runs under the guard, which refuses any host off loopback)"],
   "concurrency.ts:offer": [1, ROUTE], "concurrency.ts:send": [1, ROUTE],
   "crash.ts:request": [2, "R14 sends GET only (node:http or https chosen as a value)"],
-  "delivery.ts:payOnce": [2, GET_ONLY], "refused-order.ts:probeRefusedOrder": [1, GET_ONLY], "flow.ts:probeFlows": [2, GET_ONLY], "preempt.ts:get": [1, GET_ONLY],
+  "delivery.ts:payOnce": [2, ROUTE], "refused-order.ts:probeRefusedOrder": [1, ROUTE], "flow.ts:probeFlows": [2, GET_ONLY], "preempt.ts:get": [1, GET_ONLY],
   "preempt.ts:probePreempt": [1, GET_ONLY], "schemes.ts:get": [1, GET_ONLY], "siwx.ts:request": [1, GET_ONLY],
   "siwx.ts:probeSiwx": [1, GET_ONLY], "status.ts:payOnce": [2, GET_ONLY], "discovery.ts:getJson": [1, "D1 sends GET only"],
   "head.ts:probeHead": [2, "R16: its unpaid request is GET; its HEAD carries a payment, under XC-157's signer gate"],
