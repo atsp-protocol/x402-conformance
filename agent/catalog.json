@@ -5587,7 +5587,7 @@
         "text": "**What failed.** A kind that `/supported` advertises got no structured `/verify` answer: the call raised or answered\n5xx, the connection dropped, or the answer was `isValid: false` with no `invalidReason`. S5 also fails when\n`/supported` itself fails or lists no kinds, because nothing could be graded.\n**Why it matters.** A resource server and its clients read `/supported` to choose a kind and expect `/verify` to give\na verdict for it. A kind that errors at `/verify` looks supported but fails every payment, and a refusal with no reason\ncan't be acted on.\n**How to fix it.** Advertise only the kinds your `/verify` has a handler for. For each one, answer `isValid: true`, or\n`isValid: false` with an `invalidReason`, and keep 5xx for the facilitator's own failures.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#s5"
       },
-      "where_it_runs": "`x402conf offline` (needs `supported()` on the facilitator), `x402conf demo`",
+      "where_it_runs": "`x402conf offline` (needs `supported()` on the facilitator), `x402conf demo`; it grades the structure of each answer, not whether a kind accepts a payment",
       "route": {
         "kinds": [
           "offline_double"

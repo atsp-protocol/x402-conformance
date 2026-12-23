@@ -1304,6 +1304,7 @@ def f16_rejects_unregistered(fac: Facilitator, network: str = F16_OTHER) -> tupl
 S5 = ("S5 every kind /supported advertises gets a structured /verify answer: valid, or invalid with a reason, never "
       "an error (V2 7.1, 7.3)")
 
+S5_GRADES = "the structure of each answer, not whether a kind accepts a payment"   # XC-259
 
 def _s5(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult | None:
     """Sends /verify once for each kind the facilitator advertises. A facilitator double with no supported() is not
@@ -1336,7 +1337,7 @@ def _s5(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult | None:
     bad = [a["kind"] for a in graded if not a["structured"]]
     error = ("no advertised kind could be sent, so nothing was graded" if not graded
              else f"{len(bad)} advertised kind(s) got no structured /verify answer" if bad else None)
-    return result(S5, bool(graded) and not bad, {"kinds": answers, **({"error": error} if error else {})})
+    return result(S5, bool(graded) and not bad, {"kinds": answers, "grades": S5_GRADES, **({"error": error} if error else {})})
 
 
 F3A = ("F3a a refused duplicate settlement carries a reason of its own, one the specification lists, not the reason a "

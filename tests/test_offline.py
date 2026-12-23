@@ -441,6 +441,19 @@ class Offline(unittest.TestCase):
             self.assertTrue(graded[k]["pass"], k)
             self.assertNotIn("status", graded[k], k)
 
+    def test_s5_says_that_it_grades_the_structure_of_the_answer_alone(self):
+        says = "the structure of each answer, not whether a kind accepts a payment"        # XC-259
+        class NothingValid(M.Reference):
+            def verify(self, p, req):
+                return {"isValid": False, "invalidReason": "invalid_payload"}
+        r = self._s5(NothingValid())
+        self.assertTrue(r["pass"], "a kind that accepts nothing still passes: that is what the words are for")
+        self.assertEqual(r["detail"]["grades"], says)
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "docs", "COVERAGE.md"), encoding="utf-8") as f:
+            row = next(ln for ln in f if ln.startswith("| S5 |"))
+        self.assertIn(f"it grades {says}", row)
+
     def test_s5_not_graded_without_supported(self):
         class Bare:
             def __init__(self) -> None:
