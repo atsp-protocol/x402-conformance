@@ -336,6 +336,13 @@ class Workflow(unittest.TestCase):
         for name, job in self.jobs.items():
             self.assertLessEqual(job["timeout-minutes"], 30, name)
 
+    def test_every_shard_builds_what_a_piece_needs_before_its_first_criterion(self) -> None:
+        # test_oauth (one piece of XC-02) reads ts/mcp/dist, and only test_edge_cache (another piece) builds it
+        runs = [str(s.get("run") or "") for s in self.jobs["vv-shard"]["steps"]]
+        verify = next(i for i, r in enumerate(runs) if "vv.py verify --shard" in r)
+        for want in (r"^cd ts && npm ci\b.* && npx tsc -p \.", r"^cd ts/mcp && npm ci\b.* && npm run build\b"):
+            self.assertTrue(any(re.search(want, r) for r in runs[:verify]), want)
+
 
 if __name__ == "__main__":
     unittest.main()
