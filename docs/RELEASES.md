@@ -215,7 +215,8 @@ XC-164.
 - MCP: **X1** a paid tool's payment-required result and **X2** the R0 to R10 faults on a paid tool call, whose result
   comes back only on a final, first-time settle (XC-33), and `x402conf-svm mcp`, one paced unpaid `tools/call` of a
   live paid tool graded X1 and the offer checks (XC-89).
-- Client: **C4** a client that resumes a settled job reuses that result and does not sign again (XC-58); **C5** a
+- Client: **C4** a client that resumes a settled job reuses that result and does not sign again (XC-58; a model in the
+  suite's own tests, which grades no client); **C5** a
   payment-required answer is never delivered as content (XC-131); C2 and C3 are not applicable, shown as N/A in every
   report, for a client declared not to sign (XC-87).
 - Changes to existing checks: R16a passes an unpaid HEAD refused with 405 (XC-86); R24 sends twelve malformed header

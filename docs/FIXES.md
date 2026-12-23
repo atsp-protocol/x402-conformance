@@ -805,6 +805,8 @@ Settle before you serve (see `ts/example/preempt-server.ts`).
 **How to fix it.** Count the payments you sign for one call and stop after the second: return the 402 to your caller, with the seller's reason, and let the caller decide. A fresh payment after one refusal is reasonable; a third is not.
 
 ## C4
+C4 grades no client yet: it is a model in the suite's own tests. The advice below is for you to apply by hand.
+
 **What failed.** After a settle, the client had not stored its own record, and a resume of the same job signed a second payment.
 **Why it matters.** The job was already settled. A second signature is a second payment for the same job key.
 **How to fix it.** Key the settled result by the job key and return that result on resume. Sign only when the key is absent.

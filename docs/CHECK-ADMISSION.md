@@ -19,11 +19,16 @@ The proposal is on main no later than the commit that adds the check, so anybody
 `docs/proposals/checks/disclosed.json` with the day the finding became public, and nothing else: a description there is
 refused, and so is a day to come.
 
+**Of every check in the catalogue**, a released one too, the gate asks that its tests use code of the suite, and that each test
+it names exists. An entry that is only a model may stand when its place of running says so in fixed words: "a model in the
+suite's own tests that can't be pointed at anything of yours". Today that is C4 alone.
+
 **What the gate runs and what it only sees.** A Python reference is run, and so is a double. For a TypeScript reference the
 gate sees that a test of that name is there, not in a comment and not marked `.skip` or `.todo`; that it passes is the ts
 job's to show.
 
 **What the gate cannot judge:**
+- whether a test that uses the suite's code tests the right thing. It sees that the code is used, not what for;
 - whether the reading is right and whether the check is worth having. That is for the review and for whoever objects;
   [ROADMAP.md](ROADMAP.md#how-i-decide-what-goes-in) says how I decide;
 - whether a disclosure mark is true. Anybody could write one to go round the proposal, so the review looks for the public

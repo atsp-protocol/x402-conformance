@@ -29,7 +29,7 @@ FAMILY = {
     "D": "A facilitator's discovery API (Bazaar), GET only",
     "G": "An A2A agent's paid skill, against the HTTP route it mirrors",
     "R": "Resource server behind the facilitator double",
-    "C": "Client, through a recording proxy",
+    "C": "Client, through a recording proxy; C4 is a model in the suite's own tests and grades no client",
     "U": "The upto scheme on a paid route, behind the scheme double",
     "B": "The batch-settlement scheme on a paid route and its redemption runs, behind the scheme double",
     "X": "Paid MCP tools, over the MCP transport (JSON-RPC over Streamable HTTP)",
@@ -51,7 +51,10 @@ for _i in ("F1", "F2", "F3", "F4", "F5", "F6"):
 for _i in ("F3a", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "F14a", "F15", "F20", "F21", "F22", "F23"):
     RUNS[_i] = "`x402conf offline`, `x402conf demo`"
 RUNS["F16"] = "`python3 -m unittest tests.test_offline.F16`"
-RUNS["C4"] = "`node --test` on `ts/test/c4-resume.test.ts`"
+# A model takes no part of the suite and nothing of the reader's. tools/check_admission.py lets an entry be one only with
+# these words (XC-415).
+MODEL = "a model in the suite's own tests that can't be pointed at anything of yours"
+RUNS["C4"] = f"{MODEL}: `node --test` on `ts/test/c4-resume.test.ts`"
 RUNS["C5"] = "library only: `checkClientRejectsPaymentRequiredContent` from `x402-conformance-svm`, loopback"
 RUNS["C6"] = "library only: `checkClientReportsPrice` from `x402-conformance-svm`, loopback"
 RUNS["C7"] = "library only: `checkClientRedirect` from `x402-conformance-svm`, loopback"
@@ -177,6 +180,8 @@ ROUTES["X1"] = _route(["live_read_only"], "a paid MCP server's Streamable HTTP U
 ROUTES["X2"] = _route(["fault_injected_local"], "your paid MCP server on loopback", ["POST"], keys=THROWAWAY)
 for _i in (i for i in RUNS if i.startswith("C")):
     ROUTES[_i] = _route(["fault_injected_local"], "your x402 client, called against a loopback server", [], keys=THROWAWAY)
+ROUTES["C4"] = _route(["fault_injected_local"], "nothing of yours: a model in the suite's own tests, which grades no "
+                      "client", [])
 
 # The statuses a result can carry besides pass and fail.
 #   unsupported     nothing was graded: the target offers nothing this check can grade, or it was not run

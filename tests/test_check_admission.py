@@ -128,6 +128,11 @@ class Admission(unittest.TestCase):
         os.makedirs(os.path.join(repo, gate.PROPOSALS), exist_ok=True)
         Path(repo, gate.PROPOSALS, "Z99.md").write_text(PROPOSAL, encoding="utf-8")
         rc, said = self.run_gate(repo)
+        self.assertEqual(rc, 1, said)   # every part is there, and its test uses nothing of the suite (XC-415)
+        self.assertRegex(said, r"(?m)^Z99: REFUSED: its tests use nothing of the suite")
+        with open(os.path.join(repo, "ts", "test", "z99.test.ts"), "a", encoding="utf-8") as f:
+            f.write('import { probe } from "../src/probe.js";\n')
+        rc, said = self.run_gate(repo)
         self.assertEqual(rc, 0, said)
         self.assertIn("Z99: admitted", said)
 

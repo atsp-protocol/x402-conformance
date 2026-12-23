@@ -460,27 +460,27 @@
       "faulty_builds": [
         "ts:C4 drop_key: a client that drops the job key signs a second payment and is caught"
       ],
-      "title": "A client that resumes a job after a crash between settle and its own record reuses the settled result and does not sign a second payment for the same job key",
+      "title": "A model, and no check of a client yet: of two small functions in the suite's own tests, the one that keeps the settled result by its job key signs once after a crash, and the one that drops the key signs twice",
       "spec": {
         "row": "C4",
-        "tests_that": "A client that resumes a job after a crash between settle and its own record reuses the settled result and does not sign a second payment for the same job key. A client that drops the key signs again and is caught",
+        "tests_that": "A model, and no check of a client yet: of two small functions in the suite's own tests, the one that keeps the settled result by its job key signs once after a crash, and the one that drops the key signs twice. No client is graded by it",
         "text": "A security profile. No spec text requires the client to keep its own record of a settlement it has not yet stored. Signing again for a job that already settled is a second payment",
         "quote": null,
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "**What failed.** After a settle, the client had not stored its own record, and a resume of the same job signed a second payment.\n**Why it matters.** The job was already settled. A second signature is a second payment for the same job key.\n**How to fix it.** Key the settled result by the job key and return that result on resume. Sign only when the key is absent.",
+        "text": "C4 grades no client yet: it is a model in the suite's own tests. The advice below is for you to apply by hand.\n\n**What failed.** After a settle, the client had not stored its own record, and a resume of the same job signed a second payment.\n**Why it matters.** The job was already settled. A second signature is a second payment for the same job key.\n**How to fix it.** Key the settled result by the job key and return that result on resume. Sign only when the key is absent.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#c4"
       },
-      "where_it_runs": "`node --test` on `ts/test/c4-resume.test.ts`",
+      "where_it_runs": "a model in the suite's own tests that can't be pointed at anything of yours: `node --test` on `ts/test/c4-resume.test.ts`",
       "route": {
         "kinds": [
           "fault_injected_local"
         ],
-        "needs": "your x402 client, called against a loopback server",
+        "needs": "nothing of yours: a model in the suite's own tests, which grades no client",
         "method": [],
         "network": null,
-        "keys": "a throwaway test key the suite makes; it holds nothing",
+        "keys": null,
         "permission": null,
         "hosted": []
       },

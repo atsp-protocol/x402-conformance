@@ -21,8 +21,9 @@ from that run and checks it with tools/attestation.py. Nothing is run for tier 2
 
 Terms (the free run program): one free initial run once the row is listed, then queued reruns on new releases only
 (never on every commit) for six months from consent (program_start to program_end in the row). After program_end
-the queue refuses reruns; the row stays listed with its last result and goes stale. Self-runs with the Action stay
-free and unlimited. Full results go to the project privately first: the runner seals the evidence to the maintainer's
+the queue refuses reruns; the row stays listed with its last result. It takes a request to verify the project's own
+signed run (attest) after program_end as before it (XC-409). Self-runs with the Action stay free and unlimited. Full
+results go to the project privately first: the runner seals the evidence to the maintainer's
 key (age), the queue entry becomes 'sealed', and only after the maintainer has sent the full results privately does
 a maintainer's `/x402-conformance publish slug=<slug> run=<run id>` comment release it (release, then publish).
 
@@ -113,7 +114,7 @@ def admit(opt: dict[str, str], root: str, kind: str) -> tuple[dict[str, str], di
         return req, {}, [f"{slug} is not in the free program: tick the notify hook and give a public testnet endpoint "
                          "in its row"]
     end = row.get("program_end")
-    if not end or opt["--now"][:10] > str(end):
+    if kind == "run" and (not end or opt["--now"][:10] > str(end)):
         return req, {}, [f"the free run program for {slug} ended on {end}: the row stays listed with its last result; "
                          "runs with the Action stay free and unlimited"]
     if req.get("repo") and f"https://github.com/{req['repo'].strip('/')}" != str(row.get("repo") or "").rstrip("/"):

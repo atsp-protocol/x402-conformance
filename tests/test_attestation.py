@@ -173,7 +173,7 @@ class Attestation(unittest.TestCase):
         rc, out = verify(self.root, f, os.path.join(self.root, "missing.json"))
         self.assertEqual(rc, 1, out)
 
-    def test_nothing_is_verified_without_a_pinned_suite_or_after_the_program(self) -> None:
+    def test_nothing_is_verified_without_a_pinned_suite_and_a_signed_run_has_no_end_date(self) -> None:
         p = os.path.join(self.root, "matrix", "queue", "suite.json")
         d = json.load(open(p))
         f, g = make_attestation(self.root)
@@ -182,8 +182,8 @@ class Attestation(unittest.TestCase):
         json.dump(d, open(p, "w"))
         r = subprocess.run([sys.executable, TOOL, "verify", "--file", f, "--gh-json", g, "--slug", "example-pay",
                             "--now", "2027-04-26T00:00:00Z", "--root", self.root], capture_output=True, text=True)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("has ended", r.stdout)
+        self.assertEqual(r.returncode, 0, r.stdout)  # one day after program_end: listing it has no end (XC-409)
+        self.assertIn("verified for example-pay", r.stdout)
 
     def test_the_action_writes_one_entry_per_check_with_reasons(self) -> None:
         d = os.path.join(self.root, "results")

@@ -26,6 +26,9 @@ Under each row the Pages matrix lists every check of the catalogue as that row's
 does not show. A check that decides no listing reads so whenever the run graded it, whether it passed or not, so the
 word says nothing about what the run found.
 
+A listing, a matrix row, a badge, a stamp and a pass cost nothing, now and later, and nobody can pay for one. The whole
+rule is in [GOVERNANCE.md](../GOVERNANCE.md#neutrality).
+
 ## Tiers
 
 | tier | what runs | where | who runs it | badge |
@@ -116,8 +119,8 @@ C1 and C3 always run and must pass. C2 runs only when the row gives `max_amount_
 run's route price (10000 atomic units); otherwise C2 is not run and not listed. C5 passes, or, for a client the row
 declares `returns_response` (a fetch wrapper that hands the response back by design), is not applicable with the one
 reason "the client returns the response to its caller" and is not named on the badge; its warning goes to the private
-output. C4 and R20b are not run by a client run: they need the client's wallet against a live chain. A check that
-fails, any error, or a not-applicable C1, C2 or C3 lists nothing.
+output. C4 and R20b are not run by a client run: R20b needs the client's wallet against a live chain, and C4 grades no
+client yet, it is a model in the suite's own tests. A check that fails, any error, or a not-applicable C1, C2 or C3 lists nothing.
 
 Each row shows its tier, checks passed out of applicable checks, and the denominator: how many catalogue checks were
 exercised, how many don't apply (each with its reason on the Pages matrix), and how many need the self-hosted run.
@@ -372,11 +375,13 @@ passing control.
 
 ## Free run program
 
-For six months from your consent (`program_start` to `program_end` in your row), free:
+For six months from your consent (`program_start` to `program_end` in your row) I do this work unasked, free:
 
 - **tier 1**: one initial external run of your public testnet endpoint, then a rerun for each new release (not every
-  commit), with the pinned suite release;
-- **tier 2**: verification and listing of the attested full-suite run your own CI makes on each release.
+  commit), with the pinned suite release.
+
+Your own signed runs have no end date. The full-suite run your own CI makes and signs on each release (tier 2) is verified
+and listed after those months as inside them, free.
 
 In return your project:
 
@@ -411,8 +416,12 @@ The full tier-1 results go to you privately first: they're sealed to my key, and
 request for review only after you've had them, and only when the run passed every check it ran. Tier 2 is never rerun on our
 side: the queue downloads your signed attestation and verifies it. At five months I open a renewal heads-up issue.
 After six months your row stays listed with the version and date it was last tested with, and its badge is
-unchanged; nothing is deleted. Running the suite yourself with the Action ([RUN-IT-YOURSELF.md](RUN-IT-YOURSELF.md))
+unchanged; nothing is deleted. What ends is the reruns from my queue. If you want them again, say so on your row's issue:
+they stay free. Running the suite yourself with the Action ([RUN-IT-YOURSELF.md](RUN-IT-YOURSELF.md))
 stays free and unlimited.
+
+A full run on the hosted service is free too for a project inside its six months. That is a price that looks at the
+listing, not a listing that looks at a price: paying for a run changes no listing, no stamp and no result.
 
 ## Badge and data licence
 

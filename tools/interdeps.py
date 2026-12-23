@@ -297,6 +297,8 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("hosted-plan", "code", ("tools/hosted_plan_probe.py", "evidence/hosted-plan/**"),
      "XC-372: one read of the hosted adoption plan after the deploy that brings it, and its record"),
     ("hosted-plan-tests", "test", ("tests/test_hosted_plan_probe.py",), "the hosted plan's probe, against loopback stand-ins"),
+    ("independence-tests", "test", ("tests/test_independence.py",),
+     "XC-409: what decides a listing, a row, a badge, a stamp or a verdict reads no payment, and the pages say so"),
     ("cold-start-tests", "test", ("tests/test_cold_start_probe.py",), "the cold-start probe, against loopback stand-ins"),
     ("agent-e2e", "code", ("tools/agent_e2e.py", "evidence/agent-e2e/**", ".github/workflows/agent-e2e-live.yml"),
      "XC-288: a fresh agent walks the entry points on loopback doubles and runs a demo check; XC-301: the same walk "
@@ -305,6 +307,9 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("registry-live", "code", ("tools/registry_live.py", "registry/live.json", ".github/workflows/registry-live.yml"),
      "XC-377: each entry of ours in a registry or directory with its state; the live ones are read back once a week"),
     ("registry-live-tests", "test", ("tests/test_registry_live.py",), "the read-back of our entries, against stand-ins"),
+    ("reviews", "code", ("tools/reviews.py", "reviews/**", "docs/REVIEWS.md", "docs/site/reviews.json"),
+     "XC-390: reviews of a check from outside the project, held to who opened the pull request, and their count"),
+    ("reviews-tests", "test", ("tests/test_reviews.py",), "the rules of a review, planted ones refused, and the pages"),
     ("uptime", "code", ("tools/uptime.py", ".github/workflows/uptime.yml"),
      "XC-314: every 5 minutes, healthz, an MCP initialize and the Range's P1 on the hosts.json hosts; one issue opened "
      "on a failure and closed on recovery; the site reads the latest run"),
@@ -802,6 +807,8 @@ GENERATORS = (  # (tool, args to check, args to write) run with --root; the inte
     ("tools/compat_matrix.py", ("--check",), ("--write",)),
     ("tools/matrix_rows.py", ("--check",), ("--write",)),
     ("tools/load_page.py", ("--check",), ()),
+    ("tools/reviews.py", ("--docs", "--check"), ("--docs",)),
+    ("tools/coverage_ledger.py", ("--check",), ("--write",)),
     ("tools/open_cells.py", ("--write", "--check"), ("--write",)),
     ("tools/open_cells.py", ("--roadmap", "--check"), ("--roadmap", "--check")),
 )

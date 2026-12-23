@@ -18,6 +18,10 @@ release holds are not judged again. Of a new one six parts are asked:
 Of a TypeScript reference this gate asks more than the matrix does: a test( or it( call whose title begins with it, not in
 a comment, not skipped and not a todo. That the test passes is the ts job's to show.
 
+Of EVERY check of the catalogue, a released one too, one thing more is asked (XC-415): at least one of the test files that
+hold its controls and faulty builds uses code of the suite, and each title stands in one. An entry that is only a model says
+so where it runs, in the words of tools/build_coverage.py MODEL.
+
 A check that comes from a coordinated disclosure has no proposal: docs/proposals/checks/disclosed.json names its id and
 the day the finding became public, and nothing else. A description there is refused.
 """
@@ -32,6 +36,7 @@ import sys
 from typing import Any
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_coverage  # noqa: E402
 import check_ids  # noqa: E402
 import mutation_matrix  # noqa: E402
 from agent_surface import fix_sections  # noqa: E402
@@ -47,6 +52,10 @@ DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _STR = r"""\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`"""
 _TOKEN = re.compile(rf"""/\*.*?\*/|//[^\n]*|(?<=[(,=:\[!&|?{{}};])\s*/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/[a-z]*
                     |(?<![\w.$])(?:test|it)\(\s*(?P<title>{_STR})|{_STR}""", re.S | re.X)
+# Code of the suite in a test file: a module or a built command of ts/src, or the Python package. A comment is none.
+SUITE_TS = re.compile(r"""["'`](?:\.\./)+src/[\w./-]+["'`]""")
+SUITE_PY = re.compile(r"^\s*(?:from|import)\s+x402conf\b", re.M)
+COMMENT = re.compile(r"/\*.*?\*/|(?:^|(?<=\s))//[^\n]*", re.S)
 PARTS = ("class", "ground", "faulty build", "control", "fix text", "proposal")
 
 
@@ -73,9 +82,52 @@ def test_titles(root: str) -> list[str]:
     folder = os.path.join(root, "ts", "test")
     for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
         if name.endswith(".ts"):
-            text = read(root, f"ts/test/{name}") or ""
-            out += [re.sub(r"\\(.)", r"\1", m["title"][1:-1]) for m in _TOKEN.finditer(text) if m["title"]]
+            out += titles_of(read(root, f"ts/test/{name}") or "")
     return out
+
+
+def titles_of(text: str) -> list[str]:
+    return [re.sub(r"\\(.)", r"\1", m["title"][1:-1]) for m in _TOKEN.finditer(text) if m["title"]]
+
+
+def hollow(catalog: dict[str, dict[str, Any]], runs: dict[str, str], ts: dict[str, str],
+           py: dict[str, str]) -> dict[str, str]:
+    """The entries whose tests touch nothing of the suite, each with the reason. ts and py: the test files, name to text.
+    A double or a guard of the suite (fault:, guard:) is code of the suite by itself."""
+    titles = {name: titles_of(text) for name, text in ts.items()}
+    out: dict[str, str] = {}
+    for cid, e in catalog.items():
+        used, seen = False, set()
+        for ref in [*(e.get("controls") or []), *(e.get("faulty") or [])]:
+            kind, _, name = str(ref).partition(":")
+            if kind in ("fault", "guard"):
+                used = True
+                continue
+            if kind == "ts":
+                files = {f for f, have in titles.items() if any(t.startswith(name) for t in have)}
+                used = used or any(SUITE_TS.search(COMMENT.sub("", ts[f])) for f in files)
+            else:
+                short = name.rsplit(".", 1)[-1]
+                files = {f for f, text in py.items() if re.search(rf"def {re.escape(short)}\(", text)}
+                used = used or any(SUITE_PY.search(py[f]) for f in files)
+            if not name or not files:
+                out[cid] = f"no test file holds the test it names: {ref}"
+            seen |= files
+        model = build_coverage.MODEL in runs.get(cid, "")
+        if cid in out:
+            continue
+        if not used and not model:
+            out[cid] = (f"its tests use nothing of the suite ({', '.join(sorted(seen))}): make it a check, or say where it "
+                        f"runs that it is {build_coverage.MODEL}")
+        elif used and model:
+            out[cid] = "it says that it is a model, and its tests use the suite: take the words away"
+    return out
+
+
+def tree(root: str, folder: str, ending: str) -> dict[str, str]:
+    at = os.path.join(root, *folder.split("/"))
+    names = sorted(os.listdir(at)) if os.path.isdir(at) else []
+    return {f"{folder}/{n}": read(root, f"{folder}/{n}") or "" for n in names if n.endswith(ending)}
 
 
 def disclosed(raw: str | None, today: datetime.date) -> tuple[dict[str, str], dict[str, str]]:
@@ -188,8 +240,13 @@ def main(argv: list[str] | None = None) -> int:
             if part in lacks:
                 print(f"  {part}: {lacks[part]}")
     refused = sum(1 for x in judged.values() if x)
-    print(f"check_admission: {len(judged)} check(s) newer than {last}, {refused} not admitted")
-    return 1 if a.check and refused else 0
+    catalog = check_ids.current_catalog(a.root)
+    empty = hollow(catalog, build_coverage.RUNS, tree(a.root, "ts/test", ".ts"), tree(a.root, "tests", ".py"))
+    for cid, why in empty.items():
+        print(f"{cid}: REFUSED: {why}")
+    print(f"check_admission: {len(judged)} check(s) newer than {last}, {refused} not admitted; {len(catalog)} in the "
+          f"catalogue, {len(empty)} without a test of the suite's own code")
+    return 1 if a.check and (refused or empty) else 0
 
 
 if __name__ == "__main__":

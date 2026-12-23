@@ -540,7 +540,7 @@
   {
    "id": "C4",
    "result": "ran",
-   "route": "`node --test` on `ts/test/c4-resume.test.ts`",
+   "route": "a model in the suite's own tests that can't be pointed at anything of yours: `node --test` on `ts/test/c4-resume.test.ts`",
    "walked": [
     "ts/test/c4-resume.test.ts"
    ],
