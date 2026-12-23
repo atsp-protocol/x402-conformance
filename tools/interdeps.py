@@ -317,6 +317,10 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("reviews", "code", ("tools/reviews.py", "reviews/**", "docs/REVIEWS.md", "docs/site/reviews.json"),
      "XC-390: reviews of a check from outside the project, held to who opened the pull request, and their count"),
     ("reviews-tests", "test", ("tests/test_reviews.py",), "the rules of a review, planted ones refused, and the pages"),
+    ("first-time", "code", ("tools/first_time.py", "docs/ci/first-time.json", "docs/ci/fixtures/**",
+                            ".github/workflows/first-time.yml"),
+     "XC-373: every CI system and stack the docs name, run from our template on a small project, and with a planted fault"),
+    ("first-time-tests", "test", ("tests/test_first_time.py",), "the table, the verdicts and the runs of every row"),
     ("uptime", "code", ("tools/uptime.py", ".github/workflows/uptime.yml"),
      "XC-314: every 5 minutes, healthz, an MCP initialize and the Range's P1 on the hosts.json hosts; one issue opened "
      "on a failure and closed on recovery; the site reads the latest run"),

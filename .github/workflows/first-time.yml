@@ -1,0 +1,56 @@
+name: first-time
+
+# XC-373: every CI system and stack our docs name, run from our own template on a small project (docs/ci/first-time.json):
+# it must go green, and red once a fault is planted. Weekly with the released suite the templates name (the tag v2), and
+# on a change to a template, a project or the table with the suite of that change. On main, a failure opens one 'first-time'
+# issue or comments on it, and a recovery closes it. The token writes issues and nothing else; nothing is committed.
+on:
+  schedule:
+    - cron: "17 6 * * 4"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "agent/templates/**"
+      - "docs/USING.md"
+      - "docs/ci/**"
+      - "kits/**"
+      - "ts/ci/**"
+      - "tools/first_time.py"
+      - ".github/workflows/first-time.yml"
+  pull_request:
+    paths:
+      - "agent/templates/**"
+      - "docs/USING.md"
+      - "docs/ci/**"
+      - "kits/**"
+      - "ts/ci/**"
+      - "tools/first_time.py"
+      - ".github/workflows/first-time.yml"
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: first-time-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  first-time:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml==6.0.2
+      - name: Every row, as written and with its planted fault
+        env:
+          SUITE: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'tag' || 'tree' }}
+          ISSUE: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && '--issue' || '' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/first_time.py --suite "$SUITE" $ISSUE
