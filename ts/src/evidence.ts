@@ -25,7 +25,9 @@ export interface Evidence {
   run_at: string;
   log_file: string | null; log_sha256: string | null;
 }
-export interface RunFacts { options?: Record<string, unknown>; log?: { file: string; sha256: string } }
+export interface RunFacts { options?: Record<string, unknown>; log?: { file: string; sha256: string };
+  /** The decoded PaymentRequired of the 402 this run read, for buyer_facts (XC-407); it stands in no other member. */
+  required?: unknown }
 
 let commit: string | null | undefined;
 

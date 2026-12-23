@@ -45,6 +45,7 @@ from . import harness as H
 from . import mock as M
 from . import pacing as PG
 from . import spec as S
+from .buyer_facts import buyer_facts
 from .discovery import same_origin
 
 DOCS = "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/"
@@ -71,7 +72,7 @@ def _labels(check: str) -> dict[str, str]:
 
 def make_report(kind: str, target: str, checks: list[dict[str, Any]], via: str | None = None,
                 error: str | None = None, options: Mapping[str, Any] | None = None,
-                log: tuple[str, str] | None = None) -> dict[str, Any]:
+                log: tuple[str, str] | None = None, facts: dict[str, Any] | None = None) -> dict[str, Any]:
     rs = [{"check": c["check"], "pass": bool(c["pass"]), "status": c.get("status") or ("pass" if c["pass"] else "fail"),
            "severity": c.get("severity", "error"), "detail": c.get("detail"), **_labels(c["check"])} for c in checks]
     failed = [r for r in rs if not r["pass"] and r["status"] not in ("unsupported", "not_applicable")]
@@ -80,7 +81,9 @@ def make_report(kind: str, target: str, checks: list[dict[str, Any]], via: str |
     out: dict[str, Any] = {
         "schema": "x402-conformance.report/1", "tool": "x402-conformance", "version": __version__,
         "via": way, "kind": kind, "run_at": run_at, "target": target,
-        "evidence": EV.block(rs, target, way, run_at=run_at, options=options, log=log), "results": rs,
+        "evidence": EV.block(rs, target, way, run_at=run_at, options=options, log=log),
+        # XC-407: in a report about a paid route, what a buyer's program acts on; `facts` when the run has made it already
+        **({"buyer_facts": facts or buyer_facts(rs)} if kind in ("resource-402", "resource-server") else {}), "results": rs,
         "summary": {"checks": len(rs), "failed": len(failed), "failed_ids": [r["check"].split(" ")[0] for r in failed],
                     "unsupported": any(r["status"] == "unsupported" for r in rs), **({"not_applicable": na} if na else {})},
         "links": LINKS}
@@ -1166,9 +1169,10 @@ def main(argv: list[str] | None = None) -> int:
                                      ("operator_permission", bool(a.operator_permission)), ("timeout", TIMEOUT),
                                      ("max_requests", pacer.max_requests)) if v}
         written = reqlog.write(a.log) if reqlog else None
-        reports = [make_report("resource-402", r["target"], r["checks"], options=options, log=written) for r in rruns]
+        reports = [make_report("resource-402", r["target"], r["checks"], options=options, log=written,
+                               facts=r.get("buyer_facts")) for r in rruns]
         for r, rep in zip(rruns, reports, strict=True):  # "evidence" at the top names the results format, so it stands here
-            r["evidence"] = rep["evidence"]
+            r["evidence"], r["buyer_facts"] = rep["evidence"], rep["buyer_facts"]
         extra = {"method": method, "operator_permission": a.operator_permission} if method != "GET" else {}
         print(json.dumps({"tool": f"x402-conformance {__version__}", **_evidence(), "run_at": stamp,
                           "mode": mode, "via": H.via(), "links": LINKS, "results": rruns, **extra,

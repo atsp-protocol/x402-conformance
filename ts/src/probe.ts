@@ -36,6 +36,8 @@ export interface ProbeOptions extends OperatorPermission {
   method?: string;
   /** The JSON body each request to the paid route carries; needs a method other than GET or HEAD (XC-145). */
   body?: string;
+  /** Told the decoded PaymentRequired of the first, unpaid answer, for the report's buyer_facts (XC-407). */
+  onRequired?: (required: unknown) => void;
 }
 
 /** The paid route's request, for a route that is paid on POST only (XC-145): its method, and a JSON body that every
@@ -207,6 +209,7 @@ export async function probe(resourceUrl: string, double: Double, opts: ProbeOpti
   const prHeader = unpaid.headers["payment-required"];
   let required: any = null;
   try { required = prHeader ? decodePaymentRequiredHeader(prHeader) : null; } catch { required = null; }
+  if (unpaid.status === 402 && required) opts.onRequired?.(required);
   const offered: [string, string][] = required?.accepts?.map((a: any) => [a.scheme, a.network]) ?? [];
   let accepted: any;
   for (const n of want) {

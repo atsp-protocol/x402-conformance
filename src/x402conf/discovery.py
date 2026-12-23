@@ -13,6 +13,7 @@ same-document $ref. Keywords it does not implement are listed as not graded rath
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -555,7 +556,9 @@ def fetch_well_known(url: str, timeout: float = 15, opener: Any = None, at: str 
         doc = untrusted.loads(body) if status == 200 else None
     except ValueError:
         doc = ValueError
-    return {"url": req.full_url, "status": status, "doc": doc, **({"named": True, "location": location} if at else {})}
+    return {"url": req.full_url, "status": status, "doc": doc,
+            "sha256": hashlib.sha256(body).hexdigest() if status == 200 else None,
+            **({"named": True, "location": location} if at else {})}
 
 
 def _same_site(url: str, host: str) -> bool:

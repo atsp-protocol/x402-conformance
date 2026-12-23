@@ -26,6 +26,7 @@ from typing import Any, cast
 from . import __version__, eip712, pacing
 from . import mock as M
 from . import spec as S
+from .buyer_facts import buyer_facts
 from .discovery import P10, bazaar_lint, check_bazaar, check_well_known, fetch_well_known, same_origin, well_known_url
 from .mock import Chain, Vectors
 from .pacing import RequestBudgetExceeded
@@ -732,9 +733,12 @@ def run_resource(url: str, *, timeout: float = 15, opener: Opener | None = None,
     out = {"target": url, "mode": mode, "http": r["status"], "ms": r["ms"], "checks": checks}
     if method != "GET":
         out["method"] = method
+    manifests = {} if manifests is None else manifests
     if (well_known or well_known_at) and r["status"] == 402:
         out["checks"] += well_known_checks(url, offers_of(r), timeout=timeout, opener=opener, manifests=manifests,
                                            at=well_known_at)
+    # XC-407: what a buyer's program acts on, restated from this run; the manifest's hash only when it was read just now
+    read = manifests.get(well_known_at or well_known_url(url)) if well_known or well_known_at else None
     if (unpaid_head or malformed_header) and r["status"] == 402:
         from . import external as X
         skipped: list[str] = []
@@ -753,6 +757,8 @@ def run_resource(url: str, *, timeout: float = 15, opener: Opener | None = None,
             out["skipped"] = "; ".join(skipped)
         if operator_permission:
             out["operator_permission"] = operator_permission
+    required = payment_required_of(r) if r["status"] == 402 else None
+    out["buyer_facts"] = buyer_facts(out["checks"], required, (read or {}).get("sha256"))
     return out
 
 

@@ -431,7 +431,8 @@ function finish(o: Record<string, string>, kind: Kind, target: string, results: 
     { ...facts, options: { ...given(o), ...(facts.options ?? {}) } });
   Object.assign(doc, { schema: report.schema, via: report.via, kind,
     // evidence stays the name of the results format in these documents, so the object of XC-387 stands here (XC-385's rule)
-    provenance: { ...report.provenance, run: report.evidence }, summary: report.summary, links: report.links });
+    provenance: { ...report.provenance, run: report.evidence }, summary: report.summary, links: report.links,
+    ...(doc.buyer_facts ?? report.buyer_facts ? { buyer_facts: doc.buyer_facts ?? report.buyer_facts } : {}) });
   const text = JSON.stringify(doc, null, 1);
   if (o.out) writeFileSync(o.out, text + "\n");
   console.log(text);
@@ -471,7 +472,7 @@ async function resourceMain(o: Record<string, string>): Promise<number> {
     timeoutMs: timeoutMs(o, 15_000) });
   const doc: Record<string, unknown> = { tool: `x402-conformance-svm ${VERSION}`, run_at: report.run_at, target: o.url,
     // A non-GET run is "resource-unpaid", the mode the matrix tools already read beside "resource-GET-only".
-    mode: method === "GET" ? "resource-GET-only" : "resource-unpaid", checks: report.results, pacing: pacing(o, f),
+    mode: method === "GET" ? "resource-GET-only" : "resource-unpaid", checks: report.results, buyer_facts: report.buyer_facts, pacing: pacing(o, f),
     ...(method !== "GET" ? { method, operator_permission: o["operator-permission"] ?? null } : {}) };
   finish(o, "resource-402", o.url, report.results, doc, await f.facts());
   // As it was: any result that failed counts, a warning of P6 or P7 too. XC-346: a failed WARNING of an id added after
@@ -721,6 +722,7 @@ async function main(): Promise<number> {
     ...(o["operator-permission"] ? { operator_permission: o["operator-permission"] } : {}) };
   // XC-157: the operator's written permission for signed test payments off loopback; without it nothing paid goes there.
   const operatorPermission = o["operator-permission"];
+  let required: unknown;
   let results: Result[] = [];
   let server: SpawnedServer | null = null;
   const exited = () => server?.unexpectedExit ?? null;
@@ -751,7 +753,7 @@ async function main(): Promise<number> {
     if (exited()) throw new RunError(`${exited()} before it answered at ${resource} ${ports}`);
     if (!up) throw new RunError(`no answer from ${resource} within 60 s ${ports}`);
     const net = o.network as Network | "auto" | undefined;
-    if (o.resource) results = await probe(o.resource, double, { network: net, via: via(), operatorPermission,
+    if (o.resource) results = await probe(o.resource, double, { network: net, via: via(), operatorPermission, onRequired: (r) => { required = r; },
       ...(o.timeout !== undefined ? { deadlineMs: timeoutMs(o, 60_000) } : {}) });
     if (results.some((r) => r.check.startsWith("R0 ") && !r.pass && r.status !== "unsupported")) {
       console.error(`x402conf-svm: R0 failed at ${resource} ${ports}`);
@@ -806,7 +808,7 @@ async function main(): Promise<number> {
     await double?.close();
   }
   doc.results = results.map(label);
-  finish(o, "resource-server", resource, doc.results as Labelled[], doc);
+  finish(o, "resource-server", resource, doc.results as Labelled[], doc, { required });
   if (doc.error) { console.error(`x402conf-svm: ${doc.error}`); return 2; }
   // A failure outranks "unsupported": a run in which any check failed exits 1, whatever else could not be graded (XC-140).
   // With nothing failed, an unsupported check exits 3 only with --fail-on-unsupported (XC-294).

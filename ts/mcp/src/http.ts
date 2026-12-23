@@ -8,13 +8,14 @@
 // link-local or metadata address. Volume is never refused (XC-313): only clear abuse is limited, and each limit is
 // logged, never with an address or a URL.
 import { lookup } from "node:dns/promises";
+import { readFileSync } from "node:fs";
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { isIP } from "node:net";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createServer } from "./server.js";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import type { Via } from "x402-conformance-svm";
+import { answeredByTheHostedService, type Via } from "x402-conformance-svm";
 import { AGENT_TOOLS, ALSO_HOSTED, checkPaymentRequiredTool, isHttp } from "./tools.js";
 import { handleCheck } from "./check-http.js";
 import { CODE_HEADER, callerGone, runStop, unexpected } from "./charge.js";
@@ -27,6 +28,14 @@ import { OAUTH_PATHS, bearer, handleOAuth, oauthConfigFromEnv, unauthorized, typ
 let oauth: OAuthConfig | null = null;
 // A report made in this process says that it was hosted (XC-387): the check tool, GET /check and the paid run alike.
 process.env.X402CONF_RUN_AS = "hosted";
+// Its buyer_facts says "hosted" only under the project's own public address (XC-407). The front Worker hands that address on in two
+// settings: the paid tier's, which is left out when that tier is off, and the coordinator's. A copy of this server that somebody
+// else runs has another address, or none, and says what every other report says, self_reported.
+// The address is read from agent/index.json, which ships with this server and is generated from deploy/cloudflare/hosts.json.
+const index: { entry_points: { url?: string }[] } = JSON.parse(readFileSync(new URL("../agent/index.json", import.meta.url), "utf8"));
+export const OUR_HOST = new URL(index.entry_points.find((e) => e.url?.endsWith("/mcp"))!.url!).host;
+export const isOurs = (base: string | undefined): boolean => { try { const u = new URL(base ?? ""); return u.protocol === "https:" && u.host === OUR_HOST; } catch { return false; } };
+if ([process.env.X402_PAID_PUBLIC_BASE, process.env.X402_COORDINATOR_URL].some(isOurs)) answeredByTheHostedService();
 export function setOAuth(cfg: OAuthConfig | null): void { oauth = cfg; }
 
 // The hosted set: the read-only agent tools except x402_demo, which starts a server on loopback that this process

@@ -457,6 +457,14 @@ export async function fetch402(url: string, opts: { timeoutMs?: number; via?: Vi
   return { status: res.status, headers, body: buf.toString("utf8"), url, ms: Date.now() - t0 };
 }
 
+/** The PaymentRequired of a 402 answer, the header first and then a V1 body; undefined when there is none to read. */
+export function requiredOf(answer: Answer): unknown {
+  try {
+    const h = answer.headers["payment-required"], pr: any = h ? decodeHeader(h.trim()) : JSON.parse(answer.body);
+    return pr && typeof pr === "object" && !Array.isArray(pr) && (h || pr.x402Version === 1) ? pr : undefined;
+  } catch { return undefined; }
+}
+
 /** P1-P7 against a URL: one unpaid request (GET, or the method and body given for a route paid on POST only), never
  * a payment. Each result names the method when it is not GET (XC-145). */
 export async function checkPaymentRequired(url: string,
@@ -466,7 +474,8 @@ export async function checkPaymentRequired(url: string,
   try {
     const answer = await fetch402(url, opts);
     const p14 = declaredRequest(answer.status, opts.method, opts.body);
-    return makeReport("resource-402", url, tagMethod([...check402(answer), ...(p14 ? [p14] : [])] as any, opts) as any, via);
+    return makeReport("resource-402", url, tagMethod([...check402(answer), ...(p14 ? [p14] : [])] as any, opts) as any, via, undefined,
+      { required: answer.status === 402 ? requiredOf(answer) : undefined });
   } catch (e) {
     return makeReport("resource-402", url, unreadable(e), via);
   }

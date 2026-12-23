@@ -353,6 +353,8 @@ const SENDS_TO_NO_PROBED_HOST: Record<string, string> = {
   checkClientRetry: "a client check: it starts a seller on loopback and lets the caller's client pay it",
   check402: "grades an answer passed in", checkMcpOffer: "grades a PaymentRequired object passed in",
   bazaarLint: "grades a PaymentRequired object passed in",
+  buyerFacts: "restates results passed in",
+  answeredByTheHostedService: "sets a word this process puts into its own reports; sends nothing",
   checkId: "reads a check's id from its name", explain: "formats a result", fixUrl: "builds a link",
   funnelFooter: "formats text", isLoopback: "reads a URL", itemProblems: "grades an object passed in",
   makeReport: "builds a report", markedPrivate: "reads headers passed in", normalise: "rewrites a result",

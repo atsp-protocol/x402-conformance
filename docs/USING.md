@@ -237,6 +237,45 @@ changed byte, another repository, another commit than the one given, or no `gh`:
 your service behaves the same today. It says who made the file, not that the run passed. It is no certification, and no
 receipt of mine.
 
+## For a buyer's program: read `buyer_facts`
+
+A report about a paid route says in one block what a program needs before it pays, in the same words from every entry point:
+
+```json
+"buyer_facts": {
+  "reported_by": "self_reported",
+  "offers": [{"scheme": "exact", "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+              "amount": "10000", "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C"}],
+  "repeated_payment": {"state": "not_tested", "by_check": {"R2": "not_tested", "R20b": "not_tested", "R35": "not_tested"}},
+  "failed_call": {"state": "not_tested", "by_check": {"R15": "not_tested", "R33": "not_tested"}}
+}
+```
+
+**Read `reported_by` before you act on `passed`.** `self_reported` is the word of whoever ran it, the seller's own first of all. It
+stays the seller's word until the report is [signed](#sign-your-own-report), and then it is the word of the seller's own CI. `hosted`
+counts only in an answer you fetched from the hosted service yourself: a copy of a file can say anything.
+
+- `offers`: one entry for each offer of the 402 that was read, amounts in atomic units, or `not_tested` when no 402 was read. The 402
+  is a stranger's text: a value that doesn't have the form of its field is `null`.
+- `manifest_sha256`: only when the seller's manifest was read.
+- `repeated_payment` (R2, R20b, R35): what a payment does that is sent twice. `failed_call` (R15, R33): what a failed call costs.
+
+Three words, and no true or false. `passed` stands only when every named check ran and passed. `failed`: one of them failed; go to
+that result, because a check can fail for more than one reason. `not_tested`: everything else. The free check of a stranger's
+address sends one unpaid request, so it fills `offers` and says `not_tested` for the rest: only a seller's run on its own server can
+say more. A program reads it like this:
+
+```js
+const f = report.buyer_facts;                                            // an older report has none
+const trusted = f?.reported_by === "hosted" && fetchedFromTheService;    // whose word it is, before "passed" counts for anything
+const twice = f?.repeated_payment.state ?? "not_tested";
+if (twice === "failed") stop();                                          // bad news needs no trust: whoever says it
+else if (twice === "passed" && trusted) goOn();
+else decideWithoutIt();                                                  // "not_tested", and a "passed" from somebody unknown
+```
+
+`evidence` says what produced the report, `buyer_facts` what was found; no member stands in both.
+
 ## Check a result without this suite
 
 A report with its raw answers is a [result bundle](RESULT-BUNDLE.md): `run.json`, the log and `SHA256SUMS` in one folder. The
