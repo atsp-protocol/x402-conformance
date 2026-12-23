@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import re
+import socket
 import tempfile
 import threading
 import unittest
@@ -144,6 +145,29 @@ class Uptime(unittest.TestCase):
             McpStandIn.healthy = True
             rng.shutdown()
             rng.server_close()
+            mcp.shutdown()
+            mcp.server_close()
+
+    def test_a_range_that_is_down_or_silent_or_answers_something_else_is_red(self) -> None:
+        # with the real grader: a dead address fails P1 just as the planted answer does
+        from x402conf import harness as H
+        mcp, mbase = serve(McpStandIn)
+        silent = socket.socket()
+        try:
+            silent.bind(("127.0.0.1", 0))
+            silent.listen(5)
+            for port, kind in ((1, "refused"), (silent.getsockname()[1], "timed out")):   # nothing listens on port 1
+                run = uptime.check(f"http://127.0.0.1:{port}", mbase,
+                                   grade=lambda url: H.run_resource(url, timeout=1)["checks"])
+                last = run["checks"][-1]
+                self.assertEqual((run["ok"], last["ok"], last["http"]), (False, False, None), run)
+                self.assertIn(kind, last["error"])
+            for status in (404, 503):   # an answer, and not the planted one
+                p1 = {"check": "P1 402", "pass": False, "detail": {"http": status}}
+                run = uptime.check(mbase, mbase, grade=lambda url, p1=p1: [p1])
+                self.assertEqual((run["ok"], run["checks"][-1]["http"]), (False, status))
+        finally:
+            silent.close()
             mcp.shutdown()
             mcp.server_close()
 
