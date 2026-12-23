@@ -9,13 +9,18 @@ import { startDouble } from "../src/index.js";
 import { signedExactPayload } from "../src/signer.js";
 import { BASE_SEPOLIA, startHardenedServer } from "../example/hardened-server.js";
 
+/** What a facilitator is asked. */
+const PATHS = ["/supported", "/verify", "/settle"] as const;
+
 /** The double, with a /settle of the test's own in front of it for as long as `own.say` is set (the SDK asks again by itself on a pending). */
 async function settleSays(double: string, own: { say?: (res: http.ServerResponse) => void }) {
   const server = http.createServer(async (rq, res) => {
     const body: Buffer[] = [];
     for await (const chunk of rq) body.push(chunk as Buffer);
     if (rq.url === "/settle" && own.say) return own.say(res);
-    const r = await fetch(double + rq.url, rq.method === "POST"
+    const path = PATHS.find((p) => p === rq.url);   // a word of this list goes on, never the request's own text
+    if (!path) { res.writeHead(404); return void res.end(); }
+    const r = await fetch(double + path, rq.method === "POST"
       ? { method: "POST", headers: { "content-type": "application/json" }, body: Buffer.concat(body) } : {});
     res.writeHead(r.status, { "content-type": "application/json" });
     res.end(await r.text());
