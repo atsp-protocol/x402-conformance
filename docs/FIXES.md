@@ -186,6 +186,9 @@ cannot tell whether that network defines decimal amounts, so it names the networ
 An amount of zero written as an integer string (`"0"`), in V2 or V1, outside the XRPL exact scheme: it is in atomic
 units, and V2 5.1.2 of the pinned spec does not say whether zero is allowed, so the suite names the entry and does not
 fail it; `"0.0"`, a negative or missing amount still fail.
+An `exact` offer whose `payTo` is no address on its network (`0x` and 40 hexadecimal digits on EVM, 32 bytes in base58 on
+Solana), or is the zero address: V2 5.1.2 allows "a recipient wallet address or role constant", so a word is not wrong by the
+text, but a stock client can't pay to it, and a payment to the zero address fails or is lost. Put your own address there.
 **How to fix it.** Let your x402 SDK build the requirements from a route config rather than writing them by hand.
 
 ## P5

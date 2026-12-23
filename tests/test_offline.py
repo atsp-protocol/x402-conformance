@@ -1354,8 +1354,10 @@ def _p4(accepts: list) -> dict:
 
 
 def _entry(network: str, asset: str, amount: str, scheme: str = "exact") -> dict:
-    return {"scheme": scheme, "network": network, "asset": asset, "payTo": "rN7n3473SaZBCG4dFL83w7a1RXtXtbk2D9",
-            "amount": amount, "maxTimeoutSeconds": 600}
+    # an address of the network's own kind: an XRPL one on EVM would get P4's warning of XC-417 as well
+    evm = network.startswith("eip155:")
+    pay_to = "0x209693Bc6afc0C5328bA36FaF03C514EF312287C" if evm else "rN7n3473SaZBCG4dFL83w7a1RXtXtbk2D9"
+    return {"scheme": scheme, "network": network, "asset": asset, "payTo": pay_to, "amount": amount, "maxTimeoutSeconds": 600}
 
 
 XRPL_IOU_HEX = "524C555344000000000000000000000000000000"  # scheme_exact_xrpl.md L130 and L173
