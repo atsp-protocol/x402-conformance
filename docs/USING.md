@@ -231,7 +231,7 @@ jobs:
         with: { name: x402-report, path: x402-conformance/resource-server.json }
 ```
 
-`sign-report` comes with the release after 2.0.0. Whoever is given `resource-server.json` checks it with GitHub's
+`sign-report` is there since 2.1.0. Whoever is given `resource-server.json` checks it with GitHub's
 [`gh`](https://cli.github.com) tool installed and signed in:
 
     x402conf evidence verify-signature resource-server.json --repo owner/name

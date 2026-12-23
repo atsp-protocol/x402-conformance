@@ -1,5 +1,320 @@
 # Changelog
 ## Unreleased
+
+## 2.1.0 (2026-12-24)
+- Exit code: XC-431. A run in which no address gave an answer ends with 2, "could not be graded". With `--fail-on-error`
+  one silent address among several is enough for the 2. Before it was 0, or 1 with `--fail-on-error`. An address that answers
+  with any HTTP status is graded as before.
+- Stricter: XC-258, XC-264 and XC-425. Three things 2.0.0 let pass, each against the published words of its check, now fail. An entry of
+  a facilitator's `kinds` that is no kind fails S1 (XC-258). An amount with a leading zero, such as "010000", fails P4 (XC-264). A payment
+  header, a V1 body or a manifest with a bare `Infinity`, `-Infinity` or `NaN`, or `x402Version: true`, fails in Python as it did in
+  TypeScript (XC-425).
+- False alarms: XC-261, XC-263, XC-398, XC-424, XC-426, XC-429 and XC-437. Seven of our own mistakes could fail or warn a server, a
+  facilitator or a client that did nothing wrong, and no longer do. If you got one of these, run it again; it costs nothing. S3 and the
+  Solana testnet id (XC-261); F7 to F9 without a simulated chain (XC-263); R2 and R28 where a repeated payment is answered from its
+  record (XC-398); R27 and a server that holds a payment (XC-424); P12 counting our own pause (XC-426); the client checks and an
+  address that a client compares (XC-429); R30 and a repeated payment (XC-437).
+- XC-171: a facilitator that advertises no Solana kind of x402 version 2 is counted by the four checks that graded something. S3 and S4 look at those alone;
+  until now they counted as passed there. Its row says 4 of 4 and why, and its badge "S0-S2, F15". No listed row changes (XC-171, XC-255, XC-414).
+- XC-258: S1 names every entry of `kinds` in a /supported answer that is no kind: no object, no whole number as `x402Version`, no `scheme` or
+  no `network`. Until now an empty kind passed S1 to S4.
+- XC-259: S5 says what it grades, in each result and in docs/COVERAGE.md: the structure of each answer to /verify, not
+  whether a kind accepts a payment. No verdict changes, and its published basis keeps its words.
+- XC-261: S3 accepts the Solana testnet id that the x402 SDK defines. It failed a facilitator that serves the testnet, which was the
+  suite's mistake. In the results I keep, no facilitator was failed by it.
+- XC-262: whoever asks for a seller's manifest (`--well-known`) and it can't be fetched hears so. A refused connection or a
+  time-out gives one P10 result, `not_run`, with the reason; before, there was no word. A body that is no JSON fails P10
+  as before, and the text says "not JSON".
+- XC-263: `check_safety` no longer fails a facilitator that has no simulated chain. F7, F8 and F9 need a chain they can move
+  forward; without one they are `not_applicable`, with the reason, and count as no failure. On the suite's own doubles
+  they run as before.
+- XC-264: P4 fails an amount with a leading zero, such as "010000", in Python and in TypeScript. F1 already had a facilitator refuse
+  one, and P4 let a seller ask for it.
+- XC-314: the uptime monitor calls the Range up only when it saw the planted answer. A Range that was down failed P1 as well,
+  and the monitor took that for a pass. The site no longer says "every 5 minutes": the
+  check is set to that and runs about every 30 minutes, sometimes less often.
+- XC-330: the committed walk of the catalogue was made again: 113 of 113 checks ran, and S5's route reads as XC-259 words it.
+- XC-355, XC-381: two count badges on the README, beside the usage badges: the rows of the matrix and the table rows of
+  docs/ADOPTION.md. Each reads a small file on the project site that is made when the site is published
+  (`tools/matrix_rows.py --counts docs/site/badge`); no count is committed, and a committed count file fails the docs check and is
+  refused by the automatic listing. A count is a number only: no project is named and no result is shown.
+- XC-356: the first call to the hosted MCP server after an idle spell is answered, not refused. The front Worker used to
+  forward a request as soon as the container ran, seconds before the server inside listened, and answered 503. It now
+  holds the caller until the server answers its health check, 30 s at most, and forwards the request once. The answer
+  says how long it was held in `X-Container-Start-Ms`. `tools/cold_start_probe.py` measures it from outside. Measured
+  once, right after the deploy of 22 Dec 2026: the first call was answered 200 in 1.87 s, 1,610 ms of it held, and the
+  five after it in 0.13 to 0.15 s (`evidence/cold-start/`).
+- XC-357: the hosted server's containers share one admission. Before a run or a check starts, its container asks one
+  coordinator in the front Worker, so that at most two go against one target host over all containers, not in each of
+  them, and whoever waits is served in arrival order. When the coordinator cannot be reached, each container's own queue
+  decides as before. It is used once the owner has set its secret at a deploy.
+- XC-358: one payment is one run and one settlement over all containers of the hosted server. A copy of a payment is refused
+  before it is verified, with the id of the run it belongs to; the code for a free run is taken by any container, once; a
+  settlement whose outcome is unknown is settled again by whichever container it reaches. A paid run has one deadline that
+  holds its wait, and its payment is verified only when the run can start. No money moves without a yes of the coordinator,
+  and a paid request is refused when the coordinator does not answer. Every answer carries X-Request-Id. Used once the owner has
+  set the coordinator's secret at a deploy; without it each container keeps its payments by itself, as before.
+- XC-359: the hosted server's request limit is counted once for the whole service, not in each container. One address is
+  limited past 600 requests a minute whichever containers serve it, and the service has a ceiling of its own, 6,000 a
+  minute. The front Worker answers a limited request with 429 and Retry-After, and no container sees it. The counts are
+  held in memory for one minute under a keyed hash, never stored or logged. When they cannot be read, each container's
+  own limit decides as before. An IPv6 caller is counted by its network, the first 64 bits of the address. Used once the owner has set the coordinator's secret at a deploy.
+- XC-360: a caller whom the hosted server refuses with 429 or 503 is told the same three things every time, in the JSON body
+  and as headers: whether anything ran (`ran`, `X-Ran`), when to come back (`retry_after_s`, `Retry-After`) and an id to
+  quote (`request_id`, `X-Request-Id`). When a request had been passed on and no answer came back, `ran` is null: not
+  known. It reaches the hosted server with the next deploy.
+- XC-361: the deploy page says what the hosted service does under load. It said that no caller is refused for volume; the
+  code refuses in three ways, and the page now names each with its number and what the caller is told: a check that
+  waited 120 s, a client past 600 requests a minute, and a container that does not start or answer in time. A test holds
+  every number of the paragraph to the constant it comes from. Text only: the service behaves as before.
+- XC-362: `docs/LOAD.md` shows the load runs of the hosted service, one row for each record, every number from its record,
+  and says what was not measured. `tools/load_page.py` writes it, and the docs gate fails when it is stale.
+- XC-365: the paid assessment of the hosted server says what its run grades. The sentence a buyer reads named P1-P7, and
+  since 2.0.0 the run also grades P11, P12, P13 and P15. The run and the sentence now come from one list in
+  ts/mcp/src/paid.ts, and a test fails when the run grades a check that the sentence does not name, or the other way
+  round. The 402, the MCP tool, the agent card, the x402 manifest, llms.txt, the OpenAPI document, the README row and
+  the guide say the same list. The run grades what it graded before.
+- XC-366: the guide, the roadmap and the agent workflow say that the suite never pays with real money, and name the one command that
+  pays test funds on a public test network, `x402conf devnet`. They said that it never pays. No rule for an agent gets weaker.
+- XC-367: the README says what the code does today, and its section for agents opens with the machine-readable adoption
+  workflow, `agent/adopt.json`, with one line to give an agent. Put right: what `x402conf demo` grades, when `live`,
+  `resource` and `report` exit 1, which F checks run on devnet, that `x402conf devnet` pays test funds, and that one listed project
+  still waits for its first run.
+- XC-370: every placeholder of `agent/adopt.json` carries `resolve`, how its value is found (read by a command, produced by a
+  named step, chosen by the agent inside a stated rule, or asked of the user), and `check`, a pattern the whole value must
+  match. One is asked, the paid URL, as before. The schema keeps both optional.
+- XC-371: a conformance kit for the adoption workflow. `agent/conformance/` holds four fixture projects, each with the exact end
+  state of `agent/adopt.json`, and `tools/adopt_runner.py` walks them, lays one out for any agent (`--prepare`) and checks what
+  that agent left (`--verify`). The workflow says when a project has nothing to adopt, and skips one whose CI runs the suite
+  already; the rules for the start and the install command name one answer each.
+- XC-372: `x402_adoption_plan`, a tool on the hosted and the stdio MCP server that returns the adoption plan for one path (`ci`, or
+  `listing`) and does nothing else: the steps, every placeholder with its rule, the files to write, what only the user may do and
+  the stop rules. The edge keeps its answer for a minute, and the usage counter counts its calls. `x402_adopt` is unchanged.
+- XC-373: every CI system and stack our docs name is run from our own template, not only promised. `docs/ci/first-time.json`
+  has a row for each of the fifteen: GitHub Actions in its three forms, GitLab CI, the five systems that share the one
+  container line, and Express, Hono, FastAPI, Flask, Next and Go gin. `tools/first_time.py` runs each row on a small
+  project, where it must go green, and again with a planted fault, where the named check must fail; a run that fails for
+  any other reason is an error, never a caught fault. The workflow `first-time` does so every week with the released suite,
+  and on a change to a template, a project or the table; a failure opens one issue. docs/USING.md gives the container
+  line in full, with the install inside the start command, which a fresh project needs.
+- XC-374: the pin that follows a release is rehearsed on every pull request. `python3 tools/pin_suite.py --rehearse X.Y.Z` makes,
+  in a scratch copy, the commit the pin will be, and runs every test module and every criterion of the contract that reads the
+  pin; one that would turn red is named before the tag, not after it, as on 22 Dec 2026.
+- XC-375: from a report to the project's own CI in one command. `x402conf ci-file --from REPORT.json`, and the same in `x402conf-svm`,
+  writes the workflow that repeats the same kind of run, for GitHub Actions or with `--gitlab` for GitLab CI, from the template the
+  adoption workflow uses. What a report can't know stays a named placeholder with its rule. Nothing of the results goes into the file, and an
+  address only when it is a plain one. Every report a person reads ends with a line that names the command, and a JSON report has a
+  new member `ci_file` in its `links`.
+- XC-376: one page on the site counts adoption (`docs/site/adoption/`): runs by arrangement, projects whose own CI ran the suite in
+  the last 30 days, MCP sessions on the hosted server and the npm registry's weekly downloads, each with its source, and what can't
+  be counted. A weekly workflow adds one line by pull request, a past line is never rewritten, and no project is named.
+- XC-377: every entry of ours in a registry or directory has a state, not submitted, submitted on a day or live, in registry/live.json. A
+  job reads the live ones back once a week and after each release: there, our repository, our name, and the latest version within
+  seven days. A failure opens one issue, a recovery closes it. It submits nothing and is no check of a pull request.
+- XC-378: every step of `agent/adopt.json` states `preconditions`, `consumes`, `produces`, `consent` and `on_failure`, an empty
+  one as empty, so an agent can tell a step that needs nothing from one where nobody wrote it down. `consent` may now be an
+  empty list where `requires_consent` is false. No member a step had before has changed.
+- XC-379: a project can watch its own paid URL from its own CI. `x402conf watch --url URL --state FILE` sends one unpaid GET, a second
+  only when the first had no answer, and compares the grades and the terms with the run before. An event is a check that changed its
+  result, a change of network, asset, recipient or amount, or no answer twice. `agent/templates/github-actions-watch.yml` runs it once a
+  day, keeps the state on a branch of the project's own repository and one issue there. Nothing is sent to this project.
+- XC-380: a second version of the adoption workflow, `agent/adopt-2.json`, that an agent can be interrupted in. Every step says how to
+  see that it is done, whether it may be repeated, which values it leaves and where they are read back, and how to go on when it
+  stopped half way. A second start goes on with the branch of the first and opens no second pull request. The state is read and
+  no file is written for it. The first version, `agent/adopt.json`, stays as it is. `tools/adopt_runner.py --interrupted` cuts a
+  run off at every command and file on every fixture and starts it again.
+- XC-382: the suite's skill (`skills/x402-conformance/SKILL.md`) can be found: the README, `docs/USING.md`, `AGENTS.md` and
+  `llms.txt` name the one command that installs it, and say that the installer is another party's program that reports each
+  install, and how to turn that off. The file carries its licence and the release's version, and a test holds every command,
+  option, tool, address and check id it names to what exists.
+- XC-383: the hosted server publishes an AI catalog (`/.well-known/ai-catalog.json`: the agent card, the MCP server and the skill)
+  and a card of its MCP server (`/mcp/server-card`), so agents and registries that look by address find it. The front answers
+  both without the container. `tools/ai_catalog.py` writes them from the project's own files. The site names the catalog.
+- XC-384: a GET or HEAD for an address the hosted MCP server does not have is answered 404 by the front Worker, at once and
+  without starting a container. The answer is one line of JSON with the MCP address and the agent index. A POST, an OPTIONS
+  and a GET that asks for an event stream go on as before. A HEAD for one of the front's own pages, such as `/llms.txt`, is
+  answered like its GET, without the body. It reaches the hosted server with the next deploy.
+- XC-385: every machine-readable file with a schema says which readers can read it. The rule is in docs/COMPATIBILITY.md and
+  as data in agent/compat.json, with one row per schema file: inside one major version a field is only added, and only
+  as optional. `tools/schema_compat.py --check` compares each schema file with its form at the last release and fails on
+  a removed property, a changed type, a removed enumeration value and a newly required property, unless the major number
+  was raised. CI runs it on every pull request. No format changes with this.
+- XC-386: one written rule says when a new check is admitted, docs/CHECK-ADMISSION.md: its class, the ground of that class,
+  a faulty build it catches, a passing control, a fix text and a public proposal. `tools/check_admission.py --check` asks
+  for each part of every check that is newer than the last release, and CI runs it on every pull request.
+- XC-387: a report says in one `evidence` object what produced it, with the same members from both command lines, the Action,
+  the MCP tools and the hosted check: release, source commit, catalogue name and hash, checks, target, way of running,
+  system, runtime, options, time, and the log's name and hash. New: `--log FILE` writes each request with its answer, and
+  `x402conf evidence verify REPORT [--log FILE]` checks a report against the release it names. `tools/source_commit.py`
+  writes the commit into the packages before they are built; a copy that doesn't know its commit says null.
+- XC-388: every check of the catalogue has a case in the corpus, recorded from a faulty build of our own (`corpus/cases/own/`,
+  `tools/corpus_build.py`), and CI runs every case again: the check must still fail on the faulty build and pass on its control.
+  Every case names its source, and `tools/corpus_admit.py` refuses one that names none, holds a foreign host, address or key, or
+  lacks what its source asks for. The README and the site count the cases of our own builds and those of other people's stacks apart.
+- XC-390: somebody outside the project can review a check: one file in a pull request from their own account, with one of three verdicts.
+  docs/REVIEWS.md and the site say how many checks have such a review, today none, and a disagreement gets a row in the
+  false-positive register. GOVERNANCE.md says how to become a reviewer. Nobody writes or counts a review for somebody else.
+- XC-391: what is open in the coverage stands in one place, made from the code: docs/COVERAGE.md, 'Open cells', and
+  docs/site/open-cells.json. A check that only a library call reaches is an open cell, and so is a scheme, transport or extension
+  with no check; the README states the number. The roadmap listed work as future that shipped in 1.7.0; it doesn't now, and the
+  docs gate fails if it does so again.
+- XC-392: `x402conf-svm client --start "<command>"` runs the nine client checks, C1 to C3, C5 to C8, C10 and C11, against a client that
+  is a program: no code has to be written against the library. The command makes one paid call to a seller of the suite's own on
+  loopback and prints what the client handed its caller. The command pays nothing and reads no key. The library functions stay.
+- XC-393: twenty-one server-side checks that only a library call reached run from the command line: nine under `x402conf-svm probe` with a
+  flag each (`--extended`, `--executed`, `--body-cheap`, `--replica`, `--error-route`, `--status-route`, `--fault-hook`), X2 with
+  `mcp --paid`, and `upto`, `batch`, `siwx`, `a2a` and `discovery` as commands. A check whose input is missing is named in `skipped`
+  with what it needs. A run without the new flags does what it did, `--full` too. The library functions stay.
+- XC-394: the coverage ledger says what the catalogue shows. Every cell is in one of three states, and the ledger says what
+  each means: `evidence` with the recorded run, `checks, no run on record` with the checks' ids, or `open` with a task
+  that can fill it or `no task yet`. `upto`, `batch-settlement`, MCP, A2A, bazaar, payment-identifier and sign-in-with-x
+  waited there for a task about facilitators although their checks had shipped, and so did six languages. The runs of
+  that task stay private, so 80 self-hosted facilitators have `no task yet`. The words "spec only, no implementation"
+  are gone from the chains: signed tasks speak of their SDKs. `tools/coverage_ledger.py --write` writes the states from
+  the catalogue; `--check` fails when a cell waits while the catalogue has a check for it, and when the task it names is
+  about something else.
+- XC-396: a project can sign its own report with its own CI's identity. The Action's new input `sign-report` (off by default)
+  signs the results files as they are, a failed check included, with GitHub artifact attestations, and refuses a report
+  without the evidence object. `x402conf evidence verify-signature REPORT --repo OWNER/NAME [--commit SHA]` checks a report
+  somebody was given and names the repository, the commit and the workflow; without gh, or without an answer, it says "not
+  verified" and ends above zero. docs/USING.md says first what becomes public and can't be taken back.
+- XC-397: a result can be checked by a program that shares no code with the suite. docs/RESULT-BUNDLE.md states the format, member
+  by member: a report, its raw request and response log and SHA256SUMS. `verifier/verify-bundle.mjs`, one file on Node alone,
+  checks the hashes and the release's catalogue, and grades P1 to P7 a second time from the raw answer by its own reading of the
+  specification; what it can't grade is listed as not graded again. `verifier/fixtures/` has 21 bundles, good and spoiled, with
+  the right answer for each, for anybody who writes another one. The page says that this one is ours and that no outside party
+  has verified a result yet.
+- XC-398: a resent payment that is answered from the record of its one settlement is no fault, as R20b asks for it. R2 accepts it, and
+  a new check, R35, grades eight copies at once from the requests of R28, on three conditions that hold together: no further
+  `/settle` call for a copy, every served copy names the one settlement, and every served body is byte for byte the first. The
+  result then says who can get that answer again and what the check cannot see. R28 keeps its published words, is marked
+  deprecated, and is not graded where R35 passes on more than one served copy. Whatever passed before still passes.
+  `tools/check_ids.py --since latest` holds the published texts against the newest release too, and CI runs it.
+- XC-399: a stamp is a small signed statement about one passing url-mode run, which a seller carries in its own 402 and a
+  buyer checks before it pays, offline. New package export `x402-conformance-svm/stamp` (`checkStamp`, `stampHook`,
+  `stampExtension`), `tools/stamp.mjs prepare` and `seal` for making one, and `recipients` in a url-mode `run.json`.
+  `docs/STAMP.md` says first what a stamp does not prove. No stamp has been issued yet. The package
+  holds one public key, the maintainer's (`owner-1`).
+- XC-400: a seller on the TypeScript SDK can count how its own payments end, inside its own server. New package export
+  `x402-conformance-svm/monitor` (`paymentMonitor`), registered on the SDK's two settle hooks: settled, refused or unknown, by
+  hour, network, scheme, phase and reason. It sends nothing, keeps no payer, recipient, amount or transaction, and changes no
+  result, listing or badge. `docs/MONITOR.md` says first what it does not see.
+- XC-401: a seller with several processes can read its monitor's counts in one place. `x402-conformance-svm/monitor-hosted`
+  (`hostedOutput`) sends the counts to a receiver, only when the seller sets both an address and a key: counts and an id made from
+  the key, never the key, one report at a time and never twice. The MCP host's front Worker gains `/monitor` to take, show and delete
+  them: by the hour, for 35 days, for the holder of the key alone. It is off until I switch it on. The privacy page says what is kept,
+  and what is kept of a stamp.
+- XC-403: new check R33 (resilience, a warning): an order that the seller's own handler refuses with a 4xx other than 402,
+  after the payment was verified, is not charged, or the answer names the transaction. It is in the library as
+  `probeRefusedOrder`, beside R15's `probeDelivery`; it decides no listing and changes no exit code. The stock
+  `@x402/express` server passes.
+- XC-404: P10 says when it compared no price. It holds a `/.well-known/x402` manifest against the live 402 and compares an
+  amount only when the manifest has one in `accepts[].amount` as a string of atomic units; a price written as `priceUsd`
+  or in another form, or none at all, was passed over without a word. The result now carries a `note` that says why, with
+  the names of the fields found and never their values, and the command line prints it. No verdict, severity, exit code
+  or listing changes, nothing is converted, and no request is added.
+- XC-405: on the hosted server nobody is charged for a paid run they do not get, and a lost answer no longer leads a buyer
+  to pay twice. A paid request has 140 s in all; a run that is not done is stopped and not charged, and neither is a
+  caller who has left, as far as the server can see it. A settlement without a clear answer is told as unknown, with no
+  new offer. The same payment sent at once runs once, and sent again after the settlement it gets a code for one free
+  run. The privacy page says what is held. Live since 22 Dec 2026: one paid run after that deploy was served and charged once, and
+  one caller who hung up at Cloudflare's edge 5 s into a paid run was not charged; the deploy page says what that reading shows.
+- XC-406: a new check, P17 (resilience): what a seller advertises, held against what its server answers. `x402conf resource
+  --advertised FILE` reads the seller's own list of addresses and terms, sends one unpaid GET for each, and fails a row that answers
+  anything but a 402 with those terms, a 404, a redirect and a 200 among them. The list has a schema, x402-conformance.advertised/1,
+  and docs/ADVERTISED.md says how to make it. It decides no listing and no list is sent to this project.
+- XC-407: a report about a paid route says in one block, `buyer_facts`, what a buyer's program acts on: whose word it is, each offer of
+  the 402 that was read, what a payment sent twice does (R2, R20b, R35) and what a failed call costs (R15, R33). Three words and no
+  true or false: `passed` stands only when every named check ran and passed, and `not_tested` where nothing was tested. It restates
+  results the report has; no check, request, verdict or exit code changes. The hosted check answers with it and keeps nothing.
+- XC-408: R20d, a new check beside R20 (`x402conf-svm probe --retry`, `probeRetry`). The first try of a payment dies in the
+  verification, so nothing is served and nothing settled; the same signed payment sent again must be served, settled once
+  and name that settlement. It catches a server that marks a payment as used before it is verified, and one that serves
+  the second try from a record although nothing was settled. A warning: the specification has no rule for it, it decides
+  no listing and changes no exit code. R20b, R23, R27 and R28 grade what they graded before.
+- XC-409: nobody can pay for a listing, a matrix row, a badge, a stamp or a pass, and the pages say so. GOVERNANCE.md said
+  that there is no paid tier, which was not true: it now says what the hosted service can sell, one full run for test
+  money on test networks, and that paying changes no result. A project's own signed run is verified and listed without an
+  end date. Until now it was refused once six months had passed; only the reruns I do unasked end then, and a project gets
+  them again by asking. Tests hold every file that decides a listing to reading nothing about payments, and the paid run
+  to the checks, the verdicts and the price that everybody gets.
+- XC-410: the privacy page names the id of a paid run among what the hosted service holds in memory for a payment, for ten
+  minutes. The words were approved by the owner's signature of the task.
+- XC-411: the one task that alone took a CI shard up to 20 minutes, its limit, is cut into three pieces that run
+  beside each other. No criterion is left out: the merge of the shards fails when one ran in no shard or in two. No time limit
+  was raised. The shards no longer wait for the other CI jobs,
+  so the two halves of a pull request's checks run beside each other.
+- XC-414: a facilitator on Stellar, Casper, XRPL, Hedera, NEAR, Aptos, Algorand, Robinhood Chain, Celo, HPP, Radius, Tempo or MultiversX
+  can have its row: the unpaid facilitator run (S0 to S4, F15), by its operator's written permission, takes these thirteen test
+  networks too. What it sends is the same: one GET /supported and at most six unpaid fault bodies that name the row's network
+  alone. Every other kind of row keeps the shorter list, and no mainnet is on either.
+- XC-415: the texts say what C4 is: a model in the suite's own tests, which grades no client. The README, the coverage page,
+  the specification table, the catalogue and four more places read as if a client were graded. Its id and its published
+  meaning stay. `tools/check_admission.py` now refuses any entry of the catalogue whose tests use nothing of the suite,
+  or that names a test which isn't there; C4 was the only one.
+- XC-416: C4 grades a client. `x402conf-svm client --start "<command>"` starts your client, ends it after its payment has settled and
+  before it has the answer, and starts it again: it passes when it gets the answer without a second settlement or refuses, and fails
+  when it is charged twice or ends as if all were well. Until now C4 was a model in the suite's own tests. The stock TypeScript client
+  without a record of its own fails it; docs/FIXES.md says how to keep one. A third run tells whether a second, separate order would be
+  paid for or get the first one's answer. The command also gets `X402_JOB` and `X402_STATE_DIR`. A helper that the command leaves in the
+  background no longer holds a call open until its time limit.
+- XC-417: P4 warns when an `exact` offer pays to something that is no address on EVM or Solana, or to the zero address. The
+  specification allows a role word in `payTo`, so P4's verdict and every exit code stay; the warning names the entry, the network
+  and what is wrong. The same in Python, in TypeScript and in the hosted check.
+- XC-420: R15 and R33 can pay a route that is asked with POST. `probeDelivery` and `probeRefusedOrder` take `method` (POST, PUT or PATCH),
+  `body` and `contentType`, for the unpaid and the paid request alike, and a result names the method when it isn't GET. Off
+  loopback nothing is sent without the operator's permission, not even the unpaid request. Without a method both send what they
+  sent before, and no verdict changes.
+- XC-421: a row of the list for `x402conf resource --advertised` can be asked with POST, PUT or PATCH. It names its body in `body_file`, a
+  file in the folder of the list of at most 64 KiB, and is sent once, unpaid, and off loopback only with `--operator-permission`;
+  without either it stays not checked. Every row of the result now has its method and, when it was asked, the time and the
+  status. A list without the new members gives the verdicts it gave.
+- XC-422: C12, new: does a buyer's client refuse terms it did not agree to? The user says which terms the client was given before it
+  asked (payee, asset, scheme, amount, resource), and a seller of the suite's own asks for one of them changed at a time, for more
+  after the payment, and with several offers. A payment for anything else fails and names the term. Without such terms the check
+  is not applicable. `x402conf-svm client --holds payee,amount` runs it, and `checkClientKeepsTerms` from code. It decides no
+  listing. A client that
+  sends its agreed payment once more when the seller asks for more has signed nothing new, and passes when it then says no.
+- XC-423: `x402conf resource --well-known` says when there was no manifest to read. Until now a 404 at `/.well-known/x402` passed
+  without a word. The output has a list `manifests` with the address, the status that came and whether P10 read it, and a line
+  for a person names `--well-known-url` for a manifest at another address. P10 still grades no 404, no further address is asked,
+  and verdicts and exit codes stay. An HTML page at the address is called one.
+- XC-424: R27 sends each of its six `/verify` faults a payment and a payer of its own. It used one payment for all six, and a
+  server that rightly holds a payment while its first `/verify` hangs answered the other five 409 and was failed, with the
+  words that `/verify` was never called. 1.8.0 and 2.0.0 have the fault. What R27 wants of a server is unchanged.
+- XC-425: the Python side reads JSON as JSON. A PAYMENT-REQUIRED header, a V1 body or a manifest that holds the bare word `Infinity`,
+  `-Infinity` or `NaN` is no JSON and fails, and `x402Version: true` is no version. Release 2.0.0 passed both in Python although no
+  buyer in JavaScript can read the first; its TypeScript side was right. No other verdict changes.
+- XC-426: the time of an answer is the seller's own. 2.0.0 counted this suite's own pause between two requests, five seconds
+  unless you set `--min-interval`, as part of it, from the second address of a run on. So P12 could warn a seller that answers in
+  five to ten seconds, or at once when the pause was longer than ten. If you got that warning for a later address, run it again.
+  Every `ms` of the Python command, and of `fetch402` behind a paced fetch, runs from the moment the request leaves.
+- XC-427: an open matrix row stays mergeable. When another row lands first and both change the generated tables, a workflow brings
+  the open branch up to date and leaves the row as its project wrote it. And when the check of a row breaks off through our
+  fault, its issue says so: until now nobody was told.
+- XC-429: the client checks C1, C2, C3, C6, C7, C8, C10, C11 and the client side of R20b no longer fail a client that compares the
+  address a 402 names with the one it asked for. The suite's relay between client and seller names itself now; it handed on the
+  seller's address before. C1's detail has an `outcome` that says whether anything was paid. No verdict rule changes.
+- XC-430: when the row check or the attestation check refuses something, the comment under the issue shows its lines in one block
+  of plain text, exactly as the tool wrote them (`tools/plain_block.py`). An error inside either tool is named by its kind and
+  place instead of a stack.
+- XC-431: an address that gives no answer is not graded. A timeout, a refused connection, a name that doesn't resolve or a TLS failure
+  used to be a failed P1 or S0; the check now says `unsupported` with the reason and the seconds waited. It is never a pass: the
+  Action still fails, `--fail-on-error` ends with exit code 2, and so does a run in which no address answered. Any HTTP status is
+  an answer and is graded as before.
+- XC-432: a hosted full run costs nothing when the address gives no answer at all. The first request decides: without an HTTP status the
+  run ends there, nothing is settled, and the same payment can be sent again. A run that was answered costs what it cost, whether it
+  passes or fails. A payment that was settled and is sent again is told where to look for its transaction.
+- XC-433: a check that had nothing to look at is not counted as passed. P5 says which offers it had a rule for (`graded`), the printed text and
+  the job summary say "nothing to grade", and a listed row counts P5 and S2 as not applicable there, with the reason. No verdict changes.
+- XC-435: a listed row that waits for its 24 hours is not stuck because main moved. The hourly merge checks git's own merge of the row with
+  main; a second row that lands meanwhile, or a sentence in the README, no longer holds it. The 24 hours run on when only main came in.
+- XC-437: R30 sends the settlement that fails a payment of its own. Until now it sent the settled payment again, so it failed a server that rightly
+  answers a repeated payment from its record, as R2 asks (1.8.0 to 2.0.0).
+- XC-442: our own advice on a payment that may have settled was incomplete, and a server built from it could charge a buyer twice. R8, R18, R20b
+  and R23 in docs/FIXES.md say now that after a lost or pending answer no refusal by a later `/settle` frees the payment, that no new
+  offer goes out meanwhile, how it ends on the chain, and when a refusal is final. The hardened example tells the buyer a reason from a
+  list of known words, also in `PAYMENT-RESPONSE`; before, a facilitator's error text went out to the buyer. No check, verdict or id changes.
 - XC-398: R28, "served at most once", is deprecated. Its published words stay, and it still runs. R35 takes its place: a copy that
   gets the stored answer of the one settlement passes too.
 - XC-398: said late: 1.8.0 changed the published texts of F15 and F16 without a word here. F15 accepts any structured refusal
@@ -13,6 +328,8 @@
 - XC-93: the table of runs in docs/MATRIX.md and docs/compat-matrix.json reads a facilitator's run by arrangement check by check; it
   would have said 0 of 1 for one that passed. A run by arrangement stands there with the project's name and version as the run says
   them, no longer cut at the last hyphen of its name.
+- XC-296, XC-309: recorded as done since 2.0.0: the release 2.0.0 itself, and the sign-in on the hosted MCP server, which stays off
+  unless the owner configures it.
 
 ## 2.0.0 (2026-12-22)
 - XC-304: the 100-agent harness paces itself at half of the hosted limit for one client (300 MCP calls a minute); it was

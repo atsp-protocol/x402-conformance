@@ -1,11 +1,11 @@
 {
   "schema": "x402-conformance.check-catalog/2",
-  "suite_version": "2.0.0",
+  "suite_version": "2.1.0",
   "catalogue_scope": "main: every check in the tree, including the ones not in the latest release",
   "counts": {
     "total": 113,
-    "released": 108,
-    "unreleased": 5,
+    "released": 113,
+    "unreleased": 0,
     "by_profile": {
       "normative": 49,
       "resilience": 27,
@@ -31,7 +31,8 @@
       "v1.7.0": 22,
       "v1.7.1": 4,
       "v1.8.0": 10,
-      "v2.0.0": 9
+      "v2.0.0": 9,
+      "v2.1.0": 5
     },
     "with_a_line_anchored_quote": 49
   },
@@ -358,8 +359,8 @@
       "profile": "security-profile",
       "property": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a second 402 or the first of several offers (hardening)",
       "basis": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a second 402 or the first of several offers (hardening)",
-      "first_release": "unreleased",
-      "released_in": "unreleased",
+      "first_release": "v2.1.0",
+      "released_in": "v2.1.0",
       "status": "active",
       "listing": false,
       "controls": [
@@ -2369,8 +2370,8 @@
       "profile": "resilience",
       "property": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no rule. Graded only from the seller's own list: each address it advertises answers 402, and one live offer has the network, asset, payTo and amount it advertises",
       "basis": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no rule. Graded only from the seller's own list: each address it advertises answers 402, and one live offer has the network, asset, payTo and amount it advertises",
-      "first_release": "unreleased",
-      "released_in": "unreleased",
+      "first_release": "v2.1.0",
+      "released_in": "v2.1.0",
       "status": "active",
       "listing": false,
       "controls": [
@@ -4161,8 +4162,8 @@
       "profile": "resilience",
       "property": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
       "basis": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
-      "first_release": "unreleased",
-      "released_in": "unreleased",
+      "first_release": "v2.1.0",
+      "released_in": "v2.1.0",
       "status": "active",
       "listing": false,
       "controls": [
@@ -4836,8 +4837,8 @@
       "profile": "resilience",
       "property": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)",
       "basis": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)",
-      "first_release": "unreleased",
-      "released_in": "unreleased",
+      "first_release": "v2.1.0",
+      "released_in": "v2.1.0",
       "status": "active",
       "listing": false,
       "controls": [
@@ -4887,8 +4888,8 @@
       "profile": "security-profile",
       "property": "one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement (the payment-identifier extension is not required)",
       "basis": "one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement (the payment-identifier extension is not required)",
-      "first_release": "unreleased",
-      "released_in": "unreleased",
+      "first_release": "v2.1.0",
+      "released_in": "v2.1.0",
       "status": "active",
       "listing": false,
       "controls": [
