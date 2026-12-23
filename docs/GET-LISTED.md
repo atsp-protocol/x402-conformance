@@ -139,9 +139,11 @@ Remove the repository topic, or open a withdraw issue. Removal is a pull request
 
 ## Older routes
 
-The two older templates still work unchanged: `docs/templates/x402-conformance.yml` (the vendor workflow) and
-`docs/templates/x402-conformance-notify.yml` (the notify hook). Both start with the line
-`Older route, still supported: see GET-LISTED.md`.
+The two older templates still work: `docs/templates/x402-conformance.yml` (the vendor workflow) and
+`docs/templates/x402-conformance-notify.yml` (the notify hook). Both start with the comment
+`# Older route, still supported: see GET-LISTED.md`. In 1.8.0 and 2.0.0 that line had no
+`#`, and GitHub refused the file; the code blocks of the get-listed page began with the word `yaml`. If you copied one of them,
+put a `#` before that line, or take the word out.
 
 ## FAQ
 

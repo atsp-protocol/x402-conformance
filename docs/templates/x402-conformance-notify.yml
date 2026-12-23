@@ -1,4 +1,4 @@
-Older route, still supported: see GET-LISTED.md
+# Older route, still supported: see GET-LISTED.md
 # The notify hook for the x402-conformance free program (two tiers). Save it in your own repository as
 # .github/workflows/x402-conformance-notify.yml. It runs on each published release, only then, not on every commit.
 #
@@ -16,7 +16,9 @@ Older route, still supported: see GET-LISTED.md
 # yourself with the Action stays free and unlimited. Full tier-1 results go to you privately first.
 #
 # Set your slug and your row's issue number below, and add a secret X402_CONFORMANCE_TOKEN: a token of your row's
-# contact account that can comment on public issues (a classic token with public_repo scope). Only your row's
+# contact account that can comment on public issues (a classic token with public_repo scope: it can write to every
+# public repository of that account. If that is more than you want to give, leave the secret out and post the line of
+# the notify job on your row's issue by hand). Only your row's
 # contact or the issue's author can ask for a run.
 name: x402-conformance-notify
 on:
