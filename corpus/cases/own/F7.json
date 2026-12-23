@@ -1,0 +1,51 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "A `settlement_pending` settle retried with the same body reaches its final result, the same transaction on success, and is credited exactly once",
+ "fix": "docs/FIXES.md#f7",
+ "failed_ids": [
+  "F7"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.Offline.test_reference_pending_retry_reaches_final_and_credits_once",
+  "faulty": "fault:burn_on_pending",
+  "expect_failed": [
+   "F7"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F7",
+   "check": "A `settlement_pending` settle retried with the same body reaches its final result, the same transaction on success, and is credited exactly once",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "first": {
+     "success": false,
+     "errorReason": "settlement_pending",
+     "transaction": "<redacted>",
+     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+    },
+    "retry_after_confirm": {
+     "success": false,
+     "errorReason": "duplicate_settlement",
+     "transaction": "<redacted>",
+     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+    },
+    "credits": [
+     false,
+     false,
+     false,
+     false
+    ]
+   }
+  }
+ ]
+}

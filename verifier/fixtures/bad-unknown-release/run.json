@@ -2,6 +2,7 @@
  "evidence": "x402-conformance-evidence/2",
  "links": {
   "badge": "[![Tested with x402-conformance](https://img.shields.io/badge/tested%20with-x402--conformance-2ea44f)](https://github.com/atsp-protocol/x402-conformance)",
+  "ci_file": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md#from-a-run-to-your-own-ci",
   "contribute": "https://github.com/atsp-protocol/x402-conformance/issues/new?template=corpus-case.yml",
   "corpus": "https://github.com/atsp-protocol/x402-conformance/tree/main/corpus",
   "fixes": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md",
@@ -116,6 +117,10 @@
      "basis": "EVM exact: extra.name and extra.version; SVM exact: extra.feePayer",
      "check": "P5 scheme-specific extra fields are present (EVM exact: name and version; SVM exact: feePayer)",
      "detail": {
+      "graded": [
+       0,
+       1
+      ],
       "problems": []
      },
      "pass": true,

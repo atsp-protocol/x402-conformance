@@ -1,0 +1,245 @@
+[
+ {
+  "name": "an EVM offer",
+  "accepts": [
+   {
+    "scheme": "exact",
+    "network": "eip155:84532",
+    "amount": "10000",
+    "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "payTo": "0x000000000000000000000000000000000000dEaD",
+    "maxTimeoutSeconds": 60,
+    "extra": {
+     "name": "USDC",
+     "version": "2"
+    }
+   }
+  ],
+  "pass": true,
+  "graded": [
+   0
+  ]
+ },
+ {
+  "name": "a Solana offer",
+  "accepts": [
+   {
+    "scheme": "exact",
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "amount": "10000",
+    "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "payTo": "0x000000000000000000000000000000000000dEaD",
+    "maxTimeoutSeconds": 60,
+    "extra": {
+     "feePayer": "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4"
+    }
+   }
+  ],
+  "pass": true,
+  "graded": [
+   0
+  ]
+ },
+ {
+  "name": "both",
+  "accepts": [
+   {
+    "scheme": "exact",
+    "network": "eip155:84532",
+    "amount": "10000",
+    "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "payTo": "0x000000000000000000000000000000000000dEaD",
+    "maxTimeoutSeconds": 60,
+    "extra": {
+     "name": "USDC",
+     "version": "2"
+    }
+   },
+   {
+    "scheme": "exact",
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "amount": "10000",
+    "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "payTo": "0x000000000000000000000000000000000000dEaD",
+    "maxTimeoutSeconds": 60,
+    "extra": {
+     "feePayer": "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4"
+    }
+   }
+  ],
+  "pass": true,
+  "graded": [
+   0,
+   1
+  ]
+ },
+ {
+  "name": "version-1 names",
+  "accepts": [
+   {
+    "scheme": "exact",
+    "network": "base-sepolia",
+    "amount": "10000",
+    "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "payTo": "0x000000000000000000000000000000000000dEaD",
+    "maxTimeoutSeconds": 60,
+    "extra": {
+     "name": "USDC",
+     "version": "2"
+    }
+   },
+   {
+    "scheme": "exact",
+    "network": "solana-devnet",
+    "amount": "10000",
+    "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "payTo": "0x000000000000000000000000000000000000dEaD",
+    "maxTimeoutSeconds": 60,
+    "extra": {
+     "feePayer": "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4"
+    }
+   }
+  ],
+  "pass": true,
+  "graded": [
+   0,
+   1
+  ]
+ },
+ {
+  "name": "an EVM offer without its token's name",
+  "accepts": [
+   {
+    "scheme": "exact",
+    "network": "eip155:84532",
+    "amount": "10000",
+    "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "payTo": "0x000000000000000000000000000000000000dEaD",
+    "maxTimeoutSeconds": 60,
+    "extra": {}
+   }
+  ],
+  "pass": false,
+  "graded": [
+   0
+  ]
+ },
+ {
+  "name": "an EVM offer without extra",
+  "accepts": [
+   {
+    "scheme": "exact",
+    "network": "eip155:84532",
+    "amount": "10000",
+    "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "payTo": "0x000000000000000000000000000000000000dEaD",
+    "maxTimeoutSeconds": 60
+   }
+  ],
+  "pass": false,
+  "graded": [
+   0
+  ]
+ },
+ {
+  "name": "Stellar",
+  "accepts": [
+   {
+    "scheme": "exact",
+    "network": "stellar:pubnet",
+    "amount": "10000",
+    "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "payTo": "0x000000000000000000000000000000000000dEaD",
+    "maxTimeoutSeconds": 60,
+    "extra": {}
+   }
+  ],
+  "pass": true,
+  "graded": []
+ },
+ {
+  "name": "Nano, without extra",
+  "accepts": [
+   {
+    "scheme": "exact",
+    "network": "nano:mainnet",
+    "amount": "10000",
+    "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "payTo": "0x000000000000000000000000000000000000dEaD",
+    "maxTimeoutSeconds": 60
+   }
+  ],
+  "pass": true,
+  "graded": []
+ },
+ {
+  "name": "Stellar beside EVM",
+  "accepts": [
+   {
+    "scheme": "exact",
+    "network": "stellar:pubnet",
+    "amount": "10000",
+    "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "payTo": "0x000000000000000000000000000000000000dEaD",
+    "maxTimeoutSeconds": 60
+   },
+   {
+    "scheme": "exact",
+    "network": "eip155:8453",
+    "amount": "10000",
+    "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "payTo": "0x000000000000000000000000000000000000dEaD",
+    "maxTimeoutSeconds": 60,
+    "extra": {
+     "name": "USDC",
+     "version": "2"
+    }
+   }
+  ],
+  "pass": true,
+  "graded": [
+   1
+  ]
+ },
+ {
+  "name": "another scheme on EVM",
+  "accepts": [
+   {
+    "scheme": "upto",
+    "network": "eip155:84532",
+    "amount": "10000",
+    "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "payTo": "0x000000000000000000000000000000000000dEaD",
+    "maxTimeoutSeconds": 60,
+    "extra": {
+     "name": "USDC",
+     "version": "2"
+    }
+   }
+  ],
+  "pass": true,
+  "graded": []
+ },
+ {
+  "name": "an extra that is a text",
+  "accepts": [
+   {
+    "scheme": "exact",
+    "network": "eip155:84532",
+    "amount": "10000",
+    "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "payTo": "0x000000000000000000000000000000000000dEaD",
+    "maxTimeoutSeconds": 60,
+    "extra": "text"
+   }
+  ],
+  "pass": true,
+  "graded": []
+ },
+ {
+  "name": "no offer",
+  "accepts": [],
+  "pass": true,
+  "graded": []
+ }
+]

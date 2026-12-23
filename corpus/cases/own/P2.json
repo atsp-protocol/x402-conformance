@@ -1,0 +1,35 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-402",
+ "target": "loopback",
+ "expected": "The `PaymentRequired` object is present and decodes",
+ "fix": "docs/FIXES.md#p2",
+ "failed_ids": [
+  "P2"
+ ],
+ "regression": {
+  "control": "py:tests.test_live.Live.test_p_all_pass_on_spec_example",
+  "faulty": "py:tests.test_live.Live.test_p2_missing_header",
+  "expect_failed": [
+   "P2"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "P2",
+   "check": "The `PaymentRequired` object is present and decodes",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "found_in": null,
+    "error": "no PAYMENT-REQUIRED header, and the body is not a V1 PaymentRequired"
+   }
+  }
+ ]
+}

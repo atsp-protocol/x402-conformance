@@ -1,0 +1,40 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "The same signed sign-in-with-x message presented twice is let in the first time and refused the second",
+ "fix": "docs/FIXES.md#w2",
+ "failed_ids": [
+  "W2"
+ ],
+ "regression": {
+  "control": "ts:W2 control: a storage that tracks nonces refuses the same signed message the second time",
+  "faulty": "ts:W2 catches a server whose sign-in-with-x storage does not track nonces",
+  "expect_failed": [
+   "W2"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "W2",
+   "check": "The same signed sign-in-with-x message presented twice is let in the first time and refused the second",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "paid_status": 200,
+    "control_status": 200,
+    "first_use": 200,
+    "second_use": 200,
+    "error": "the same signed message, nonce and all, was accepted a second time"
+   }
+  }
+ ]
+}

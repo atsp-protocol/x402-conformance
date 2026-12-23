@@ -1,0 +1,50 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "The same payment-identifier id sent to two replicas of one service, to one, then the other, then both at once, with a fresh payment each time, is charged at most once in all, and every served answer names that settlement",
+ "fix": "docs/FIXES.md#r13",
+ "failed_ids": [
+  "R13"
+ ],
+ "regression": {
+  "control": "ts:R13 control: two replicas sharing one record",
+  "faulty": "ts:R13 catches a per-process in-memory cache",
+  "expect_failed": [
+   "R13"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R13",
+   "check": "The same payment-identifier id sent to two replicas of one service, to one, then the other, then both at once, with a fresh payment each time, is charged at most once in all, and every served answer names that settlement",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "sequence": [
+     "replica a",
+     "replica b",
+     "both at once"
+    ],
+    "successful_settles": 2,
+    "served": 4,
+    "statuses": [
+     200,
+     200,
+     200,
+     200
+    ],
+    "error": "one payment identifier was charged 2 times"
+   }
+  }
+ ]
+}

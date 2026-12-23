@@ -1,0 +1,51 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "The same eight requests cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement, byte for byte the first; a server that refuses the copies and one that answers from its record pass; one that settles again, runs its handler again, names no settlement or another one, or answers a new payment from an earlier one's record fails",
+ "fix": "docs/FIXES.md#r35",
+ "failed_ids": [
+  "R35"
+ ],
+ "regression": {
+  "control": "ts:R2 and R35 pass a server that answers a resent payment from its record",
+  "faulty": "ts:R35 fails a server that serves one copy and asks to settle more than once",
+  "expect_failed": [
+   "R35"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R35",
+   "check": "The same eight requests cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement, byte for byte the first; a server that refuses the copies and one that answers from its record pass; one that settles again, runs its handler again, names no settlement or another one, or answers a new payment from an earlier one's record fails",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "eip155:84532",
+    "parallel": 8,
+    "successful_settles": 1,
+    "settle_calls": 8,
+    "served": 1,
+    "statuses": [
+     402,
+     200,
+     402,
+     402,
+     402,
+     402,
+     402,
+     402
+    ],
+    "error": "the server called /settle 8 times for one identical payment"
+   }
+  }
+ ]
+}

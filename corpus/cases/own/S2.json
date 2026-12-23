@@ -1,0 +1,38 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "facilitator-supported",
+ "target": "loopback",
+ "expected": "Every `x402Version: 2` kind names its network in CAIP-2",
+ "fix": "docs/FIXES.md#s2",
+ "failed_ids": [
+  "S2"
+ ],
+ "regression": {
+  "control": "py:tests.test_live.Live.test_s_all_pass_on_conformant_body",
+  "faulty": "py:tests.test_live.Live.test_s2_non_caip2",
+  "expect_failed": [
+   "S2"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "S2",
+   "check": "Every `x402Version: 2` kind names its network in CAIP-2",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "v2_kinds": 1,
+    "v1_kinds": 0,
+    "non_caip2": [
+     "base sepolia"
+    ]
+   }
+  }
+ ]
+}

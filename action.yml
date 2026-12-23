@@ -262,7 +262,7 @@ runs:
         mkdir -p "$X402C_DIR"
         # shellcheck disable=SC2086
         python3 -m x402conf live $X402C_TARGETS --evidence "$X402C_DIR/evidence" > "$X402C_DIR/live.json" \
-          || rm -f "$X402C_DIR/live.json"
+          || [ -s "$X402C_DIR/live.json" ] || rm -f "$X402C_DIR/live.json"   # exit 2 with results: an address gave no answer
     - name: Resource 402 checks P1-P7, P9, P11, P12, P13 and P15 (one unpaid GET per URL)
       if: inputs.resources != ''
       shell: bash
@@ -273,7 +273,8 @@ runs:
       run: |
         mkdir -p "$X402C_DIR"
         # shellcheck disable=SC2086
-        python3 -m x402conf resource $X402C_TARGETS > "$X402C_DIR/resource-402.json" || rm -f "$X402C_DIR/resource-402.json"
+        python3 -m x402conf resource $X402C_TARGETS > "$X402C_DIR/resource-402.json" \
+          || [ -s "$X402C_DIR/resource-402.json" ] || rm -f "$X402C_DIR/resource-402.json"   # as above
     - name: Pinned Node for the probe (not added to PATH)
       if: inputs.resource-url != '' || inputs.binding-cheap-url != '' || inputs.binding-method-url != '' || inputs.binding-query-urls != '' || inputs.binding-param-url != '' || inputs.binding-siwx-urls != ''
       shell: bash
@@ -358,6 +359,7 @@ runs:
         mkdir -p "$X402C_DIR"
         python3 -m x402conf report --dir "$X402C_DIR" --sarif "$X402C_DIR/x402-conformance.sarif" \
           --junit "$X402C_DIR/junit.xml" \
+          || [ -s "$X402C_DIR/junit.xml" ] \
           || echo "::warning title=x402 Conformance::the SARIF and JUnit reports could not be written; see the step log"
     - name: Summary
       id: summary

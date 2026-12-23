@@ -10,6 +10,7 @@
     live and resource take --min-interval SECONDS (default 5, live targets only) and --max-requests N
     x402conf offline                                                F1-F23, F3a, F14a and S5 on the reference and faulty doubles
     x402conf devnet [--faults] [--evidence DIR] ...                  F1-F6 over real /verify and /settle on Solana devnet
+    x402conf ci-file --from REPORT.json [--gitlab]                   the CI file that repeats the kind of run a report is of
     x402conf report [--dir DIR] [--sarif FILE] [--junit FILE] [--fail-on-error]   SARIF 2.1.0 and JUnit XML
 
 Exit codes: 0 done (and, with --fail-on-error, no error-severity check failed); 1 an error-severity check failed
@@ -39,12 +40,14 @@ from xml.sax.saxutils import quoteattr
 
 from . import __version__, signed_report
 from . import advertised as AD
+from . import ci_file as CF
 from . import evidence as EV
 from . import external as EXT
 from . import harness as H
 from . import mock as M
 from . import pacing as PG
 from . import spec as S
+from . import watch as W
 from .buyer_facts import buyer_facts
 from .discovery import manifest_lines, manifests_asked, same_origin, well_known_url
 
@@ -56,9 +59,15 @@ LINKS = {
     "corpus": f"{REPO}/tree/main/corpus",
     "contribute": f"{REPO}/issues/new?template=corpus-case.yml",
     "using": f"{REPO}/blob/main/docs/USING.md",
+    "ci_file": f"{REPO}/blob/main/docs/USING.md#from-a-run-to-your-own-ci",
     "badge": "[![Tested with x402-conformance](https://img.shields.io/badge/tested%20with-x402--conformance-2ea44f)]"
              f"({REPO})",
 }
+
+
+# XC-375: the last line of every report a person reads, the same words as CI_LINE in ts/src/report.ts
+CI_LINE = "Repeat this run in your own CI: x402conf ci-file --from REPORT.json writes the file"
+CI_NONE = "Repeat this run in your own CI with the same command: x402conf ci-file has no file for this kind of run"
 
 
 # ---------------- the shared report and the opt-in corpus case ----------------
@@ -191,6 +200,11 @@ def funnel_footer(report: dict[str, Any]) -> str:
     else:
         lines.append(f"All checks passed. Add the badge to your README: {LINKS['badge']}")
     lines.append(f"Using it from other stacks: {LINKS['using']}")
+    ev = report.get("evidence")
+    options = ev.get("options") if isinstance(ev, dict) else None
+    again = CF.repeatable(report["kind"], [r["check"] for r in report["results"]], report.get("subject"),
+                          str((options or {}).get("method") or "GET"))
+    lines.append(CI_LINE if again else CI_NONE)
     return "\n".join(lines)
 
 
@@ -249,7 +263,8 @@ def collect_checked(d: str) -> tuple[list[dict[str, Any]], list[tuple[str, str]]
             if r.get("error") and not checks:  # results written before 1.3.0 carried the error without an S0 check
                 row(r["target"], H.S0, False, "error", r["error"], name)
             for c in checks:
-                row(r["target"], c["check"], c["pass"], c.get("severity", "error"), c.get("detail"), name)
+                row(r["target"], c["check"], c["pass"], c.get("severity", "error"), c.get("detail"), name,
+                    "unsupported" if no_answer_of(c) else "")
 
     def resource_server() -> None:
         rsv = load("resource-server.json")
@@ -363,7 +378,8 @@ def sarif(rows: list[dict[str, Any]], results_dir: str) -> dict[str, Any]:
         results.append({
             "ruleId": r["id"], "ruleIndex": ids.index(r["id"]),
             "level": {"error": "error", "warning": "warning"}.get(r["severity"], "note"),
-            "message": {"text": f"{r['target']}: {r['check']} failed. Detail: {detail}. Fix: {anchor(r['id'])}"},
+            "message": {"text": f"{r['target']}: {r['check']} " + (f"was not graded: {why}." if (why := no_answer_of(r)) else
+                                f"failed. Detail: {detail}. Fix: {anchor(r['id'])}")},
             "locations": [{"physicalLocation": {"artifactLocation": {
                 "uri": os.path.join(results_dir, r["source"]).replace(os.sep, "/")}}}],
             "partialFingerprints": {"x402ConformanceCheck/v1": key},
@@ -398,7 +414,9 @@ def junit(rows: list[dict[str, Any]]) -> str:
                 out.append(case + "/>")
                 continue
             na = r.get("status") == "not_applicable"
+            why = no_answer_of(r)
             msg = quoteattr(f"{r['id']} not applicable to this implementation" if na
+                            else f"{r['id']} not graded: {why}" if why
                             else f"{r['id']} failed; how to fix it: {anchor(r['id'])}")
             body = json.dumps(r["detail"], sort_keys=True)[:2000]
             body = body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -437,11 +455,25 @@ def report(a: argparse.Namespace) -> int:
     print(json.dumps({"checks": len(rows), "failed": len(bad), "failed_ids": sorted({r["id"] for r in bad}),
                       **({"not_applicable": na} if na else {}),
                       **({"unsupported": unsup, "result": "incomplete"} if unsup and not bad else {})}))
-    return finish_exit("x402conf report", bool(bad) and a.fail_on_error, unsup, a.fail_on_unsupported)
+    return finish_exit("x402conf report", bool(bad) and a.fail_on_error, unsup, a.fail_on_unsupported,
+                       silent_of([(r["target"], r) for r in rows]), a.fail_on_error)
 
 
 def failed_errors(runs: list[dict[str, Any]]) -> bool:
-    return any(not c["pass"] and c.get("severity", "error") == "error" for r in runs for c in r.get("checks", []))
+    return any(not c["pass"] and c.get("severity", "error") == "error" and not no_answer_of(c)
+               for r in runs for c in r.get("checks", []))
+
+
+def no_answer_of(c: Mapping[str, Any]) -> str | None:
+    """Why the address gave no answer, when this result says so (XC-431): the member not_graded of P1's or S0's detail."""
+    d = c.get("detail")
+    why = d.get("not_graded") if isinstance(d, dict) else None
+    return str(why) if why else None
+
+
+def silent_of(results: Sequence[tuple[str, Mapping[str, Any]]]) -> tuple[int, int]:
+    """(addresses that gave no answer, addresses with a result)."""
+    return len({t for t, c in results if no_answer_of(c)}), len({t for t, _ in results})
 
 
 def _pacing_args(p: argparse.ArgumentParser) -> None:
@@ -451,6 +483,61 @@ def _pacing_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--max-requests", type=int, default=None, metavar="N",
                    help="send at most N requests in this run; a request over the cap is not sent and its target is "
                         "reported as skipped")
+
+
+def _ci_file(path: str, gitlab: bool) -> int:
+    """ci-file (XC-375): the file on stdout, what is left to fill in on stderr."""
+    try:
+        with open(path, "rb") as f:
+            raw = f.read(CF.MAX_BYTES + 1)
+        if len(raw) > CF.MAX_BYTES:
+            raise CF.NoFile("the file is too large to be a report")
+        text, left = CF.ci_file(json.loads(raw), gitlab=gitlab)
+    except (OSError, ValueError, RecursionError) as e:
+        why = str(e) if isinstance(e, CF.NoFile) else f"it can't be read as JSON ({type(e).__name__})"
+        print(f"x402conf ci-file: no file from {path}: {why}", file=sys.stderr)
+        return 2
+    sys.stdout.write(text)
+    print("x402conf ci-file: put this into " + (".gitlab-ci.yml" if gitlab else ".github/workflows/x402-conformance.yml")
+          + (f"; still to fill in: {', '.join(left)}" if left else ""), file=sys.stderr)
+    return 0
+
+
+def _watch(a: argparse.Namespace) -> int:
+    """watch (XC-379): the state is read and accepted before anything is sent, and written after the run."""
+    if not a.url or not a.state:
+        print("x402conf watch: needs --url URL and --state FILE; nothing was sent", file=sys.stderr)
+        return 2
+    try:
+        PG.require_http(a.url)
+        if not a.url.startswith("https:") and not PG.is_loopback(a.url):
+            raise ValueError("--url is https, or http on loopback")
+        raw = None
+        if os.path.exists(a.state):
+            with open(a.state, "rb") as f:
+                raw = f.read()
+        before = W.read_state(raw, a.url)
+    except (OSError, ValueError) as e:
+        print(f"x402conf watch: {e}; nothing was sent", file=sys.stderr)
+        return 2
+    state, result = W.watch(a.url, before, timeout=TIMEOUT or 15)
+    lines = W.lines_of(result)
+    tmp = f"{a.state}.new"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(state, f, indent=1, sort_keys=True)
+        f.write("\n")
+    os.replace(tmp, a.state)
+    text = json.dumps({"tool": f"x402-conformance {__version__}", **result}, indent=1, sort_keys=True)
+    if a.out:
+        with open(a.out, "w", encoding="utf-8") as f:
+            f.write(text + "\n")
+    if a.text:
+        with open(a.text, "w", encoding="utf-8") as f:
+            f.write(W.markdown(result))
+    print(text)
+    for line in lines:
+        print(f"x402conf watch: {line}", file=sys.stderr)
+    return 1 if result["events"] else 0 if result["graded"] else 3
 
 
 def _advertised(a: argparse.Namespace, pacer: PG.Pacer, stamp: str) -> int:
@@ -503,9 +590,13 @@ RUNS: dict[str, Any] = {
     "pr-comment": lambda i: False,
     "devnet": lambda i: i in ("F1", "F2", "F3", "F4", "F5", "F6"),
     "parity": lambda i: False,
+    "ci-file": lambda i: False,
+    # one GET without the bazaar extension, a list, a declared body or a second address
+    "watch": lambda i: i[0] == "P" and i not in ("P10", "P14", "P17"),
 }
 NOTE = {"report": "report reads results files; it runs no check", "pr-comment": "pr-comment posts a comment; it runs no "
-        "check", "parity": "parity compares the libraries' answers to one vector set (docs/parity/vectors.json)"}
+        "check", "parity": "parity compares the libraries' answers to one vector set (docs/parity/vectors.json)",
+        "ci-file": "ci-file writes a CI file from a report; it runs no check"}
 TIMEOUT: float | None = None  # --timeout, in seconds, for every request this run sends
 
 
@@ -526,9 +617,16 @@ def unsupported_ids(checks: Sequence[Mapping[str, Any]]) -> list[str]:
     return sorted(set(out))
 
 
-def finish_exit(prog: str, failed: bool, unsupported: list[str], fail_on_unsupported: bool) -> int:
-    """1 when a check failed; otherwise 0, or 3 with --fail-on-unsupported when a check could not be graded. Each such
-    check is named on stderr either way (XC-294)."""
+def finish_exit(prog: str, failed: bool, unsupported: list[str], fail_on_unsupported: bool,
+                silent: tuple[int, int] = (0, 0), fail_on_error: bool = False) -> int:
+    """1 when a check failed; then 2 when an address gave no answer, with --fail-on-error, or when none gave one (XC-431);
+    otherwise 0, or 3 with --fail-on-unsupported when a check could not be graded. Each such check is named on stderr either
+    way (XC-294), and how many addresses gave no answer stands last."""
+    dead, asked = silent
+    if dead:
+        code = 1 if failed else 2 if fail_on_error or dead == asked else 3 if fail_on_unsupported else 0
+        print(f"{prog}: {dead} of {asked} gave no answer, so nothing was graded there (exit {code})", file=sys.stderr)
+        return code
     if unsupported:
         print(f"{prog}: warning: unsupported, not graded: {', '.join(unsupported)}"
               + ("" if fail_on_unsupported else " (exit 0; --fail-on-unsupported makes this exit 3)"), file=sys.stderr)
@@ -550,7 +648,8 @@ def _convention(p: argparse.ArgumentParser) -> None:
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="x402conf", description="Experimental conformance and safety checks for x402.",
                                  epilog="Exit codes: 0 done; 1 an error-severity check failed (offline always; live, "
-                                        "resource and report with --fail-on-error); 2 usage or configuration error; "
+                                        "resource and report with --fail-on-error); 2 usage or configuration error, "
+                                        "or an address gave no answer (with --fail-on-error, or when none gave one); "
                                         "3 nothing failed, but a check is unsupported, with --fail-on-unsupported. "
                                         "Every subcommand takes --json, --list-checks, --timeout and "
                                         "--fail-on-unsupported. "
@@ -572,7 +671,8 @@ def parser() -> argparse.ArgumentParser:
                                     "exits 0.")
     pc.add_argument("file", nargs="?")
     _convention(pc)
-    fe = "exit 1 when an error-severity check fails (default: exit 0 and read the pass fields)"
+    fe = ("exit 1 when an error-severity check fails, and 2 when an address gives no answer (default: exit 0 and read the pass "
+          "fields; 2 when no address gave one)")
     lv = sub.add_parser("live", help="S0-S4 over a facilitator's GET /supported; never signs, pays or POSTs",
                         description="S0-S4 over GET /supported. Optional credentials come from the environment only: "
                                     f"{H.AUTH_ENV} is sent as the Authorization header to the host named in "
@@ -635,6 +735,29 @@ def parser() -> argparse.ArgumentParser:
     rp.add_argument("--badge", help="write a shields.io endpoint badge (JSON) here")
     rp.add_argument("--fail-on-error", action="store_true", help=fe)
     _convention(rp)
+    cf = sub.add_parser("ci-file", help="write the CI file that repeats the kind of run a report is of",
+                        description="Reads a report of this suite and prints the workflow that repeats the same kind of run in "
+                                    "your own CI: GitHub Actions, or GitLab CI with --gitlab. What a report can't know stays a "
+                                    "placeholder, and the head of the file says how each is found. Nothing of the report's "
+                                    "results goes into the file. It sends nothing.",
+                        epilog="Exit codes: 0 the file is on stdout; 2 no file can be written from this report, and why.")
+    cf.add_argument("--from", dest="report", metavar="REPORT.json", default=None,
+                    help="a report of this suite, yours or one you were given")
+    cf.add_argument("--gitlab", action="store_true", help="write the GitLab CI job instead")
+    cf.add_argument("--list-checks", action="store_true", help="print the checks this command runs (none) as JSON, and exit")
+    wt = sub.add_parser("watch", help="one unpaid GET of your own paid URL, compared with the run before",
+                        description="Sends one unpaid GET to --url, and a second one 30 seconds later only when the first had "
+                                    "no answer, grades it as `resource` does and compares it with --state, the file the "
+                                    "run before wrote. An event is a check that passed and now fails or the other way round, "
+                                    "a change of the terms, or no answer twice. github-actions-watch.yml runs it "
+                                    "once a day in your own repository. Nothing is sent to anybody else.",
+                        epilog="Exit codes: 0 no event; 1 an event; 2 a wrong call or a state file that is none, nothing was "
+                               "sent; 3 nothing could be graded, which is no pass.")
+    wt.add_argument("--url", required=False, help="your own paid URL: https, or http on loopback")
+    wt.add_argument("--state", metavar="FILE", default=None, help="read when it is there, and written after the run")
+    wt.add_argument("--out", metavar="FILE", default=None, help="also write the result as JSON")
+    wt.add_argument("--text", metavar="FILE", default=None, help="also write what a person reads, as Markdown")
+    _convention(wt)
     ev = sub.add_parser("evidence", help="verify what a report says produced it: `evidence verify REPORT [--log FILE]`; or who "
                                          "signed it: `evidence verify-signature REPORT --repo OWNER/NAME`",
                         description="Recomputes the catalogue hash of the release a report names, and the log's hash with "
@@ -662,15 +785,17 @@ COMMENT_MARKER = "<!-- x402-conformance:sticky -->"
 
 def badge(rows: list[dict[str, Any]], result: str | None = None) -> dict[str, Any]:
     """A shields.io endpoint badge: https://img.shields.io/endpoint?url=<where badge.json is served>."""
-    failed = sum(1 for r in rows if not r["pass"] and r["severity"] == "error" and r.get("status") != "not_applicable")
+    failed = sum(1 for r in rows if not r["pass"] and r["severity"] == "error" and r.get("status") != "not_applicable"
+                 and not no_answer_of(r))
+    silent = any(no_answer_of(r) for r in rows)
     graded = [r for r in rows if r.get("status") != "not_applicable"]
-    res = result or ("pass" if rows and not failed else "fail")
+    res = result or ("pass" if rows and not failed and not silent else "fail")
     if res == "pass":
         msg, color = f"pass {len(graded)}/{len(graded)}", "brightgreen"
     elif res in ("unsupported", "incomplete"):
         msg, color = res, "lightgrey"
     else:
-        msg, color = (f"{failed} failing" if failed else "fail"), "red"
+        msg, color = (f"{failed} failing" if failed else "no answer" if silent else "fail"), "red"
     return {"schemaVersion": 1, "label": "x402 conformance", "message": msg, "color": color}
 
 
@@ -772,6 +897,12 @@ def _demo_server(fault: str | None) -> tuple[http.server.ThreadingHTTPServer, st
     return srv, f"http://127.0.0.1:{srv.server_address[1]}"
 
 
+def _nothing(c: dict[str, Any]) -> str:
+    """XC-433: what stands beside a check that passed and had nothing to look at."""
+    from .tiers import saw_nothing
+    return " (nothing to grade)" if c["pass"] and saw_nothing(c["check"].split(" ")[0], c.get("detail")) else ""
+
+
 def demo(a: argparse.Namespace) -> int:
     t0 = time.monotonic()
     srv, base = _demo_server(a.fault)
@@ -804,7 +935,7 @@ def demo(a: argparse.Namespace) -> int:
         failing = not c["pass"] and c.get("severity", "error") == "error"
         bad += failing
         mark = "pass" if c["pass"] else ("FAIL" if failing else "warn")
-        print(f"  {mark}  [{where}] {c['check']}")
+        print(f"  {mark}  [{where}] {c['check']}{_nothing(c)}")
         if not c["pass"]:
             print(f"        fix: {anchor(c['check'].split()[0])}")
     caught = all(any(not r["pass"] for r in v) for k, v in off.items() if k != "reference")
@@ -836,6 +967,7 @@ def action_summary(env: dict[str, str] | None = None) -> int:
                                                           ("resource-server.json", "X402C_WANT_PROBE"),
                                                           ("offline.json", "X402C_WANT_OFFLINE"))}
     bad: list[str] = []
+    silent: list[str] = []   # XC-431: addresses that gave no answer; red like a failure, and exit code 2 when nothing else is
     build_failed = os.path.exists(os.path.join(d, "probe-build-failed"))
     for name, wanted in want.items():
         # The probe step marks a failed build and exits 0, so fail-on-error decides the job; the summary names it. The
@@ -859,7 +991,9 @@ def action_summary(env: dict[str, str] | None = None) -> int:
     for r in rows:
         if r["pass"] or r["severity"] != "error":
             continue
-        if isinstance(r["detail"], dict) and r["detail"].get("status") == "unsupported":
+        if quiet := no_answer_of(r):
+            silent.append(f"{r['target']}: {r['id']} not graded: {quiet}")
+        elif isinstance(r["detail"], dict) and r["detail"].get("status") == "unsupported":
             unsupported = True
             not_graded.append(f"{r['target']}: {r['id']} unsupported, not graded (the probe can grade only Solana devnet "
                               "or Base Sepolia exact routes)")
@@ -891,29 +1025,31 @@ def action_summary(env: dict[str, str] | None = None) -> int:
     if not any(want.values()):
         bad.append("nothing to check: set facilitators, resources, resource-url or offline")
     fail_unsupported = e.get("X402C_FAIL_ON_UNSUPPORTED", "false") == "true"
-    result = "fail" if bad else ("incomplete" if not_graded else "pass")
+    result = "fail" if bad or silent else ("incomplete" if not_graded else "pass")
     out = [f"## x402 Conformance: {result}", "", "| target | check | result |", "|---|---|---|"]
     for r in rows:
-        mark = "pass" if r["pass"] else ("FAIL" if r["severity"] == "error" else r["severity"])
+        mark = ("pass" if r["pass"] else "no answer" if no_answer_of(r) else "FAIL" if r["severity"] == "error"
+                else r["severity"])
         target = "suite self-test (" + r["target"] + ")" if r["source"] == "offline.json" else r["target"]
-        out.append(f"| {target} | {r['check']} | {mark} |")
-    out += [""] + [f"- {b}" for b in bad if b.endswith("see the step log") or b.startswith("nothing")]
+        out.append(f"| {target} | {r['check']} | {mark}{_nothing(r)} |")
+    said = [b for b in bad if b.endswith("see the step log") or b.startswith("nothing")] + silent
+    out += [""] + [f"- {b}" for b in said]
     out += ["", "How to fix a failed check: " + DOCS + "FIXES.md", "",
             "Checks map to spec text; they are not a certification of x402 conformance. "
             "Docs: https://github.com/atsp-protocol/x402-conformance", "",
-            f"Tested with x402-conformance v{__version__} by Optitransfer: {REPO}"]
+            f"Tested with x402-conformance v{__version__} by Optitransfer: {REPO}", "", CI_LINE]
     if e.get("GITHUB_STEP_SUMMARY"):
         with open(e["GITHUB_STEP_SUMMARY"], "a") as f:
             f.write("\n".join(out) + "\n")
     if os.path.isdir(d):
-        failed = [r for r in rows if not r["pass"] and r["severity"] == "error"]
+        failed = [r for r in rows if not r["pass"] and r["severity"] == "error" and not no_answer_of(r)]
         comment = [COMMENT_MARKER] + out[:1] + [""]
-        comment += ([f"{len(rows) - len(failed)}/{len(rows)} checks pass."] if rows else [])
+        comment += ([f"{len(rows) - len(failed) - len(silent)}/{len(rows)} checks pass."] if rows else [])
         if failed:
             comment += ["", "| target | failed check | how to fix |", "|---|---|---|"]
             comment += [f"| {r['target']} | {r['check']} | [FIXES.md#{r['id'].lower()}]({anchor(r['id'])}) |"
                         for r in failed[:50]]
-        comment += [f"- {b}" for b in bad if b.endswith("see the step log") or b.startswith("nothing")]
+        comment += [f"- {b}" for b in said]
         comment += ["", "<sub>x402-conformance " + __version__ + ". Checks map to spec text; they are not a "
                         "certification. Full table in the job summary.</sub>"]
         with open(os.path.join(d, "pr-comment.md"), "w") as f:
@@ -924,12 +1060,12 @@ def action_summary(env: dict[str, str] | None = None) -> int:
     if e.get("GITHUB_OUTPUT"):
         with open(e["GITHUB_OUTPUT"], "a") as f:
             f.write(f"result={result}\n")
-    for b in bad:
+    for b in [*bad, *silent]:
         print(f"::error title=x402 Conformance::{b}")
     for b in not_graded:
         print(f"::{'error' if fail_unsupported else 'warning'} title=x402 Conformance::{b}")
-    failing = bool(bad) or (bool(not_graded) and fail_unsupported)
-    return 1 if failing and e.get("X402C_FAIL", "true") == "true" else 0
+    code = 1 if bad else 2 if silent else 1 if not_graded and fail_unsupported else 0
+    return code if e.get("X402C_FAIL", "true") == "true" else 0
 
 
 def provenance() -> dict[str, str]:
@@ -1080,6 +1216,13 @@ def main(argv: list[str] | None = None) -> int:
         return parity_runner.main(args[1:])
     ap = parser()
     a = ap.parse_args(args)
+    if a.mode == "ci-file":
+        if a.list_checks:
+            print(list_checks("ci-file"))
+            return 0
+        if a.report is None:
+            ap.error("ci-file needs --from REPORT.json")
+        return _ci_file(a.report, a.gitlab)
     if a.mode == "evidence":   # it grades nothing, so it has no checks to list
         if a.action == "verify-signature":
             if a.repo is None or a.log is not None:
@@ -1101,6 +1244,8 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--timeout must be more than 0 seconds")
     global TIMEOUT
     TIMEOUT = a.timeout
+    if a.mode == "watch":
+        return _watch(a)
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     if a.mode == "report":
         return report(a)
@@ -1196,7 +1341,8 @@ def main(argv: list[str] | None = None) -> int:
         for rep in reports:
             print(funnel_footer(rep), file=sys.stderr)
         return finish_exit("x402conf resource", a.fail_on_error and failed_errors(rruns),
-                           unsupported_ids([c for r in rruns for c in r.get("checks", [])]), a.fail_on_unsupported)
+                           unsupported_ids([c for r in rruns for c in r.get("checks", [])]), a.fail_on_unsupported,
+                           silent_of([(r["target"], c) for r in rruns for c in r.get("checks", [])]), a.fail_on_error)
     if a.mode == "live":
         try:
             runs = [H.run_live(t, opener=pacer.wrap(), timeout=TIMEOUT or 10) for t in a.targets]
@@ -1223,7 +1369,8 @@ def main(argv: list[str] | None = None) -> int:
                 f.write("\n".join(sorted(sums, key=lambda s: s.split("  ")[1])) + "\n")
         print(text)
         return finish_exit("x402conf live", a.fail_on_error and failed_errors(runs),
-                           unsupported_ids([c for r in runs for c in r.get("checks", [])]), a.fail_on_unsupported)
+                           unsupported_ids([c for r in runs for c in r.get("checks", [])]), a.fail_on_unsupported,
+                           silent_of([(r["target"], c) for r in runs for c in r.get("checks", [])]), a.fail_on_error)
     res = {k: H.check_safety(f(), M.vectors()) for k, f in M.FAULTS.items()}
     res.update({k: H.check_safety(M.Reference(), M.vectors(), guard=g) for k, g in H.GUARD_FAULTS.items()})
     print(json.dumps({"tool": f"x402-conformance {__version__}", **_evidence(), "run_at": stamp, "mode": "offline",

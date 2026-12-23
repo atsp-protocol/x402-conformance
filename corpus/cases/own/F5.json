@@ -1,0 +1,38 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "Nothing counts as settled before confirmation, and `settlement_pending` carries a transaction and a network",
+ "fix": "docs/FIXES.md#f5",
+ "failed_ids": [
+  "F5"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.Offline.test_reference_passes_all",
+  "faulty": "fault:success_before_final",
+  "expect_failed": [
+   "F5"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F5",
+   "check": "Nothing counts as settled before confirmation, and `settlement_pending` carries a transaction and a network",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "got": {
+     "success": true,
+     "transaction": "<redacted>",
+     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+    }
+   }
+  }
+ ]
+}

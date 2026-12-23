@@ -1,0 +1,38 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-402",
+ "target": "loopback",
+ "expected": "An unpaid request to a paid URL answers HTTP 402",
+ "fix": "docs/FIXES.md#p1",
+ "failed_ids": [
+  "P1"
+ ],
+ "regression": {
+  "control": "py:tests.test_live.Live.test_p_all_pass_on_spec_example",
+  "faulty": "py:tests.test_live.Live.test_p1_served_without_payment",
+  "expect_failed": [
+   "P1"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "P1",
+   "check": "An unpaid request to a paid URL answers HTTP 402",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "http": 200,
+    "content_type": null,
+    "payment_required_header": false,
+    "x402_body": false,
+    "body_excerpt": "{}"
+   }
+  }
+ ]
+}

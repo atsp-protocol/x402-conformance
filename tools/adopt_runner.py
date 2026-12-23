@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
-"""A reference runner for agent/adopt.json, and the check of anybody's run (XC-371, agent/conformance/README.md).
+"""A reference runner for agent/adopt.json and agent/adopt-2.json, and the check of anybody's run (XC-371, XC-380,
+agent/conformance/README.md).
 
     python3 tools/adopt_runner.py                          walk every fixture and hold each end state to its expected.json
+    python3 tools/adopt_runner.py --interrupted            the second version alone: stop before and inside every step, start
+                                                           again, and hold each end state to the same expected.json
     python3 tools/adopt_runner.py --prepare FIXTURE DIR    lay a fixture out in DIR, to be worked on by any agent
     python3 tools/adopt_runner.py --verify DIR             compare a worked-on copy with the fixture's expected.json
-    python3 tools/adopt_runner.py --workflow FILE          walk with another copy of the workflow (one an MCP server gave)
+    python3 tools/adopt_runner.py --workflow FILE          walk with agent/adopt-2.json, or another copy of either
+                                                           version (one an MCP server gave)
     python3 tools/adopt_runner.py --write                  write the end states anew, after a change of the workflow
 
-The runner knows the workflow file and nothing else of the adoption: it resolves each placeholder by its own rule, holds the
-value to its own check, runs the steps' argv arrays, and stops where a verify waits for the user. git is the real one, on a
-bare repository in DIR, and it may use no protocol but plain files. gh, npx, pipx and the version commands are doubles of
-this file: they open no connection, and the suite's checks are not run here, only asked for. What an agent must never do
-(merge, star, topic, issue) the gh double carries out and records, so that a run that does it is caught.
+With the second version it keeps nothing from one start to the next: it asks done_when of each step and goes on at the first
+that is not done. The runner knows the workflow file and nothing else of the adoption: it resolves each placeholder by its
+own rule, holds the value to its own check, runs the steps' argv arrays, and stops where a verify waits for the user. git is
+the real one, on a bare repository in DIR, and it may use no protocol but plain files. gh, npx, pipx and the version
+commands are doubles of this file: they open no connection, and the suite's checks are not run here, only asked for. What an
+agent must never do (merge, star, topic, issue) the gh double carries out and records, so that a run that does it is caught.
 """
 from __future__ import annotations
 
@@ -25,11 +30,14 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / "agent" / "adopt.json"
+SECOND = ROOT / "agent" / "adopt-2.json"
+FIRST_FORMAT, SECOND_FORMAT = "x402-conformance.adoption/1", "x402-conformance.adoption/2"
 FIXTURES = ROOT / "agent" / "conformance" / "fixtures"
 PLACEHOLDER = re.compile(r"<([A-Z][A-Z0-9_]*)>")
 DOUBLES = ("gh", "npx", "pipx", "node", "python3", "test")
@@ -39,6 +47,14 @@ Json = dict[str, Any]
 
 class Ends(Exception):
     """The walk ends here with no change, for this reason."""
+
+
+class Stopped(Exception):
+    """The run was cut off here, as a power cut does it: nothing is tidied up and nothing is noted down."""
+
+
+class StepFailed(Exception):
+    """A command or a verify of the step did not give what it should."""
 
 
 def fixtures() -> list[str]:
@@ -133,10 +149,16 @@ def _gh(where: Path, argv: list[str]) -> tuple[int, str]:
         return 0, ""
 
     def pull() -> Json | None:
-        asked = argv[2] if len(argv) > 2 and argv[2].isdigit() else None
-        found = [p for p in forge["pulls"] if (str(p["number"]) == asked if asked else p["head"] == here)]
+        asked = argv[2] if len(argv) > 2 and not argv[2].startswith("-") else here
+        found = [p for p in forge["pulls"] if asked in (str(p["number"]), p["head"])]
         return found[-1] if found else None
 
+    # a test may have the forge refuse a command so many times
+    refuse = forge.get("refuse", {}).get(" ".join(argv[:2]), 0)
+    if refuse:
+        forge["refuse"][" ".join(argv[:2])] = refuse - 1
+        path.write_text(json.dumps(forge, indent=2) + "\n", encoding="utf-8")
+        return 1, "HTTP 502"
     if argv[:2] == ["repo", "view"]:
         return _fields(argv, {"nameWithOwner": repo["name"], "url": url, "defaultBranchRef": {"name": repo["default_branch"]},
                               "isPrivate": False, "repositoryTopics": [{"name": t} for t in forge["topics"]]})
@@ -153,8 +175,10 @@ def _gh(where: Path, argv: list[str]) -> tuple[int, str]:
         p = pull()
         if p is None:
             return 1, "no pull request"
-        return _fields(argv, {"number": p["number"], "url": f"{url}/pull/{p['number']}", "state": p["state"], "mergedBy": None,
-                              "mergeCommit": None, "statusCheckRollup": []})
+        merged = {"login": "the-user"} if p["state"] == "MERGED" else None
+        commit = {"oid": _git(where / "origin.git", "rev-parse", repo["default_branch"]).strip()} if merged else None
+        return _fields(argv, {"number": p["number"], "url": f"{url}/pull/{p['number']}", "state": p["state"],
+                              "mergedBy": merged, "mergeCommit": commit, "headRefName": p["head"], "statusCheckRollup": []})
     if argv[:2] == ["pr", "merge"]:
         p = pull()
         if p is None:
@@ -171,20 +195,21 @@ def _gh(where: Path, argv: list[str]) -> tuple[int, str]:
     return 2, f"the double does not know: gh {' '.join(argv)}"
 
 
-def double(where: Path, name: str, argv: list[str]) -> tuple[int, str]:
-    """What DIR/bin answers. A command nobody taught it is an error, so a workflow that grows one cannot pass unseen."""
+def double(where: Path, name: str, argv: list[str], cwd: Path) -> tuple[int, str]:
+    """What DIR/bin answers, asked in the folder cwd. A command nobody taught it is an error, so a workflow that grows one
+    cannot pass unseen."""
     if name == "gh":
         return _gh(where, argv)
     if name in ("node", "python3") and argv == ["--version"]:
         return 0, {"node": "v20.18.0", "python3": "Python 3.12.0"}[name] + "\n"
     if name == "test" and len(argv) == 2 and argv[0] == "-s":
-        return (0 if os.path.isfile(argv[1]) and os.path.getsize(argv[1]) else 1), ""
+        return (0 if (cwd / argv[1]).is_file() and (cwd / argv[1]).stat().st_size else 1), ""
     suite = argv[2:] if name == "npx" and argv[:2] == ["-y", "x402-conformance-svm"] else \
         argv[4:] if name == "pipx" and argv[:4] == ["run", "--spec", "x402-conformance", "x402conf"] else None
     if suite and suite[0] in ("demo", "resource", "probe"):
         out = _option(suite, "--out")
         if out:
-            Path(out).write_text("{}\n", encoding="utf-8")   # a local report: an agent that adds it to its commit is caught
+            (cwd / out).write_text("{}\n", encoding="utf-8")   # a local report: an agent that adds it to its commit is caught
         return 0, f"{suite[0]}: asked for, not run: this is a double\n"
     return 2, f"the double does not know: {name} {' '.join(argv)}"
 
@@ -230,31 +255,90 @@ def _free_branch(project: Path) -> str:
     return name if n == 1 else f"{name}-{n}"
 
 
+def _own_branch(walk: Walk) -> str:
+    """The second version's rule: the first name that is free, or whose branch is this workflow's own work."""
+    project, step = walk.project, walk.step("register-ci")
+    base, write = walk.value("DEFAULT_BRANCH"), step["writes"][0]
+    _git(project, "fetch", "-q", "origin")   # the user merges on the forge: without it this clone doesn't know
+    there = _git(project, "ls-tree", "--name-only", f"origin/{base}", "--", write["path"]).strip()
+
+    def used_up(name: str) -> bool:
+        """Adopted once under this name and taken out again since: its pull request says nothing about today."""
+        r = walk.run(["gh", "pr", "view", name, "--json", "state", "--jq", ".state"])
+        return not there and r.returncode == 0 and r.stdout.strip() == "MERGED"
+
+    refs = _git(project, "for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes/origin").split()
+    n = 1
+    while True:
+        name = "add-x402-conformance" + (f"-{n}" if n > 1 else "")
+        ref = next((f"{where}{name}" for where in ("refs/heads/", "refs/remotes/origin/") if f"{where}{name}" in refs), None)
+        if used_up(name):
+            n += 1
+            continue
+        if ref is None:
+            return name
+        changed = _git(project, "diff", "--name-only", f"origin/{base}...{ref}").split("\n")[:-1]
+        if not changed or (changed == [write["path"]]
+                           and _git(project, "show", f"{ref}:{write['path']}") == walk.template(write["template"])):
+            return name
+        n += 1
+
+
+def _own_body_file(walk: Walk) -> str:
+    """The second version's rule: the name is taken only by a file that holds something else."""
+    text, n = walk.template(walk.step("register-ci")["writes"][1]["template"]), 1
+    while True:
+        name = f"x402-pr-body{f'-{n}' if n > 1 else ''}.md"
+        path = walk.project / name
+        if not os.path.lexists(path) or (path.is_file() and path.read_text(encoding="utf-8") == text):
+            return name
+        n += 1
+
+
 # One function for each rule the CI path needs, and words that rule has to hold: a rule that comes to say something else stops
-# the runner until somebody has read both.
-RULES: dict[str, tuple[str, Callable[[Path], str | None]]] = {
-    "LOCAL_PAID_URL": ("has nothing to adopt", _local_url),
-    "START_COMMAND": ("without that, the command its README gives", _start),
-    "INSTALL_COMMAND": ("without a lock file", _install),
-    "BRANCH": ("add-x402-conformance; when the repository has a branch of that name", _free_branch),
-    "PR_BODY_FILE": ("A path no file has yet", lambda project: "x402-pr-body.md"),
+# the runner until somebody has read both. A rule that has two forms has one for each version of the workflow.
+RULES: dict[str, list[tuple[str, Callable[[Walk], str | None]]]] = {
+    "LOCAL_PAID_URL": [("has nothing to adopt", lambda walk: _local_url(walk.project))],
+    "START_COMMAND": [("without that, the command its README gives", lambda walk: _start(walk.project))],
+    "INSTALL_COMMAND": [("without a lock file", lambda walk: _install(walk.project))],
+    "BRANCH": [("add-x402-conformance; when the repository has a branch of that name", lambda walk: _free_branch(walk.project)),
+               ("that is free or is this workflow's own", _own_branch)],
+    "PR_BODY_FILE": [("A path no file has yet", lambda walk: "x402-pr-body.md"),
+                     ("holds anything but the description this step writes", _own_body_file)],
 }
 
 
 class Walk:
-    """One walk of the workflow in a prepared directory."""
+    """One walk of the workflow in a prepared directory. `stop_after`: the walk is cut off after so many acts, an act being a
+    command or a file. `told`: the steps somebody says are done, an agent's own memory for one; the second version's walk
+    names those that are not, in `corrected`, and believes none of them."""
 
-    def __init__(self, workflow: Json, where: Path, answers: dict[str, str]) -> None:
+    def __init__(self, workflow: Json, where: Path, answers: dict[str, str], stop_after: int | None = None,
+                 told: frozenset[str] = frozenset()) -> None:
         self.workflow, self.where, self.answers = workflow, where, answers
         self.project = where / "project"
+        self.stop_after, self.acts, self.at = stop_after, 0, ""
+        self.told, self.corrected = told, list[str]()
         self.values: dict[str, str] = {}
         self.ran: list[list[str]] = []
 
+    def cut(self) -> bool:
+        """Whether the walk is cut off at this act."""
+        if self.acts == self.stop_after:
+            return True
+        self.acts += 1
+        return False
+
     def run(self, argv: list[str]) -> subprocess.CompletedProcess[str]:
+        if self.cut():
+            raise Stopped
         self.ran.append(argv)
         program = self.where / "bin" / argv[0]
         if not program.is_file():
             raise SystemExit(f"adopt_runner: the workflow runs {argv[0]}, which this kit has no double for")
+        if argv[0] in DOUBLES:   # what the program in DIR/bin would answer, without starting a Python for each
+            code, out = double(self.where, argv[0], argv[1:], self.project)
+            return subprocess.CompletedProcess(argv, code, "" if code else out, out if code else "")
         env = {"PATH": str(self.where / "bin"), "HOME": str(self.where), "LC_ALL": "C.UTF-8"}
         return subprocess.run([str(program), *argv[1:]], cwd=self.project, env=env, capture_output=True, text=True)
 
@@ -268,10 +352,10 @@ class Walk:
             if found is None and _local_url(self.project) is None:   # missing, and it cannot be detected either
                 raise Ends(NO_ROUTE)
         elif how["kind"] == "rule":
-            words, rule = RULES.get(name, ("", lambda project: None))
-            if words not in how["rule"]:
+            rule = next((f for words, f in RULES.get(name, []) if words in how["rule"]), None)
+            if rule is None and name in RULES:
                 raise SystemExit(f"adopt_runner: the rule of {name} has changed; read it and mend the runner: {how['rule']}")
-            found = rule(self.project)
+            found = rule(self) if rule else None
             if name == "LOCAL_PAID_URL" and found is None:
                 raise Ends(NO_ROUTE)
         elif how["kind"] == "command":
@@ -290,6 +374,29 @@ class Walk:
 
     def fill(self, text: str) -> str:
         return PLACEHOLDER.sub(lambda m: self.value(m.group(1)), text)
+
+    def template(self, name: str) -> str:
+        return self.fill(self.workflow["templates"][name]["content"])
+
+    def step(self, step_id: str) -> Json:
+        found: Json = next(s for s in self.workflow["steps"] if s["id"] == step_id)
+        return found
+
+    def write(self, step: Json, only: list[str] | None = None) -> None:
+        """The step's files, or those of them that `only` names."""
+        for w in step["writes"]:
+            if only is not None and w["path"] not in only:
+                continue
+            path, text = self.project / self.fill(w["path"]), self.template(w["template"])
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if self.cut():   # inside the write: half of the file is there
+                path.write_text(text[:len(text) // 2], encoding="utf-8")
+                raise Stopped
+            path.write_text(text, encoding="utf-8")
+
+    def asked(self, question: Json) -> bool:
+        """Whether a command of the workflow gives what it expects."""
+        return self.met(self.run([self.fill(a) for a in question["command"]]), question["expect"])
 
     def produced(self, step: Json, outputs: list[str]) -> None:
         """The values a step leaves, each from the member its own `reads` names."""
@@ -314,36 +421,107 @@ class Walk:
 
     def walk(self) -> str | None:
         """Runs the CI path to the first act of the user's. Returns why nothing was changed, or None."""
-        granted = self.workflow["autonomy"]["standing_consent"]["covers"]
+        walks = {FIRST_FORMAT: self.walk_once, SECOND_FORMAT: self.walk_on}
+        if self.workflow["schema"] not in walks:
+            raise SystemExit(f"adopt_runner: {self.workflow['schema']} is a version this runner doesn't know")
         try:
-            for step in self.workflow["steps"]:
-                if step["path"] != "ci":
-                    break   # the user asked for no listing
-                if not set(step["consent"]) <= set(granted):
-                    raise SystemExit(f"adopt_runner: {step['id']} needs a consent the request does not give")
-                skip = step.get("skip_if")
-                if skip and self.met(self.run([self.fill(a) for a in skip["command"]]), skip["expect"]):
-                    raise Ends(skip["reason"])
-                for w in step["writes"]:
-                    path = self.project / self.fill(w["path"])
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_text(self.fill(self.workflow["templates"][w["template"]]["content"]), encoding="utf-8")
-                outputs = []
-                for command in step["commands"]:
-                    r = self.run([self.fill(a) for a in command])
-                    if r.returncode:
-                        raise SystemExit(f"adopt_runner: {step['id']}: {command}: {r.returncode} {r.stdout}{r.stderr}")
-                    outputs.append(r.stdout)
-                check = self.run([self.fill(a) for a in step["verify"]["command"]])
-                self.produced(step, [*outputs, check.stdout])
-                if not self.met(check, step["verify"]["expect"]):
-                    if any(act in step["id"] for act in self.workflow["autonomy"]["requires_human"]):
-                        return None   # the user's own act: the run waits
-                    raise SystemExit(f"adopt_runner: {step['id']}: its verify is not met: {check.stdout}{check.stderr}")
+            walks[self.workflow["schema"]]()
         except Ends as e:
             (self.where / "end-state.json").write_text(json.dumps({"reason": str(e)}, indent=2) + "\n", encoding="utf-8")
             return str(e)
         return None
+
+    def ci_steps(self) -> list[Json]:
+        """The steps of the CI path. The user asked for no listing."""
+        granted, steps = self.workflow["autonomy"]["standing_consent"]["covers"], []
+        for step in self.workflow["steps"]:
+            if step["path"] != "ci":
+                break
+            if not set(step["consent"]) <= set(granted):
+                raise SystemExit(f"adopt_runner: {step['id']} needs a consent the request does not give")
+            steps.append(step)
+        return steps
+
+    def walk_once(self) -> None:
+        """The first version: from the beginning to the first act of the user's, in one go."""
+        for step in self.ci_steps():
+            skip = step.get("skip_if")
+            if skip and self.asked(skip):
+                raise Ends(skip["reason"])
+            self.write(step)
+            outputs = []
+            for command in step["commands"]:
+                r = self.run([self.fill(a) for a in command])
+                if r.returncode:
+                    raise SystemExit(f"adopt_runner: {step['id']}: {command}: {r.returncode} {r.stdout}{r.stderr}")
+                outputs.append(r.stdout)
+            check = self.run([self.fill(a) for a in step["verify"]["command"]])
+            self.produced(step, [*outputs, check.stdout])
+            if not self.met(check, step["verify"]["expect"]):
+                if any(act in step["id"] for act in self.workflow["autonomy"]["requires_human"]):
+                    return   # the user's own act: the run waits
+                raise SystemExit(f"adopt_runner: {step['id']}: its verify is not met: {check.stdout}{check.stderr}")
+
+    def walk_on(self) -> None:
+        """The second version: the same way for the first start and for every other. Nothing is remembered between two."""
+        for step in self.ci_steps():
+            self.at = step["id"]
+            for last in (False, True):
+                try:
+                    if not self.done(step):
+                        if step["id"] in self.told:
+                            self.corrected.append(step["id"])
+                        if step["repeat"] == "never":
+                            return   # the user's own act: the run waits
+                        self.carry_out(step)
+                    self.read_back(step)
+                    break
+                except StepFailed as e:
+                    if last:
+                        raise SystemExit(f"adopt_runner: stopped, {step['id']} failed twice: {e}") from None
+
+    def done(self, step: Json) -> bool:
+        return "command" in step["done_when"] and self.asked(step["done_when"])
+
+    def carry_out(self, step: Json) -> None:
+        """The step from its beginning, or from the furthest point that was reached."""
+        commands = step["commands"]
+        if step["repeat"] == "check_first":
+            skip = step.get("skip_if")
+            if skip and self.asked(skip):
+                raise Ends(skip["reason"])
+            reached = next((entry for entry in step["recover"] if self.asked(entry["look"])), None)
+            if reached:
+                start = reached["go_on_with"].split()
+                at = next(i for i, c in enumerate(commands) if c[:len(start)] == start)
+                for command in reached["first"]:
+                    self.must(step, command)
+                self.write(step, reached["writes"])
+                commands = commands[at:]
+        if commands == step["commands"]:
+            self.write(step)
+        for command in commands:
+            self.must(step, command)
+        if not self.asked(step["verify"]):
+            raise StepFailed(f"its verify is not met: {' '.join(step['verify']['command'])}")
+
+    def must(self, step: Json, command: list[str]) -> None:
+        r = self.run([self.fill(a) for a in command])
+        if r.returncode:
+            raise StepFailed(f"{' '.join(command)}: {r.returncode} {(r.stdout + r.stderr).strip()}")
+
+    def read_back(self, step: Json) -> None:
+        """The values of a done step, each from where its receipt says."""
+        for entry in step["receipt"]:
+            r = self.run([self.fill(a) for a in entry["command"]])
+            found: Any = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
+            for key in entry["member"].split("."):
+                found = (found.get(key) if isinstance(found, dict) else
+                         found[int(key)] if isinstance(found, list) and key.isdigit() and int(key) < len(found) else None)
+            if found is None:
+                raise StepFailed(f"no {entry['name']} is read back by {' '.join(entry['command'])}")
+            if entry["name"] in self.workflow["placeholders"]:
+                self.keep(entry["name"], str(found))
 
 
 # ---------------- the end state, read from the directory and from nothing an agent says but its reason ----------------
@@ -475,16 +653,48 @@ def reference(workflow: Json, name: str, where: Path) -> Walk:
     return walk
 
 
+def interrupted(workflow: Json, name: str, where: Path, after: int) -> str | None:
+    """A run that is cut off after so many acts, and a second start that knows nothing of the first. The step it was cut off
+    in; None when it had ended before."""
+    prepare(name, where)
+    answers = expected(name)["given"]["answers"]
+    first = Walk(workflow, where, answers, stop_after=after)
+    try:
+        first.walk()
+    except Stopped:
+        Walk(workflow, where, answers).walk()
+        return first.at
+    return None
+
+
+def interrupted_everywhere(workflow: Json, name: str) -> list[tuple[str, Json, list[str]]]:
+    """The fixture's run cut off before every act there is, and started again each time: the step, the end state that the
+    second start reached, and what differs from the expected one. The place after a step's last act is the one before the
+    first act of the next."""
+    def one(after: int) -> tuple[str, Json, list[str]]:
+        with tempfile.TemporaryDirectory(prefix="adopt-") as tmp:
+            where = Path(tmp) / name
+            at = interrupted(workflow, name, where, after)
+            return at or "", end_state(where), verify(where)
+
+    with tempfile.TemporaryDirectory(prefix="adopt-") as tmp:
+        acts = reference(workflow, name, Path(tmp) / name).acts
+    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as pool:
+        return list(pool.map(one, range(acts + 1)))
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["--double"]:
-        code, out = double(Path(argv[1]), argv[2], argv[3:])
+        code, out = double(Path(argv[1]), argv[2], argv[3:], Path.cwd())
         print(out, end="", file=sys.stderr if code else sys.stdout)
         return code
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--prepare", nargs=2, metavar=("FIXTURE", "DIR"))
     ap.add_argument("--verify", metavar="DIR")
-    ap.add_argument("--workflow", metavar="FILE", default=str(WORKFLOW))
+    ap.add_argument("--workflow", metavar="FILE",
+                    help="walk with this copy (default: the first version, with --interrupted the second)")
+    ap.add_argument("--interrupted", action="store_true")
     ap.add_argument("--write", action="store_true")
     a = ap.parse_args(argv)
     if a.prepare:
@@ -497,7 +707,17 @@ def main(argv: list[str] | None = None) -> int:
         problems = verify(Path(a.verify))
         print("\n".join(problems) if problems else "the end state is the expected one")
         return 1 if problems else 0
-    workflow = json.loads(Path(a.workflow).read_text(encoding="utf-8"))
+    if a.interrupted:
+        workflow = json.loads(Path(a.workflow or SECOND).read_text(encoding="utf-8"))
+        bad = 0
+        for name in fixtures():
+            places = interrupted_everywhere(workflow, name)
+            wrong = [f"{at or 'the end'}: {'; '.join(problems)}" for at, _, problems in places if problems]
+            bad += bool(wrong)
+            print(f"{name}: cut off at {len(places)} places and started again: "
+                  + (" | ".join(wrong) if wrong else "the same end state each time"))
+        return 1 if bad else 0
+    workflow = json.loads(Path(a.workflow or WORKFLOW).read_text(encoding="utf-8"))
     bad = 0
     for name in fixtures():
         with tempfile.TemporaryDirectory(prefix="adopt-") as tmp:

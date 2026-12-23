@@ -19,10 +19,12 @@ from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent.parent / "tests"
 # Seconds on Python 3.13 in CI, 22 Dec 2026; only the modules above 10 s.
-SECONDS = {"test_adoption_kits": 161, "test_maintainer_client": 119, "test_interdeps": 90, "test_offline": 77,
-           "test_mutation_matrix": 65, "test_hostile_input": 41, "test_owner_add": 26, "test_maintainer_facilitator": 26,
-           "test_auto_listing": 21, "test_merchant_rows": 21, "test_interdeps_shipped_ranges": 20, "test_agent_e2e": 18,
-           "test_maintainer_run": 14, "test_report_robust": 12}
+SECONDS = {"test_first_time": 381, "test_corpus_cases": 203, "test_adoption_kits": 124, "test_mutation_matrix": 106,
+           "test_maintainer_client": 94, "test_interdeps": 77, "test_cli_paths": 69,
+           "test_interdeps_shipped_ranges": 63, "test_offline": 63, "test_hostile_input": 40, "test_discover_rows": 36,
+           "test_auto_listing": 31, "test_agent_e2e": 28, "test_parity": 27, "test_maintainer_facilitator": 27,
+           "test_facilitator_testnets": 24, "test_check_admission": 17, "test_source_commit": 16,
+           "test_maintainer_run": 14, "test_watch": 11}
 DEFAULT = 1.0
 
 

@@ -1,0 +1,45 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "The `PAYMENT-SIGNATURE` header a client sends is base64-encoded JSON (standard alphabet, padding accepted) that decodes to a JSON object",
+ "fix": "docs/FIXES.md#c8",
+ "failed_ids": [
+  "C8"
+ ],
+ "regression": {
+  "control": "ts:C8 control: the stock @x402/fetch client sends PAYMENT-SIGNATURE as base64-encoded JSON",
+  "faulty": "ts:C8 raw_json: a client that sends the header as raw JSON fails, naming it, and nothing settles",
+  "expect_failed": [
+   "C8"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "C8",
+   "check": "The `PAYMENT-SIGNATURE` header a client sends is base64-encoded JSON (standard alphabet, padding accepted) that decodes to a JSON object",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "headers": [
+     {
+      "cause": "raw JSON",
+      "length": 1093,
+      "starts_with": "{",
+      "forwarded": false
+     }
+    ],
+    "final_status": 402,
+    "error": "the PAYMENT-SIGNATURE header is raw JSON; the V2 HTTP transport defines it as base64-encoded JSON"
+   }
+  }
+ ]
+}

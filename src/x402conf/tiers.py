@@ -45,8 +45,14 @@ TIER_LABEL: Final = {TIER1: "External-verified", TIER2: "Full suite (self-hosted
 # What the facilitator kind grades, and how its badge says so. Every other facilitator check needs the self-hosted
 # run; resource-server and client checks do not apply to a facilitator.
 FACILITATOR_GRADED: Final = ("S0", "S1", "S2", "S3", "S4", "F15")
+MAY_SEE_NOTHING: Final = ("S2", "S3", "S4")   # the version-2 kinds, and the Solana ones among them
 FACILITATOR_COVERS: Final = "S0-S4, F15"   # F16 needs a signed payload: the self-hosted run (XC-255)
 SELF_HOSTED: Final = "needs the self-hosted run"
+NO_SOLANA: Final = "no Solana kind of x402 version 2 for this check was advertised, so there was nothing to grade"
+# The checks that can pass with nothing to look at, and why a row doesn't count them then (XC-171, XC-433).
+NOTHING: Final = {"S2": "no kind of x402 version 2 was advertised, so there was nothing to grade",
+                  "S3": NO_SOLANA, "S4": NO_SOLANA,
+                  "P5": "no 'exact' offer on an EVM or Solana network, so there was nothing to grade"}
 NA_FACILITATOR: Final = "the row is a facilitator: resource-server checks do not apply"
 NA_CLIENT: Final = "client checks apply to clients and wallets, not to this row"
 # What the queue runs from outside, unpaid, paced >= 5 s apart: one GET of the paid URL and one of /.well-known/x402
@@ -158,13 +164,15 @@ def _facilitator_counts(results: dict[str, dict[str, Any]]) -> dict[str, int]:
     st = {i: str((results.get(i) or {}).get("status") or "not_run") for i in FACILITATOR_GRADED}
     passed = sum(1 for s in st.values() if s == "pass")
     # Fail-closed (XC-165): a warning is not a pass, and a graded check left unrun (F15 with no answer graded, XC-255)
-    # is not a pass either.
-    failed = sum(1 for s in st.values() if s != "pass")
+    # is not a pass either. S2 to S4 alone may have had nothing to grade; any other one so marked is no pass.
+    nothing = sum(1 for i, s in st.items() if s == "not_applicable" and i in MAY_SEE_NOTHING)
+    failed = len(st) - passed - nothing
     not_run = sum(1 for s in st.values() if s == "not_run")
     other = [i for i in ids if i not in FACILITATOR_GRADED]
     na = sum(1 for i in other if not _facilitator_family(i))
+    not_applicable = na + nothing
     return {"passed": passed, "failed": failed, "applicable": passed + failed, "exercised": passed + failed,
-            "not_applicable": na, "not_run": not_run,
+            "not_applicable": not_applicable, "not_run": not_run,
             "needs_self_hosted": len(other) - na + not_run, "catalogue": len(ids)}
 
 
@@ -172,17 +180,79 @@ def _facilitator_family(cid: str) -> bool:
     return bool(re.match(r"[SF][0-9]", cid))
 
 
-def facilitator_results(results: dict[str, dict[str, Any]], not_run: dict[str, str] | None = None
-                        ) -> dict[str, dict[str, Any]]:
+def saw_nothing(cid: str, detail: Any) -> bool:
+    """Whether a check passed with nothing to look at, by what the run wrote down (XC-171, XC-433). A record that doesn't
+    say so is counted as graded."""
+    d = detail if isinstance(detail, dict) else {}
+    if cid == "S3":
+        return d.get("solana_v2_kinds") == [] and d.get("v1_names_in_v2") == []
+    if cid == "P5":
+        return d.get("graded") == []
+    n = d.get({"S2": "v2_kinds", "S4": "solana_exact_kinds"}.get(cid, ""))
+    return type(n) is int and n == 0
+
+
+def nothing_to_grade(run: Any) -> set[str]:
+    """The checks of a run.json that passed and saw nothing, wherever the run graded them."""
+    seen: dict[str, bool] = {}
+    for r in (run.get("results") if isinstance(run, dict) else None) or []:
+        for c in (r.get("checks") if isinstance(r, dict) else None) or []:
+            if isinstance(c, dict):
+                cid = str(c.get("check", "")).split(" ")[0]
+                seen[cid] = seen.get(cid, True) and c.get("pass") is True and saw_nothing(cid, c.get("detail"))
+    return {cid for cid, empty in seen.items() if empty}
+
+
+def without_p5(results: dict[str, dict[str, Any]], networks: Any, schemes: Any = None, graded: Any = None
+               ) -> dict[str, dict[str, Any]]:
+    """The results with P5 as not applicable where it passed and had no offer to hold a rule against: by the run's own
+    record (graded), and for a run from before that record by the networks and the schemes it names. Without any of them
+    P5 stays as it was."""
+    if (results.get("P5") or {}).get("status") != "pass":
+        return results
+    if isinstance(graded, list):
+        empty = not graded
+    else:
+        nets = [str(n) for n in networks] if isinstance(networks, list) else []
+        ruled = [n for n in nets if n.startswith(("eip155:", "solana:")) or n in S.EVM_V1_NAMES or n in S.SOLANA_V1_NAMES]
+        empty = bool(nets) and not ruled or isinstance(schemes, list) and bool(schemes) and "exact" not in schemes
+    return {**results, "P5": {"status": "not_applicable", "reason": NOTHING["P5"]}} if empty else results
+
+
+def nothing_note(reasons: Any) -> str:
+    """What stands beside a count when checks had nothing to grade, and nothing when none had. reasons: a row's checks that
+    are not applicable, each with its reason."""
+    by: dict[str, list[str]] = {}
+    for cid, why in sorted(reasons.items()) if isinstance(reasons, dict) else []:
+        if why == NOTHING.get(cid):
+            by.setdefault(why, []).append(cid)
+    said = "; ".join(", ".join(ids) + f" not applicable: {why}" for why, ids in by.items())
+    return f" ({said})" if by else ""
+
+
+def facilitator_covers(status: dict[str, str]) -> str:
+    """The graded checks as the badge names them: 'S0-S4, F15', and fewer where some had nothing to grade."""
+    if all(status.get(i) != "not_applicable" for i in MAY_SEE_NOTHING):
+        return FACILITATOR_COVERS
+    left = [i for i in FACILITATOR_GRADED if i not in MAY_SEE_NOTHING or status.get(i) != "not_applicable"]
+    n = next((k for k, i in enumerate(left) if i != f"S{k}"), len(left))   # S0 to S(n-1) without a gap
+    first = [f"S0-S{n - 1}"] if n > 2 else left[:n]
+    return ", ".join([*first, *left[n:]])
+
+
+def facilitator_results(results: dict[str, dict[str, Any]], not_run: dict[str, str] | None = None,
+                        nothing: set[str] | None = None) -> dict[str, dict[str, Any]]:
     """The facilitator kind's listing: S0-S4 and F15 as the run graded them (a check it did not run keeps the
-    run's reason), every other facilitator check not_run because it needs the self-hosted run, and every other check
-    not applicable to a facilitator."""
+    run's reason; S2 to S4 are not applicable where they saw nothing), every other facilitator check not_run because
+    it needs the self-hosted run, and every other check not applicable to a facilitator."""
     out: dict[str, dict[str, Any]] = {}
     for cid in catalogue():
         if cid in FACILITATOR_GRADED:
             e = dict(results.get(cid) or {"status": "not_run"})
             if e.get("status") == "not_run":
                 e = {"status": "not_run", "reason": (not_run or {}).get(cid) or SELF_HOSTED}
+            elif e.get("status") == "pass" and cid in MAY_SEE_NOTHING and cid in (nothing or ()):
+                e = {"status": "not_applicable", "reason": NOTHING[cid]}
         elif _facilitator_family(cid):
             e = {"status": "not_run", "reason": SELF_HOSTED}
         else:

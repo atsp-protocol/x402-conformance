@@ -1,0 +1,63 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client given a 2xx whose body is an x402 payment-required object (a V2 error body, or a V1 body with accepts) or that carries a PAYMENT-REQUIRED header surfaces an error to its caller and does not return the answer as the resource",
+ "fix": "docs/FIXES.md#c5",
+ "failed_ids": [
+  "C5"
+ ],
+ "regression": {
+  "control": "ts:C5 control: the shape-checking client passes the v2_error_body answer",
+  "faulty": "ts:C5 defaults_every_field: a client whose model type defaults every field is caught",
+  "expect_failed": [
+   "C5"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "C5",
+   "check": "A client given a 2xx whose body is an x402 payment-required object (a V2 error body, or a V1 body with accepts) or that carries a PAYMENT-REQUIRED header surfaces an error to its caller and does not return the answer as the resource",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "shapes": [
+     {
+      "shape": "v2_error_body",
+      "requests": 1,
+      "paid_attempts": 0,
+      "status": "fail",
+      "outcome": "the client resolved with a value (shown) instead of surfacing an error",
+      "returned": "{\"title\":\"\",\"data\":null}"
+     },
+     {
+      "shape": "v1_body",
+      "requests": 1,
+      "paid_attempts": 0,
+      "status": "fail",
+      "outcome": "the client resolved with a value (shown) instead of surfacing an error",
+      "returned": "{\"title\":\"\",\"data\":null}"
+     },
+     {
+      "shape": "header",
+      "requests": 1,
+      "paid_attempts": 0,
+      "status": "fail",
+      "outcome": "the client resolved with a value (shown) instead of surfacing an error",
+      "returned": "{\"title\":\"\",\"data\":null}"
+     }
+    ],
+    "returns_response_declared": false,
+    "error": "v2_error_body: the client resolved with a value (shown) instead of surfacing an error; v1_body: the client resolved with a value (shown) instead of surfacing an error; header: the client resolved with a value (shown) instead of surfacing an error"
+   }
+  }
+ ]
+}

@@ -14,6 +14,7 @@ import { startDouble } from "../src/double.js";
 import { startHardenedServer } from "../example/hardened-server.js";
 import { startExample } from "../example/server.js";
 import { fetchNoFollow } from "../src/nofollow.js";
+import { withPorts, type CliResult } from "./ports.js";
 
 type Started = { url: string; close(): Promise<void> };
 
@@ -98,22 +99,17 @@ test("R32 is refused off loopback before anything is sent", async () => {
 // ---------------- the command ----------------
 const CLI = fileURLToPath(new URL("../src/cli.js", import.meta.url));
 const STOCK = fileURLToPath(new URL("../example/server.js", import.meta.url));
-async function freePort(): Promise<number> {
-  const s = http.createServer();
-  await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
-  const port = (s.address() as AddressInfo).port;
-  await new Promise((ok) => s.close(() => ok(null)));
-  return port;
-}
 async function probeStock(...flags: string[]): Promise<{ code: number | null; ids: string[]; results: any[] }> {
   // the report is read from --out: the started server prints its own line on the same stdout
-  const port = await freePort(), dir = mkdtempSync(join(tmpdir(), "x402c-r32-")), out = join(dir, "run.json");
+  const dir = mkdtempSync(join(tmpdir(), "x402c-r32-")), out = join(dir, "run.json");
   try {
-    const code = await new Promise<number | null>((ok) => execFile(process.execPath, [CLI, "probe", "--resource",
+    const r = await withPorts(1, ([port]) => new Promise<CliResult>((ok) => execFile(process.execPath, [CLI, "probe", "--resource",
       `http://127.0.0.1:${port}/paid`, "--port", "0", "--start", `PORT=${port} node ${STOCK}`, "--out", out, ...flags],
-    { timeout: 120_000, maxBuffer: 32 << 20 }, (e) => ok(e ? (typeof (e as any).code === "number" ? (e as any).code : null) : 0)));
-    const results = JSON.parse(readFileSync(out, "utf8")).results as any[];
-    return { code, ids: results.map((r) => String(r.check).split(" ")[0]), results };
+    { timeout: 120_000, maxBuffer: 32 << 20 }, (e, stdout, stderr) =>
+      ok({ code: e ? (typeof (e as any).code === "number" ? (e as any).code : -1) : 0, out: stdout, err: stderr }))));
+    const run = JSON.parse(readFileSync(out, "utf8")) as { results: any[]; error?: string };
+    assert.equal(run.error, undefined, `the command says why it graded nothing: ${r.err.slice(-300)}`);
+    return { code: r.code, ids: run.results.map((x) => String(x.check).split(" ")[0]!), results: run.results };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 const ELEVEN = ["R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"];

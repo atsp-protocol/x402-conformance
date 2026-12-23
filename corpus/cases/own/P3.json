@@ -1,0 +1,37 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-402",
+ "target": "loopback",
+ "expected": "`x402Version`, `resource` and a non-empty `accepts`",
+ "fix": "docs/FIXES.md#p3",
+ "failed_ids": [
+  "P3"
+ ],
+ "regression": {
+  "control": "py:tests.test_live.Live.test_p_all_pass_on_spec_example",
+  "faulty": "py:tests.test_live.Live.test_p3_p4_p5_field_problems",
+  "expect_failed": [
+   "P3"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "P3",
+   "check": "`x402Version`, `resource` and a non-empty `accepts`",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "x402Version": 2,
+    "problems": [
+     "resource.url missing (V2 ResourceInfo)"
+    ]
+   }
+  }
+ ]
+}

@@ -6,7 +6,7 @@ import { makeReport, userAgent, type CheckResult, type Report, type Via } from "
 import { bazaarLint } from "./bazaar-lint.js";
 import { fetchNoFollow } from "./nofollow.js";
 import { domainOf } from "./token-domains.js";
-import { isLoopback } from "./pace.js";
+import { isLoopback, leftAt } from "./pace.js";
 import { refuseRoute, routeInit, tagMethod, type RouteRequest } from "./probe.js";
 export const P1 = "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)";
 export const P2 = "P2 the PaymentRequired object is present and decodes (V2: base64 JSON in PAYMENT-REQUIRED; V1: JSON body)";
@@ -180,6 +180,14 @@ function extraProblems(a: Record<string, any>): string[] {
     if (!isSolanaPubkey(extra.feePayer)) return ["SVM exact needs extra.feePayer, a 32-byte base58 key"];
   }
   return [];
+}
+
+/** XC-433: whether P5 has a rule for this offer: 'exact' on an EVM or Solana network, by its CAIP-2 id or its V1 name. An
+ * extra that is no object can't be read (P4 says so). The Python check (harness.py _p5_has_a_rule) asks the same. */
+function p5HasARule(a: unknown): boolean {
+  if (!obj(a) || a.scheme !== "exact" || !obj(a.extra ?? {})) return false;
+  const net = String(a.network ?? "");
+  return net.startsWith("eip155:") || net.startsWith("solana:") || EVM_V1.has(net) || SOLANA_V1.has(net);
 }
 
 const r = (check: string, pass: boolean, detail: unknown, severity: "error" | "warning" = "error"): CheckResult =>
@@ -428,7 +436,8 @@ export function check402(resp: Answer): CheckResult[] {
     const pp = extraProblems(a);
     return pp.length ? [{ index: i, network: a.network ?? null, problems: pp }] : [];
   });
-  out.push(r(P5, xb.length === 0, { problems: xb.slice(0, 10) }));
+  out.push(r(P5, xb.length === 0, { problems: xb.slice(0, 10),
+    graded: (accepts as unknown[]).flatMap((a, i) => (p5HasARule(a) ? [i] : [])) }));
   const [graded, wrong] = tokenDomainFindings(accepts);
   if (graded) {   // XC-353: an offer for a token the table does not hold is not graded, so no P15 line is written for it
     const p15: Record<string, unknown> = { graded, problems: wrong.slice(0, 10) };
@@ -468,13 +477,44 @@ export async function fetch402(url: string, opts: { timeoutMs?: number; via?: Vi
   // The method and JSON body of a route paid on POST only (XC-145); GET with no body by default.
   refuseRoute(url, opts);   // another method off loopback needs the operator's written permission
   const t0 = Date.now();
-  const res = await (opts.fetch ?? fetchNoFollow)(url, { ...routeInit(opts, { accept: "application/json", "user-agent": userAgent(opts.via) }),
-    signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000) });
+  let res: Response, came: number | undefined, buf: Buffer;
   const headers: Record<string, string> = {};
-  res.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
-  const buf = Buffer.from(await res.arrayBuffer()).subarray(0, MAX_BYTES);
-  // ms (XC-346): from the request to the last byte of the answer, as harness.py fetch_402 times it; P12 grades it
-  return { status: res.status, headers, body: buf.toString("utf8"), url, ms: Date.now() - t0 };
+  try {
+    res = await (opts.fetch ?? fetchNoFollow)(url, { ...routeInit(opts, { accept: "application/json", "user-agent": userAgent(opts.via) }),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000) });
+    came = res.status;
+    res.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
+    buf = Buffer.from(await res.arrayBuffer()).subarray(0, MAX_BYTES);
+  } catch (e) {
+    // XC-431: how long was waited, without a pause of our own, and whether a status had come before it broke
+    if (e && typeof e === "object") waits.set(e, { ms: Date.now() - (leftAt(e) ?? t0), came });
+    throw e;
+  }
+  // ms (XC-346): from the request to the last byte of the answer, as harness.py fetch_402 times it; P12 grades it. The pause
+  // of a paced fetch is not in it (XC-426)
+  return { status: res.status, headers, body: buf.toString("utf8"), url, ms: Date.now() - (leftAt(res) ?? t0) };
+}
+
+const waits = new WeakMap<object, { ms: number; came?: number }>();
+
+/** Why there was no answer, or undefined when there was one (XC-431, as no_answer in harness.py). The line is the HTTP status: a
+ * request that brought any status was answered, and so was one whose answer could not be read. */
+export function noAnswerOf(e: unknown, timeoutMs = 15_000): string | undefined {
+  if ((e && typeof e === "object" && waits.get(e)?.came !== undefined) || headersTooLarge(e)) return undefined;
+  const codes: string[] = [], names: string[] = [];
+  for (let x: any = e, depth = 0; x && depth < 4; x = x.cause ?? x.errors?.[0], depth++) {
+    if (typeof x.code === "string") codes.push(x.code);
+    if (typeof x.name === "string") names.push(x.name);
+    if (x.message === "bad port") return "Node opens no connection to this port, so nothing was sent";   // fetch's own list of ports
+  }
+  const has = (...known: string[]) => codes.some((c) => known.includes(c));
+  if (names.includes("TimeoutError") || has("ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT")) return `no answer in ${timeoutMs / 1000} s`;
+  if (has("ENOTFOUND", "EAI_AGAIN", "EAI_FAIL", "EAI_NODATA")) return "the name does not resolve";
+  if (has("ECONNREFUSED")) return "the connection was refused";
+  if (has("ECONNRESET", "ECONNABORTED", "EPIPE", "UND_ERR_SOCKET")) return "the connection was closed before an answer";
+  if (codes.some((c) => /^(?:ERR_TLS_|ERR_SSL_|EPROTO$|CERT_|UNABLE_TO_|DEPTH_ZERO_|SELF_SIGNED_|HOSTNAME_MISMATCH)/.test(c))) return "the TLS connection failed";
+  if (has("EHOSTUNREACH", "ENETUNREACH", "EHOSTDOWN", "ENETDOWN", "EADDRNOTAVAIL")) return "the address could not be reached";
+  return undefined;
 }
 
 /** The PaymentRequired of a 402 answer, the header first and then a V1 body; undefined when there is none to read. */
@@ -497,7 +537,7 @@ export async function checkPaymentRequired(url: string,
     return makeReport("resource-402", url, tagMethod([...check402(answer), ...(p14 ? [p14] : [])] as any, opts) as any, via, undefined,
       { required: answer.status === 402 ? requiredOf(answer) : undefined });
   } catch (e) {
-    return makeReport("resource-402", url, unreadable(e), via);
+    return makeReport("resource-402", url, unreadable(e, opts.timeoutMs), via);
   }
 }
 
@@ -511,13 +551,17 @@ export function headersTooLarge(e: unknown): boolean {
 }
 
 /** What an answer that could not be read is graded as. Headers too large for Node are P6's own subject, the limit its
- * error line names: one failed P6, and no failed P1, since nothing says that the route did not answer 402. Any other
- * failure is a failed P1 with the error's text, as before. */
-export function unreadable(e: unknown): CheckResult[] {
+ * error line names: one failed P6, and no failed P1, since nothing says that the route did not answer 402. No answer at
+ * all is not graded: P1 says so, and is no pass (XC-431). Any other failure is a failed P1 with the error's text, as before. */
+export function unreadable(e: unknown, timeoutMs?: number): CheckResult[] {
   if (headersTooLarge(e)) {
     return [r(P6, false, { bytes: null, warn_above: HEADER_WARN, error_above: HEADER_ERROR,
       error: "the response headers are larger than Node reads (16 KB in all), so a Node client cannot read this answer; "
         + "the size of PAYMENT-REQUIRED itself could not be measured" })];
   }
-  return [r(P1, false, { error: String(e instanceof Error ? e.message : e).slice(0, 200) })];
+  const error = String(e instanceof Error ? e.message : e).slice(0, 200), why = noAnswerOf(e, timeoutMs);
+  const waited = e && typeof e === "object" ? waits.get(e) : undefined;
+  // a status came and the rest could not be read: the status is told (the hosted run is charged by it, XC-432)
+  if (why === undefined) return [r(P1, false, { error, ...(waited?.came !== undefined ? { http: waited.came } : {}) })];
+  return [{ ...r(P1, false, { error, not_graded: why, waited_s: waited ? Math.round(waited.ms / 100) / 10 : null }), status: "unsupported" }];
 }

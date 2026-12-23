@@ -654,7 +654,10 @@ def other_terms(offer: dict[str, Any]) -> bytes:
 
 @contextmanager
 def python_builds() -> Iterator[tuple[str, str, list[dict[str, Any]]]]:
-    """The demo's conforming facilitator and paid route, the Range's broken answers, and an address nothing answers."""
+    """The demo's conforming facilitator and paid route, the Range's broken answers, and a facilitator that is down behind its
+    host: it answers everything with 500. (An address that gives no answer is not graded, and ends this walk: XC-431.)"""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
     from x402conf import cli
     from x402conf import range as R
 
@@ -662,11 +665,20 @@ def python_builds() -> Iterator[tuple[str, str, list[dict[str, Any]]]]:
     rng = R.server(port=0)
     rbase = f"http://127.0.0.1:{rng.server_address[1]}"
     rng.RequestHandlerClass = R.handler_class(rbase)
-    threading.Thread(target=rng.serve_forever, daemon=True).start()
+
+    class Down(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802
+            self.send_error(500)
+
+        def log_message(self, *a: Any) -> None:
+            pass
+    down = ThreadingHTTPServer(("127.0.0.1", 0), Down)
+    for s in (rng, down):
+        threading.Thread(target=s.serve_forever, daemon=True).start()
     try:
-        yield base, f"http://127.0.0.1:{free_port()}", R.index(rbase)["cases"]
+        yield base, f"http://127.0.0.1:{down.server_address[1]}", R.index(rbase)["cases"]
     finally:
-        for s in (good, rng):
+        for s in (good, rng, down):
             s.shutdown()
             s.server_close()
 
@@ -737,6 +749,10 @@ def run_all() -> dict[str, Said]:
         job("x402conf-svm mcp", read, "mcp-server", "startMcpServer", fault, ["x402conf-svm", "mcp", "--url", "URL", "--tool",
                                                                              "forecast"])
 
+    def sold_watched(good: bool) -> Said:   # XC-379. P9: the bazaar declaration that its own schema allows, and one it doesn't
+        with shop(good) as (url, env), tempfile.TemporaryDirectory() as state:
+            return watched(url, str(Path(state) / "state.json"), env)
+
     def sold(good: bool, flags: list[str]) -> Said:
         with shop(good) as (url, env):
             named = url.replace("/paid", "/.well-known/x402")
@@ -746,16 +762,24 @@ def run_all() -> dict[str, Said]:
         job("x402conf resource", sold, good, [])
         job("x402conf resource --well-known", sold, good, ["--well-known"])
         job("x402conf resource --well-known-url", sold, good, ["--well-known-url", "MANIFEST"])
+        job("x402conf watch", sold_watched, good)
+
+    def watched(url: str, state: str, env: dict[str, str] | None = None) -> Said:
+        r = subprocess.run([sys.executable, "-m", "x402conf", "watch", "--url", url, "--state", state], cwd=ROOT,
+                           capture_output=True, text=True, timeout=150, env={**os.environ, **(env or {})})
+        if r.returncode not in (0, 1, 3):   # 3: nothing could be graded, which is an answer of its own
+            raise SystemExit(f"catalog_walk: watch exited {r.returncode}: {r.stderr[-400:]}")
+        return said(json.loads(r.stdout))
 
     results: dict[str, Said] = {}
-    with python_builds() as (base, nothing, cases), fat_header() as fat, wrong_tool() as tool, \
+    with python_builds() as (base, down, cases), fat_header() as fat, wrong_tool() as tool, \
             paid_402(other_terms) as other, ExitStack() as slow, \
             paid_402(extensions=BAZAAR_CLEAN) as bazaar, paid_402(extensions=BAZAAR_BODYFIELDS) as fields, \
             paid_402() as takes_post, paid_402(post=400) as refuses_post, declared_body() as request, \
             paid_402(accept=WRONG_DOMAIN) as wrong, tempfile.TemporaryDirectory() as lists:
         job("x402conf-svm mcp", command, ["x402conf-svm", "mcp", "--url", tool, "--tool", "forecast", "--no-initialize"])
         job("x402conf live", command, ["x402conf", "live", base])
-        job("x402conf live", command, ["x402conf", "live", nothing])
+        job("x402conf live", command, ["x402conf", "live", down])
         for name in ("x402conf resource", "x402conf-svm resource", "x402conf-svm live"):
             url = ["--url"] if name.startswith("x402conf-svm") else []
             job(name, command, [*name.split(), *url, f"{base}/paid"])
@@ -774,6 +798,11 @@ def run_all() -> dict[str, Said]:
                 job(name, command, [*name.split(), *url, refuses_post, "--method", "POST", "--body", request])
             # XC-406. P17: a seller's list whose row is right, and one with the price the route had before
             if name == "x402conf resource":
+                # XC-379. watch grades the same GET; each run gets a state file of its own, so each is a first run
+                late = slow.enter_context(paid_402(first_wait=10.5))
+                for n, at in enumerate((f"{base}/paid", fat, other, late, bazaar, fields, wrong,
+                                        *(c["url"] for c in cases if c["kind"] == "p"))):
+                    job("x402conf watch", watched, at, str(Path(lists) / f"watch-{n}.json"))
                 for amount in (OFFER["amount"], "1"):
                     job(name, command, [*name.split(), "--advertised", advertised_list(lists, takes_post, amount)])
             for c in cases:

@@ -1,0 +1,42 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "A 503, a non-JSON page or a truncated `/settle` body never becomes a credit, and the payment stays retryable until a well-formed answer credits it once",
+ "fix": "docs/FIXES.md#f9",
+ "failed_ids": [
+  "F9"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.Offline.test_guard_never_credits_503_non_json_or_truncated_and_retries",
+  "faulty": "guard:guard_trust_any_status",
+  "expect_failed": [
+   "F9"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F9",
+   "check": "A 503, a non-JSON page or a truncated `/settle` body never becomes a credit, and the payment stays retryable until a well-formed answer credits it once",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "broken_transport_credit": {
+     "http503": true,
+     "non_json": false,
+     "truncated": false
+    },
+    "retries_after": [
+     false,
+     false
+    ]
+   }
+  }
+ ]
+}

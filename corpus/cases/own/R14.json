@@ -1,0 +1,72 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A crash after `/settle` succeeds and before the response is delivered (the probe kills the server at both points, restarts it and presents the same payment) ends with one settlement, no new request for payment, and a defined outcome: delivered once from an idempotency record, or refused with the transaction, payment id, signature or nonce surfaced for reconciliation",
+ "fix": "docs/FIXES.md#r14",
+ "failed_ids": [
+  "R14"
+ ],
+ "regression": {
+  "control": "ts:R14 control: a server with a durable idempotency record passes",
+  "faulty": "ts:R14 catches a server whose idempotency record is in memory only",
+  "expect_failed": [
+   "R14"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R14",
+   "check": "A crash after `/settle` succeeds and before the response is delivered (the probe kills the server at both points, restarts it and presents the same payment) ends with one settlement, no new request for payment, and a defined outcome: delivered once from an idempotency record, or refused with the transaction, payment id, signature or nonce surfaced for reconciliation",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "graded_on": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "crash_points": {
+     "settle": {
+      "crash_after": "/settle committed, before it answered the server",
+      "payment_identifier": "sent",
+      "first_attempt": "no response (server killed)",
+      "settlements": 1,
+      "settle_calls_after_restart": 1,
+      "after_restart": {
+       "status": 402,
+       "outcome": "asked to pay again",
+       "surfaced": [],
+       "body": "{}"
+      },
+      "problems": [
+       "it called /settle again for a payment that had already settled",
+       "it answered 402 to a payment that had settled: the client is asked to pay again for what it bought"
+      ]
+     },
+     "response": {
+      "crash_after": "/settle answered success, at the first byte of the response",
+      "payment_identifier": "sent",
+      "first_attempt": "no response (server killed)",
+      "settlements": 1,
+      "settle_calls_after_restart": 1,
+      "after_restart": {
+       "status": 402,
+       "outcome": "asked to pay again",
+       "surfaced": [],
+       "body": "{}"
+      },
+      "problems": [
+       "it called /settle again for a payment that had already settled",
+       "it answered 402 to a payment that had settled: the client is asked to pay again for what it bought"
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

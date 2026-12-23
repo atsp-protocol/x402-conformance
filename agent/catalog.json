@@ -2009,10 +2009,10 @@
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "**What failed.** An unpaid `GET` of your paid URL wasn't answered with HTTP 402. A 200 means content is served without\npayment; a 5xx means the route is broken; and a 409, 404 or other answer that still carries a `PAYMENT-REQUIRED` header or\nan x402 body is a paywall that answers with the wrong status.\n**How to fix it.** Put the payment middleware in front of the route and check the URL.\n**Not a paid route at this time.** A 3xx, or a 4xx other than 402, with no `PAYMENT-REQUIRED` header and no x402 object in\nits body (no `x402Version` with `accepts` or `error`) is graded not applicable, with the warning \"not a paid route at this\ntime\": the route has stopped charging, moved, or does not exist. The run's summary does not count it as a failure. The\ndetail keeps the status, content type and the first 512 bytes of the body, so you can see which it was. Still P1 errors:\na 2xx, a 5xx, a non-402 answer with a `PAYMENT-REQUIRED` header, and a non-402 answer whose body is an x402 object.",
+        "text": "**What failed.** An unpaid `GET` of your paid URL wasn't answered with HTTP 402. A 200 means content is served without\npayment; a 5xx means the route is broken; and a 409, 404 or other answer that still carries a `PAYMENT-REQUIRED` header or\nan x402 body is a paywall that answers with the wrong status.\n**How to fix it.** Put the payment middleware in front of the route and check the URL.\n**No answer.** When no HTTP status came back at all (nothing in 15 seconds, a refused connection, a name that doesn't resolve,\na TLS failure), P1 is not graded: `not_graded` in the detail says why and `waited_s` for how long. That is no pass. The\nAction fails, `--fail-on-error` ends with exit code 2 and nothing is listed. Any status at all is an answer and is graded.\n**Not a paid route at this time.** A 3xx, or a 4xx other than 402, with no `PAYMENT-REQUIRED` header and no x402 object in\nits body (no `x402Version` with `accepts` or `error`) is graded not applicable, with the warning \"not a paid route at this\ntime\": the route has stopped charging, moved, or does not exist. The run's summary does not count it as a failure. The\ndetail keeps the status, content type and the first 512 bytes of the body, so you can see which it was. Still P1 errors:\na 2xx, a 5xx, a non-402 answer with a `PAYMENT-REQUIRED` header, and a non-402 answer whose body is an x402 object.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p1"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
+      "where_it_runs": "`x402conf resource`, `x402conf watch`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -2034,6 +2034,7 @@
       "statuses": [
         "pass",
         "fail",
+        "unsupported",
         "not_applicable"
       ]
     },
@@ -2114,7 +2115,7 @@
         "text": "**What failed.** Your 402 carries the terms twice, in the `PAYMENT-REQUIRED` header and in a JSON body with `accepts[]`,\nand an offer in the body states another `network`, `asset`, `payTo` or amount than every offer of the header. It is a\nwarning: the pinned spec puts the terms in the header and has no rule for the body.\n**Why it matters.** A crawler or a simple client that reads only the body is told a price or a recipient that your\nserver does not hold it to. It declines a route it could afford, or signs terms the server then refuses.\n**How to fix it.** Build the body from the same object as the header, or send no terms in the body at all: an empty\nobject, or an error message, misleads nobody. A V1 body beside a V2 header must state the same amount and recipient.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p11"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
+      "where_it_runs": "`x402conf resource`, `x402conf watch`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -2168,7 +2169,7 @@
         "text": "**What failed.** The unpaid request was answered 402, and the answer took more than 10 seconds. It is a warning: the\npinned spec sets no time for the 402 (`maxTimeoutSeconds` bounds the payment, not the wait for the challenge).\n**Why it matters.** Many clients and agents stop waiting after 10 seconds. They never see your price and record the\nroute as dead, and a catalogue that probes it does the same.\n**How to fix it.** Answer the 402 before any slow work: it needs only the route's price, not the handler. On a host\nthat sleeps when idle, keep an instance warm or wake it on a schedule, and measure the first request after an idle hour.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p12"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
+      "where_it_runs": "`x402conf resource`, `x402conf watch`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -2224,7 +2225,7 @@
         "text": "**What failed.** The bazaar declaration in your 402 holds one of two known traps: a member named `bodyFields`, in the\nexample (`info`) or in your schema's properties, or a NUL escape in a `pattern` of your schema. It is a warning: P9\nholds the example to your own schema, and your schema allows it.\n**Why it matters.** The pinned bazaar extension names the request body's fields `body` and `bodyType`. A catalogue that\nreads the extension's own shape finds no body under `bodyFields` and lists nothing, without an error you would see.\nSome validators refuse a schema whose pattern holds a NUL escape, and the route is left out of the index.\n**How to fix it.** Name the fields `body` and `bodyType`, as the extension does. Write a pattern without a NUL: if the\npoint is \"no control characters\", say which characters are allowed instead.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p13"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, when the 402 carries the bazaar extension",
+      "where_it_runs": "`x402conf resource`, `x402conf watch`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, when the 402 carries the bazaar extension",
       "route": {
         "kinds": [
           "live_read_only",
@@ -2338,7 +2339,7 @@
         "text": "**What failed.** An EVM `exact` offer in your 402 states an EIP-712 `name` or `version` in `extra` that is not the one\nits token contract signs under. The result names the offer, what it states, and what the contract was read to hold.\n**Why it matters.** The buyer signs the payment over the domain your offer states, and the token contract checks the\nsignature against its own. They differ, so every payment for that offer is refused, and nothing tells the buyer why. It\nhappens when the name is copied from an example: USDC signs as `USDC` on Base Sepolia and as `USD Coin` on Base.\n**How to fix it.** State the token's own values. Read them from the contract on the network you offer, `name()` and\n`version()`, or take them from the table in `src/x402conf/token_domains.py`, where each row names the block it was read\nat. If you offer on a testnet and on mainnet, set them per network and never share one constant between the two.\nThis check fails as an error. It decides no listing in the matrix.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p15"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, when an EVM exact offer names a token whose signing name the suite has read from its contract",
+      "where_it_runs": "`x402conf resource`, `x402conf watch`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, when an EVM exact offer names a token whose signing name the suite has read from its contract",
       "route": {
         "kinds": [
           "live_read_only",
@@ -2449,7 +2450,7 @@
         "text": "**What failed.** The 402 carried no `PAYMENT-REQUIRED` header (V2) and no V1 `PaymentRequired` JSON body, or the header\nisn't base64-encoded JSON.\n**How to fix it.** V2 servers send the `PaymentRequired` object base64-encoded in `PAYMENT-REQUIRED` (V2 HTTP\ntransport). If a proxy strips custom headers, allow it, and expose it to browsers with\n`Access-Control-Expose-Headers: PAYMENT-REQUIRED`.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p2"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
+      "where_it_runs": "`x402conf resource`, `x402conf watch`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -2510,7 +2511,7 @@
         "text": "**What failed.** The `PaymentRequired` object has no `x402Version` of 1 or 2, no `resource.url` (V2), or an empty\n`accepts`; or a V2 object was found in the body instead of the header.\n**How to fix it.** Follow V2 §5.1.2: `{\"x402Version\": 2, \"resource\": {\"url\": ...}, \"accepts\": [...]}`.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p3"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, `x402conf-svm mcp` (the offer of a paid tool), Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
+      "where_it_runs": "`x402conf resource`, `x402conf watch`, `x402conf-svm resource`, `x402conf-svm live`, `x402conf-svm mcp` (the offer of a paid tool), Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -2571,7 +2572,7 @@
         "text": "**What failed.** An `accepts` entry lacks `scheme`, `network`, `asset`, `payTo`, `amount` (V2; `maxAmountRequired` in\nV1) or `maxTimeoutSeconds`, or has the wrong type: the amount must be a string of atomic units (`\"10000\"`, not\n`\"0.01\"`, and without a leading zero: `\"010000\"` is no canonical number, and F1 has a facilitator refuse it), the network a\nCAIP-2 ID in V2, the timeout a positive integer. Exact offers on XRPL (`xrpl:`) follow the\nXRPL exact scheme instead: native XRP (`asset` `\"XRP\"`) is an integer string of drops (`\"1000000\"` is 1 XRP), and an\nissued currency (`asset` a 3-character code or 40 hex characters) is its decimal value (`\"10.5\"`, `\"0.01\"`): digits, at\nmost one `.`, digits after it, no sign, above 0.\n**Warnings that do not fail P4.** An XRPL issued-currency value in exponent notation (`\"1e-2\"`): the scheme shows only\nplain decimals, so write `\"0.01\"`. A decimal amount on a network the pinned spec has no scheme document for: the suite\ncannot tell whether that network defines decimal amounts, so it names the network and does not grade the format.\nAn amount of zero written as an integer string (`\"0\"`), in V2 or V1, outside the XRPL exact scheme: it is in atomic\nunits, and V2 5.1.2 of the pinned spec does not say whether zero is allowed, so the suite names the entry and does not\nfail it; `\"0.0\"`, a negative or missing amount still fail.\nAn `exact` offer whose `payTo` is no address on its network (`0x` and 40 hexadecimal digits on EVM, 32 bytes in base58 on\nSolana), or is the zero address: V2 5.1.2 allows \"a recipient wallet address or role constant\", so a word is not wrong by the\ntext, but a stock client can't pay to it, and a payment to the zero address fails or is lost. Put your own address there.\n**How to fix it.** Let your x402 SDK build the requirements from a route config rather than writing them by hand.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p4"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, `x402conf-svm mcp` (the offer of a paid tool), Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
+      "where_it_runs": "`x402conf resource`, `x402conf watch`, `x402conf-svm resource`, `x402conf-svm live`, `x402conf-svm mcp` (the offer of a paid tool), Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -2633,7 +2634,7 @@
         "text": "**What failed.** A scheme-specific field is missing. EVM `exact` with EIP-3009 (the default transfer method) needs\n`extra.name` and `extra.version`, the token's EIP-712 domain; Solana `exact` needs `extra.feePayer`.\n**Why it matters.** Without them a client can't build a payment that verifies.\n**How to fix it.** For USDC on Base Sepolia, `\"extra\": {\"name\": \"USDC\", \"version\": \"2\"}`. For Solana, take the fee\npayer from your facilitator's `GET /supported`.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p5"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, `x402conf-svm mcp` (the offer of a paid tool), Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
+      "where_it_runs": "`x402conf resource`, `x402conf watch`, `x402conf-svm resource`, `x402conf-svm live`, `x402conf-svm mcp` (the offer of a paid tool), Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -2684,7 +2685,7 @@
         "text": "**What failed.** The base64 `PAYMENT-REQUIRED` header is larger than 8 KB (warning) or 16 KB (error).\n**Why it matters.** Common proxies, CDNs and servers cap header size around 8-16 KB; past the cap the 402 is dropped or\nreplaced with a 4xx/5xx, and clients never see the offer. One client limit: aiohttp 3.14.5 rejects by default a header whose name and value together exceed 8190 bytes (max_field_size; its pure-Python parser counts the whole line), so a PAYMENT-REQUIRED value above 8172 to 8174 bytes is refused; P6's thresholds stay 8 KB and 16 KB.\n**How to fix it.** Offer fewer `accepts` entries per route, keep `description` and extension `info` short, and move large\nschemas (Bazaar `outputSchema` and the like) out of the header into the response body or a linked document.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p6"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
+      "where_it_runs": "`x402conf resource`, `x402conf watch`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -2745,7 +2746,7 @@
         "text": "**What failed.** An offer whose scheme defaults to a non-authorization flow (`upto` on Solana defaults to escrow) has no\n`extra.paymentFlow`.\n**Why it matters.** V2 §6.1 says `extra.paymentFlow` MUST be present when the flow isn't authorization, and clients and\nfacilitators that read it fall back to authorization semantics when it's absent. It's a warning because the upto SVM\nscheme text allows omitting it.\n**How to fix it.** Set `extra.paymentFlow` (`\"upfront\"` or `\"escrow\"`) on every such offer.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p7"
       },
-      "where_it_runs": "`x402conf resource`, `x402conf-svm resource`, `x402conf-svm live`, `x402conf-svm mcp` (the offer of a paid tool), Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
+      "where_it_runs": "`x402conf resource`, `x402conf watch`, `x402conf-svm resource`, `x402conf-svm live`, `x402conf-svm mcp` (the offer of a paid tool), Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
       "route": {
         "kinds": [
           "live_read_only",
@@ -2807,7 +2808,7 @@
         "text": "**What failed.** The 402 carries the bazaar discovery extension, and its `info` (usually the `info.input` example: the\nquery parameters, body or tool arguments) does not validate against the `schema` it ships with. The result lists each\nproblem with its path, for example `at /input/queryParams/limit: \"3\" is not of type integer`. An external `$ref` or\n`$id`, or a `$schema` other than Draft 2020-12, fails too.\n**Why it matters.** The bazaar extension says facilitators must validate `info` against `schema` before cataloging. An\nexample that fails its own schema can keep the endpoint out of a discovery catalog, and agents that build calls from\nthe schema and the example get two different answers.\n**How to fix it.** Make the example match the schema (send `3`, not `\"3\"`, for an integer), or change the schema to\nwhat the endpoint really accepts (query string values are strings, so `type: string` is also a valid choice). Keep\n`$ref` same-document (`#/...`).",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p9"
       },
-      "where_it_runs": "`x402conf resource`, when the 402 carries the bazaar extension",
+      "where_it_runs": "`x402conf resource`, `x402conf watch`, when the 402 carries the bazaar extension",
       "route": {
         "kinds": [
           "live_read_only"
@@ -4475,12 +4476,14 @@
       "released_in": "v1.8.0",
       "status": "active",
       "controls": [
-        "ts:R27 control: a server that refuses a failed /verify without serving, settling or executing passes"
+        "ts:R27 control: a server that refuses a failed /verify without serving, settling or executing passes",
+        "ts:R27 control: a server that holds a payment and its payer while its /verify hangs passes"
       ],
       "faulty_builds": [
         "ts:R27 catches a server that serves content after a failed /verify",
         "ts:R27 catches a server that calls /settle after a failed /verify",
-        "ts:R27 catches a server whose handler runs before the paywall on a failed /verify"
+        "ts:R27 catches a server whose handler runs before the paywall on a failed /verify",
+        "ts:R27 catches a holding server that serves content on a later fault"
       ],
       "title": "A `/verify` timeout, 502, non-JSON, truncated body, dropped connection or `isValid:false` gets no content, no success PAYMENT-RESPONSE, no `/settle` call and no handler execution; a control that refuses cleanly passes",
       "spec": {
@@ -5273,7 +5276,7 @@
         "py:tests.test_live.Live.test_s_all_pass_on_conformant_body"
       ],
       "faulty_builds": [
-        "py:tests.test_live.Live.test_s0_unreachable_is_a_check"
+        "py:tests.test_live.Live.test_s0_a_200_whose_body_is_no_json"
       ],
       "title": "`GET /supported` answers HTTP 200 with a JSON object",
       "spec": {
@@ -5294,7 +5297,7 @@
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "**What failed.** `GET <facilitator>/supported` didn't answer HTTP 200 with a JSON object: a timeout, DNS or TLS error,\na non-2xx status, a body over 1 MiB or a body that isn't a JSON object. No other S check could run.\n**How to fix it.** Check the URL is the facilitator's base URL (the suite appends `/supported`). Serve `/supported`\nwith `content-type: application/json`. If the endpoint answers 401 or 403 because it needs credentials (Coinbase CDP,\nfor example), set `X402C_FACILITATOR_AUTHORIZATION` to the full `Authorization` header value and\n`X402C_FACILITATOR_AUTH_HOST` to the facilitator's host name. The credential goes to that host only and is never\nprinted.",
+        "text": "**What failed.** `GET <facilitator>/supported` didn't answer HTTP 200 with a JSON object: a non-2xx status, a body over\n1 MiB or a body that isn't a JSON object. No other S check could run. When no HTTP status came back at all (a timeout, a\nrefused connection, a DNS or TLS error), S0 is not graded and says why in `not_graded`; that is no pass, as under [P1](#p1).\n**How to fix it.** Check the URL is the facilitator's base URL (the suite appends `/supported`). Serve `/supported`\nwith `content-type: application/json`. If the endpoint answers 401 or 403 because it needs credentials (Coinbase CDP,\nfor example), set `X402C_FACILITATOR_AUTHORIZATION` to the full `Authorization` header value and\n`X402C_FACILITATOR_AUTH_HOST` to the facilitator's host name. The credential goes to that host only and is never\nprinted.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#s0"
       },
       "where_it_runs": "`x402conf live`, Action `facilitators`, `x402conf demo` (the demo's own server)",
@@ -5314,7 +5317,8 @@
       },
       "statuses": [
         "pass",
-        "fail"
+        "fail",
+        "unsupported"
       ]
     },
     {

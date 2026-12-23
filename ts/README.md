@@ -172,11 +172,12 @@ the same message for node:test. `saveReport(report, { dir?, share?, stack? })` w
 and the share link. `checkPaymentRequired(url)` is exported here too.
 
 **In your own server.** `x402-conformance-svm/monitor` counts how your payments end (settled, refused or unknown), from the
-SDK's two settle hooks. It sends nothing and is no check:
+SDK's two settle hooks. It is no check, and it sends nothing unless you set an address and a key for
+`x402-conformance-svm/monitor-hosted`:
 [docs/MONITOR.md](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/MONITOR.md).
 
-**Exit codes.** 0 nothing failed; 1 a check failed; 2 usage error, or the run couldn't complete (a port in use, your server
-exited or never answered); 3, only with `--fail-on-unsupported`, unsupported: your server offers no network the probe grades, or a check could not run
+**Exit codes.** 0 nothing failed; 1 a check failed; 2 usage error, the paid address gave no answer (`resource`), or the run couldn't
+complete (a port in use, your server exited or never answered); 3, only with `--fail-on-unsupported`, unsupported: your server offers no network the probe grades, or a check could not run
 (R11f without `@x402/extensions` and `viem`), or R3-R9 never reached the fault they test (no `/settle` call), or the route
 answered a redirect, which no probe follows; a failed
 check takes precedence: any failure exits 1, whatever else is unsupported. Without `--fail-on-unsupported` a run with

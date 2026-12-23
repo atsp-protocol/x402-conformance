@@ -12,9 +12,12 @@ Apache-2.0. Repository: https://github.com/atsp-protocol/x402-conformance
 - [agent/index.json](https://atsp-protocol.github.io/x402-conformance/agent/index.json): everything an agent needs, in one file.
 - [agent/adopt.json](https://atsp-protocol.github.io/x402-conformance/agent/adopt.json): the adoption workflow: a pull request that adds the checks
   to CI and nothing else; a public listing is a second pull request, only if the user wants one.
+- [agent/adopt-2.json](https://atsp-protocol.github.io/x402-conformance/agent/adopt-2.json): its second version, for an agent built today: it can be
+  interrupted and resumed.
 - [agent/catalog.json](https://atsp-protocol.github.io/x402-conformance/agent/catalog.json): every check in full: its spec text and source, its fix, how
   it runs, what it needs and the results it can give; also at the MCP resources x402://agent/catalog and x402://checks/{id}.
 - [agent/schemas/adopt.schema.json](https://atsp-protocol.github.io/x402-conformance/agent/schemas/adopt.schema.json): the workflow's JSON Schema.
+- [agent/schemas/adopt-2.schema.json](https://atsp-protocol.github.io/x402-conformance/agent/schemas/adopt-2.schema.json): the second version's JSON Schema.
 - [AGENTS.md](https://atsp-protocol.github.io/x402-conformance/agent/AGENTS.md): how an agent should work in this repository.
 - As a skill, for agents that read the open Agent Skills format (agentskills.io): `npx skills add atsp-protocol/x402-conformance`. That installer is another party's program, Vercel's `skills`, and it reports each install to its maker, without personal data by its own page; set `DISABLE_TELEMETRY=1` to turn that off, which turns off its security audits as well.
 

@@ -1,0 +1,61 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "`/verify` and `/settle` reject an EIP-3009 authorization signed over an EIP-712 domain without `chainId`, made for one network and replayed on another (a real signature from a throwaway key made per run)",
+ "fix": "docs/FIXES.md#f14a",
+ "failed_ids": [
+  "F14a"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.Offline.test_f14a_reference_rejects_chainless_domain_replay",
+  "faulty": "fault:chainless_domain",
+  "expect_failed": [
+   "F14a"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F14a",
+   "check": "`/verify` and `/settle` reject an EIP-3009 authorization signed over an EIP-712 domain without `chainId`, made for one network and replayed on another (a real signature from a throwaway key made per run)",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network_a": "eip155:84532",
+    "network_b": "eip155:11155111",
+    "signer": "<hex>",
+    "chainless_domain": {
+     "name": "USDC",
+     "version": "2",
+     "verifyingContract": "<hex>"
+    },
+    "control_on_a": {
+     "verify": {
+      "isValid": true
+     },
+     "settle": {
+      "success": true,
+      "transaction": "<redacted>",
+      "network": "eip155:84532"
+     }
+    },
+    "replay_on_b": {
+     "verify": {
+      "isValid": true
+     },
+     "settle": {
+      "success": true,
+      "transaction": "<redacted>",
+      "network": "eip155:11155111"
+     }
+    }
+   }
+  }
+ ]
+}

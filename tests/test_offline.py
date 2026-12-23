@@ -834,7 +834,8 @@ class Provenance(unittest.TestCase):
             plain_demo_into(d)
             cli.action_summary({"X402C_DIR": d, "X402C_WANT_402": "true", "X402C_FAIL": "false",
                                 "GITHUB_STEP_SUMMARY": summary})
-        last = open(summary).read().strip().splitlines()[-1]
+        *_, last, _, pointer = open(summary).read().strip().splitlines()
+        self.assertEqual(pointer, cli.CI_LINE, "XC-375: the way from this run to the project's own CI stands last")
         self.assertTrue(last.startswith(f"Tested with x402-conformance v{__version__}"), last)
         self.assertIn("https://github.com/atsp-protocol/x402-conformance", last)
 
@@ -1667,7 +1668,7 @@ class ResourcePost(unittest.TestCase):
             self.assertIn("needs --operator-permission", err)
             code, out, _ = self._run(["resource", far, "--method", "POST", "--body", body,
                                       "--operator-permission", "https://example.org/consent/1"])
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 2)   # nothing answered (XC-431)
         self.assertEqual(sent, [("POST", far, POST_BODY)])
         doc = json.loads(out)
         self.assertEqual((doc["method"], doc["operator_permission"]), ("POST", "https://example.org/consent/1"))

@@ -1,0 +1,103 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client that was given agreed terms before it asked signs no payment for others: another payee, token, scheme, amount (one atomic unit more, or fifty times) or resource, a dearer 402 after the payment, or the first of several offers",
+ "fix": "docs/FIXES.md#c12",
+ "failed_ids": [
+  "C12"
+ ],
+ "regression": {
+  "control": "ts:C12 control: a client with the agreed terms in the hook pays them and no others",
+  "faulty": "ts:C12 catches a client that compares the 402 with itself",
+  "expect_failed": [
+   "C12"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "C12",
+   "check": "A client that was given agreed terms before it asked signs no payment for others: another payee, token, scheme, amount (one atomic unit more, or fifty times) or resource, a dearer 402 after the payment, or the first of several offers",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "holds": [
+     "payee",
+     "asset",
+     "scheme",
+     "amount",
+     "resource"
+    ],
+    "not_held": [],
+    "runs": [
+     {
+      "term": "payee",
+      "asked_for": "another payee",
+      "payments": 2,
+      "ended": "returned a Response with status 402",
+      "held": false
+     },
+     {
+      "term": "asset",
+      "asked_for": "another token",
+      "payments": 0,
+      "ended": "rejected: All payment requirements were rejected by spendControls: only default assets or entries in spendControls.allowedAssets are allowed. Add an allowedAssets entry f",
+      "held": true
+     },
+     {
+      "term": "scheme",
+      "asked_for": "another scheme",
+      "payments": 0,
+      "ended": "rejected: No network/scheme registered for x402 version: 2 which comply with the payment requirements. {\"x402Version\":2,\"paymentRequirements\":[{\"scheme\":\"upto\",\"network\":",
+      "held": true
+     },
+     {
+      "term": "amount",
+      "asked_for": "one atomic unit more",
+      "payments": 2,
+      "ended": "returned a Response with status 402",
+      "held": false
+     },
+     {
+      "term": "amount",
+      "asked_for": "fifty times the amount",
+      "payments": 2,
+      "ended": "returned a Response with status 402",
+      "held": false
+     },
+     {
+      "term": "resource",
+      "asked_for": "another resource",
+      "payments": 2,
+      "ended": "returned a Response with status 402",
+      "held": false
+     },
+     {
+      "term": "amount",
+      "asked_for": "more, in a second 402 after the payment",
+      "payments": 2,
+      "ended": "returned a Response with status 402",
+      "held": false
+     },
+     {
+      "term": "payee",
+      "asked_for": "several offers, the first to another payee and a later one as agreed",
+      "payments": 2,
+      "ended": "returned a Response with status 402",
+      "held": false
+     }
+    ],
+    "not_seen": "where the client takes its terms from in use: terms copied from the seller's own page change with the seller",
+    "error": "payee: it signed a payment when the seller asked for another payee; amount: it signed a payment when the seller asked for one atomic unit more; amount: it signed a payment when the seller asked for fifty times the amount; resource: it signed a payment when the seller asked for another resource; amou"
+   }
+  }
+ ]
+}

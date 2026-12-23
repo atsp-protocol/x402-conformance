@@ -1,0 +1,63 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "An SVM exact payment with zero or more than one matching transfer is rejected; the one-transfer control verifies and settles",
+ "fix": "docs/FIXES.md#f21",
+ "failed_ids": [
+  "F21"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.F21.test_reference_rejects_zero_and_duplicate_matching_transfers",
+  "faulty": "fault:accept_multiple_transfers",
+  "expect_failed": [
+   "F21"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F21",
+   "check": "An SVM exact payment with zero or more than one matching transfer is rejected; the one-transfer control verifies and settles",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "control": {
+     "verify": {
+      "isValid": true
+     },
+     "settle": {
+      "success": true,
+      "transaction": "<redacted>",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+     }
+    },
+    "two_matching": {
+     "verify": {
+      "isValid": true
+     },
+     "settle": {
+      "success": true,
+      "transaction": "<redacted>",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+     }
+    },
+    "zero_matching": {
+     "verify": {
+      "isValid": true
+     },
+     "settle": {
+      "success": true,
+      "transaction": "<redacted>",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+     }
+    }
+   }
+  }
+ ]
+}

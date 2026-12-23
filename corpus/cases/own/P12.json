@@ -1,0 +1,35 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-402",
+ "target": "loopback",
+ "expected": "The first 402 arrives within 10 seconds of the unpaid request (warning)",
+ "fix": "docs/FIXES.md#p12",
+ "failed_ids": [
+  "P12"
+ ],
+ "regression": {
+  "control": "py:tests.test_challenge_checks.Challenge.test_a_warning_on_a_new_check_leaves_the_exit_code_as_it_was",
+  "faulty": "py:tests.test_challenge_checks.Challenge.test_a_402_after_more_than_ten_seconds_fails_p12_as_a_warning",
+  "expect_failed": [
+   "P12"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "P12",
+   "check": "The first 402 arrives within 10 seconds of the unpaid request (warning)",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "ms": 10001,
+    "limit_ms": 10000
+   }
+  }
+ ]
+}

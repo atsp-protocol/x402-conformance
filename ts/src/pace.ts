@@ -48,6 +48,12 @@ export function noAnswer(e: unknown): string {
   return `${err.name}: ${err.message}${cause}`.slice(0, 200);
 }
 
+const left = new WeakMap<object, number>();
+
+/** When the request of this answer left, after its wait (Date.now()); undefined when no paced fetch sent it. The pause is
+ * this suite's and not the seller's, so fetch402 measures from here (XC-426). */
+export const leftAt = (r: object): number | undefined => left.get(r);
+
 export function createPacedFetch(opts: PaceOptions = {}): PacedFetch {
   const gap = opts.minIntervalMs ?? DEFAULT_MIN_INTERVAL_MS;
   if (!(gap >= 0)) throw new RangeError("--min-interval must be 0 or more seconds");
@@ -87,12 +93,15 @@ export function createPacedFetch(opts: PaceOptions = {}): PacedFetch {
     // XC-142: never follow a redirect. fetch would send the follow-up inside this call, uncounted, unspaced and unlogged,
     // possibly to another origin; with 'manual' the 3xx is the answer, its Location is kept, and nothing is sent to it.
     let r: Response;
+    const leaves = Date.now();
     try {
       r = await base(input, { ...init, redirect: "manual" });
     } catch (e) {
+      if (e && typeof e === "object") left.set(e, leaves);
       entry.error = noAnswer(e);
       throw e;
     }
+    left.set(r, leaves);
     entry.status = r.status;
     if (r.status >= 300 && r.status < 400) entry.location = r.headers.get("location");
     return r;

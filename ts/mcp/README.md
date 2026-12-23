@@ -62,11 +62,17 @@ JSON body of the route and in `_meta["x402-conformance/payment-state"]` of the t
 | `retry_same_payment`, `retry_after_s` | send the same payment again, and when |
 | `code`, `valid_until` | a code for one free run, and how long it is good |
 
+- `not_charged`: no money moved. That is also the answer when the address you named gave no answer to the first request: a
+  timeout, a refused connection, a name that doesn't resolve. Nothing was graded and nothing was charged. Your payment isn't
+  used. It ends by itself at its `validBefore`, or with its blockhash on Solana, and until then you can send it again, for this
+  address or another one. Any HTTP status is an answer: the run is made and charged, and it costs the same when it fails.
 - `unknown`: the facilitator's answer was lost or the settlement is still under way. Do not make a second payment. Look at
   the transaction or your balance, and send the same payment again.
 - `settled`: the payment was charged. If the result did not reach you, send the same payment again within ten minutes: it
   is refused with a `code`. Send the code instead of a payment, in the header `X402-FREE-RUN-CODE` or as
   `_meta["x402-conformance/free-run-code"]`, for one free run of any URL.
+  The server keeps no transaction. To find it: on an EVM network look for the nonce of your own authorization at the token's
+  contract, on Solana for the transaction you signed.
 - The answer to a payment that was sent before can carry `run_id`: the `X-Request-Id` of the request whose run it belongs to.
   Every answer of the server carries that header.
 - What stays: if you leave, or the container dies, while the settlement is under way, you can be charged without an answer.
@@ -123,7 +129,7 @@ or later, installed next to them; both are optional peer dependencies.
 ## The corpus
 
 A failing report can become an anonymised case in the public
-[corpus of real x402 failures](https://github.com/atsp-protocol/x402-conformance/tree/main/corpus).
+[corpus of recorded x402 failures](https://github.com/atsp-protocol/x402-conformance/tree/main/corpus).
 `x402_share_case` prepares it and returns the link; the user reviews it and submits it, or doesn't. Every report names
 the entry point that produced it (`via: mcp`, `ai-sdk` or `langchain`) in the report and the User-Agent; there's no
 other identifier and no telemetry.

@@ -173,3 +173,4 @@ def pytest_terminal_summary(terminalreporter: Any, exitstatus: int, config: pyte
                       f"{C.LINKS['contribute']}")
     else:
         tr.write_line(f"All passed. Add the badge to your README: {C.LINKS['badge']}")
+    tr.write_line(C.CI_LINE)

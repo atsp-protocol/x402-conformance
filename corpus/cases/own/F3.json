@@ -1,0 +1,43 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "The same payload settled twice succeeds at most once",
+ "fix": "docs/FIXES.md#f3",
+ "failed_ids": [
+  "F3"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.Offline.test_reference_passes_all",
+  "faulty": "fault:no_dup_cache",
+  "expect_failed": [
+   "F3"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F3",
+   "check": "The same payload settled twice succeeds at most once",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "first": {
+     "success": true,
+     "transaction": "<redacted>",
+     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+    },
+    "second": {
+     "success": true,
+     "transaction": "<redacted>",
+     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+    }
+   }
+  }
+ ]
+}

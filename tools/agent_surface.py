@@ -19,6 +19,7 @@ CI runs --check, and tests/test_agent_surface.py shows that it fails on a stale 
 from __future__ import annotations
 
 import argparse
+import copy
 import importlib
 import json
 import os
@@ -790,7 +791,9 @@ def step_problems(steps: list[dict[str, Any]], templates: dict[str, str]) -> lis
     return problems
 
 
-def _placeholders(steps: list[dict[str, object]], templates: dict[str, str]) -> dict[str, object]:
+def _placeholders(steps: list[dict[str, Any]], templates: dict[str, str], again: bool = False) -> dict[str, Any]:
+    known = {**PLACEHOLDERS, **(PLACEHOLDERS_AGAIN if again else {})}
+    resolve = {**RESOLVE, **(RESOLVE_AGAIN_STEP if again else {})}
     used: dict[str, set[str]] = {}
 
     def scan(text: str, where: str) -> None:
@@ -803,23 +806,24 @@ def _placeholders(steps: list[dict[str, object]], templates: dict[str, str]) -> 
                 scan(arg, f"step:{step['id']}")
         for w in step["writes"]:
             scan(w["path"], f"step:{step['id']}")
-        verify = step["verify"]
-        for arg in verify["command"]:
+        asked = [step["verify"], step.get("done_when", {}), *step.get("receipt", []),
+                 *(entry["look"] for entry in step.get("recover", []))]
+        for arg in (a for q in asked for a in q.get("command", [])):
             scan(arg, f"step:{step['id']}")
     for name, text in templates.items():
         scan(text, f"template:{name}")
-    unknown = sorted(set(used) - set(PLACEHOLDERS))
+    unknown = sorted(set(used) - set(known))
     if unknown:
         raise SystemExit(f"agent_surface: undeclared placeholders: {', '.join(unknown)}")
-    unused = sorted(set(PLACEHOLDERS) - set(used))
+    unused = sorted(set(known) - set(used))
     if unused:
         raise SystemExit(f"agent_surface: declared placeholders never used: {', '.join(unused)}")
-    return {name: {"description": PLACEHOLDERS[name][0], "example": PLACEHOLDERS[name][1],
-                   "resolve": RESOLVE[name][0], "check": {"pattern": RESOLVE[name][1]},
+    return {name: {"description": known[name][0], "example": known[name][1],
+                   "resolve": resolve[name][0], "check": {"pattern": resolve[name][1]},
                    "used_by": sorted(used[name])} for name in sorted(used)}
 
 
-def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object]]) -> dict[str, object]:
+def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, Any]], again: bool = False) -> dict[str, Any]:
     return {
         "schema": "x402-conformance.adoption/1",
         "suite": {
@@ -875,7 +879,7 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
                 "never": "the agent never stars without the star consent, and never offers a second time",
             },
         },
-        "placeholders": _placeholders(steps, templates),
+        "placeholders": _placeholders(steps, templates, again),
         "paths": PATHS,
         "steps": steps,
         "templates": {name: {"path": TEMPLATE_FILES[name][0], "media_type": TEMPLATE_FILES[name][1], "content": text}
@@ -900,6 +904,172 @@ def _adopt(version: str, templates: dict[str, str], steps: list[dict[str, object
             "with a weaker check, a skipped test or a raised timeout.",
         ],
     }
+
+
+# ---------------- the second version of the workflow (XC-380): it can be interrupted and started again ----------------
+# Every step says how to see that it is done, whether it may be repeated, what it leaves and where that is read back, and how
+# to go on when it stopped half way. The state is read, step by step, and nothing is written down for it.
+NOTHING_LEFT = "nothing"
+_REPORT = ("It leaves a report file, and the file is there after a failed run too: it doesn't show that the step is done. "
+           "Run the step again.")
+_FILE = ".github/workflows/x402-conformance.yml"
+
+
+def _own_branch(name: str, step: str, lacks: str) -> str:
+    return (f"Run git fetch origin first. "
+            f"The first of {name}, {name}-2, {name}-3 and so on that is free or is this workflow's own. Its own is a branch, "
+            f"here or on origin, that changes nothing against the default branch on origin but {_FILE}, and that file holds "
+            f"what {step} writes. So a second start goes on with the branch of the first and makes no other. A name "
+            f"whose pull request is merged is used up when {lacks}: the user took it out again and asks anew, so take the "
+            "next name.")
+
+
+# The rules the first version gives for a first start alone. On a second start each of them would find its own work in the way.
+RESOLVE_AGAIN = {
+    "BRANCH": _own_branch("add-x402-conformance", "register-ci",
+                          "the default branch on origin holds no such file"),
+    "LISTING_BRANCH": _own_branch("list-x402-conformance", "open-the-listing-pull-request",
+                                  "that file on the default branch on origin has no job listing"),
+    "PR_BODY_FILE": ("x402-pr-body.md; when a file of that name is there and holds anything but the description this step "
+                     "writes, the same name with -2, -3 and so on before the dot. The file is given to gh and never added to a "
+                     "commit."),
+}
+
+
+def _pull(branch: str, number: str) -> dict[str, Any]:
+    """What the two steps that open a pull request share. The branch is the key: a pull request is found by it, whatever
+    branch is checked out, and the furthest point that was reached is asked for first."""
+    switch, body = ["git", "switch", f"<{branch}>"], "<PR_BODY_FILE>"
+    return {
+        "verify": {"command": ["gh", "pr", "view", f"<{branch}>", "--json", "number,url,state"],
+                   "expect": {"exit_code": 0, "stdout_contains": "number"}},
+        "done_when": {"command": ["gh", "pr", "view", f"<{branch}>", "--json", "number,url,state"],
+                      "expect": {"exit_code": 0, "stdout_contains": "number"}},
+        "repeat": "check_first",
+        "receipt": [
+            {"name": number, "command": ["gh", "pr", "view", f"<{branch}>", "--json", "number"], "member": "number"},
+            {"name": branch, "command": ["gh", "pr", "view", f"<{number}>", "--json", "headRefName"], "member": "headRefName"},
+        ],
+        "recover": [
+            {"when": "The branch is on origin and has no pull request.",
+             "look": {"command": ["git", "ls-remote", "--exit-code", "origin", f"refs/heads/<{branch}>"],
+                      "expect": {"exit_code": 0}},
+             "first": [switch], "writes": [body], "go_on_with": "gh pr create"},
+            {"when": "The change is committed on the branch and not pushed.",
+             "look": {"command": ["git", "diff", "--quiet", f"origin/<DEFAULT_BRANCH>...<{branch}>"],
+                      "expect": {"exit_code": 1}},
+             "first": [switch], "writes": [body], "go_on_with": "git push"},
+            {"when": "The branch is made and holds no commit of its own.",
+             "look": {"command": ["git", "rev-parse", "--verify", "--quiet", f"refs/heads/<{branch}>"],
+                      "expect": {"exit_code": 0}},
+             "first": [switch], "writes": [_FILE, body], "go_on_with": "git add"},
+        ],
+    }
+
+
+def _merged(number: str, *more: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "done_when": {"command": ["gh", "pr", "view", f"<{number}>", "--json", "state", "--jq", ".state"],
+                      "expect": {"exit_code": 0, "stdout_equals": "MERGED"}},
+        "repeat": "never",
+        "receipt": [{"name": "MERGED_BY", "command": ["gh", "pr", "view", f"<{number}>", "--json", "mergedBy"],
+                     "member": "mergedBy.login"}, *more],
+        "recover": [],
+    }
+
+
+def _again(why: str, receipt: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    return {"done_when": {NOTHING_LEFT: why}, "repeat": "safe", "receipt": receipt or [], "recover": []}
+
+
+_FACTS = ["gh", "repo", "view", "--json", "nameWithOwner,url,defaultBranchRef,isPrivate"]
+_PASSED = ["gh", "run", "list", "--workflow", "x402-conformance.yml", "--branch", "<DEFAULT_BRANCH>", "--status", "success",
+           "--limit", "1", "--json", "databaseId"]
+RESUME: dict[str, dict[str, Any]] = {
+    "inspect-project": _again("It only reads: run it again, every later step uses its values.", [
+        {"name": "DEFAULT_BRANCH", "command": _FACTS, "member": "defaultBranchRef.name"},
+        {"name": "OWNER_REPO", "command": _FACTS, "member": "nameWithOwner"},
+        {"name": "REPO_URL", "command": _FACTS, "member": "url"}]),
+    "run-the-demo": _again("It leaves nothing behind: run it again, or leave it when the user has seen it."),
+    "check-your-paid-route": _again(_REPORT),
+    "probe-your-server": _again(_REPORT),
+    "register-ci": {**_pull("BRANCH", "PR_NUMBER"),
+                    # The first version reads the folder. After an interruption the file in it is this workflow's own.
+                    "skip_if": {"command": ["git", "grep", "-q", "atsp-protocol/x402-conformance", "origin/<DEFAULT_BRANCH>",
+                                            "--", ".github/workflows"],
+                                "expect": {"exit_code": 0},
+                                "reason": "The project's CI runs the suite already: add nothing, and the adoption ends here."}},
+    "wait-for-the-users-merge": _merged("PR_NUMBER", {
+        "name": "MERGE_COMMIT", "command": ["gh", "pr", "view", "<PR_NUMBER>", "--json", "mergeCommit"],
+        "member": "mergeCommit.oid"}),
+    # of this merge: a run from an earlier adoption passed too, and says nothing about this one
+    "watch-the-ci-run": {"done_when": {"command": [*_PASSED[:5], "--commit", "<MERGE_COMMIT>", *_PASSED[7:]],
+                                       "expect": {"exit_code": 0, "stdout_contains": "databaseId"}},
+                         "repeat": "safe", "receipt": [{"name": "RUN_ID", "command": _PASSED, "member": "0.databaseId"}],
+                         "recover": []},
+    "open-the-listing-pull-request": _pull("LISTING_BRANCH", "LISTING_PR_NUMBER"),
+    "wait-for-the-listing-merge": _merged("LISTING_PR_NUMBER"),
+    "read-the-default-branch": _again("It only reads: run it again before the topic is added."),
+    "add-the-topic": {"done_when": {"command": ["gh", "repo", "view", "<OWNER_REPO>", "--json", "repositoryTopics"],
+                                    "expect": {"exit_code": 0, "stdout_contains": '"x402-conformance"'}},
+                      "repeat": "check_first", "receipt": [], "recover": []},
+    "listed": _again("It leaves nothing behind: it only tells the user what happens next."),
+    "offer-star": {"done_when": {"command": ["gh", "api", "-i", "/user/starred/atsp-protocol/x402-conformance"],
+                                 "expect": {"exit_code": 0, "stdout_contains": "204"}},
+                   "repeat": "never", "receipt": [], "recover": []},
+}
+# What the second version reads and the first does not name.
+PLACEHOLDERS_AGAIN = {"MERGE_COMMIT": ("The commit of the user's merge.", "9fceb02d0ae598e95dc970b74767f19372d61af8")}
+RESOLVE_AGAIN_STEP = {"MERGE_COMMIT": (
+    _from_step("wait-for-the-users-merge", "mergeCommit.oid in the output of its second command"), r"^[0-9a-f]{40}$")}
+RESUME_RULES = [
+    "Start at the first step of the path, for the first time and after every interruption alike. Ask done_when of each "
+    "step in turn, and go on at the first step that is not done.",
+    "What done_when reads outweighs what you remember, what a file says and what you were told. Write no file about your "
+    "progress into the project.",
+    "A done step still gives you its values: read each entry of receipt with its command.",
+    "repeat says what to do with a step that is not done. safe: run it. check_first: ask skip_if and then each look of "
+    "recover, in their order; at the first that is met run its first, write its writes, and go on with the step's "
+    "commands from the one that begins with go_on_with; when none is met, run the step from its beginning. never: it is "
+    "the user's own act: tell the user and wait.",
+    "A step that failed is tried once more at most, from its done_when on. After the second time stop, and show the user "
+    "the argv, the exit code and the output.",
+    "The star is offered once. If you started again and can't tell whether you offered it, don't offer it.",
+]
+
+
+def _adopt_again(version: str, templates: dict[str, str], steps: list[dict[str, Any]]) -> dict[str, Any]:
+    """agent/adopt-2.json: the first version, and what a second start needs."""
+    doc = _adopt(version, templates, _second(steps), again=True)
+    for name, rule in RESOLVE_AGAIN.items():
+        doc["placeholders"][name]["resolve"] = _rule(rule)
+    at = list(doc).index("steps")
+    return {**dict(list(doc.items())[:at]), "schema": "x402-conformance.adoption/2", "resume": RESUME_RULES,
+            **dict(list(doc.items())[at:])}
+
+
+def _second(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The steps with their four members more. A step nobody wrote them for stops the generator."""
+    if [s["id"] for s in steps] != list(RESUME):
+        raise SystemExit("agent_surface: RESUME and the steps of the workflow name different steps")
+    return [{**copy.deepcopy(s), **copy.deepcopy(RESUME[s["id"]])} for s in steps]
+
+
+def resume_problems(steps: list[dict[str, Any]]) -> list[str]:
+    """What a step of the second version says wrongly about its own members."""
+    problems = []
+    for step in steps:
+        written = [w["path"] for w in step["writes"]]
+        for entry in step["recover"]:
+            start = entry["go_on_with"].split()
+            if sum(c[:len(start)] == start for c in step["commands"]) != 1:
+                problems.append(f"{step['id']}: no one command begins with {entry['go_on_with']}")
+            problems += [f"{step['id']}: recover writes {w}, which the step doesn't"
+                         for w in entry["writes"] if w not in written]
+        left = {e["name"] for e in step["receipt"]}
+        problems += [f"{step['id']}: produces {name}, and no receipt says where it is read back"
+                     for name in step["produces"] if name not in left]
+    return problems
 
 
 def _hosted(root: str) -> dict[str, str]:
@@ -964,8 +1134,16 @@ def _index(version: str, catalog: dict[str, object], tag: str, hosted: dict[str,
         "site": SITE,
         "machine_readable": {
             "adoption_workflow": "agent/adopt.json",
+            "adoption_workflows": {
+                "versions": {"x402-conformance.adoption/1": "agent/adopt.json",
+                             "x402-conformance.adoption/2": "agent/adopt-2.json"},
+                "a_new_reader_takes": "x402-conformance.adoption/2",
+                "why": "The second version can be interrupted and started again. The first stays at its address, for the "
+                       "readers built for it.",
+            },
             "check_catalog": "agent/catalog.json",
-            "schemas": {"adoption": "agent/schemas/adopt.schema.json", "catalog": "agent/schemas/catalog.schema.json"},
+            "schemas": {"adoption": "agent/schemas/adopt.schema.json",
+                        "adoption/2": "agent/schemas/adopt-2.schema.json", "catalog": "agent/schemas/catalog.schema.json"},
             "compatibility": "agent/compat.json",
             "templates": {name: TEMPLATE_FILES[name][0] for name in TEMPLATE_FILES},
             "llms_txt": "docs/site/llms.txt",
@@ -1018,9 +1196,12 @@ Apache-2.0. Repository: {REPO}
 - [agent/index.json]({SITE}/agent/index.json): everything an agent needs, in one file.
 - [agent/adopt.json]({SITE}/agent/adopt.json): the adoption workflow: a pull request that adds the checks
   to CI and nothing else; a public listing is a second pull request, only if the user wants one.
+- [agent/adopt-2.json]({SITE}/agent/adopt-2.json): its second version, for an agent built today: it can be
+  interrupted and resumed.
 - [agent/catalog.json]({SITE}/agent/catalog.json): every check in full: its spec text and source, its fix, how
   it runs, what it needs and the results it can give; also at the MCP resources x402://agent/catalog and x402://checks/{{id}}.
 - [agent/schemas/adopt.schema.json]({SITE}/agent/schemas/adopt.schema.json): the workflow's JSON Schema.
+- [agent/schemas/adopt-2.schema.json]({SITE}/agent/schemas/adopt-2.schema.json): the second version's JSON Schema.
 - [AGENTS.md]({SITE}/agent/AGENTS.md): how an agent should work in this repository.
 - {SKILL_TEXT}
 
@@ -1052,13 +1233,14 @@ def build(root: str = ROOT) -> dict[str, str]:
     tag = major_tag(tree_version(root))
     templates = _templates(root, tag)
     steps = _on_paths(_steps())
-    problems = step_problems(steps, templates) + placeholder_problems(steps)
+    problems = step_problems(steps, templates) + placeholder_problems(steps) + resume_problems(_second(steps))
     if problems:
         raise SystemExit("agent_surface: " + "; ".join(problems))
     hosted = _hosted(root)
     files = {
         "agent/index.json": _index(version, catalog, tag, hosted),
         "agent/adopt.json": _adopt(version, templates, steps),
+        "agent/adopt-2.json": _adopt_again(version, templates, steps),
         "agent/catalog.json": catalog,
         "docs/site/llms.txt": _llms(version, catalog["counts"], tag, hosted),
     }

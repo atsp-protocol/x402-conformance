@@ -1,0 +1,41 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "An `upto` offer declares only a payment flow `upto` allows on its network: never `upfront`; `authorization` (or none) for Permit2 on EVM; `escrow` (or none, the default) for the Solana payment channel",
+ "fix": "docs/FIXES.md#u3",
+ "failed_ids": [
+  "U3"
+ ],
+ "regression": {
+  "control": "ts:U3 control: the stock upto offer declares no flow but the binding's own",
+  "faulty": "ts:U3 catches a server whose upto offer declares the upfront flow (upfront_flow)",
+  "expect_failed": [
+   "U3"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "U3",
+   "check": "An `upto` offer declares only a payment flow `upto` allows on its network: never `upfront`; `authorization` (or none) for Permit2 on EVM; `escrow` (or none, the default) for the Solana payment channel",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "declared_flow": "upfront",
+    "supported": [
+     "escrow"
+    ],
+    "error": "the upto offer declares the upfront flow; upto settles after the handler runs, so it cannot be upfront (scheme_upto.md, Payment Flow)"
+   }
+  }
+ ]
+}

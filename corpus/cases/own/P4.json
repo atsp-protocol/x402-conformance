@@ -1,0 +1,47 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-402",
+ "target": "loopback",
+ "expected": "Each `accepts` entry has its required fields and types",
+ "fix": "docs/FIXES.md#p4",
+ "failed_ids": [
+  "P4"
+ ],
+ "regression": {
+  "control": "py:tests.test_live.Live.test_p_all_pass_on_spec_example",
+  "faulty": "py:tests.test_live.Live.test_p3_p4_p5_field_problems",
+  "expect_failed": [
+   "P4"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "P4",
+   "check": "Each `accepts` entry has its required fields and types",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "accepts": 1,
+    "problems": [
+     {
+      "index": 0,
+      "scheme": "exact",
+      "network": "base-sepolia",
+      "problems": [
+       "amount must be a string of atomic units (an integer with no sign, decimal point or exponent)",
+       "network is not CAIP-2"
+      ],
+      "amount": "0.01",
+      "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
+     }
+    ]
+   }
+  }
+ ]
+}

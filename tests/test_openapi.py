@@ -85,6 +85,10 @@ class CheckEndpoint(unittest.TestCase):
                                          "deploy/cloudflare/mcp-container/src/index.js",
                                          "deploy/cloudflare/mcp-container/src/front.mjs", "deploy/cloudflare/stats.js"))
         routes = set(re.findall(r'=== "(/[a-z][^"]*|/\.well-known/[^"]*)"', code))
+        monitor = re.findall(r'^export const PATH = "(/[a-z]+)";$', read("deploy/cloudflare/mcp-container/src/monitor.mjs"),
+          re.M)
+        self.assertEqual(monitor, ["/monitor"])
+        routes |= set(monitor)
         for must in ("/check", "/stats", "/healthz", "/full-run", "/openapi.json", "/llms.txt", "/.well-known/agent.json"):
             self.assertIn(must, routes, "the scan of the code finds the routes")
         # XC-338 lists the sign-in routes too; EveryRoute below holds them against oauth.ts
@@ -97,7 +101,9 @@ class CheckEndpoint(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         for path, ops in doc["paths"].items():
             for op in ops.values():
-                self.assertIn("200", op["responses"], path)
+                # the monitor's report and its deletion have nothing to say (XC-401); every other request answers something
+                good = "204" if op["operationId"] in ("monitorReport", "monitorDelete") else "200"
+                self.assertIn(good, op["responses"], path)
         text = json.dumps(doc)
         for ref in re.findall(r'"\$ref": "#/components/schemas/(\w+)"', text):
             self.assertIn(ref, doc["components"]["schemas"])

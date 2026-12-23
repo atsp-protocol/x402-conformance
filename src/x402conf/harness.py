@@ -16,6 +16,8 @@ import json
 import math
 import os
 import re
+import socket
+import ssl
 import time
 import urllib.error
 import urllib.parse
@@ -88,19 +90,63 @@ def _redact(text: str, env: Mapping[str, str] | None = None) -> str:
     return text.replace(v, "[redacted]") if len(v) >= 4 else text
 
 
+def _timed(e: Exception, t0: float, status: int | None = None) -> Exception:
+    """The error, told how long was waited for it, without a pause of our own (XC-426), and whether a status had come."""
+    e.x402_waited_s = round(pacing.answer_ms(t0) / 1000, 1)  # type: ignore[attr-defined]
+    e.x402_status = status  # type: ignore[attr-defined]
+    return e
+
+
+def no_answer(e: BaseException, timeout: float) -> str | None:
+    """Why there was no answer, or None when there was one (XC-431). The line is the HTTP status: a request that brought any
+    status was answered, and so was one whose answer could not be read. Silence is no answer that could be right or wrong."""
+    if isinstance(e, urllib.error.HTTPError) or getattr(e, "x402_status", None) is not None:
+        return None
+    x: Any = e
+    while isinstance(x, urllib.error.URLError) and isinstance(x.reason, BaseException):
+        x = x.reason
+    if isinstance(x, TimeoutError):
+        return f"no answer in {timeout:g} s"
+    if isinstance(x, socket.gaierror):
+        return "the name does not resolve"
+    if isinstance(x, ConnectionRefusedError):
+        return "the connection was refused"
+    if isinstance(x, ConnectionError):   # reset, aborted, or closed before a status (http.client.RemoteDisconnected)
+        return "the connection was closed before an answer"
+    if isinstance(x, ssl.SSLError):
+        return "the TLS connection failed"
+    if isinstance(x, OSError):   # an HTTPError is one too, and was let go above
+        return "the address could not be reached"
+    return None
+
+
+def not_answered(check: str, e: Exception, timeout: float, detail: Json) -> CheckResult:
+    """P1 or S0 for a request that raised: not graded when no answer came, a failure as ever when one did."""
+    why = no_answer(e, timeout)
+    if why is None:
+        return result(check, False, detail)
+    # make_report reads an optional "status"; CheckResult (types.py) does not declare it, hence the cast
+    said = {**detail, "not_graded": why, "waited_s": getattr(e, "x402_waited_s", None)}
+    return cast(CheckResult, {**result(check, False, said), "status": "unsupported"})
+
+
 def fetch_supported(base: str, timeout: float = 10, opener: Opener | None = None,
                     env: Mapping[str, str] | None = None) -> Json:
     url = base.rstrip("/") + "/supported"
     pacing.require_http(url)
     headers = {"accept": "application/json", "user-agent": user_agent(env), **auth_header(url, env)}
     req = urllib.request.Request(url, method="GET", headers=headers)
-    t0 = time.time()
-    with (opener or pacing.urlopen_no_redirect)(req, timeout=timeout) as r:
-        body: bytes = r.read(MAX_BYTES + 1)
-        status = int(r.status)
+    t0 = time.monotonic()
+    status: int | None = None
+    try:
+        with (opener or pacing.urlopen_no_redirect)(req, timeout=timeout) as r:
+            status = int(r.status)
+            body: bytes = r.read(MAX_BYTES + 1)
+    except Exception as e:
+        raise _timed(e, t0, status) from None
     if len(body) > MAX_BYTES:
         raise ValueError("response larger than 1 MiB")
-    return {"url": url, "status": status, "ms": int((time.time() - t0) * 1000), "raw": body, "json": loads(body)}
+    return {"url": url, "status": status, "ms": pacing.answer_ms(t0), "raw": body, "json": loads(body)}
 
 
 S0 = "S0 GET /supported answers HTTP 200 with a JSON object"
@@ -191,7 +237,7 @@ def run_live(base: str, *, timeout: float = 10, opener: Opener | None = None,
         if status in (401, 403):
             detail["hint"] = f"the facilitator wants credentials; see {AUTH_ENV} and {AUTH_HOST_ENV} in the README"
         return {"target": base, "mode": "live-GET-only", "error": err, "http": status,
-                "checks": [result(S0, False, detail)]}
+                "checks": [not_answered(S0, e, timeout, detail)]}
     if r["status"] != 200 or not isinstance(r["json"], dict):
         return {"target": base, "mode": "live-GET-only", "http": r["status"], "ms": r["ms"], "raw": r["raw"],
                 "checks": [result(S0, False, {"http": r["status"], "body_type": type(r["json"]).__name__})]}
@@ -340,15 +386,21 @@ def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None, metho
     if body is not None:
         sent["content-type"] = content_type
     req = urllib.request.Request(url, data=body, method=method, headers=sent)
-    t0 = time.time()
+    t0 = time.monotonic()
+    came: int | None = None
     try:
-        with (opener or pacing.urlopen_no_redirect)(req, timeout=timeout) as r:
-            status, headers, got = int(r.status), dict(r.headers.items()), r.read(MAX_BYTES + 1)
-    except urllib.error.HTTPError as e:
-        status, headers, got = int(e.code), dict(e.headers.items()) if e.headers else {}, e.read(MAX_BYTES + 1)
+        try:
+            with (opener or pacing.urlopen_no_redirect)(req, timeout=timeout) as r:
+                came = status = int(r.status)
+                headers, got = dict(r.headers.items()), r.read(MAX_BYTES + 1)
+        except urllib.error.HTTPError as e:
+            came = status = int(e.code)
+            headers, got = dict(e.headers.items()) if e.headers else {}, e.read(MAX_BYTES + 1)
+    except Exception as e:
+        raise _timed(e, t0, came) from None
     # url (XC-147): the URL asked, so check_402 can tell an https route off loopback from the answer alone
     return {"status": status, "headers": {k.lower(): v for k, v in headers.items()}, "body": got[:MAX_BYTES],
-            "ms": int((time.time() - t0) * 1000), "url": url}
+            "ms": pacing.answer_ms(t0), "url": url}
 
 
 def _decode_header(v: str) -> Any:
@@ -413,6 +465,15 @@ def _extra_problems(a: Json) -> list[str]:
         if not S.is_solana_pubkey(extra.get("feePayer")):
             return ["SVM exact needs extra.feePayer, a 32-byte base58 key"]
     return []
+
+
+def _p5_has_a_rule(a: Any) -> bool:
+    """XC-433: whether P5 has a rule for this offer: 'exact' on an EVM or Solana network, by its CAIP-2 id or its V1 name.
+    An extra that is no object can't be read (P4 says so). The TypeScript check (resource.ts p5HasARule) asks the same."""
+    if not isinstance(a, dict) or a.get("scheme") != "exact" or not isinstance(a.get("extra", {}), dict | None):
+        return False
+    net = str(a.get("network", ""))
+    return net.startswith(("eip155:", "solana:")) or net in S.EVM_V1_NAMES or net in S.SOLANA_V1_NAMES
 
 
 P1_EXCERPT_BYTES = 512
@@ -695,7 +756,7 @@ def check_402(resp: Json) -> list[CheckResult]:
     out.append(result(P4, not bad, p4))
     xb = [{"index": i, "network": a.get("network"), "problems": pp} for i, a in enumerate(accepts)
           if isinstance(a, dict) and (pp := _extra_problems(a))]
-    out.append(result(P5, not xb, {"problems": xb[:10]}))
+    out.append(result(P5, not xb, {"problems": xb[:10], "graded": [i for i, a in enumerate(accepts) if _p5_has_a_rule(a)]}))
     graded, wrong = token_domain_findings(accepts)
     if graded:   # XC-353: an offer for a token the table does not hold is not graded, so no P15 line is written for it
         p15: Json = {"graded": graded, "problems": wrong[:10]}
@@ -766,7 +827,7 @@ def run_resource(url: str, *, timeout: float = 15, opener: Opener | None = None,
         return {"target": url, "mode": mode, "skipped": str(e), "checks": []}
     except Exception as e:  # noqa: BLE001
         return {"target": url, "mode": mode, "error": repr(e)[:200],
-                "checks": [result(P1, False, {"error": repr(e)[:200]})]}
+                "checks": [not_answered(P1, e, timeout, {"error": repr(e)[:200]})]}
     checks = check_402(r)
     if (p14 := declared_request(r["status"], method, body)) is not None:
         checks.append(p14)

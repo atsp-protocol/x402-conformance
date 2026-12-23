@@ -1,0 +1,40 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "An unpaid `HEAD` on a paid `GET` route never reaches the protected handler: it is answered 402 with a `PAYMENT-REQUIRED` offer, like `GET`, or refused with 405 Method Not Allowed and no `PAYMENT-RESPONSE`",
+ "fix": "docs/FIXES.md#r16a",
+ "failed_ids": [
+  "R16a"
+ ],
+ "regression": {
+  "control": "ts:R16a control: a paywall that covers HEAD answers it 402",
+  "faulty": "ts:R16a catches a paywall that matches only GET",
+  "expect_failed": [
+   "R16a"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R16a",
+   "check": "An unpaid `HEAD` on a paid `GET` route never reaches the protected handler: it is answered 402 with a `PAYMENT-REQUIRED` offer, like `GET`, or refused with 405 Method Not Allowed and no `PAYMENT-RESPONSE`",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "get_status": 402,
+    "head_status": 200,
+    "head_payment_required": false,
+    "head_offers": 0,
+    "error": "an unpaid HEAD reached the protected handler"
+   }
+  }
+ ]
+}

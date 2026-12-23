@@ -14,8 +14,9 @@ Severity: an **error** fails the run (with `--fail-on-error` or in the Action); 
 fails it. A probe result of **unsupported** means nothing was graded.
 
 ## S0
-**What failed.** `GET <facilitator>/supported` didn't answer HTTP 200 with a JSON object: a timeout, DNS or TLS error,
-a non-2xx status, a body over 1 MiB or a body that isn't a JSON object. No other S check could run.
+**What failed.** `GET <facilitator>/supported` didn't answer HTTP 200 with a JSON object: a non-2xx status, a body over
+1 MiB or a body that isn't a JSON object. No other S check could run. When no HTTP status came back at all (a timeout, a
+refused connection, a DNS or TLS error), S0 is not graded and says why in `not_graded`; that is no pass, as under [P1](#p1).
 **How to fix it.** Check the URL is the facilitator's base URL (the suite appends `/supported`). Serve `/supported`
 with `content-type: application/json`. If the endpoint answers 401 or 403 because it needs credentials (Coinbase CDP,
 for example), set `X402C_FACILITATOR_AUTHORIZATION` to the full `Authorization` header value and
@@ -157,6 +158,9 @@ nothing. Record the transaction, nonce and requirements hash in `/settle` only.
 payment; a 5xx means the route is broken; and a 409, 404 or other answer that still carries a `PAYMENT-REQUIRED` header or
 an x402 body is a paywall that answers with the wrong status.
 **How to fix it.** Put the payment middleware in front of the route and check the URL.
+**No answer.** When no HTTP status came back at all (nothing in 15 seconds, a refused connection, a name that doesn't resolve,
+a TLS failure), P1 is not graded: `not_graded` in the detail says why and `waited_s` for how long. That is no pass. The
+Action fails, `--fail-on-error` ends with exit code 2 and nothing is listed. Any status at all is an answer and is graded.
 **Not a paid route at this time.** A 3xx, or a 4xx other than 402, with no `PAYMENT-REQUIRED` header and no x402 object in
 its body (no `x402Version` with `accepts` or `error`) is graded not applicable, with the warning "not a paid route at this
 time": the route has stopped charging, moved, or does not exist. The run's summary does not count it as a failure. The

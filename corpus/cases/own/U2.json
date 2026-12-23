@@ -1,0 +1,54 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "The paid response of an `upto` route reports what it charged: `PAYMENT-RESPONSE` carries `amount`, equal to the amount the settle charged, with the settle's transaction",
+ "fix": "docs/FIXES.md#u2",
+ "failed_ids": [
+  "U2"
+ ],
+ "regression": {
+  "control": "ts:U2 control: the stock server's PAYMENT-RESPONSE reports the amount it settled",
+  "faulty": "ts:U2 catches a server that reports the authorised maximum instead of the settled amount (report_max)",
+  "expect_failed": [
+   "U2"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "U2",
+   "check": "The paid response of an `upto` route reports what it charged: `PAYMENT-RESPONSE` carries `amount`, equal to the amount the settle charged, with the settle's transaction",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "max": "10000",
+    "status": 200,
+    "served": true,
+    "settles": [
+     {
+      "type": "deposit",
+      "amount": "10000"
+     },
+     {
+      "type": "claim",
+      "amount": "3000"
+     }
+    ],
+    "reported": {
+     "amount": "10000",
+     "transaction": "<redacted>"
+    },
+    "error": "PAYMENT-RESPONSE reports 10000, the settle charged 3000"
+   }
+  }
+ ]
+}

@@ -72,7 +72,8 @@ _TS_BIND = "ts:R11 control: the stock @x402/express server passes R11"
 _TS_RETRY = "ts:R20a control: the stock @x402/express server with an idempotency record"
 CATALOG: Final[dict[str, dict[str, object]]] = {
     "S0": {"profile": "normative", "basis": "V2 7.3: GET /supported answers with a SupportedResponse",
-           "controls": [_LIVE + "test_s_all_pass_on_conformant_body"], "faulty": [_LIVE + "test_s0_unreachable_is_a_check"]},
+           "controls": [_LIVE + "test_s_all_pass_on_conformant_body"],
+           "faulty": [_LIVE + "test_s0_a_200_whose_body_is_no_json"]},
     "S1": {"profile": "normative", "basis": "V2 7.3.1 SupportedResponse: kinds, extensions, signers; V1 7.3: kinds",
            "controls": [_LIVE + "test_s_all_pass_on_conformant_body", _LIVE + "test_s1_v1_only_response_graded_as_v1"],
            "faulty": [_LIVE + "test_s1_shape", _LIVE + "test_s1_mixed_versions_need_v2_shape"]},
@@ -584,10 +585,12 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                      "no successful PAYMENT-RESPONSE, no /settle and no handler execution after a /verify timeout, "
                      "5xx, non-JSON, truncated or dropped answer or refusal",
             "controls": ["ts:R27 control: a server that refuses a failed /verify without serving, settling or "
-                         "executing passes"],
+                         "executing passes",
+                         "ts:R27 control: a server that holds a payment and its payer while its /verify hangs passes"],
             "faulty": ["ts:R27 catches a server that serves content after a failed /verify",
                        "ts:R27 catches a server that calls /settle after a failed /verify",
-                       "ts:R27 catches a server whose handler runs before the paywall on a failed /verify"]},
+                       "ts:R27 catches a server whose handler runs before the paywall on a failed /verify",
+                       "ts:R27 catches a holding server that serves content on a later fault"]},
     "R28": {"profile": "security-profile", "deprecated": "R35",
             "basis": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are "
                      "served at most once and reach /settle at most once (the payment-identifier extension is not required)",

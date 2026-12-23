@@ -1,0 +1,77 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-402",
+ "target": "loopback",
+ "expected": "Each address a seller advertises answers 402 with the terms it advertises: one live offer has the row's network, asset, payTo and amount",
+ "fix": "docs/FIXES.md#p17",
+ "failed_ids": [
+  "P17"
+ ],
+ "regression": {
+  "control": "py:tests.test_advertised.Grade.test_a_row_whose_live_offer_has_the_advertised_terms_passes",
+  "faulty": "py:tests.test_advertised.Grade.test_an_advertised_address_that_answers_404_or_redirects_fails",
+  "expect_failed": [
+   "P17"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "P17",
+   "check": "Each address a seller advertises answers 402 with the terms it advertises: one live offer has the row's network, asset, payTo and amount",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "rows": [
+     {
+      "row": 1,
+      "url": "<redacted>",
+      "source": "generated",
+      "result": "fail",
+      "status": 404,
+      "ms": 1,
+      "why": "answered 404, not 402"
+     },
+     {
+      "row": 2,
+      "url": "<redacted>",
+      "source": "generated",
+      "result": "fail",
+      "status": 301,
+      "ms": 1,
+      "why": "answered 301, not 402 (a redirect, not followed)"
+     },
+     {
+      "row": 3,
+      "url": "<redacted>",
+      "source": "generated",
+      "result": "fail",
+      "status": 200,
+      "ms": 1,
+      "why": "answered 200 without asking for payment"
+     },
+     {
+      "row": 4,
+      "url": "<redacted>",
+      "source": "generated",
+      "result": "pass",
+      "status": 402,
+      "ms": 1,
+      "why": "answered 402 with the advertised terms"
+     }
+    ],
+    "count": {
+     "pass": 1,
+     "fail": 3,
+     "not_checked": 0,
+     "not_reached": 0
+    }
+   }
+  }
+ ]
+}

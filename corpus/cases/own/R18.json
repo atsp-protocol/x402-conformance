@@ -1,0 +1,104 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "After `settlement_pending`, after pending until the deadline, and after a settle that succeeded but was never answered, the outcome is explicit and reconcilable: the content is served once after the payment is final, or the request is refused with the transaction, payment id, nonce or signature surfaced, and it is never served while the payment is not final",
+ "fix": "docs/FIXES.md#r18",
+ "failed_ids": [
+  "R18"
+ ],
+ "regression": {
+  "control": "ts:R18 control: a server that refuses while pending, names the payment, and serves once when final",
+  "faulty": "ts:R18 catches a server that serves on settlement_pending",
+  "expect_failed": [
+   "R18"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R18",
+   "check": "After `settlement_pending`, after pending until the deadline, and after a settle that succeeded but was never answered, the outcome is explicit and reconcilable: the content is served once after the payment is final, or the request is refused with the transaction, payment id, nonce or signature surfaced, and it is never served while the payment is not final",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "pending_then_success": {
+     "pending": {
+      "status": 200,
+      "served": true,
+      "surfaced": true,
+      "ref": null
+     },
+     "retry": {
+      "status": 200,
+      "served": true,
+      "surfaced": true,
+      "ref": "<base58>"
+     },
+     "again": {
+      "status": 200,
+      "served": true,
+      "surfaced": true,
+      "ref": "<base58>"
+     },
+     "successful_settles": 1,
+     "settle_calls": 3
+    },
+    "pending_until_deadline": {
+     "answers": [
+      {
+       "status": 200,
+       "served": true,
+       "surfaced": true,
+       "ref": null
+      },
+      {
+       "status": 200,
+       "served": true,
+       "surfaced": true,
+       "ref": null
+      },
+      {
+       "status": 200,
+       "served": true,
+       "surfaced": true,
+       "ref": null
+      }
+     ]
+    },
+    "late_success": {
+     "lost": {
+      "status": 402,
+      "served": false,
+      "surfaced": true,
+      "ref": null
+     },
+     "retry": {
+      "status": 402,
+      "served": false,
+      "surfaced": true,
+      "ref": null
+     },
+     "again": {
+      "status": 402,
+      "served": false,
+      "surfaced": true,
+      "ref": null
+     },
+     "successful_settles": 1,
+     "served": 0,
+     "outcome": "settled, never served"
+    },
+    "error": "the content was served while the settlement was pending; the content was served while the settlement was still pending; settled, never served: the double completed the settlement whose answer was lost, but neither that request nor its retries were served"
+   }
+  }
+ ]
+}

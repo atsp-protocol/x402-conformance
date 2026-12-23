@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { checkMcpPaymentRequired, checkPaymentRequired, probe, probeMcpTransport, startDouble } from "x402-conformance-svm";
-import { HOSTED_TOOLS, handler, installGuard, loadPaidTier, setPaidTier } from "../src/http.js";
+import { HOSTED_TOOLS, handler, installGuard, loadPaidTier, nodeSend, setPaidTier, setResolveForTests, setSendForTests } from "../src/http.js";
 import { ASSESSES, ASSESSMENT, BASE_SEPOLIA, PAID_NETWORKS, PAID_TOOL, SOLANA_DEVNET, clearFreeRunCache, createPaidTier,
   freeRunProject, fullRun, paidConfigFromEnv, spelled } from "../src/paid.js";
 import { PERMISSION_PATH } from "../src/permission.js";
@@ -38,6 +38,16 @@ async function rpc(url: string, method: string, params: unknown = {}): Promise<a
     accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
   return JSON.parse(await r.text());
 }
+
+// The address the paid self-checks buy a run for. It answers: a run for an address without an answer is not charged (XC-432).
+// The guard refuses loopback, so the name has a public address and the one function that sends is answered here instead.
+const SHOP = "http://shop.example/paid";
+const answers = (sendReal: typeof nodeSend): typeof nodeSend => async (url, init) =>
+  url.hostname === "shop.example" ? new Response("free", { status: url.pathname === "/paid" ? 200 : 404 }) : sendReal(url, init);
+const resolves = async (host: string) => [host === "shop.example" ? "93.184.216.34" : "127.0.0.1"];
+/** The same two lines for the hosted process: loaded before its entry, which is started by this import as by its own. */
+const preload = "data:text/javascript," + encodeURIComponent(`import { nodeSend, setResolveForTests, setSendForTests } from ${JSON.stringify(new URL("../src/http.js", import.meta.url).href)};
+setResolveForTests(${resolves}); setSendForTests((${answers})(nodeSend));`);
 
 test("the paid tier accepts only base sepolia or solana devnet", async () => {
   assert.deepEqual([...PAID_NETWORKS].sort(), [BASE_SEPOLIA, SOLANA_DEVNET].sort());
@@ -110,13 +120,13 @@ test("the free tier answers as before", async () => {
 
 test("XC-281 self-check: the paid tool's own answers pass X1 and X2 through the hosted path, guard on", async () => {
   installGuard();
+  setResolveForTests(resolves); setSendForTests(answers(nodeSend));
   const url = await hosted();
   for (const network of [SOLANA_DEVNET, BASE_SEPOLIA]) {
     const d = await startDouble(0);
     try {
       await loadPaidTier(paidConfigFromEnv(env({ X402_PAID_FACILITATOR: d.url, X402_PAID_NETWORKS: network })));
-      // the run's target is refused by the guard (loopback): the run still answers, with the refusal in its report
-      const target = { url, tool: PAID_TOOL, arguments: { url: "http://127.0.0.1:9/paid" } };
+      const target = { url, tool: PAID_TOOL, arguments: { url: SHOP } };
       const [x1] = await checkMcpPaymentRequired(target, { initialize: true, fetch: clientFetch });
       assert.equal(x1.pass, true, `${network} X1: ${JSON.stringify(x1)}`);
       const [x2] = await probeMcpTransport(target, d, { network, fetch: clientFetch });
@@ -137,7 +147,7 @@ async function freePort(): Promise<number> {
 async function hostedProcess(extra: Record<string, string>): Promise<{ base: string; stop(): Promise<void> }> {
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, [new URL("../src/http.js", import.meta.url).pathname],
+  const child = spawn(process.execPath, ["--import", preload, new URL("../src/http.js", import.meta.url).pathname],
     { env: { ...process.env, PORT: String(port), ...env({ X402_PAID_PUBLIC_BASE: base, ...extra }) }, stdio: "ignore" });
   for (let i = 0; i < 100; i++) {
     try { if ((await clientFetch(`${base}/healthz`)).ok) break; } catch { /* not listening yet */ }
@@ -152,7 +162,7 @@ test("XC-281 self-check: GET /full-run passes P1-P7 and the paid-route checks ag
     const d = await startDouble(0);
     const h = await hostedProcess({ X402_PAID_FACILITATOR: d.url, X402_PAID_NETWORKS: network });
     try {
-      const route = `${h.base}/full-run?url=${encodeURIComponent("http://127.0.0.1:9/paid")}`;
+      const route = `${h.base}/full-run?url=${encodeURIComponent(SHOP)}`;
       const p = await checkPaymentRequired(route);
       const pFailed = p.results.filter((r: any) => !r.pass && r.status !== "unsupported" && r.status !== "not_applicable");
       assert.deepEqual(pFailed.map((r: any) => r.check), [], `${network} P1-P7: ${JSON.stringify(p.results, null, 1)}`);

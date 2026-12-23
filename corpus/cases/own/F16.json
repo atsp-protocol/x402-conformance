@@ -1,0 +1,34 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "A facilitator registered for one testnet answers `isValid: false` with `unsupported_scheme` or `invalid_network` when the requirement names a different network in the same family",
+ "fix": "docs/FIXES.md#f16",
+ "failed_ids": [
+  "F16"
+ ],
+ "regression": {
+  "control": "py:tests.test_offline.F16.test_registered_testnet_rejects_other_testnet",
+  "faulty": "py:tests.test_offline.F16.test_wildcard_family_accept_is_caught",
+  "expect_failed": [
+   "F16"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F16",
+   "check": "A facilitator registered for one testnet answers `isValid: false` with `unsupported_scheme` or `invalid_network` when the requirement names a different network in the same family",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "isValid": true
+   }
+  }
+ ]
+}

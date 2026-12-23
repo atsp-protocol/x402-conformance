@@ -1,0 +1,61 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "When part of a redemption run fails, the run reports each channel with its own outcome, and the next run claims the failed channels again and only those",
+ "fix": "docs/FIXES.md#b3",
+ "failed_ids": [
+  "B3"
+ ],
+ "regression": {
+  "control": "ts:B3 control: a partly failed run reports each channel's own outcome",
+  "faulty": "ts:B3 catches a server that records a failed claim batch as claimed (drop_failed)",
+  "expect_failed": [
+   "B3"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "B3",
+   "check": "When part of a redemption run fails, the run reports each channel with its own outcome, and the next run claims the failed channels again and only those",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "failed_claims": 2,
+    "run3": {
+     "claims": 2,
+     "report": [
+      {
+       "channelId": "<base58>",
+       "ok": true,
+       "maxClaimableAmount": "2400"
+      },
+      {
+       "channelId": "<base58>",
+       "ok": true,
+       "maxClaimableAmount": "2400"
+      },
+      {
+       "channelId": "<base58>",
+       "ok": true,
+       "maxClaimableAmount": "2400"
+      }
+     ]
+    },
+    "run4": {
+     "claimed": 0
+    },
+    "error": "run 3 reports channel qrAGLMXbfN as claimed, but its claim failed; run 3 reports channel p455z6Fr3g as claimed, but its claim failed; run 4 sent 0 claim row(s); it must claim again exactly the 2 whose claim failed"
+   }
+  }
+ ]
+}

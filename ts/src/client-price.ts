@@ -9,12 +9,11 @@
 // that names a price must name the header's amount and network; one that names the body's in their place fails. A
 // client that names neither price is graded not_applicable ('the client reports no price').
 import http from "node:http";
-import type { AddressInfo } from "node:net";
 import { decodePaymentRequiredHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { upstreamFailed } from "./upstream.js";
+import { handOn, originOf, upstreamFailed } from "./upstream.js";
 
 export const C6 = "C6 client: a client that reports the price of a 402 reports PAYMENT-REQUIRED's amount and network, not the body's";
 
@@ -66,10 +65,9 @@ export async function checkClientReportsPrice(client: PriceClient, url: string, 
     try {
       const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
       if (isRedirect(up.status)) routeRedirect ??= { status: up.status, location: up.headers.get("location") };
-      const out: Record<string, string> = {};
-      up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
-      let buf = Buffer.from(await up.arrayBuffer());
-      const h = up.headers.get("payment-required");
+      const { headers: out, ...answer } = await handOn(up, originOf(proxy));
+      let buf = answer.body;
+      const h = out["payment-required"];
       let pr: any = null;
       try { pr = up.status === 402 && h ? decodePaymentRequiredHeader(h) : null; } catch { pr = null; }
       const offer = Array.isArray(pr?.accepts) ? pr.accepts[0] : undefined;
@@ -87,7 +85,7 @@ export async function checkClientReportsPrice(client: PriceClient, url: string, 
     }
   });
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));
-  const front = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}${target.pathname}${target.search}`;
+  const front = `${originOf(proxy)}${target.pathname}${target.search}`;
   double.mode = "reference";
   let value: unknown;
   let thrown: unknown;

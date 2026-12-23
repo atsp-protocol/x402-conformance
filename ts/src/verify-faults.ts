@@ -20,8 +20,10 @@ export interface VerifyFaultOptions extends OperatorPermission {
 const served = (status: number) => status >= 200 && status < 300;
 const res = (pass: boolean, status: Result["status"], detail: unknown): Result => ({ check: R27, pass, status, detail });
 
+/** A payment of its own by a throwaway payer of its own (XC-424): a server may hold a payment, and with it the payer, while
+ *  a /verify hangs, and is right to refuse it meanwhile. */
 function payloadFor(network: string, accepted: any): Record<string, unknown> {
-  if (network.startsWith("eip155:")) return signedExactPayload(accepted);
+  if (network.startsWith("eip155:")) return signedExactPayload(accepted, { key: randomBytes(32) });
   return { transaction: randomBytes(160).toString("base64") };
 }
 
@@ -43,13 +45,13 @@ export async function probeVerifyFaults(url: string, double: Double, opts: Verif
   }
   const notPaid = whyNotPaid(accepted, url, opts.operatorPermission);
   if (notPaid) return [res(false, "unsupported", { network: accepted.network, reason: notPaid })];
-  const header = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
-    payload: payloadFor(accepted.network, accepted) } as any);
   const cases: Record<string, unknown> = {};
   const problems: string[] = [];
   let anyVerify = false;
   const prevMode = double.mode;
   for (const mode of VERIFY_FAULTS) {
+    const header = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
+      payload: payloadFor(accepted.network, accepted) } as any);
     double.mode = mode;
     double.settleDelayMs = 0;
     const beforeCalls = double.calls.length;

@@ -1,0 +1,44 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A client that disconnects while `/settle` is in flight is not charged, or, when it resends the same signed payment, gets the settled result (the content, or a `PAYMENT-RESPONSE` naming the transaction) with no second charge",
+ "fix": "docs/FIXES.md#r23",
+ "failed_ids": [
+  "R23"
+ ],
+ "regression": {
+  "control": "ts:R23 control: the stock @x402/express server with an idempotency record",
+  "faulty": "ts:R23 record_on_delivery: a server that records the result only once the response",
+  "expect_failed": [
+   "R23"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R23",
+   "check": "A client that disconnects while `/settle` is in flight is not charged, or, when it resends the same signed payment, gets the settled result (the content, or a `PAYMENT-RESPONSE` naming the transaction) with no second charge",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "settled_on_abort": 1,
+    "first_transaction": "<base58>",
+    "resend": {
+     "status": 402,
+     "settlement_ref": null
+    },
+    "successful_settles": 1,
+    "error": "settled once, but resending the same payment did not return the settled result"
+   }
+  }
+ ]
+}

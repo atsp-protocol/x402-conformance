@@ -65,6 +65,10 @@
       "types": "./dist/src/monitor.d.ts",
       "default": "./dist/src/monitor.js"
     },
+    "./monitor-hosted": {
+      "types": "./dist/src/monitor-hosted.d.ts",
+      "default": "./dist/src/monitor-hosted.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

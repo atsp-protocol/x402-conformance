@@ -14,6 +14,9 @@ Start with [`agent/index.json`](agent/index.json). Everything there is for agent
 
 - [`agent/adopt.json`](agent/adopt.json): the adoption workflow, step by step: a pull request that adds the
   checks to CI, and a second one for a public listing, only if the user wants it.
+- [`agent/adopt-2.json`](agent/adopt-2.json): its second version, the one to take today. The same steps; each also says how to
+  see that it is done, whether it may be repeated, and how to go on after an interruption
+  ([schema](agent/schemas/adopt-2.schema.json)).
 - [`agent/catalog.json`](agent/catalog.json): every check, its profile, its spec basis, and where it runs.
 - [`agent/schemas/adopt.schema.json`](agent/schemas/adopt.schema.json): the workflow's JSON Schema.
 - [`agent/templates/`](agent/templates): the files the workflow writes into a user's project.
@@ -29,7 +32,8 @@ and the Range at `https://range.x402conformance.dev/range`, public cases that ea
 
 ## Adopting it in a user's project
 
-Follow `agent/adopt.json` in order. Its commands are argv arrays, never shell strings: run them as given. Each
+Follow `agent/adopt-2.json` in order; its `resume` says how to start, for the first time and after an interruption alike. A
+reader built for the first version, `agent/adopt.json`, needs no change. The commands are argv arrays, never shell strings: run them as given. Each
 placeholder's `resolve` says how its value is found, and its `check` what a right one looks like. Ask the user only where
 `resolve` says so.
 

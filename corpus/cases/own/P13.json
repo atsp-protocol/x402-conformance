@@ -1,0 +1,37 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-402",
+ "target": "loopback",
+ "expected": "A bazaar declaration in a 402 is free of two known traps: a member named `bodyFields` in `info` or in the `schema`'s properties, and a NUL escape in a `pattern` of the `schema` (warning)",
+ "fix": "docs/FIXES.md#p13",
+ "failed_ids": [
+  "P13"
+ ],
+ "regression": {
+  "control": "py:tests.test_bazaar_lint.BazaarLint.test_a_clean_declaration_passes_p13_and_p9_reads_as_before",
+  "faulty": "py:tests.test_bazaar_lint.BazaarLint.test_bodyfields_fails_p13_as_a_warning",
+  "expect_failed": [
+   "P13"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "P13",
+   "check": "A bazaar declaration in a 402 is free of two known traps: a member named `bodyFields` in `info` or in the `schema`'s properties, and a NUL escape in a `pattern` of the `schema` (warning)",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "problems": [
+     "info.input.bodyFields: bodyFields is not a field of the pinned extension, which names body and bodyType",
+     "schema.properties.input.properties.bodyFields: bodyFields is not a field of the pinned extension, which names body and bodyType"
+    ]
+   }
+  }
+ ]
+}

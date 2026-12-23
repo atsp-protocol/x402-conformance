@@ -1,0 +1,51 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "Eight simultaneous requests carrying one identical signed payment are served at most once and call `/settle` at most once; an atomic-reservation control passes, non-atomic/no-record builds fail",
+ "fix": "docs/FIXES.md#r28",
+ "failed_ids": [
+  "R28"
+ ],
+ "regression": {
+  "control": "ts:R28 control: an atomic reservation settles and serves one identical concurrent payment once",
+  "faulty": "ts:R28 catches a server with no record: one identical payment reaches /settle more than once",
+  "expect_failed": [
+   "R28"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R28",
+   "check": "Eight simultaneous requests carrying one identical signed payment are served at most once and call `/settle` at most once; an atomic-reservation control passes, non-atomic/no-record builds fail",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "eip155:84532",
+    "parallel": 8,
+    "successful_settles": 1,
+    "settle_calls": 8,
+    "served": 1,
+    "statuses": [
+     402,
+     200,
+     402,
+     402,
+     402,
+     402,
+     402,
+     402
+    ],
+    "error": "the server called /settle 8 times for one identical payment"
+   }
+  }
+ ]
+}

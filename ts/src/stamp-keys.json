@@ -1,5 +1,12 @@
 {
  "schema": "x402-conformance.stamp-keys/1",
- "keys": [],
+ "keys": [
+  {
+   "kid": "owner-1",
+   "x": "J9xzYTwENLEgywRjBPl05beSfOGZImePF--Ut2S_fgU",
+   "from": "2026-12-23T00:00:00Z",
+   "until": "2027-12-31T23:59:59Z"
+  }
+ ],
  "withdrawn": []
 }

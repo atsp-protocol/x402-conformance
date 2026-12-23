@@ -9,7 +9,8 @@ Two containers share one network that reaches nothing (--network none): the serv
 driver with a fake facilitator and deploy/cloudflare/mcp-container/src/front.mjs. No chain, no key, no request leaves.
 The facilitator takes its time over /verify; meanwhile the front gives up, the caller hangs up, or the server is killed.
 
-Exit 0: a paid run is served and charged once, and nobody else is charged. Exit 1: somebody was charged for nothing.
+Exit 0: a paid run is served and charged once, and nobody else is charged, a buyer whose address gives no answer
+included. Exit 1: somebody was charged for nothing.
 Exit 2: nothing was shown either way (no docker, a failed build, a server that does not start or does not serve).
 """
 from __future__ import annotations
@@ -48,7 +49,7 @@ const base = "http://127.0.0.1:8080";
 const container = { running: true, getTcpPort: () => ({ fetch: (q) => { const u = new URL(q.url);
   // --plant-late: the port does not hear that the front gave up, as before XC-405, and the settlement comes too late
   return fetch(base + u.pathname + u.search, { headers: q.headers, ...(PLANT ? {} : { signal: q.signal }) }); } }) };
-const front = (headers = {}, ms = 20_000, signal) => containerFetch(new Request("https://front.invalid/full-run?url=http%3A%2F%2F127.0.0.1%3A9%2Fpaid",
+const front = (headers = {}, ms = 20_000, signal, aim = "http://shop.example/paid") => containerFetch(new Request(`https://front.invalid/full-run?url=${encodeURIComponent(aim)}`,
   { headers, signal }), container, { answerTimeoutMs: ms, startTimeoutMs: 1_000 });
 async function payment() {
   const r = await front(), pr = JSON.parse(Buffer.from(r.headers.get("payment-required") ?? "", "base64").toString() || "{}");
@@ -65,6 +66,10 @@ try {
   let h = await payment(), n = settled, r = await front(h);
   if (r.status !== 200 || settled - n !== 1) throw new Error(`a paid run was not served: ${r.status}, charges ${settled - n}`);
   say({ case: "a paid run in time", status: r.status, charges: 1, right: true });
+  h = await payment(); n = settled; r = await front(h, 20_000, undefined, "http://127.0.0.1:9/paid");   // XC-432
+  const told = await r.json();
+  say({ case: "the address gives no answer", status: r.status, state: told.state, charges: settled - n,
+    right: r.status === 422 && told.state === "not_charged" && settled === n });
   slow = 2_500;
   h = await payment(); n = settled; r = await front(h, 800);
   if (r.status !== 503) throw new Error(`the front did not give up: ${r.status}`);
@@ -87,6 +92,16 @@ try {
 process.exit(0);
 """
 
+# The address the buyer names has to answer: a run for one that gives no answer is not charged (XC-432). The server's own
+# guard refuses every private address and nothing else can be reached here, so the one function that sends is answered in
+# the server's process for this one name. Everything else in the image runs as it is deployed.
+ANSWERS = r"""
+import { nodeSend, setResolveForTests, setSendForTests } from "/opt/x402-conformance/ts/mcp/dist/src/http.js";
+setResolveForTests(async (host) => [host === "shop.example" ? "93.184.216.34" : "127.0.0.1"]);
+setSendForTests(async (url, init) => url.hostname === "shop.example"
+  ? new Response("free", { status: url.pathname === "/paid" ? 200 : 404 }) : nodeSend(url, init));
+"""
+
 
 class NotShown(Exception):
     """Nothing was shown either way."""
@@ -106,6 +121,8 @@ def cases(image: str, name: str, work: str, plant: bool) -> list[dict[str, Any]]
     shutil.copyfile(os.path.join(ROOT, FRONT), os.path.join(work, "front.mjs"))
     with open(os.path.join(work, "driver.mjs"), "w", encoding="utf-8") as g:
         g.write(DRIVER)
+    with open(os.path.join(work, "answers.mjs"), "w", encoding="utf-8") as g:
+        g.write(ANSWERS)
     os.chmod(work, 0o755)
     driver = subprocess.Popen(["docker", "run", "--rm", "--name", f"{name}-driver", "--network", "none",
                                "-v", f"{work}:/work:ro", "-e", f"PLANT={'late' if plant else ''}", image,
@@ -121,8 +138,9 @@ def cases(image: str, name: str, work: str, plant: bool) -> list[dict[str, Any]]
         if o.get("ready"):
             settings = {"X402_PAID_FACILITATOR": "http://127.0.0.1:4022", "X402_PAID_PUBLIC_BASE": "https://mcp.x402-conformance.invalid",
                         "X402_PAID_NETWORKS": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "X402_PAID_AMOUNT": "10000",
-                        "X402_PAID_PAY_TO_SVM": "11111111111111111111111111111112", "X402_FREE_RUN_RECORD": "http://127.0.0.1:9/rows.json"}
-            docker("run", "-d", "--name", f"{name}-server", "--network", f"container:{name}-driver",
+                        "X402_PAID_PAY_TO_SVM": "11111111111111111111111111111112", "X402_FREE_RUN_RECORD": "http://127.0.0.1:9/rows.json",
+                        "NODE_OPTIONS": "--import /work/answers.mjs"}
+            docker("run", "-d", "--name", f"{name}-server", "--network", f"container:{name}-driver", "-v", f"{work}:/work:ro",
                    *[x for k, v in settings.items() for x in ("-e", f"{k}={v}")], image)
         elif o.get("kill"):
             docker("kill", f"{name}-server")

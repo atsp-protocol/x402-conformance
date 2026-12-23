@@ -1,0 +1,48 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A retry re-signed under the same `payment-identifier` id, sent while the first attempt's settlement was in flight, is never settled: the server refuses it with 409 (or another 4xx whose error names the id) or returns the original result, and the request has one successful `/settle` in all",
+ "fix": "docs/FIXES.md#r20c",
+ "failed_ids": [
+  "R20c"
+ ],
+ "regression": {
+  "control": "ts:R20c control: a server that refuses a same-id re-signed retry with 409",
+  "faulty": "ts:R20c settle_both: a server that settles the re-signed retry",
+  "expect_failed": [
+   "R20c"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R20c",
+   "check": "A retry re-signed under the same `payment-identifier` id, sent while the first attempt's settlement was in flight, is never settled: the server refuses it with 409 (or another 4xx whose error names the id) or returns the original result, and the request has one successful `/settle` in all",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "first": {
+     "timed_out": true,
+     "status": 0
+    },
+    "retry": {
+     "status": 200,
+     "settlement_ref": "<base58>",
+     "names_id": false
+    },
+    "payment_identifier": "pay_a9f9144f4fd267ec3f08584b66069197",
+    "successful_settles": 2,
+    "outcome": "original result",
+    "error": "the re-signed retry was settled: the request was paid twice"
+   }
+  }
+ ]
+}

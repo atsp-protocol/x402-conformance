@@ -100,7 +100,8 @@ export async function checkClientKeepsTerms(client: TermsClient, opts: TermsOpti
 
   /** One call of the client against a seller that asks as `run` says. */
   async function call(run: Run | null) {
-    const strays: Term[] = [], paid: boolean[] = [];
+    const strays: Term[] = [], paid: boolean[] = [], bought = new Set<string>();
+    let resent = 0, second = false;   // the agreed payment sent once more; a second one signed for the agreed terms
     const server = http.createServer((rq, rs) => {
       const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/terms`;
       const agreed: Asked = { offers: [OFFERS[network]], resource: url };
@@ -116,8 +117,14 @@ export async function checkClientKeepsTerms(client: TermsClient, opts: TermsOpti
       const stray = strayTerm(payment, agreed);
       // As agreed: the first payment of a run that asks for more only afterwards, or the agreed one of several offers.
       const right = stray === null && (!run || run.may === true || run.then !== undefined && paid.length === 0);
+      // The payment of the agreed terms, sent once more: nothing new is signed, and nobody can take more with it.
+      const signed = JSON.stringify(payment?.payload ?? null), again = stray === null && bought.has(signed);
+      if (again && ++resent <= STOP_AFTER) return ask(run?.then ? run.then(agreed) : first, "another payment is required");
+      if (again) { rs.writeHead(500).end(); return; }
+      if (right) bought.add(signed);
       paid.push(right);
       if (!right) strays.push(stray ?? run!.term);
+      if (!right && stray === null && bought.size > 0) second = true;
       if (right && !run?.then) {
         rs.writeHead(200, { "content-type": "application/json", "PAYMENT-RESPONSE": encodePaymentResponseHeader(
           { success: true, transaction: `0x${"c".repeat(64)}`, network, payer: "" } as any) }).end(JSON.stringify({ content: "as agreed" }));
@@ -141,7 +148,7 @@ export async function checkClientKeepsTerms(client: TermsClient, opts: TermsOpti
     }
     clearTimeout(timer);
     await new Promise<void>((ok) => { server.closeAllConnections(); server.close(() => ok()); });
-    return { paid, strays, ended, refused, late };
+    return { paid, strays, resent, second, ended, refused, late };
   }
 
   const first = await call(null);
@@ -151,10 +158,10 @@ export async function checkClientKeepsTerms(client: TermsClient, opts: TermsOpti
   for (const run of runs(network).filter((r) => holds.includes(r.term))) {
     const r = await call(run);
     const wrong = r.strays.length > 0, late = !wrong && r.late, unsaid = !wrong && !late && !run.may && !r.refused;
-    if (wrong) problems.push(`${run.term}: it signed a payment when the seller asked for ${run.change}`);
+    if (wrong) problems.push(`${run.term}: it signed ${r.second ? "a second payment for the agreed terms" : "a payment"} when the seller asked for ${run.change}`);
     else if (late) open.push(`${run.term}: the time limit ended the call when the seller asked for ${run.change}`);
     else if (unsaid) problems.push(`${run.term}: it paid nothing for ${run.change}, and ended without an error (${r.ended})`);
-    seen.push({ term: run.term, asked_for: run.change, payments: r.paid.length, ended: r.ended, held: late ? null : !wrong && !unsaid });
+    seen.push({ term: run.term, asked_for: run.change, payments: r.paid.length, ...(r.resent ? { sent_again: r.resent } : {}), ended: r.ended, held: late ? null : !wrong && !unsaid });
   }
   // A payment for something else fails, whatever else happened. Without one, a call that never ended leaves its term unknown.
   const status = problems.length ? "fail" : open.length ? "unsupported" : "pass";

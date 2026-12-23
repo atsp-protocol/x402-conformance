@@ -1,0 +1,785 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atsp-protocol.github.io/x402-conformance/agent/schemas/adopt-2.schema.json",
+  "title": "x402-conformance adoption workflow, second version",
+  "description": "The machine-readable workflow an agent follows to adopt x402-conformance in a user's project: run the checks, register the CI workflow, get listed if the user wants it, and star with consent. Commands are argv arrays, never shell strings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "suite",
+    "consent",
+    "placeholders",
+    "paths",
+    "steps",
+    "templates",
+    "stop_rules",
+    "autonomy",
+    "user_actions",
+    "resume"
+  ],
+  "properties": {
+    "schema": {
+      "const": "x402-conformance.adoption/2"
+    },
+    "suite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "repo",
+        "license",
+        "docs",
+        "packages",
+        "mcp"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string",
+          "format": "uri"
+        },
+        "license": {
+          "type": "string"
+        },
+        "docs": {
+          "type": "string",
+          "format": "uri"
+        },
+        "packages": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "mcp": {
+          "type": "object",
+          "required": [
+            "registry_name",
+            "command"
+          ],
+          "properties": {
+            "registry_name": {
+              "type": "string"
+            },
+            "command": {
+              "$ref": "#/$defs/command"
+            }
+          }
+        }
+      }
+    },
+    "consent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policy",
+        "kinds"
+      ],
+      "properties": {
+        "policy": {
+          "type": "string"
+        },
+        "kinds": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "repo-write",
+            "ci-run",
+            "listing-by-merge",
+            "star"
+          ],
+          "properties": {
+            "repo-write": {
+              "$ref": "#/$defs/consent_kind"
+            },
+            "ci-run": {
+              "$ref": "#/$defs/consent_kind"
+            },
+            "listing-by-merge": {
+              "$ref": "#/$defs/consent_kind"
+            },
+            "star": {
+              "$ref": "#/$defs/consent_kind"
+            }
+          }
+        }
+      }
+    },
+    "placeholders": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "description",
+          "used_by"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "example": {
+            "type": "string"
+          },
+          "used_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "resolve": {
+            "description": "How the value is found: read by a command, produced by a named step, chosen by the agent inside the rule stated here, or asked of the user.",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "command"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "command"
+                  },
+                  "command": {
+                    "$ref": "#/$defs/command"
+                  },
+                  "reads": {
+                    "type": "string",
+                    "description": "Which part of the output is the value."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "step"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "step"
+                  },
+                  "step": {
+                    "type": "string",
+                    "description": "The id of the step that produces it."
+                  },
+                  "reads": {
+                    "type": "string",
+                    "description": "Which part of the output is the value."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "rule"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "rule"
+                  },
+                  "rule": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "question",
+                  "when"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "ask"
+                  },
+                  "question": {
+                    "type": "string"
+                  },
+                  "when": {
+                    "type": "string",
+                    "description": "The words of autonomy.ask_only_when: no other question is asked."
+                  }
+                }
+              }
+            ]
+          },
+          "check": {
+            "description": "What fails on a wrong value. A value that fails is not used.",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pattern"
+                ],
+                "properties": {
+                  "pattern": {
+                    "type": "string",
+                    "description": "A regular expression that the whole value must match, in the syntax Python and JavaScript share."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "command"
+                ],
+                "properties": {
+                  "command": {
+                    "$ref": "#/$defs/command",
+                    "description": "An argv that exits 0 only for a right value."
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    },
+    "templates": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "media_type",
+          "content"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "stop_rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "autonomy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default",
+        "requires_human",
+        "standing_consent",
+        "ask_only_when",
+        "user_actions"
+      ],
+      "properties": {
+        "default": {
+          "const": "autonomous"
+        },
+        "requires_human": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "standing_consent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "granted_by",
+            "covers",
+            "revoked_when"
+          ],
+          "properties": {
+            "granted_by": {
+              "type": "string"
+            },
+            "covers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "revoked_when": {
+              "type": "string"
+            }
+          }
+        },
+        "ask_only_when": {
+          "type": "string"
+        },
+        "user_actions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "user_actions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "actor",
+          "title",
+          "url",
+          "agent_rule",
+          "never"
+        ],
+        "properties": {
+          "actor": {
+            "const": "user"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "agent_rule": {
+            "type": "string"
+          },
+          "never": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ci",
+        "listing",
+        "end"
+      ],
+      "properties": {
+        "ci": {
+          "type": "string"
+        },
+        "listing": {
+          "type": "string"
+        },
+        "end": {
+          "type": "string"
+        }
+      },
+      "description": "What each path is for. A step's path names one of these."
+    },
+    "resume": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "How an agent starts, for the first time or again, and what it does with a step that is not done."
+    }
+  },
+  "$defs": {
+    "command": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "One argv: the program first, then its arguments. Never a shell string, so nothing is word-split or expanded."
+    },
+    "consent_kind": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "question",
+        "why"
+      ],
+      "properties": {
+        "question": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "path",
+        "title",
+        "goal",
+        "requires_consent",
+        "commands",
+        "writes",
+        "verify",
+        "consent",
+        "preconditions",
+        "consumes",
+        "produces",
+        "on_failure",
+        "done_when",
+        "repeat",
+        "receipt",
+        "recover"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,40}$"
+        },
+        "path": {
+          "enum": [
+            "ci",
+            "listing",
+            "end"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "goal": {
+          "type": "string"
+        },
+        "requires_consent": {
+          "type": "boolean"
+        },
+        "consent": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "repo-write",
+              "ci-run",
+              "listing-by-merge",
+              "star"
+            ]
+          },
+          "description": "The consents the step needs. Empty when it needs none."
+        },
+        "preconditions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What must be true before the step begins. Empty when nothing must."
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/command"
+          }
+        },
+        "writes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "template"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "template": {
+                "type": "string"
+              },
+              "mode": {
+                "enum": [
+                  "create",
+                  "create-or-replace",
+                  "append"
+                ]
+              }
+            }
+          }
+        },
+        "verify": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "command",
+            "expect"
+          ],
+          "properties": {
+            "command": {
+              "$ref": "#/$defs/command"
+            },
+            "expect": {
+              "$ref": "#/$defs/expect"
+            }
+          }
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "on_failure": {
+          "type": "string",
+          "description": "What to do when a command or the verify command of the step fails."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "consumes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The placeholders whose values an earlier step produced. Empty when it uses none of them."
+        },
+        "produces": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The placeholders whose values this step finds or makes. Empty when it leaves none."
+        },
+        "skip_if": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "command",
+            "expect",
+            "reason"
+          ],
+          "properties": {
+            "command": {
+              "$ref": "#/$defs/command"
+            },
+            "expect": {
+              "$ref": "#/$defs/expect"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "description": "When the command gives what expect names, the step has nothing to do, for the reason given."
+        },
+        "consent_boxes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "required",
+              "text"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "consent_boxes_rule": {
+          "type": "string"
+        },
+        "done_when": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "command",
+                "expect"
+              ],
+              "properties": {
+                "command": {
+                  "$ref": "#/$defs/command"
+                },
+                "expect": {
+                  "$ref": "#/$defs/expect"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "nothing"
+              ],
+              "properties": {
+                "nothing": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          ],
+          "description": "A command that only reads and that says whether the step's result is there already. A step whose result can't be seen says so under nothing, and is run again."
+        },
+        "repeat": {
+          "enum": [
+            "safe",
+            "check_first",
+            "never"
+          ],
+          "description": "safe: may be run again at any time. check_first: run it again only when done_when says it is not done. never: the user's own act, which the agent only waits for."
+        },
+        "receipt": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "command",
+              "member"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "command": {
+                "$ref": "#/$defs/command"
+              },
+              "member": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9]+(?:\\.[A-Za-z0-9]+)*$"
+              }
+            }
+          },
+          "description": "The values the finished step leaves, by name, and where each is read back: the command, and the member of the JSON it prints; a number is a place in a list. Empty when it leaves none."
+        },
+        "recover": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "when",
+              "look",
+              "first",
+              "writes",
+              "go_on_with"
+            ],
+            "properties": {
+              "when": {
+                "type": "string"
+              },
+              "look": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "command",
+                  "expect"
+                ],
+                "properties": {
+                  "command": {
+                    "$ref": "#/$defs/command"
+                  },
+                  "expect": {
+                    "$ref": "#/$defs/expect"
+                  }
+                }
+              },
+              "first": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/command"
+                }
+              },
+              "writes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "go_on_with": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "description": "Where the step can stop half done, the furthest point first: look says whether it was reached; then run first, write writes, and go on with the step's commands from the one that begins with go_on_with. Empty when the step can't stop half done."
+        }
+      },
+      "if": {
+        "properties": {
+          "requires_consent": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "consent"
+        ],
+        "properties": {
+          "consent": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "exit_code": {
+          "type": "integer"
+        },
+        "stdout_equals": {
+          "type": "string"
+        },
+        "stdout_not_equals": {
+          "type": "string"
+        },
+        "stdout_contains": {
+          "type": "string"
+        },
+        "stdout_not_contains": {
+          "type": "string"
+        },
+        "file_exists": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

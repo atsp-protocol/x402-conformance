@@ -120,11 +120,20 @@ class Live(unittest.TestCase):
         self.assertEqual(H.check_supported(not_signer)[3]["severity"], "warning")
         self.assertEqual(H.check_supported(bad)[3]["severity"], "error")
 
-    def test_s0_unreachable_is_a_check(self):
-        def opener(req, timeout):
-            raise OSError("connection refused")
-        r = H.run_live("https://f.example", opener=opener)
-        self.assertEqual([(c["check"].split()[0], c["pass"]) for c in r["checks"]], [("S0", False)])
+    def test_s0_a_200_whose_body_is_no_json(self):
+        class Page:
+            status = 200
+
+            def read(self, *_a):
+                return b"<html>hello</html>"
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_a):
+                return None
+        r = H.run_live("https://f.example", opener=lambda req, timeout: Page())
+        self.assertEqual([(c["check"].split()[0], c["pass"], c.get("status")) for c in r["checks"]], [("S0", False, None)])
 
     def test_s0_401_hints_at_credentials(self):
         def opener(req, timeout):

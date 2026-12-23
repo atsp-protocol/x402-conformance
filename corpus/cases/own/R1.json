@@ -1,0 +1,38 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "V2 7.2: the resource server settles through its facilitator",
+ "fix": "docs/FIXES.md#r1",
+ "failed_ids": [
+  "R1"
+ ],
+ "regression": {
+  "control": "ts:the example server passes R0-R10",
+  "faulty": "ts:a server that is not using the double fails R1",
+  "expect_failed": [
+   "R1"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R1",
+   "check": "V2 7.2: the resource server settles through its facilitator",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "status": 200,
+    "facilitator_calls_seen": 0,
+    "error": "content was served but the double saw no /verify or /settle: the server is not using X402_FACILITATOR_URL. The remaining checks would be meaningless, so they were not run."
+   }
+  }
+ ]
+}

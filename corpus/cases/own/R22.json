@@ -1,0 +1,60 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "After a successful settle the client receives the handler's own 2xx status code and headers",
+ "fix": "docs/FIXES.md#r22",
+ "failed_ids": [
+  "R22"
+ ],
+ "regression": {
+  "control": "ts:R22 control: a server that returns the handler status",
+  "faulty": "ts:R22 catches a server that rewrites the paid response to 200",
+  "expect_failed": [
+   "R22"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R22",
+   "check": "After a successful settle the client receives the handler's own 2xx status code and headers",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "cases": {
+     "created": {
+      "expected": 201,
+      "graded": true,
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "status": 200,
+      "headers": {
+       "location": ""
+      },
+      "settle_calls": 1,
+      "charged": 1
+     },
+     "accepted": {
+      "expected": 202,
+      "graded": true,
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "status": 200,
+      "headers": {
+       "content-location": ""
+      },
+      "settle_calls": 1,
+      "charged": 1
+     }
+    },
+    "error": "created: answered 200, the handler status is 201; accepted: answered 200, the handler status is 202"
+   }
+  }
+ ]
+}

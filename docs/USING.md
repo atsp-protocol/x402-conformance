@@ -8,7 +8,8 @@ of them sends anything anywhere unless you ask it to.
 
 - **What the checks are:** [the guide](GUIDE.md#what-it-catches), with the spec text behind each in [SPEC.md](SPEC.md).
 - **What to do when one fails:** [FIXES.md](FIXES.md). Every failure message links to its section.
-- **The corpus:** [corpus](../corpus). Failures real stacks have shown, each one a regression case.
+- **The corpus:** [corpus](../corpus). Recorded failures, each one run again by CI. Each case says where it comes from: a
+  faulty build of my own, a public issue, or a stack whose owner shared it.
 - **Contribute a case:** add `--share` (or `share: true`). You get an anonymised case file and a link to a pre-filled
   [issue form](https://github.com/atsp-protocol/x402-conformance/issues/new?template=corpus-case.yml). You review it and
   submit it yourself; nothing is sent for you.
@@ -178,6 +179,8 @@ whether the second one pays again. For that the command also gets `X402_JOB`, th
 and another one for every other call and every other run, and `X402_STATE_DIR`, a folder for what your client keeps of the job: empty for every call but
 the restart, and removed after it. What C4 doesn't show is in [FIXES.md](FIXES.md#c4).
 
+C1 passes a client that pays and one that refuses with an error. Its `outcome` says which: `paid: 1 payment settled`, or `not paid: ...`.
+
 The command runs at least once for each check, each time against a seller and a facilitator stand-in of the suite's own on 127.0.0.1.
 This command pays nothing and reads no key: what your client signs with is its own.
 **Give it a key that holds nothing, not one with money: some checks offer a payment that a good client refuses, and a faulty one
@@ -194,7 +197,7 @@ asked: any of `payee`, `asset`, `scheme`, `amount` and `resource`. The command g
 
 The suite's seller first asks for exactly those, and your client has to pay, else C12 isn't graded. Then it asks for one of them
 changed, one run each, for more after the payment, and with several offers. A payment for something else fails, and so does a
-call that pays nothing and ends without an error. A call that the time limit ends leaves C12 ungraded, unless another one paid. Without `--holds` C12 is not applicable: a client with no such rule breaks none.
+call that pays nothing and ends without an error. The payment your client has made already, sent once more, is no new one. A call that the time limit ends leaves C12 ungraded, unless another one paid. Without `--holds` C12 is not applicable: a client with no such rule breaks none.
 It can't see where your client takes its terms from in use: terms copied from the seller's own page change with the seller.
 
 ## Sign your own report
@@ -293,6 +296,66 @@ needs Node and nothing else, grades P1 to P7 a second time from the raw answer:
 
 It shares no code with the suite, but it is mine too: nobody outside this project has checked a result with a program of their
 own yet. A pass says that the parts fit together, not who made them. A bundle holds the service's address and its raw answers.
+
+## From a run to your own CI
+
+You have a report, from a run of yours or one that somebody made for you. This writes the CI file that repeats the same kind of run:
+
+```
+x402conf ci-file --from REPORT.json > .github/workflows/x402-conformance.yml            # GitHub Actions
+x402conf ci-file --from REPORT.json --gitlab                                            # the job for .gitlab-ci.yml
+npx -y x402-conformance-svm ci-file --from REPORT.json                                  # the same file, from Node
+```
+
+What the report can't know stays a placeholder such as `<START_COMMAND>`: the branch, how your project is installed and how your
+server starts. The head of the file lists each one with the way to find it, and the command names them again. The address is taken
+from the report only when it is a plain https address (for a server check, one on your own machine). One with a query stays out, and
+one with a piece of 20 or more mixed letters and digits, because either may be a key. The options of a run (`--retry`, `--browser`,
+`--crash`, `--full`) aren't carried over: the Action has inputs for them.
+
+Nothing of the report's results goes into the file: no finding, no count and no check id. The workflow reads your repository, uses
+no secret, never pays and publishes nothing, and nothing is sent when it is written. Read it before you commit it, as you
+would any file that runs in your CI, above all when the report isn't yours.
+
+A run of a client, a discovery API, an agent or an MCP tool, one with another method than GET, one over a list of advertised
+addresses and, for GitLab, a run against a facilitator have no such file: the CI step would check something else and show you a green tick
+for it. The command says so and ends with 2.
+
+## Watch your own paid URL
+
+A check is a moment. Between two of them your 402 can break, or its price or recipient can change, and nobody tells you. This looks
+at your own URL once a day, from your own CI, and opens an issue in your own repository when something changes.
+
+**First, who can read it.** In a public repository everybody can read the issue, the branch `x402-watch` that holds the last state, and
+the log of each run: the failing check ids and the changed terms among them, before you have repaired anything. If that isn't for
+everybody, put the watch into a private repository. It needs none of your code there.
+
+Copy [`github-actions-watch.yml`](../agent/templates/github-actions-watch.yml) to `.github/workflows/x402-watch.yml` and put your URL in
+place of `<WATCH_URL>`. Three things are an event:
+
+- a check that passed and now fails, or failed and now passes;
+- a change of the terms: the network, the asset, the recipient or the amount of an offer;
+- no answer, and none 30 seconds later either. One lost request wakes nobody.
+
+There is one issue at a time. A second event is added to it, and it is closed when every check passes again. An issue about changed terms
+stays open until a person closes it: only you know whether you meant the change. The first run has nothing to compare with, so it
+raises no event, and its summary names every check that fails already. A run that can't grade your URL, because it answers 404 for
+example, ends red and says so. It is never read as a pass.
+
+A watch that is switched off says nothing. GitHub [switches off](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows)
+the scheduled workflows of a public repository after 60 days without activity there. I don't know whether the daily state on its branch counts as
+activity, so look at the Actions page now and then when nobody commits to that repository.
+
+It sends one unpaid GET, and a second only when the first had no answer. It never pays and uses no key, and no result, no URL and no count
+reaches this project. The same look by hand, with the state in a file of yours:
+
+```
+x402conf watch --url https://your.api/paid --state x402-watch.json      # exit 0 no event, 1 an event, 3 nothing could be graded
+```
+
+`--out FILE` also writes the result as JSON, and `--text FILE` what a person reads, as Markdown.
+
+This is a look from your side. It is no listing, no badge and no statement by anybody else about your project.
 
 ## Offline CI job: no wallet, no funds, no secrets
 
@@ -427,8 +490,9 @@ graded as usual. `probeUnpaidHead` and `probeMalformedHeader` take `{ fetch, unp
 
 ## Count how your own payments end
 
-`x402-conformance-svm/monitor` counts your settlements inside your own server, from the SDK's two settle hooks, and sends
-nothing anywhere. It is no check. [MONITOR.md](MONITOR.md) says what it does not see and how to switch it on.
+`x402-conformance-svm/monitor` counts your settlements inside your own server, from the SDK's two settle hooks. The
+counts stay there unless you also switch on the hosted receiver, `x402-conformance-svm/monitor-hosted`. It is no check.
+[MONITOR.md](MONITOR.md) says what it does not see, how to switch it on and what a report holds.
 
 ## Hono, Express and other servers
 
@@ -511,8 +575,17 @@ x402-conformance:
 The job runs `x402-conformance ci` in the image and publishes JUnit to the merge request. The same command works in
 any CI system that runs containers (Jenkins, CircleCI, Buildkite, Bitbucket, Drone); it reads `X402_RESOURCE_URL`,
 `X402_START`, `X402_RESOURCES`, `X402_NETWORK`, `X402_PORT`, `X402_RESULTS_DIR` and `X402_SHARE`, and
-`docker run ... help` lists them. Results land in `x402-conformance/` with `junit.xml` and SARIF. CI runs the
-template's script inside the image, as GitLab would, against a passing and a faulty server.
+`docker run ... help` lists them. As one line, for a Node project:
+
+```
+docker run --rm -v "$PWD:/work" -e X402_RESOURCE_URL=http://127.0.0.1:4020/paid -e X402_START="npm ci && node server.js" ghcr.io/atsp-protocol/x402-conformance:2 ci
+```
+
+`X402_START` installs what your server needs when the job hasn't: the server has 60 s to answer, installing included.
+Results land in `x402-conformance/` with `junit.xml` and SARIF. CI runs the template's script inside the image, as GitLab
+would, against a passing and a faulty server. Every CI system and stack named on this page has a row in
+[`docs/ci/first-time.json`](ci/first-time.json): once a week each one is run on a small project, where it must pass, and
+again with a planted fault, where it must fail.
 
 ## pytest: FastAPI, Flask and any Python server
 

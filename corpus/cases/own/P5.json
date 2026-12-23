@@ -1,0 +1,42 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-402",
+ "target": "loopback",
+ "expected": "Scheme-specific `extra`",
+ "fix": "docs/FIXES.md#p5",
+ "failed_ids": [
+  "P5"
+ ],
+ "regression": {
+  "control": "py:tests.test_live.Live.test_p_all_pass_on_spec_example",
+  "faulty": "py:tests.test_live.Live.test_p3_p4_p5_field_problems",
+  "expect_failed": [
+   "P5"
+  ]
+ },
+ "tool_version": "2.0.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "P5",
+   "check": "Scheme-specific `extra`",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "problems": [
+     {
+      "index": 0,
+      "network": "base-sepolia",
+      "problems": [
+       "EVM exact (eip3009) needs extra.name and extra.version, the token's EIP-712 domain"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

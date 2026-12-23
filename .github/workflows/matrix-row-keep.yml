@@ -1,0 +1,61 @@
+# XC-427: an open matrix row stays mergeable, and a row check that breaks off is said in its issue (tools/keep_rows.py).
+# After a push to main that changes the matrix, a row branch that conflicts with main in the two generated tables gets one
+# commit; every other branch is left as it is. When a run of matrix-row ends in failure through our fault, its issue gets one
+# line. Nothing here merges, approves or labels, and no endpoint is asked.
+name: matrix-row-keep
+on:
+  push:
+    branches: [main]
+    paths: ["matrix/**", "README.md", "docs/MATRIX.md"]
+  workflow_run:
+    workflows: [matrix-row]
+    types: [completed]
+permissions: {}
+concurrency:
+  group: matrix-row-keep-${{ github.event_name }}
+  cancel-in-progress: false
+jobs:
+  keep:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Bring the open rows that conflict with main up to date
+        run: python3 tools/keep_rows.py keep
+  say:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The title is the issue author's text: it reaches the tool as data, never a shell line.
+      RUN_TITLE: ${{ github.event.workflow_run.display_title }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Say in the issue that the row could not be checked
+        run: python3 tools/keep_rows.py say

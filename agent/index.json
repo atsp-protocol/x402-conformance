@@ -8,9 +8,18 @@
   "site": "https://atsp-protocol.github.io/x402-conformance",
   "machine_readable": {
     "adoption_workflow": "agent/adopt.json",
+    "adoption_workflows": {
+      "versions": {
+        "x402-conformance.adoption/1": "agent/adopt.json",
+        "x402-conformance.adoption/2": "agent/adopt-2.json"
+      },
+      "a_new_reader_takes": "x402-conformance.adoption/2",
+      "why": "The second version can be interrupted and started again. The first stays at its address, for the readers built for it."
+    },
     "check_catalog": "agent/catalog.json",
     "schemas": {
       "adoption": "agent/schemas/adopt.schema.json",
+      "adoption/2": "agent/schemas/adopt-2.schema.json",
       "catalog": "agent/schemas/catalog.schema.json"
     },
     "compatibility": "agent/compat.json",
