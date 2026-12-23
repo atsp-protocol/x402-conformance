@@ -4241,6 +4241,501 @@
      "status": "not_run"
     }
    ]
+  },
+  {
+   "slug": "sui-facilitator-uig-studios",
+   "project": "Sui Facilitator (UIG Studios)",
+   "type": "facilitator-hosted",
+   "repo": "https://github.com/DrVelvetFog/sui-x402-facilitator",
+   "site": null,
+   "languages": [
+    "TypeScript"
+   ],
+   "chains": [
+    "Sui"
+   ],
+   "networks": [
+    "sui:testnet"
+   ],
+   "environment": "out-of-reach",
+   "tier": null,
+   "tier_label": "not run yet",
+   "version": "077135c",
+   "contact": "@DrVelvetFog",
+   "suite_tag": null,
+   "suite_status": null,
+   "checks_passed": null,
+   "checks_applicable": null,
+   "exercised": null,
+   "not_applicable": null,
+   "needs_self_hosted": null,
+   "na_reasons": {},
+   "last_run": null,
+   "tested_with": "not run yet",
+   "readme_badge": "not checked yet",
+   "free_run": false,
+   "program_end": null,
+   "evidence": null,
+   "badge": null,
+   "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/540",
+   "category": "facilitators",
+   "category_label": "Facilitators",
+   "how": "not run yet",
+   "attestation": null,
+   "checks": [
+    {
+     "id": "S0",
+     "status": "not_run"
+    },
+    {
+     "id": "S1",
+     "status": "not_run"
+    },
+    {
+     "id": "S2",
+     "status": "not_run"
+    },
+    {
+     "id": "S3",
+     "status": "not_run"
+    },
+    {
+     "id": "S4",
+     "status": "not_run"
+    },
+    {
+     "id": "S5",
+     "status": "not_run"
+    },
+    {
+     "id": "P1",
+     "status": "not_run"
+    },
+    {
+     "id": "P2",
+     "status": "not_run"
+    },
+    {
+     "id": "P3",
+     "status": "not_run"
+    },
+    {
+     "id": "P4",
+     "status": "not_run"
+    },
+    {
+     "id": "P5",
+     "status": "not_run"
+    },
+    {
+     "id": "P6",
+     "status": "not_run"
+    },
+    {
+     "id": "P7",
+     "status": "not_run"
+    },
+    {
+     "id": "P9",
+     "status": "not_run"
+    },
+    {
+     "id": "P10",
+     "status": "not_run"
+    },
+    {
+     "id": "P11",
+     "status": "not_run"
+    },
+    {
+     "id": "P12",
+     "status": "not_run"
+    },
+    {
+     "id": "P13",
+     "status": "not_run"
+    },
+    {
+     "id": "P14",
+     "status": "not_run"
+    },
+    {
+     "id": "P15",
+     "status": "not_run"
+    },
+    {
+     "id": "P17",
+     "status": "not_run"
+    },
+    {
+     "id": "F1",
+     "status": "not_run"
+    },
+    {
+     "id": "F2",
+     "status": "not_run"
+    },
+    {
+     "id": "F3",
+     "status": "not_run"
+    },
+    {
+     "id": "F3a",
+     "status": "not_run"
+    },
+    {
+     "id": "F4",
+     "status": "not_run"
+    },
+    {
+     "id": "F5",
+     "status": "not_run"
+    },
+    {
+     "id": "F6",
+     "status": "not_run"
+    },
+    {
+     "id": "F7",
+     "status": "not_run"
+    },
+    {
+     "id": "F8",
+     "status": "not_run"
+    },
+    {
+     "id": "F9",
+     "status": "not_run"
+    },
+    {
+     "id": "F10",
+     "status": "not_run"
+    },
+    {
+     "id": "F11",
+     "status": "not_run"
+    },
+    {
+     "id": "F12",
+     "status": "not_run"
+    },
+    {
+     "id": "F13",
+     "status": "not_run"
+    },
+    {
+     "id": "F14",
+     "status": "not_run"
+    },
+    {
+     "id": "F14a",
+     "status": "not_run"
+    },
+    {
+     "id": "F15",
+     "status": "not_run"
+    },
+    {
+     "id": "F16",
+     "status": "not_run"
+    },
+    {
+     "id": "R0",
+     "status": "not_run"
+    },
+    {
+     "id": "R1",
+     "status": "not_run"
+    },
+    {
+     "id": "R2",
+     "status": "not_run"
+    },
+    {
+     "id": "R3",
+     "status": "not_run"
+    },
+    {
+     "id": "R4",
+     "status": "not_run"
+    },
+    {
+     "id": "R5",
+     "status": "not_run"
+    },
+    {
+     "id": "R6",
+     "status": "not_run"
+    },
+    {
+     "id": "R7",
+     "status": "not_run"
+    },
+    {
+     "id": "R8",
+     "status": "not_run"
+    },
+    {
+     "id": "R9",
+     "status": "not_run"
+    },
+    {
+     "id": "R10",
+     "status": "not_run"
+    },
+    {
+     "id": "R11",
+     "status": "not_run"
+    },
+    {
+     "id": "R11a",
+     "status": "not_run"
+    },
+    {
+     "id": "R11b",
+     "status": "not_run"
+    },
+    {
+     "id": "R11c",
+     "status": "not_run"
+    },
+    {
+     "id": "R11d",
+     "status": "not_run"
+    },
+    {
+     "id": "R11e",
+     "status": "not_run"
+    },
+    {
+     "id": "R11f",
+     "status": "not_run"
+    },
+    {
+     "id": "W1",
+     "status": "not_run"
+    },
+    {
+     "id": "W2",
+     "status": "not_run"
+    },
+    {
+     "id": "W3",
+     "status": "not_run"
+    },
+    {
+     "id": "R12",
+     "status": "not_run"
+    },
+    {
+     "id": "R13",
+     "status": "not_run"
+    },
+    {
+     "id": "R14",
+     "status": "not_run"
+    },
+    {
+     "id": "R15",
+     "status": "not_run"
+    },
+    {
+     "id": "R16",
+     "status": "not_run"
+    },
+    {
+     "id": "R16a",
+     "status": "not_run"
+    },
+    {
+     "id": "D1",
+     "status": "not_run"
+    },
+    {
+     "id": "G1",
+     "status": "not_run"
+    },
+    {
+     "id": "R17",
+     "status": "not_run"
+    },
+    {
+     "id": "R18",
+     "status": "not_run"
+    },
+    {
+     "id": "R19",
+     "status": "not_run"
+    },
+    {
+     "id": "R20",
+     "status": "not_run"
+    },
+    {
+     "id": "R20a",
+     "status": "not_run"
+    },
+    {
+     "id": "R20b",
+     "status": "not_run"
+    },
+    {
+     "id": "R20c",
+     "status": "not_run"
+    },
+    {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
+     "id": "R21",
+     "status": "not_run"
+    },
+    {
+     "id": "C3",
+     "status": "not_run"
+    },
+    {
+     "id": "C2",
+     "status": "not_run"
+    },
+    {
+     "id": "C1",
+     "status": "not_run"
+    },
+    {
+     "id": "C4",
+     "status": "not_run"
+    },
+    {
+     "id": "C5",
+     "status": "not_run"
+    },
+    {
+     "id": "C6",
+     "status": "not_run"
+    },
+    {
+     "id": "C8",
+     "status": "not_run"
+    },
+    {
+     "id": "C10",
+     "status": "not_run"
+    },
+    {
+     "id": "C11",
+     "status": "not_run"
+    },
+    {
+     "id": "C12",
+     "status": "not_run"
+    },
+    {
+     "id": "C7",
+     "status": "not_run"
+    },
+    {
+     "id": "R23",
+     "status": "not_run"
+    },
+    {
+     "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
+     "status": "not_run"
+    },
+    {
+     "id": "R24",
+     "status": "not_run"
+    },
+    {
+     "id": "R22",
+     "status": "not_run"
+    },
+    {
+     "id": "U1",
+     "status": "not_run"
+    },
+    {
+     "id": "U2",
+     "status": "not_run"
+    },
+    {
+     "id": "U3",
+     "status": "not_run"
+    },
+    {
+     "id": "B1",
+     "status": "not_run"
+    },
+    {
+     "id": "B2",
+     "status": "not_run"
+    },
+    {
+     "id": "B3",
+     "status": "not_run"
+    },
+    {
+     "id": "X1",
+     "status": "not_run"
+    },
+    {
+     "id": "X2",
+     "status": "not_run"
+    },
+    {
+     "id": "F20",
+     "status": "not_run"
+    },
+    {
+     "id": "F21",
+     "status": "not_run"
+    },
+    {
+     "id": "F22",
+     "status": "not_run"
+    },
+    {
+     "id": "F23",
+     "status": "not_run"
+    },
+    {
+     "id": "R27",
+     "status": "not_run"
+    },
+    {
+     "id": "R28",
+     "status": "not_run"
+    },
+    {
+     "id": "R35",
+     "status": "not_run"
+    },
+    {
+     "id": "R29",
+     "status": "not_run"
+    },
+    {
+     "id": "R30",
+     "status": "not_run"
+    },
+    {
+     "id": "R31",
+     "status": "not_run"
+    },
+    {
+     "id": "R32",
+     "status": "not_run"
+    },
+    {
+     "id": "R11g",
+     "status": "not_run"
+    }
+   ]
   }
  ]
 }

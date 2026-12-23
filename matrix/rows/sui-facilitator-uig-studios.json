@@ -1,0 +1,39 @@
+{
+ "schema": "x402-conformance.matrix-row/1",
+ "slug": "sui-facilitator-uig-studios",
+ "project": "Sui Facilitator (UIG Studios)",
+ "type": "facilitator-hosted",
+ "repo": "https://github.com/DrVelvetFog/sui-x402-facilitator",
+ "site": null,
+ "languages": [
+  "TypeScript"
+ ],
+ "chains": [
+  "Sui"
+ ],
+ "networks": [
+  "sui:testnet"
+ ],
+ "environments": [
+  "testnet"
+ ],
+ "testnet_endpoint": "https://sui-facilitator.onrender.com",
+ "version": "077135c",
+ "contact": "@DrVelvetFog",
+ "consent": {
+  "listing": true,
+  "data_license": true,
+  "testnet_only": true,
+  "badge": true,
+  "hook": false,
+  "unpaid_head": false,
+  "maintainer_run": true,
+  "facilitator_operator": true
+ },
+ "source_issue": "https://github.com/atsp-protocol/x402-conformance/issues/540",
+ "evidence": null,
+ "tier": null,
+ "attestation": null,
+ "program_start": null,
+ "program_end": null
+}
