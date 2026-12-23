@@ -295,14 +295,19 @@ def _steps() -> list[dict[str, object]]:
             "title": "Collect the project facts",
             "goal": "Learn the repository, its default branch and the runtimes before running anything.",
             "requires_consent": False,
+            "consent": [],
+            "preconditions": ["The user's repository is the current folder, and the GitHub CLI gh is signed in."],
             "commands": [
                 ["gh", "repo", "view", "--json", "nameWithOwner,url,defaultBranchRef,isPrivate"],
                 ["node", "--version"],
                 ["python3", "--version"],
             ],
             "writes": [],
+            "consumes": [],
+            "produces": ["DEFAULT_BRANCH", "OWNER_REPO", "REPO_URL"],
             "verify": {"command": ["gh", "repo", "view", "--json", "nameWithOwner,url"],
                        "expect": {"exit_code": 0, "stdout_contains": "nameWithOwner"}},
+            "on_failure": "Stop and show the user the exact argv, exit code and output.",
             "notes": ["A private repository can still run everything: only the public matrix listing needs a public repo.",
                       "Node 20+ is needed for the TypeScript probe; Python 3.10+ for the Python CLI."],
         },
@@ -311,12 +316,17 @@ def _steps() -> list[dict[str, object]]:
             "title": "See the suite work with nothing set up",
             "goal": "Run the bundled demo once so the user sees what a pass and a failure look like.",
             "requires_consent": False,
+            "consent": [],
+            "preconditions": ["inspect-project found Node 20 or later."],
             "commands": [
                 ["npx", "-y", "x402-conformance-svm", "demo"],
                 ["pipx", "run", "--spec", "x402-conformance", "x402conf", "demo"],
             ],
             "writes": [],
+            "consumes": [],
+            "produces": [],
             "verify": {"command": ["npx", "-y", "x402-conformance-svm", "demo"], "expect": {"exit_code": 0}},
+            "on_failure": "Stop and show the user the exact argv, exit code and output.",
             "links": [f"{SITE}/"],
         },
         {
@@ -324,11 +334,14 @@ def _steps() -> list[dict[str, object]]:
             "title": "Check the 402 answer of the paid route",
             "goal": "One unpaid GET to the user's paid URL, graded on P1-P7 (and P9 when the 402 carries bazaar).",
             "requires_consent": False,
+            "consent": [],
             "preconditions": ["The user gave a paid URL they are allowed to test."],
             "commands": [
                 ["npx", "-y", "x402-conformance-svm", "resource", "--url", "<PAID_URL>", "--out", "resource-402.json"],
             ],
             "writes": [],
+            "consumes": [],
+            "produces": [],
             "verify": {"command": ["test", "-s", "resource-402.json"],
                        "expect": {"exit_code": 0, "file_exists": "resource-402.json"}},
             "notes": ["One unpaid GET, never a payment. The Python CLI is the same check and prints JSON "
@@ -342,6 +355,7 @@ def _steps() -> list[dict[str, object]]:
             "goal": "Start the facilitator double in front of the user's server and prove it never serves "
                     "content on a bad settlement (R0-R10, and more with --full).",
             "requires_consent": False,
+            "consent": [],
             "preconditions": ["The server runs on loopback and reads X402_FACILITATOR_URL as its facilitator URL.",
                               "The route offers Solana devnet or Base Sepolia exact."],
             "commands": [
@@ -351,9 +365,13 @@ def _steps() -> list[dict[str, object]]:
                  "--start", "<START_COMMAND>", "--full"],
             ],
             "writes": [],
+            "consumes": [],
+            "produces": [],
             "verify": {"command": ["npx", "-y", "x402-conformance-svm", "probe", "--resource", "<LOCAL_PAID_URL>",
                                     "--start", "<START_COMMAND>", "--out", "resource-server.json"],
                        "expect": {"exit_code": 0}},
+            "on_failure": "Read the failing check id, fetch its fix from agent/catalog.json or docs/FIXES.md, "
+                          "and fix the server; do not retry with a weaker check.",
             "notes": ["The probe signs test payments with a throwaway key that holds nothing; it never pays."],
         },
         {
@@ -377,6 +395,7 @@ def _steps() -> list[dict[str, object]]:
                         "mode": "create-or-replace"},
                        {"path": "<PR_BODY_FILE>", "template": "pull-request.md", "mode": "create-or-replace"}],
             "produces": ["PR_NUMBER"],
+            "consumes": ["DEFAULT_BRANCH"],
             "verify": {"command": ["gh", "pr", "view", "--json", "number,url,state"],
                        "expect": {"exit_code": 0, "stdout_contains": "number"}},
             "on_failure": "Stop and show the user the exact argv, exit code and output. Never push to the "
@@ -388,6 +407,7 @@ def _steps() -> list[dict[str, object]]:
             "goal": ("The merge is the user's own act; the agent never merges and never turns on auto-merge. This step only "
                      "reads."),
             "requires_consent": False,
+            "consent": [],
             "preconditions": ["register-ci is done and its pull request exists."],
             "consumes": ["PR_NUMBER"],
             "commands": [
@@ -395,6 +415,7 @@ def _steps() -> list[dict[str, object]]:
                 ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state,mergedBy,mergeCommit,url"],
             ],
             "writes": [],
+            "produces": [],
             "verify": {"command": ["gh", "pr", "view", "<PR_NUMBER>", "--json", "state", "--jq", ".state"],
                        "expect": {"exit_code": 0, "stdout_equals": "MERGED"}},
             "notes": ["Read the pull request's checks first and tell the user their result: they are the project's own CI. The "
@@ -410,6 +431,7 @@ def _steps() -> list[dict[str, object]]:
             "title": "Watch the CI run",
             "goal": "Wait for the workflow's first run on the default branch and read its conclusion.",
             "requires_consent": False,
+            "consent": [],
             "preconditions": ["The pull request is merged."],
             "commands": [
                 ["gh", "run", "list", "--workflow", "x402-conformance.yml", "--branch", "<DEFAULT_BRANCH>", "--limit", "1",
@@ -417,6 +439,7 @@ def _steps() -> list[dict[str, object]]:
                 ["gh", "run", "watch", "<RUN_ID>", "--exit-status"],
             ],
             "writes": [],
+            "consumes": ["DEFAULT_BRANCH"],
             "verify": {"command": ["gh", "run", "view", "<RUN_ID>", "--json", "conclusion"],
                        "expect": {"exit_code": 0, "stdout_contains": "success"}},
             "produces": ["RUN_ID"],
@@ -447,6 +470,7 @@ def _steps() -> list[dict[str, object]]:
                         "mode": "create-or-replace"},
                        {"path": "<PR_BODY_FILE>", "template": "pull-request-listing.md", "mode": "create-or-replace"}],
             "produces": ["LISTING_PR_NUMBER"],
+            "consumes": ["DEFAULT_BRANCH"],
             "verify": {"command": ["gh", "pr", "view", "--json", "number,url,state"],
                        "expect": {"exit_code": 0, "stdout_contains": "number"}},
             "notes": ["Write the two files after the first two commands, on the new branch: the first pull request was merged "
@@ -461,12 +485,14 @@ def _steps() -> list[dict[str, object]]:
             "goal": ("The merge is the user's own act and their one yes to the four consents the description names "
                      "first; the agent never merges and never turns on auto-merge. This step only reads."),
             "requires_consent": False,
+            "consent": [],
             "preconditions": ["open-the-listing-pull-request is done and its pull request exists."],
             "consumes": ["LISTING_PR_NUMBER"],
             "commands": [
                 ["gh", "pr", "view", "<LISTING_PR_NUMBER>", "--json", "state,mergedBy,mergeCommit,url"],
             ],
             "writes": [],
+            "produces": [],
             "verify": {"command": ["gh", "pr", "view", "<LISTING_PR_NUMBER>", "--json", "state", "--jq", ".state"],
                        "expect": {"exit_code": 0, "stdout_equals": "MERGED"}},
             "notes": ["Tell the user the pull request is theirs to merge, and what merging grants (its first lines).",
@@ -481,15 +507,20 @@ def _steps() -> list[dict[str, object]]:
             "title": "Read the workflow file on the default branch",
             "goal": "Learn whether the consent line was still in the workflow file when the user merged the listing.",
             "requires_consent": False,
+            "consent": [],
             "preconditions": ["wait-for-the-listing-merge found the listing pull request merged by a user account."],
             "commands": [
                 ["gh", "api", "repos/<OWNER_REPO>/contents/.github/workflows/x402-conformance.yml?ref=<DEFAULT_BRANCH>",
                  "--jq", ".content"],
             ],
             "writes": [],
+            "consumes": ["DEFAULT_BRANCH", "OWNER_REPO"],
+            "produces": [],
             "verify": {"command": ["gh", "api", "repos/<OWNER_REPO>/contents/.github/workflows/x402-conformance.yml"
                                                 "?ref=<DEFAULT_BRANCH>", "--jq", ".sha"],
                        "expect": {"exit_code": 0}},
+            "on_failure": "Stop and show the user the exact argv, exit code and output. Add no topic: without this file "
+                          "nobody knows whether the consent line is still there.",
             "notes": ["The content is base64: decode it and look for the line "
                       "'consent: listing,data_license,testnet_only,badge'.",
                       "The line gone = the user chose CI without a listing: no topic, and the workflow still runs."],
@@ -506,6 +537,8 @@ def _steps() -> list[dict[str, object]]:
                               "read-the-default-branch: the consent line is still in the workflow file."],
             "commands": [["gh", "repo", "edit", "<OWNER_REPO>", "--add-topic", "x402-conformance"]],
             "writes": [],
+            "consumes": ["OWNER_REPO"],
+            "produces": [],
             "verify": {"command": ["gh", "repo", "view", "<OWNER_REPO>", "--json", "repositoryTopics"],
                        "expect": {"exit_code": 0, "stdout_contains": "x402-conformance"}},
             "on_failure": "Adding a topic needs admin rights on the repository. If the token lacks them, stop and tell "
@@ -531,10 +564,15 @@ def _steps() -> list[dict[str, object]]:
             "title": "Tell the user what happens next",
             "goal": "Explain the listing and how to leave; the agent runs nothing in this repository.",
             "requires_consent": False,
+            "consent": [],
+            "preconditions": ["add-the-topic is done."],
             "commands": [],
             "writes": [],
+            "consumes": ["OWNER_REPO"],
+            "produces": [],
             "verify": {"command": ["gh", "repo", "view", "<OWNER_REPO>", "--json", "repositoryTopics"],
                        "expect": {"exit_code": 0}},
+            "on_failure": "Stop and show the user the exact argv, exit code and output.",
             "notes": ["The merge starts the workflow again, now with the job listing: tell the user to look at that run's "
                       "result in the repository's Actions page.",
                       "The discovery bot searches the topic hourly and proposes a row when the newest completed run "
@@ -552,10 +590,15 @@ def _steps() -> list[dict[str, object]]:
                      "nothing happens and the offer is never repeated."),
             "requires_consent": True,
             "consent": ["star"],
+            "preconditions": ["Every other step the user asked for has ended."],
             "commands": [["gh", "api", "-X", "PUT", "/user/starred/atsp-protocol/x402-conformance"]],
             "writes": [],
+            "consumes": [],
+            "produces": [],
             "verify": {"command": ["gh", "api", "-i", "/user/starred/atsp-protocol/x402-conformance"],
                        "expect": {"exit_code": 0, "stdout_contains": "204"}},
+            "on_failure": "Stop and show the user the exact argv, exit code and output. Do not try another way and do "
+                          "not ask again.",
             "notes": ["Ask the star question of consent.kinds.star exactly once, as the last line of the adoption.",
                       "Without a yes, run nothing and do not ask again in this adoption or a later one."],
         },
@@ -577,6 +620,34 @@ def _on_paths(steps: list[dict[str, object]]) -> list[dict[str, object]]:
     def path(step_id: object) -> str:
         return "listing" if step_id in LISTING_STEPS else "end" if step_id == "offer-star" else "ci"
     return [{"id": s["id"], "path": path(s["id"]), **{k: v for k, v in s.items() if k != "id"}} for s in steps]
+
+
+# XC-378: every step of our own file says all five, an empty one as empty. The schema keeps them optional, so a file that was
+# valid before stays valid.
+STEP_LISTS = ("preconditions", "consumes", "produces", "consent")
+
+
+def step_problems(steps: list[dict[str, Any]], templates: dict[str, str]) -> list[str]:
+    """What our own workflow file leaves unsaid about a step, or says wrongly."""
+    problems: list[str] = []
+    earlier: dict[str, str] = {}
+    for step in steps:
+        sid = step["id"]
+        for member in STEP_LISTS:
+            if not isinstance(step.get(member), list):
+                problems.append(f"{sid}: no {member}; an empty list says there is none")
+        if not str(step.get("on_failure") or "").strip():
+            problems.append(f"{sid}: no on_failure")
+        if step["requires_consent"] != bool(step.get("consent")):
+            problems.append(f"{sid}: requires_consent and consent disagree")
+        consumed = step.get("consumes") or []
+        problems += [f"{sid}: consumes {name}, which no earlier step produces" for name in consumed if name not in earlier]
+        written = [templates[w["template"]] for w in step["writes"]]
+        text = json.dumps([step["commands"], step["verify"], step["writes"], written])
+        problems += [f"{sid}: uses {name} of {earlier[name]} and does not say so in consumes"
+                     for name in sorted(set(PLACEHOLDER.findall(text))) if name in earlier and name not in consumed]
+        earlier.update({name: sid for name in step.get("produces") or []})
+    return problems
 
 
 def _placeholders(steps: list[dict[str, object]], templates: dict[str, str]) -> dict[str, object]:
@@ -819,6 +890,9 @@ def build(root: str = ROOT) -> dict[str, str]:
     tag = major_tag(tree_version(root))
     templates = _templates(root, tag)
     steps = _on_paths(_steps())
+    problems = step_problems(steps, templates)
+    if problems:
+        raise SystemExit("agent_surface: " + "; ".join(problems))
     hosted = _hosted(root)
     files = {
         "agent/index.json": _index(version, catalog, tag, hosted),

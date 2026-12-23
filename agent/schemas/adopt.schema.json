@@ -342,7 +342,6 @@
         },
         "consent": {
           "type": "array",
-          "minItems": 1,
           "items": {
             "enum": [
               "repo-write",
@@ -350,13 +349,15 @@
               "listing-by-merge",
               "star"
             ]
-          }
+          },
+          "description": "The consents the step needs. Empty when it needs none."
         },
         "preconditions": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "What must be true before the step begins. Empty when nothing must."
         },
         "commands": {
           "type": "array",
@@ -414,7 +415,8 @@
           }
         },
         "on_failure": {
-          "type": "string"
+          "type": "string",
+          "description": "What to do when a command or the verify command of the step fails."
         },
         "notes": {
           "type": "array",
@@ -426,13 +428,15 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "The placeholders whose values an earlier step produced. Empty when it uses none of them."
         },
         "produces": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "The placeholders whose values this step finds or makes. Empty when it leaves none."
         },
         "skip_if": {
           "type": "object",
@@ -491,7 +495,12 @@
       "then": {
         "required": [
           "consent"
-        ]
+        ],
+        "properties": {
+          "consent": {
+            "minItems": 1
+          }
+        }
       }
     },
     "expect": {

@@ -301,6 +301,10 @@
       "title": "Collect the project facts",
       "goal": "Learn the repository, its default branch and the runtimes before running anything.",
       "requires_consent": false,
+      "consent": [],
+      "preconditions": [
+        "The user's repository is the current folder, and the GitHub CLI gh is signed in."
+      ],
       "commands": [
         [
           "gh",
@@ -319,6 +323,12 @@
         ]
       ],
       "writes": [],
+      "consumes": [],
+      "produces": [
+        "DEFAULT_BRANCH",
+        "OWNER_REPO",
+        "REPO_URL"
+      ],
       "verify": {
         "command": [
           "gh",
@@ -332,6 +342,7 @@
           "stdout_contains": "nameWithOwner"
         }
       },
+      "on_failure": "Stop and show the user the exact argv, exit code and output.",
       "notes": [
         "A private repository can still run everything: only the public matrix listing needs a public repo.",
         "Node 20+ is needed for the TypeScript probe; Python 3.10+ for the Python CLI."
@@ -343,6 +354,10 @@
       "title": "See the suite work with nothing set up",
       "goal": "Run the bundled demo once so the user sees what a pass and a failure look like.",
       "requires_consent": false,
+      "consent": [],
+      "preconditions": [
+        "inspect-project found Node 20 or later."
+      ],
       "commands": [
         [
           "npx",
@@ -360,6 +375,8 @@
         ]
       ],
       "writes": [],
+      "consumes": [],
+      "produces": [],
       "verify": {
         "command": [
           "npx",
@@ -371,6 +388,7 @@
           "exit_code": 0
         }
       },
+      "on_failure": "Stop and show the user the exact argv, exit code and output.",
       "links": [
         "https://atsp-protocol.github.io/x402-conformance/"
       ]
@@ -381,6 +399,7 @@
       "title": "Check the 402 answer of the paid route",
       "goal": "One unpaid GET to the user's paid URL, graded on P1-P7 (and P9 when the 402 carries bazaar).",
       "requires_consent": false,
+      "consent": [],
       "preconditions": [
         "The user gave a paid URL they are allowed to test."
       ],
@@ -397,6 +416,8 @@
         ]
       ],
       "writes": [],
+      "consumes": [],
+      "produces": [],
       "verify": {
         "command": [
           "test",
@@ -419,6 +440,7 @@
       "title": "Fault-inject the resource server on loopback",
       "goal": "Start the facilitator double in front of the user's server and prove it never serves content on a bad settlement (R0-R10, and more with --full).",
       "requires_consent": false,
+      "consent": [],
       "preconditions": [
         "The server runs on loopback and reads X402_FACILITATOR_URL as its facilitator URL.",
         "The route offers Solana devnet or Base Sepolia exact."
@@ -449,6 +471,8 @@
         ]
       ],
       "writes": [],
+      "consumes": [],
+      "produces": [],
       "verify": {
         "command": [
           "npx",
@@ -466,6 +490,7 @@
           "exit_code": 0
         }
       },
+      "on_failure": "Read the failing check id, fetch its fix from agent/catalog.json or docs/FIXES.md, and fix the server; do not retry with a weaker check.",
       "notes": [
         "The probe signs test payments with a throwaway key that holds nothing; it never pays."
       ]
@@ -534,6 +559,9 @@
       "produces": [
         "PR_NUMBER"
       ],
+      "consumes": [
+        "DEFAULT_BRANCH"
+      ],
       "verify": {
         "command": [
           "gh",
@@ -555,6 +583,7 @@
       "title": "Wait for the user to merge the pull request",
       "goal": "The merge is the user's own act; the agent never merges and never turns on auto-merge. This step only reads.",
       "requires_consent": false,
+      "consent": [],
       "preconditions": [
         "register-ci is done and its pull request exists."
       ],
@@ -580,6 +609,7 @@
         ]
       ],
       "writes": [],
+      "produces": [],
       "verify": {
         "command": [
           "gh",
@@ -609,6 +639,7 @@
       "title": "Watch the CI run",
       "goal": "Wait for the workflow's first run on the default branch and read its conclusion.",
       "requires_consent": false,
+      "consent": [],
       "preconditions": [
         "The pull request is merged."
       ],
@@ -635,6 +666,9 @@
         ]
       ],
       "writes": [],
+      "consumes": [
+        "DEFAULT_BRANCH"
+      ],
       "verify": {
         "command": [
           "gh",
@@ -726,6 +760,9 @@
       "produces": [
         "LISTING_PR_NUMBER"
       ],
+      "consumes": [
+        "DEFAULT_BRANCH"
+      ],
       "verify": {
         "command": [
           "gh",
@@ -751,6 +788,7 @@
       "title": "Wait for the user to merge the listing pull request",
       "goal": "The merge is the user's own act and their one yes to the four consents the description names first; the agent never merges and never turns on auto-merge. This step only reads.",
       "requires_consent": false,
+      "consent": [],
       "preconditions": [
         "open-the-listing-pull-request is done and its pull request exists."
       ],
@@ -768,6 +806,7 @@
         ]
       ],
       "writes": [],
+      "produces": [],
       "verify": {
         "command": [
           "gh",
@@ -796,6 +835,7 @@
       "title": "Read the workflow file on the default branch",
       "goal": "Learn whether the consent line was still in the workflow file when the user merged the listing.",
       "requires_consent": false,
+      "consent": [],
       "preconditions": [
         "wait-for-the-listing-merge found the listing pull request merged by a user account."
       ],
@@ -809,6 +849,11 @@
         ]
       ],
       "writes": [],
+      "consumes": [
+        "DEFAULT_BRANCH",
+        "OWNER_REPO"
+      ],
+      "produces": [],
       "verify": {
         "command": [
           "gh",
@@ -821,6 +866,7 @@
           "exit_code": 0
         }
       },
+      "on_failure": "Stop and show the user the exact argv, exit code and output. Add no topic: without this file nobody knows whether the consent line is still there.",
       "notes": [
         "The content is base64: decode it and look for the line 'consent: listing,data_license,testnet_only,badge'.",
         "The line gone = the user chose CI without a listing: no topic, and the workflow still runs."
@@ -850,6 +896,10 @@
         ]
       ],
       "writes": [],
+      "consumes": [
+        "OWNER_REPO"
+      ],
+      "produces": [],
       "verify": {
         "command": [
           "gh",
@@ -895,8 +945,16 @@
       "title": "Tell the user what happens next",
       "goal": "Explain the listing and how to leave; the agent runs nothing in this repository.",
       "requires_consent": false,
+      "consent": [],
+      "preconditions": [
+        "add-the-topic is done."
+      ],
       "commands": [],
       "writes": [],
+      "consumes": [
+        "OWNER_REPO"
+      ],
+      "produces": [],
       "verify": {
         "command": [
           "gh",
@@ -910,6 +968,7 @@
           "exit_code": 0
         }
       },
+      "on_failure": "Stop and show the user the exact argv, exit code and output.",
       "notes": [
         "The merge starts the workflow again, now with the job listing: tell the user to look at that run's result in the repository's Actions page.",
         "The discovery bot searches the topic hourly and proposes a row when the newest completed run passes every check it ran; the row lands after a 24-hour hold, and docs/ADOPTION.md's listed block is generated from the same runs.",
@@ -926,6 +985,9 @@
       "consent": [
         "star"
       ],
+      "preconditions": [
+        "Every other step the user asked for has ended."
+      ],
       "commands": [
         [
           "gh",
@@ -936,6 +998,8 @@
         ]
       ],
       "writes": [],
+      "consumes": [],
+      "produces": [],
       "verify": {
         "command": [
           "gh",
@@ -948,6 +1012,7 @@
           "stdout_contains": "204"
         }
       },
+      "on_failure": "Stop and show the user the exact argv, exit code and output. Do not try another way and do not ask again.",
       "notes": [
         "Ask the star question of consent.kinds.star exactly once, as the last line of the adoption.",
         "Without a yes, run nothing and do not ask again in this adoption or a later one."
