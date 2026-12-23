@@ -7,7 +7,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | class | checks |
 |---|---|
 | normative | 49 |
-| hardening | 59 |
+| hardening | 61 |
 
 ## Checks
 
@@ -96,6 +96,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | R20a | hardening | security-profile: payment-identifier: a retry with the same id and a fresh payment is not charged again |
 | R20b | hardening | security-profile: a retry resending the same signed payment is settled once and gets the original result |
 | R20c | hardening | security-profile: payment-identifier: a retry re-signed under an id the server has already settled is refused (409, or a 4xx naming the id) or gets the original result, and is never settled again |
+| R20d | hardening | resilience: no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning) |
 | R21 | hardening | security-profile: EVM exact Permit2: the signed transfer names the x402ExactPermit2Proxy as spender, so anyone holding it can submit it first; a server grants only on a settlement it made, and a spent nonce never unlocks the resource again |
 | R22 | normative | `specs/transports-v2/http.md` lines 172-174 at `0e6e8c55d86b`: after a successful settle the client receives the handler's own 2xx status code and headers, such as Location; a 201 stays a 201 and a 202 stays a 202, never a rewritten 200; a paid 3xx is not settled (R15) |
 | R23 | hardening | security-profile: a client that disconnects while /settle is in flight is not charged, or a resend of the same payment gets the settled result and is not charged again |
@@ -107,6 +108,7 @@ Every check is in one of two classes. A **normative** check tests a MUST or SHOU
 | R30 | normative | `specs/x402-specification-v2.md` lines 246-250 at `0e6e8c55d86b`: V2 5.3.2 SettlementResponse: success carries a non-empty transaction and the network; a failure carries errorReason, and a refused paid request carries no success response |
 | R31 | hardening | security-profile: HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served |
 | R32 | hardening | resilience: the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning |
+| R33 | hardening | resilience: V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning) |
 | S0 | normative | `specs/x402-specification-v2.md` lines 439-441 at `0e6e8c55d86b`: V2 7.3: GET /supported answers with a SupportedResponse |
 | S1 | normative | `specs/x402-specification-v2.md` lines 477-483 at `0e6e8c55d86b`: V2 7.3.1 SupportedResponse: kinds, extensions, signers; V1 7.3: kinds |
 | S2 | normative | `specs/x402-specification-v2.md` lines 627-629 at `0e6e8c55d86b`: V2 11.1: networks are CAIP-2 |

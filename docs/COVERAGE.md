@@ -10,13 +10,13 @@ anchor) or hardening (beyond the spec, with the reason), and gives the count of 
 
 <!-- generated from src/x402conf/spec.py by tools/build_coverage.py; edit RUNS there, not this block -->
 
-## Checks: 108 in the catalogue
+## Checks: 110 in the catalogue
 
 - **S**: Facilitator, `GET /supported` (S0 to S4 live; S5 offline): S0, S1, S2, S3, S4, S5 (6 checks)
 - **P**: Any paid URL's 402 answer, one unpaid GET: P1, P2, P3, P4, P5, P6, P7, P9, P10, P11, P12, P13, P14, P15 (14 checks)
 - **F**: Facilitator safety, against doubles offline and on devnet: F1, F2, F3, F3a, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F14a, F15, F16, F20, F21, F22, F23 (22 checks)
 - **D**: A facilitator's discovery API (Bazaar), GET only: D1 (1 checks)
-- **R**: Resource server behind the facilitator double: R0, R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R11a, R11b, R11c, R11d, R11e, R11f, R11g, R12, R13, R14, R15, R16, R16a, R17, R18, R19, R20, R20a, R20b, R20c, R21, R22, R23, R24, R25, R27, R28, R29, R30, R31, R32 (43 checks)
+- **R**: Resource server behind the facilitator double: R0, R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R11a, R11b, R11c, R11d, R11e, R11f, R11g, R12, R13, R14, R15, R16, R16a, R17, R18, R19, R20, R20a, R20b, R20c, R20d, R21, R22, R23, R24, R25, R27, R28, R29, R30, R31, R32, R33 (45 checks)
 - **G**: An A2A agent's paid skill, against the HTTP route it mirrors: G1 (1 checks)
 - **C**: Client, through a recording proxy: C1, C2, C3, C4, C5, C6, C7, C8, C10, C11 (10 checks)
 - **W**: Sign-in-with-x on a paid route, behind the facilitator double: W1, W2, W3 (3 checks)
@@ -25,7 +25,7 @@ anchor) or hardening (beyond the spec, with the reason), and gives the count of 
 - **X**: Paid MCP tools, over the MCP transport (JSON-RPC over Streamable HTTP): X1, X2 (2 checks)
 
 By profile: 49 normative (the spec says MUST), 35 security
-profile (a hardening rule the spec leaves open), 24 resilience (behaviour under failure).
+profile (a hardening rule the spec leaves open), 26 resilience (behaviour under failure).
 Every check has at least one control that passes and one faulty build it catches, and CI runs every one of them
 (`tests/test_offline.py`, `ts/test/`).
 
@@ -114,6 +114,7 @@ Every check has at least one control that passes and one faulty build it catches
 | R20a | security-profile | payment-identifier: a retry with the same id and a fresh payment is not charged again | `x402conf-svm probe --retry`, Action `retry`; `checkClientRetry` for clients | 1 | 2 |
 | R20b | security-profile | a retry resending the same signed payment is settled once and gets the original result | `x402conf-svm probe --retry`, Action `retry`; `checkClientRetry` for clients | 2 | 2 |
 | R20c | security-profile | payment-identifier: a retry re-signed under an id the server has already settled is refused (409, or a 4xx naming the id) or gets the original result, and is never settled again | `x402conf-svm probe --retry`, Action `retry` (server only) | 2 | 2 |
+| R20d | resilience | no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning) | `x402conf-svm probe --retry`, Action `retry` (server only) | 2 | 2 |
 | R21 | security-profile | EVM exact Permit2: the signed transfer names the x402ExactPermit2Proxy as spender, so anyone holding it can submit it first; a server grants only on a settlement it made, and a spent nonce never unlocks the resource again | library only: `probePreempt` from `x402-conformance-svm` | 1 | 2 |
 | R22 | normative | after a successful settle the client receives the handler's own 2xx status code and headers, such as Location; a 201 stays a 201 and a 202 stays a 202, never a rewritten 200; a paid 3xx is not settled (R15) | library only: `probeStatus` from `x402-conformance-svm` | 1 | 2 |
 | R23 | security-profile | a client that disconnects while /settle is in flight is not charged, or a resend of the same payment gets the settled result and is not charged again | `x402conf-svm probe --full`, Action `full`, and `probeAbort` from `x402-conformance-svm` | 1 | 2 |
@@ -125,6 +126,7 @@ Every check has at least one control that passes and one faulty build it catches
 | R30 | normative | V2 5.3.2 SettlementResponse: success carries a non-empty transaction and the network; a failure carries errorReason, and a refused paid request carries no success response | `x402conf-svm probe --full`, Action `full`, and `probeSettlementResponse` from `x402-conformance-svm` | 1 | 3 |
 | R31 | security-profile | HTTP header smuggling hardening: a request with duplicate or conflicting PAYMENT-SIGNATURE headers is refused with a structured 4xx before any /settle, never served | library only: `probeDuplicateHeaders` from `x402-conformance-svm` | 1 | 1 |
 | R32 | resilience | the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning | `x402conf-svm probe --browser`, Action `browser`, and `probeBrowserClient` from `x402-conformance-svm` | 1 | 3 |
+| R33 | resilience | V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning) | library only: `probeRefusedOrder` from `x402-conformance-svm` | 2 | 2 |
 | S0 | normative | V2 7.3: GET /supported answers with a SupportedResponse | `x402conf live`, Action `facilitators`, `x402conf demo` (the demo's own server) | 1 | 1 |
 | S1 | normative | V2 7.3.1 SupportedResponse: kinds, extensions, signers; V1 7.3: kinds | `x402conf live`, Action `facilitators`, `x402conf demo` (the demo's own server) | 2 | 2 |
 | S2 | normative | V2 11.1: networks are CAIP-2 | `x402conf live`, Action `facilitators`, `x402conf demo` (the demo's own server) | 1 | 1 |

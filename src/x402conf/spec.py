@@ -356,6 +356,17 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                           "ts:R20c control: the stock @x402/express server with an idempotency record"],
              "faulty": ["ts:R20c settle_both: a server that settles the re-signed retry",
                         "ts:R20c key_by_payment: a record keyed by the payment"]},
+    # XC-408. The ground is the two faulty builds, not a rule of the specification.
+    "R20d": {"profile": "resilience", "listing": False,
+             "basis": "no rule in the pinned spec for a payment sent again after a verification without an answer: a "
+                      "payment that was never taken is still good, and work is not given away for it (a warning)",
+             "controls": ["ts:R20d control: the stock express server serves and settles a payment whose first try never "
+                          "reached the settlement",
+                          "ts:R20d control: a server with a record that keeps only settled payments passes"],
+             "faulty": ["ts:R20d catches a server that marks a payment as used before it is verified and refuses it for "
+                        "good",
+                        "ts:R20d catches a server that serves the second try from its record although nothing was "
+                        "settled"]},
     "R21": {"profile": "security-profile",
             "basis": "EVM exact Permit2: the signed transfer names the x402ExactPermit2Proxy as spender, so anyone holding "
             "it can submit it first; a server grants only on a settlement it made, and a spent nonce never unlocks "
@@ -450,6 +461,16 @@ CATALOG: Final[dict[str, dict[str, object]]] = {
                          "ts:R25 control: a server that serves after a successful settlement passes"],
             "faulty": ["ts:R25 drops_settled: a server that answers 500 with no PAYMENT-RESPONSE and no transaction "
                        "after a successful settlement fails"]},
+    # XC-403. The ground is the reproduced failure: 6.1 does not say whether a refusal with a 4xx is a completion.
+    "R33": {"profile": "resilience", "listing": False,
+            "basis": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a "
+                     "refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused "
+                     "order must at least be told the transaction (a warning)",
+            "controls": ["ts:R33 control: a server that settles only after a 2xx charges nothing for a handler's 400",
+                         "ts:R33 control: a server that charged before the handler ran and names the transaction with "
+                         "its 400 passes"],
+            "faulty": ["ts:R33 catches a server that settles a handler's 400 and says nothing of it",
+                       "ts:R33 catches a server that settles anything but a 5xx"]},
     "R24": {"profile": "resilience",
             "basis": "V2 HTTP transport, Error Handling: Invalid Payment (a malformed payment payload) is 400, "
                      "Payment Required and Payment Failed are 402, and Server Error (500) is for the server's own failures",

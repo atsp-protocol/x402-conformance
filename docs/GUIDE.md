@@ -53,7 +53,8 @@ through GitHub's private vulnerability reporting where the project has it. Each 
 published and its fix has shipped. Nothing unpublished is described in this repository or shipped in the suite.
 
 **Full External Assessment.** The hosted MCP surface can sell one paid run on testnets, `x402_full_run` or
-`GET /full-run`. It runs the read-only checks a hosted process can run on one URL: P1-P7, and, when the origin serves a
+`GET /full-run`. It runs the read-only checks a hosted process can run on one URL: P1-P7, P11-P13 and P15
+from one unpaid GET, and, when the origin serves a
 [permission record](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/mcp/README.md#hosted-permission-record),
 R16a and R24, plus D1 for a facilitator that serves one. It is not a run of all the catalogue's checks: the rest need a
 local run or your own CI, which stay free.
@@ -163,7 +164,8 @@ on loopback, points your server at it through `X402_FACILITATOR_URL` and pays yo
   retries: a retry with a fresh payment under the same payment-identifier id is not settled again (R20a), and a retry
   resending the same signed payment is refused as a duplicate by `/settle`; both get the earlier result (R20b). R20c
   grades the fresh-payment retry for safety only: a refusal with 409 (or a 4xx naming the id) passes it, as long as the
-  retry is never settled. The same check grades a client's own retry (`checkClientRetry`): it must resend the payment
+  retry is never settled. R20d sends a payment again whose first try died in the verification: nothing was taken, so
+  the second try must be served, settled once and named (a warning). The same check grades a client's own retry (`checkClientRetry`): it must resend the payment
   or keep the payment id
 
 **Your resource server and client, from code (new in 1.5.0, R17 to R19 in 1.6.0, C6 to C8 and R25 in 1.7.1, the rest below in 1.7.0):** these
@@ -200,6 +202,8 @@ Your server must:
 - **R25** when a step of its own fails after the facilitator reported a successful settlement, still serve the content
   or name the transaction (in `PAYMENT-RESPONSE` or the body), so the buyer who has paid can reconcile; it runs only
   with a fault hook you wire on loopback (`probeSettleFault`)
+- **R33** not charge an order that its own handler refuses with a 4xx, such as a 400 for a wrong order, or name the
+  transaction in that answer; you give it one route that refuses (`probeRefusedOrder`; a warning)
 
 On a paid route that declares sign-in-with-x, your server must (`probeSiwx`):
 - **W1** check the message's `domain` and `uri` against its configured public origin, never against `Host` or

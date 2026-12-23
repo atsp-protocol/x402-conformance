@@ -59,7 +59,7 @@ export default {
       }
      },
      "429": {
-      "description": "More than the allowed requests a minute from one address. Nothing ran; retry after Retry-After seconds",
+      "description": "More than the allowed requests a minute from one address, or to the whole service. Nothing ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
@@ -85,7 +85,7 @@ export default {
    "get": {
     "operationId": "fullRun",
     "summary": "The paid x402 Full External Assessment of one URL, testnets only",
-    "description": "Served only when the paid tier is on. P1-P7; R16a and R24 with a permission record from the URL's origin; D1 with a facilitator that serves one. Local or self-hosted runs cover the rest.",
+    "description": "Served only when the paid tier is on. P1-P7, P11-P13 and P15; R16a and R24 with a permission record from the URL's origin; D1 with a facilitator that serves one. Local or self-hosted runs cover the rest.",
     "parameters": [
      {
       "name": "url",
@@ -178,7 +178,7 @@ export default {
       }
      },
      "429": {
-      "description": "More than the allowed requests a minute from one address. Nothing ran; retry after Retry-After seconds",
+      "description": "More than the allowed requests a minute from one address, or to the whole service. Nothing ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
@@ -237,7 +237,7 @@ export default {
       }
      },
      "429": {
-      "description": "More than the allowed requests a minute from one address. Nothing ran; retry after Retry-After seconds",
+      "description": "More than the allowed requests a minute from one address, or to the whole service. Nothing ran; retry after Retry-After seconds",
       "content": {
        "application/json": {
         "schema": {
@@ -1091,6 +1091,10 @@ export default {
        "null"
       ],
       "format": "date-time"
+     },
+     "run_id": {
+      "type": "string",
+      "description": "The id of the run this payment belongs to, when it is known: the X-Request-Id of the request that started it"
      }
     }
    }

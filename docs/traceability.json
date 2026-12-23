@@ -6,7 +6,7 @@
  ],
  "counts": {
   "normative": 49,
-  "hardening": 59
+  "hardening": 61
  },
  "rows": [
   {
@@ -884,6 +884,14 @@
    "property": "payment-identifier: a retry re-signed under an id the server has already settled is refused (409, or a 4xx naming the id) or gets the original result, and is never settled again"
   },
   {
+   "id": "R20d",
+   "class": "hardening",
+   "profile": "resilience",
+   "anchor": null,
+   "reason": "resilience: no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+   "property": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)"
+  },
+  {
    "id": "R21",
    "class": "hardening",
    "profile": "security-profile",
@@ -982,6 +990,14 @@
    "anchor": null,
    "reason": "resilience: the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning",
    "property": "the x402 specification has no rule for clients in a browser; by the Fetch standard (CORS) a page reads a response header only when the server exposes it, and a preflight must allow PAYMENT-SIGNATURE before a page may send it: hardening, reported as a warning"
+  },
+  {
+   "id": "R33",
+   "class": "hardening",
+   "profile": "resilience",
+   "anchor": null,
+   "reason": "resilience: V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)",
+   "property": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)"
   },
   {
    "id": "S0",

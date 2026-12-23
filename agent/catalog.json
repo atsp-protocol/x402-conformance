@@ -3,12 +3,12 @@
   "suite_version": "2.0.0",
   "catalogue_scope": "main: every check in the tree, including the ones not in the latest release",
   "counts": {
-    "total": 108,
+    "total": 110,
     "released": 108,
-    "unreleased": 0,
+    "unreleased": 2,
     "by_profile": {
       "normative": 49,
-      "resilience": 24,
+      "resilience": 26,
       "security-profile": 35
     },
     "by_family": {
@@ -18,7 +18,7 @@
       "F": 22,
       "G": 1,
       "P": 14,
-      "R": 43,
+      "R": 45,
       "S": 6,
       "U": 3,
       "W": 3,
@@ -2005,7 +2005,7 @@
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "**What failed.** With `--well-known`, the host's `/.well-known/x402` manifest does not match the live 402: the paid URL\nis not in `resources`, an entry is not HTTPS on this host or a subdomain, or the declared terms (scheme, network,\nasset, payTo, or an atomic `amount`) match none of the live offers. It is a warning: the live 402 is what clients pay.\n**Why it matters.** Crawlers and agents read the manifest to find what you sell. A stale or incomplete one hides paid\nroutes or advertises a price or recipient you no longer use, and an off-host entry is ignored by careful consumers.\n**How to fix it.** Generate the manifest from the same route configuration as the payment middleware, list every paid\nURL on your own host, and keep `payTo`, `asset`, `network` and `amount` in step with the 402.",
+        "text": "**What failed.** With `--well-known`, the host's `/.well-known/x402` manifest does not match the live 402: the paid URL\nis not in `resources`, an entry is not HTTPS on this host or a subdomain, or the declared terms (scheme, network,\nasset, payTo, or an atomic `amount`) match none of the live offers. It is a warning: the live 402 is what clients pay.\n**Why it matters.** Crawlers and agents read the manifest to find what you sell. A stale or incomplete one hides paid\nroutes or advertises a price or recipient you no longer use, and an off-host entry is ignored by careful consumers.\n**How to fix it.** Generate the manifest from the same route configuration as the payment middleware, list every paid\nURL on your own host, and keep `payTo`, `asset`, `network` and `amount` in step with the 402.\nState the amount in atomic units in `accepts[].amount` and it is compared; a price written in another way is not, and a\n`note` in the result says so.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p10"
       },
       "where_it_runs": "`x402conf resource --well-known`, or `x402conf resource --well-known-url` for a manifest elsewhere on the origin",
@@ -4049,6 +4049,58 @@
       ]
     },
     {
+      "id": "R20d",
+      "family": "R",
+      "profile": "resilience",
+      "property": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+      "basis": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+      "first_release": "unreleased",
+      "released_in": "unreleased",
+      "status": "active",
+      "listing": false,
+      "controls": [
+        "ts:R20d control: the stock express server serves and settles a payment whose first try never reached the settlement",
+        "ts:R20d control: a server with a record that keeps only settled payments passes"
+      ],
+      "faulty_builds": [
+        "ts:R20d catches a server that marks a payment as used before it is verified and refuses it for good",
+        "ts:R20d catches a server that serves the second try from its record although nothing was settled"
+      ],
+      "title": "A payment whose first try never reached the settlement is good for a second one",
+      "spec": {
+        "row": "R20d",
+        "tests_that": "A payment whose first try never reached the settlement is good for a second one. The double drops the connection of the first try's `/verify`, so nothing is served and nothing is settled; the same signed payment sent again, with the double answering as usual, is served, settled exactly once, and the answer names that settlement (`PAYMENT-RESPONSE` or the body). Not graded when the first try was served, reached `/settle`, had no answer within 15 s, or was refused before `/verify` (warning)",
+        "text": "Resilience. The pinned specification has no rule on a payment that is sent again after a verification without an answer; the ground is two faulty builds. The proposal, and where to object: `docs/proposals/checks/R20d.md`",
+        "quote": null,
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
+      },
+      "fix": {
+        "text": "**What failed.** The first try of a payment got no answer from `/verify`, so nothing was served and nothing was settled.\nThe buyer sent the same signed payment again, and your server refused it, or served it without settling it, or did not\nname the settlement in its answer. It is a warning: the pinned specification has no rule for this case.\n**Why it matters.** The payment was never taken, so it is still good. A server that marked it as used before it was\nverified leaves the buyer with a payment nobody will accept; a server that answers from a record of tries, not of\nsettlements, gives its work away.\n**How to fix it.** Write the idempotency record after the settlement succeeded, never before the verification. While a\npayment is being worked on, hold it with a reservation and drop the reservation when the verification or the settlement\nfails. A second try then runs as a first one: verify, serve, settle once, and answer with `PAYMENT-RESPONSE`.",
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r20d"
+      },
+      "where_it_runs": "`x402conf-svm probe --retry`, Action `retry` (server only)",
+      "route": {
+        "kinds": [
+          "fault_injected_local",
+          "own_ci"
+        ],
+        "needs": "your paid route on loopback, using the double as its facilitator",
+        "method": [
+          "GET",
+          "POST"
+        ],
+        "network": null,
+        "keys": "a throwaway test key the suite makes; it holds nothing",
+        "permission": null,
+        "hosted": []
+      },
+      "statuses": [
+        "pass",
+        "fail",
+        "unsupported"
+      ]
+    },
+    {
       "id": "R21",
       "family": "R",
       "profile": "security-profile",
@@ -4651,6 +4703,57 @@
         "kinds": [
           "fault_injected_local",
           "own_ci"
+        ],
+        "needs": "your paid route on loopback, using the double as its facilitator",
+        "method": [
+          "GET",
+          "POST"
+        ],
+        "network": null,
+        "keys": "a throwaway test key the suite makes; it holds nothing",
+        "permission": null,
+        "hosted": []
+      },
+      "statuses": [
+        "pass",
+        "fail",
+        "unsupported"
+      ]
+    },
+    {
+      "id": "R33",
+      "family": "R",
+      "profile": "resilience",
+      "property": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)",
+      "basis": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)",
+      "first_release": "unreleased",
+      "released_in": "unreleased",
+      "status": "active",
+      "listing": false,
+      "controls": [
+        "ts:R33 control: a server that settles only after a 2xx charges nothing for a handler's 400",
+        "ts:R33 control: a server that charged before the handler ran and names the transaction with its 400 passes"
+      ],
+      "faulty_builds": [
+        "ts:R33 catches a server that settles a handler's 400 and says nothing of it",
+        "ts:R33 catches a server that settles anything but a 5xx"
+      ],
+      "title": "An order that the seller's own handler refuses with a 4xx other than 402, after the payment was verified, is not charged, or the answer names the transaction in PAYMENT-RESPONSE or its body",
+      "spec": {
+        "row": "R33",
+        "tests_that": "An order that the seller's own handler refuses with a 4xx other than 402, after the payment was verified, is not charged, or the answer names the transaction in PAYMENT-RESPONSE or its body. `probeRefusedOrder` pays one route of the seller's own server whose handler refuses the request. Not graded: a 402, which is the protocol's own answer; an answer that is no 4xx; a refusal before any facilitator call (P14)",
+        "text": "Resilience, a warning; it decides no listing. V2 6.1: in the default flow \"funds move only after it completes successfully\", and the text does not say whether a refusal with a 4xx is a completion; the upfront and escrow flows settle before the handler runs, so a named transaction passes",
+        "quote": null,
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
+      },
+      "fix": {
+        "text": "**What failed.** A buyer paid, your handler refused the order with a 4xx, and the payment was settled all the same. The\nanswer names no transaction, so the buyer can't see that the money is gone. It is a warning: the pinned specification\ndoesn't say whether a refusal is a completed request.\n**Why it matters.** An order with a mistake in it costs the buyer its price, and a program that corrects the mistake and\nsends again pays twice.\n**How to fix it.** Settle only after the handler answered with a 2xx. With `@x402/express` that is the default: it settles\nnothing when the handler answers 400 or above. If your scheme settles before the handler runs, check the order before you\nsettle; when you refuse it afterwards, put the transaction into the answer (`PAYMENT-RESPONSE`, or its body) and pay it back.",
+        "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#r33"
+      },
+      "where_it_runs": "library only: `probeRefusedOrder` from `x402-conformance-svm`",
+      "route": {
+        "kinds": [
+          "fault_injected_local"
         ],
         "needs": "your paid route on loopback, using the double as its facilitator",
         "method": [

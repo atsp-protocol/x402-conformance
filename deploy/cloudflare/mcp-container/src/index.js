@@ -7,7 +7,9 @@
 import { DurableObject } from "cloudflare:workers";
 import { CORS, MCP_TTL_S, checkKey, forCache, mcpCacheable, mcpKey, reportCacheable } from "../../edge-cache.js";
 import { wellKnown } from "../../well-known/well-known.js";
-import { containerFetch, handleFetch, idOf, refusal, unavailable, withRequestId } from "./front.mjs";
+import { Coordinator, PATH as COORDINATOR_PATH } from "./coordinator.mjs";
+import { containerFetch, idOf, refusal, unavailable, withRequestId } from "./front.mjs";
+import { route } from "./route.mjs";
 import { Counters, event, mcpEvents, record, statsAnswer } from "../../stats.js";
 import catalog from "../../well-known/catalog.js";
 
@@ -29,6 +31,12 @@ export class McpContainer extends DurableObject {
   async fetch(request) {
     const env = {};
     for (const k of [...PAID, ...OAUTH]) if (typeof this.env[k] === "string" && this.env[k]) env[k] = this.env[k];
+    // XC-357: with the deploy's secret every container asks the one coordinator; without it each keeps to its own queue
+    // and holds its payments by itself. A secret without MCP_BASE is handed on alone, and the container does not start with it.
+    if (this.env.COORDINATOR_SECRET) {
+      if (this.env.MCP_BASE) env.X402_COORDINATOR_URL = this.env.MCP_BASE + COORDINATOR_PATH;
+      env["X402_COORDINATOR_SECRET"] = this.env.COORDINATOR_SECRET;
+    }
     return containerFetch(request, this.ctx.container, { env, key: this });
   }
 }
@@ -36,6 +44,11 @@ export class McpContainer extends DurableObject {
 // XC-315: the usage counters of both Workers, one object, numbers only (../../stats.js).
 export class UsageStats extends DurableObject {
   async fetch(request) { return (this.counters ??= new Counters(this.ctx.storage)).handle(request); }
+}
+
+// XC-357: the one admission for all containers, in memory only: its storage is never touched.
+export class RunCoordinator extends DurableObject {
+  async fetch(request) { return (this.coordinator ??= new Coordinator()).handle(request, this.env.COORDINATOR_SECRET); }
 }
 
 const parsed = (text) => { try { return JSON.parse(text); } catch { return null; } };
@@ -48,7 +61,7 @@ async function check(request, env, ctx) {
   const hit = key && await caches.default.match(key);
   if (hit) record(env, ctx, [event("cache_hits")]);
   if (hit) return new Response(await hit.text(), { status: 200, headers: { ...CHECK_HEADERS, "x402-conformance-cache": "hit" } });
-  const res = await handleFetch(request, env);
+  const res = await route(request, env);
   if (res.status === 200) record(env, ctx, [event("checks_run")]);
   if (!key || res.status !== 200) return res;
   const text = await res.text();
@@ -63,11 +76,16 @@ async function check(request, env, ctx) {
 
 export default {
   // The discovery files (XC-277) and read-only results that are the same for every caller (XC-290) are answered here;
-  // everything else, /healthz and the paid full run included, goes through handleFetch (front.mjs, #410). Any failure
-  // here is the same 503 with Retry-After, never an uncaught throw.
+  // everything else, /healthz and the paid full run included, goes through route (route.mjs, XC-359) to handleFetch
+  // (front.mjs, #410). Any failure here is the same 503 with Retry-After, never an uncaught throw.
   async fetch(asked, env, ctx) {
     const request = withRequestId(asked);
     try {
+      if (new URL(request.url).pathname === COORDINATOR_PATH) {
+        // the secret is looked at here first, so a caller without it never reaches the object
+        if (!env.COORDINATOR || !env.COORDINATOR_SECRET || !request.headers.get("x-coordinator-secret")) return new Response("not found", { status: 404 });
+        return await env.COORDINATOR.getByName("all").fetch(request);
+      }
       if (request.method === "GET") {
         const path = new URL(request.url).pathname;
         const w = wellKnown(path, env, catalog);
@@ -78,12 +96,12 @@ export default {
           retryAfterS: 60, id: idOf(request) }, { headers: { "access-control-allow-origin": "*" } });
         if (s) return s;
         if (path === "/check") return await check(request, env, ctx);
-        const res = await handleFetch(request, env);
+        const res = await route(request, env);
         // the paid run over plain HTTP; a 402 or a failure is not a check run
         if (path === "/full-run" && res.status === 200) record(env, ctx, [event("checks_run")]);
         return res;
       }
-      if (request.method !== "POST") return await handleFetch(request, env);
+      if (request.method !== "POST") return await route(request, env);
       const body = await request.text();
       let msg = null;
       try { msg = JSON.parse(body); } catch { /* not JSON: the container answers it */ }
@@ -96,7 +114,7 @@ export default {
             { status: 200, headers: { "content-type": "application/json", ...CORS, "x402-conformance-cache": "hit" } });
         }
       }
-      const res = await handleFetch(new Request(request.url, { method: "POST", headers: request.headers, body }), env);
+      const res = await route(new Request(request.url, { method: "POST", headers: request.headers, body }), env);
       const isJson = res.status === 200 && (res.headers.get("content-type") ?? "").includes("application/json");
       if (isJson) record(env, ctx, res.clone().text().then((t) => mcpEvents(msg, parsed(t))));
       if (!key || !isJson) return res;

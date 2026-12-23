@@ -2,7 +2,7 @@
  "schema": "x402-conformance.matrix-pages/2",
  "license": "CC BY 4.0",
  "attribution": "Optitransfer/x402-conformance, https://github.com/atsp-protocol/x402-conformance",
- "catalogue": 108,
+ "catalogue": 110,
  "categories": {
   "facilitators": "Facilitators",
   "services": "Service providers",
@@ -410,6 +410,10 @@
      "status": "not_run"
     },
     {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
      "id": "R21",
      "status": "not_run"
     },
@@ -459,6 +463,10 @@
     },
     {
      "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
      "status": "not_run"
     },
     {
@@ -937,6 +945,10 @@
      "status": "not_applicable"
     },
     {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
      "id": "R21",
      "status": "not_applicable"
     },
@@ -986,6 +998,10 @@
     },
     {
      "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
      "status": "not_run"
     },
     {
@@ -1466,6 +1482,10 @@
      "status": "not_applicable"
     },
     {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
      "id": "R21",
      "status": "not_applicable"
     },
@@ -1515,6 +1535,10 @@
     },
     {
      "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
      "status": "not_run"
     },
     {
@@ -1938,6 +1962,10 @@
      "status": "not_run"
     },
     {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
      "id": "R21",
      "status": "not_run"
     },
@@ -1987,6 +2015,10 @@
     },
     {
      "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
      "status": "not_run"
     },
     {
@@ -2465,6 +2497,10 @@
      "status": "not_applicable"
     },
     {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
      "id": "R21",
      "status": "not_applicable"
     },
@@ -2514,6 +2550,10 @@
     },
     {
      "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
      "status": "not_run"
     },
     {
@@ -2942,6 +2982,10 @@
      "status": "not_run"
     },
     {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
      "id": "R21",
      "status": "not_run"
     },
@@ -2991,6 +3035,10 @@
     },
     {
      "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
      "status": "not_run"
     },
     {
@@ -3468,6 +3516,10 @@
      "status": "not_applicable"
     },
     {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
      "id": "R21",
      "status": "not_applicable"
     },
@@ -3517,6 +3569,10 @@
     },
     {
      "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
      "status": "not_run"
     },
     {
@@ -3945,6 +4001,10 @@
      "status": "not_run"
     },
     {
+     "id": "R20d",
+     "status": "not_run"
+    },
+    {
      "id": "R21",
      "status": "not_run"
     },
@@ -3994,6 +4054,10 @@
     },
     {
      "id": "R25",
+     "status": "not_run"
+    },
+    {
+     "id": "R33",
      "status": "not_run"
     },
     {

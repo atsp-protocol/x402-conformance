@@ -611,7 +611,7 @@ def run_all() -> dict[str, Said]:
         job("x402conf-svm probe", probe, "binding-server", f"SIWX_MODE={mode} EXAMPLE_NETWORK={SEPOLIA}", siwx)
     for fault in ("", "memory_record"):
         job("x402conf-svm probe --crash", crash, fault)
-    for fault in ("", "settle_both", "key_by_payment"):
+    for fault in ("", "settle_both", "key_by_payment", "used_before_verify"):
         job("x402conf-svm probe --retry", probe, "retry-server", f"RETRY_FAULT={fault}", paid("--retry", path="/report"))
     job("x402conf-svm probe --retry", probe, "server", "EXAMPLE_FAULT=serve_unpaid", paid("--retry"))   # R20: not a paywall
     # --full: one server passes all eight; the stock SDK fails five, and three faulty builds the other three

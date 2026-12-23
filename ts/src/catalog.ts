@@ -280,6 +280,11 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "profile": "security-profile",
   "basis": "payment-identifier: a retry re-signed under an id the server has already settled is refused (409, or a 4xx naming the id) or gets the original result, and is never settled again"
  },
+ "R20d": {
+  "profile": "resilience",
+  "basis": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+  "listing": false
+ },
  "R21": {
   "profile": "security-profile",
   "basis": "EVM exact Permit2: the signed transfer names the x402ExactPermit2Proxy as spender, so anyone holding it can submit it first; a server grants only on a settlement it made, and a spent nonce never unlocks the resource again"
@@ -333,6 +338,11 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
  "R25": {
   "profile": "resilience",
   "basis": "in the default authorization flow funds move only after the resource completes, so a server that has settled owns delivery (V2 6.1); a payment that was taken and not served must be surfaced so the buyer can reconcile, as V2 9 does for settlement_pending with its transaction"
+ },
+ "R33": {
+  "profile": "resilience",
+  "basis": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)",
+  "listing": false
  },
  "R24": {
   "profile": "resilience",

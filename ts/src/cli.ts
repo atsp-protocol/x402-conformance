@@ -80,7 +80,8 @@ usage:
   --retry     also run R20 on --resource: the client times out before /settle answers and retries, with a fresh
               payment under the same idempotency key (R20a) and with the same signed payment (R20b); the request
               must be paid once and the retry must get the earlier result. R20c grades the fresh-payment retry for
-              safety only: a 409, or a 4xx naming the id, passes it as long as the retry is never settled
+              safety only: a 409, or a 4xx naming the id, passes it as long as the retry is never settled. R20d sends
+              a payment again whose first try died in the verification: it is served and charged once (a warning)
   --port      loopback port for the facilitator double (default 4402)
   --start     command that starts your server; it gets X402_FACILITATOR_URL and must use it as its facilitator
   --network   which offered network to pay on (default auto: the first of ${NETWORKS.join(", ")})
@@ -137,7 +138,7 @@ FLAGS.add("--timeout");
 /** The checks each subcommand grades with the flags it has: what --list-checks prints (XC-294). They are named one by one
  * and held against what a run really grades, in tests/test_listed_checks.py and tools/catalog_walk.py (XC-335). */
 const RUNS: Record<string, string> = {
-  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R23 R27 R28 R30 R32",
+  probe: "R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R11a R11b R11c R11d R11e R11f R12 R14 R16 R17 R18 R20 R20a R20b R20c R20d R23 R27 R28 R30 R32",
   resource: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P14 P15",
   live: "P1 P2 P3 P4 P5 P6 P7 P11 P12 P13 P15 R16a R24",
   mcp: "P3 P4 P5 P7 X1",

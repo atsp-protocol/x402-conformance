@@ -404,6 +404,7 @@
     "R20a",
     "R20b",
     "R20c",
+    "R20d",
     "R3",
     "R4",
     "R5",
@@ -418,7 +419,8 @@
     "R20",
     "R20a",
     "R20b",
-    "R20c"
+    "R20c",
+    "R20d"
    ]
   },
   "x402conf-svm resource": {
@@ -1315,6 +1317,16 @@
    "faulty_builds": 2
   },
   {
+   "id": "R20d",
+   "result": "ran",
+   "route": "`x402conf-svm probe --retry`, Action `retry` (server only)",
+   "walked": [
+    "x402conf-svm probe --retry"
+   ],
+   "controls": 2,
+   "faulty_builds": 2
+  },
+  {
    "id": "R21",
    "result": "ran",
    "route": "library only: `probePreempt` from `x402-conformance-svm`",
@@ -1444,6 +1456,16 @@
    ],
    "controls": 1,
    "faulty_builds": 3
+  },
+  {
+   "id": "R33",
+   "result": "ran",
+   "route": "library only: `probeRefusedOrder` from `x402-conformance-svm`",
+   "walked": [
+    "probeRefusedOrder"
+   ],
+   "controls": 2,
+   "faulty_builds": 2
   },
   {
    "id": "R4",
@@ -1678,8 +1700,8 @@
   }
  ],
  "counts": {
-  "catalogue": 108,
-  "ran": 108,
+  "catalogue": 110,
+  "ran": 110,
   "not_run": 0
  },
  "listed": {
@@ -1802,6 +1824,7 @@
    "R20a",
    "R20b",
    "R20c",
+   "R20d",
    "R23",
    "R27",
    "R28",

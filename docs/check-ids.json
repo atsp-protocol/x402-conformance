@@ -599,6 +599,15 @@
       "status": "active"
     },
     {
+      "id": "R20d",
+      "profile": "resilience",
+      "property": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+      "basis": "no rule in the pinned spec for a payment sent again after a verification without an answer: a payment that was never taken is still good, and work is not given away for it (a warning)",
+      "first_release": "unreleased",
+      "status": "active",
+      "listing": false
+    },
+    {
       "id": "R21",
       "profile": "security-profile",
       "property": "EVM exact Permit2: the signed transfer names the x402ExactPermit2Proxy as spender, so anyone holding it can submit it first; a server grants only on a settlement it made, and a spent nonce never unlocks the resource again",
@@ -703,6 +712,15 @@
       "basis": "in the default authorization flow funds move only after the resource completes, so a server that has settled owns delivery (V2 6.1); a payment that was taken and not served must be surfaced so the buyer can reconcile, as V2 9 does for settlement_pending with its transaction",
       "first_release": "v1.7.1",
       "status": "active"
+    },
+    {
+      "id": "R33",
+      "profile": "resilience",
+      "property": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)",
+      "basis": "V2 6.1: in the default flow funds move only after the resource completes successfully; whether a refusal with a 4xx is a completion it does not say, so a buyer who is charged for a refused order must at least be told the transaction (a warning)",
+      "first_release": "unreleased",
+      "status": "active",
+      "listing": false
     },
     {
       "id": "R24",

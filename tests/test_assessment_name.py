@@ -1,9 +1,10 @@
 """XC-320: the paid hosted run is the Full External Assessment, and every text that describes it says what it runs.
 
-"Full run" can be read as all the catalogue's checks. The hosted process can run only P1-P7, R16a and R24 (with a
-permission record, XC-318) and D1 (with a facilitator). A project running the whole suite in its own CI is a different
-thing (the matrix's tier 2, docs/MATRIX.md) and keeps its words. The discovery files are rendered with the paid tier
-on, as the hosted surface serves them, not read as source."""
+"Full run" can be read as all the catalogue's checks. The hosted process can run only the checks ts/mcp/src/paid.ts
+lists in ASSESSES: those of one unpaid GET, R16a and R24 (with a permission record, XC-318) and D1 (with a
+facilitator). A project running the whole suite in its own CI is a different thing (the matrix's tier 2,
+docs/MATRIX.md) and keeps its words. The discovery files are rendered with the paid tier on, as the hosted surface
+serves them, not read as source."""
 from __future__ import annotations
 
 import json
@@ -35,6 +36,35 @@ def joined(ts: str) -> str:
     return re.sub(r'["`]\s*\+\s*["`]', "", ts)
 
 
+def assesses() -> dict[str, list[str]]:
+    """The checks the paid run grades, by what it needs for them: ASSESSES, the list the run takes its steps from."""
+    m = re.search(r"export const ASSESSES = \{(.*?)\} as const;", read("ts/mcp/src/paid.ts"), re.S)
+    assert m, "ts/mcp/src/paid.ts: ASSESSES is missing"
+    return {k: v.split() for k, v in re.findall(r'(\w+): "([^"]+)"', m.group(1))}
+
+
+def spelled(ids: list[str]) -> str:
+    """The ids as paid.ts spells them: three or more in a row are a range."""
+    parts: list[str] = []
+    i = 0
+    while i < len(ids):
+        m, j = re.fullmatch(r"([A-Z]+)(\d+)", ids[i]), i + 1
+        while m and j < len(ids) and ids[j] == f"{m[1]}{int(m[2]) + j - i}":
+            j += 1
+        parts += [f"{ids[i]}-{ids[j - 1]}"] if j - i > 2 else ids[i:j]
+        i = j
+    return f"{', '.join(parts[:-1])} and {parts[-1]}" if len(parts) > 1 else parts[0]
+
+
+def named(text: str) -> set[str]:
+    """Every check id a text names, its ranges written out."""
+    ids: set[str] = set()
+    for a, lo, b, hi in re.findall(r"\b([A-Z])(\d+)-([A-Z])(\d+)\b", text):
+        assert a == b, f"a range over two families: {a}{lo}-{b}{hi}"
+        ids |= {f"{a}{n}" for n in range(int(lo), int(hi) + 1)}
+    return ids | set(re.findall(r"\b[PRD]\d+[a-z]?\b", text))
+
+
 def rendered() -> dict[str, str]:
     node = shutil.which("node")
     assert node, "node is needed to render the discovery files: a missing tool fails, never skips"
@@ -51,17 +81,21 @@ def rendered() -> dict[str, str]:
 def texts() -> dict[str, str]:
     """Every passage that describes the paid hosted run, by where a customer reads it."""
     paid = joined(read("ts/mcp/src/paid.ts"))
-    const = re.search(r'export const ASSESSMENT = "([^"]+)"', paid)
+    const = re.search(r"export const ASSESSMENT = `([^;]+; [^;]+; [^;`]+)`;", paid)
     tool = re.search(r"mcp\.registerTool\(PAID_TOOL, \{(.*?)inputSchema", paid, re.S)
     assert const and tool, "ts/mcp/src/paid.ts: ASSESSMENT or the paid tool's registration is missing"
+    has = assesses()
+    sentence = re.sub(r"\$\{spelled\(ASSESSES\.(\w+)\)\}", lambda m: spelled(has[m[1]]), const.group(1))
     row = next(ln for ln in read("ts/mcp/README.md").split("\n") if ln.startswith("| `x402_full_run` |"))
     guide = read("docs/GUIDE.md")
     about = " ".join(next((p for p in guide.split("\n\n") if NAME in p), "").split())
     seen = rendered()
     llms = next(ln for ln in seen["llms"].split("\n") if "/full-run" in ln)
-    return {"the 402 description": const.group(1), "the MCP tool": tool.group(1).replace("${ASSESSMENT}", const.group(1)),
+    api = json.loads(read("docs/site/openapi.json"))["paths"]["/full-run"]["get"]
+    return {"the 402 description": sentence, "the MCP tool": tool.group(1).replace("${ASSESSMENT}", sentence),
             "ts/mcp/README.md": row, "the agent card": seen["card"], "the x402 manifest": seen["manifest"],
-            "the hosted llms.txt": llms, "docs/GUIDE.md": about}
+            "the hosted llms.txt": llms, "docs/GUIDE.md": about,
+            "the OpenAPI document": f"{api['summary']}. {api['description']}"}
 
 
 class AssessmentName(unittest.TestCase):
@@ -76,6 +110,20 @@ class AssessmentName(unittest.TestCase):
         paid = read("ts/mcp/src/paid.ts")
         self.assertEqual(paid.count("description: ASSESSMENT,"), 2, "the HTTP and the MCP 402 share one description")
         self.assertEqual(texts()["the x402 manifest"], texts()["the 402 description"], "the manifest states the 402's terms")
+
+    def test_the_list_in_every_text_is_the_list_the_run_grades(self) -> None:
+        has = assesses()
+        self.assertEqual(set(has), {"get", "permission", "facilitator"})
+        want = {i for ids in has.values() for i in ids}
+        for where, text in texts().items():
+            with self.subTest(where=where):
+                self.assertEqual(named(text), want)
+                self.assertIn(spelled(has["get"]), text, "the ids of the GET stand together, as the 402 spells them")
+        # the comparison sees one check too few, one too many and a range that is one too long
+        text = texts()["the 402 description"]
+        for wrong in (text.replace(" and P15", ""), text + " P14.", text.replace("P11-P13", "P11-P14")):
+            with self.subTest(wrong=wrong):
+                self.assertNotEqual(named(wrong), want)
 
     def test_no_text_calls_it_a_run_of_the_whole_suite_or_of_all_checks(self) -> None:
         for where, text in texts().items():

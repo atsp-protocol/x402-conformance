@@ -324,8 +324,11 @@ for (const [name, net] of NETS) {
         assert.equal(x.status, "unsupported", JSON.stringify(x));
         assert.match(String((x.detail as any).reason), NOT_DECLARED);
       }
-      // Only R20b's exchange was sent (its first attempt and its resend): R20a and R20c's exchange was not (XC-136).
-      assert.equal(p.payments.length, 2, `payments sent: ${p.payments.length}`);
+      // Only R20b's and R20d's exchanges were sent (each a first attempt and its resend, so two payments sent twice):
+      // R20a and R20c's exchange, which signs a fresh payment for the retry, was not (XC-136).
+      const sent = p.payments.map((x) => JSON.stringify(x));
+      assert.equal(sent.length, 4, `payments sent: ${sent.length}`);
+      assert.deepEqual([sent[0] === sent[1], sent[2] === sent[3], sent[0] === sent[2]], [true, true, false]);
       assert.equal(p.payments.filter((x) => x?.extensions?.["payment-identifier"]).length, 0, "no payment carries the extension");
     } finally { await p.close(); await s.close(); await double.close(); }
   });

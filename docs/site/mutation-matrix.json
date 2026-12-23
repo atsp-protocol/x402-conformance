@@ -1152,6 +1152,24 @@
    ],
    "profile": "security-profile"
   },
+  "R20d": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R20d catches a server that marks a payment as used before it is verified and refuses it for good' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R20d catches a server that marks a payment as used before it is verified and refuses it for good"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R20d catches a server that serves the second try from its record although nothing was settled' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R20d catches a server that serves the second try from its record although nothing was settled"
+    }
+   ],
+   "profile": "resilience"
+  },
   "R21": {
    "caught": 2,
    "faults": [
@@ -1370,6 +1388,24 @@
      "how": "a TypeScript test titled 'R32 a preflight that does not allow PAYMENT-SIGNATURE fails as a warning' exists under ts/test/ (run by the ts CI job)",
      "kind": "ts",
      "ref": "ts:R32 a preflight that does not allow PAYMENT-SIGNATURE fails as a warning"
+    }
+   ],
+   "profile": "resilience"
+  },
+  "R33": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled \"R33 catches a server that settles a handler's 400 and says nothing of it\" exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R33 catches a server that settles a handler's 400 and says nothing of it"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R33 catches a server that settles anything but a 5xx' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R33 catches a server that settles anything but a 5xx"
     }
    ],
    "profile": "resilience"
@@ -1681,6 +1717,6 @@
    "profile": "resilience"
   }
  },
- "generated_from": "5bebe1785a3ba8bce425271e28e974654e8a7354971baf520a580dc81f27db1e",
+ "generated_from": "50b2d8eaf938ca88e36deabf43487cbbd3fd169a2a4ff09678c6090a8af9168c",
  "schema": "x402-conformance.mutation-matrix/1"
 }

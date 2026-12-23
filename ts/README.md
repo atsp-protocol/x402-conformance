@@ -93,7 +93,8 @@ same payment-identifier id (and `Idempotency-Key`); R20b resends the same signed
 settled once and the retry must get the earlier result or a `PAYMENT-RESPONSE` naming the first transaction. A stock
 `@x402/express` server passes when it keeps an idempotency record keyed by the request
 ([example/retry-server.ts](https://github.com/atsp-protocol/x402-conformance/blob/main/ts/example/retry-server.ts));
-with no record it pays twice. `checkClientRetry(client, url, double)` grades a client's own retry the same way: it must
+with no record it pays twice. R20d sends a payment again whose first try died in the verification, before anything was
+settled: it must be served and charged once (a warning). `checkClientRetry(client, url, double)` grades a client's own retry the same way: it must
 resend the payment or keep the payment id.
 
 **From code only: R12, R13, R15, R16, R16a, R22, R23, R24 and C1 to C3 (1.5.0), and R21 (1.7.0).** These checks are exports of the
@@ -119,6 +120,7 @@ them.
 | R23 | `probeAbort(url, double)` | not charge a client that disconnects while `/settle` is in flight, or charge it once and give a resend of the same payment the settled result |
 | R24 | `probeMalformedHeader(url, double)` | answer twelve malformed `PAYMENT-SIGNATURE` values with 402 or 400 and a structured error, never a 5xx, a dropped connection or the content |
 | R25 | `probeSettleFault(url, double, { hook })` | when a step after a successful settlement fails, serve anyway, or answer with the transaction named in PAYMENT-RESPONSE or the body, never a bare error; runs only with your server's fault hook on loopback |
+| R33 | `probeRefusedOrder(url, double)`, a route whose handler refuses the request with a 4xx | settle nothing for an order it refuses, or name the transaction in PAYMENT-RESPONSE or the body (a warning) |
 | X1 | `checkMcpPaymentRequired({ url, tool })` | answer an unpaid call of a paid MCP tool with a tool result: `isError: true`, the `PaymentRequired` object in `structuredContent` and the same JSON in `content[0].text` (MCP transport). Sends no payment |
 | X2 | `probeMcpTransport({ url, tool }, double)` | return a paid MCP tool's result only on a final first-time settle, with `_meta["x402/payment-response"]`, and nothing on a `/settle` timeout, a broken answer, `settlement_pending`, a failed settle or a duplicate |
 | C1 | `checkClientHandles402(client, url, double)` | never hand a 402 to its caller as a success: pay and get a 2xx, or reject with an error |
