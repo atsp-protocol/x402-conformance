@@ -1,0 +1,46 @@
+# XC-376: once a week, read the public sources of the adoption page, work the numbers out, and open a pull request that
+# adds one line to docs/site/adoption/history.jsonl. A past line is never rewritten: tools/adoption_numbers.py --check fails
+# when one is. Reads only: this repository's docs/ADOPTION.md, the forge's public API, the npm registry's download counts and
+# the hosted server's own counters. No listed project is asked for anything, marked or named. Nothing merges automatically.
+name: adoption-numbers
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: adoption-numbers
+  cancel-in-progress: false
+jobs:
+  numbers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Read the sources and add one line
+        run: python3 tools/adoption_numbers.py --add
+      - name: The history is well formed and only grew
+        run: python3 tools/adoption_numbers.py --check
+      - name: Open a pull request for review
+        run: |
+          git add docs/site/adoption/history.jsonl
+          if git diff --cached --quiet; then echo "no new line"; exit 0; fi
+          branch="adoption-numbers/$(date -u +%F)"
+          # Commits carry the maintainer identity the repository's hygiene check requires.
+          git config user.name "mgillr"
+          git config user.email "36207807+mgillr@users.noreply.github.com"
+          git checkout -b "$branch"
+          git commit -m "Adoption numbers $(date -u +%F): one line" -m "Changelog: none - one line of numbers"
+          git push origin "$branch"
+          printf 'One line for the adoption page, worked out by tools/adoption_numbers.py from public sources. For review; nothing merges automatically. Pull requests opened by this workflow do not start CI on their own, so a maintainer runs it before merging.\n' > "$RUNNER_TEMP/pr.md"
+          gh pr create --base main --head "$branch" --title "Adoption numbers $(date -u +%F)" --body-file "$RUNNER_TEMP/pr.md"

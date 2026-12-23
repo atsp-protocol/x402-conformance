@@ -1162,7 +1162,8 @@ def outputs(rows: list[dict[str, object]], root: str) -> dict[str, str]:
     gl = get_listed_page(root)
     if gl is not None:
         out["docs/site/get-listed/index.html"] = gl
-        pages = [f"{PAGES}/", f"{PAGES}/matrix/", f"{PAGES}/get-listed/", f"{PAGES}/stats.html"]
+        pages = [f"{PAGES}/", f"{PAGES}/matrix/", f"{PAGES}/get-listed/", f"{PAGES}/stats.html",
+                 f"{PAGES}/adoption/"]
         out["docs/site/sitemap.xml"] = ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
             + "".join(f"  <url><loc>{u}</loc></url>\n" for u in pages) + "</urlset>\n")

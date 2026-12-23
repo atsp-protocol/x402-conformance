@@ -1846,6 +1846,8 @@ graph LR
   open_cells["open-cells<br/>code"]
   open_cells_tests["open-cells-tests<br/>test"]
   cold_start["cold-start<br/>code"]
+  adoption_numbers["adoption-numbers<br/>code"]
+  adoption_numbers_tests["adoption-numbers-tests<br/>test"]
   ai_catalog["ai-catalog<br/>code"]
   ai_catalog_tests["ai-catalog-tests<br/>test"]
   hosted_plan["hosted-plan<br/>code"]
@@ -2062,6 +2064,8 @@ graph LR
 | open-cells | code | `tools/open_cells.py`; `docs/site/open-cells.json` | XC-391: the open cells of the coverage in one list, and a roadmap that calls nothing future that has shipped |
 | open-cells-tests | test | `tests/test_open_cells.py` | the open cells and the roadmap gate, with planted lines |
 | cold-start | code | `tools/cold_start_probe.py`; `evidence/cold-start/**` | XC-356: one measured first call to the hosted MCP server after a start, and its record |
+| adoption-numbers | code | `tools/adoption_numbers.py`; `docs/site/adoption/**`; `.github/workflows/adoption-numbers.yml` | XC-376: the adoption page, its history of one line a week, and the workflow that opens a pull request with it |
+| adoption-numbers-tests | test | `tests/test_adoption_numbers.py` | XC-376: the adoption page's eight tests |
 | ai-catalog | code | `tools/ai_catalog.py`; `evidence/hosted-catalog/**` | XC-383: writes the hosted server's AI catalog and server card, reads both once after the deploy, and the record |
 | ai-catalog-tests | test | `tests/test_ai_catalog.py` | XC-383: the AI catalog's seven tests |
 | hosted-plan | code | `tools/hosted_plan_probe.py`; `evidence/hosted-plan/**` | XC-372: one read of the hosted adoption plan after the deploy that brings it, and its record |
