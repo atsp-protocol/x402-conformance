@@ -105,7 +105,11 @@ test("a stamp signed with a key that is not in the file is unknown key", () => {
   assert.equal(check(jws({}, { alg: "Ed25519", kid: "k2" })).answer, "unknown key");
   assert.equal(check(jws({}, undefined, pair().privateKey)).answer, "altered", "another key under a name that is known");
   assert.equal(check(jws(), { keys: undefined }).answer, "unknown key", "the keys of this package");
-  assert.deepEqual(stampKeys().keys, [], "no key is in the package until the owner puts his public one there");
+  // the package holds the owner's public key and no other, each member written out: a key slipped in, or a member more, is seen here
+  assert.deepEqual(stampKeys(), { schema: "x402-conformance.stamp-keys/1", withdrawn: [], keys: [{ kid: "owner-1",
+    x: "J9xzYTwENLEgywRjBPl05beSfOGZImePF--Ut2S_fgU", from: "2026-12-23T00:00:00Z", until: "2027-12-31T23:59:59Z" }] });
+  assert.equal(Buffer.from(stampKeys().keys[0]!.x, "base64url").length, 32, "a raw Ed25519 public key");
+  assert.equal(check(jws({}, { alg: "Ed25519", kid: "owner-1" }), { keys: undefined }).answer, "altered", "a stranger's stamp under the owner's name");
 });
 
 test("a withdrawn stamp is refused by its id", () => {

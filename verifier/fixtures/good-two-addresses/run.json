@@ -125,6 +125,10 @@
      "basis": "EVM exact: extra.name and extra.version; SVM exact: extra.feePayer",
      "check": "P5 scheme-specific extra fields are present (EVM exact: name and version; SVM exact: feePayer)",
      "detail": {
+      "graded": [
+       0,
+       1
+      ],
       "problems": []
      },
      "pass": true,
@@ -244,6 +248,9 @@
      "basis": "EVM exact: extra.name and extra.version; SVM exact: extra.feePayer",
      "check": "P5 scheme-specific extra fields are present (EVM exact: name and version; SVM exact: feePayer)",
      "detail": {
+      "graded": [
+       0
+      ],
       "problems": []
      },
      "pass": true,

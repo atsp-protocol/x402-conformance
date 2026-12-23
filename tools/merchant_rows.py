@@ -431,7 +431,7 @@ def passive_run(slug: str, endpoint: str, opener: Opener | None = None, *,
             doc["not_run"] = f"not run: {e}"
         except Exception as e:  # noqa: BLE001
             doc["results"] = [{"target": endpoint, "mode": "resource-GET-only", "error": repr(e)[:200],
-                               "checks": [H.result(H.P1, False, {"error": repr(e)[:200]})]}]
+                               "checks": [H.not_answered(H.P1, e, 15, {"error": repr(e)[:200]})]}]
         if answer is not None:
             offers = offered(answer)
             doc["offers"] = offers

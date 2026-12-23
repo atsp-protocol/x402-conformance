@@ -62926,7 +62926,7 @@ import { writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
 // dist/src/catalogue-hash.js
-var CATALOGUE_SHA256 = "f1eef845a036ec216c9e2139804b168d5e858f6a3f3983ab29665405fdb53788";
+var CATALOGUE_SHA256 = "619e6368289ab58db9a891d678868f016eecb841dd6eff0feacf824eabdbba66";
 
 // dist/src/nofollow.js
 var fetchNoFollow = (input2, init = {}) => (
@@ -63250,6 +63250,8 @@ function createPacedFetch(opts = {}) {
     try {
       r4 = await base(input2, { ...init, redirect: "manual" });
     } catch (e6) {
+      if (e6 && typeof e6 === "object")
+        left.set(e6, leaves);
       entry.error = noAnswer(e6);
       throw e6;
     }
@@ -64114,6 +64116,12 @@ function extraProblems(a4) {
   }
   return [];
 }
+function p5HasARule(a4) {
+  if (!obj3(a4) || a4.scheme !== "exact" || !obj3(a4.extra ?? {}))
+    return false;
+  const net = String(a4.network ?? "");
+  return net.startsWith("eip155:") || net.startsWith("solana:") || EVM_V12.has(net) || SOLANA_V12.has(net);
+}
 var r = (check2, pass, detail, severity = "error") => ({ check: check2, pass, status: pass ? "pass" : "fail", severity, detail });
 var P1_EXCERPT_BYTES = 512;
 function p1Evidence(resp) {
@@ -64368,7 +64376,10 @@ function check402(resp) {
     const pp = extraProblems(a4);
     return pp.length ? [{ index: i3, network: a4.network ?? null, problems: pp }] : [];
   });
-  out.push(r(P5, xb.length === 0, { problems: xb.slice(0, 10) }));
+  out.push(r(P5, xb.length === 0, {
+    problems: xb.slice(0, 10),
+    graded: accepts.flatMap((a4, i3) => p5HasARule(a4) ? [i3] : [])
+  }));
   const [graded, wrong] = tokenDomainFindings(accepts);
   if (graded) {
     const p15 = { graded, problems: wrong.slice(0, 10) };
@@ -64400,16 +64411,52 @@ function check402(resp) {
 async function fetch402(url2, opts = {}) {
   refuseRoute(url2, opts);
   const t0 = Date.now();
-  const res25 = await (opts.fetch ?? fetchNoFollow)(url2, {
-    ...routeInit(opts, { accept: "application/json", "user-agent": userAgent(opts.via) }),
-    signal: AbortSignal.timeout(opts.timeoutMs ?? 15e3)
-  });
+  let res25, came, buf;
   const headers = {};
-  res25.headers.forEach((v, k) => {
-    headers[k.toLowerCase()] = v;
-  });
-  const buf = Buffer.from(await res25.arrayBuffer()).subarray(0, MAX_BYTES);
+  try {
+    res25 = await (opts.fetch ?? fetchNoFollow)(url2, {
+      ...routeInit(opts, { accept: "application/json", "user-agent": userAgent(opts.via) }),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 15e3)
+    });
+    came = res25.status;
+    res25.headers.forEach((v, k) => {
+      headers[k.toLowerCase()] = v;
+    });
+    buf = Buffer.from(await res25.arrayBuffer()).subarray(0, MAX_BYTES);
+  } catch (e6) {
+    if (e6 && typeof e6 === "object")
+      waits.set(e6, { ms: Date.now() - (leftAt(e6) ?? t0), came });
+    throw e6;
+  }
   return { status: res25.status, headers, body: buf.toString("utf8"), url: url2, ms: Date.now() - (leftAt(res25) ?? t0) };
+}
+var waits = /* @__PURE__ */ new WeakMap();
+function noAnswerOf(e6, timeoutMs2 = 15e3) {
+  if (e6 && typeof e6 === "object" && waits.get(e6)?.came !== void 0 || headersTooLarge(e6))
+    return void 0;
+  const codes = [], names2 = [];
+  for (let x = e6, depth = 0; x && depth < 4; x = x.cause ?? x.errors?.[0], depth++) {
+    if (typeof x.code === "string")
+      codes.push(x.code);
+    if (typeof x.name === "string")
+      names2.push(x.name);
+    if (x.message === "bad port")
+      return "Node opens no connection to this port, so nothing was sent";
+  }
+  const has = (...known) => codes.some((c4) => known.includes(c4));
+  if (names2.includes("TimeoutError") || has("ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT"))
+    return `no answer in ${timeoutMs2 / 1e3} s`;
+  if (has("ENOTFOUND", "EAI_AGAIN", "EAI_FAIL", "EAI_NODATA"))
+    return "the name does not resolve";
+  if (has("ECONNREFUSED"))
+    return "the connection was refused";
+  if (has("ECONNRESET", "ECONNABORTED", "EPIPE", "UND_ERR_SOCKET"))
+    return "the connection was closed before an answer";
+  if (codes.some((c4) => /^(?:ERR_TLS_|ERR_SSL_|EPROTO$|CERT_|UNABLE_TO_|DEPTH_ZERO_|SELF_SIGNED_|HOSTNAME_MISMATCH)/.test(c4)))
+    return "the TLS connection failed";
+  if (has("EHOSTUNREACH", "ENETUNREACH", "EHOSTDOWN", "ENETDOWN", "EADDRNOTAVAIL"))
+    return "the address could not be reached";
+  return void 0;
 }
 function requiredOf(answer) {
   try {
@@ -64427,7 +64474,7 @@ async function checkPaymentRequired(url2, opts = {}) {
     const p14 = declaredRequest(answer.status, opts.method, opts.body);
     return makeReport("resource-402", url2, tagMethod([...check402(answer), ...p14 ? [p14] : []], opts), via2, void 0, { required: answer.status === 402 ? requiredOf(answer) : void 0 });
   } catch (e6) {
-    return makeReport("resource-402", url2, unreadable(e6), via2);
+    return makeReport("resource-402", url2, unreadable(e6, opts.timeoutMs), via2);
   }
 }
 function headersTooLarge(e6) {
@@ -64437,7 +64484,7 @@ function headersTooLarge(e6) {
   }
   return false;
 }
-function unreadable(e6) {
+function unreadable(e6, timeoutMs2) {
   if (headersTooLarge(e6)) {
     return [r(P6, false, {
       bytes: null,
@@ -64446,7 +64493,11 @@ function unreadable(e6) {
       error: "the response headers are larger than Node reads (16 KB in all), so a Node client cannot read this answer; the size of PAYMENT-REQUIRED itself could not be measured"
     })];
   }
-  return [r(P1, false, { error: String(e6 instanceof Error ? e6.message : e6).slice(0, 200) })];
+  const error62 = String(e6 instanceof Error ? e6.message : e6).slice(0, 200), why = noAnswerOf(e6, timeoutMs2);
+  const waited = e6 && typeof e6 === "object" ? waits.get(e6) : void 0;
+  if (why === void 0)
+    return [r(P1, false, { error: error62, ...waited?.came !== void 0 ? { http: waited.came } : {} })];
+  return [{ ...r(P1, false, { error: error62, not_graded: why, waited_s: waited ? Math.round(waited.ms / 100) / 10 : null }), status: "unsupported" }];
 }
 
 // dist/src/head-unpaid.js
@@ -66833,13 +66884,13 @@ async function probeSettlementResponse(url2, double, opts = {}) {
   const notPaid = whyNotPaid(accepted, url2, opts.operatorPermission);
   if (notPaid)
     return [res10(false, "unsupported", { network: accepted.network, reason: notPaid })];
-  const header2 = encodePaymentSignatureHeader({
-    x402Version: 2,
-    resource: required2.resource,
-    accepted,
-    payload: payloadFor6(accepted)
-  });
   const paid = async (mode) => {
+    const header2 = encodePaymentSignatureHeader({
+      x402Version: 2,
+      resource: required2.resource,
+      accepted,
+      payload: payloadFor6(accepted)
+    });
     double.mode = mode;
     try {
       const r4 = await fetchNoFollow(url2, { ...init({ "PAYMENT-SIGNATURE": header2 }), signal: AbortSignal.timeout(timeout) });
@@ -70946,7 +70997,7 @@ every subcommand also takes:
               a warning naming each one)
 
 exit codes: 0 nothing failed (a check that could not be graded is reported unsupported, with a warning, unless
-              --fail-on-unsupported), 1 a check failed, 2 usage error or the run could not complete,
+              --fail-on-unsupported), 1 a check failed, 2 usage error, no answer from the address, or the run could not complete,
             3 nothing failed, but a check is unsupported, with --fail-on-unsupported (the server offers no network the
               probe grades, or R3-R9 never reached the fault they test); any failed check exits 1`;
 var BINDING = ["cheap", "expensive", "by-method", "by-query", "param", "siwx-cheap", "siwx-expensive"];
@@ -71016,6 +71067,11 @@ function listChecks(cmd) {
 }
 function exitFor(results, failOnUnsupported, failed) {
   const unsupported4 = results.filter((r4) => r4.status === "unsupported").map((r4) => checkId(r4.check));
+  const silent = results.map((r4) => r4.detail?.not_graded).find((w2) => typeof w2 === "string");
+  if (silent !== void 0) {
+    console.error(`x402conf-svm: the address gave no answer (${silent}), so nothing was graded there (exit ${failed ? 1 : 2})`);
+    return failed ? 1 : 2;
+  }
   if (unsupported4.length) {
     console.error(`x402conf-svm: warning: unsupported, not graded: ${unsupported4.join(", ")}` + (failOnUnsupported ? "" : " (exit 0; --fail-on-unsupported makes this exit 3)"));
   }

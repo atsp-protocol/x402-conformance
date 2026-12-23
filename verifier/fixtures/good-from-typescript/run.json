@@ -96,7 +96,11 @@
    "status": "pass",
    "severity": "error",
    "detail": {
-    "problems": []
+    "problems": [],
+    "graded": [
+     0,
+     1
+    ]
    },
    "profile": "normative",
    "basis": "EVM exact: extra.name and extra.version; SVM exact: extra.feePayer"

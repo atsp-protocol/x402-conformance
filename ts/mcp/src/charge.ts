@@ -175,13 +175,16 @@ export function callerGone(res: ServerResponse): AbortSignal {
   return c.signal;
 }
 
+/** Where a buyer finds a settlement that this server names no transaction for: nothing more of a payment is held (XC-432). */
+export const WHERE = "To find the transaction yourself: on an EVM network look for the nonce of your own authorization at the token's contract, on "
+  + "Solana for the transaction you signed";
 export const words = {
   running: "a run for this payment waits or runs, and nothing more was charged: send the same payment again later",
   settled: "settled: this payment was charged and is not charged again. "
-    + `Send this code instead of a payment, in the header ${CODE_HEADER} or as _meta["${CODE_META}"], for one free run of any URL`,
-  settledLater: "settled: this payment was charged and is not charged again. Send the same payment again a little later for the code of its free run",
-  spent: "settled: this payment was charged, and its free run was taken",
-  elsewhere: "settled: the facilitator says that this payment was settled before. It is not charged again, and this server knows no run of it",
+    + `Send this code instead of a payment, in the header ${CODE_HEADER} or as _meta["${CODE_META}"], for one free run of any URL. ${WHERE}`,
+  settledLater: "settled: this payment was charged and is not charged again. Send the same payment again a little later for the code of its free run. " + WHERE,
+  spent: "settled: this payment was charged, and its free run was taken. " + WHERE,
+  elsewhere: "settled: the facilitator says that this payment was settled before. It is not charged again, and this server knows no run of it. " + WHERE,
   unknown: "the outcome of this payment is not known: do not make a second payment. Look at the transaction or at your "
     + "balance, and send the same payment again later",
   late: "not charged: the run did not end in time and was stopped",

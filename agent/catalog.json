@@ -2009,7 +2009,7 @@
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "**What failed.** An unpaid `GET` of your paid URL wasn't answered with HTTP 402. A 200 means content is served without\npayment; a 5xx means the route is broken; and a 409, 404 or other answer that still carries a `PAYMENT-REQUIRED` header or\nan x402 body is a paywall that answers with the wrong status.\n**How to fix it.** Put the payment middleware in front of the route and check the URL.\n**Not a paid route at this time.** A 3xx, or a 4xx other than 402, with no `PAYMENT-REQUIRED` header and no x402 object in\nits body (no `x402Version` with `accepts` or `error`) is graded not applicable, with the warning \"not a paid route at this\ntime\": the route has stopped charging, moved, or does not exist. The run's summary does not count it as a failure. The\ndetail keeps the status, content type and the first 512 bytes of the body, so you can see which it was. Still P1 errors:\na 2xx, a 5xx, a non-402 answer with a `PAYMENT-REQUIRED` header, and a non-402 answer whose body is an x402 object.",
+        "text": "**What failed.** An unpaid `GET` of your paid URL wasn't answered with HTTP 402. A 200 means content is served without\npayment; a 5xx means the route is broken; and a 409, 404 or other answer that still carries a `PAYMENT-REQUIRED` header or\nan x402 body is a paywall that answers with the wrong status.\n**How to fix it.** Put the payment middleware in front of the route and check the URL.\n**No answer.** When no HTTP status came back at all (nothing in 15 seconds, a refused connection, a name that doesn't resolve,\na TLS failure), P1 is not graded: `not_graded` in the detail says why and `waited_s` for how long. That is no pass. The\nAction fails, `--fail-on-error` ends with exit code 2 and nothing is listed. Any status at all is an answer and is graded.\n**Not a paid route at this time.** A 3xx, or a 4xx other than 402, with no `PAYMENT-REQUIRED` header and no x402 object in\nits body (no `x402Version` with `accepts` or `error`) is graded not applicable, with the warning \"not a paid route at this\ntime\": the route has stopped charging, moved, or does not exist. The run's summary does not count it as a failure. The\ndetail keeps the status, content type and the first 512 bytes of the body, so you can see which it was. Still P1 errors:\na 2xx, a 5xx, a non-402 answer with a `PAYMENT-REQUIRED` header, and a non-402 answer whose body is an x402 object.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#p1"
       },
       "where_it_runs": "`x402conf resource`, `x402conf watch`, `x402conf-svm resource`, `x402conf-svm live`, Action `resources`, pytest `check_payment_required`, MCP `x402_check_payment_required`, `x402conf demo` (the demo's own server)",
@@ -2034,6 +2034,7 @@
       "statuses": [
         "pass",
         "fail",
+        "unsupported",
         "not_applicable"
       ]
     },
@@ -5275,7 +5276,7 @@
         "py:tests.test_live.Live.test_s_all_pass_on_conformant_body"
       ],
       "faulty_builds": [
-        "py:tests.test_live.Live.test_s0_unreachable_is_a_check"
+        "py:tests.test_live.Live.test_s0_a_200_whose_body_is_no_json"
       ],
       "title": "`GET /supported` answers HTTP 200 with a JSON object",
       "spec": {
@@ -5296,7 +5297,7 @@
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/SPEC.md"
       },
       "fix": {
-        "text": "**What failed.** `GET <facilitator>/supported` didn't answer HTTP 200 with a JSON object: a timeout, DNS or TLS error,\na non-2xx status, a body over 1 MiB or a body that isn't a JSON object. No other S check could run.\n**How to fix it.** Check the URL is the facilitator's base URL (the suite appends `/supported`). Serve `/supported`\nwith `content-type: application/json`. If the endpoint answers 401 or 403 because it needs credentials (Coinbase CDP,\nfor example), set `X402C_FACILITATOR_AUTHORIZATION` to the full `Authorization` header value and\n`X402C_FACILITATOR_AUTH_HOST` to the facilitator's host name. The credential goes to that host only and is never\nprinted.",
+        "text": "**What failed.** `GET <facilitator>/supported` didn't answer HTTP 200 with a JSON object: a non-2xx status, a body over\n1 MiB or a body that isn't a JSON object. No other S check could run. When no HTTP status came back at all (a timeout, a\nrefused connection, a DNS or TLS error), S0 is not graded and says why in `not_graded`; that is no pass, as under [P1](#p1).\n**How to fix it.** Check the URL is the facilitator's base URL (the suite appends `/supported`). Serve `/supported`\nwith `content-type: application/json`. If the endpoint answers 401 or 403 because it needs credentials (Coinbase CDP,\nfor example), set `X402C_FACILITATOR_AUTHORIZATION` to the full `Authorization` header value and\n`X402C_FACILITATOR_AUTH_HOST` to the facilitator's host name. The credential goes to that host only and is never\nprinted.",
         "docs": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#s0"
       },
       "where_it_runs": "`x402conf live`, Action `facilitators`, `x402conf demo` (the demo's own server)",
@@ -5316,7 +5317,8 @@
       },
       "statuses": [
         "pass",
-        "fail"
+        "fail",
+        "unsupported"
       ]
     },
     {

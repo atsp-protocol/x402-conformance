@@ -145,7 +145,7 @@ describe("CLI: resource and --share", () => {
   test("an unknown X402CONF_VIA falls back to cli-ts", async () => {
     const r = await cli(["resource", "--url", "http://127.0.0.1:9/paid"], { X402CONF_VIA: "evil; rm -rf" });
     assert.equal(JSON.parse(r.out).via, "cli-ts");
-    assert.equal(r.code, 1);
+    assert.equal(r.code, 2);   // nothing answers on port 9: not graded, and not a failure either (XC-431)
   });
 });
 

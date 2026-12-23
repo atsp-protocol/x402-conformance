@@ -23,6 +23,7 @@ import test_auto_listing as listing  # noqa: E402
 import test_maintainer_facilitator as facilitator  # noqa: E402
 from test_maintainer_facilitator import FAC, FORBIDDEN_HEADERS, REF_SUPPORTED, Run, checks, row  # noqa: E402
 from x402conf import spec as S  # noqa: E402
+from x402conf import tiers as T  # noqa: E402
 from x402conf import unpaid_facilitator as U  # noqa: E402
 
 STELLAR = "stellar:testnet"
@@ -100,6 +101,8 @@ class Testnets(unittest.TestCase):
         sent = json.dumps([x["body"] for x in log])
         self.assertEqual(set(re.findall(r'"network": "([^"]*)"', sent)), {STELLAR})
         self.assertFalse(re.search(r'"(signature|authorization|transaction)"', sent))
+        # S3 and S4 speak of Solana kinds: this facilitator has none, so its row counts four checks and not six
+        self.assertEqual(T.nothing_to_grade(json.loads((run.bundle / "run.json").read_text(encoding="utf-8"))), {"S3", "S4"})
         # each of the other twelve is run the same way
         for network in sorted(MORE - {STELLAR}):
             with self.subTest(network):

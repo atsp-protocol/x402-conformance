@@ -11,7 +11,7 @@
  ],
  "regression": {
   "control": "py:tests.test_live.Live.test_s_all_pass_on_conformant_body",
-  "faulty": "py:tests.test_live.Live.test_s0_unreachable_is_a_check",
+  "faulty": "py:tests.test_live.Live.test_s0_a_200_whose_body_is_no_json",
   "expect_failed": [
    "S0"
   ]
@@ -27,7 +27,7 @@
    "status": "fail",
    "severity": "error",
    "detail": {
-    "error": "OSError('connection refused')",
+    "error": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
     "http": null
    }
   }

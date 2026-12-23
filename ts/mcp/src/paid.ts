@@ -251,7 +251,13 @@ export const inRunQueue = <T>(url: string, f: () => Promise<T>, stop?: AbortSign
 /** Every full run, free or paid, MCP or HTTP, waits its turn here (XC-291). */
 // The MCP tool's runs report via "mcp"; the HTTP route's via "http" (XC-303).
 const queuedRun = (args: any, via: Via = "mcp", stop?: AbortSignal, first?: () => Promise<void>) => {
-  const run = async () => { await first?.(); return fullRun(args, via); };
+  const run = async () => {
+    await first?.();
+    const made = await fullRun(args, via), why = silent(made.data);
+    // XC-432: `stop` belongs to a paid run and to one for a code. No answer at all is neither a pass nor a failure: nothing is charged
+    if (stop && why !== null) throw new NoAnswer(why);
+    return made;
+  };
   return isHttp(args.url) ? inRunQueue(args.url, run, stop, stop !== undefined) : fullRun(args, via);   // not an http URL: refused at once, nothing to wait for
 };
 const busy = (e: unknown) => e instanceof BusyError;
@@ -260,9 +266,27 @@ const NOT_CHARGED = "the run was not made and nothing was charged";
 /** What did not happen, for a paid request that is refused. Of a payment that may have been charged before, only this request is told. */
 const notDone = (state: string) => state === "unknown" ? "this request made no run and charged nothing; whether the payment was charged before is not known" : NOT_CHARGED;
 const NOT_RUN = "the run was not made";
+/** The address the buyer named brought no HTTP status to the one unpaid GET (XC-432). */
+class NoAnswer extends Error {
+  constructor(why: string) {
+    super(`the address gave no answer (${why}): nothing was graded and nothing was charged`);
+  }
+}
+/** Why the first request brought no HTTP status, or null when it brought one, whatever it was. */
+function silent(report: { results: { check: string; pass: boolean; detail: unknown }[] }): string | null {
+  const first = report.results[0], d = first?.detail as { http?: unknown; not_graded?: unknown; error?: unknown } | null | undefined;
+  if (!first || first.pass || !first.check.startsWith("P1 ") || typeof d?.http === "number") return null;
+  return String(d?.not_graded ?? d?.error ?? "no reason is known").slice(0, 200);
+}
+/** What becomes of a payment that came with such a request. Never said to a code: the payment behind it was charged. */
+const UNUSED = ". This server does not use the payment: it ends by itself at its validBefore, or with its blockhash on Solana, "
+  + "and until then you can send it again, for this address or another one";
 /** The answer when a run could not be made: nothing was charged. */
-const failed: PaidCall<unknown>["failed"] = (e) => ({ status: busy(e) ? BUSY : 400, retryAfterS: busy(e) ? BUSY_AGAIN_S : null,
-  error: `not charged: ${e instanceof Error ? e.message : String(e)}` });
+const failedFor = (code: boolean): PaidCall<unknown>["failed"] => (e) => {
+  const what = (e instanceof Error ? e.message : String(e)) + (e instanceof NoAnswer && !code ? UNUSED : "");
+  const f = { status: busy(e) ? BUSY : 400, retryAfterS: busy(e) ? BUSY_AGAIN_S : null, error: `not charged: ${what}` };
+  return e instanceof NoAnswer ? { ...f, status: 422 } : f;
+};
 
 const isHttp = (u: string) => { try { return ["http:", "https:"].includes(new URL(u).protocol); } catch { return false; } };
 
@@ -294,6 +318,12 @@ export async function fullRun(args: { url: string; facilitator?: string; operato
     R24: [R24_LABEL, (ref) => probeMalformedHeader(args.url, { calls: [] }, { operatorPermission: ref })],
     D1: [D1, (ref) => checkDiscovery(args.facilitator as string, { operatorPermission: ref })],
   };
+  if (silent(p as any) !== null) {   // nothing more is asked of an address that gave no answer; what is left out is named
+    for (const id of [...ASSESSES.permission.split(" "), ...(args.facilitator ? ASSESSES.facilitator.split(" ") : [])])
+      results.push(notRun(steps[id][0], id, "the address gave no answer to the first request"));
+    const report = makeReport("resource-402", args.url, results as any, via, errors.length ? errors.join("; ") : undefined);
+    return { text: `${explain(report)}\n\n${funnelFooter(report)}\n\n${JSON.stringify(report, null, 1)}`, data: report };
+  }
   const target = await fetchPermission(args.url);
   for (const id of ASSESSES.permission.split(" ")) await gated(id, steps[id][0], target, steps[id][1]);
   if (args.facilitator) {
@@ -339,7 +369,7 @@ export function registerPaidTool(mcp: McpServer, tier: PaidTier, caller?: { arri
     const code = extra?._meta?.[CODE_META];
     const call: PaidCall<{ text: string }> = { payments: tier.payments, arrived: caller?.arrived ?? Date.now(),
       gone: AbortSignal.any([caller?.gone, extra?.signal].filter((x): x is AbortSignal => !!x)),
-      run: (stop, first) => queuedRun(args, "mcp", stop, first), failed };
+      run: (stop, first) => queuedRun(args, "mcp", stop, first), failed: failedFor(typeof code === "string" && code !== "") };
     const answer = async (end: End<{ text: string }>): Promise<any> => {
       if (end.kind === "gone") return { isError: true, content: [{ type: "text" as const, text: "not charged: the caller left" }] };
       if (end.kind === "offer") return { ...await paymentError(end.error), _meta: { [FIELDS_META]: end.fields } };
@@ -391,8 +421,9 @@ export async function handleFullRun(req: IncomingMessage, res: ServerResponse, t
   const q = new URL(req.url ?? "/", "http://route.invalid").searchParams;
   const args = { url: q.get("url") ?? "", facilitator: q.get("facilitator") ?? undefined,
     operator_permission: q.get("operator_permission") ?? undefined };
+  const code = req.headers[CODE_HEADER];
   const call: PaidCall<{ data: unknown }> = { payments: tier.payments, arrived, gone,
-    run: (stop, first) => queuedRun(args, "http", stop, first), failed };
+    run: (stop, first) => queuedRun(args, "http", stop, first), failed: failedFor(typeof code === "string" && code !== "") };
   const answer = async (end: End<{ data: unknown }>): Promise<void> => {
     if (end.kind === "gone") { res.destroy(); return; }
     if (end.kind === "offer") return required(end.error, { error: end.error, ...end.fields });
@@ -406,7 +437,6 @@ export async function handleFullRun(req: IncomingMessage, res: ServerResponse, t
     if (gone.aborted) return end.delivered(false);
     send(200, end.run.data, end.settled ? { "PAYMENT-RESPONSE": encodePaymentResponseHeader(end.settled) } : {});
   };
-  const code = req.headers[CODE_HEADER];
   if (typeof code === "string" && code) return answer(await redeemOnce(code, call));
   const header = req.headers["payment-signature"];
   if ((typeof header !== "string" || !header) && args.url) {
