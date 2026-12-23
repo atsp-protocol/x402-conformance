@@ -48,9 +48,10 @@ export async function probeSettlementResponse(url: string, double: Double, opts:
     error: "the route did not answer 402 with an exact offer on a gradable network" })];
   const notPaid = whyNotPaid(accepted, url, opts.operatorPermission);
   if (notPaid) return [res(false, "unsupported", { network: accepted.network, reason: notPaid })];
-  const header = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
-    payload: payloadFor(accepted) } as any);
+  // Each request carries a payment of its own: a server that keeps a payment's answer may give the settled one again (R2).
   const paid = async (mode: "reference" | "settle_failed") => {
+    const header = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
+      payload: payloadFor(accepted) } as any);
     double.mode = mode;
     try {
       const r = await fetchNoFollow(url, { ...init({ "PAYMENT-SIGNATURE": header }), signal: AbortSignal.timeout(timeout) });
