@@ -7,11 +7,12 @@
 .github/workflows/matrix-row-keep.yml runs both, from a checkout of main, with the workflow's own token (gh, git). Neither
 merges, approves or labels anything, and neither asks anybody's endpoint.
 
-keep: only a branch matrix-row/issue-N of this repository with an open pull request and an open issue, and only when main
-can't be merged into it. A branch that merges cleanly gets no commit: a row that waits to be listed by itself is listed 24
-hours after its label at an unchanged head (XC-168), and a commit would start that clock again. Where README.md and
-docs/MATRIX.md alone conflict, both are taken from main, the row stays the project's own, and main's tools/matrix_rows.py
-writes the generated blocks anew: one merge commit, pushed without force. Any other conflict is left alone and named. The
+keep: only a branch matrix-row/issue-N of this repository with an open pull request and an open issue, and only when it
+conflicts with main or, merged without a conflict, leaves a generated file wrong: two rows that each counted one more
+(XC-435). Every other branch keeps its head. Where only files conflict that tools/matrix_rows.py writes, they are taken from
+main, the row stays the project's own, and main's tool writes them anew: one merge commit, pushed without force. The 24 hours
+of a labelled row run on over such a commit: tools/auto_listing.py sees by the bytes that main came in and the row is as it
+was. Any other conflict is left alone and named. The
 workflow's token starts no CI by such a push, so the summary names each branch it changed.
 
 say: the run's log holds the author's text and is not read. The issue is the open one with the label matrix-row whose title
@@ -30,7 +31,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BRANCH = re.compile(r"matrix-row/issue-([1-9]\d{0,9})")
-TABLES = {"README.md", "docs/MATRIX.md"}
+# what tools/matrix_rows.py writes, with every page under PAGES
+TABLES = {"README.md", "docs/MATRIX.md", "docs/ADOPTION.md"}
+PAGES = "docs/site/matrix/"
 LABEL, ANSWERED = "matrix-row", "Needs changes"
 WHO = ("-c", "user.name=mgillr", "-c", "user.email=36207807+mgillr@users.noreply.github.com")   # as matrix-row.yml commits
 START = "Its checks have not started: a maintainer starts them by closing and reopening the pull request."
@@ -58,6 +61,12 @@ def open_rows(ask: Gh) -> list[tuple[str, int]]:
     return rows
 
 
+def rows_tool(what: str, main: Path, tree: Path) -> bool:
+    """main's own tools/matrix_rows.py on the merged files, which it reads as data."""
+    return subprocess.run([sys.executable, str(main / "tools" / "matrix_rows.py"), what, "--root", str(tree)],
+                          capture_output=True).returncode == 0
+
+
 def bring_up(branch: str, main: Path, tree: Path) -> str | None:
     """Merge main into one branch in a worktree of its own. What was done, for the summary; None when nothing had to be."""
     git(main, "fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
@@ -65,18 +74,17 @@ def bring_up(branch: str, main: Path, tree: Path) -> str | None:
     try:
         head = git(main, "rev-parse", "HEAD").stdout.strip()
         merged = git(tree, *WHO, "merge", "--no-commit", "--no-ff", head, check=False)
-        if merged.returncode == 0:
-            return None
+        if merged.returncode == 0 and rows_tool("--check", main, tree):
+            return None   # it can be merged and leaves every generated file right: its head stays
         conflicts = set(git(tree, "diff", "--name-only", "--diff-filter=U").stdout.split("\n")) - {""}
-        if not conflicts:
+        if merged.returncode and not conflicts:
             return "left alone: main could not be merged into it"
-        if conflicts - TABLES:
-            return ("left alone, a person has to look: conflict in " + ", ".join(f"`{f}`" for f in sorted(conflicts - TABLES))
-                    + f". {BY_HAND}")
-        git(tree, "checkout", "--theirs", "--", *sorted(conflicts))
-        made = subprocess.run([sys.executable, str(main / "tools" / "matrix_rows.py"), "--write", "--root", str(tree)],
-                              capture_output=True, text=True)
-        if made.returncode:
+        others = sorted(f for f in conflicts if f not in TABLES and not f.startswith(PAGES))
+        if others:
+            return "left alone, a person has to look: conflict in " + ", ".join(f"`{f}`" for f in others) + f". {BY_HAND}"
+        if conflicts:
+            git(tree, "checkout", "--theirs", "--", *sorted(conflicts))
+        if not rows_tool("--write", main, tree):
             return "left alone: the tables could not be written anew"
         git(tree, "add", "-A", "--", "README.md", "docs")   # all the writer writes, docs/ADOPTION.md too
         git(tree, *WHO, "commit", "-q", "-m", "Bring the row up to date with main: the generated tables are written anew")

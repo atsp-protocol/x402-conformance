@@ -2214,7 +2214,7 @@ graph LR
 | open-cells-tests | test | `tests/test_open_cells.py` | the open cells and the roadmap gate, with planted lines |
 | cold-start | code | `tools/cold_start_probe.py`; `evidence/cold-start/**` | XC-356: one measured first call to the hosted MCP server after a start, and its record |
 | keep-rows | code | `tools/keep_rows.py`; `.github/workflows/matrix-row-keep.yml` | XC-427: open matrix rows stay mergeable, and a row check that breaks off is said in its issue |
-| keep-rows-tests | test | `tests/test_keep_rows.py` | XC-427: twelve tests on repositories made for them |
+| keep-rows-tests | test | `tests/test_keep_rows.py`; `tests/test_rows_together.py` | XC-427, XC-435: twelve and ten tests on repositories made for them |
 | adoption-numbers | code | `tools/adoption_numbers.py`; `docs/site/adoption/**`; `.github/workflows/adoption-numbers.yml` | XC-376: the adoption page, its history of one line a week, and the workflow that opens a pull request with it |
 | adoption-numbers-tests | test | `tests/test_adoption_numbers.py` | XC-376: the adoption page's eight tests |
 | corpus-tools | code | `tools/corpus_build.py`; `tools/corpus_admit.py` | XC-388: makes a case for every check from our own faulty builds, replays every case, holds each to one rule |
