@@ -119,6 +119,8 @@ class Session:
 
 
 def requirement(network: str) -> dict[str, Any]:
+    """The offer a fault body names. Asset and recipient are all-zero placeholders on every network (XC-414): on most they are
+    no address at all. The body is one to refuse either way, and F15 grades that the refusal is structured, never its reason."""
     return {"scheme": "exact", "network": network, "amount": "1",
             "asset": "0x0000000000000000000000000000000000000000",
             "payTo": "0x0000000000000000000000000000000000000001", "maxTimeoutSeconds": 60}
