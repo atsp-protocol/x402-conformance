@@ -116,7 +116,8 @@ class SuiteShards(unittest.TestCase):
                 r = subprocess.run(["bash", "-e", "-c", step["run"]], env={"RESULTS": results, "PATH": "/usr/bin:/bin"},
                                    capture_output=True, timeout=30)
                 self.assertEqual(r.returncode != 0, code != 0)
-        self.assertIn("test", all_jobs["vv-shard"]["needs"])
+        # the contract's shards wait for no job, and its verdict waits for each of them (XC-411)
+        self.assertEqual(all_jobs["vv"]["needs"], ["vv-shard"])
 
 
 if __name__ == "__main__":

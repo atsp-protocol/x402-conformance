@@ -1,5 +1,6 @@
 """tools/compat_matrix.py: the committed matrix matches the evidence, and each way a row can drift from its evidence
 is caught: a hand-edited table row, a row with no SHA256SUMS, a tampered run.json and a stale JSON."""
+import hashlib
 import json
 import os
 import re
@@ -156,6 +157,35 @@ class RowFormat(unittest.TestCase):
         self.assertEqual(cells[5], f"{n - 1}/{n}")
         self.assertEqual(cells[6], "1")
         self.assertNotIn(str(doc["results"][0]["check"]).split(" ")[0] + ",", line)
+
+    def test_a_facilitators_run_by_arrangement_is_counted_check_by_check(self) -> None:
+        d = os.path.join(self.tmp, "evidence", "impl-matrix", "demo-sui-facilitator")
+        os.makedirs(d)
+
+        def row(*failed: str) -> dict[str, object]:
+            checks = [{"check": f"{i} a check", "pass": i not in failed, "severity": "error"}
+                      for i in ("S0", "S1", "S2", "F15")]
+            at = "https://facilitator.example"
+            doc = {"mode": "facilitator-unpaid", "run_by": "maintainer", "slug": "demo-sui-facilitator",
+                   "version": "0.1.0+077135c", "target": at, "testnet_id": "sui:testnet", "tool": "x402-conformance 2.0.0",
+                   "run_at": "2026-12-23T12:00:00Z", "results": [{"target": at, "http": 200, "checks": checks}]}
+            issue = "https://github.com/atsp-protocol/x402-conformance/issues/1"
+            text = {"README.md": f"# demo\n\nListed with the project's consent: {issue}\n", "run.json": json.dumps(doc)}
+            sums = "".join(f"{hashlib.sha256(t.encode()).hexdigest()}  {n}\n" for n, t in text.items())
+            for n, t in {**text, "SHA256SUMS": sums}.items():
+                with open(os.path.join(d, n), "w", encoding="utf-8") as f:
+                    f.write(t)
+            rc, out = run("--write", root=self.tmp)
+            self.assertEqual(rc, 0, out)
+            with open(os.path.join(self.tmp, "docs", "compat-matrix.json"), encoding="utf-8") as f:
+                return next(r for r in json.load(f)["rows"] if r["row"] == "demo-sui-facilitator")
+
+        want = {"stack": "demo-sui-facilitator", "version": "0.1.0+077135c", "network": "sui:testnet", "environment": "testnet",
+                "checks_run": 4, "checks_passed": 4, "failed_count": 0}
+        got = row()
+        self.assertEqual({k: got[k] for k in want}, want)
+        got = row("S1")
+        self.assertEqual((got["checks_passed"], got["failed_count"]), (3, 1))
 
     def test_a_hand_edited_count_is_detected(self) -> None:
         p = os.path.join(self.tmp, "docs", "MATRIX.md")

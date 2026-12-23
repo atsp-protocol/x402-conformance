@@ -328,7 +328,7 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "XC-390: reviews of a check from outside the project, held to who opened the pull request, and their count"),
     ("reviews-tests", "test", ("tests/test_reviews.py",), "the rules of a review, planted ones refused, and the pages"),
     ("uptime", "code", ("tools/uptime.py", ".github/workflows/uptime.yml"),
-     "XC-314: every 5 minutes, healthz, an MCP initialize and the Range's P1 on the hosts.json hosts; one issue opened "
+     "XC-314: about every 30 minutes, healthz, an MCP initialize and the Range's P1 on the hosts.json hosts; one issue opened "
      "on a failure and closed on recovery; the site reads the latest run"),
     ("uptime-tests", "test", ("tests/test_uptime.py",), "the uptime monitor's four tests"),
     ("oauth-tests", "test", ("tests/test_oauth.py",),

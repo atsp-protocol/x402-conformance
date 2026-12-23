@@ -328,6 +328,13 @@ class Workflow(unittest.TestCase):
         with open(os.path.join(ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
             self.jobs = yaml.safe_load(f)["jobs"]
 
+    def test_the_shards_wait_for_no_job_and_vv_waits_for_every_shard(self) -> None:
+        self.assertNotIn("needs", self.jobs["vv-shard"])
+        self.assertNotIn("if", self.jobs["vv-shard"])
+        self.assertEqual(self.jobs["vv"]["needs"], ["vv-shard"])
+        steps = "\n".join(str(s) for s in self.jobs["vv-shard"]["steps"])
+        self.assertNotIn("download-artifact", steps, "a shard uses nothing that another job made")
+
     def test_the_matrix_has_18_shards_and_no_timeout_was_raised(self) -> None:
         self.assertEqual(self.jobs["vv-shard"]["strategy"]["matrix"]["shard"], list(range(18)))
         self.assertEqual(vv.ci_shard_count(), 18)
@@ -342,6 +349,27 @@ class Workflow(unittest.TestCase):
         verify = next(i for i, r in enumerate(runs) if "vv.py verify --shard" in r)
         for want in (r"^cd ts && npm ci\b.* && npx tsc -p \.", r"^cd ts/mcp && npm ci\b.* && npm run build\b"):
             self.assertTrue(any(re.search(want, r) for r in runs[:verify]), want)
+
+
+class Evidence(unittest.TestCase):
+    def test_the_two_runs_hold_the_same_criteria_with_the_same_results(self) -> None:
+        with open(os.path.join(ROOT, "evidence", "XC-411.json"), encoding="utf-8") as f:
+            doc = json.load(f)
+        before, after = doc["before"], doc["with"]
+        for run in (before, after):
+            self.assertRegex(str(run["run"]), r"^\d+$")
+            self.assertRegex(run["head"], r"^[0-9a-f]{40}$")
+            self.assertGreater(run["minutes"], 0)
+            self.assertGreater(run["most_jobs_at_once"], 0)
+        a, b = before["criteria"], after["criteria"]
+        self.assertGreater(len(a), 2000)
+        self.assertEqual(sorted(set(a) - set(b)), [], "a criterion is missing")
+        # this task's own criteria are what the change is about: they may be new, or fail before it and pass with it
+        own = {c for c in b if c.startswith("XC-411-")}
+        self.assertEqual({c: b[c] for c in a if c not in own}, {c: r for c, r in a.items() if c not in own}, "another result")
+        self.assertEqual({c for c in b if c not in a} - own, set(), "only this task's own are new")
+        self.assertEqual({c: (a[c], b[c]) for c in own if c in a and a[c] != b[c]}, {"XC-411-AC01": ("fail", "pass")})
+        self.assertLess(after["minutes"], before["minutes"])
 
 
 if __name__ == "__main__":

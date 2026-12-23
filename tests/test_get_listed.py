@@ -1,6 +1,7 @@
 """XC-215: GET-LISTED snippets, content, generated page, passing job summary and older routes."""
 from __future__ import annotations
 
+import html
 import json
 import os
 import re
@@ -126,11 +127,58 @@ class JobSummary(unittest.TestCase):
         self.assertNotIn("Passed every check it ran", text)
 
 
+def tracked(*patterns: str) -> list[str]:
+    out = subprocess.run(["git", "-C", ROOT, "ls-files", "-z", *patterns], capture_output=True, text=True, check=True).stdout
+    return [f for f in out.split("\0") if f]
+
+
+def fences(md: str) -> list[str]:
+    """The code blocks of a Markdown page, without the page's own indentation."""
+    return [re.sub(rf"(?m)^{m[1]}", "", m[2]) for m in re.finditer(r"(?ms)^( *)```[^\n`]*\n(.*?)^ *```$", md)]
+
+
+def code_blocks(page: str) -> list[str]:
+    return [html.unescape(re.sub(r"<[^>]+>", "", b)) for b in re.findall(r"(?s)<pre[^>]*>(.*?)</pre>", page)]
+
+
+def wrong_lines(workflow: str, taken: set[str]) -> set[str]:
+    """The lines at a workflow's left edge that are neither a comment, a document mark nor a key GitHub takes there."""
+    edge = [line for line in workflow.split("\n") if re.match(r"[^\s#]", line) and line.strip() != "---"]
+    return {line for line in edge if line.split(":")[0].strip("\"'") not in taken or ":" not in line}
+
+
 class OlderRoutes(unittest.TestCase):
     def test_both_older_templates_start_with_the_line(self):
         for rel in ("docs/templates/x402-conformance.yml", "docs/templates/x402-conformance-notify.yml"):
             first = read(rel).splitlines()[0]
-            self.assertEqual(first, "Older route, still supported: see GET-LISTED.md")
+            self.assertEqual(first, "# Older route, still supported: see GET-LISTED.md")
+
+    def test_every_workflow_we_hand_out_has_only_the_keys_github_takes(self):
+        # GitHub refuses a workflow with any other key at its top. Read: the template files, the ones in agent/adopt.json, and
+        # every code block of a page that is a whole workflow (it has a line "on:")
+        taken = {"name", "run-name", "on", "permissions", "env", "defaults", "concurrency", "jobs"}
+        texts = {rel: read(rel) for rel in tracked("*.yml", "*.yaml")}
+        for rel, part in json.loads(read("agent/adopt.json"))["templates"].items():
+            texts[f"agent/adopt.json {rel}"] = part["content"]
+        for rel in tracked("*.md"):
+            texts.update({f"{rel} #{n}": b for n, b in enumerate(fences(read(rel)), 1)})
+        for rel in tracked("docs/site/*.html"):
+            texts.update({f"{rel} #{n}": b for n, b in enumerate(code_blocks(read(rel)), 1)})
+        flows = {k: t for k, t in texts.items() if re.search(r"^on:", t, re.M) and "\njobs:" in t}
+        for one in ("docs/templates/x402-conformance.yml", "docs/templates/x402-conformance-notify.yml",
+                    "docs/GET-LISTED.md #1", "docs/site/get-listed/index.html #3", "agent/adopt.json github-actions.yml"):
+            self.assertIn(one, flows)
+        bad = {k: sorted(x) for k, t in flows.items() if (x := wrong_lines(t, taken))}
+        self.assertEqual(bad, {})
+        # the two faults of 1.8.0 and 2.0.0, planted
+        good = read("agent/templates/github-actions.yml")
+        self.assertEqual(wrong_lines("Older route: see the page\n" + good, taken), {"Older route: see the page"})
+        self.assertEqual(wrong_lines("yaml\n" + good, taken), {"yaml"})
+
+    def test_a_code_block_of_the_page_is_the_guides_line_for_line(self):
+        page, guide = code_blocks(read("docs/site/get-listed/index.html")), fences(read("docs/GET-LISTED.md"))
+        self.assertGreaterEqual(len(page), 3)
+        self.assertEqual(page, guide)
 
     def test_get_listed_documents_the_older_routes(self):
         md = read("docs/GET-LISTED.md")
