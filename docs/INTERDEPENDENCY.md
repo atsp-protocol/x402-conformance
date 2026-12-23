@@ -1759,6 +1759,8 @@ graph LR
   adoption_kits["adoption-kits<br/>code"]
   launch_page["launch-page<br/>code"]
   launch_page_tests["launch-page-tests<br/>test"]
+  load_page["load-page<br/>code"]
+  load_page_tests["load-page-tests<br/>test"]
   agent_load["agent-load<br/>code"]
   agent_load_tests["agent-load-tests<br/>test"]
   paid_front["paid-front<br/>code"]
@@ -1956,6 +1958,8 @@ graph LR
 | adoption-kits | code | `tools/adoption_kits.py`; `kits/**` | the per-SDK adoption kits: the CI workflow, badge and pull request text for another repository |
 | launch-page | code | `tools/launch_page.py`; `docs/LAUNCH.md` | XC-295: the launch write-up, built only from published matrix rows with a listing consent record |
 | launch-page-tests | test | `tests/test_launch_page.py` | the launch page's four tests |
+| load-page | code | `tools/load_page.py`; `docs/LOAD.md` | XC-362: the page of the load runs, one row for each record, written from the records |
+| load-page-tests | test | `tests/test_load_page.py` | the load page's six tests |
 | agent-load | code | `tools/agent_load.py`; `evidence/agent-load/**` | XC-304: one live run of 100 simulated agents on our hosted surfaces, and its record |
 | agent-load-tests | test | `tests/test_agent_load.py` | the 100-agent harness, against loopback doubles |
 | paid-front | code | `tools/paid_front_image.py` | the paid route behind the front's own code, with the real image |

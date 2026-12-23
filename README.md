@@ -38,7 +38,7 @@ error; `3` nothing failed, but a check is unsupported (only with `--fail-on-unsu
 | Python CLI | `pip install x402-conformance` (command `x402conf`) |
 | TypeScript CLI and server probe | `npx -y x402-conformance-svm --help` |
 | MCP server | `npx -y x402-conformance-mcp` |
-| Hosted, nothing to install | MCP server <!-- hosted:mcp -->`https://mcp.x402conformance.dev/mcp`<!-- /hosted:mcp -->; the Range, cases that each trip one check: <!-- hosted:range -->`https://range.x402conformance.dev/range`<!-- /hosted:range --> |
+| Hosted, nothing to install | MCP server <!-- hosted:mcp -->`https://mcp.x402conformance.dev/mcp`<!-- /hosted:mcp -->; the Range, cases that each trip one check: <!-- hosted:range -->`https://range.x402conformance.dev/range`<!-- /hosted:range -->; [how it behaves under load](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/LOAD.md) |
 
 <!-- docs-aligned:pins -->
 Pin `x402-conformance==2.0.0`, `x402-conformance-svm@2.0.0` or the Action at `@v2.0.0` if you want a fixed version; `@v2` follows the latest 2.x release.
