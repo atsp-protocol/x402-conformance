@@ -209,13 +209,27 @@ class Merged(Repo):
 
         def nothing() -> None:
             pass
+
+        def a_link(path: str) -> Any:
+            def change() -> None:   # to a copy outside the repository, right to the last byte
+                copy = self.d / f"copy-{Path(path).name}"
+                copy.write_bytes((self.main / path).read_bytes())
+                (self.main / path).unlink()
+                (self.main / path).symlink_to(copy)
+            return change
+
+        def executable() -> None:
+            (self.main / "README.md").chmod(0o755)
         late, wrong = "the head changed after it was labelled", "differs from the base outside its generated block"
         cases = {"its row changed in a commit": (plain, the_row, late), "a commit that changes nothing": (plain, nothing, late),
                  "its row changed inside a merge": (evil_merge, the_row, late),
                  "its run changed inside a merge": (evil_merge, the_run, late),
                  "a file of its own inside a merge": (evil_merge, a_file_of_its_own, "path(s) outside the row's files"),
                  **{f"words in {p} inside a merge": (evil_merge, words_in(p), wrong)
-                    for p in ("README.md", "docs/MATRIX.md", "docs/ADOPTION.md")}}
+                    for p in ("README.md", "docs/MATRIX.md", "docs/ADOPTION.md")},
+                 **{f"{p} made a link inside a merge": (evil_merge, a_link(p), f"something else than a plain file of {p}")
+                    for p in ("docs/MATRIX.md", "docs/site/matrix/index.html", f"docs/site/badge/{row[:-5]}.svg")},
+                 "a page made executable": (evil_merge, executable, "something else than a plain file of README.md")}
         was = self.waits(row)
         self.words()
         for name, (how, change, why) in cases.items():

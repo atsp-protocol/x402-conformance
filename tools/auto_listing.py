@@ -644,6 +644,11 @@ def merged_tree(pr: dict[str, object], root: str, slug: str) -> tuple[str | None
     extra = [f for f in changed if f and f not in allowed_paths(slug)]
     if extra:
         return None, [f"merged, it changes {len(extra)} path(s) outside the row's files"]
+    # a link is followed by every check below, and an executable reads like any other file: only the tree says what a file is
+    plain = "100644 blob"
+    odd = [f for f in changed if f and not (out(["ls-tree", tree_id, "--", f], root) or plain).startswith(plain)]
+    if odd:
+        return None, [f"merged, it makes something else than a plain file of {', '.join(odd)}"]
     d = tempfile.mkdtemp(prefix="x402-merged-")
     if subprocess.run(f"git -C '{root}' archive {tree_id} | tar -x -C '{d}'", shell=True, capture_output=True).returncode != 0:
         shutil.rmtree(d, ignore_errors=True)
