@@ -351,5 +351,26 @@ class Workflow(unittest.TestCase):
             self.assertTrue(any(re.search(want, r) for r in runs[:verify]), want)
 
 
+class Evidence(unittest.TestCase):
+    def test_the_two_runs_hold_the_same_criteria_with_the_same_results(self) -> None:
+        with open(os.path.join(ROOT, "evidence", "XC-411.json"), encoding="utf-8") as f:
+            doc = json.load(f)
+        before, after = doc["before"], doc["with"]
+        for run in (before, after):
+            self.assertRegex(str(run["run"]), r"^\d+$")
+            self.assertRegex(run["head"], r"^[0-9a-f]{40}$")
+            self.assertGreater(run["minutes"], 0)
+            self.assertGreater(run["most_jobs_at_once"], 0)
+        a, b = before["criteria"], after["criteria"]
+        self.assertGreater(len(a), 2000)
+        self.assertEqual(sorted(set(a) - set(b)), [], "a criterion is missing")
+        # this task's own criteria are what the change is about: they may be new, or fail before it and pass with it
+        own = {c for c in b if c.startswith("XC-411-")}
+        self.assertEqual({c: b[c] for c in a if c not in own}, {c: r for c, r in a.items() if c not in own}, "another result")
+        self.assertEqual({c for c in b if c not in a} - own, set(), "only this task's own are new")
+        self.assertEqual({c: (a[c], b[c]) for c in own if c in a and a[c] != b[c]}, {"XC-411-AC01": ("fail", "pass")})
+        self.assertLess(after["minutes"], before["minutes"])
+
+
 if __name__ == "__main__":
     unittest.main()
