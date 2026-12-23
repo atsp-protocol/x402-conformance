@@ -1,0 +1,64 @@
+// XC-442: once /settle has been asked and gave no yes, the hardened example makes no new offer, names the payment, and hands on no
+// text of the facilitator's: not in the body, not in PAYMENT-RESPONSE, not as a transaction.
+import assert from "node:assert/strict";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { test } from "node:test";
+import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http";
+import { startDouble } from "../src/index.js";
+import { signedExactPayload } from "../src/signer.js";
+import { BASE_SEPOLIA, startHardenedServer } from "../example/hardened-server.js";
+
+/** The double, with a /settle of the test's own in front of it for as long as `own.say` is set (the SDK asks again by itself on a pending). */
+async function settleSays(double: string, own: { say?: (res: http.ServerResponse) => void }) {
+  const server = http.createServer(async (rq, res) => {
+    const body: Buffer[] = [];
+    for await (const chunk of rq) body.push(chunk as Buffer);
+    if (rq.url === "/settle" && own.say) return own.say(res);
+    const r = await fetch(double + rq.url, rq.method === "POST"
+      ? { method: "POST", headers: { "content-type": "application/json" }, body: Buffer.concat(body) } : {});
+    res.writeHead(r.status, { "content-type": "application/json" });
+    res.end(await r.text());
+  });
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    close: () => new Promise<void>((ok) => { server.closeAllConnections(); server.close(() => ok()); }) };
+}
+
+test("the hardened example makes no new offer for an unsure payment and hands on no text of the facilitator", async () => {
+  const PLANTED = "PLANTED-by-the-facilitator";
+  const json = (o: object) => (res: http.ServerResponse) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(o)); };
+  const no = (o: object) => json({ success: false, network: BASE_SEPOLIA, transaction: "", ...o });
+  const hash = `0x${"ab".repeat(32)}`;
+  const cases: Record<string, { say: (res: http.ServerResponse) => void; reason: string; transaction?: string }> = {
+    pending: { say: no({ errorReason: "settlement_pending", transaction: hash }), reason: "settlement_pending", transaction: hash },
+    refused: { say: no({ errorReason: "insufficient_funds" }), reason: "insufficient_funds" },
+    "refused, with a hash": { say: no({ errorReason: "invalid_exact_evm_transaction_failed", transaction: hash }), reason: "invalid_exact_evm_transaction_failed", transaction: hash },
+    lost: { say: (res) => { res.destroy(); }, reason: "not settled" },
+    "a 502 page": { say: (res) => { res.writeHead(502, { "content-type": "text/html" }); res.end(`<html>${PLANTED}</html>`); }, reason: "not settled" },
+    "an unknown reason": { say: no({ errorReason: PLANTED, errorMessage: PLANTED, transaction: `<b>${PLANTED}</b>` }), reason: "not settled" },
+  };
+  for (const [name, c] of Object.entries(cases)) {
+    const double = await startDouble(0), own: { say?: typeof c.say } = { say: c.say }, front = await settleSays(double.url, own), server = await startHardenedServer(front.url, BASE_SEPOLIA);
+    try {
+      const required: any = decodePaymentRequiredHeader((await fetch(server.url)).headers.get("payment-required")!), accepted = required.accepts[0];
+      const pay = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted, payload: signedExactPayload(accepted) } as any);
+      for (const time of ["first", "again"]) {
+        const r = await fetch(server.url, { headers: { "PAYMENT-SIGNATURE": pay } }), text = await r.text(), at = `${name}, ${time}`;
+        const all = [text, ...[...r.headers].map(([k, v]) => `${k}: ${v} ${Buffer.from(v, "base64").toString("utf8")}`)].join("\n");
+        assert.equal(r.status, 402, at);
+        assert.equal(r.headers.get("payment-required"), null, `${at}: no new offer`);
+        assert.equal(all.includes("PLANTED"), false, `${at}: ${all}`);
+        const said = JSON.parse(text), receipt = JSON.parse(Buffer.from(r.headers.get("payment-response")!, "base64").toString("utf8"));
+        assert.equal(said.error, `the payment is not final (${c.reason}); resend it`, at);
+        assert.ok(said.payment, `${at}: names the payment`);
+        assert.equal(said.transaction, c.transaction, at);
+        assert.deepEqual([receipt.success, receipt.errorReason, receipt.transaction], [false, c.reason, c.transaction ?? ""], at);
+      }
+      own.say = undefined;
+      const r = await fetch(server.url, { headers: { "PAYMENT-SIGNATURE": pay } });
+      assert.equal(r.status, 200, `${name}: the same payment is served once /settle says yes`);
+      assert.equal(double.successes.length, 1, `${name}: settled once`);
+    } finally { await server.close(); await front.close(); await double.close(); }
+  }
+});
