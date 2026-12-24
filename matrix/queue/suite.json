@@ -2,9 +2,9 @@
  "schema": "x402-conformance.suite-pin/1",
  "description": "The suite release that tier-1 runs use and that tier-2 attestations must come from (XC-98): its tag, commit and version and the check ids of its catalogue, written from git by tools/pin_suite.py --tag. accepted lists that release and, for 30 days after a new pin, the one before it. tools/pin_suite.py --check fails when any of them differs from git.",
  "repository": "atsp-protocol/x402-conformance",
- "tag": "v2.0.0",
- "commit": "f6780cd1e3a68427920f60d28cf52a2f4f814a3a",
- "version": "2.0.0",
+ "tag": "v2.1.0",
+ "commit": "cacc0c766c7355733639c9190c77aa2b4602e3f9",
+ "version": "2.1.0",
  "checks": [
   "S0",
   "S1",
@@ -26,6 +26,7 @@
   "P13",
   "P14",
   "P15",
+  "P17",
   "F1",
   "F2",
   "F3",
@@ -80,6 +81,7 @@
   "R20a",
   "R20b",
   "R20c",
+  "R20d",
   "R21",
   "C3",
   "C2",
@@ -90,9 +92,11 @@
   "C8",
   "C10",
   "C11",
+  "C12",
   "C7",
   "R23",
   "R25",
+  "R33",
   "R24",
   "R22",
   "U1",
@@ -109,6 +113,7 @@
   "F23",
   "R27",
   "R28",
+  "R35",
   "R29",
   "R30",
   "R31",
@@ -117,18 +122,18 @@
  ],
  "accepted": [
   {
+   "tag": "v2.1.0",
+   "commit": "cacc0c766c7355733639c9190c77aa2b4602e3f9",
+   "tag_object": "41146adb0da5d1049ddcd67ba9de6c5fbb41904a",
+   "v1_tag_object": "5750abe1a8474cb99acc35f5ec4a5d5d5fe80208",
+   "until": null
+  },
+  {
    "tag": "v2.0.0",
    "commit": "f6780cd1e3a68427920f60d28cf52a2f4f814a3a",
    "tag_object": "95b6e66de79c3cb5dcdb8e9887eb832c9628cbd3",
    "v1_tag_object": "9308739a74a388650f4df9335bcb5a1d8a874da1",
-   "until": null
-  },
-  {
-   "tag": "v1.8.0",
-   "commit": "2cd2c7ac4a681e773d00c6ef36c0c0760f154cb7",
-   "tag_object": "cc56b8816510da4782739fde39f89f0ee63db784",
-   "v1_tag_object": "c9d1f1e14f741c10ed6a5458ad1e6c07786f4635",
-   "until": "2027-01-21"
+   "until": "2027-01-23"
   }
  ]
 }
