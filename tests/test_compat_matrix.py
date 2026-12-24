@@ -122,9 +122,12 @@ class RowFormat(unittest.TestCase):
             self.assertEqual(r["checks_passed"] + r["failed_count"], r["checks_run"])
         rows = self.table_rows(ROOT)
         self.assertEqual(len(rows), len(d["rows"]))
-        for line in rows:
+        for r, line in zip(d["rows"], rows, strict=False):
             cells = [c.strip() for c in line.strip("|").split("|")]
-            self.assertRegex(cells[5], r"^\d+/\d+$")
+            # the count, and behind it, only where the run had checks with nothing to grade, which ones and why (XC-433)
+            none = r.get("nothing_to_grade") or []
+            why = rf" \({', '.join(none)} not applicable: [^|()]+\)" if none else ""
+            self.assertRegex(cells[5], rf"^{r['checks_passed']}/{r['checks_run']}{why}$")
             self.assertRegex(cells[6], r"^\d+$")
             self.assertRegex(cells[7], r"^\[\d{4}-\d{2}-\d{2}\]\(\.\./evidence/.+/run\.json\)$")
             self.assertIn("(#rerun-or-get-listed)", cells[10])

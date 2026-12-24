@@ -171,9 +171,11 @@ class CountBadges(unittest.TestCase):
             with tempfile.TemporaryDirectory() as out:
                 self.assertEqual(counts(root, out).returncode, 0)
                 return numbers(out)
-        # main without its first listed row; one pull request brings it back, and two add a row by hand to the adoption
+        # main without its first listed row that can go alone (a row whose evidence records a consent can't: the tool
+        # refuses a consent that no row links); one pull request brings it back, and two add a row by hand to the adoption
         # page, each to a table of its own
-        slug = json.loads(read(root, "docs/site/matrix/rows.json"))["rows"][0]["slug"]
+        slug = next(r["slug"] for r in json.loads(read(root, "docs/site/matrix/rows.json"))["rows"]
+                    if r["tier"] != "maintainer-facilitator")
         rel = f"matrix/rows/{slug}.json"
         row, listed = read(root, rel), published()
         os.remove(os.path.join(root, rel))

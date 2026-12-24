@@ -13,6 +13,7 @@
 | Paydlux | merchant-paid-api | stellar:pubnet | external-verified | https://paydlux.com/check/ |
 | sipiteno | merchant-paid-api | eip155:8453 | external-verified | https://sipiteno.com/x402-mcp-server |
 | sitesy | merchant-paid-api | eip155:8453 | maintainer-live |  |
+| Sui Facilitator (UIG Studios) | facilitator-hosted | sui:testnet | maintainer-facilitator |  |
 | With Silex | merchant-paid-api | nano:mainnet | external-verified | https://withsilex.com/x402 |
 
 ## The Range
