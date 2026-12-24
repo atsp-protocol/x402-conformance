@@ -100,10 +100,7 @@ Projects listed with their consent. A listing means the checks its run exercised
 
 ## Security research and confidential assessments
 
-Findings across the x402 SDKs and facilitators go to their maintainers privately first, through coordinated disclosure,
-and become public checks once fixed. With your written permission, I run the relevant private checks against your
-server, client or facilitator, and take on custom private runs and advisory work. The basic run stays free.
-[How to ask](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#security-research-and-confidential-assessments).
+Findings across the x402 SDKs and facilitators go to their maintainers privately first, through coordinated disclosure, and become public checks once fixed. With your written permission, I run the relevant private checks against your server, client or facilitator, and take on custom private runs and advisory work. The basic run stays free. [How to ask](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#security-research-and-confidential-assessments).
 
 ## Safety
 
@@ -112,10 +109,6 @@ test network. Off loopback it sends a paid check only with the operator's writte
 
 ## More
 
-[Results](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#results) · [Roadmap](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ROADMAP.md) · [How this repo is verified](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#how-this-repo-is-verified) ·
-[Add the badge](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#add-the-badge) · [Who uses it](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#who-uses-it) · [Who should use this](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#who-should-use-this) ·
-[Security](https://github.com/atsp-protocol/x402-conformance/blob/main/SECURITY.md) · [Contributing](https://github.com/atsp-protocol/x402-conformance/blob/main/CONTRIBUTING.md) ·
-[Governance](https://github.com/atsp-protocol/x402-conformance/blob/main/GOVERNANCE.md) · [Changelog](https://github.com/atsp-protocol/x402-conformance/blob/main/CHANGELOG.md) ·
-[Glossary](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GLOSSARY.md)
+[Results](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#results) · [Roadmap](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ROADMAP.md) · [How this repo is verified](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#how-this-repo-is-verified) · [Add the badge](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#add-the-badge) · [Who uses it](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#who-uses-it) · [Who should use this](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GUIDE.md#who-should-use-this) · [Security](https://github.com/atsp-protocol/x402-conformance/blob/main/SECURITY.md) · [Contributing](https://github.com/atsp-protocol/x402-conformance/blob/main/CONTRIBUTING.md) · [Governance](https://github.com/atsp-protocol/x402-conformance/blob/main/GOVERNANCE.md) · [Changelog](https://github.com/atsp-protocol/x402-conformance/blob/main/CHANGELOG.md) · [Glossary](https://github.com/atsp-protocol/x402-conformance/blob/main/docs/GLOSSARY.md)
 
 Apache-2.0. See [LICENSE](https://github.com/atsp-protocol/x402-conformance/blob/main/LICENSE) and [NOTICE](https://github.com/atsp-protocol/x402-conformance/blob/main/NOTICE).
