@@ -1,3 +1,4 @@
+// It shows ONE point. A shop that sells takes examples/payment-record, which keeps the answer that was paid for.
 // A resource server for R19, upfront and escrow flows, on @x402/core's x402HTTPResourceServer with the exact scheme on
 // Solana devnet or Base Sepolia. Two paid GET routes ($0.01): /upfront, whose offer declares extra.paymentFlow
 // "upfront" so the SDK settles before the handler runs, and /authorization, a plain route for the gate; plus /free.
@@ -13,6 +14,8 @@ import type { HTTPAdapter } from "@x402/core/server";
 import { decodePaymentSignatureHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import { ExactSvmScheme } from "@x402/svm/exact/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
+import { keepOpen } from "./open-payments.js";
+import { payToFor } from "./pay-to.js";
 
 export const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 export const BASE_SEPOLIA = "eip155:84532";
@@ -23,16 +26,16 @@ export interface FlowServer { base: string; close(): Promise<void>; handled: Rec
 
 export async function startFlowServer(facilitatorUrl: string, fault: FlowFault = "", network = DEVNET,
     port = 0): Promise<FlowServer> {
-  const rs = new x402ResourceServer(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 }));
+  const rs = new x402ResourceServer(keepOpen(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 })));
   const evm = network === BASE_SEPOLIA;
   if (evm) rs.register(BASE_SEPOLIA, new ExactEvmScheme());
   else rs.register(network as `${string}:${string}`, new ExactSvmScheme());
   const offer = (flow?: string) => {
     const extra = { ...(evm ? { name: "USDC", version: "2" } : {}), ...(flow ? { paymentFlow: flow } : {}) };
     return evm
-      ? { scheme: "exact", network: BASE_SEPOLIA, payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+      ? { scheme: "exact", network: BASE_SEPOLIA, payTo: payToFor(BASE_SEPOLIA),
         price: { asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", amount: "10000", extra } }
-      : { scheme: "exact", network, payTo: "11111111111111111111111111111112",
+      : { scheme: "exact", network, payTo: payToFor(network),
         price: { asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", amount: "10000", extra } };
   };
   const routes = { "GET /upfront": { accepts: offer("upfront"), description: "upfront example" },
@@ -80,7 +83,7 @@ export async function startFlowServer(facilitatorUrl: string, fault: FlowFault =
       const body = early ?? run(url.pathname);
       const s = await app.processSettlement(r.paymentPayload, r.paymentRequirements, r.declaredExtensions, undefined, undefined,
         r.beforeHandlerSettlement);
-      if (!s?.success) return send(402, {}, { error: String((s as any)?.errorReason ?? "settlement failed") });
+      if (!s?.success) return send(402, s?.headers ?? {}, { error: String((s as any)?.errorReason ?? "settlement failed") });
       return send(200, s.headers ?? {}, body);
     } catch (e) {
       send(500, {}, { error: String(e).slice(0, 200) });

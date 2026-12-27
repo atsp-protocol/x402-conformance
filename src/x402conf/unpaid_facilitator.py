@@ -106,12 +106,15 @@ class Session:
         body = None if doc is None else json.dumps(doc, separators=(",", ":")).encode()
         self.last = self.clock()
         self.first = self.last if self.first is None else self.first
+        entry_at = self.last
         status, headers, raw = self.transport(method, self.base + path, body, dict(HEADERS))
+        # the next one counts from the answer: a slow connection here and a fast one there arrive no closer
+        self.last = self.clock()
         try:
             parsed: Any = loads(raw) if raw else None
         except ValueError:
             parsed = None
-        entry = {"method": method, "path": path, "status": status, "at_s": round(self.last - self.first, 3)}
+        entry = {"method": method, "path": path, "status": status, "at_s": round(entry_at - self.first, 3)}
         if 300 <= status < 400:
             entry["location_not_followed"] = True
         self.log.append(entry)

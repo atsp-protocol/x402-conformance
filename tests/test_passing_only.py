@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import matrix_rows as M  # noqa: E402
-from test_attestation import make_attestation  # noqa: E402
+from test_attestation import give_number, make_attestation  # noqa: E402
 
 TOOLS = os.path.join(ROOT, "tools")
 ISSUE = "https://github.com/example/example-pay/issues/7"
@@ -61,6 +61,7 @@ def make_root(pin: dict | None = None) -> str:
            "source_issue": ISSUE, "evidence": None, "tier": None, "attestation": None,
            "program_start": "2026-10-25", "program_end": "2027-04-25"}
     json.dump(row, open(os.path.join(root, "matrix", "rows", "example-pay.json"), "w"), indent=1)
+    give_number(root, "example-pay", "example/example-pay")   # XC-446
     assert tool("matrix_rows.py", "--write", "--root", root)[0] == 0
     return root
 

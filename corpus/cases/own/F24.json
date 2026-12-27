@@ -1,0 +1,234 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "`/verify` and `/settle` refuse a payment whose signed content is not the offer, whatever its outer members say: signed by somebody else, for another recipient, for one unit less, for another token or network, or not signed at all (EIP-3009), or a Solana transfer to another recipient; the same payment, signed for the offer, verifies and settles",
+ "fix": "docs/FIXES.md#f24",
+ "failed_ids": [
+  "F24"
+ ],
+ "regression": {
+  "control": "py:tests.test_signed_terms.Signed.test_the_reference_passes",
+  "faulty": "fault:any_signer",
+  "expect_failed": [
+   "F24"
+  ]
+ },
+ "tool_version": "2.1.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F24",
+   "check": "`/verify` and `/settle` refuse a payment whose signed content is not the offer, whatever its outer members say: signed by somebody else, for another recipient, for one unit less, for another token or network, or not signed at all (EIP-3009), or a Solana transfer to another recipient; the same payment, signed for the offer, verifies and settles",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "now": 1780000000,
+    "cases": {
+     "control": {
+      "verify": {
+       "isValid": true
+      },
+      "settle": {
+       "success": true,
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      }
+     },
+     "svm_control": {
+      "verify": {
+       "isValid": true
+      },
+      "settle": {
+       "success": true,
+       "transaction": "<redacted>",
+       "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+      }
+     },
+     "another_signer": {
+      "verify": {
+       "isValid": true
+      },
+      "settle": {
+       "success": true,
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      },
+      "settle_alone": {
+       "success": true,
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      }
+     },
+     "another_recipient": {
+      "verify": {
+       "isValid": false,
+       "invalidReason": "invalid_payment_requirements"
+      },
+      "settle": {
+       "success": false,
+       "errorReason": "invalid_payment_requirements",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      },
+      "settle_alone": {
+       "success": false,
+       "errorReason": "invalid_payment_requirements",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      }
+     },
+     "one_unit_less": {
+      "verify": {
+       "isValid": false,
+       "invalidReason": "insufficient_funds"
+      },
+      "settle": {
+       "success": false,
+       "errorReason": "insufficient_funds",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      },
+      "settle_alone": {
+       "success": false,
+       "errorReason": "insufficient_funds",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      }
+     },
+     "another_token": {
+      "verify": {
+       "isValid": false,
+       "invalidReason": "invalid_payment_requirements"
+      },
+      "settle": {
+       "success": false,
+       "errorReason": "invalid_payment_requirements",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      },
+      "settle_alone": {
+       "success": false,
+       "errorReason": "invalid_payment_requirements",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      }
+     },
+     "another_network": {
+      "verify": {
+       "isValid": false,
+       "invalidReason": "invalid_exact_evm_payload_signature"
+      },
+      "settle": {
+       "success": false,
+       "errorReason": "invalid_exact_evm_payload_signature",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      },
+      "settle_alone": {
+       "success": false,
+       "errorReason": "invalid_exact_evm_payload_signature",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      }
+     },
+     "nothing_signed": {
+      "verify": {
+       "isValid": false,
+       "invalidReason": "invalid_payload"
+      },
+      "settle": {
+       "success": false,
+       "errorReason": "invalid_payload",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      },
+      "settle_alone": {
+       "success": false,
+       "errorReason": "invalid_payload",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      }
+     },
+     "no_signature": {
+      "verify": {
+       "isValid": false,
+       "invalidReason": "invalid_payload"
+      },
+      "settle": {
+       "success": false,
+       "errorReason": "invalid_payload",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      },
+      "settle_alone": {
+       "success": false,
+       "errorReason": "invalid_payload",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      }
+     },
+     "broken_signature": {
+      "verify": {
+       "isValid": false,
+       "invalidReason": "invalid_exact_evm_payload_signature"
+      },
+      "settle": {
+       "success": false,
+       "errorReason": "invalid_exact_evm_payload_signature",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      },
+      "settle_alone": {
+       "success": false,
+       "errorReason": "invalid_exact_evm_payload_signature",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      }
+     },
+     "no_recipient_signed": {
+      "verify": {
+       "isValid": false,
+       "invalidReason": "invalid_payload"
+      },
+      "settle": {
+       "success": false,
+       "errorReason": "invalid_payload",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      },
+      "settle_alone": {
+       "success": false,
+       "errorReason": "invalid_payload",
+       "transaction": "<redacted>",
+       "network": "eip155:84532"
+      }
+     },
+     "svm_another_recipient": {
+      "verify": {
+       "isValid": false,
+       "invalidReason": "invalid_payment_requirements"
+      },
+      "settle": {
+       "success": false,
+       "errorReason": "invalid_payment_requirements",
+       "transaction": "<redacted>",
+       "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+      },
+      "settle_alone": {
+       "success": false,
+       "errorReason": "invalid_payment_requirements",
+       "transaction": "<redacted>",
+       "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+      }
+     }
+    },
+    "error": "taken, though it isn't what the offer asks: another_signer"
+   }
+  }
+ ]
+}

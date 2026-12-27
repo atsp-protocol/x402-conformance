@@ -1,5 +1,5 @@
 # x402-conformance in CI, probe mode: the suite's Action starts your example server against its facilitator double on
-# loopback and checks it (R0-R10 and the 402 answer). It lists nothing, pays nothing, uses no key and reads no secret.
+# loopback and checks it (R0-R10 and the 402 answer). It lists nothing, pays nothing and reads no secret.
 name: x402-conformance
 on:
   push:
@@ -21,10 +21,39 @@ jobs:
           node-version: "22"
       - name: Install the example
         run: corepack enable && corepack prepare pnpm@11.1.1 --activate && cd examples/typescript && pnpm install --frozen-lockfile --filter "@x402/hono-server-example..." && pnpm --filter "@x402/hono-server-example^..." run build
+      - name: Make throwaway keys for the example to be paid at
+        # New ones for each run: they stay in the job's temporary folder, readable by this user only, and go with it.
+        run: |
+          cd examples/typescript/servers/hono
+          node --input-type=commonjs -e '
+            const { generateKeyPairSync } = require("node:crypto");
+            const { appendFileSync, writeFileSync } = require("node:fs");
+            const { createRequire } = require("node:module");
+            const { join } = require("node:path");
+            // viem is what @x402/evm itself is installed with; the example does not name it
+            const viem = createRequire(require.resolve("@x402/evm"))("viem/accounts");
+            const base58 = (bytes) => {
+              let n = BigInt("0x" + bytes.toString("hex")), out = "";
+              for (; n > 0n; n /= 58n) out = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"[Number(n % 58n)] + out;
+              for (const b of bytes) { if (b !== 0) break; out = "1" + out; }
+              return out;
+            };
+            const keep = (name, file, key, address) => {
+              const path = join(process.env.RUNNER_TEMP, file);
+              writeFileSync(path, key, { mode: 0o600, flag: "wx" });
+              appendFileSync(process.env.GITHUB_ENV, `${name}=${address}\n`);
+              console.log(`a throwaway key made for this run, kept in ${path} until the job ends: ${address}`);
+            };
+            const evm = viem.generatePrivateKey();
+            keep("PAY_TO_EVM", "x402-pay-to-evm.key", evm, viem.privateKeyToAddress(evm));
+            const { d, x } = generateKeyPairSync("ed25519").privateKey.export({ format: "jwk" });
+            const seed = Buffer.from(d, "base64url"), owner = Buffer.from(x, "base64url");
+            keep("PAY_TO_SOLANA", "x402-pay-to-solana.json", JSON.stringify([...seed, ...owner]), base58(owner));
+          '
       - uses: atsp-protocol/x402-conformance@v2
         with:
-          # The pay-to addresses are unspendable on purpose: the probe pays only the suite's own double, on loopback, so
-          # nothing is ever paid. Put your own testnet address there if you prefer.
-          start: cd examples/typescript/servers/hono && EVM_ADDRESS=0x000000000000000000000000000000000000dEaD SVM_ADDRESS=11111111111111111111111111111111 FACILITATOR_URL=$X402_FACILITATOR_URL npm run dev
+          # PAY_TO_EVM and PAY_TO_SOLANA are the addresses of the keys made above. The probe pays only the suite's own
+          # double, on loopback, so no money moves. Put your own testnet addresses there if you prefer.
+          start: cd examples/typescript/servers/hono && EVM_ADDRESS=$PAY_TO_EVM SVM_ADDRESS=$PAY_TO_SOLANA FACILITATOR_URL=$X402_FACILITATOR_URL npm run dev
           resource-url: http://127.0.0.1:4021/weather
           offline: "false"

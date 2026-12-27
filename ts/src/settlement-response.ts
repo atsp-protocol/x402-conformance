@@ -2,11 +2,12 @@
 // decodes. A success needs a non-empty transaction and the network the offer named; a refused paid request must not
 // carry a success response; a failed settlement that is reported needs a non-empty errorReason.
 import { randomBytes } from "node:crypto";
-import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
+import { decodePaymentRequiredHeader, decodePaymentResponseHeader } from "@x402/core/http";
 import { NETWORKS, type Double } from "./double.js";
-import { refuseRoute, type Result, type RouteRequest } from "./probe.js";
+import { refuseRoute, routeInit, type Result, type RouteRequest } from "./probe.js";
+import { answered, noWord, saidNo } from "./no-word.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { signedExactPayload, whyNotPaid, type OperatorPermission } from "./signer.js";
+import { encodePaymentSignatureHeader, signedExactPayload, whyNotPaid, type OperatorPermission } from "./signer.js";
 
 export const R30 = "R30 the PAYMENT-RESPONSE is a well-formed SettlementResponse: success names a non-empty transaction and the offer's network, and a failed request reports no success";
 export interface SettlementResponseOptions extends OperatorPermission, RouteRequest {
@@ -32,10 +33,7 @@ export async function probeSettlementResponse(url: string, double: Double, opts:
   refuseRoute(url, opts);
   const timeout = opts.timeoutMs ?? 15_000;
   const rr: RouteRequest = { method: opts.method, body: opts.body };
-  const init = (headers: Record<string, string> = {}) => {
-    const m = (opts.method ?? "GET").toUpperCase();
-    return opts.body === undefined ? { method: m, headers } : { method: m, headers: { "content-type": "application/json", ...headers }, body: opts.body };
-  };
+  const init = (headers: Record<string, string> = {}) => routeInit(rr, headers);
   const first = await fetchNoFollow(url, { ...init(), signal: AbortSignal.timeout(timeout) }).catch(() => null);
   await first?.arrayBuffer().catch(() => {});
   if (first && isRedirect(first.status)) return [res(false, "unsupported", { status: first.status, ...redirectDetail(first.status, first.headers.get("location")) })];
@@ -49,9 +47,10 @@ export async function probeSettlementResponse(url: string, double: Double, opts:
   const notPaid = whyNotPaid(accepted, url, opts.operatorPermission);
   if (notPaid) return [res(false, "unsupported", { network: accepted.network, reason: notPaid })];
   // Each request carries a payment of its own: a server that keeps a payment's answer may give the settled one again (R2).
+  let refused = false;   // whether the double said no to the payment sent last
   const paid = async (mode: "reference" | "settle_failed") => {
-    const header = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted,
-      payload: payloadFor(accepted) } as any);
+    const payload = payloadFor(accepted), noes = double.noes.length;
+    const header = encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted, payload } as any);
     double.mode = mode;
     try {
       const r = await fetchNoFollow(url, { ...init({ "PAYMENT-SIGNATURE": header }), signal: AbortSignal.timeout(timeout) });
@@ -60,9 +59,13 @@ export async function probeSettlementResponse(url: string, double: Double, opts:
       try { decoded = hv ? decodePaymentResponseHeader(hv) : null; } catch { decoded = null; }
       return { status: r.status, payment_response: hv, decoded };
     } catch (e) { return { status: 0, payment_response: null, decoded: null, error: String(e).slice(0, 160) }; }
-    finally { double.mode = "reference"; }
+    finally { double.mode = "reference"; refused = saidNo(double, payload, noes); }
   };
   const ok = await paid("reference");
+  // The purchase itself got an error, a limit or silence, and the payment service had said no to nothing: there is no receipt to look at.
+  if (noWord(ok.status, { paidAddress: true, refusedByService: refused })) {
+    return [res(false, "unsupported", { network: accepted.network, settled: ok, reason: `a sound payment got no more than this: ${answered(ok.status)}. So there is no receipt to look at (R1 asks whether a paid request is served)` })];
+  }
   const problems: string[] = [];
   if (!served(ok.status)) problems.push(`the settled paid request was not served (HTTP ${ok.status})`);
   else problems.push(...problemsOf(ok.decoded, accepted.network));
@@ -75,6 +78,8 @@ export async function probeSettlementResponse(url: string, double: Double, opts:
       && (typeof failed.decoded.errorReason !== "string" || failed.decoded.errorReason.length === 0)) {
     problems.push("a failed settlement reported success=false with no errorReason");
   }
+  const unseen = noWord(failed.status, { paidAddress: served(ok.status), refusedByService: refused });
   return [res(problems.length === 0, problems.length ? "fail" : "pass", { network: accepted.network,
-    settled: ok, failed_settlement: failed, ...(problems.length ? { problems } : {}) })];
+    settled: ok, failed_settlement: failed, ...(problems.length ? { problems } : {}),
+    ...(unseen && !problems.length ? { not_seen: `the failed settlement got no more than this: ${answered(failed.status)}. That is no word on it, so the pass is for the receipt of the settled one alone` } : {}) })];
 }

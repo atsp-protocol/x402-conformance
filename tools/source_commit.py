@@ -21,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 from x402conf import source_commit as S  # noqa: E402
+from x402conf.fix_page import tree_is_released  # noqa: E402
 
 FILES = ("src/x402conf/source_commit.txt", "ts/src/source-commit.txt")
 CATALOGUE = "agent/catalog.json"
@@ -51,7 +52,7 @@ def write(root: Path = ROOT, commit: str | None = None, pack: bool = False) -> i
         return 1
     for rel in FILES:
         if (root / rel).parent.is_dir():
-            (root / rel).write_text(head + "\n", encoding="utf-8")
+            (root / rel).write_text(f"{head}{' released' if tree_is_released(root) else ''}\n", encoding="utf-8")
     print(f"source_commit: {head}", file=sys.stderr)
     return 0
 

@@ -1,5 +1,6 @@
 // Polite pacing for live targets, the TypeScript twin of src/x402conf/pacing.py. createPacedFetch returns a fetch that
-// waits at least minIntervalMs between the start of one request and the next (5 s by default), refuses to send more
+// waits at least minIntervalMs between one request and the next, counted from the answer once it is there (5 s by
+// default), refuses to send more
 // than maxRequests in total when a cap is set (it throws RequestBudgetExceeded before anything leaves the machine),
 // and logs one line per request. Loopback targets are counted and logged but not spaced. No request follows a redirect
 // (XC-142): a 3xx is the answer, and its Location is kept in the record. Each record entry has the HTTP status, or the
@@ -100,6 +101,8 @@ export function createPacedFetch(opts: PaceOptions = {}): PacedFetch {
       if (e && typeof e === "object") left.set(e, leaves);
       entry.error = noAnswer(e);
       throw e;
+    } finally {   // the next one counts from the answer: a slow connection here and a fast one there arrive no closer
+      last = now();
     }
     left.set(r, leaves);
     entry.status = r.status;

@@ -21,7 +21,7 @@ It is graded only when you hand in your own list. No rule of the specification i
       "amount": "10000",
       "network": "eip155:84532",
       "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-      "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+      "payTo": "0x789Df09f16803E86c01b6DF944eDB852504a1510",
       "source": "generated"
     }
   ]
@@ -30,6 +30,9 @@ It is graded only when you hand in your own list. No rule of the specification i
 
 - `origins` names the hosts the list is about. A row on any other host is refused, and then nothing at all is sent.
 - `amount` is in atomic units, as text, the way your 402 writes it: `"10000"` is 0.01 USDC.
+- `url` is written in ASCII, with no `.` or `..` as a part of its path: programs don't agree on what the rest means. A name or a path with
+  other letters goes in the form it is sent in (`xn--...`, `%C3%A9`).
+- `payTo` is your own address, the one your 402 names. The one shown here is for tests: anybody can have its key.
 - `source` is `generated` when your release writes the row and `hand-written` when a person did. The result shows the two apart, so
   that you see which rows nobody makes by machine.
 - `method` may be `POST`, `PUT` or `PATCH`, with `body_file`, a file in the folder of the list, at most 64 KiB, and `content_type` when it
@@ -60,8 +63,31 @@ What your configuration cannot know, an old address in old docs or in a listing,
 them changes, and that is a deploy. A run by the calendar is a backstop: it finds the difference days later.
 
 **Keep `--fail-on-error`.** Without it the command ends with 0 even when a row fails, as every `resource` run does, and your CI
-stays green. With it these end above zero: a row that failed, a run in which no row was graded, and a run that the request cap
+stays green. With it these end with 1: a row that failed, a run in which no row was graded, and a run that the request cap
 (`--max-requests`) cut short.
+
+A run in which no row was graded, because none may be asked, never ends with 0. Without `--fail-on-error` it ends with 2 and says NOTHING
+WAS GRADED, with the reason, as every other command does; with `--fail-on-unsupported` it ends with 3. `--fail-on-warning` changes nothing
+here: a row that fails is a failure and no warning.
+
+The npm command has the same check, with the same words and the same exit codes:
+
+```
+npx -y x402-conformance-svm resource --advertised advertised.json --fail-on-error
+```
+
+The GitHub Action takes the file as its input `advertised`, and a row that fails fails the job, as any failed check does:
+
+```yaml
+- uses: atsp-protocol/x402-conformance@v2
+  with:
+    advertised: advertised.json
+    offline: "false"
+```
+
+The list runs alone, so `resources` doesn't go into the same step: use the Action a second time for them, with a `results-dir` of its
+own. The Action has no input for `--operator-permission`: a row with POST, PUT or PATCH to a server that isn't on the runner itself is
+reported as not checked there, and a list of nothing but such rows fails the job, with the reason in the step's log. Run the command itself for those.
 
 ## Rows that are asked with POST
 
@@ -73,7 +99,7 @@ stays green. With it these end above zero: a row that failed, a run in which no 
   "amount": "10000",
   "network": "eip155:84532",
   "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-  "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+  "payTo": "0x789Df09f16803E86c01b6DF944eDB852504a1510",
   "source": "generated"
 }
 ```
@@ -100,6 +126,9 @@ A row passes when the answer is a 402 and one of its offers has the row's `netwo
 - any other status, a 404 and a redirect among them. A 200 is named for what it is: answered without asking for payment;
 - terms that no offer has. The result names which of the four differ;
 - no answer.
+
+An offer beside the advertised one changes nothing: a row asks whether its own terms are still offered. One answer the two commands can't read
+alike: Node reads no answer whose headers are larger than 16 KB in all, and the npm command fails such a row and says so.
 
 Each row of the result has its method and, when it was asked, `asked_at` in UTC and the status that came. No body is repeated,
 neither the one that was sent nor the one that came.

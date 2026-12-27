@@ -56,6 +56,44 @@ class Said(unittest.TestCase):
             self.assertLessEqual({"S1", "S2", "S3", "S4"}, ids)
 
 
+class Action(unittest.TestCase):
+    def test_a_check_that_does_not_apply_fails_no_job(self) -> None:
+        """XC-464: with `all` or `full` most shops have such rows: R12 without the payment-identifier extension, R19, R21."""
+        def job(status: str) -> tuple[int, str, str]:
+            rows = [{"check": f"R{i} x", "pass": True, "status": "pass", "severity": "error", "detail": {}} for i in range(11)]
+            rows.append({"check": "R12 x", "pass": False, "status": status, "severity": "error", "detail": {"reason": "none"}})
+            with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
+                Path(d, "resource-server.json").write_text(json.dumps({"resource": "http://127.0.0.1/paid", "results": rows}))
+                code = C.action_summary({"X402C_DIR": d, "X402C_WANT_PROBE": "true", "GITHUB_STEP_SUMMARY": f"{d}/s.md"})
+                return code, Path(d, "s.md").read_text(), Path(d, "pr-comment.md").read_text()
+
+        code, summary, comment = job("not_applicable")
+        self.assertEqual(code, 0)
+        self.assertIn("## x402 Conformance: pass", summary)
+        self.assertRegex(summary, r"\| R12 x \| not applicable")
+        self.assertIn("11/12 checks pass. 1 had nothing to grade.", comment)
+        self.assertNotIn("failed check", comment)
+        self.assertEqual(job("fail")[0], 1, "a failure stays one")
+
+    def test_a_failed_check_of_warning_severity_fails_no_job_and_one_not_graded_is_no_pass(self) -> None:
+        """action.yml says of R32 that it never fails the step."""
+        def job(severity: str, status: str) -> tuple[int, str, str]:
+            with tempfile.TemporaryDirectory() as d:
+                rows = [{"check": f"R{i} a check", "pass": True, "status": "pass", "severity": "error"} for i in range(11)]
+                rows.append({"check": "R32 a page in a browser", "pass": False, "status": status, "severity": severity,
+                             "detail": {"error": "no CORS header"}})
+                with open(f"{d}/resource-server.json", "w", encoding="utf-8") as f:
+                    json.dump({"resource": "http://127.0.0.1:1/paid", "results": rows}, f)
+                out = f"{d}/out.txt"
+                with contextlib.redirect_stdout(io.StringIO()):
+                    code = C.action_summary({"X402C_DIR": d, "X402C_WANT_PROBE": "true", "GITHUB_OUTPUT": out})
+                with open(out, encoding="utf-8") as f, open(f"{d}/badge.json", encoding="utf-8") as b:
+                    return code, f.read().strip(), json.load(b)["message"]
+        self.assertEqual(job("warning", "fail"), (0, "result=pass", "1 warning"))
+        self.assertEqual(job("error", "fail"), (1, "result=fail", "1 failing"))
+        self.assertEqual(job("warning", "unsupported"), (0, "result=incomplete", "incomplete"))
+
+
 class Words(unittest.TestCase):
     def said(self, checks: list[dict[str, Any]]) -> dict[str, str]:
         """The line of each check in the Action's job summary."""

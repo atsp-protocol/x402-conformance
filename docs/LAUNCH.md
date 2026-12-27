@@ -8,6 +8,7 @@
 |---|---|---|---|---|
 | a2a-live-node | merchant-paid-api | eip155:84532 | maintainer-live | https://a2a-live-node.khoap1220.workers.dev |
 | Agent Tip Jar | merchant-paid-api | eip155:8453 | external-verified | https://tipjar.matthewshaw.dev |
+| BOTERNITY facilitator | facilitator-hosted | eip155:84532, solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1 |  | https://boternity.com/facilitator |
 | EpochRail | merchant-paid-api | eip155:84532, eip155:8453 |  | https://epochrail.com |
 | inamprotocol | merchant-paid-api | eip155:8453 | maintainer-live |  |
 | Paydlux | merchant-paid-api | stellar:pubnet | external-verified | https://paydlux.com/check/ |

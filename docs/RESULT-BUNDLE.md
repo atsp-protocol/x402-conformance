@@ -11,7 +11,7 @@ doesn't show that somebody outside has checked one: until somebody does, nobody 
 
 ## Make one, check one
 
-    x402conf resource https://api.example.com/paid --log run.jsonl > run.json
+    x402conf resource https://api.example.com/paid --log run.jsonl --fail-on-error > run.json
     sha256sum run.json run.jsonl > SHA256SUMS            # on a Mac: shasum -a 256
 
 Put the three files in a folder of their own. `x402conf-svm resource --url URL --log run.jsonl > run.json` makes the same.
@@ -42,6 +42,17 @@ JSON. The runs of a report are found in one of two ways:
 - one run for the whole report: its address is `target` (or `resource`), its checks are the list `results` or `checks`, and what
   produced it is the member `evidence` when that is an object, else `provenance.run`.
 
+Which command writes which:
+
+| the report of | its runs |
+|---|---|
+| `x402conf live`, `x402conf resource` | `results`, one member for each address, each with its own `target`, `checks` and `evidence` |
+| `x402conf-svm live`, `x402conf-svm resource` | one run: `target` and the list `checks` at the top, and `provenance.run` |
+| `x402conf-svm probe` | one run: `resource` and the list `results` at the top, and `provenance.run` |
+| `x402conf offline`, and `offline.json` of `x402conf demo --dir` | one run, the suite's test of itself: `provenance.run`; `results` holds a list of checks for each build, by its name |
+
+`x402conf evidence verify` reads all of them. This page's verifier needs a log, and grades P1 to P7 alone.
+
 A check has `check` (its id, a space, its text), `pass`, and sometimes `status`: `not_applicable`, `unsupported` or `not_run`
 stand beside `pass: false` and are no failure. Its result is: that status when it has one of the three, else pass or fail.
 
@@ -50,7 +61,7 @@ What produced a run is an object with these thirteen members, all of them there:
 | member | what it says |
 |---|---|
 | `suite_version` | the release that ran, such as `2.1.0` |
-| `source_commit` | the suite's commit, or `null` when the copy that ran doesn't know it |
+| `source_commit` | the suite's commit, or `null` when the copy that ran doesn't know it. `x402conf evidence verify` holds it against the commit that `matrix/queue/suite.json` of the suite's repository names for that release |
 | `catalogue_schema` | the name of the format of the check catalogue |
 | `catalogue_sha256` | the sha256 of that release's check catalogue |
 | `checks` | the ids that were looked at: every check of the run whose status isn't `not_run` or `unsupported`, once. A check that is `not_applicable` stands here too: it was looked at, and it doesn't apply |
@@ -72,11 +83,11 @@ Each further line is one request with its answer:
 |---|---|
 | `n`, `at` | its number and time |
 | `method`, `url` | what was asked |
-| `request_headers` | a list of `[name, value]`; the value `(not written)` stands for a credential |
+| `request_headers` | a list of `[name, value]`; the value `(not written)` stands for a credential, and for a payment header that R43 sent |
 | `request_body` | `null`, or the size and sha256 of the body that was sent |
 | `status` | the HTTP status, or `null` when no answer came (`error` then names why) |
 | `headers` | the answer's headers, a list of `[name, value]` in the order they came |
-| `body` | the answer's body as text, its first MiB; bytes that are no UTF-8 are replaced |
+| `body` | the answer's body as text, its first MiB; bytes that are no UTF-8 are replaced. For an answer that repeats a header R43 sent, a sentence in brackets that says so |
 | `body_bytes_read` | how many bytes of the body were read. When the text's own length in UTF-8 is another, the text is not the whole body |
 
 ## What a verifier checks

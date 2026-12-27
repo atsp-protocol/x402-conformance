@@ -1,6 +1,7 @@
 // XC-157: the paid probes sign a real EIP-3009 TransferWithAuthorization over the offer's EIP-712 domain with a
 // throwaway key made once per run; an offer with no domain is not paid; a payment the server refused before any
 // facilitator call is not graded. Everything runs on loopback against sellers defined here and the facilitator double.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -10,10 +11,10 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { decodePaymentSignatureHeader, encodePaymentRequiredHeader, encodePaymentResponseHeader,
   encodePaymentSignatureHeader } from "@x402/core/http";
-import { hashTypedData, recoverTypedDataAddress } from "viem";
+import { encodeAbiParameters, hashTypedData, keccak256, recoverTypedDataAddress } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { BASE_SEPOLIA, startDouble } from "../src/double.js";
-import { addressOf, domainOf, NO_DOMAIN, REFUSED, RUN_ADDRESS, signDigest, transferDigest } from "../src/signer.js";
+import { addressOf, channelIdOf, domainOf, NO_DOMAIN, REFUSED, RUN_ADDRESS, signDigest, signedDeposit, signedVoucher, transferDigest, unrecoverableForm } from "../src/signer.js";
 import * as L from "../src/index.js";
 
 const CLI = fileURLToPath(new URL("../src/cli.js", import.meta.url));
@@ -50,7 +51,7 @@ async function startSeller(facilitatorUrl: string, mode: Mode, acc: any, extensi
       rs.writeHead(code, { "content-type": "application/json", ...headers });
       rs.end(rq.method === "HEAD" ? undefined : JSON.stringify(body));
     };
-    for await (const _ of rq) { /* drain */ }
+    try { for await (const _ of rq) { /* drain */ } } catch { return; }
     const pr = encodePaymentRequiredHeader({ x402Version: 2, accepts: [acc], ...(extensions ? { extensions } : {}),
       resource: { url: url.toString(), description: "a paid route", mimeType: "application/json" } } as any);
     const header = rq.headers["payment-signature"];
@@ -96,7 +97,11 @@ function paidRuns(u: string, dear: string) {
     probeCacheLeak: (d: any) => L.probeCacheLeak(u, d, { network: BASE_SEPOLIA, timeoutMs: 4000 }),
     probeAbort: (d: any) => L.probeAbort(u, d, { network: BASE_SEPOLIA, settleStartMs: 1500 } as any),
     probeDelivery: (d: any) => L.probeDelivery({ error: u }, d, { network: BASE_SEPOLIA, timeoutMs: 4000 }),
+    probeLeavesEarly: (d: any) => L.probeLeavesEarly(u, d, { network: BASE_SEPOLIA, timeoutMs: 4000, goodsFrom: 0 }),
+    probeToldPlainly: (d: any) => L.probeToldPlainly(u, d, { network: BASE_SEPOLIA, timeoutMs: 4000 }),
+    probeOwnTerms: (d: any) => L.probeOwnTerms(u, d, { network: BASE_SEPOLIA, timeoutMs: 4000 }),
     probeRefusedOrder: (d: any) => L.probeRefusedOrder(u, d, { network: BASE_SEPOLIA, timeoutMs: 4000 }),
+    probeAgainElsewhere: (d: any) => L.probeAgainElsewhere(u, d, { network: BASE_SEPOLIA, timeoutMs: 4000, laterMs: 100 }),
     probeStatus: (d: any) => L.probeStatus({ paid: { url: u, status: 200 } } as any, d, { network: BASE_SEPOLIA, timeoutMs: 4000 }),
     probeBinding: (d: any) => L.probeBinding({ cheap: u, expensive: dear }, d, BASE_SEPOLIA),
     probeVerifyFaults: (d: any) => L.probeVerifyFaults(u, d, { network: BASE_SEPOLIA, timeoutMs: 600 }),
@@ -111,6 +116,17 @@ const NOT_PAID_HERE: Record<string, string> = {
   probeMalformedHeader: "sends malformed payment headers by design, never a payment",
   probeUnpaidExecution: "sends no payment: one unpaid GET, and needs the server's execution counter",
   probeBodyBinding: "needs a route priced by request body; its payments run in body-binding.test.ts, signed by the same signedExactPayload call as probe's",
+  probeItemBinding: "needs two items of one route; its payments run in seller-told.test.ts, signed by the same freshPayload call as probe's",
+  probeRefusedPaymentOrders: "needs the address of a seller's orders; its payments run in seller-told.test.ts, signed by the same freshPayload call as probe's",
+  probeRefusedEffects: "needs an address that counts a seller's effects; its payments run in refused-effects.test.ts, signed by the same freshPayload call as probe's",
+  probeEmptyAnswer: "needs a tool's arguments without an answer; its payments run in seller-told.test.ts, signed by the same freshPayload call as X2's",
+  probeWalletTool: "sends no payment: the wallet under test pays a seller of the suite's own",
+  probeChainProof: "needs a stand-in for the chain; its payments run in chain-proof.test.ts, signed by the same freshPayload call as probe's",
+  probeBlockDepth: "needs a stand-in for the chain; its payments run in block-depth.test.ts, signed by the same freshPayload call as probe's",
+  probeAfterSale: "sends, by design, payments a stranger could write, whose signature is missing or made up; its two purchases run in after-sale.test.ts, signed by the same freshPayload call as probe's",
+  probeBehind: "sends the payment header twice, by design, beside one sound payment to each side; its payments run in behind.test.ts, signed by the same freshPayload call as probe's",
+  probeRepeatedHeader: "sends malformed payment headers beside its two payments, by design; those are signed by the same freshPayload call as probe's",
+  probeStillSells: "sends malformed payment headers between its two payments, by design; those are signed by the same freshPayload call as probe's",
   probeDuplicateHeaders: "sends duplicate header lines, one a valid payment; its signatures run in duplicate-headers.test.ts, signed by the same signedExactPayload call as probe's",
   checkPaymentRequired: "reads the unpaid 402 only", checkDiscovery: "reads discovery documents only",
   checkA2aMirrorsHttp: "reads unpaid answers only", checkMcpPaymentRequired: "reads the unpaid tool result only",
@@ -125,14 +141,32 @@ const NOT_PAID_HERE: Record<string, string> = {
   checkClientRedirect: "a client check: the client under test pays, not the probe",
   checkClientHeaderEncoding: "a client check: the client under test pays, not the probe",
   checkClientEchoesExtensions: "a client check: the client under test pays, not the probe",
+  checkClientLostAnswer: "a client check: the client under test pays, and nothing is verified or settled",
   checkClientKeepsTerms: "a client check: the client under test pays, and nothing is verified or settled",
+  checkClientUnknownScheme: "a client check: the client under test pays, and nothing is verified or settled",
+  checkClientAbsurdPrice: "a client check: the client under test pays, and nothing is verified or settled",
+  checkClientTinyPrice: "a client check: the client under test pays, and nothing is verified or settled",
+  checkClientOddChallenges: "a client check: the client under test pays, and nothing is verified or settled",
+  checkClientKeepsTotal: "a client check: the client under test pays, and nothing is verified or settled",
+  checkClientKeepsOrigin: "a client check: the client under test pays, and nothing is verified or settled",
+  checkClientCancelled: "a client check: the client under test pays, and nothing is verified or settled",
+  checkClientReportsReceipt: "a client check: the client under test pays, and nothing is verified or settled",
+  checkClientSignIn: "a client check: the client under test pays, and nothing is verified or settled",
+  checkClientSecondAddress: "a client check: the client under test pays, and nothing is verified or settled",
+  checkClientTrust: "a client check: the client under test pays, and nothing is verified or settled",
+  checkClientFlows: "a client check: the client under test pays, and nothing is verified or settled",
+  checkMcpBuyer: "a client check: the client under test pays, and nothing is verified or settled",
   checkClientResumes: "a client check: the command under test pays, and the check signs nothing",
+  checkClientEndedOnArrival: "a client check: the command under test pays, and the check signs nothing",
   checkClientStopsPaying: "a client check: the client under test pays, and the check passes no payment on",
   probeSiwx: "pays from its own sign-in-with-x wallet: run in its own case below",
   probePreempt: "Permit2 (out of XC-157's scope)", probeUpto: "the upto scheme (out of XC-157's scope)",
+  probeEscrow: "the schemes that hold money in escrow (out of XC-157's scope)",
   probeBatch: "batch settlement (out of XC-157's scope)",
   probeFlows: "pays only on a route that declares an upfront or escrow flow: run in its own case below",
   probeMcpTransport: "pays through an MCP session: run in its own case below",
+  probeMcpAfterSale: "pays through an MCP session, and a stranger sends that same payment again; it runs in mcp-after-sale.test.ts, signed by the same freshPayload call as probe's",
+  probeMcpOwnTerms: "pays through an MCP session, on other terms than the tool's by design; its payments run in mcp-own-terms.test.ts, signed by the same freshPayload call as R37's",
   probeCrash: "restarts the server through the caller's control: its payloadFor is the same signedExactPayload call as probe's",
   probeSettleFault: "needs the server's fault hook (R25): its payments run in settle-fault.test.ts, signed by the same signedExactPayload call as probe's",
 };
@@ -173,10 +207,16 @@ test("signer: recovers to the throwaway address, every payment of every exported
     assert.deepEqual(missing, [], "an exported probe with no run and no reason");
     const sent: Record<string, number> = {};
     const ownPayer = new Set<any>();   // XC-424: R27 pays each fault from a throwaway address of its own
+    const secondBuyer = new Set<any>();
     for (const [n, run] of Object.entries(runs)) {
       const before = cheap.payments.length + dear.payments.length;
       await run(d);
       sent[n] = cheap.payments.length + dear.payments.length - before;
+      if (n === "probeAgainElsewhere") {   // R41's second buyer: one other address, for two payments
+        const others = cheap.payments.slice(-sent[n]).filter((p) => String(p.payload.authorization.from).toLowerCase() !== RUN_ADDRESS);
+        assert.deepEqual([others.length, new Set(others.map((p) => p.payload.authorization.from)).size], [2, 1], "R41: two payments of one second buyer");
+        for (const p of others) secondBuyer.add(p);
+      }
       if (n === "probeVerifyFaults") for (const p of cheap.payments.slice(-sent[n])) ownPayer.add(p);
     }
     await L.probeFlows(flows.url, d, { network: BASE_SEPOLIA });
@@ -191,8 +231,8 @@ test("signer: recovers to the throwaway address, every payment of every exported
       // network on purpose, and its signature recovers under that offer, not the route's.
       const signer = await recovered(p.accepted ?? acc, p.payload);
       const from = String(p.payload.authorization.from).toLowerCase();
-      assert.equal(signer, ownPayer.has(p) ? from : RUN_ADDRESS, `a payment recovers to ${signer}`);
-      assert.equal(from === RUN_ADDRESS, !ownPayer.has(p), "the run's address pays everything else, and none of R27's");
+      assert.equal(signer, ownPayer.has(p) || secondBuyer.has(p) ? from : RUN_ADDRESS, `a payment recovers to ${signer}`);
+      assert.equal(from === RUN_ADDRESS, !ownPayer.has(p) && !secondBuyer.has(p), "the run's address pays everything else, and none of R27's or of R41's second buyer");
     }
   } finally { await cheap.close(); await dear.close(); await flows.close(); await d.close(); }
 });
@@ -203,7 +243,7 @@ test("signer: recovers to the throwaway address through an MCP session too (X2's
   // A facilitator in front of the double that records every payment the MCP seller takes to it.
   const seen: any[] = [];
   const proxy = http.createServer(async (rq, rs) => {
-    let body = ""; for await (const c of rq) body += c;
+    let body = ""; try { for await (const c of rq) body += c; } catch { return; }
     try { const j = JSON.parse(body); if (j?.paymentPayload) seen.push(j); } catch { /* not JSON */ }
     // A call can arrive after the double has closed (a /settle held open by settle_timeout): answer 502, never throw.
     try {
@@ -232,7 +272,7 @@ test("signer: recovers to the throwaway address through an MCP session too (X2's
 async function recordingFacilitator(doubleUrl: string) {
   const seen: any[] = [];
   const proxy = http.createServer(async (rq, rs) => {
-    let body = ""; for await (const c of rq) body += c;
+    let body = ""; try { for await (const c of rq) body += c; } catch { return; }
     try { const j = JSON.parse(body); if (j?.paymentPayload) seen.push(j); } catch { /* not JSON */ }
     try {
       const r = await fetch(`${doubleUrl}${rq.url}`, { method: rq.method, body: rq.method === "GET" ? undefined : body,
@@ -348,7 +388,7 @@ test("signer: no domain in the offer: nothing is paid, and every paid check is u
     for (const run of Object.values(paidRuns(s.url, dear.url))) results.push(...await run(d));
     assert.equal(s.payments.length + dear.payments.length, 0, "a payment was sent for an offer with no domain");
     assert.ok(!d.calls.some((c) => c.path === "/verify" || c.path === "/settle"), "the facilitator was asked");
-    const unpaid = new Set(["R0", "R16"]);   // R0 is the unpaid request; R16 sends its HEAD only after GET's 402
+    const unpaid = new Set(["R0", "R16", "R48"]);   // R0 is the unpaid request; R16 sends its HEAD only after GET's 402
     for (const r of results) {
       const id = String(r.check).split(" ")[0];
       if (unpaid.has(id)) continue;
@@ -412,7 +452,7 @@ async function offLoopback(target: string) {
   const proxy = http.createServer(async (rq, rs) => {
     seen.requests += 1;
     const chunks: Buffer[] = [];
-    for await (const c of rq) chunks.push(c as Buffer);
+    try { for await (const c of rq) chunks.push(c as Buffer); } catch { return; }
     const body = Buffer.concat(chunks);
     if (rq.headers["payment-signature"] || rq.headers["x-payment"] || body.includes('"x402/payment"')) seen.payments += 1;
     const up = http.request({ host: t.hostname, port: t.port, path: rq.url, method: rq.method,
@@ -435,6 +475,7 @@ async function offLoopbackRuns(permission?: string) {
   const { startSiwxRulesServer } = await import("../example/siwx-server.js");
   const { startPreemptServer } = await import("../example/preempt-server.js");
   const { startUptoServer } = await import("../example/upto-server.js");
+  const { startEscrowServer } = await import("../example/escrow-server.js");
   const { startBatchServer } = await import("../example/batch-server.js");
   const { startMcpServer, PAID_TOOL } = await import("../example/mcp-server.js");
   const d = await startDouble(0);
@@ -446,11 +487,14 @@ async function offLoopbackRuns(permission?: string) {
   const siwx: any = await startSiwxRulesServer(d.url, "");
   const preempt: any = await startPreemptServer(d.url);
   const upto: any = await startUptoServer(sd.url, "", BASE_SEPOLIA);
+  const escrow = await startEscrowServer(sd.url, "", BASE_SEPOLIA);
   const batch: any = await startBatchServer(sd.url, "", BASE_SEPOLIA);
   const mcp: any = await startMcpServer(d.url, "", BASE_SEPOLIA);
   const { startGapServer } = await import("../example/gap-server.js");
   const gap = await startGapServer(d.url, "", BASE_SEPOLIA);
-  const servers = [cheap, dear, flows, siwx, preempt, upto, batch, mcp, gap];
+  const { startOrderServer } = await import("../example/order-server.js");
+  const order = await startOrderServer(d.url, "", BASE_SEPOLIA);
+  const servers = [cheap, dear, flows, siwx, preempt, upto, escrow, batch, mcp, gap, order];
   const proxies: Awaited<ReturnType<typeof offLoopback>>[] = [];
   const via = async (u: string) => { const p = await offLoopback(u); proxies.push(p); return p.at(u); };
   const noop = { kill: async () => {}, restart: async () => {} };
@@ -464,7 +508,17 @@ async function offLoopbackRuns(permission?: string) {
     probeCacheLeak: async () => L.probeCacheLeak(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
     probeAbort: async () => L.probeAbort(await via(cheap.url), d, { network: BASE_SEPOLIA, settleStartMs: 1500, ...op } as any),
     probeDelivery: async () => L.probeDelivery({ error: await via(cheap.url) }, d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
+    probeOwnTerms: async () => L.probeOwnTerms(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
+    probeChainProof: async () => { const c = await L.startChainDouble(); try { return await L.probeChainProof(await via(cheap.url), d, c, { timeoutMs: 4000, ...op }); } finally { await c.close(); } },
+    probeStillSells: async () => L.probeStillSells(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
+    probeLeavesEarly: async () => L.probeLeavesEarly(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 4000, goodsFrom: 0, ...op }),
+    probeBlockDepth: async () => { const c = await L.startChainDouble(); try { return await L.probeBlockDepth(await via(cheap.url), d, c, { blocks: 6, timeoutMs: 4000, ...op }); } finally { await c.close(); } },
+    probeToldPlainly: async () => L.probeToldPlainly(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
+    probeRepeatedHeader: async () => L.probeRepeatedHeader(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
     probeRefusedOrder: async () => L.probeRefusedOrder(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
+    probeAgainElsewhere: async () => L.probeAgainElsewhere(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 4000, laterMs: 100, ...op }),
+    probeAfterSale: async () => L.probeAfterSale(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
+    probeBehind: async () => { const u = await via(cheap.url); return L.probeBehind(u, d, { behind: u, network: BASE_SEPOLIA, timeoutMs: 4000, ...op }); },
     probeStatus: async () => L.probeStatus({ paid: { url: await via(cheap.url), status: 200 } } as any, d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
     // probeBinding stops after a refused R11 control, so each of its three paid paths runs on its own.
     probeBinding: async () => L.probeBinding({ cheap: await via(cheap.url), expensive: await via(dear.url) }, d, BASE_SEPOLIA, op),
@@ -478,13 +532,20 @@ async function offLoopbackRuns(permission?: string) {
     probeSiwx: async () => L.probeSiwx(await via(`${siwx.base}/report`), d, { ...op }),
     probePreempt: async () => L.probePreempt(await via(`${preempt.base}/paid`), d, { timeoutMs: 4000, ...op }),
     probeUpto: async () => L.probeUpto(await via(`${upto.base}/metered?units=1`), sd, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
+    probeEscrow: async () => L.probeEscrow({ paid: await via(`${escrow.base}/paid`) }, sd, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op }),
     probeBatch: async () => L.probeBatch(await via(`${batch.base}/api`), sd, { network: BASE_SEPOLIA, timeoutMs: 4000, redeem: () => batch.redeem(), ...op }),
     probeMcpTransport: async () => L.probeMcpTransport({ url: await via(mcp.url), tool: PAID_TOOL }, d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op } as any),
+    probeMcpAfterSale: async () => L.probeMcpAfterSale({ url: await via(mcp.url), tool: PAID_TOOL }, d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op } as any),
+    probeMcpOwnTerms: async () => L.probeMcpOwnTerms({ url: await via(mcp.url), tool: PAID_TOOL }, d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op } as any),
     probeVerifyFaults: async () => L.probeVerifyFaults(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 600, ...op }),
     probeIdenticalPayment: async () => L.probeIdenticalPayment(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 2000, ...op }),
     probeSettlementResponse: async () => L.probeSettlementResponse(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 2000, ...op }),
     probeDuplicateHeaders: async () => L.probeDuplicateHeaders(await via(cheap.url), d, { network: BASE_SEPOLIA, timeoutMs: 2000, ...op }),
     probeBodyBinding: async () => L.probeBodyBinding(await via(gap.url), d, { network: BASE_SEPOLIA, timeoutMs: 2000, ...op }),
+    probeItemBinding: async () => { const u = (await via(order.url)).replace("mug", ""); return L.probeItemBinding({ url: `${u}mug`, body: '{"id":"mug"}' }, { url: `${u}car`, body: '{"id":"car"}' }, d, { network: BASE_SEPOLIA, timeoutMs: 2000, ...op }); },
+    probeRefusedPaymentOrders: async () => L.probeRefusedPaymentOrders(await via(cheap.url), d, { orders: `${order.base}/orders`, paidSays: "paid", network: BASE_SEPOLIA, timeoutMs: 2000, ...op }),
+    probeRefusedEffects: async () => L.probeRefusedEffects(await via(cheap.url), d, { effects: `${order.base}/letters`, network: BASE_SEPOLIA, timeoutMs: 2000, ...op }),
+    probeEmptyAnswer: async () => L.probeEmptyAnswer({ url: await via(mcp.url), tool: PAID_TOOL }, { city: "nowhere" }, d, { network: BASE_SEPOLIA, timeoutMs: 4000, ...op } as any),
   };
   const out: Record<string, { results: any[]; payments: number; requests: number }> = {};
   try {
@@ -503,9 +564,10 @@ async function offLoopbackRuns(permission?: string) {
   return out;
 }
 /** Paid probes whose first request is an unpaid POST, refused off loopback without the permission before it is sent. */
-const UNPAID_POST_FIRST = new Set(["probeMcpTransport", "probeBodyBinding"]);
+const UNPAID_POST_FIRST = new Set(["probeMcpTransport", "probeMcpOwnTerms", "probeMcpAfterSale", "probeBodyBinding", "probeItemBinding", "probeEmptyAnswer"]);
 /** Exported probes that send no payment, and so need no permission off loopback. */
 const SENDS_NO_PAYMENT: Record<string, string> = {
+  probeWalletTool: "X6 runs on loopback only: for a host off loopback it sends nothing, and what it sends elsewhere is no payment (post-route.test holds the first)",
   probeBrowserClient: "R32 runs on loopback only: for a host off loopback it sends nothing, with or without the permission (post-route.test holds that)",
   probeUnpaidHead: "an unpaid HEAD (live mode's R16a has its own --operator-permission rule)",
   probeMalformedHeader: "malformed payment headers, never a payment or a signature (live mode's R24, GET only)",
@@ -574,4 +636,39 @@ test("signer: off loopback means any host but localhost, ::1 and an IPv4 address
   const { headNeedsPermission } = await import("../src/head-unpaid.js");
   assert.equal(headNeedsPermission("http://127.evil.example/paid"), true);
   assert.equal(headNeedsPermission("http://127.0.0.1:4020/paid"), false);
+});
+
+test("signer: a batch-settlement channel, its voucher in each of three forms and its deposit are what viem says they are", async () => {
+  const config = { payer: RUN_ADDRESS, payerAuthorizer: RUN_ADDRESS, receiver: PAY_TO, receiverAuthorizer: PAY_TO, token: USDC, withdrawDelay: 900,
+    salt: "0x" + randomBytes(32).toString("hex") };
+  const contract = { name: "x402 Batch Settlement", version: "1", chainId: 84532, verifyingContract: "0x4020074e9dF2ce1deE5A9C1b5c3f541D02a10003" } as const;
+  const id = channelIdOf(BASE_SEPOLIA, config);
+  assert.equal(id, hashTypedData({ domain: contract, primaryType: "ChannelConfig", message: config as any, types: { ChannelConfig: [
+    { name: "payer", type: "address" }, { name: "payerAuthorizer", type: "address" }, { name: "receiver", type: "address" }, { name: "receiverAuthorizer", type: "address" },
+    { name: "token", type: "address" }, { name: "withdrawDelay", type: "uint40" }, { name: "salt", type: "bytes32" }] } }));
+  const signatures = (["usual", "high_s", "v_0_1"] as const).map((f) => signedVoucher(BASE_SEPOLIA, id, "1000", f));
+  assert.equal(new Set(signatures).size, 3);
+  assert.deepEqual(signatures.map(unrecoverableForm), [false, true, true]);
+  for (const signature of signatures) {
+    assert.equal(signature.length, 132);
+    assert.equal((await recoverTypedDataAddress({ domain: contract, primaryType: "Voucher", message: { channelId: id as any, maxClaimableAmount: 1000n }, signature: signature as any,
+      types: { Voucher: [{ name: "channelId", type: "bytes32" }, { name: "maxClaimableAmount", type: "uint128" }] } })).toLowerCase(), RUN_ADDRESS);
+  }
+  const a = (signedDeposit(offer(), id, "10000") as any).erc3009Authorization;
+  assert.equal((await recoverTypedDataAddress({ domain: { name: "USDC", version: "2", chainId: 84532, verifyingContract: USDC }, primaryType: "ReceiveWithAuthorization",
+    types: { ReceiveWithAuthorization: TYPES.TransferWithAuthorization }, signature: a.signature, message: { from: RUN_ADDRESS as any, to: "0x4020806089470a89826cB9fB1f4059150b550004",
+      value: 10000n, validAfter: 0n, validBefore: BigInt(a.validBefore), nonce: keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "uint256" }], [id as any, BigInt(a.salt)])) } })).toLowerCase(), RUN_ADDRESS);
+  assert.equal(signedDeposit(offer("1", null), id, "1"), null, "no domain, no signature");
+  assert.throws(() => signedVoucher("eip155:8453", id, "1"), /no voucher is signed/);
+});
+
+test("signer: an upto payment's signature is the payer's over what the scheme signs, by viem", async () => {
+  const accepted = { ...offer(), scheme: "upto", extra: { facilitatorAddress: "0x" + "11".repeat(20) } }, p: any = L.uptoPayload(accepted), a = p.permit2Authorization;
+  assert.equal(a.from, RUN_ADDRESS);
+  assert.equal((await recoverTypedDataAddress({ domain: { name: "Permit2", chainId: 84532, verifyingContract: "0x000000000022D473030F116dDEE9F6B43aC78BA3" },
+    types: { PermitWitnessTransferFrom: [{ name: "permitted", type: "TokenPermissions" }, { name: "spender", type: "address" }, { name: "nonce", type: "uint256" },
+      { name: "deadline", type: "uint256" }, { name: "witness", type: "Witness" }], TokenPermissions: [{ name: "token", type: "address" }, { name: "amount", type: "uint256" }],
+      Witness: [{ name: "to", type: "address" }, { name: "facilitator", type: "address" }, { name: "validAfter", type: "uint256" }] },
+    primaryType: "PermitWitnessTransferFrom", signature: p.signature, message: { permitted: { token: a.permitted.token, amount: BigInt(a.permitted.amount) }, spender: a.spender,
+      nonce: BigInt(a.nonce), deadline: BigInt(a.deadline), witness: { to: a.witness.to, facilitator: a.witness.facilitator, validAfter: BigInt(a.witness.validAfter) } } })).toLowerCase(), RUN_ADDRESS);
 });

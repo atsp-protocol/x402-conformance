@@ -23,11 +23,15 @@ import json
 import os
 import sys
 import unittest
+from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join("docs", "site", "mutation-matrix.json")
 SCHEMA = "x402-conformance.mutation-matrix/1"
+# The tests of this module start programs of their own and wait for them, some 5 s each: they run side by side.
+WAITING = "py:tests.test_facilitator_command."
 
 
 def _load(root: str) -> Any:
@@ -53,8 +57,24 @@ def ts_titles(root: str) -> str:
     return "".join(out)
 
 
-def resolve(cid: str, ref: str, root: str, ts: str) -> dict[str, Any]:
-    """One faulty reference: whether the check is proven to catch it, and how."""
+def run_test(ref: str) -> unittest.TestResult:
+    suite = unittest.TestLoader().loadTestsFromName(ref.removeprefix("py:"))
+    return unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)
+
+
+def ahead(refs: Iterable[Any]) -> dict[str, Any]:
+    """What the waiting tests among `refs` show, run side by side: a start for `ran` of resolve()."""
+    waiting = sorted({str(r) for r in refs if str(r).startswith(WAITING)})
+    if waiting:
+        importlib.import_module(WAITING.removeprefix("py:").rstrip("."))   # once, before the threads
+    with ThreadPoolExecutor(max_workers=8) as pool:   # they sleep nearly all of their time
+        return dict(zip(waiting, pool.map(run_test, waiting), strict=True))
+
+
+def resolve(cid: str, ref: str, root: str, ts: str, ran: dict[str, Any] | None = None) -> dict[str, Any]:
+    """One faulty reference: whether the check is proven to catch it, and how. `ran` holds what each double, guard and test
+    of this build of the matrix has shown already: one that several checks name runs once."""
+    ran = {} if ran is None else ran
     H = importlib.import_module("x402conf.harness")
     M = importlib.import_module("x402conf.mock")
     kind, _, name = str(ref).partition(":")
@@ -62,18 +82,23 @@ def resolve(cid: str, ref: str, root: str, ts: str) -> dict[str, Any]:
     if kind == "fault":
         if name not in M.FAULTS:
             return {**row, "caught": False, "how": f"no double named {name} in mock.FAULTS"}
-        caught = cid in _fails(H.check_safety(M.FAULTS[name](), M.vectors()))
+        if ref not in ran:
+            ran[ref] = _fails(H.check_safety(M.FAULTS[name](), M.vectors()))
+        caught = cid in ran[ref]
         return {**row, "caught": caught,
                 "how": f"the {name} double, through check_safety: {cid} {'fails' if caught else 'passes'}"}
     if kind == "guard":
         if name not in H.GUARD_FAULTS:
             return {**row, "caught": False, "how": f"no guard named {name} in harness.GUARD_FAULTS"}
-        caught = cid in _fails(H.check_safety(M.Reference(), M.vectors(), guard=H.GUARD_FAULTS[name]))
+        if ref not in ran:
+            ran[ref] = _fails(H.check_safety(M.Reference(), M.vectors(), guard=H.GUARD_FAULTS[name]))
+        caught = cid in ran[ref]
         return {**row, "caught": caught,
                 "how": f"the {name} guard, through check_safety: {cid} {'fails' if caught else 'passes'}"}
     if kind == "py":
-        suite = unittest.TestLoader().loadTestsFromName(name)
-        res = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)
+        if ref not in ran:
+            ran[ref] = run_test(ref)
+        res = ran[ref]
         caught = res.testsRun == 1 and res.wasSuccessful() and not res.skipped
         return {**row, "caught": caught, "how": f"{name}: {'passed' if caught else 'did not pass'} ({res.testsRun} run)"}
     if kind == "ts":
@@ -87,9 +112,10 @@ def resolve(cid: str, ref: str, root: str, ts: str) -> dict[str, Any]:
 def build(catalog: dict[str, dict[str, Any]], root: str, spec_sha: str) -> dict[str, Any]:
     ts = ts_titles(root)
     checks: dict[str, Any] = {}
+    ran = ahead(r for e in catalog.values() for r in e.get("faulty", []))
     for cid in sorted(catalog):
         e = catalog[cid]
-        faults = [resolve(cid, ref, root, ts) for ref in e.get("faulty", [])]
+        faults = [resolve(cid, ref, root, ts, ran) for ref in e.get("faulty", [])]
         checks[cid] = {"profile": e.get("profile"), "faults": faults, "caught": sum(1 for f in faults if f["caught"])}
     return {"schema": SCHEMA, "generated_from": spec_sha, "checks": checks}
 

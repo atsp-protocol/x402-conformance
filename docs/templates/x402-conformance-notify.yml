@@ -16,10 +16,18 @@
 # yourself with the Action stays free and unlimited. Full tier-1 results go to you privately first.
 #
 # Set your slug and your row's issue number below, and add a secret X402_CONFORMANCE_TOKEN: a token of your row's
-# contact account that can comment on public issues (a classic token with public_repo scope: it can write to every
-# public repository of that account. If that is more than you want to give, leave the secret out and post the line of
-# the notify job on your row's issue by hand). Only your row's
-# contact or the issue's author can ask for a run.
+# contact account, or of the account that opened the row's issue. Nobody else can ask for a run. The notify job makes
+# one kind of call with it: it writes a comment on your row's issue in atsp-protocol/x402-conformance.
+#
+# Which token: the narrowest right for that call is a fine-grained token with "Issues: Read and write" on that one
+# repository. GitHub gives it only to members of atsp-protocol, because a fine-grained token can't write to a public
+# repository of somebody else, and the GITHUB_TOKEN of your own workflow can't either. From outside it takes a classic
+# token with the scope public_repo and no other. That token can write to every public repository its account can write
+# to, code included; it can't read or write a private one. To give less, choose one of these:
+#   - an account of its own, with no repositories and no organizations, as your row's contact: its token can comment on
+#     public issues, and there is no code it can change;
+#   - no token: leave the notify job out, and post its line on your row's issue by hand.
+# Give the token an end date, and keep it in the secret and nowhere else.
 name: x402-conformance-notify
 on:
   release:

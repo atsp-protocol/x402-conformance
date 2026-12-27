@@ -1,4 +1,5 @@
 // XC-420: R15 and R33 on a route that is paid on POST. On loopback, behind the facilitator double.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BASE_SEPOLIA, DEVNET, startDeliveryServer, type DeliveryFault } from "../example/delivery-server.js";

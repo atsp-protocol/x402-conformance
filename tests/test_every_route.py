@@ -7,10 +7,13 @@ import contextlib
 import copy
 import importlib.util
 import json
+import re
 import socket
+import subprocess
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("catalog_walk", ROOT / "tools" / "catalog_walk.py")
@@ -39,6 +42,26 @@ def facts_of(catalog: dict[str, Any]) -> dict[str, Any]:
     return f
 
 
+class Ports(unittest.TestCase):
+    def test_the_commands_take_no_port_that_a_test_file_beside_them_may_take(self) -> None:
+        text = (ROOT / "ts/test/ports.ts").read_text(encoding="utf-8")
+        found = re.search(r"PORT_BASE = (\d+), PORT_WINDOW = (\d+), PORT_WINDOWS = (\d+)", text)
+        assert found
+        base, window, windows = map(int, found.groups())
+        self.assertEqual(set(walk.PORT_RANGE) & set(range(base, base + window * windows)), set())
+        self.assertLess(max(walk.PORT_RANGE), 32768, "from there on Linux numbers its own sockets")
+        self.assertIn(walk.free_port(), walk.PORT_RANGE)
+
+
+class TooLong(unittest.TestCase):
+    def test_a_command_that_takes_too_long_is_named_with_its_reason_first(self) -> None:
+        late = subprocess.TimeoutExpired(["node", "x"], 150)
+        with mock.patch.object(walk.subprocess, "run", side_effect=late), self.assertRaises(SystemExit) as ended:
+            walk.command(["x402conf-svm", "client", "--start", "node client.js C7"])
+        self.assertEqual(str(ended.exception),
+                         "catalog_walk: took longer than 150 s: x402conf-svm client --start node client.js C7")
+
+
 class EveryRoute(unittest.TestCase):
     def setUp(self) -> None:
         self.catalog = json.loads((ROOT / "agent" / "catalog.json").read_text("utf-8"))
@@ -60,7 +83,8 @@ class EveryRoute(unittest.TestCase):
                            ("F10", "library only: `probeAbort`"),                              # proved in Python: no such call
                            ("S0", "library only: `runConformance`"),
                            ("F1", "`x402conf devnet`"),                                        # a testnet route alone
-                           ("R12", "library only: `probeHead` from `x402-conformance-svm`"),   # another check's function
+                           # another check's function, which no test file of R12 calls
+                           ("R12", "library only: `probeAbort` from `x402-conformance-svm`"),
                            ("R12", "library only: `probeNothing` from `x402-conformance-svm`"),
                            ("F16", "`python3 -m unittest tests.test_live`"),
                            ("C4", "`node --test` on `ts/test/probe.test.ts`"),

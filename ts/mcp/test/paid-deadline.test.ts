@@ -23,6 +23,49 @@ const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const servers: Server[] = [];
 after(() => { for (const s of servers) { s.closeAllConnections(); s.close(); } });
 
+/** A test on a clock of its own: it stands still while a request is under way or anything is left to do, and then goes straight
+ * to the next timer. So every wait below ends in its order, however slow the machine is. The last test waits for nothing, and
+ * stays on the clock of the machine. */
+const timed = (name: string, body: () => Promise<void>) => test(name, async () => {
+  const real = { fetch, setTimeout, clearTimeout, setInterval, clearInterval, now: Date.now, timeout: AbortSignal.timeout };
+  type Timer = { at: number; ms: number; f: () => void; again: boolean };
+  const start = real.now(), timers = new Set<Timer>();
+  let t = start, open = 0, turns = 0, queued = false, over = false, stuck = (_: Error) => {};
+  const soon = () => { if (!queued) { queued = true; setImmediate(look); } };
+  const look = () => {   // a few turns of the loop with nothing under way: then the time goes on
+    queued = false;
+    if (over || open) return;
+    if (++turns < 5) return soon();
+    turns = 0;
+    const next = [...timers].sort((a, b) => a.at - b.at)[0];   // the sort is stable: two of one moment keep their order
+    if (!next) { real.setTimeout(soon, 1); return; }
+    if (next.at > start + 60_000) { stuck(new Error("a minute of the test's own time is over")); return; }
+    t = Math.max(t, next.at);
+    if (next.again) { timers.delete(next); next.at = t + next.ms; timers.add(next); } else timers.delete(next);
+    next.f();
+    soon();
+  };
+  const set = (again: boolean) => (f: (...a: any[]) => void, ms = 0, ...a: any[]) => {
+    const x = { at: 0, ms: Math.max(1, ms), f: () => f(...a), again };
+    const handle = { x, unref: () => handle, ref: () => handle, hasRef: () => false, refresh: () => { timers.delete(x); x.at = t + x.ms; timers.add(x); return handle; } };
+    return handle.refresh();
+  };
+  const clear = (h: any) => { if (h?.x) timers.delete(h.x); else real.clearTimeout(h); };
+  Object.assign(globalThis, { setTimeout: set(false), setInterval: set(true), clearTimeout: clear, clearInterval: clear,
+    fetch: async (...a: Parameters<typeof fetch>) => {
+      open++;
+      try { const r = await real.fetch(...a); await r.clone().arrayBuffer(); return r; } finally { if (!--open) { turns = 0; soon(); } }
+    } });
+  Date.now = () => t;
+  AbortSignal.timeout = (ms) => { const c = new AbortController(); setTimeout(() => c.abort(new DOMException("no answer in time", "TimeoutError")), ms); return c.signal; };
+  soon();
+  try { await Promise.race([body(), new Promise<never>((_, no) => { stuck = no; })]); } finally {
+    over = true;
+    const { now, timeout, ...rest } = real;
+    Object.assign(globalThis, rest); Date.now = now; AbortSignal.timeout = timeout;
+  }
+});
+
 type Word = "ok" | "slow" | "lost" | "refused" | "hang";
 /** One service: a coordinator behind HTTP that can be restarted or be out of reach, and a facilitator that counts. */
 async function service() {
@@ -34,7 +77,7 @@ async function service() {
   boot();
   const srv = createServer(async (q, r) => {
     const parts: Buffer[] = [];
-    for await (const x of q) parts.push(x as Buffer);
+    try { for await (const x of q) parts.push(x as Buffer); } catch { return; }
     const m = JSON.parse(Buffer.concat(parts).toString());
     if (s.out === true || s.out === m.op) { s.unheard++; r.writeHead(500).end(); return; }
     s.said.push(m); s.heard(m.op);
@@ -74,7 +117,7 @@ async function service() {
 const payment = () => ({ accepted: { network: "eip155:84532" }, payload: { signature: `0x${randomBytes(64).toString("hex")}1b`, authorization: { from: "0xthe-payer", nonce: "0x1" } } });
 const ID = (n: number) => String(n).repeat(32), fields = (e: End<string>) => (e as any).fields, status = (e: End<string>) => (e as any).status;
 
-test("a paid request that cannot start before its deadline is refused before its payment is verified", async () => {
+timed("a paid request that cannot start before its deadline is refused before its payment is verified", async () => {
   const { s, container } = await service(), a = container(), b = container();
   let open = () => {};
   s.gate = new Promise((ok) => { open = ok; });
@@ -92,7 +135,7 @@ test("a paid request that cannot start before its deadline is refused before its
   assert.equal(s.held.size, 2, "a refused one is not held");
 });
 
-test("the deadline is the offer's maxTimeoutSeconds less the margin, counted from the request's arrival", async () => {
+timed("the deadline is the offer's maxTimeoutSeconds less the margin, counted from the request's arrival", async () => {
   const { s, container } = await service(), a = container();
   const reqs = { maxTimeoutSeconds: SETTLE_MARGIN_S + 1 };   // one second for everything
   s.runMs = 30;
@@ -108,7 +151,7 @@ test("the deadline is the offer's maxTimeoutSeconds less the margin, counted fro
   assert.equal(s.settles, 2);
 });
 
-test("a run that ends in time is settled once", async () => {
+timed("a run that ends in time is settled once", async () => {
   const { s, container } = await service(), a = container();
   const end = await a.pay(payment(), ID(1));
   assert.equal(end.kind, "run"); assert.equal((end as any).settled.transaction, TX);
@@ -117,7 +160,7 @@ test("a run that ends in time is settled once", async () => {
   assert.deepEqual(ops, ["claim", "claim", "ask", "end", "settling", "ended"], "claimed, a place, and a yes before the money moves");
 });
 
-test("a run that ends after its deadline is not settled and not returned, and the answer says that nothing was charged", async () => {
+timed("a run that ends after its deadline is not settled and not returned, and the answer says that nothing was charged", async () => {
   const { s, container } = await service(), a = container(), p = payment();
   s.runMs = 300;
   const end = await a.pay(p, ID(1), { totalMs: 100 });
@@ -134,7 +177,7 @@ test("a run that ends after its deadline is not settled and not returned, and th
   assert.deepEqual([s.runs.length, s.settles, s.held.size], [3, 0, 0]);
 });
 
-test("the same payment sent again while its run waits or runs is refused before verification with that run's id, in the same container and in another", async () => {
+timed("the same payment sent again while its run waits or runs is refused before verification with that run's id, in the same container and in another", async () => {
   const { s, container } = await service(), a = container(), b = container(), p = payment();
   s.runMs = 250;
   const others = [a.pay(payment(), ID(8)), b.pay(payment(), ID(9))];
@@ -158,7 +201,7 @@ test("the same payment sent again while its run waits or runs is refused before 
   assert.deepEqual(both.map((x) => x.kind).sort(), ["run", "told"]); assert.deepEqual([s.runs.length, s.settles], [4, 4]);
 });
 
-test("the same payment sent again after its run was settled, to any container, is refused with that run's id and a code, and nothing runs", async () => {
+timed("the same payment sent again after its run was settled, to any container, is refused with that run's id and a code, and nothing runs", async () => {
   const { s, container } = await service(), a = container(), b = container(), p = payment();
   assert.equal((await a.pay(p, ID(1))).kind, "run");
   const codes = new Set<string>();
@@ -170,7 +213,7 @@ test("the same payment sent again after its run was settled, to any container, i
   assert.equal(codes.size, 1, "one payment, one code"); assert.deepEqual([s.verifies, s.runs.length, s.settles], [1, 1, 1]);
 });
 
-test("a code given by one container is taken once by another", async () => {
+timed("a code given by one container is taken once by another", async () => {
   const { s, container } = await service(), a = container(), b = container(), p = payment();
   await a.pay(p, ID(1));
   const { code } = fields(await a.pay(p, ID(2)));
@@ -192,7 +235,7 @@ test("a code given by one container is taken once by another", async () => {
   assert.equal(status(await a.redeem("0".repeat(32))), 403); assert.equal(status(await a.redeem("x")), 403);
 });
 
-test("a payment whose settlement ended unknown is settled again by another container without a run", async () => {
+timed("a payment whose settlement ended unknown is settled again by another container without a run", async () => {
   const { s, container } = await service(), a = container(), b = container(), p = payment();
   s.words = ["lost", "lost", "refused", "ok"];
   const one = await a.pay(p, ID(1));
@@ -212,7 +255,7 @@ test("a payment whose settlement ended unknown is settled again by another conta
   assert.equal(fields(await b.pay(q, ID(6))).state, "settled"); assert.equal(s.runs.length, 3);
 });
 
-test("a payment whose run or settlement was refused can be sent again", async () => {
+timed("a payment whose run or settlement was refused can be sent again", async () => {
   const { s, container } = await service(), a = container(), b = container(), p = payment();
   s.invalid = "insufficient_funds";
   assert.equal((await a.pay(p, ID(1))).kind, "offer"); assert.deepEqual([s.held.size, s.runs.length], [0, 0]);
@@ -229,7 +272,7 @@ test("a payment whose run or settlement was refused can be sent again", async ()
   assert.equal((await b.pay(p, ID(4))).kind, "run"); assert.equal(s.settles, 2);
 });
 
-test("with the admission out of reach a paid request is refused before its payment is verified", async () => {
+timed("with the admission out of reach a paid request is refused before its payment is verified", async () => {
   const { s, boot, container } = await service(), a = container(), p = payment();
   s.out = true;
   for (let i = 0; i < 2; i++) {   // the second while the coordinator is left alone: a free check would start then, a paid run does not
@@ -286,7 +329,7 @@ test("with the admission out of reach a paid request is refused before its payme
   assert.equal(s.unheard, unheard, "after ten minutes nobody tells it any more");
 });
 
-test("a coordinator that restarts lets nobody be charged twice", async () => {
+timed("a coordinator that restarts lets nobody be charged twice", async () => {
   const { s, boot, container } = await service(), a = container(20), slow = container(60_000), b = container(), p = payment();
   // it hears of the run again from its container, before a copy comes
   let open = () => {};
@@ -325,7 +368,7 @@ test("a coordinator that restarts lets nobody be charged twice", async () => {
   assert.equal((await paying).kind, "run");
 });
 
-test("what is held for a payment is a keyed hash, a run id, one word and a code, and names no payer", async () => {
+timed("what is held for a payment is a keyed hash, a run id, one word and a code, and names no payer", async () => {
   const { s, container } = await service(), a = container(), p = payment();
   await a.pay(p, ID(1)); await a.pay(p, ID(2));
   s.words = ["lost"]; await a.pay(payment(), ID(3));
@@ -342,7 +385,7 @@ test("what is held for a payment is a keyed hash, a run id, one word and a code,
   }
 });
 
-test("ten minutes after the settlement nothing of the payment is held", async () => {
+timed("ten minutes after the settlement nothing of the payment is held", async () => {
   const { s, container } = await service(), a = container(), p = payment();
   await a.pay(p, ID(1));
   const { code } = fields(await a.pay(p, ID(2)));
@@ -352,7 +395,7 @@ test("ten minutes after the settlement nothing of the payment is held", async ()
   assert.equal(status(await a.redeem(code)), 403); assert.equal(s.held.size, 0);
 });
 
-test("a code that is used in its last minute is told of no longer than its ten minutes", async () => {
+timed("a code that is used in its last minute is told of no longer than its ten minutes", async () => {
   const { s, container } = await service(), a = container(), p = payment();
   await a.pay(p, ID(1));
   const { code } = fields(await a.pay(p, ID(2)));
@@ -369,7 +412,7 @@ test("a code that is used in its last minute is told of no longer than its ten m
   assert.equal(s.unheard, after, "the code has ended, and nobody speaks of it any more");
 });
 
-test("the same payment under another key of the deploy gives another hash", async () => {
+timed("the same payment under another key of the deploy gives another hash", async () => {
   const { s, boot, container } = await service(), a = container(), b = container(), p = payment();
   await a.pay(p, ID(1)); await b.pay(p, ID(2));
   assert.equal(s.held.size, 1, "two containers agree on one hash");
@@ -380,7 +423,7 @@ test("the same payment under another key of the deploy gives another hash", asyn
   assert.ok(!s.said.some((m) => m.op === "claim" && m.hash === "" && m.epoch !== ""), "no hash without a key");
 });
 
-test("the server's own route and tool go through the coordinator, and each takes the other's payment and code", async () => {
+timed("the server's own route and tool go through the coordinator, and each takes the other's payment and code", async () => {
   const { s, url } = await service(), double = await startDouble(0);
   const listen = async (f: any) => { const x = createServer(f); servers.push(x); await new Promise<void>((ok) => x.listen(0, "127.0.0.1", ok)); return `http://127.0.0.1:${(x.address() as AddressInfo).port}`; };
   let runs = 0;

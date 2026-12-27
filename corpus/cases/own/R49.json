@@ -1,0 +1,43 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "After a sound payment was served, R24's malformed payment headers are sent, and then another sound payment is served: `probeStillSells`, the last thing a run sends",
+ "fix": "docs/FIXES.md#r49",
+ "failed_ids": [
+  "R49"
+ ],
+ "regression": {
+  "control": "ts:R49 control: the small example server, the stock examples and the hardened one still sell",
+  "faulty": "ts:R49 catches a server that sells nothing more after a malformed payment header",
+  "expect_failed": [
+   "R49"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R49",
+   "check": "After a sound payment was served, R24's malformed payment headers are sent, and then another sound payment is served: `probeStillSells`, the last thing a run sends",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "before": 200,
+    "malformed": 12,
+    "after": 503,
+    "no_word_from": "<text, 78 characters>",
+    "once_more": 503,
+    "error": "after 12 malformed payment headers no sound payment was served any more (503, then 503), and one was served right before them: one caller's bad requests end the sales to everybody. Refuse a payment header that can't be read, for that request alone",
+    "basis": "no sentence says that one caller's malformed payment headers leave the sales to everybody else as they were: a warning"
+   }
+  }
+ ]
+}

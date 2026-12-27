@@ -1,5 +1,6 @@
 // XC-351, R32: a client in a browser can read the payment. Loopback servers behind the facilitator double; the control
 // is the hardened example, the stock example sends no CORS header at all.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -8,6 +9,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { badMoment, type Moment } from "./bad-moment.js";
 import { fileURLToPath } from "node:url";
 import { probeBrowserClient, BROWSER_ORIGIN } from "../src/browser-client.js";
 import { startDouble } from "../src/double.js";
@@ -15,6 +17,7 @@ import { startHardenedServer } from "../example/hardened-server.js";
 import { startExample } from "../example/server.js";
 import { fetchNoFollow } from "../src/nofollow.js";
 import { withPorts, type CliResult } from "./ports.js";
+import { behind as relayed } from "../src/upstream.js";
 
 type Started = { url: string; close(): Promise<void> };
 
@@ -31,7 +34,7 @@ function behind(change: (method: string, headers: Record<string, string>) => voi
     const front = http.createServer(async (rq, rs) => {
       const headers: Record<string, string> = {};
       for (const [k, v] of Object.entries(rq.headers)) if (typeof v === "string" && k !== "host" && k !== "connection") headers[k] = v;
-      const up = await fetchNoFollow(new URL(rq.url ?? "/", inner.url), { method: rq.method, headers });
+      const up = await fetchNoFollow(relayed(rq.url, inner.url), { method: rq.method, headers });
       const out: Record<string, string> = {};
       up.headers.forEach((v, k) => { if (k !== "content-length" && k !== "transfer-encoding") out[k] = v; });
       change(rq.method ?? "GET", out);
@@ -112,18 +115,46 @@ async function probeStock(...flags: string[]): Promise<{ code: number | null; id
     return { code: r.code, ids: run.results.map((x) => String(x.check).split(" ")[0]!), results: run.results };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
-const ELEVEN = ["R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"];
+// R0 to R10, and R37 since XC-453, which needs no flag either
+const PLAIN = ["R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R37"];
 
 test("a probe run without the flag has the same checks and the same exit code as before", async () => {
   const r = await probeStock();
-  assert.deepEqual(r.ids, ELEVEN);
+  assert.deepEqual(r.ids, PLAIN);
   assert.equal(r.code, 0);
 });
 
 test("a failing R32 with the flag leaves the exit code as it was", async () => {
   const r = await probeStock("--browser");
-  assert.deepEqual(r.ids, [...ELEVEN, "R32"]);
+  assert.deepEqual(r.ids, [...PLAIN, "R32"]);
   const r32 = r.results[r.results.length - 1];
   assert.deepEqual([r32.pass, r32.status, r32.severity], [false, "fail", "warning"]);
   assert.equal(r.code, 0, "the stock example passes R0 to R10, and a warning never fails a run");
+});
+
+async function beside(start: (facilitator: string) => Promise<Started>, moment: Moment) {
+  const double = await startDouble(0), server = await start(double.url), f = await badMoment(new URL(server.url).origin, moment);
+  try { const [r] = await probeBrowserClient(f.base + new URL(server.url).pathname, double); assert.equal(f.hits(), 1); return { r, d: r.detail as any }; } finally { await f.close(); await server.close(); await double.close(); }
+}
+const preflight: Moment["hit"] = (q) => q.method === "OPTIONS", paidOne: Moment["hit"] = (q) => q.paid;
+test("R32 fails no sound server for an error, a limit or silence: it is not graded, and the reason names the step and the status", async () => {
+  for (const [status, says] of [[503, "HTTP 503"], [429, "HTTP 429"], [0, "no answer came"]] as const) for (const way of ["before", "behind"] as const) {
+    const a = await beside((f) => startHardenedServer(f), { status, way, hit: preflight }), b = await beside((f) => startHardenedServer(f), { status, way, hit: paidOne });
+    assert.deepEqual([a.r.status, b.r.status], ["unsupported", "unsupported"], JSON.stringify([a.r, b.r]));
+    assert.ok(a.d.reason.startsWith(`the preflight (OPTIONS) got no word: ${says}. `), a.d.reason);
+    assert.ok(b.d.reason.startsWith(`the paid request was not served (${says}), so the exposure`), b.d.reason);
+  }
+  for (const status of [404, 405, 501, 302]) {
+    const { r, d } = await beside((f) => startHardenedServer(f), { status, hit: preflight });
+    assert.deepEqual([r.status, d.problems], ["fail", [`the preflight (OPTIONS) was answered ${status}, not 2xx`]], "a plain word on OPTIONS, and a browser goes by it");
+  }
+});
+test("R32 catches headers that a page can't read also when the preflight or the paid request gets an error", async () => {
+  const hides = behind((_m, h) => { delete h["access-control-expose-headers"]; });
+  for (const hit of [preflight, paidOne]) {
+    const { r, d } = await beside(hides, { status: 503, hit });
+    assert.deepEqual([r.status, r.severity], ["fail", "warning"], JSON.stringify(r));
+    assert.match(d.problems[0], /the 402 does not expose PAYMENT-REQUIRED/);
+    assert.match(d.not_seen[0], /503/);
+  }
 });

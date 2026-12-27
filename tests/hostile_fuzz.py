@@ -255,14 +255,17 @@ def fuzz() -> None:
 
     def main(argv: list[str], site: Site) -> None:
         """The command line's own main() with the network replaced by a table: what a user's run does with the answer,
-        to the last line it prints. Its output is thrown away; an exception, or an exit that is not 0 or 1, is the finding."""
+        to the last line it prints. Its output is thrown away; an exception, or an exit that is not 0 or 1, is the finding.
+        One more ending is no finding: 2 where the run says that NOTHING WAS GRADED, which is what a hostile answer that
+        leaves no check anything to look at ends in; a 2 without that line is one."""
         pacing.urlopen_no_redirect = site
+        said = io.StringIO()
         try:
-            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(said):
                 rc = C.main(argv)
         finally:
             pacing.urlopen_no_redirect = real_open
-        if rc not in (0, 1):
+        if rc not in (0, 1) and not (rc == 2 and "NOTHING WAS GRADED (exit 2)" in said.getvalue()):
             raise RuntimeError(f"x402conf {argv[0]} ended with exit code {rc}")
 
     def resource(get: tuple[int, dict[str, str], bytes], wk: tuple[int, dict[str, str], bytes] = good_wk) -> None:

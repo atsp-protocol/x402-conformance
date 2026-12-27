@@ -8,7 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SHA = /^[0-9a-f]{40}$/;
-const OURS = ["src/x402conf/source_commit.py", "tools/source_commit.py", "ts/src/source-commit.ts"];
+export const OURS = ["src/x402conf/source_commit.py", "tools/source_commit.py", "ts/src/source-commit.ts"];
 const HERE = dirname(fileURLToPath(import.meta.url));   // ts/dist/src in a checkout, dist/src in the package
 
 function git(root: string, ...args: string[]): string | null {
@@ -28,7 +28,7 @@ export function sourceCommit(here: string = HERE): string | null {
   // the package has the file beside this module; the hosted image is built from ts/src and has it there
   for (const p of [join(here, "source-commit.txt"), resolve(here, "../../src/source-commit.txt")]) {
     try {
-      const text = readFileSync(p, "utf8").trim();
+      const text = readFileSync(p, "utf8").trim().split(/\s+/)[0];   // a second word says whether it is a release (fix-page.ts)
       return SHA.test(text) ? text : null;
     } catch { /* not there */ }
   }

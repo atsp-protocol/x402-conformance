@@ -8,6 +8,7 @@ This is test code, not a wallet: it is slow and makes no attempt to be constant-
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import hmac
 import secrets
@@ -24,39 +25,40 @@ _ROT = [[0, 36, 3, 41, 18], [1, 44, 10, 45, 2], [62, 6, 43, 15, 61], [28, 55, 25
 _M64 = (1 << 64) - 1
 
 
-def _rol(x: int, n: int) -> int:
-    return ((x << n) | (x >> (64 - n))) & _M64 if n else x
+# The state is one list, a[x + 5y]. Rho and pi: for each new lane the old one, and how far it is turned left and right.
+_LANES = [(x + 5 * y, _ROT[x][y], 64 - _ROT[x][y]) for nx, ny in ((i % 5, i // 5) for i in range(25))
+          for x in range(5) for y in range(5) if (y, (2 * x + 3 * y) % 5) == (nx, ny)]
+_CHI = [(i, i - i % 5 + (i + 1) % 5, i - i % 5 + (i + 2) % 5) for i in range(25)]
 
 
-def _keccak_f(a: list[list[int]]) -> None:
+def _keccak_f(a: list[int]) -> list[int]:
     for rc in _RC:
-        c = [a[x][0] ^ a[x][1] ^ a[x][2] ^ a[x][3] ^ a[x][4] for x in range(5)]
-        d = [c[(x - 1) % 5] ^ _rol(c[(x + 1) % 5], 1) for x in range(5)]
-        for x in range(5):
-            for y in range(5):
-                a[x][y] ^= d[x]
-        b = [[0] * 5 for _ in range(5)]
-        for x in range(5):
-            for y in range(5):
-                b[y][(2 * x + 3 * y) % 5] = _rol(a[x][y], _ROT[x][y])
-        for x in range(5):
-            for y in range(5):
-                a[x][y] = b[x][y] ^ ((~b[(x + 1) % 5][y]) & b[(x + 2) % 5][y])
-        a[0][0] ^= rc
+        c0, c1, c2, c3, c4 = (a[x] ^ a[x + 5] ^ a[x + 10] ^ a[x + 15] ^ a[x + 20] for x in range(5))
+        d = (c4 ^ (c1 << 1 & _M64 | c1 >> 63), c0 ^ (c2 << 1 & _M64 | c2 >> 63), c1 ^ (c3 << 1 & _M64 | c3 >> 63),
+             c2 ^ (c4 << 1 & _M64 | c4 >> 63), c3 ^ (c0 << 1 & _M64 | c0 >> 63)) * 5
+        a = [v ^ w for v, w in zip(a, d, strict=True)]
+        b = [a[i] << left & _M64 | a[i] >> right for i, left, right in _LANES]
+        a = [b[i] ^ (b[k] & ~b[j]) for i, j, k in _CHI]
+        a[0] ^= rc
+    return a
 
 
 def keccak256(data: bytes) -> bytes:
+    return _keccak256(bytes(data))
+
+
+@functools.lru_cache(maxsize=4096)   # the same type names, domains and addresses are hashed again for each signature
+def _keccak256(data: bytes) -> bytes:
     rate = 136
     msg = bytearray(data) + b"\x01"
     msg += b"\x00" * (-len(msg) % rate)
     msg[-1] |= 0x80
-    a = [[0] * 5 for _ in range(5)]
+    a = [0] * 25
     for off in range(0, len(msg), rate):
-        block = msg[off:off + rate]
         for i in range(rate // 8):
-            a[i % 5][i // 5] ^= int.from_bytes(block[8 * i:8 * i + 8], "little")
-        _keccak_f(a)
-    return b"".join(a[i % 5][i // 5].to_bytes(8, "little") for i in range(4))
+            a[i] ^= int.from_bytes(msg[off + 8 * i:off + 8 * i + 8], "little")
+        a = _keccak_f(a)
+    return b"".join(v.to_bytes(8, "little") for v in a[:4])
 
 
 # ---------------- secp256k1 ----------------
@@ -82,7 +84,7 @@ def _add(p: Point, q: Point) -> Point:
     return x, (lam * (p[0] - x) - p[1]) % P
 
 
-def _mul(k: int, p: Point) -> Point:
+def _mul_by_adding(k: int, p: Point) -> Point:
     r: Point = None
     while k:
         if k & 1:
@@ -90,6 +92,45 @@ def _mul(k: int, p: Point) -> Point:
         p = _add(p, p)
         k >>= 1
     return r
+
+
+def _mul(k: int, p: Point) -> Point:
+    """k times p, in Jacobian coordinates (x = X/Z^2, y = Y/Z^3): one division at the end, not one for each step."""
+    if k < 0:
+        raise ValueError("a point is taken 0 times or more, never a negative number of times")
+    if p is None:
+        return None
+    px, py = p
+    if not (0 <= px < P and 0 <= py < P) or (py * py - px * px * px - 7) % P:
+        return _mul_by_adding(k, p)   # no point of the curve as it is written: what plain adding makes of it
+    x, y, z = 0, 1, 0   # z == 0: the point at infinity
+    for bit in bin(k)[2:] if k else "":
+        if z:   # twice (x, y, z); no point of this curve has y == 0
+            yy = y * y % P
+            s = 4 * x * yy % P
+            m = 3 * x * x % P
+            z = 2 * y * z % P
+            x = (m * m - 2 * s) % P
+            y = (m * (s - x) - 8 * yy * yy) % P
+        if bit == "1":
+            if not z:
+                x, y, z = px, py, 1
+                continue
+            zz = z * z % P
+            h, r = (px * zz - x) % P, (py * zz * z - y) % P
+            if h == 0:   # the same x: the same point, or its opposite
+                q = _add((px, py), (px, py)) if r == 0 else None
+                x, y, z = (*q, 1) if q else (0, 1, 0)
+                continue
+            hh = h * h % P
+            hhh, v = h * hh % P, x * hh % P
+            z = z * h % P
+            x = (r * r - hhh - 2 * v) % P
+            y = (r * (v - x) - y * hhh) % P
+    if not z:
+        return None
+    inv = pow(z, -1, P)
+    return x * inv * inv % P, y * inv * inv * inv % P
 
 
 def address_of(pub: Point) -> str:

@@ -297,6 +297,8 @@ class FailChangesNothing(unittest.TestCase):
                            "hook": True, "reruns": True},
                "source_issue": ISSUE, "evidence": None, "tier": None, "attestation": None,
                "program_start": "2026-06-01", "program_end": "2026-12-01"}
+        numbers = {"example-pay": {"repository": "example/example-pay", "repository_number": 101, "owner_number": 202}}
+        Path(root, "matrix", "repository-numbers.json").write_text(json.dumps(numbers))   # XC-446
         rp = Path(root, "matrix", "rows", "example-pay.json")
         rp.write_text(json.dumps(row, indent=1) + "\n")
         bundle = Path(root, "bundle")

@@ -16,7 +16,7 @@
    "S5"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "python"
  },
@@ -67,12 +67,13 @@
       "kind": {
        "x402Version": 2,
        "scheme": "exact",
-       "network": "x402conf:advertised-only"
+       "network": "<text, 24 characters>"
       },
-      "answer": "raised KeyError",
+      "answer": "raised <word>",
       "structured": false
      }
     ],
+    "grades": "<text, 66 characters>",
     "error": "1 advertised kind(s) got no structured /verify answer"
    }
   }

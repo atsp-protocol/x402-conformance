@@ -1,0 +1,6 @@
+{
+  "name": "x402-conformance-workflow-parser",
+  "private": true,
+  "description": "GitHub's own workflow parser, pinned, for check.mjs in CI. It is part of no package.",
+  "dependencies": { "@actions/workflow-parser": "0.3.62" }
+}

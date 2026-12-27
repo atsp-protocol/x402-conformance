@@ -391,6 +391,11 @@ def main(argv: list[str]) -> int:
                                  "--root", root]).returncode
     print(f"row_from_evidence: {ROWS}/{row} written" + (f", tier {tier}" if tier else "")
           + "; commit it with docs/MATRIX.md, docs/compat-matrix.json and the badge")
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import attestation as A  # noqa: PLC0415
+    rowfile = os.path.join(root, "matrix", "rows", f"{row}.json")
+    if os.path.isfile(rowfile) and (said := A.hint(json.load(open(rowfile, encoding="utf-8")), root)):
+        print(f"row_from_evidence: {said}")   # XC-446: printed for a person, never written
     if rc == 0 and "--pr" in argv:
         rc = open_pr(root, row, tier)
     return rc

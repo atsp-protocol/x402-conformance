@@ -1,6 +1,7 @@
 // XC-348: P14, the request a route is declared to take reaches the 402. A seller that refuses an empty or invalid body
 // with 400 before it asks for payment does right, so P14 applies only when the caller declares the request: a method
 // that takes a body, and that body. tests/test_payment_first.py holds the Python check to the same answers.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -23,7 +24,7 @@ async function serve(declared = 402, head = "402") {
   const seen: [string, string][] = [];
   const srv = http.createServer(async (rq, rs) => {
     let raw = "";
-    for await (const c of rq) raw += c;
+    try { for await (const c of rq) raw += c; } catch { return; }
     seen.push([rq.method ?? "", raw]);
     const answer = (status: number, headers: Record<string, string>, body = "{}") => {
       rs.writeHead(status, { "content-type": "application/json", ...headers });

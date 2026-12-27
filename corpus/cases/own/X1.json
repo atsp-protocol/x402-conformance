@@ -16,11 +16,11 @@
    "X1"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "typescript",
   "sdk": "@x402/core",
-  "sdk_version": "2.34.0"
+  "sdk_version": "2.35.0"
  },
  "results": [
   {
@@ -29,7 +29,7 @@
    "status": "fail",
    "severity": "error",
    "detail": {
-    "tool": "forecast",
+    "tool": "<text, 8 characters>",
     "status": 200,
     "initialized": true,
     "is_error": true,
@@ -39,8 +39,8 @@
      "isError": true,
      "content": [
       {
-       "type": "text",
-       "text": "{\"x402Version\":2,\"error\":\"Payment required to access this resource\",\"resource\":{\"url\":\"<url>\",\"description\":\"A short forecast\",\"mimeType\":\"application/json\"},\"accepts\":[{\"scheme\":\"exact\",\"network\":\"solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1\",\"amount\":\"10000\",\"asset\":\"4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYP"
+       "type": "<text, 4 characters>",
+       "text": "<text, 474 characters>"
       }
      ]
     }

@@ -10,17 +10,18 @@
 // 2xx), or names the transaction (in PAYMENT-RESPONSE or the body), and fails when it does neither. Without a hook,
 // R25 is unsupported. It sends nothing beyond loopback and the URL it is given.
 import { randomBytes } from "node:crypto";
-import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
+import { decodePaymentRequiredHeader, decodePaymentResponseHeader } from "@x402/core/http";
 import { BASE_SEPOLIA, DEVNET, NETWORKS, type Double, type Network } from "./double.js";
-import type { Result } from "./probe.js";
+import { refuseRoute, routeInit, tagMethod, type Result, type RouteRequest } from "./probe.js";
+import { answered, noWord } from "./no-word.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 import { isLoopback } from "./pace.js";
 import { userAgent, type Via } from "./report.js";
-import { type OperatorPermission, signedExactPayload, whyNotPaid } from "./signer.js";
+import { encodePaymentSignatureHeader, type OperatorPermission, signedExactPayload, whyNotPaid } from "./signer.js";
 
 export const R25 = "R25 a server that fails after a successful settlement serves the content or names the transaction";
 
-export interface SettleFaultOptions extends OperatorPermission {
+export interface SettleFaultOptions extends OperatorPermission, RouteRequest {
   /** The server's fault hook: a loopback URL that, on a POST, makes its next step after a settlement fail. */
   hook?: string;
   /** Which entry point runs the probe; it goes into the User-Agent only. */
@@ -33,11 +34,11 @@ export interface SettleFaultOptions extends OperatorPermission {
 const unsupported = (detail: Record<string, unknown>): Result[] =>
   [{ check: R25, pass: false, status: "unsupported", detail }];
 
-async function send(url: string, headers: Record<string, string>, ms: number, init: RequestInit = {}) {
+async function send(url: string, ms: number, init: RequestInit) {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), ms);
   try {
-    const r = await fetchNoFollow(url, { ...init, headers, signal: ac.signal });
+    const r = await fetchNoFollow(url, { ...init, signal: ac.signal });
     const h: Record<string, string> = {};
     r.headers.forEach((v, k) => { h[k] = v; });
     return { status: r.status, headers: h, body: (await r.text()).slice(0, 65536), error: "" };
@@ -57,17 +58,22 @@ function payloadFor(network: string, accepted: any): Record<string, unknown> {
 
 /** Runs R25 against url (a paid route pointed at double), arming the server's fault hook through the double. */
 export async function probeSettleFault(url: string, double: Double, opts: SettleFaultOptions = {}): Promise<Result[]> {
+  refuseRoute(url, opts);
+  return tagMethod(await run(url, double, opts), opts);
+}
+
+async function run(url: string, double: Double, opts: SettleFaultOptions): Promise<Result[]> {
   const ua = { "user-agent": userAgent(opts.via ?? "library") };
   const ms = opts.deadlineMs ?? 30_000;
   if (!opts.hook) {
     return unsupported({ reason: "R25 needs your server's fault hook (a loopback URL that makes the next step after a "
-      + "settlement fail when it receives a POST); none was given, so nothing was tested" });
+      + "settlement fail when it receives a POST: --fault-hook URL); none was given, so nothing was tested" });
   }
   if (!isLoopback(opts.hook)) {
     return unsupported({ reason: `the fault hook ${opts.hook} is not on loopback; R25 sends it nothing`, hook: opts.hook });
   }
   double.mode = "reference";
-  const unpaid = await send(url, ua, ms);
+  const unpaid = await send(url, ms, routeInit(opts, ua));
   if (isRedirect(unpaid.status)) return unsupported(redirectDetail(unpaid.status, unpaid.headers.location));
   let required: any = null;
   try { required = unpaid.headers["payment-required"] ? decodePaymentRequiredHeader(unpaid.headers["payment-required"]) : null; }
@@ -78,6 +84,7 @@ export async function probeSettleFault(url: string, double: Double, opts: Settle
     accepted = required?.accepts?.find((a: any) => a.network === n && a.scheme === "exact");
     if (accepted) break;
   }
+  if (noWord(unpaid.status)) return unsupported({ status: unpaid.status, reason: `the unpaid request got no more than this: ${answered(unpaid.status)}. That is no word on the price, so nothing was paid` });
   if (unpaid.status !== 402 || !required || !accepted) {
     return [{ check: R25, pass: false, status: required && !accepted ? "unsupported" : "fail",
       detail: { status: unpaid.status, note: required && !accepted
@@ -93,11 +100,11 @@ export async function probeSettleFault(url: string, double: Double, opts: Settle
   const before = double.successes.length;
   double.mode = "settle_fault";
   double.faultHook = async () => {
-    const a = await send(opts.hook!, ua, ms, { method: "POST" });
+    const a = await send(opts.hook!, ms, { method: "POST", headers: ua });
     armed = { status: a.status, error: a.error };
   };
   let paid;
-  try { paid = await send(url, { ...ua, "PAYMENT-SIGNATURE": header }, ms); }
+  try { paid = await send(url, ms, routeInit(opts, { ...ua, "PAYMENT-SIGNATURE": header })); }
   finally { double.faultHook = undefined; double.mode = "reference"; }
   const settled = double.successes.slice(before);
   const hookAnswer = armed as { status: number; error: string } | null;

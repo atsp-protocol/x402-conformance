@@ -29,10 +29,10 @@
    "status": "fail",
    "severity": "error",
    "detail": {
-    "cheaper_body": "{\"tier\":\"cheap\"}",
-    "dearer_body": "{\"tier\":\"pro\"}",
+    "cheaper_body": "<text, 16 characters>",
+    "dearer_body": "<text, 14 characters>",
     "status": 200,
-    "body": "{\"content\":\"paid\",\"serial\":3}",
+    "body": "<text, 29 characters>",
     "settles": 1,
     "facilitator_calls": {
      "verify": 1,

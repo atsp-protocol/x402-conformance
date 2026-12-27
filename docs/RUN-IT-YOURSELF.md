@@ -7,12 +7,12 @@ one unpaid HEAD for R16a, only with the operator's permission).
 
 ## CLI
 
-Try it first against the bundled mock: no project, no wallet, no chain.
+Try it first against the bundled mock: no project, no wallet, no chain. In a clone of this repository: inside `ts/` of a clone `npx -y x402-conformance-svm` finds that folder and not the published package, and ends with "command not found" (127). Go one folder up, or run the build itself, `node ts/dist/src/cli.js`.
 
 <!-- runnable: cli subst="npx -y x402-conformance-svm=node ts/dist/src/cli.js;pipx run --spec x402-conformance x402conf=python3 -m x402conf" -->
 ```
 npx -y x402-conformance-svm demo                       # R0-R10 against a bundled mock resource server
-pipx run --spec x402-conformance x402conf demo         # S0-S4, P1-P7 and the F1-F23, F3a, F14a and S5 self-test against a bundled mock
+pipx run --spec x402-conformance x402conf demo         # S0-S4, P1-P7, P11, P12 on a mock, then the offline self-test: F1-F15, F20-F24, F3a, F14a, S5
 ```
 
 Then your own server, on loopback, behind the facilitator double (Solana devnet or Base Sepolia ids):
@@ -24,7 +24,7 @@ npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start 
 Or the unpaid 402 of your public testnet endpoint (one GET, paced, never pays):
 
 ```
-pipx run --spec x402-conformance x402conf resource --min-interval 5 --max-requests 3 https://sandbox.example.com/paid
+pipx run --spec x402-conformance x402conf resource --min-interval 5 --max-requests 3 https://sandbox.example.com/paid --fail-on-error
 ```
 
 ## GitHub Action
@@ -76,7 +76,7 @@ jobs:
 
 The job summary lists every check and ends with the "Tested with x402-conformance" line and the version. The
 `evidence`, `row`, `attest` and `not-applicable` inputs came in 1.7.0, so every 2.x release has them: follow `@v2`, or
-pin one (`@v2.1.0`); an attestation made with `@main` is listed with the suite version it was tested with until a release is pinned. To hand your own report to somebody else: [Sign your own report](USING.md#sign-your-own-report).
+pin one (`@v2.2.0`); an attestation made with `@main` is listed with the suite version it was tested with until a release is pinned. To hand your own report to somebody else: [Sign your own report](USING.md#sign-your-own-report).
 
 ## MCP
 

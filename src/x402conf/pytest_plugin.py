@@ -29,6 +29,7 @@ import pytest
 from . import __version__
 from . import cli as C
 from . import harness as H
+from . import known_faults as KF
 
 VIA = "pytest"
 
@@ -162,15 +163,39 @@ def pytest_terminal_summary(terminalreporter: Any, exitstatus: int, config: pyte
     tr.section("x402-conformance")
     tr.write_line(f"{len(reports)} run(s), {len(failed)} with failures. Corpus of known x402 failures: "
                   f"{C.LINKS['corpus']}")
+    # XC-483: this summary is a closing line of the suite too, and a run that passed prints no footer of its own. Each
+    # warning of each run stands in a line here, with the address it is about; the closing line counts them; and the
+    # badge is offered only when no run has a reason against it.
+    warned = [(str(r.get("target", "")), w) for r in reports for w in C.warnings_of(r.get("results") or [])]
+    for (target, _), line in zip(warned, C.warning_lines([w for _, w in warned]), strict=True):
+        tr.write_line(f"{line} [{target}]")
+    for line in dict.fromkeys(x for r in reports for x in KF.lines(r.get("results") or [])):   # XC-479: beside which line
+        tr.write_line(line)
+    stands = C.standing([w for _, w in warned])
     if failed and config.getoption("x402_share"):
         directory = config.getoption("x402_report_dir") or "."
         os.makedirs(directory, exist_ok=True)
         for path, link in C.write_cases(failed, directory):
             if link:
                 tr.write_line(f"anonymised case: {path}. Review it, then submit it here (nothing was sent): {link}")
+        beside = C.beside_a_failure([x for r in reports for x in r.get("results") or []])
+        if beside:
+            tr.write_line(beside.strip())
     elif failed:
         tr.write_line("Share a failure as an anonymised corpus case (opt-in): re-run with --x402-share, or "
-                      f"{C.LINKS['contribute']}")
+                      f"{C.LINKS['contribute']}"
+                      + C.beside_a_failure([x for r in reports for x in r.get("results") or []]))
     else:
-        tr.write_line(f"All passed. Add the badge to your README: {C.LINKS['badge']}")
+        # every run's own reason against the badge, the warnings apart: they are counted once, over all runs
+        other = list(dict.fromkeys(why for r in reports if (why := C.why_no_badge(r))
+                                   and why != C.standing(C.warnings_of(r.get("results") or []))))
+        if other:
+            tr.write_line(f"No badge: {'; '.join(other)}." + (f" And {stands}." if stands else ""))
+        elif stands:
+            tr.write_line(f"No badge: {stands}. A warning fails no run: the verdict and the exit code are what they are "
+                          "without it. Read it before you ship.")
+        else:
+            tr.write_line(f"All passed. Add the badge to your README: {C.LINKS['badge']}")
+    for line in KF.closing(KF.member([__version__])):
+        tr.write_line(line)
     tr.write_line(C.CI_LINE)

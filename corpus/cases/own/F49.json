@@ -1,0 +1,48 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "`/verify` refuses a payment whose signature is sound and whose payer doesn't have the money; the same from a payer with the money is taken",
+ "fix": "docs/FIXES.md#f49",
+ "failed_ids": [
+  "F49"
+ ],
+ "regression": {
+  "control": "py:tests.test_facilitator_command.Purse.test_the_sound_one_says_no_to_an_empty_purse_and_yes_to_a_full",
+  "faulty": "py:tests.test_facilitator_command.Purse.test_a_yes_to_a_payer_whose_empty_purse_was_read_is_warned",
+  "expect_failed": [
+   "F49"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F49",
+   "check": "`/verify` refuses a payment whose signature is sound and whose payer doesn't have the money; the same from a payer with the money is taken",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "cases": {
+     "a_payer_without_the_money": {
+      "http": 200,
+      "isValid": true,
+      "invalidReason": null,
+      "said": "<text, 5 characters>"
+     },
+     "the_payer_with_the_money": {
+      "http": 200,
+      "isValid": true,
+      "invalidReason": null,
+      "said": "<text, 5 characters>"
+     }
+    },
+    "error": "/verify asked for the payer's balance, or tried the transfer, heard that the money isn't there, and said yes"
+   }
+  }
+ ]
+}

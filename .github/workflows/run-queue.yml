@@ -256,7 +256,7 @@ jobs:
           python3 tools/run_queue.py publish --bundle "$RUNNER_TEMP/bundle" --slug "$SLUG" --ref "$REF" --version "$VERSION"
           branch="matrix-run/$SLUG-$VERSION"
           git checkout -q -b "$branch"
-          git add matrix/rows docs/MATRIX.md docs/compat-matrix.json docs/site/badge docs/site/matrix evidence/impl-matrix
+          git add matrix/rows docs/MATRIX.md docs/LAUNCH.md docs/compat-matrix.json docs/site/badge docs/site/matrix evidence/impl-matrix
           git diff --cached --quiet && { echo "no change to the row"; exit 0; }
           git commit -qm "Free run: $SLUG $VERSION"
           git push -q origin "$branch"
@@ -338,7 +338,7 @@ jobs:
             for i in 1 2 3; do git push -q origin HEAD:run-queue && break; git pull -q --rebase origin run-queue; done)
           branch="matrix-attest/$SLUG-$REF"
           git checkout -q -b "$branch"
-          git add matrix/rows matrix/attestations docs/MATRIX.md docs/site/badge docs/site/matrix
+          git add matrix/rows matrix/attestations docs/MATRIX.md docs/LAUNCH.md docs/site/badge docs/site/matrix
           git diff --cached --quiet && { echo "no change to the row"; exit 0; }
           git commit -qm "Full suite (self-hosted): $SLUG $REF, verified attestation"
           git push -q origin "$branch"

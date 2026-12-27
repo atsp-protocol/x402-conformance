@@ -8,6 +8,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -30,6 +31,16 @@ class Classification(unittest.TestCase):
         self.assertEqual(problems(TABLE, CATALOG, ROOT), [])
         self.assertEqual(sum(TABLE["counts"].values()), len(CATALOG))
         self.assertTrue(TABLE["counts"]["normative"] and TABLE["counts"]["hardening"])
+
+    def test_what_normative_means_is_said_in_one_way(self) -> None:
+        means = "by a MUST, a required field or a plain statement of the protocol"
+        for name in ("src/x402conf/spec.py", "docs/COVERAGE.md", "docs/GUIDE.md", "docs/ROADMAP.md", "docs/TRACEABILITY.md"):
+            text = " ".join((Path(ROOT) / name).read_text(encoding="utf-8").replace("\n# ", " ").split())
+            self.assertIn(means, text, name)
+            self.assertNotRegex(text, r"normative.{0,20}(the spec says MUST|a MUST or SHOULD)", name)
+
+    def test_r22_rests_on_no_rule_of_x402(self) -> None:
+        self.assertEqual(CATALOG["R22"]["profile"], "resilience")
 
     def test_an_unclassified_check_fails(self) -> None:
         t = copy.deepcopy(TABLE)

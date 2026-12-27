@@ -1,7 +1,7 @@
 """Polite pacing for live targets.
 
 Every request the CLI sends to a live target goes through one Pacer: at least `min_interval` seconds between the
-start of one request and the next (5 s by default), at most `max_requests` requests in the run when a cap is set, and
+answer to one request and the next (5 s by default), at most `max_requests` requests in the run when a cap is set, and
 one log line per request on stderr. Loopback targets (127.0.0.0/8, ::1, localhost) are counted and logged but not
 spaced, so local servers and CI runs are not slowed down. A request that would go over the cap is not sent:
 RequestBudgetExceeded is raised before anything leaves the machine, and the caller reports the target as skipped.
@@ -11,6 +11,7 @@ was no answer."""
 
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import sys
 import threading
@@ -32,7 +33,68 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-_NO_REDIRECT = urllib.request.build_opener(_NoRedirect)
+class _UntilTheBlankLine:
+    """The connection's file while the head of an answer is read. A line without its end is a connection that closed inside the
+    head: http.client takes such a head for a finished one, so half a status line was graded as the answer it began to be."""
+
+    def __init__(self, fp: Any) -> None:
+        self._fp, self._begun = fp, False
+
+    def readline(self, *a: Any) -> bytes:
+        line: bytes = self._fp.readline(*a)
+        if (line or self._begun) and not line.endswith(b"\n") and len(line) < (a[0] if a else 65537):
+            raise ConnectionAbortedError("the connection was closed inside the head of the answer")
+        self._begun = True
+        return line
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._fp, name)
+
+
+class _WholeHead(http.client.HTTPResponse):
+    def begin(self) -> None:
+        if self.headers is not None:   # begun before, as in the base class
+            return
+        fp = self.fp
+        self.fp = _UntilTheBlankLine(fp)
+        try:
+            super().begin()
+        finally:
+            if self.fp is not None:       # the base class lets go of it when no body follows
+                self.fp = fp
+
+
+class _HTTP(http.client.HTTPConnection):
+    response_class = _WholeHead
+
+
+class _HTTPS(http.client.HTTPSConnection):
+    response_class = _WholeHead
+
+
+class _HTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req: Any) -> Any:
+        return self.do_open(_HTTP, req)
+
+
+class _HTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req: Any) -> Any:
+        return self.do_open(_HTTPS, req, context=self._context)  # type: ignore[attr-defined]
+
+
+_NO_REDIRECT = urllib.request.build_opener(_NoRedirect, _HTTPHandler, _HTTPSHandler)
+
+
+def whole(headers: Any, body: bytes, most: int, status: int, method: str = "GET") -> bytes:
+    """The body, or IncompleteRead when the connection closed before as much came as content-length says: read with a limit,
+    http.client gives what came and says nothing. An answer to HEAD, a 204 and a 304 have no body, whatever length they name
+    (RFC 9110, 8.6)."""
+    if method == "HEAD" or status in (204, 304):
+        return body
+    said = str((headers.get("content-length") if headers else None) or "").strip()
+    if said.isascii() and said.isdigit() and len(body) < min(int(said), most):
+        raise http.client.IncompleteRead(body, int(said) - len(body))
+    return body
 
 _LEFT = threading.local()   # .at: when the last paced request of this thread left, after its wait
 
@@ -147,6 +209,8 @@ class Pacer:
             except Exception as e:
                 entry["error"] = no_answer(e)
                 raise
+            finally:   # the next one counts from the answer: a slow connection here and a fast one there arrive no closer
+                self._last = self._clock()
             status = getattr(resp, "status", None)
             if status is None and hasattr(resp, "getcode"):
                 status = resp.getcode()

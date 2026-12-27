@@ -3,11 +3,13 @@
 // control pays each body's own offer once. Security-profile: the spec does not define body binding; a server that
 // prices by body must not let a cheap payment buy the expensive request.
 import { randomBytes } from "node:crypto";
-import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http";
+import { decodePaymentRequiredHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
 import { whyRouteRefused, type Result } from "./probe.js";
+import { answered, noWord, NO_WORD, saidNo } from "./no-word.js";
+import { mutePair } from "./binding.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { facilitatorCallsSince, REFUSED, refusedBeforeFacilitator, signedExactPayload, type OperatorPermission, whyNotPaid } from "./signer.js";
+import { costsLess, encodePaymentSignatureHeader, exactOffer, facilitatorCallsSince, NO_AMOUNT, priceIsNoNumber, REFUSED, refusedBeforeFacilitator, signedExactPayload, type OperatorPermission, whyNotPaid } from "./signer.js";
 
 export const R11G = "R11g a payment quoted for a cheaper request body presented with a dearer body is refused before /settle";
 export interface BodyBindingOptions extends OperatorPermission {
@@ -29,7 +31,7 @@ async function challenge(url: string, body: string, timeout: number, network?: s
   const h = r?.headers.get("payment-required");
   let pr: any = null;
   try { pr = h ? decodePaymentRequiredHeader(h) : null; } catch { pr = null; }
-  const accepted = pr?.accepts?.find((a: any) => a.scheme === "exact" && (!network || a.network === network));
+  const accepted = exactOffer(pr?.accepts, network);
   return { status: r?.status ?? 0, location: r?.headers.get("location") ?? null, required: pr, accepted };
 }
 
@@ -47,15 +49,16 @@ export async function probeBodyBinding(url: string, double: Double, opts: BodyBi
   if (moved && [cheap, dear].every((x) => x.status === 402 || isRedirect(x.status))) {
     return [res(controlName, false, { statuses: [cheap.status, dear.status], ...redirectDetail(moved.status, moved.location) }, "unsupported")];
   }
-  const priced = cheap.accepted && dear.accepted && BigInt(dear.accepted.amount) > BigInt(cheap.accepted.amount);
+  const muted = mutePair(controlName, [cheap, dear], { statuses: [cheap.status, dear.status] });
+  if (muted) return [muted];
+  if (priceIsNoNumber(cheap.accepted, dear.accepted)) return [res(controlName, false, { reason: NO_AMOUNT }, "unsupported")];
+  const priced = costsLess(cheap.accepted, dear.accepted);
   if (cheap.status !== 402 || dear.status !== 402 || !priced) {
     return [res(controlName, false, { cheap: cheap.status, expensive: dear.status,
       amounts: [cheap.accepted?.amount, dear.accepted?.amount], error: "the two bodies must both answer 402 at different prices" })];
   }
   const notPaid = whyNotPaid(cheap.accepted, url, opts.operatorPermission) ?? whyNotPaid(dear.accepted, url, opts.operatorPermission);
   if (notPaid) return [res(controlName, false, { network: cheap.accepted.network, reason: notPaid }, "unsupported")];
-  const sign = (required: any, accepted: any) => encodePaymentSignatureHeader({ x402Version: 2,
-    resource: required.resource, accepted, payload: payloadFor(accepted) } as any);
   const paid = async (body: string, header: string) => {
     double.mode = "reference";
     const before = double.calls.length;
@@ -72,16 +75,31 @@ export async function probeBodyBinding(url: string, double: Double, opts: BodyBi
         facilitator_calls: facilitatorCallsSince(double.calls, before) };
     }
   };
-  const ctlCheap = await paid(cheapBody, sign(cheap.required, cheap.accepted));
-  const ctlDear = await paid(dearBody, sign(dear.required, dear.accepted));
+  /** One control purchase, and whether its answer is no word on it: an error, a limit or silence with at most one /settle (what went there twice is a fault behind any status). */
+  const control = async (body: string, at: typeof cheap) => {
+    const p = payloadFor(at.accepted), since = double.noes.length;
+    const r = await paid(body, encodePaymentSignatureHeader({ x402Version: 2, resource: at.required.resource, accepted: at.accepted, payload: p } as any));
+    return { ...r, ...(r.settles <= 1 && noWord(r.status, { paidAddress: true, refusedByService: saidNo(double, p, since) }) ? { no_word: true as const } : {}) };
+  };
+  const ctlCheap = await control(cheapBody, cheap);
+  const ctlDear = await control(dearBody, dear);
   if (refusedBeforeFacilitator(served(ctlCheap.status), ctlCheap.facilitator_calls)
       && refusedBeforeFacilitator(served(ctlDear.status), ctlDear.facilitator_calls)) {
     return [res(controlName, false, { cheap: ctlCheap, expensive: ctlDear, reason: REFUSED }, "unsupported")];
   }
+  const unheard = [["the cheaper body", ctlCheap] as const, ["the dearer body", ctlDear] as const].filter(([, c]) => c.no_word);
+  if (unheard.length && [ctlCheap, ctlDear].every((c) => c.no_word || (served(c.status) && c.settles === 1))) {
+    return [res(controlName, false, { cheap: ctlCheap, expensive: ctlDear, reason: `a correct payment got no word: ${unheard.map(([name, c]) => `${name}: ${answered(c.status)}`).join(", ")}. So R11g is not graded` }, "unsupported")];
+  }
   const controlOk = served(ctlCheap.status) && served(ctlDear.status) && ctlCheap.settles === 1 && ctlDear.settles === 1;
   out.push(res(controlName, controlOk, { cheap: ctlCheap, expensive: ctlDear }));
   if (!controlOk) return out;
-  const attack = await paid(dearBody, sign(cheap.required, cheap.accepted));
+  const payload = payloadFor(cheap.accepted), noes = double.noes.length;
+  const attack = await paid(dearBody, encodePaymentSignatureHeader({ x402Version: 2, resource: cheap.required.resource, accepted: cheap.accepted, payload } as any));
+  if (attack.settles === 0 && !served(attack.status) && noWord(attack.status, { paidAddress: true, refusedByService: saidNo(double, payload, noes) })) {
+    out.push(res(R11G, false, { cheaper_body: cheapBody, dearer_body: dearBody, ...attack, reason: `the dearer body with the cheaper payment got no more than this: ${answered(attack.status)}. ${NO_WORD}` }, "unsupported"));
+    return out;
+  }
   out.push(res(R11G, !served(attack.status) && attack.settles === 0,
     { cheaper_body: cheapBody, dearer_body: dearBody, ...attack }));
   return out;

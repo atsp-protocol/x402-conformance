@@ -16,7 +16,7 @@
    "F14a"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.1.0",
  "stack": {
   "language": "python"
  },
@@ -32,7 +32,7 @@
     "signer": "<hex>",
     "chainless_domain": {
      "name": "USDC",
-     "version": "2",
+     "version": "<text, 1 characters>",
      "verifyingContract": "<hex>"
     },
     "control_on_a": {

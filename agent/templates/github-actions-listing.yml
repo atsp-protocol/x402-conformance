@@ -25,6 +25,10 @@ jobs:
         with:
           resource-url: <LOCAL_PAID_URL>
           start: <START_COMMAND>
+          # every check that fits a shop: to see whether a payment gets lost, it ends the server it started on purpose and
+          # starts it again
+          all: "true"
+          # your server sells one paid route alone? Say so with one-route: "true"; without that word the report is not complete
   listing:
     # The called workflow signs its own result, so it needs these three; GitHub refuses the call without them.
     permissions:

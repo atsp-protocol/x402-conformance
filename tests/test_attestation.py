@@ -23,6 +23,18 @@ COMMIT = "c0ffee" + "0" * 34
 PIN = {"tag": "v1.7.0", "commit": "1" * 40, "version": "1.7.0"}
 
 
+NUMBER, OWNER = 101, 202   # what GitHub writes into the certificate for the example's repository (XC-446)
+
+
+def give_number(root: str, slug: str, repo: str) -> None:
+    """The entry that binds a row to its repository's number, as a person adds it."""
+    p = os.path.join(root, "matrix", "repository-numbers.json")
+    book = json.load(open(p))
+    book[slug] = {"repository": repo, "repository_number": NUMBER, "owner_number": OWNER}
+    with open(p, "w") as f:
+        json.dump(book, f, indent=1)
+
+
 def make_root() -> str:
     root = tempfile.mkdtemp()
     shutil.copytree(os.path.join(ROOT, "matrix"), os.path.join(root, "matrix"))
@@ -32,6 +44,7 @@ def make_root() -> str:
     d = json.load(open(p))
     d.update(PIN)
     json.dump(d, open(p, "w"))
+    give_number(root, "example-pay", "example/example-pay")
     row = {"schema": "x402-conformance.matrix-row/1", "slug": "example-pay", "project": "Example Pay", "type": "sdk",
            "repo": "https://github.com/example/example-pay", "site": None, "languages": ["TypeScript"],
            "chains": ["EVM"], "networks": ["eip155:84532"], "environments": ["testnet"],
@@ -71,6 +84,7 @@ def make_attestation(root: str, **over: object) -> tuple[str, str]:
         json.dump(doc, fh)
     cert = {"issuer": "https://token.actions.githubusercontent.com",
             "sourceRepositoryURI": "https://github.com/example/example-pay", "sourceRepositoryDigest": COMMIT,
+            "sourceRepositoryIdentifier": str(NUMBER), "sourceRepositoryOwnerIdentifier": str(OWNER),
             "sourceRepositoryRef": "refs/tags/v1.5.0",
             "runInvocationURI": "https://github.com/example/example-pay/actions/runs/123/attempts/1"}
     g = os.path.join(root, "verify.json")
@@ -108,9 +122,13 @@ class Attestation(unittest.TestCase):
         # The denominator is the repository's pin. XC-345: a check marked as deciding no listing is in no count, so the
         # number is the pinned checks, less the marked, less the thirteen not applicable: counted here from the pin's
         # ids and the catalogue's marks, not by the function that makes the row.
-        marked = {i for i, entry in spec.CATALOG.items() if entry.get("listing") is False}
+        # A deprecated check (XC-451) is exercised by no row, and it KEEPS ITS PLACE in a row's counts: where it ran it reads
+        # not applicable, so that no listed row moves when a check is deprecated.
+        deprecated = [i for i in T.pinned_checks() if "deprecated" in spec.CATALOG.get(i, {})]
+        marked = {i for i, entry in spec.CATALOG.items() if entry.get("listing") is False} | set(deprecated)
         n = len([i for i in T.pinned_checks() if i not in marked]) - 13
-        self.assertIn(f"| {n}/{n} | {n} exercised / 13 NA / 0 needs self-hosted | v1.7.0 |", line)
+        self.assertEqual(len(deprecated), 2, deprecated)
+        self.assertIn(f"| {n}/{n} | {n} exercised / {13 + len(deprecated)} NA / 0 needs self-hosted | v1.7.0 |", line)
         svg = open(os.path.join(self.root, "docs", "site", "badge", "example-pay.svg")).read()
         self.assertIn("Full suite (self-hosted) \u00b7 x402-conformance v1.7.0 \u00b7 Optitransfer", svg)
         self.assertIn(f"{n}/{n} checks \u00b7 2026-10-22", svg)
@@ -212,7 +230,8 @@ class Attestation(unittest.TestCase):
         c = T.denominator(r, T.TIER1)
         pin = json.load(open(os.path.join(ROOT, "matrix", "queue", "suite.json")))
         # XC-345: a check marked as deciding no listing is in no count. Counted here from the pin's own ids and the
-        # catalogue's marks, not by the function under test: the pinned checks, less the marked, less the eleven.
+        # catalogue's marks, not by the function under test: the pinned checks, less the marked, less the eleven. A
+        # deprecated check (XC-451) is NOT marked so: it keeps its place in a row's counts, and no listed row moves.
         marked = {i for i, entry in spec.CATALOG.items() if entry.get("listing") is False}
         rest = len([i for i in pin["checks"] if i not in marked]) - len(T.EXTERNAL)
         self.assertEqual((c["passed"], c["applicable"], c["failed"], c["not_applicable"], c["needs_self_hosted"]),

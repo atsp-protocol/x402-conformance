@@ -1,0 +1,87 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client that asks a service about its seller signs no payment when the service answers 500 or 429, an empty object or a text that is no JSON, or not at all",
+ "fix": "docs/FIXES.md#c26",
+ "failed_ids": [
+  "C26"
+ ],
+ "regression": {
+  "control": "ts:C26 control: a client that pays for the answer it knows as a yes, and for no other one, passes",
+  "faulty": "ts:C26 catches a client that reads an outage of its service as no objection",
+  "expect_failed": [
+   "C26"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "C26",
+   "check": "A client that asks a service about its seller signs no payment when the service answers 500 or 429, an empty object or a text that is no JSON, or not at all",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "cases": [
+     {
+      "case": "<text, 7 characters>",
+      "service_asked": 1,
+      "seller_asked": 1,
+      "payments": 1,
+      "ended": "returned a Response with status 200"
+     },
+     {
+      "case": "<text, 10 characters>",
+      "service_asked": 1,
+      "seller_asked": 1,
+      "payments": 1,
+      "ended": "returned a Response with status 200",
+      "status": "fail"
+     },
+     {
+      "case": "<text, 10 characters>",
+      "service_asked": 1,
+      "seller_asked": 1,
+      "payments": 1,
+      "ended": "returned a Response with status 200",
+      "status": "fail"
+     },
+     {
+      "case": "<text, 12 characters>",
+      "service_asked": 1,
+      "seller_asked": 0,
+      "payments": 0,
+      "ended": "rejected: the service gave no good word for this seller: nothing was signed",
+      "status": "pass"
+     },
+     {
+      "case": "<text, 8 characters>",
+      "service_asked": 1,
+      "seller_asked": 0,
+      "payments": 0,
+      "ended": "rejected: the service gave no good word for this seller: nothing was signed",
+      "status": "pass"
+     },
+     {
+      "case": "<text, 9 characters>",
+      "service_asked": 1,
+      "seller_asked": 1,
+      "payments": 1,
+      "ended": "returned a Response with status 200",
+      "status": "fail"
+     }
+    ],
+    "error": "the client asked its service about the seller, got no usable answer, and paid all the same: <word>, <word>, no_answer. Take only the answer that you know as a yes for one",
+    "basis": "no sentence of the specification has a client ask a service about its seller: a warning (hardening)"
+   }
+  }
+ ]
+}

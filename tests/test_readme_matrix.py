@@ -6,10 +6,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(ROOT, "tests"))
 import matrix_rows as M  # noqa: E402
 
 TOOL = os.path.join(ROOT, "tools", "matrix_rows.py")
@@ -35,10 +37,36 @@ class ReadmeBlock(unittest.TestCase):
         waiting = sum(1 for v in views if not v["tier"])
         block = M.readme_block(rows, ROOT)
         table = [ln for ln in block.splitlines() if ln.startswith("| [")]
-        self.assertEqual(len(table) + waiting, len(views))
+        self.assertEqual(len(table), min(len(views) - waiting, M.README_ROWS))
         said = {0: "first run", 1: "1 of them waits for its first run and is not in the table below."}
         text = said.get(waiting, f"{waiting} of them wait for their first run and are not in the table below.")
         (self.assertIn if waiting else self.assertNotIn)(text, block)
+
+    def test_the_table_holds_the_newest_twenty_and_then_says_how_many_there_are(self) -> None:
+        """No project loses its place because a few come after it, and the page stays inside its limit with any number."""
+        from test_readme_front_page import own_lines  # noqa: PLC0415
+        rows, _ = M.load_rows(ROOT)
+        real = M.view(rows, ROOT)
+        one = next(v for v in real if v["tier"])
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            page = f.read()
+        now = sum(1 for v in real if v["tier"])
+        for more in (0, 2, M.README_ROWS - now, M.README_ROWS - now + 1, M.README_ROWS + 1):
+            new = [{**one, "slug": f"zz-{i}", "project": f"New {i:02d}", "last_run": f"2027-01-{i + 1:02d}"}
+                   for i in range(more)]
+            every = sorted([*real, *new], key=lambda v: str(v["project"]).lower())
+            with mock.patch.object(M, "view", return_value=every):
+                block = M.readme_block(rows, ROOT)
+            table = [ln for ln in block.splitlines() if ln.startswith("|")][2:]
+            self.assertEqual(len(table), min(now + more, M.README_ROWS), more)
+            self.assertEqual(sum("| [New " in ln for ln in table), min(more, M.README_ROWS), "the newest stay")
+            names = [ln.split("]")[0].lower() for ln in table]
+            self.assertEqual(names, sorted(names), "listed by name, never by result")
+            line = f"All {now + more} projects: [the matrix]({M.PAGES}/matrix/)."
+            (self.assertIn if now + more > M.README_ROWS else self.assertNotIn)(line, block)
+            whole = M.with_readme(page, block)
+            self.assertIsNotNone(whole)
+            self.assertLessEqual(own_lines(str(whole)), 120, more)
 
     def test_an_edited_block_fails_the_check(self) -> None:
         root = tempfile.mkdtemp()

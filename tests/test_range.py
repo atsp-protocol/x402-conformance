@@ -8,6 +8,7 @@ import unittest
 import urllib.error
 import urllib.request
 
+from x402conf import cli as C
 from x402conf import harness as H
 from x402conf import range as RG
 
@@ -42,6 +43,48 @@ class Range(unittest.TestCase):
             got = {c["check"].split()[0]: c for c in run["checks"]}
             self.assertIn(case.id, got, case.id)
             self.assertFalse(got[case.id]["pass"], f"{case.id} should fail: {got[case.id]}")
+
+    def test_every_warning_a_case_shows_is_one_its_entry_names(self) -> None:
+        # The Range's Solana offers name two dead addresses on purpose, and the suite warns of both. The index says so in
+        # one sentence, each case names what stands beside its one fault, and what a run SHOWS is held against that here:
+        # a warning the entry does not name fails, and so does a named one that the run does not show.
+        _, raw = self.get("/range")
+        index = json.loads(raw)
+        self.assertEqual(index["warnings_by_design"], RG.WARNS_BY_DESIGN)
+        for part in ("P4, because its pay-to is the zero address of Solana", "P5, because its fee payer is the System "
+                     "Program's address", "P4, because its pay-to is the burn address 0x...dEaD", "dead on purpose",
+                     "never meant to be paid"):
+            self.assertIn(part, index["warnings_by_design"])
+        entries = {c["id"]: c for c in index["cases"]}
+        shown_somewhere = False
+        for case in (c for c in RG.CASES if c.kind == "p"):
+            with self.subTest(case=case.id):
+                run = H.run_resource(f"{self.base}/range/{case.id}")
+                shown = {w["check"] for w in C.warnings_of(run["checks"])}
+                own = {case.id} if "(warning)" in case.expected else set()   # a case whose one fault IS a warning
+                self.assertEqual(shown - own, set(entries[case.id]["warns"]), f"{case.id} shows {sorted(shown)}")
+                self.assertEqual(entries[case.id]["warns"], list(case.warns))
+                if case.warns:
+                    shown_somewhere = True
+                    two = len(case.warns) == 2
+                    self.assertTrue(entries[case.id]["expected"].endswith(
+                        "; beside it P4 and P5 warn, by design" if two else "; beside it P4 warns, by design"))
+                    # the closing line of that run counts what the entry promised, beside a failure or, where the case's one
+                    # fault is itself a warning, with it
+                    report = C.make_report("resource-402", run["target"], run["checks"], via="cli-py")
+                    self.assertIn(f"No badge: 2 warnings stand (P4, {case.id}), each in its line above." if own else
+                                  "Beside it: 2 warnings stand (P4, P5), each in its line above." if two else
+                                  "Beside it: 1 warning stands (P4), in its line above.", C.funnel_footer(report))
+                else:
+                    self.assertEqual(entries[case.id]["expected"], case.expected)
+                if own:   # nobody is asked to share a failure where none is
+                    report = C.make_report("resource-402", run["target"], run["checks"], via="cli-py")
+                    self.assertNotIn("Share this failure", C.funnel_footer(report))
+        self.assertTrue(shown_somewhere)
+        # a facilitator's answer offers no payment: no case of that kind names or shows a warning
+        for case in (c for c in RG.CASES if c.kind == "s"):
+            _, supported = self.get(f"/range/{case.id}/supported")
+            self.assertEqual((C.warnings_of(H.check_supported(json.loads(supported))), case.warns), ([], ()), case.id)
 
     def test_every_s_case_trips_the_check_it_names(self) -> None:
         for case in (c for c in RG.CASES if c.kind == "s"):

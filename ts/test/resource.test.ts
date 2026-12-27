@@ -18,7 +18,7 @@ const svm = { scheme: "exact", network: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1
   payTo: "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin", amount: "1000", maxTimeoutSeconds: 60,
   extra: { feePayer: "11111111111111111111111111111111" } };
 const evm = { scheme: "exact", network: "eip155:84532", asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-  payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", amount: "1000", maxTimeoutSeconds: 60, extra: { name: "USDC", version: "2" } };
+  payTo: "0x789Df09f16803E86c01b6DF944eDB852504a1510", amount: "1000", maxTimeoutSeconds: 60, extra: { name: "USDC", version: "2" } };
 const v2 = (accepts: unknown[], extra: Record<string, unknown> = {}) =>
   ({ x402Version: 2, resource: { url: "http://127.0.0.1/paid" }, accepts, ...extra });
 const v1 = { x402Version: 1, accepts: [{ scheme: "exact", network: "base-sepolia", asset: evm.asset, payTo: evm.payTo,

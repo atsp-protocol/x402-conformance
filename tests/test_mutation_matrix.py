@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -16,6 +17,13 @@ import mutation_matrix as MM  # noqa: E402
 from x402conf import spec as S  # noqa: E402
 
 TOOL = str(ROOT / "tools" / "mutation_matrix.py")
+# What the checker says of a planted fault, of a stale file and of a missing one hangs on no other check: a few stand for all of
+# them there, and the whole catalogue is built twice, where it is the question.
+FEW = ("F1", "F2", "R0", "S0")
+
+
+def few() -> dict[str, dict[str, Any]]:
+    return copy.deepcopy({cid: dict(S.CATALOG[cid]) for cid in FEW})
 
 
 def run(*args: str) -> tuple[int, str]:
@@ -42,8 +50,8 @@ class MutationMatrix(unittest.TestCase):
         self.assertEqual(set(self.matrix["checks"]), set(S.CATALOG))
 
     def test_the_build_is_deterministic(self) -> None:
-        again = MM.build(S.CATALOG, str(ROOT), MM.spec_sha256(str(ROOT)))
-        self.assertEqual(MM.dump(again), MM.dump(self.matrix))
+        # two builds in two processes: this one, and the one that --check holds against the same file, byte for byte
+        self.assertEqual(MM.dump(self.matrix), (ROOT / MM.OUT).read_text(encoding="utf-8"))
         self.assertNotIn("generated_at", MM.dump(self.matrix))
 
     def test_a_fault_reference_is_proven_by_running_it(self) -> None:
@@ -59,7 +67,7 @@ class MutationMatrix(unittest.TestCase):
 
     # ---------------- the checker can fail ----------------
     def test_a_check_with_no_caught_fault_fails_the_matrix_check(self) -> None:
-        cat = copy.deepcopy(dict(S.CATALOG))
+        cat = few()
         cat["F1"] = dict(cat["F1"], faulty=[])
         m = MM.build(cat, str(ROOT), MM.spec_sha256(str(ROOT)))
         found = MM.problems(m, m)
@@ -67,7 +75,7 @@ class MutationMatrix(unittest.TestCase):
         self.assertIn("F1 catches no faulty build", found[0])
 
     def test_a_fault_that_does_not_catch_counts_as_nothing(self) -> None:
-        cat = copy.deepcopy(dict(S.CATALOG))
+        cat = few()
         cat["F2"] = dict(cat["F2"], faulty=["fault:open_on_malformed"])
         m = MM.build(cat, str(ROOT), MM.spec_sha256(str(ROOT)))
         self.assertEqual(m["checks"]["F2"]["caught"], 0)
@@ -83,7 +91,11 @@ class MutationMatrix(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             for d in ("src", "tests", "tools", "ts/test", "docs/site", "corpus"):
                 shutil.copytree(ROOT / d, Path(tmp) / d, ignore=shutil.ignore_patterns("__pycache__", "node_modules"))
+            with open(Path(tmp) / "src/x402conf/spec.py", "a", encoding="utf-8") as f:
+                f.write(f"\nCATALOG = {{cid: CATALOG[cid] for cid in {FEW}}}\n")
             path = Path(tmp) / MM.OUT
+            rc, out = run("--write", "--root", tmp)
+            self.assertEqual((rc, out), (0, f"wrote {MM.OUT}: {len(FEW)} checks\n"))
             with open(path, encoding="utf-8") as f:
                 doc = json.load(f)
             doc["checks"]["F1"]["caught"] = 99

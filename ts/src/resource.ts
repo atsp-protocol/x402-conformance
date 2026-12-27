@@ -7,6 +7,7 @@ import { bazaarLint } from "./bazaar-lint.js";
 import { fetchNoFollow } from "./nofollow.js";
 import { domainOf } from "./token-domains.js";
 import { isLoopback, leftAt } from "./pace.js";
+import { paymentServiceHint, postAloneHint } from "./post-alone.js";
 import { refuseRoute, routeInit, tagMethod, type RouteRequest } from "./probe.js";
 export const P1 = "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)";
 export const P2 = "P2 the PaymentRequired object is present and decodes (V2: base64 JSON in PAYMENT-REQUIRED; V1: JSON body)";
@@ -31,7 +32,7 @@ const TERMS = ["network", "asset", "payTo", "amount"] as const;
 export const P14 = "P14 the request a route is declared to take, with its method and its body, is answered 402 (no rule in the " +
   "pinned spec: a warning)";
 /** The V1 names of the two networks the suite itself pays on, as CAIP-2. Any other pair of notations is not compared. */
-const V1_CAIP2: Record<string, string> = { "solana-devnet": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "base-sepolia": "eip155:84532" };
+export const V1_CAIP2: Record<string, string> = { "solana-devnet": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "base-sepolia": "eip155:84532" };
 /** Scheme and network prefixes whose default payment flow is not authorization, as in harness.py. */
 const NON_AUTHORIZATION_DEFAULTS: [string, string][] = [["upto", "solana:"]];
 
@@ -61,21 +62,88 @@ function positive(pattern: RegExp, s: string): boolean {
 }
 
 /** A seller's text: both suites quote it as a JSON string in ASCII, nothing raw (as Python's json.dumps writes it). */
-const quoted = (s: string) => JSON.stringify(s).replace(/[\u007f-\uffff]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+export const quoted = (s: string) => JSON.stringify(s).replace(/[\u007f-\uffff]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 
-/** XC-417: an exact offer whose payTo nobody can be paid at. V2 5.1.2 allows a role word there, so it is no failure. */
+// Addresses that are known to be dead: valid on their chain, so nothing fails, and nobody holds a key for them, so what is paid to them
+// is gone. Each stands here with a source that says so, read on 24 December 2026. The list is short on purpose: an address is added
+// with its source, never on a guess. The same list as DEAD_PAY_TO in src/x402conf/harness.py.
+//   EVM, 0x...dEaD: "these tokens are effectively removed from circulation since no private key can control the burn address" (Aurora's
+//     documentation, "Practical ERC20 Burning", https://doc.aurora.dev/blog/practical-erc20-burning, which names it beside the zero
+//     address as one of the two burn addresses in widest use).
+//   Solana, 1nc1nerator...: "Lamports credited to this address will be removed from the total supply (burned) at the end of the current
+//     block" (the Solana program library's own source, solana-program 2.0.2, src/incinerator.rs).
+export const DEAD_PAY_TO: Record<string, Record<string, string>> = {
+  eip155: { "0x000000000000000000000000000000000000dead": "the burn address 0x...dEaD, for which nobody holds a key" },
+  solana: { "1nc1nerator11111111111111111111111111111111": "Solana's incinerator, which burns what it is credited" },
+};
+
+// Addresses the specification itself prints as payTo in its examples: whoever copies one is paid into somebody else's address, and nothing
+// fails. Each stands here with the page of the pinned snapshot that prints it. The same list as SPEC_EXAMPLE_PAY_TO in src/x402conf/harness.py.
+const SPEC_SNAPSHOT = "docs/spec-snapshots/0e6e8c55d86b4f14234fb6e49a4052074fb93e57/specs/";
+export const SPEC_EXAMPLE_PAY_TO: Record<string, Record<string, string>> = {
+  eip155: { "0x209693bc6afc0c5328ba36faf03c514ef312287c": SPEC_SNAPSHOT + "x402-specification-v2.md" },
+  solana: { "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4": SPEC_SNAPSHOT + "schemes/exact/scheme_exact_svm.md" },
+};
+
+// The schemes whose payment goes to the offer's payTo, as _PAID_AT_PAY_TO in src/x402conf/harness.py. Of another nothing is said.
+const PAID_AT_PAY_TO: unknown[] = ["exact", "upto", "batch-settlement"];
+
+/** XC-417: an offer whose payTo nobody can be paid at. V2 5.1.2 allows a role word there, so it is no failure. A known dead
+ *  address (DEAD_PAY_TO) is warned of as well: a client CAN pay to it, and the money is gone. So is an address the specification prints as an
+ *  example (SPEC_EXAMPLE_PAY_TO): the money goes to whoever holds it. */
 function payToWarning(a: Record<string, any>): string | null {
   const net = a.network, to = a.payTo;
-  if (a.scheme !== "exact" || typeof net !== "string" || typeof to !== "string" || !to) return null;
+  if (!PAID_AT_PAY_TO.includes(a.scheme) || typeof net !== "string" || typeof to !== "string" || !to) return null;
   const evm = net.startsWith("eip155:");
   if (!evm && !net.startsWith("solana:")) return null;
   const good = evm ? /^0x[0-9a-fA-F]{40}$/.test(to) : isSolanaPubkey(to);
   const zero = evm ? to.toLowerCase() === "0x" + "0".repeat(40) : to === "1".repeat(32);
+  const family = net.split(":")[0], listed = evm ? to.toLowerCase() : to;
+  const dead = DEAD_PAY_TO[family]?.[listed];
+  if (good && !zero && dead) {
+    return `payTo ${quoted(Array.from(to).slice(0, 64).join(""))} is ${dead}: a payment to it is lost. It is a valid address, so nothing fails `
+      + "and a stock client pays to it. Put your own address there";
+  }
+  if (good && SPEC_EXAMPLE_PAY_TO[family]?.[listed]) {
+    return `payTo ${quoted(Array.from(to).slice(0, 64).join(""))} is an address the x402 specification prints as an example: a payment to it goes `
+      + "to whoever holds it, not to you. Put your own address there";
+  }
   if (good && !zero) return null;
   const what = zero ? `is the zero address of ${net}, so a payment to it fails or is lost`
     : `is no address on ${net} (${evm ? "0x and 40 hexadecimal digits" : "32 bytes in base58"})`;
   return `payTo ${quoted(Array.from(to).slice(0, 64).join(""))} ${what}. The spec allows a role word such as merchant there, so it was not `
     + "graded as a failure; a stock client cannot pay to it";
+}
+
+/** The names nobody can own (RFC 2606, section 3, and the endings .example and .invalid of section 2): a resource there is a line that was
+ * copied from a page and not filled in. `.test` and localhost are left out: a shop on its maker's own machine may use them. */
+const RESERVED = /^(?:.+\.)?(?:example\.(?:com|net|org)|example|invalid)\.?$/i;
+
+/** The warning for an offer whose resource lies on such a name: V2's resource.url, V1's accepts[].resource. Another host than the one that was
+ * asked is no warning: behind a proxy it can be right. */
+function placeholderWarning(pr: Record<string, any>, version: unknown): string | null {
+  const urls = version === 2 ? [obj(pr.resource) ? pr.resource.url : null] : Array.isArray(pr.accepts) ? pr.accepts.map((a) => (obj(a) ? a.resource : null)) : [];
+  for (const url of urls) {
+    if (typeof url !== "string") continue;
+    const host = /^https?:\/\/(?:[^/?#@]*@)?([^/?#:]+)/i.exec(url)?.[1];
+    if (host && RESERVED.test(host)) {
+      return `the resource ${quoted(Array.from(url).slice(0, 64).join(""))} is on a name reserved for examples (RFC 2606), which nobody owns: a buyer can't `
+        + "tell from the offer what it pays for. The spec allows any URL, so nothing fails";
+    }
+  }
+  return null;
+}
+
+/** XC-439: an offer that carries the other version's price field with another value, as harness.py's _second_price_warning. */
+function secondPriceWarning(a: Record<string, any>, version: number): string | null {
+  const [own, other] = version === 2 ? ["amount", "maxAmountRequired"] : ["maxAmountRequired", "amount"];
+  const one = a[own], two = a[other];
+  if (typeof one !== "string" || typeof two !== "string" || !DIGITS.test(one) || !DIGITS.test(two)) return null;
+  const bare = (s: string) => s.replace(/^0+/, "") || "0";
+  if (bare(one) === bare(two)) return null;
+  return `the offer states two prices: ${own} ${quoted(one.slice(0, 40))} and ${other} ${quoted(two.slice(0, 40))}. The spec does not `
+    + `forbid the second field, so it was not graded as a failure; a client that reads version ${version} pays the first, and one `
+    + "that reads the other field sees another price";
 }
 
 /** [problem, warning] for an accepts[] entry's amount under P4: at most one of them is set. */
@@ -138,7 +206,7 @@ function b58len(s: string): number {
 export const isSolanaPubkey = (s: unknown): boolean =>
   typeof s === "string" && s.length >= 32 && s.length <= 44 && b58len(s) === 32;
 
-function decodeHeader(v: string): unknown {
+export function decodeHeader(v: string): unknown {
   const s = v + "=".repeat((4 - (v.length % 4)) % 4);
   if (/^[A-Za-z0-9+/]*={0,3}$/.test(s)) return JSON.parse(Buffer.from(s, "base64").toString("utf8"));
   if (/^[A-Za-z0-9_-]*={0,3}$/.test(s)) return JSON.parse(Buffer.from(s, "base64url").toString("utf8"));
@@ -181,6 +249,10 @@ function extraProblems(a: Record<string, any>): string[] {
   }
   return [];
 }
+
+const SYSTEM_PROGRAM = "11111111111111111111111111111111";
+const NO_FEE_PAYER = "extra.feePayer is the System Program's address, which can sign for no fee: " +
+  "a payment made from this offer can't settle";
 
 /** XC-433: whether P5 has a rule for this offer: 'exact' on an EVM or Solana network, by its CAIP-2 id or its V1 name. An
  * extra that is no object can't be read (P4 says so). The Python check (harness.py _p5_has_a_rule) asks the same. */
@@ -237,7 +309,7 @@ function hsts(resp: Answer): Record<string, unknown> {
  * slices), an object or array as its compact JSON cut to 64, anything else as it is; undefined (absent) is null.
  * _as_sent in harness.py is the same. */
 export const AS_SENT_MAX = 64;
-function asSent(v: unknown): unknown {
+export function asSent(v: unknown): unknown {
   const cut = (s: string) => Array.from(s).slice(0, AS_SENT_MAX).join("");
   if (typeof v === "string") return cut(v);
   if (v !== null && typeof v === "object") return cut(JSON.stringify(v));
@@ -359,9 +431,10 @@ export function tokenDomainFindings(accepts: unknown[]): [number, Record<string,
   return [graded, wrong];
 }
 
-export function check402(resp: Answer): CheckResult[] {
+export function check402(resp: Answer, method = "GET"): CheckResult[] {
   if (resp.status !== 402) {
-    const ev = p1Evidence(resp);
+    const hint = postAloneHint(resp, method), other = paymentServiceHint(resp);
+    const ev = { ...p1Evidence(resp), ...(hint ? { hint } : {}), ...(other ? { other_command: other } : {}) };
     return [notAPaidRoute(resp.status, ev)
       ? { check: P1, pass: false, status: "not_applicable", severity: "warning", detail: { ...ev, warning: P1_NOT_A_PAID_ROUTE } }
       : r(P1, false, ev)];
@@ -410,7 +483,9 @@ export function check402(resp: Answer): CheckResult[] {
   if (version === 2 && where !== "PAYMENT-REQUIRED header") probs.push("V2 carries PaymentRequired in the PAYMENT-REQUIRED header");
   const hasAccepts = Array.isArray(accepts) && accepts.length > 0;
   if (!hasAccepts) probs.push("accepts[] missing or empty");
-  out.push(r(P3, probs.length === 0, { x402Version: version ?? null, problems: probs }));
+  const placeholder = placeholderWarning(pr, version);
+  out.push(r(P3, probs.length === 0, { x402Version: version ?? null, problems: probs,
+    ...(placeholder ? { warnings: [{ severity: "warning", warning: placeholder }] } : {}) }));
   if ((version !== 1 && version !== 2) || !hasAccepts) return out;
   const entries = (accepts as unknown[]).map((a, i) => ({ index: i, scheme: obj(a) ? a.scheme ?? null : null,
     network: obj(a) ? a.network ?? null : null, problems: acceptProblems(a, version) }));
@@ -427,7 +502,7 @@ export function check402(resp: Answer): CheckResult[] {
   const warns = (accepts as unknown[]).flatMap((a, i) => {
     if (!obj(a)) return [];
     const [, w] = amountFinding(a, version === 2 ? "amount" : "maxAmountRequired", version);
-    return [w, payToWarning(a)].filter((x) => x !== null).map((warning) => ({ index: i, network: a.network ?? null, severity: "warning", warning }));
+    return [w, payToWarning(a), secondPriceWarning(a, version)].filter((x) => x !== null).map((warning) => ({ index: i, network: a.network ?? null, severity: "warning", warning }));
   });
   if (warns.length) p4.warnings = warns.slice(0, 10);
   out.push(r(P4, bad.length === 0, p4));
@@ -436,8 +511,12 @@ export function check402(resp: Answer): CheckResult[] {
     const pp = extraProblems(a);
     return pp.length ? [{ index: i, network: a.network ?? null, problems: pp }] : [];
   });
+  // XC-447: a line of its own at warning severity: it fails nothing
+  const unpaid = (accepts as any[]).flatMap((a, i) => (p5HasARule(a) && obj(a.extra) && a.extra.feePayer === SYSTEM_PROGRAM
+    ? [{ index: i, network: a.network ?? null, severity: "warning", warning: NO_FEE_PAYER }] : []));
   out.push(r(P5, xb.length === 0, { problems: xb.slice(0, 10),
-    graded: (accepts as unknown[]).flatMap((a, i) => (p5HasARule(a) ? [i] : [])) }));
+    graded: (accepts as unknown[]).flatMap((a, i) => (p5HasARule(a) ? [i] : [])),
+    ...(unpaid.length ? { warnings: unpaid.slice(0, 10) } : {}) }));
   const [graded, wrong] = tokenDomainFindings(accepts);
   if (graded) {   // XC-353: an offer for a token the table does not hold is not graded, so no P15 line is written for it
     const p15: Record<string, unknown> = { graded, problems: wrong.slice(0, 10) };
@@ -534,7 +613,7 @@ export async function checkPaymentRequired(url: string,
   try {
     const answer = await fetch402(url, opts);
     const p14 = declaredRequest(answer.status, opts.method, opts.body);
-    return makeReport("resource-402", url, tagMethod([...check402(answer), ...(p14 ? [p14] : [])] as any, opts) as any, via, undefined,
+    return makeReport("resource-402", url, tagMethod([...check402(answer, opts.method), ...(p14 ? [p14] : [])] as any, opts) as any, via, undefined,
       { required: answer.status === 402 ? requiredOf(answer) : undefined });
   } catch (e) {
     return makeReport("resource-402", url, unreadable(e, opts.timeoutMs), via);

@@ -30,87 +30,87 @@
    "severity": "error",
    "detail": {
     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
-    "amount": "1000",
+    "amount": "<text, 4 characters>",
     "requests": [
      {
-      "channel": "SifaVy9LJB",
-      "voucher": "1000",
+      "channel": "<text, 10 characters>",
+      "voucher": "<text, 4 characters>",
       "status": 200,
       "served": true,
-      "charged": "700",
-      "commitment": "<base58>:1000"
+      "charged": "<text, 3 characters>",
+      "commitment": "<text, 13 characters>"
      },
      {
-      "channel": "SifaVy9LJB",
-      "voucher": "1700",
+      "channel": "<text, 10 characters>",
+      "voucher": "<text, 4 characters>",
       "status": 200,
       "served": true,
-      "charged": "700",
-      "commitment": "<base58>:1700"
+      "charged": "<text, 3 characters>",
+      "commitment": "<text, 13 characters>"
      },
      {
-      "channel": "7vTeS1qcjR",
-      "voucher": "1000",
+      "channel": "<text, 10 characters>",
+      "voucher": "<text, 4 characters>",
       "status": 200,
       "served": true,
-      "charged": "700",
-      "commitment": "<base58>:1000"
+      "charged": "<text, 3 characters>",
+      "commitment": "<text, 13 characters>"
      },
      {
-      "channel": "7vTeS1qcjR",
-      "voucher": "1700",
+      "channel": "<text, 10 characters>",
+      "voucher": "<text, 4 characters>",
       "status": 200,
       "served": true,
-      "charged": "700",
-      "commitment": "<base58>:1700"
+      "charged": "<text, 3 characters>",
+      "commitment": "<text, 13 characters>"
      },
      {
-      "channel": "qodm75QCsr",
-      "voucher": "1000",
+      "channel": "<text, 10 characters>",
+      "voucher": "<text, 4 characters>",
       "status": 200,
       "served": true,
-      "charged": "700",
-      "commitment": "<base58>:1000"
+      "charged": "<text, 3 characters>",
+      "commitment": "<text, 13 characters>"
      },
      {
-      "channel": "qodm75QCsr",
-      "voucher": "1700",
+      "channel": "<text, 10 characters>",
+      "voucher": "<text, 4 characters>",
       "status": 200,
       "served": true,
-      "charged": "700",
-      "commitment": "<base58>:1700"
+      "charged": "<text, 3 characters>",
+      "commitment": "<text, 13 characters>"
      },
      {
-      "channel": "SifaVy9LJB",
-      "voucher": "1700",
+      "channel": "<text, 10 characters>",
+      "voucher": "<text, 4 characters>",
       "status": 200,
       "served": true,
-      "charged": "700",
-      "commitment": "<base58>:1700"
+      "charged": "<text, 3 characters>",
+      "commitment": "<text, 13 characters>"
      },
      {
-      "channel": "SifaVy9LJB",
-      "voucher": "3100",
+      "channel": "<text, 10 characters>",
+      "voucher": "<text, 4 characters>",
       "status": 402,
       "served": false,
       "charged": null,
       "commitment": null
      },
      {
-      "channel": "7vTeS1qcjR",
-      "voucher": "2400",
+      "channel": "<text, 10 characters>",
+      "voucher": "<text, 4 characters>",
       "status": 200,
       "served": true,
-      "charged": "700",
-      "commitment": "<base58>:2400"
+      "charged": "<text, 3 characters>",
+      "commitment": "<text, 13 characters>"
      },
      {
-      "channel": "qodm75QCsr",
-      "voucher": "2400",
+      "channel": "<text, 10 characters>",
+      "voucher": "<text, 4 characters>",
       "status": 200,
       "served": true,
-      "charged": "700",
-      "commitment": "<base58>:2400"
+      "charged": "<text, 3 characters>",
+      "commitment": "<text, 13 characters>"
      }
     ],
     "error": "a voucher already spent was served a second time"

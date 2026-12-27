@@ -6,3 +6,4 @@ go/quickstart-server
 next/.next/
 */quickstart-probe.log
 next/AGENTS.md
+*/open-payments.jsonl*

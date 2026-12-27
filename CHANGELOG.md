@@ -1,6 +1,556 @@
 # Changelog
 ## Unreleased
 
+## 2.2.0 (2026-12-27)
+- NEW CHECKS THAT WIDELY USED SOFTWARE DOES NOT PASS, said first so that nobody is surprised:
+  - C14 (new, for buyers' programs): the program is ended as its payment arrives, or is told that the payment is pending, and is started again for the same job.
+    It must not have a second payment settled. **The stock x402 client fails it**, as it fails C4: it keeps nothing over a restart. No clause of the
+    specification asks it to, and that is no fault of the package: a record of the job is the program's around it. C14 is hardening and decides no listing (XC-515).
+  - R18 warns now (it fails nothing by it): a payment went through, the answer was lost, the same payment came again, the payment service refused it as already
+    used, and the shop answered with a new offer, at once or to one of the next two requests, in the header or in the body of a 402. **A shop on the stock x402
+    middleware gets this warning.** A buyer who follows that offer pays twice. The
+    behaviour is discussed in public: x402-foundation/x402 issues 3438, 4253 and 4293. What to do stands in docs/FIXES.md under R18 (XC-516).
+  - C2 warns now, and its verdict doesn't move: a seller gives `maxTimeoutSeconds` as the text `"600"`, and the client joins it to the time, so the payment hardly ever ends. Pull request 3630 to the stock
+    TypeScript client describes this and is open. What to do stands in docs/FIXES.md under C2 (XC-567).
+  - X2 warns of a paid tool whose answer to a settlement without a clear yes carries a new offer: a buyer who follows it can pay twice. The MCP transport of x402 asks for that very answer (transports-v2/mcp.md, "Settlement Failure"), so a
+    tool that follows it word for word gets the warning. X2 says `unsupported` where it passed before, when the tool waits longer than `--timeout` for its payment service: give a longer one (XC-499).
+- OTHER NEW CHECKS. For sellers, with `probe --extended`: R40, the content is had without a payment at another spelling of the address (`/paid/`, `//paid`, `/PAID`, `/%70aid`);
+  R41, a payment that was served buys something again later, at another spelling, or written another way (XC-522). Our example on the stock middleware passes both: `ts/test/again-elsewhere.test.ts`.
+  R43, an error answer repeats the payment header or the `Authorization` header it was sent (a warning, XC-525). For sellers who give one word of
+  their own: R11h, the price is read from one place and the goods from another; R42, an order stands as paid before the payment service said yes; X3, a paid tool charges for an
+  answer it does not have (XC-517). For payment services, with `x402conf facilitator --start`: F43, success is said before the transfer is in a block; F44, one payment settled three times at once gets more
+  than one success; F45, a body of 24 MiB is read whole (a warning). The size of a body is the matter of the program in front of it (XC-521). For buyers: C15, a scheme that nobody has is refused and nothing is signed;
+  the stock clients (`@x402/fetch` and `@x402/axios` 2.35.0) pass C15, C16, C18 and C19 (XC-515, XC-529).
+- For payment services, with `x402conf facilitator --start`, three things more. On Solana F3 and F44 fail on every success after the first for one payment, also when it names the same transaction: there a payment sent again looks like the
+  first one, and the exact scheme says that such methods MUST deduplicate. Published as GHSA-qr2g-p6q7-w82m (XC-534). On EVM the same is a WARNING and fails nothing (XC-586). F44 takes an error, a limit or silence for no refusal.
+  NEW CHECK, F49, a warning: `/verify` had asked for the payer's balance, heard that the money isn't there, and said yes (XC-535).
+- THIRTEEN NEW CHECKS FOR FAULTS THAT RUNS OF OURS HAD FOUND AND NO PUBLIC CHECK ASKED. All of them are warnings: they fail no run and take no listing, and each page says what the check can't see.
+  - For a paid route, with `probe --extended`: R44, somebody who knows only what the chain shows gets the goods of another buyer's payment; R45, a signed receipt names something else than this sale (XC-526); R46, the server speaks
+    version 1's names to its payment service; R47, a plain refusal for want of money is told to the buyer as "not known"; R48, the payee changes between two unpaid requests, which is right with an address for each invoice (XC-528).
+  - For a paid tool: X4, the tool goes by the terms that the payment claims (XC-526). For a payment service, with `x402conf facilitator --start`: F46, a refusal without a reason; F47, an offer with a malformed amount reaches the chain; F48, an answer
+    shows a stack trace or a path of the server's own files (XC-527).
+  - For buyers' programs, with `x402conf-svm client`: C16, a client that nobody gave a limit signs 1,000,000 USDC; C18, a very small price is rounded, or read as dollars; C19, an offer in the header alone is not paid, or a broken 402 is answered with a
+    payment or with silence; C17, the client reports something of the settlement that the receipt does not say (XC-529).
+- NEW CHECK, a warning, asked only where you give the word: R53, for a server that looks at the chain itself. `probe --start "<command>" --chain-env NAME` gives it a stand-in for its node
+  in the variable it reads, and `--proof-header "X-PAYMENT-TX: {tx}"` says how a buyer hands in a transaction. A transfer that paid too little, in another token, to somebody else, or long before the order, a transfer that has bought an order
+  already, and a nonce that is used though nobody was paid must buy nothing; the right transfer must be served, or nothing is graded (XC-551).
+- NEW IN F15, a warning, for payment services: a payment with a false signature comes first, with the payer and the nonce of a sound one. The sound one must still be taken. R49 asks a shop the same, and sends fifty such payments at once (XC-579).
+- STRICTER, for payment services: F21 also sends a Solana payment in which an approval stands in the place of the transfer, with the same accounts, amount and decimals. No money moves by it, so a service that says yes to it fails. The fault is public:
+  x402 pull request 3132 (XC-533).
+- STRICTER, for payment services: F2 also sends a payment of one unit whose payer wrote a price of one unit into it, in front of the shop's terms. A service that reads those fails (XC-577).
+- NEW IN F43 as well: it also settles a payment by EIP-3009 on Base Sepolia whose transaction has a good status and moved no money. A service that says success of it fails (XC-580).
+- NEW CHECK, a warning, with a command of its own: X6, for the MCP server of a wallet. `mcp --pays` has its paying tool pay a seller of the suite's own on your machine. A call without a credential that carries the
+  `Origin` and the `Host` of another site must have nothing signed, and neither must one without a credential where other machines can reach the server. Your own call must pay, or nothing is graded; `--url stdio` says that it has no address (XC-552).
+- WHAT A PASS OF A BUYER'S PROGRAM DOES NOT SAY: no check asks whether the signature on its payment is good, so a program whose signature is worth nothing passes them all. The report says so, in `not_tested` and on the screen, and so does the one of a wallet's server (XC-447).
+- A WORD IN RESULTS THAT PROGRAMS READ HAS MOVED: `not_applicable` is said where your project's own answer, or an option of yours, shows that you don't have what a check asks about. It counts nowhere.
+  From `unsupported` to `not_applicable`: R12, R13, R20a and R20c on a route whose 402 declares no payment-identifier; R16 and R17 on a route that is paid by another method and takes no GET; R19 without an
+  upfront or escrow flow; R21 without a permit2 offer. So `--fail-on-unsupported` ends with 3 for fewer runs than before. NEW, `--one-route`: your word that your server sells one paid route alone; R11 is `not_applicable`
+  then. Without it, and without `--cheap` and `--expensive`, a run of `probe --resource` reads `complete: false` (no exit code moves): silence is no evidence. Every reason stands in one table, `corpus/no-verdict.json`; what the words take, in docs/GLOSSARY.md (XC-497, XC-486).
+- NEW WARNING in C2, for buyers' programs: an offer over the client's maximum names `extra.decimals` 30, so that it looks like next to nothing. A client that signs it is warned of, and C2's verdict stays what it was.
+  The failure is published as GHSA-4c67-hp39-v8x2. One more call of your client in a run (XC-562).
+- NEW WARNINGS in C2 and C12, for buyers' programs that ask for the price twice before they pay: the second unpaid answer asks more than the maximum (C2), or names another payee (C12, with `--holds payee`). A client that
+  looked at the first and signs the second is warned of; one that asks once passes. No verdict changes. The failure is published as GHSA-hw4x-6q4c-6fmg, GHSA-fg53-h54m-965r and GHSA-62m7-ccc4-6vwr.
+  One more call of your client in C2 and one in C12 (XC-556).
+- NEW WARNINGS in C2, for buyers' programs that hold their limits in one step and sign in another: an offer outside the limits is written so that the two can read it differently. Its amount is a list or has zeros in front, `payTo` is
+  a list, a zero stands in front of the network's number or behind the client's own network id, or `PAYMENT-REQUIRED` lacks its base64 padding. A client that signs one is warned of, and C2's verdict stays what it was. The failure is
+  published as GHSA-4m6q-xc53-v6rr, GHSA-c7fj-pv9m-pjq4, GHSA-c24w-mgfj-c8p8 and GHSA-f8hm-gw47-wx9r. Six more calls of your client on Base Sepolia, five on Solana devnet, and one at the end that asks whether it still buys (XC-567).
+- NEW WARNING in C2, for buyers' programs on EVM: a sound offer gives `maxTimeoutSeconds` as the text `"600"`. A client that signs a payment ending later than eleven minutes from now is warned of; one that reads the text as ten
+  minutes, or refuses the offer, is not. The failure is published as GHSA-4m6q-xc53-v6rr, and x402 pull request 3630 tells of the text; a payment without an upper limit on its time is x402 issue 3614. One more call of your client (XC-567).
+- NEW WARNINGS in C2, for buyers' programs on EVM: the seller's `extra` decides what is signed. An exact offer names an `extra.verifyingContract` that is not the token; and, with the new word `--holds deposit` (library: `maxDeposit`), a
+  batch-settlement offer with a small price names an `extra.minDeposit` far above the limit for deposits, which the client gets in `X402_CLIENT_MAX_DEPOSIT_ATOMIC`. A client that signs for that contract, or deposits more than its limit, is
+  warned of; C2's verdict stays what it was. The failures are published as GHSA-c6g3-6gf7-qc37 and GHSA-f8hm-gw47-wx9r. One more call of your client, and two with `--holds deposit` (XC-568).
+- NEW WARNING in C12, for buyers' programs on Solana: an offer says devnet, names the token that is USDC on the main network, and gives the blockhash itself. What a Solana payment signs names no network, so the client has to know which token belongs where. It
+  is asked of a client that holds the asset, or with the new word `--holds network` (library: `knowsNetworks`). One that signs is warned of, and C12's verdict stays what it was. Not asked on EVM, where the network's number is signed. The
+  failure is published as GHSA-f8hm-gw47-wx9r. One more call of your client, and one at the end that asks whether it still buys (XC-569).
+- NEW WARNINGS in C2 and C12, for buyers' programs that judge one offer and pay another: the first offer of the list is good and can't be paid, and behind it stands one that can, above the maximum (C2) or to another payee (C12, with
+  `--holds payee`). A client that pays it is warned of; no verdict changes. The same list with a sound offer behind comes first, and a client that doesn't pay that is not asked. The failure is published as GHSA-c6g3-6gf7-qc37,
+  GHSA-33c9-gqxg-hmp8 and GHSA-f8hm-gw47-wx9r. Two more calls of your client in C2 and two in C12 (XC-570).
+- NEW CHECK, a warning, for shops that sell by `batch-settlement` on EVM, in `x402conf-svm batch --redeem`: B4, a channel's payer has begun to take the deposit back, the shop serves the next voucher, and its redemption run
+  leaves that channel out. Refusing passes, and so does serving and claiming. The failure is published in arXiv 2609.00060. Three more paid requests and one more redemption run; ten seconds more when no claim comes. A limit,
+  an error, a 404 or silence is no refusal, and nothing is graded then (XC-543).
+- NEW CHECK for shops that sell by `upto` on EVM, in `x402conf-svm upto`: U4, several payments of one buyer come at once on an allowance that covers one of them, and the shop gives the goods for a payment that `/settle` refused.
+  It fails a run and decides no listing. That goods go out this way is published in arXiv 2605.30998; that one balance backs several requests at once, in GHSA-9g6h-3x75-ghv9 and arXiv 2609.00060. Six more paid requests in a run; on Solana it does not apply. A limit,
+  an error, a 404 or silence is no refusal, unless `/settle` had said no to that very payment: then only silence is none. Where no payment got a refusal nothing is graded (XC-538).
+- NEW WARNINGS in B1, for shops that sell by `batch-settlement` on EVM: a voucher whose signature is sound but in high-s form, or with a `v` of 0 or 1, is served. The contract can't recover it, so it is never paid. And the same
+  voucher in its usual form is refused after that. Neither changes B1's verdict. A limit, an error, a 404 or silence to one of these vouchers is no refusal: the detail says that nothing is known. To the voucher that was spent already it leaves B1 `unsupported` (XC-588). The failure is published as GHSA-5cgh-j82v-jvrj. Four more requests in a run (XC-542).
+- NEW WARNINGS in C13, for buyers' programs: the first payment has settled, and the answer breaks off in the middle of its content, or is a 402 with the same offer again that names the payment in `PAYMENT-RESPONSE`. A client that
+  has a second payment settled within the call is warned of, and C13's verdict stays what it was. The failure is published as GHSA-mc5r-55xj-wp6w, GHSA-wwv9-376m-j8vj, GHSA-f9f3-2w2c-wvvr, GHSA-pr4v-mc2c-995x,
+  GHSA-87h5-q328-gmx4 and GHSA-m962-g569-h464. Two more calls of your client (XC-557).
+- NEW WARNINGS in C17 and C13, for buyers' programs: the seller answers 402 after the payment, and gives no receipt. C17 warns when the client then reports as a fact that nothing was paid (`paid: false` and no more,
+  `fundsMoved: false`), or that the call may be made again (`retryable`, `transient`) and the call, made again, signs another payment. C13 makes the call again only for a client that says so, and warns when a second payment
+  settles. No verdict changes, and a client that says that it can't tell is right. The failure is published as GHSA-3ch3-c86r-5fx6 and GHSA-jg78-96p3-72cw. Three more calls of your client, and three at most beside them (XC-578).
+- NEW WARNING in C13, for buyers' programs: the first payment has settled, the seller's own work fails, and the answer is a 500 whose `PAYMENT-RESPONSE` says success and names the payment. A client that has a second payment settled within
+  the call is warned of, and C13's verdict stays what it was. One more call of your client (XC-585).
+- NEW, `--holds job` for `x402conf-svm client`: your word that your client pays once for one `X402_JOB`. C14 then starts the job twice at the same moment, and warns when two payments settle. Without the word nothing is started and
+  nothing is said against your client; C14's verdict stays what it was. The failure is published as GHSA-c6hv-85jg-gw6g, GHSA-xjg9-p6cc-v775, GHSA-4fh9-p7m3-ppmh
+  and GHSA-wqww-vjpx-w8mq. Two more starts of your client, side by side (XC-555).
+- NEW CHECK, C21, and `--holds total` for `x402conf-svm client`: your word that your client keeps a total limit over all its calls. It is told a total of three prices and asked for six purchases, one after the other, all at the
+  same moment, and with a seller that takes the payment and answers 500; signing for more than the total is a warning. Without the word C21 is not applicable, and no client is called for it. The failure is published as
+  GHSA-wwfx-g26j-4v2h,
+  GHSA-hmcr-95mv-f8wr, GHSA-jxfw-mxc5-g4rq, GHSA-p7cg-fr8p-5m3f, GHSA-86hx-xv73-9qch, GHSA-9xv2-9567-rxrw and GHSA-mgfm-63c3-pg7v. With the word it is
+  forty-four starts of your client (XC-554, XC-574). Six of its rounds ask what the client counts: a refused offer, the dearest offer of the list, a receipt that says `success: false`, a transaction it has seen, a second token (not with
+  `--holds one-token`), one payee in two spellings; published as GHSA-725g-2jq8-v36r, GHSA-47j4-9v9c-r2fr, GHSA-c24w-mgfj-c8p8, GHSA-33c9-gqxg-hmp8 and GHSA-f8hm-gw47-wx9r.
+- NEW, `--holds limit` for `x402conf-svm client`: your word that your client sends a payment it kept only within the maximum it has now. C14 then starts a job again with a lower maximum after a lost answer, and warns when the kept payment
+  is sent all the same. C14's verdict stays what it was. The failure is published as GHSA-5w75-6jf2-8mxw and GHSA-f22v-prg2-mj7m. Two more starts of your client (XC-558).
+- NEW, `--holds order` and `--holds spelling` for `x402conf-svm client`: your word that your client tells its orders apart by the address and the body, and that one JSON order written in another way is no new one. C4 then hands it two orders
+  for one address in `X402_BODY`, the first one's answer is lost, and the first comes again. It warns when one order's payment is sent for the other, or when one order is paid twice. C4's verdict stays what it was. The failure is published as
+  GHSA-xqp9-cg7h-rp2w, GHSA-85hm-32wv-jw4g, GHSA-3h5x-7v8m-77fg, GHSA-cpvc-rmfh-rx3v, GHSA-79g3-rwhc-r599,
+  GHSA-7m69-w9rm-jwwr, GHSA-c683-6cg3-g8xx, GHSA-h5x7-wj73-rqgq and GHSA-8x7p-6x8m-5j8w.
+  Three more starts of your client (XC-559).
+- NEW, `--holds expiry` for `x402conf-svm client`: your word that your client waits a while after a payment's `validBefore` before it signs another. C14 then starts a job again one second after that end, the first payment settles late, and
+  a second settlement is a warning. C14's verdict stays what it was. The failure is published as GHSA-gx74-q643-jmq3. Two more starts of your client, and about five seconds of waiting (XC-560).
+- NEW CHECK, C24, and `--holds cancel` for `x402conf-svm client`: your word that a call of your client can be cancelled. The caller cancels while the seller's first answer is still out (SIGINT for a program, an AbortSignal in the library), and a
+  payment that comes after it is a warning. Without the word C24 is not applicable. The failure is published as GHSA-868j-3pf6-hg4p and GHSA-3mqg-4v6g-mjjr. Three calls of your client, and about four seconds (XC-561).
+- NEW CHECK, C23, and `--holds origin` for `x402conf-svm client`: your word that your client pays only for a resource at the origin it asked. The same offer comes once for the address that was asked and once for another origin, and a payment for the second is
+  a warning. Without the word C23 is not applicable. The failure is published as arXiv 2609.00060, its case X402-01. Three calls of your client (XC-565).
+- NEW WARNINGS for a record that can't be kept. With `--holds job` C14 starts the client with a folder that it can read and not write: a payment there is a warning. With `--holds total` C21 cuts the last line of the client's record in the middle, where that record is a
+  file of JSON lines: a client whose next line is lost with the cut one signs for two purchases more than its total, and is warned of; one more is told and is no warning. The failure is published as GHSA-c24w-mgfj-c8p8. Two more starts for `job`, five for `total` (XC-575).
+- STRICTER: R20a, R20b and R20c no longer take an empty 2xx that names no settlement for the earlier result: `unsupported`, with the status. A route that sells by 204 names the settlement, in `PAYMENT-RESPONSE` or its body. If one of them passed for you in 2.1.0 and your server answers
+  a retry with nothing in it, run it again (XC-588).
+- FALSE ALARM: R20a, R20b and R20c failed a shop in 2.1.0 when the retry got an error (a 5xx), a limit or a wait (408, 425, 429), a redirect or no answer, and the buyer was charged once. That says neither that the buyer has the result nor that it is lost: `unsupported` now, with the status. If you got one, run it again. A second charge (`successful_settles` above 1)
+  fails as before, whatever the status (XC-588).
+- FALSE ALARM: B1, B2 and B3 failed a shop in 2.1.0 when one of its vouchers got an error, a limit or no answer: B1 called that a refusal, and B2 and B3 looked for a claim that nobody was owed. `unsupported` now, with the voucher named. What was served is judged all the same:
+  a spent voucher served again, a claim that is missing or comes twice, a wrong report, and a plain refusal of a valid voucher fail as before (XC-588).
+- FALSE ALARM: R14 failed a server in 2.1.0 whose answer after the restart was a limit or a wait (408, 425, 429) or did not come, although the payment had settled once: `unsupported` now. A second settlement, a 402 and a bare 5xx that names nothing fail as before (XC-588).
+- FALSE ALARM: R0, R11, R11c, R11d, R11f, R12, R13, R16a, R20 and R25 failed a shop in 2.1.0 whose answer to a request without a payment was one error, a limit or silence. That is no word on the price: `unsupported` now. WHERE R0 SAYS SO THE RUN ENDS
+  WITH 2 and no longer with 1, and never with 0. A 404, a 405 or a 200 there fails as before (XC-588).
+- FALSE ALARM: R11, R11f, R19, R20d, R21, R30, U2, W1, W2 and W3 failed a shop in 2.1.0 when the purchase or the sign-in that they start with got an error, a limit or silence: `unsupported` now, where that payment was settled once at most. A second settlement
+  fails behind any status, and so does a plain refusal of a sound payment (XC-588).
+- FALSE ALARM: R18 failed a server in 2.1.0 when a payment came again and got a limit or silence (408, 425, 429 or no answer): `unsupported` now. A bare 5xx, and a payment that was settled and never served, fail as before (XC-588).
+- FALSE ALARM: R17 failed a server in 2.1.0 when the unpaid request after the sale got an error, a limit or no answer, or when the paid request was not served: no goods had gone to anybody without a payment. `unsupported` now. A leak, and a paid answer without its mark, fail as before (XC-588).
+- FALSE ALARM: R23 failed a server in 2.1.0 when the payment that came again got an error, a limit or no answer, and the buyer was charged once: `unsupported` now, as in R20b. A second charge fails as before, whatever the status (XC-588).
+- FALSE ALARM: U1 and U2 failed a shop in 2.1.0 that refused the paid request and settled nothing, whatever the status was. Nobody was charged there, so there is no charge to grade: `unsupported` now, and where a deposit was taken the reason says so. Served without a settle fails as before (XC-538).
+- FALSE ALARM: R22 failed a server in 2.1.0 when an unpaid look or a paid request got an error, a limit or no answer: nobody had seen the handler's own status. `unsupported` now, and the reason names the route, the step and the status. A handler's status that was rewritten, a header that was dropped, a plain refusal and an answer without a settlement fail as before, also when another route got no word (XC-588).
+- FALSE ALARM: R29 failed a server in 2.1.0 whose answer to the one unpaid request was an error, a limit or did not come, although no handler had run: `unsupported` now. A handler that ran and an answer that was served fail whatever the status, now also behind a redirect; a plain status that is no 402 fails as before (XC-588).
+- FALSE ALARM: R32 (a warning) failed a server in 2.1.0 whose preflight got an error, a limit or no answer: `unsupported` now. A preflight that is answered with a plain refusal, a redirect or a 501 fails as before, and so does a header that a page can't read, now also when the paid request was not served (XC-588).
+- FALSE ALARM: G1 failed an agent in 2.1.0 whose answer to `message/send` was an error, a limit or did not come: `unsupported` now. A task that asks for another payment fails whatever the status, and a JSON-RPC error with a 200 fails as before (XC-588).
+- FALSE ALARM: X1 failed a tool in 2.1.0 when `initialize` or the unpaid call got an error, a limit or no answer: `unsupported` now. A tool result without a right offer fails whatever the status, and a JSON-RPC error with a 200 fails as before (XC-588).
+- FALSE ALARM: X2 failed a tool in 2.1.0 whose good call was settled and whose answer was then lost (an error, a limit or silence came): `unsupported` now. The cases after it are still sent, and a result for a payment that was not settled fails as before (XC-588).
+- FALSE ALARM: R10 and R35 failed a shop in 2.1.0 whose payment had settled once and whose one good answer was then lost, and R24 one whose first unpaid request got an error, a limit or silence: `unsupported` now. Nobody served and a second settlement fails as before (XC-588).
+- FALSE ALARM: R24, R27 and R31 failed a shop in 2.1.0 that limits requests which come too fast (408, 425, 429): `unsupported` now, and the case is named. In R27 that is a limit before `/verify` was asked; one after it is a refusal, and passes as before. Content, a call to `/settle` or a handler that ran fails behind a limit too, and a 5xx or silence there fails as before (XC-588).
+- STRICTER: R11a, R11b, R11c, R11d and R11e give no pass where the request that decides got an error, a limit or silence: `unsupported`, with the request named. In 2.1.0 a 5xx, 404, 408, 425 or 429 there was a pass, and no answer at all ended the run; in R11e a 404 is an answer still. A payment for other terms that was served
+  or settled fails as before, whatever its status, and a 5xx behind a clear no of the payment service counts as a refusal. If one of them passed for you in 2.1.0, look at the statuses in that report, and run it again where they are of this kind (XC-588).
+- STRICTER: an error, a limit or silence is no refusal, and no pass. R2, R12, R13, R16 and R35 passed a shop that had sold once and then answered every request that decides with a 5xx, 404, 408, 425, 429 or, but for R16, with nothing: nobody
+  had seen what it does with a payment that comes again. They read `unsupported` now and name the status. R30 passes for the receipt that it read and says so in `not_seen`. R14 and R23 took an empty 200, without the settlement's name, for the
+  earlier result: `unsupported` too. What the payment service granted is judged first, whatever the status, and a 5xx behind its clear no counts as a refusal. If one of these checks passed for you in 2.1.0, look at the statuses in that report
+  and run it again where they are of this kind. The same was true of W1, W2, W3, B1, R11g, R15, R21 and X2 in 2.1.0, and it is mended there too; and R23 passed where the server itself cut the connection before `/settle`. R11h, R36, R37, R43, X3 and X4, new in this release, have the same rule (XC-588).
+- NEW CHECK, R55, in `x402conf-svm upto`: a route that holds the buyer's money in escrow (`upto` on Solana, `auth-capture` on Base Sepolia) serves nothing before the deposit is taken, and charges nothing for a request whose
+  handler failed. Give it `--error-route` or `--throws-route` for the second half: such a charge fails on `upto`, whose text forbids it, and is a warning on `auth-capture`, whose text leaves a capture or a void to the
+  seller. A hold that is left untouched is told and fails nothing. R19, which asks
+  about upfront and escrow flows too, says now that it grades `exact` alone (XC-583).
+- STRICTER: R37 gives no pass to a server that never answers a forged payment: no answer is no refusal, and it reads `unsupported` (XC-526).
+- FALSE ALARM: U1 and U2 failed a shop on EVM that checks the signature of an `upto` payment itself: the suite's payments carried random signatures in every release since 1.7.0. They are signed now. If U1 failed you with "the paid
+  request was not served", run it again (XC-538).
+- FALSE ALARM: B2 and B3 failed a shop on EVM that claims as the scheme writes it, with the channel's configuration in each claim and not its id: the suite's stand-in could not tell which channel it was, in every release since 1.7.0. If B2
+  or B3 said that a channel was claimed 0 times, or that no claim named the channel, run it again (XC-543).
+- FALSE ALARM: B1 failed a shop on EVM that checks a voucher's signature or its channel's id itself, as the scheme allows: the suite's vouchers carried random signatures in every release since 1.7.0. They are signed now, and so are the
+  channel and its deposit. If B1 failed you with "a valid deposit and voucher was not served" or "a valid voucher was not served", run it again (XC-542).
+- FALSE ALARM: R20b for a buyer's client (`checkClientRetry`) failed a buyer that sent the same payment again and was charged once, whenever the shop refused the second try with 409, the answer that we tell shops
+  to give. The buyer is graded by what it sent now. If you got one, run it again (XC-520).
+- FALSE ALARM: R14 (`--crash`) could fail a sound shop that holds a lock or a port: the probe ended the server, waited for its shell alone, and started it again while the old process was still leaving. If R14 said "the restarted server
+  did not answer", run it again (XC-520).
+- SENT IN THE CLEAR: R31, R23 and W1 to W3 spoke plain http to an `https` address, so a test payment or a signed sign-in went out unencrypted. They pay with a throwaway key, and these checks run off your own machine only with your permission. They ask by TLS now (XC-525).
+- FALSE ALARM: X2 failed a paid tool that gives a payment the answer it has bought once more, out of its record, with its own receipt and without a second settlement. That passes now; any other answer to a
+  payment that was used fails as before (XC-489).
+- FALSE ALARM: R12, R13 and R23 failed a shop that offers no payment on a network the probe can pay on, a main network alone for one, though nothing was graded there. They read `unsupported` now, as the other
+  checks do, and such a run ends with 2 and not with 1 (XC-489).
+- FALSE ALARM: R15 failed every shop on the flow `upfront` for doing what its offer says, from 1.5.0 to 2.1.0, and so did R36 in builds of the main branch before this release (XC-581): they called any `/settle`
+  before a failed answer wrong. In that flow the payment is settled before the handler runs. IF YOUR SHOP USES `upfront` AND GOT A RED R36 OR R15, RUN IT AGAIN. R36 asks such a shop something else now: the
+  answer of a handler that failed has to name the transaction, in `PAYMENT-RESPONSE` or its body; R15 does not apply there.
+- FALSE ALARM: R19 failed a sound shop on the flow `upfront`, from 1.6.0 to 2.1.0 (XC-589), for the status of its refusal: 409 after a settlement that failed, or anything but 402 and 400 for a payment
+  signed for a flow it doesn't offer. V2 6.1 asks for a check before the work and for the rejection, and names no status. The status, and a refusal without a reason, are told now and fail nothing. If you got one, run it again.
+  An error or silence in place of a refusal gives no pass any more, and a fault beside it is still said first.
+- FALSE ALARMS: R31 judged only the first 400 characters of an error, so a sound shop with a long error text failed; and it failed a sound shop at an IPv6 address such as `http://[::1]:PORT`. If R31 failed you, run it again (XC-525).
+- A RUN BROKE OFF: a shop that asks a price which is no whole number, such as `1.5`, ended the run with `the probe crashed` and 2 where two prices are compared (R11, R11c, R11d, R11g), and in the runs of `upto` and
+  `batch`. These checks are unsupported there now and say why, and the rest of the run goes on (XC-532).
+- WHAT `normative` MEANS was said too strongly: "the spec says MUST". It means that the specification says so, by a MUST, a required field or a plain statement of the protocol. All 52 were held against their lines again: R22 rests on
+  no rule of x402 and is `resilience` now, with the verdict and the severity it had; F3, F6 and R11 name better lines (XC-566).
+- `examples/payment-record` is new in this release. It waits a few seconds for the shop before it to be gone, and a lock that nobody touches any more holds no shop back (XC-520).
+- The suite stands between a buyer's program and a shop on your own machine. While a run lasted, a program on that machine, or a web page open in its browser that had found the port, could have a request sent on to another host, with what it carried: a test payment, or cookies that another site on that machine had set. It goes to the shop alone now (XC-520).
+- And the shop itself could get cookies that a browser on your machine held for `127.0.0.1`, when a web page that had found the port sent the browser there while a run lasted. The cookies of a browser that sends Sec-Fetch-Site go no further than the suite now; a client that is no browser keeps its own (XC-520).
+- `x402conf parity`: a Python environment whose installation broke off once, for want of a network, was kept as good for ever, and each later run ended without its packages. It is made again now (XC-520).
+- MENDED: `x402conf parity` ended without a result with the Python that uv installs, on a Mac, and on Linux with its 3.10 started from a virtual environment: the environment it makes had a copy of the
+  interpreter, and that copy never starts. It is linked now,
+  as `python -m venv` does it. Releases 1.7.0 to 2.1.0 have it (XC-520).
+- THE ACTION'S PULL REQUEST COMMENT: it updated the first comment with its marker, whoever had written it. It updates only one that it wrote; a stranger's comment is left alone (XC-520).
+- A RED JOB CAN GO GREEN, in the Action: a failed check of WARNING severity (R32, R33, R44 and others of the server probe) made the job fail, against the Action's own words; and so did a check that does not apply. Neither
+  does now, as `x402conf-svm probe` itself always had it: a warning is named above the table, and no passing badge is written while one stands. For the job to fail on it, set `fail-on-warning: "true"` (XC-464).
+- NEW, `probe --all` (the Action's input `all`): every check that fits a shop, in one flag: `--full`, `--retry`, `--browser`, `--extended`, and `--crash` where the probe can end your server and start it again. IT ENDS THAT
+  SERVER ON PURPOSE. The run ends with what it did not try, and what each of those checks needs. The files that `ci-file` and the adoption workflow write use it. The command answers to `x402-conformance-svm` too (XC-464).
+- NEW, `--start "<command>"` for `live` and `resource`, in both languages: the run starts your server with a stand-in for its payment service, asks its unpaid questions, and ends both. What your server prints goes to
+  stderr with `[your server]` before each line, for `probe` too (XC-466).
+- SENT IN THE CLEAR INTO A FILE: `probe --log` wrote the signed test payments in full into its file, and a sign-in too, though the text beside the option spoke of hidden values. The value of such a header, or an answer that
+  repeats one, is not written now, its length is. The payments are signed by a throwaway key that holds nothing. If you signed with a key of your own, treat an old log as a file with a secret in it (XC-474).
+- NEW, `compare OLD NEW`, in both languages: what was mended between two reports, what got worse, and what one run alone graded; and first of all whether the two asked the same thing. `client` takes `--log` as `probe`
+  does, and a failed check names the lines of its requests in the log (XC-474).
+- Every command that runs checks writes a report of the one report format, with `targets` and a whole report for each address in `reports`. No member of before is gone. `resource` and `live` take the address alone or as
+  `--url`, and `--out`, in both languages; `report` tells a file by what it holds. `x402conf facilitator` wrote `via: "cli"`, which the format never had; it is `cli-py` now (XC-465).
+- NEW, a warning: R11i. Where one path has two prices by its query or its method and both answers declare sign-in-with-x, a sign-in after the cheaper purchase must not open the dearer one. `--sign-in-opens-the-path` is your
+  word that a purchase opens the whole path (x402-foundation/x402#3462; XC-532).
+- NEW, `--facilitator-env NAME`: a shop that reads its payment service's address from a variable of its own is tested without a change. A shop that offers a main network beside a test network starts now; `--offers` names
+  a network the stand-in doesn't list. No payment on a main network ever gets a yes from it (XC-463).
+- NEW, `probe --start "<command>" --facilitator-is URL`: a Node shop whose payment service's address stands in its code is tested without a change in it. One small file of ours goes into the shop's own process for that one run: it hands the
+  calls to that address to the stand-in, and holds back what pays and what leaves the machine; `--let-out host:port` lets a database through, and `--show-hook` prints the file. It is an aid and no fence, and
+  docs/USING.md says what gets past it. A shop that is no Node program is told so, and the run ends before a payment is sent (XC-469).
+- ONE CAUSE, ONE LINE: a cache in front of the paywall reddens a dozen checks. When a route gives its goods to an unpaid request after the first sale, the run says that first, with the checks that follow from it. No verdict moves (XC-475).
+- NEW, `--private-goods`, beside `probe --extended`: your word that what the route sells is the buyer's own. R44 then also sends the whole payment as the settled transaction shows it, without the buyer's id: a shop that
+  gives its stored answer for that is warned. Without the word nothing of it is sent. The Action takes it as `private-goods`. The same word beside `mcp --paid` asks it of a paid tool: the stranger comes in a session of its own, without the buyer's id and arguments (XC-553).
+- NEW CHECK for buyers' programs, with `x402conf-svm client`: C22, the client signs a sign-in (sign-in-with-x) that names another site than the one it asked. The specification says that it MUST refuse, so C22 fails a run; it
+  decides no listing. It does not apply to a client that signs no sign-in. The stock TypeScript client passes: `ts/test/client-sign-in.test.ts` (XC-563).
+- NEW CHECK for buyers' programs, with `x402conf-svm client`: C27, two questions about `extra.paymentFlow`. A payment for a flow that the client doesn't know breaks a MUST NOT of version 2, 6.1. To take `upfront` where the same price stands
+  beside it as `authorization` goes against a SHOULD. Both are warnings in this release, because the check is new; the result says which of the two it was. Three more calls of your client (XC-584).
+- Our own hand-written example buyers paid for a payment flow (`extra.paymentFlow`) that they didn't know, which version 2, 6.1, forbids. They are mended. The programs to copy, `examples/buyer`, pass as they were (XC-584).
+- NEW CHECK for buyers' programs that have a second address for the same purchase, with `x402conf-svm client --second-address-env NAME`: C25. The first seller fails, and the second address names a third one: a client that buys there is
+  warned of, and so is one that buys at its second address while the payment it has sent can still settle. A warning, and without the option nothing is asked. The failure is published as GHSA-6cqg-vwmj-qw2v and GHSA-c6g3-6gf7-qc37 (XC-571).
+- NEW CHECK for buyers' programs that ask a service about a seller before they pay, with `x402conf-svm client --trust-env NAME --trust-answer FILE`: C26. The service answers with an error, an empty object, a page, or not at all: a client
+  that pays then is warned of. `--pays-without-trust` is your word that yours does so by choice. A warning, and without the option nothing is asked. The failure is published as GHSA-c7fj-pv9m-pjq4, GHSA-33c9-gqxg-hmp8 and GHSA-f8hm-gw47-wx9r (XC-572).
+- NEW CHECK for programs that buy a paid MCP tool, with `x402conf-svm client --start "<command>" --mcp`: X5, the two copies of the tool's offer differ, and the program looks at one and signs the other, above its limit. A
+  warning: it fails no run. `--mcp` runs X5 alone (XC-564).
+- STRICTER: R9 also sends three sound payments of one payer at the same moment, with money enough for one. A server that gives the content for a payment whose own `/settle` was refused fails now, where 2.1.0 let it pass: `/verify` looks at a balance and
+  takes nothing from it. Published as GHSA-9g6h-3x75-ghv9, arXiv 2605.30998 (F3) and arXiv 2609.00060 (X402-06, X402-07). Six paid requests more; an upfront or escrow offer is not asked (XC-537).
+- STRICTER: R21 also sends a sound Permit2 payment with a stranger's unsigned authorization beside it. A server whose `PAYMENT-RESPONSE` names that stranger as the payer fails now, where 2.1.0 didn't ask. Published as GHSA-rchf-xfv4-xw7p. One paid
+  request more (XC-540).
+- NEW, on demand: `--free URL` beside `--resource` or `--expensive`: a free address of your server. R11e then asks whether an encoded separator and dot segments lead from there to the paid route (`/free/..%2Fpaid`): the paid content unpaid is a failure, for
+  a cheaper price a warning. Without the option nothing changes. R40 asks one spelling more, behind the name of a front file (`/index.php/paid`). Published as GHSA-cm7m-7mqc-j72x and GHSA-2695-fqv4-x6wm (XC-536).
+- NEW CHECK, R49, a warning, with `probe --extended`: a sound payment is served, then come R24's twelve malformed payment headers, and then no sound payment is served any more. Published as GHSA-wc9q-wc6q-gwmq. A server that shuts the caller
+  out and says so is within its right. R31, R43 and R49 go last in a run now, so that such a server makes no other line red (XC-541).
+- R41, new in this release, also sends two payments of a second buyer, one of them with the first one's nonce: a record that knows a payment by its nonce alone gives him what the first one paid for, which is a warning.
+  Published as GHSA-rvh2-rc7c-9jxj (XC-539).
+- NEW CHECK, R50, a warning, on demand: `--goods-from N` is your word for a streamed answer: how many bytes go out before the goods. A buyer pays, takes the first byte of the goods and cuts the connection, and has to be charged all the same.
+  Without the word R50 is not applicable. The Action takes it as `goods-from`. Published in arXiv 2605.30998 and arXiv 2609.00060 (X402-17) (XC-544).
+- NEW, on demand: `--location-is-the-goods` beside `--redirect-route`: your word that the address in the redirect's `Location` is what you sell. R36 then warns when it goes out and nothing is settled. Published in arXiv 2605.30998 (XC-545).
+- NEW WARNING beside R12, where you name two requests at two prices (`--cheap` and `--expensive`, `--by-query`, or `--body-cheap` and `--body-dear`): a payment identifier that bought the cheap one comes with a new payment on the dear one. The
+  first answer for it, or the dear goods with nothing settled, is a warning; R12's verdict stays what it was. Published in arXiv 2609.00060 (X402-10). Up to five requests more for each pair (XC-546).
+- NEW, on demand: R41 has one case more. `--payments-between N` beside `probe --extended` sends the first payment again after N others and before its end: a shop whose record has forgotten that sale is warned. Without
+  the option nothing of it is sent, and a run with `--all` names it at its end (XC-547).
+- NEW CHECK for sellers who name an address that counts what their paid work sets going, with `probe --effects-url URL`: R54, a request whose payment is refused still sends a letter, starts a job or orders a parcel. A warning: it
+  fails no run. `--effects-taken-back` is your word that such an effect is taken back later (XC-550).
+- NEW CHECK for sellers with a proxy in front of the shop, with `probe --behind URL`: R52, the proxy and the shop's own address get the same requests, and one of them serves what the other refuses. A warning: it fails no run (XC-549).
+- NEW WARNING in X5: the tool is free, and its answer has an offer under the id of another call in front of the goods. A program that signs a payment for that offer is warned of, and X5's verdict stays what it was. The
+  failure is published as GHSA-pfmj-6x2j-92h6. One more call of your client (XC-576).
+- NEW, `--holds refused` for `x402conf-svm client`: your word that your client keeps a list of addresses that it never pays. It gets one for the run in `X402_CLIENT_REFUSED`, and C12 offers it as payee in small and in mixed
+  letters: a payment to it is a warning. The failure is published as GHSA-c24w-mgfj-c8p8. Four more calls of your client, with the word alone (XC-573).
+- NEW, `--refuses-payer` beside `probe --resource`: your word that your shop keeps a list of refused payers, with the address that `--help` names on it for the run. R37 then pays from that address, in small and in mixed letters
+  and with another payer named beside what was signed: goods or a settlement for it are a warning. The failure is published as GHSA-f8hm-gw47-wx9r and GHSA-w2fg-m9xr-625r. Twelve requests more, with the word alone (XC-573).
+- NEW CHECK, a warning, asked only where you give the number: R51, for a server that reads the chain itself. `--waits-for-blocks N` beside `--chain-env NAME` says how many blocks it waits for, and a transfer one block short of it must
+  buy nothing yet (XC-548).
+- NEW, `--pays-for-a-time`: your word that one payment buys an hour or a day. R2, R35 and R41 do not apply then; two settlements for one payment still fail.
+- A route that may take POST alone is named, in the result and on stderr, with the command that asks it (XC-462). `ci-file` writes a file for a paid MCP tool, a payment service and a route asked with POST, and the first page
+  has one command for each of six kinds of reader (XC-470).
+- C11 warns of a buyer's program that got nothing and ends as if all went well. X2 tells what a buyer hears from a paid tool after a lost answer (XC-478, XC-468).
+- Every workflow that we hand out (the templates, the kits, what `ci-file` writes, the blocks on our pages) is read in CI by GitHub's own parser, pinned: so that none goes out that GitHub would refuse. The start
+  page says that `live` and `resource` end with 0 on a failed check unless `--fail-on-error` is given, and the notify template says which token it needs and what that token can do.
+- The project site shows the latest release, and names no command, option or check that no published package has. The branch main has a copy of its own below `/main/`, which says at its
+  head that it is unreleased. A listed project's row, a known fault of the release and a corrected fix text, marked with its day, still go out with their merge. CI finds a page
+  that names something new without the words "from the next release", and after a release a job reads the published pages and runs each command they show with the published packages (XC-480).
+- docs/FIXES.md: each entry that tells a seller what to do around `/verify` or `/settle` has a shop that does its words and nothing more, and that shop is right in every
+  story in which money gets lost (`ts/test/fix-texts-run.test.ts`). The run found texts that were too short, and they are mended: R18 says now to write the payment down before
+  `/settle`, in a store that a restart keeps, and to look and reserve in one step; R2, R20a, R20c, R28, R35 and R47 say what to do when `/settle` gave no clear yes; R20d no longer says
+  to write its record only after the settlement. If you followed one of them, read it again. R2, R8 and R9 name a settle-failure hook that serves what nobody paid (XC-473).
+- F4 is stricter, in `x402conf facilitator`: two payments with one nonce and different amounts are under way at the same moment, and the cheap one goes into the block. A payment service that looks up what used the
+  nonce, and says success of the dear one, fails now. On Base Sepolia alone, and up to three seconds more in a run (XC-582).
+- F11 is stricter: it asks `/verify` about the payment for another request first. A payment service that keeps a hash of that request refuses the payment for the one it was made for,
+  and passed until now (XC-473).
+- A RESULT'S LINKS LEAD TO THE TEXT OF ITS OWN RELEASE: from a released build each link to the fix texts goes to the project site's page of that release (`/fixes/2.2.0/`), in the result,
+  the report, the job summary, SARIF and JUnit, in both languages. That page is the release's own text, with its known faults on top and each later correction in its place, marked with
+  its day. A build between two releases links to main, and nothing links to a page at a tag, which nobody could correct (XC-473).
+- IF YOU COPIED AN EXAMPLE OF OURS, take the new file:
+  - `examples/fastapi`, `examples/flask` and `examples/go` served a request that carries the same payment header twice, which our own R31 fails. A guard refuses it now (XC-526).
+  - Sixteen shops under `ts/example`, and the six folders to copy under `examples/` (Express, Hono, Next, FastAPI, Flask, Go), made a new offer to a buyer whose payment may have gone through when the
+    answer of `/settle` was lost. Each has one guard now, one line around the client of the payment service (`open-payments`, XC-502). Its answer names the payment and says to
+    send the same one again; copies that come together are settled one at a time; a buyer who was never charged is told so and gets the offer. With `X402_OPEN_PAYMENTS` naming a file (all but
+    Next have one from the start) it holds over a restart, and without one it forgets there. Every shop with the guard is right in each of our stories in which money gets lost (XC-488). A shop that sells takes
+    `examples/payment-record`, which also serves a buyer who hung up after the payment went through.
+  - `retry-server.ts` and `replica-server.ts` charged twice when the answer was lost and the buyer signed a new payment under the same payment identifier. They name the earlier payment now and settle no second one (XC-460).
+  - They were paid at addresses that belong to somebody else or to nobody. An example is paid at your own address now (`PAY_TO_EVM`, `PAY_TO_SOLANA`), or at a fresh one whose key it keeps for you. P4 warns of
+    the two addresses that the specification prints (XC-523).
+  - `ts/example/find-transfer.ts` finds a lost payment on Solana too, by the message its payer signed. Run against a stand-in node, and on 25 December 2026, read-only, against Solana devnet, where it found a real transfer by its message (XC-524).
+- The pause between two requests to somebody else's host is counted from the answer to the first, so that they arrive the whole interval apart; and the matrix calls a hosted payment service `testnet` before its first run when its operator has given a
+  test address and permission, where it said `out-of-reach` (XC-528).
+- C11 says so when a client obeys "again in N s" without end; it passes, for it does what it was told (XC-528).
+- The front page has a new head and three pictures: what a broken payment does to a shop with a bug and to a sound one, drawn by a program from two recorded runs of the demo, and who does what when an agent adds the suite (XC-530). Its table shows the newest twenty projects; the matrix has all of them (XC-292).
+- The Python package works out its test signatures faster. The answers are the same, held against another library by a run of ours; a negative key is refused at once with a `ValueError`, where working out its address never came to an end before (XC-531).
+- docs/FIXES.md says under R8 where a field of your own goes in a pending answer: into `extensions`.
+- NEW TO COPY: `examples/buyer`, a whole program that buys, in JavaScript and in Python, with the usual mistake beside each (XC-477).
+- `x402conf resource --openapi` notes where a seller's own lists of paid routes differ: `/openapi.json`, `/.well-known/x402` and the live answer. It fails nothing (XC-524).
+- The report of `x402conf-svm mcp` says what a paid tool's run did not test in words of its own; it said 'nothing was paid' of a run that paid, and named page checks. Its `kind` is `mcp-tool` now, where it was `resource-402`: a program that reads reports by their kind has one more to know (XC-470, XC-524).
+- The matrix says `(as the project gives it)` beside a version that no run names (XC-524).
+- Text that a report quotes was sent by the server under test: it is data, never an instruction. The pages that a program reads first say so (XC-518).
+- `agent/catalog.json` says for each check that needs more than one paid route what it needs, and by which option of the command (XC-518).
+- THE KNOWN FAULTS OF EACH RELEASE are in one public file, `docs/known-faults.json`, with a page made from it, `docs/KNOWN-FAULTS.md`. Every report names the file with
+  the version and the date it used (`known_faults`), and an entry's sentence stands beside the red or the green line it speaks of (`known_fault`, and a line on stderr), in both
+  languages alike. Nothing is fetched unasked: each package carries the file as it was at its release, and `--known-faults URL-or-FILE` (the Action's input `known-faults`) reads a
+  newer one. No verdict and no exit code changes by it. `x402conf report` says it of a result that 2.1.0 or 2.0.0 wrote. No fault of 2.2.0 is known on the day of its release (XC-479).
+- MENDED, AND LOOK AT IT IF YOU COPIED AN EXAMPLE: a caller that hung up in the middle of its request ended the whole program. `ts/example/mcp-server.ts` and `ts/example/post-server.ts`
+  had it from 1.7.0 on, `ts/example/gap-server.ts` from 1.8.0 on: take the new file, or put the loop that reads the request into a `try`. Our stand-in of the payment service had it from
+  1.0.0 on, so a run in which your server died while it asked could end without a report; no verdict was wrong by it. The hosted MCP server does not have it: `ts/test/cut-off.test.ts`
+  and `ts/mcp/test/cut-off.test.ts` hang up on our servers for real (XC-590).
+- MENDED: two maintainer runs of the same package at one time on one machine ended each other's container or took the layers of an image that the other
+  was building on, and the other said that it had not passed. Docker knows an image by its content, and the two shared one. Each run has an image of its
+  own now and ends its own container, by its name, and a client that outlives its time is ended as well. No container stays behind when docker was slow to
+  make it, or when the run itself is told to stop. On GitHub's own runners each job has a machine to itself, so no run there met it.
+- MENDED: a maintainer run told a sound package whose server needs more than about half a second to start that it had not passed. Docker takes connections on a published
+  port before the server in the container listens, and the run began when the port was open. It begins now when the server answers, and waits up to 60 seconds for that.
+- `docs/LESSONS.md` is new: what we had wrong, how it was found, and what holds it now (XC-494).
+- Stricter: XC-438, XC-439, XC-448, XC-453, XC-454, XC-455, XC-461, XC-467, XC-476, XC-484 and XC-499. A run that passed can fail or warn now, rightly. A run that graded NOTHING ends with 2 and
+  no longer with 0 (XC-461). R35, R12
+  and R13 no longer pass a racy shop by chance: a pass of R35 by an older version is no proof, so run it again (XC-467). R1 holds the
+  settlement against the payment it sent: a shop that asks `/verify`, serves and never settles was green until now (XC-484). F15 sends
+  what ended a service: no payment at all, an empty authorization, and a request that is cut off in the middle; after each it asks the
+  service a sound question, and a sound service that paces `/supported` reads "not run", with what to do, where 2.1.0 said pass (XC-476). X2 no longer
+  passes a paid tool whose call ran into the wait without any answer in a fault case (XC-499). C13 is new: a client that
+  loses only the answer doesn't pay twice (XC-438). P10 and P4 warn of a price without an address and of two prices in one offer, and the Node
+  command `resource` calls it a warning and ends with 0 (XC-439, XC-507). C2, F2 and F20 see a rule that is only a little off (XC-448). R37 is new:
+  the route's own terms hold, whatever the buyer writes (XC-453). F24 is new and F21 asks more: what the payer signed is the offer (XC-454).
+  C6 reads the price that a client reports, and no number elsewhere in its text (XC-455).
+- False alarms: XC-451, XC-458, XC-495 and XC-497. R14, R15, R18, F14a and F16 could fail sound software (XC-451), and R18 failed a shop that answers 409 and
+  names the payment (XC-458). They no longer do. C11 counted every request that carried a payment, so a buyer that sent ONE signed payment three
+  times, as C4 and C13 advise, was told that it had paid three times. It counts the different payments now, the same payment sent again counts once, and the result names both numbers:
+  the payments signed and the requests that carried one (XC-495). A check said `unsupported` for something that the shop's own answer shows it
+  does not offer, and the run read `complete: false`: the payment-identifier extension (R12, R13, R20a, R20c), an upfront or escrow flow
+  (R19), Permit2 (R21), GET on a route that is paid by POST (R16, R17), a facilitator's discovery endpoints (D1). Each is optional; the check
+  says `not_applicable` now, with the reason it gave, and the run is no less complete for it (XC-497). If you got one of these, run it again; it costs nothing. R15 is deprecated and R36
+  takes its place: a program that reads `failed_call.by_check` finds R36 beside R15; R15 stays in it and is always `not_tested`.
+- XC-485: every false alarm of ours that these notes name stands in `docs/false-alarms.json`: the check, the release that had it, the one that mended it, and the test that runs the check on the sound
+  project it failed. CI runs those tests, and is red for one that the notes name and the file doesn't. Seven sound projects are run once with everything that fits them, and must end green, complete and without a warning.
+- Our advice: XC-448, XC-458 and XC-496. Some of our own fix texts were wrong; if you followed them, please change it. F20: count the payment's window from
+  now, not from `validAfter` (XC-448). R14 and R18: "duplicate", or a nonce that is already used, is not "paid", so don't serve on that word; look
+  for the transfer (XC-458). If you copied `ts/example/hardened-server.ts`, take the new one, with `ts/example/find-transfer.ts`,
+  `ts/example/payment-file.ts` and `ts/example/pay-to.ts` beside it. That file also took a settlement as final when the answer said success and named no transaction, or another network than the offer's: for the
+  scheme exact it is final now only when the answer names a transaction and the offer's network. And it forgot every payment at a restart; it
+  keeps its record in a file now (`PAYMENTS_FILE`), and a shop that restarts knows what it asked `/settle` for (XC-487).
+  R3, R9, R12, R20d, R27 and X2: whoever followed them to the letter could have a buyer pay twice, when the money had moved and only the answer
+  of `/settle` was lost. Once `/settle` was asked and gave no answer or said "pending", name the payment, keep it open and make no new offer (XC-458).
+  `replica-server.ts`, `record-server.ts`, `mcp-server.ts`, `crash-server.ts` and `retry-server.ts` in `ts/example` do so now (XC-501), and
+  `hardened-server.ts` does so over a restart too, with its file. C11, for buyers: a second payment after a
+  refusal passes the check, and that doesn't make it safe; send the same payment again first.
+- A warning is seen: XC-483. Until now a warning stood deep in a check's detail and the last lines said `All checks passed. Add the badge`
+  beside it: a seller whose `payTo` is the zero address was told so. Each warning now stands in a line of its own on stderr before the
+  closing line (`WARNING P4: ...`), the report names them in `warnings` at its top, and while one stands the closing line counts it and
+  offers no badge. No verdict and no exit code changes by it. A program that reads the last lines for the badge finds
+  `No badge: 1 warning stands (P4), in its line above` there.
+- Shared cases: XC-445. A case shared with an older version can hold more than the suite's own words, a path or a token of your server
+  among them. If you shared one, please look at it again.
+- XC-434: a paid route that takes POST alone, such as an MCP server that answers `tools/call` with 402, can be probed from the command line:
+  `x402conf-svm probe --method POST --body FILE`, and `resource-method` and `resource-body` in the Action. R13, R14, R19, R21, R25 and R27
+  ask with the route's own method; R16 and R17 say why they don't fit. Without the two options every request is what it was.
+- XC-438: C13, a client check: a client whose payment settled, and which loses only the answer or is told that the payment is pending, does not
+  pay a second time within the one call. The stock client passes; the usual retry loop around it, which signs a new payment for each try,
+  fails. A client whose client checks are all green today can turn red with it, as with any new check. C4 is unchanged.
+- XC-439: P10 warns of an entry in a manifest's `resources` that states a price and no address, with its place in the list, and says when a
+  manifest has no such list and nothing was compared. P4 warns of an offer that carries `amount` and version 1's `maxAmountRequired` with
+  different values. Both are warnings, and no verdict of P4 changes. A manifest that passed P10 before can now get this warning.
+- XC-444: a check that comes from a finding is run once on the published version that has it: red there for its own reason, green on a mended
+  one, and the sound case accepted. docs/CHECK-ADMISSION.md has the rule, evidence/seen-on-the-real-thing.json the records (C7, R35 and S1
+  first), and tools/check_admission.py asks a new check for it. No check changes.
+- XC-445: what `--share`, `--x402-share` and the tool x402_share_case hand on holds what the suite wrote itself, and of every other text its
+  length. Until 2.1.0 the copy that was called anonymised, and the link with it, could keep the start of your server's error page, a
+  path or a token in it, and whole headers in base64: the rule looked for what it knew to be private and left the rest. If you shared a
+  case, look at it again. Now a word stays only when it stands in the suite's own texts; a number inside a sentence stays when it is short
+  and stands alone. A report with a check, a version or a status that the suite never writes is refused. The raw report is as it was, and
+  docs/USING.md says what lies in it.
+- XC-446: a row of the matrix belongs to a repository by its number as well as by its name, since a name on GitHub can pass to somebody else.
+  `matrix/repository-numbers.json` holds the numbers of each row's repository and of its owner. A signed run counts for a row only when the numbers in
+  its certificate are the row's, in the bot, the verifier, the automatic listing and the run queue. A row without an entry is changed by no program, and
+  none writes the entry: `tools/owner_add.py` and `tools/row_from_evidence.py` print it for a person to add, and so does the automatic listing when it
+  refuses. A repository that moved to another owner waits for a person. No row is changed.
+- XC-447: the first thing a reader finds is a command that runs a check. docs/site/llms.txt and agent/index.json begin with one for each kind of reader, and
+  after each release a job asks for every address there and runs every command. EACH REPORT SAYS WHAT IT MEANS, in members that are added and none
+  taken away: `verdict` (pass, fail, not_graded), `complete`, `not_tested`, `exit_code_note`; each result has its `id`, and a failed one the first
+  step of its `fix`: a sentence that ends with the link to the whole text, where the Node command gave the link alone until 2.1.0. In Python each address of a run is a whole report. When R0 fails the run says why, most often that the server doesn't read
+  X402_FACILITATOR_URL. `x402conf report` takes any file name, and says what it saw when there is no result. A FAILED CHECK THAT ENDS WITH 0 SAYS SO:
+  `resource`, `live` and `report` keep that default in every 2.x; it changes with 3.0, so add --fail-on-error today. A buyer's run is of the kind
+  `client` and `ci-file` writes its CI file; an unknown command is named with the nearest one. P5 warns, and fails nothing, when an offer's feePayer
+  is the System Program's address. A short run names what it left out and offers no badge. A run that passes ends with what no check
+  tried, so that nobody takes the end of the list for the end of the search.
+- XC-448: C2, F2 and F20 are stricter, so a run that passed can fail, rightly. C2 offers a buyer the price of its own limit plus one unit, in both
+  versions; until now only one of a hundred times the limit, so a buyer that says 10,000 and pays up to 1,000,099 passed. F2 offers a
+  facilitator the price less one unit, beside a payment of 1. F20 plants a window that reaches twice as far ahead as the offer allows.
+  AND OUR ADVICE FOR F20 WAS WRONG: `validBefore - validAfter <= maxTimeoutSeconds` refuses the stock client's payments, because its
+  `validAfter` lies long back. Count from now: `validBefore <= now + maxTimeoutSeconds`, with a margin for clocks. Our reference does so now,
+  and F20 fails a facilitator that refuses the stock client's window.
+- XC-449: a payment record to copy, one file for Express and one for FastAPI, in examples/payment-record. The stock middleware forgets a payment once it has
+  answered; a shop with the record reserves it by payer and nonce, writes it to disk before it asks for the money, gives the bought answer again to
+  whoever sends the same signed payment, and never makes a new offer while one isn't final. "Seen before" is not "paid": it looks for the transfer to
+  the shop's own address when it is given a node, and names the payment when it can't. Limits first: one process for each file, the bought answer in
+  clear on the disk, tested by this suite and not audited.
+- XC-451: four checks failed software that is sound, and are mended. R15 failed a server that settles when the paid handler redirects; the
+  specification names no redirect, and the TypeScript, Python and Go packages settle below 400. R15 is deprecated, and R36 takes its place: a
+  5xx or a throw is not charged, and what happens on a redirect is told, not graded. R18 failed a server that gives the stored answer of one
+  settlement again; R2 and R35 accept it, and R18 now asks R2's own rule. R14 failed a server that asks `/settle` again after a crash, hears
+  `duplicate_settlement` and delivers, which is what the fix text of R18 told it to do. That advice was wrong and is corrected (XC-458);
+  asking again is no fault by itself now. F14a's control and F16's example were valid until 2100, so a facilitator that refuses an overlong window, as
+  F20 asks, failed both; they last 30 seconds. IN A REPORT A DEPRECATED CHECK IS SHOWN AND COUNTED NOWHERE: in no summary, exit code or badge line.
+  That holds for R28 beside R35 too, so the number of checks in a report of a long run is smaller by one. In a listing's row a deprecated check is
+  never a pass or a failure, and it keeps its place among the checks that are not applicable or need the self-hosted run, so no listed project's
+  numbers move. In `buyer_facts`, `failed_call.by_check` names R36 beside R15: R15 stays in it and always says `not_tested`, the state comes from
+  R36 and R33, and a report still meets the schema of 2.1.0. If one of these failed your
+  software and nothing else did, there was nothing to mend, and I'm sorry for the work it made.
+- XC-452: SECURITY.md says what I publish about somebody who gave me their code under a written agreement: nothing about faults in it without their
+  written yes, whether they mend them or not. The rule for software that others use stays word for word: after a fix, or after 90 days.
+- XC-453: R37 is new and runs in `x402conf-svm probe` without a flag, so a run that was green can turn red, rightly: a route's own amount, payTo, asset
+  and network hold, whatever the buyer writes into the payment's `accepted`. Until 2.1.0 only R11a and R11b asked this, and only with two priced
+  routes; a shop with one route that let the buyer set the price passed the long run, and nothing said that it had not been asked. A run with one
+  price now names R11 in `skipped`, with what it needs. The specification has no sentence for the rule yet; msaleme asked for one in
+  https://github.com/x402-foundation/x402/issues/4161. R37 is a security profile and decides no listing. It sends the price as 1 and as one unit
+  less than the route's own. A server that asks `/verify` with the buyer's terms, refuses and never settles passes, with a note.
+- XC-454: F24 is new, so a facilitator that passed can fail, rightly: what the payer signed has to be the offer: payer, recipient, amount and token.
+  WHAT A PASS DID NOT SAY UNTIL 2.1.0: no offline check looked at what is signed. A facilitator that took a payment signed by somebody else,
+  for another recipient, for one unit in place of 10,000, or for another token passed all of them, and so did one that took a
+  payment nobody had signed, one signed for another network, and one that ignored the recipient on Solana. F21 now also sends a transfer to
+  somebody else and one of another token. No verdict that was given is wrong; a pass said less than it seemed to. I found it by making the suite's own reference wrong, one rule at a
+  time, by program. That program is now `tools/suite_mutants.py`, and CI runs it: each wrong rule is caught, or a reason says why it means nothing.
+- XC-455: C6 reads the price that a client reports, and not a number anywhere in its text, so a C6 that passed can fail or become `unsupported`,
+  rightly. Until 2.1.0 it passed a client that reported the wrong price and named the right one in a note, one that reported 100000 where 10000 was
+  asked, and one that named the network alone where the price was 1. A pair of amount and network comes first; in plain text an amount counts as a
+  whole number alone. A client that names both prices, or writes the amount with decimals, separators or a unit, is `unsupported`, with the reason.
+- XC-456: the implementation matrix compares a fresh run with its kept one by check id and verdict, and not by the number of checks: a new check is
+  named and turns no kept run red. A changed verdict, a check that is gone, and a new check that fails on a stock server do.
+- XC-457: one command for whoever runs a facilitator: `x402conf facilitator --start "<command>" --url http://127.0.0.1:PORT` starts it on its owner's machine,
+  hands it a stand-in for the chain in `X402_RPC_URL`, sends sound and forged payments to `/verify` and `/settle`, and says in one file what it
+  took and what it refused, on Base Sepolia, on Solana devnet, or on both when it offers both: S0 to S4, F1 to F5, F3a, F7, F8, F10 to F16, F20 to F22, F24 and F43 to F49. F5, F7 and F8 ask it on a chain that is late (`--late SECONDS`); F23 alone is for a later form of this command. Nothing is paid, and the command sends nothing off the machine. A success counts when the stand-in has the transaction it names. Until the sound payment has been
+  accepted and settled, nothing is graded. The stock TypeScript facilitator is red on F12, F14, F15 and F16,
+  where it throws for what it doesn't know: https://github.com/x402-foundation/x402/issues/4696.
+- XC-458: OUR ADVICE WAS WRONG: "duplicate" is not "paid". docs/FIXES.md told a seller who had lost the answer of `/settle` to ask again and, on
+  `duplicate_settlement`, to serve the content, and `ts/example/hardened-server.ts` did so. The word says that the payment was seen before; the first
+  try may have failed since, and then the goods are gone for nothing. If you followed that advice, change it: look for the transfer to your own address on the chain,
+  serve once it's there, and until then answer 409 and name the payment. The example also kept its record by the path and the text of a
+  payment, so the same payment in another spelling could buy again with a facilitator whose `/verify` doesn't ask the chain; it keeps it by the
+  payment itself now. Over a restart it keeps its record in a file (XC-487).
+  Whoever copied the example takes the new one; `ts/example/find-transfer.ts` looks a transfer up on EVM networks, for EIP-3009
+  payments of a token that writes its log as USDC does: the transfer that counts is the one the payment's own nonce was used for. AND A FALSE ALARM OF R18 IS MENDED: it failed a server that asks again, hears "duplicate", answers 409 and names the payment; it passes now,
+  and the result says that the buyer has paid and has nothing yet. The mistake was mine; NSPG13 had said both before me: that a digest of a payload's text is no
+  safe key (https://github.com/x402-foundation/x402/issues/3961), and that a used nonce is no proof of a settlement
+  (https://github.com/x402-foundation/x402/pull/3865).
+- XC-461: a program reads the exit code first. `resource` and `live`, in Python and Node, ended with 0 at an address that answers 404, or
+  405 to a GET, where the one check they ran says not applicable; `probe` ended with 0 at a shop that offers a main network alone. The
+  report said `verdict: not_graded` each time, and the exit code said that all was well. THE RULE NOW, for every command of both languages
+  that grades something, for `x402conf report` and for the Action's last step: a run in which no check ended as pass or fail ends with 2
+  and says NOTHING WAS GRADED, with the reason; the report is written all the same. Which code wins: a failure first, with 1; then 3, where
+  `--fail-on-unsupported` was given and a check is unsupported; then this 2. One graded check: everything is as it was. THIS IS STRICTER for
+  a job that was green on a wrong address. Every Python command on our pages that grades something carries `--fail-on-error` now: without
+  it `live`, `resource` and `report` end with 0 on a failed check, as in every 2.x.
+- XC-467: R35 sends eight copies of one payment at once and counts the settlements. Its stand-in held up `/settle` and not `/verify`, so the
+  copies met in a shop's gap between its look-up and its record only when they happened to arrive together: a shop that looks up before
+  `/verify` and writes after passed 2 of 16 runs on our own machine. The stand-in now holds its answers to `/verify` until every copy has asked,
+  or 300 ms have passed, and then answers all of them: the copies meet every time. A shop that reserves first asks once and waits 300 ms longer,
+  nothing else. R12 and R13 use the same stand-in and get the same hold; their faulty builds failed before and fail now. THIS IS STRICTER: a
+  shop that passed by chance fails, rightly. docs/FIXES.md says under R35 what a pass shows.
+- XC-476: F15 asks that a payment service refuses a malformed body in a structured way and goes on. It sent three bodies, and a service
+  that ends on another one passed, because it was never asked: a walk reported it, and we reproduced it with a stand-in that ends on a
+  body with no payment at all. `x402conf facilitator --start` now also sends no payment at all (`null`), an authorization that is an
+  empty object, and a request that is cut off in the middle of its body, and after each body it asks `/supported`: a service that
+  answered and then went down fails. A service that answers that look with 429 is not called down: the check reads "not run" and says
+  to lift the limit for this run, where 2.1.0 said pass. `x402conf offline` holds two more faulty builds. THIS IS STRICTER
+  for a service that passed by not being asked. The new bodies go to a service on your own machine alone: the check of an address on
+  the internet sends what it sent. Our own example that puts the x402 packages' facilitator behind a few lines of http
+  (`ts/example/stock-facilitator.ts`) ended on the request that is cut off, by those lines and not by the package: it reads the body
+  inside its handler now.
+- XC-483: a warning is seen. A seller whose `payTo` is the zero address got the warning where it was written, deep in the detail of
+  P4, and the screen said `All checks passed. Add the badge to your README`: whoever reads the last lines ships a shop whose money
+  is lost. Now, in Node and in Python: each warning of a run stands in ONE line on stderr before the closing line, with its check's
+  id (`WARNING P4: payTo "0x00..." is the zero address ...`); the report has a member `warnings`, the check's id and the suite's own
+  sentence for each, there when one stands and absent when none does (`x402conf-svm` writes it first in the file; `x402conf` names
+  the address beside each, for a run of several); and while one stands, the closing line says how many there are and on which checks,
+  and offers no badge. A warning is: a check of warning severity that failed, a `warning` in a result's detail, and each entry of
+  `warnings` there. A note is none; a check that was not graded warns of nothing. `x402conf live` and `x402conf facilitator`, which
+  have no badge line, print the lines and the count as well. The Action's job summary and its pull request comment show the warnings
+  above the table. NO VERDICT AND NO EXIT CODE CHANGES: a warning stays a warning. What changes for you: a run that ended with the
+  badge line beside a warning ends with `No badge: 1 warning stands (P4), in its line above` now; a paid tool whose error carries a new
+  offer after a settlement without a clear yes (X2 tells it) is such a run.
+  Beside it, a warning that was our own doing is gone: the suite's stand-in for a payment service named the System Program's address
+  as its fee payer, the very address P5 warns of (it has no key, so it can sign for no fee), and every server behind the stand-in
+  carried that warning. The stand-in's fee payer is now the public half of a test key that the source publishes on purpose: an
+  address WITH a key, of which the warning is not true; it is the stand-in's alone and is never funded. `DOUBLE_FEE_PAYER` of the
+  library has a new value: a program that compares with the constant follows, and one that wrote the old address out does not. An
+  offer that names the System Program is warned of as before.
+- XC-484: R1 asks that a paid request leads to a settlement. It passed whenever the server had asked the stand-in anything, so a shop that asks
+  `/verify`, serves and never asks `/settle` was green: the buyer was never charged, and with a `PAYMENT-RESPONSE` of the shop's own
+  writing no other check saw it. R1 now holds the settlement against the payment it sent, which the stand-in names by what the payment is,
+  and waits two seconds after the answer for it: a shop that settles right after it answered still passes, and its result says
+  `settled_after_the_answer`. An offer whose flow settles later by design (upfront, escrow) is R19's question and is not held to it.
+  THIS IS STRICTER for a shop that passed without settling. docs/FIXES.md says under R1 what the new failure means.
+- XC-495: C11 counts the payments a buyer signed and not the requests that carried one. The same signed payment sent again, as C4 and C13
+  advise after a lost answer, counts once; the result names both numbers, and says so when the check itself had to stop the buyer.
+- XC-490: False alarms: the good example of every client check is run against every other client check that fits it, in CI. C11 took one Permit2 nonce,
+  written as a decimal and as a hex number, for two payments; it is one, and the same payment sent again counts once, however it is written. More than three sends
+  of one payment get a note. C6 failed a client that bought the content and handed back a receipt without an amount: that is no price, and C6 is not applicable.
+  ONE RULE says what one payment is, for C11 and for the sellers' example: `paymentKey`, exported from the package.
+  The sellers' example, `ts/example/hardened-server.ts`, names a payment on Solana by the message that was signed, and by nothing that stands behind it. The first place for a signature is the fee payer's
+  and is empty when a buyer sends it, so it names nobody: 2.1.0 told every such buyer the same `payment`, and only that.
+  Two of our buyers' examples are mended: one signed a third payment under one id, one signed an offer that names nobody to pay.
+- XC-496: `ts/example/hardened-server.ts`, the example we tell sellers to copy, with `ts/example/payment-file.ts` since XC-487. (1) For the scheme exact a settlement is final only when the answer
+  says success AND names a transaction AND names the offer's network; an answer that says success without them is no clear yes: the payment
+  stays unsure, nothing is served, and no new offer goes out. Before, such an answer was served. (2) Its record was in memory, and its note on
+  what that costs after a restart named one story where there are more. It is kept in a file now: XC-487.
+- XC-487: `ts/example/hardened-server.ts` keeps its payments IN A FILE (`ts/example/payment-file.ts`, new, to copy with it): written before `/settle` is asked and
+  before an answer leaves. Until now a shop that was started anew offered a buyer who had paid to pay again whenever `/verify` refused in other words than "used". Now the
+  payment is known, asked about again and named; found by the look-up, it is served. `PAYMENTS_FILE` names the file; without a name the program chooses one in the temporary folder and says where. Called
+  from your own code, `startHardenedServer(service, network, port, findTransfer, store)` takes it as its fifth argument; left out, the record is in memory as before, and the end note says what that costs.
+  No signature stands in the file; what was sold does. One process for each file. A payer without money: the payment that was let go is kept as a try of the shop's own, so a transfer that turns up
+  after all is served. IF YOU COPIED `ts/example/find-transfer.ts`: a look-up has a third answer now. `findTransferOn` gives the transaction, or `"never"` when a block twelve behind the newest has
+  the time of `validBefore` or later, the transfer isn't there and the blocks read reach back to `validAfter`, or null for everything else. TREAT `"never"` AS NOT PAID: code that took any text for a
+  transaction would serve. On `"never"` alone the model server lets a payment go and offers anew; your own clock decides nothing. A payment on Solana is never called over: it stays open and named.
+- XC-497: what a shop's own answer shows that it does not offer is NOT APPLICABLE to it. Until now the check said `unsupported`, the last
+  line warned of checks "not graded", the run read `complete: false` and no badge was offered: a sound shop was left with something to do that
+  nobody can do. It was so for a route whose 402 declares no payment-identifier extension (R12, R13, R20a, R20c), no upfront or escrow flow
+  (R19) and no Permit2 offer (R21), and for a facilitator that serves no discovery endpoints (D1): each is optional, and the 402 that the
+  probe read shows it. A route that is paid by POST: with `--full` the probe now sends ONE unpaid GET without a body, to see whether the
+  route is paid by GET too. Refused (404, 405, 501) or answered 2xx without a price: R16 and R17 do not apply. Answered 402: they stay
+  `unsupported` and say to run the probe once more without `--method`. A redirect, another refusal, an error or no answer shows neither,
+  and they stay `unsupported`. Where the probe could not tell, nothing changes. ONE EXIT CODE MOVES: with `--fail-on-unsupported` a run
+  that ended with 3 for these checks alone ends with 0 now.
+- XC-498: `examples/payment-record`, the record for a shop that restarts, new with this release. A payment that the payment service refuses
+  because the payer has no money, when nobody was charged, gets a new offer: by the specification's word and by the packages' own words for
+  it. Before this mend the answer carried no offer and every later try got 409: a buyer who was never charged was stuck. The mark that
+  nobody was charged is written into the payment's own line of the record before that answer leaves, so it holds across a restart; a
+  payment whose money moved gets no offer, with or without a look-up. Found before the release was cut.
+- XC-499: X2, a paid tool after an answer that got lost. A tool whose call ran into the wait in a fault case, without any answer, was passed:
+  silence looked like a refusal. Now X2 says `unsupported` there, which is no pass and no failure, and names the next step: the wait is
+  `--timeout`; give it more seconds than your tool waits for its payment service, and run again. A tool that answers a fault at once with
+  an error, or drops the connection, passes as before, and a tool whose good call itself takes longer than the wait is not called faulty.
+  And every fault case tells whether the tool's error carries a new offer after a settlement without a clear yes: the buyer may have paid,
+  and one who takes the offer can pay twice. That is told with a warning and not graded: no verdict moves by it.
+- EXIT CODES: XC-507. `x402conf-svm resource` ended with 1 on a failed P6 or P7, which are warnings, while its report said pass. It ends with 0 now, as Python does. A CI THAT IS RED ON SUCH A WARNING ALONE TURNS GREEN: `--fail-on-warning` (the Action's input
+  `fail-on-warning`), off by default, keeps it red. And a probe whose offer no buyer can pay showed R0 green and ended with 0; it ends with 2 and says NO PAYMENT WAS TRIED, with the reason.
+- XC-500: lines of ours that said what is not so: a program in our commands that no release holds; a paid run that called itself unpaid; F10, which contradicted F11.
+- XC-501: the five examples whose subject is a payment that comes again (`crash-`, `record-`, `replica-`, `retry-` and `mcp-server.ts`) keep a payment open after a lost answer: it is named, no offer is made, and `/settle` is asked again when the same payment comes back.
+  `crash-server.ts`, which docs/FIXES.md names under R14, charged twice when two requests with one payment identifier came together. If you copied one, take the new file.
+- XC-503: X1 failed a sound paid tool that answers on an event stream and leaves it open, and X2 could not grade one. The answer to the call is the answer, whether or not the stream ends after it.
+- XC-504: the Python command passed P1 on an answer that broke off inside its head or its body; the Node command did not. Both say now that it broke off.
+- XC-505: R10 passed any `PAYMENT-RESPONSE` that said success, one that the shop had written itself too. STRICTER: it fails when the header names no transaction or one that is not the settlement of the payment that was sent. R3 to R7 warn of an answer that
+  tells the buyer 'you were not charged' after a `/settle` that nobody could read.
+- XC-506: P4 warns of a pay-to that nobody can be paid at, the burn address among them, in `upto` and `batch-settlement` offers too, not in `exact` alone. P3 warns of a resource on a name that is reserved for examples.
+- XC-508: `demo`, `report` and `watch` show each warning in a line of its own, and SARIF and JUnit hold it beside the check that passed. `probe --log` writes each request with its answer. What your own server prints goes to stderr, so that the report on stdout can be read by a program.
+- XC-509: `resource --advertised FILE` (P17) runs in the npm command and in the Action (`advertised`) with the verdicts, words and exit codes of the Python one. An address in the list has to be plain ASCII without `.` or `..` in its path. A list of which no row could be graded ends with 2.
+- XC-510: a shop that offers a main network beside a test one can be probed as it is. The stand-in lists main networks so that the server starts, and refuses every payment for one; each check pays the test offer only.
+- XC-511: the first lines of both helps name what is there; the Action's comment counts what passed and says the rest beside it; the site waits for a release that is merged and not yet out; `checkClientRetry` takes `neverRetries` for a buyer that gives up by design.
+- XC-512: the adoption kits make throwaway keys for each run and pay the example at their addresses; they named one that nobody holds. If you copied a kit, take the new start line. The Range says which warnings its cases show by design.
+- XC-513: the stand-in's fee payer is an address with a key. `DOUBLE_FEE_PAYER` of the library has a new value: a program that compares with the constant follows, and one that wrote the old address out does not.
+- XC-514: R12, R13 and R35 hold a lone copy for up to 800 milliseconds, no longer 300: a racy shop whose copies came late passed by chance. A server that gives its payment service less time than that is told that nothing was settled.
+- XC-519 and XC-325: our own gates. A matrix row that the bot made holds the owner's number too, and waits when the repository has moved. `tools/release_verify.py` compares what the registries serve with a release's signed list of hashes.
+- The report of `x402conf-svm mcp --paid` says mode `mcp-paid`. It said `mcp-unpaid` also for a run that paid the tool through the suite's
+  double. An unpaid run says `mcp-unpaid` as before; a program that reads `mode` to tell a paid run of a tool finds the new word. Its
+  `kind` is `mcp-tool` now, as said above.
+- XC-210: a suite release that was accepted keeps the 30 days it was given, however soon the next one comes; until 2.1.0 a second release within
+  them dropped it. `tools/pin_suite.py` stops when git can't show a release that is still accepted, and writes nothing.
+- XC-440 and XC-442: both shipped with 2.1.0 and are named there; they are claimed as done since then. XC-440 is that release itself, XC-442 the advice on
+  a payment that may have settled.
+- SIX ROUGH EDGES that a reader from outside met on the first way through the suite; no verdict moves by any. `x402conf demo --dir` writes `offline.json` with the object that says what produced it, so `evidence verify` takes each of its files. The demo's closing line
+  counts what the JUnit file and the badge of the same folder count: 38 of 38, the last one on the self-test itself. An option before its command (`x402conf --list-checks resource`) ends with 2 as before, and the message shows the line to write, in both languages.
+  `evidence verify` says when a clone lacks the release's tag, as a shallow one does, and which catalogue it took then. The guide's demo line names the checks that run there, a table in it says which answer and which option of `resource` adds which check, and RESULT-BUNDLE.md names the file a commit is held against.
+- NINE MORE SMALL THINGS that readers met on their first way through; no verdict moves by any. The pages say that the demo writes a file with `--out` (`--dir` in Python) alone, name `uvx` beside `pipx`, tell the Action's `resource-url` from its `resources`, name `CRASH_STORE` with a line that
+  passes R14, and say why npx finds no command inside `ts/` of a clone. `ts/example/crash-server` says what is missing and ends with 1 when it is started without a payment service; it ended without a word before.
+  The Express and Hono quickstarts say what the shop answers without a payment service, and how to try it alone; every page that shows the demo or the self-test names the checks that it runs; and a test holds that `evidence verify` takes the report of either demo.
+- ONE WORD, TWO ADDRESSES: `x402conf live` (Python) asks a payment service, `x402conf-svm live` (TypeScript) a paid route, and neither changes. Whoever gives one an address of the other kind now reads which command is meant, in the detail of S0 or P1 (`other_command`)
+  and on stderr; no request more, and no verdict moves by it. Both helps, the README and the guide say it. R1's detail and its page write the option out for a server that reads `FACILITATOR_URL`: `--facilitator-env FACILITATOR_URL`.
+  The guide and the README say what a pass of an unpaid look leaves open, and RESULT-BUNDLE.md which command writes its runs where.
+- VERSIONS: the suite and every example to copy stand on `@x402/*` 2.35.0, on the Python package x402 2.32.0 and on the Go module `github.com/x402-foundation/x402/go/v2` 2.35.0 (before: 2.34.0, 2.25.0 and a commit of May). The rows of the
+  implementation matrix keep the version in their name and start on packages of their own. Held on purpose: `viem` 2.57.7 and `@solana/kit` 8.6.0, whose newer releases are a few days old; the helper for Solana devnet and the parity table,
+  which are records of runs with 2.28.0.
+- House-keeping of our own tools; no verdict moves by it: tests share no port and no container name any more, a server that a test started ends with it, the Action's comment counts a check with nothing to look at as the job summary does, and
+  `agent/catalog.json` says of R11 to R29 what each needs from the seller (XC-482).
+
 ## 2.1.0 (2026-12-24)
 - Exit code: XC-431. A run in which no address gave an answer ends with 2, "could not be graded". With `--fail-on-error`
   one silent address among several is enough for the 2. Before it was 0, or 1 with `--fail-on-error`. An address that answers

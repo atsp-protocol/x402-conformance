@@ -7,7 +7,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { checkMcpPaymentRequired, checkPaymentRequired, probe, probeMcpTransport, startDouble } from "x402-conformance-svm";
+import { checkMcpPaymentRequired, checkPaymentRequired, probe, probeMcpOwnTerms, probeMcpTransport, startDouble } from "x402-conformance-svm";
 import { HOSTED_TOOLS, handler, installGuard, loadPaidTier, nodeSend, setPaidTier, setResolveForTests, setSendForTests } from "../src/http.js";
 import { ASSESSES, ASSESSMENT, BASE_SEPOLIA, PAID_NETWORKS, PAID_TOOL, SOLANA_DEVNET, clearFreeRunCache, createPaidTier,
   freeRunProject, fullRun, paidConfigFromEnv, spelled } from "../src/paid.js";
@@ -131,6 +131,8 @@ test("XC-281 self-check: the paid tool's own answers pass X1 and X2 through the 
       assert.equal(x1.pass, true, `${network} X1: ${JSON.stringify(x1)}`);
       const [x2] = await probeMcpTransport(target, d, { network, fetch: clientFetch });
       assert.equal(x2.pass, true, `${network} X2: ${JSON.stringify(x2, null, 1)}`);
+      const [x4] = await probeMcpOwnTerms(target, d, { network, fetch: clientFetch });
+      assert.equal(x4.status, "pass", `${network} X4: ${JSON.stringify(x4, null, 1)}`);
     } finally { setPaidTier(null); await d.close(); }
   }
 });

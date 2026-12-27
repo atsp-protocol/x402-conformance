@@ -1,0 +1,84 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client that is started again while its payment is under way (it was ended when its paid request arrived, or was told that the settlement is pending) does not have a second payment settled for the one job",
+ "fix": "docs/FIXES.md#c14",
+ "failed_ids": [
+  "C14"
+ ],
+ "regression": {
+  "control": "ts:C14 control: a client that sends its saved payment again is charged once",
+  "faulty": "ts:C14 catches a client that signs a second payment after the restart",
+  "expect_failed": [
+   "C14"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "C14",
+   "check": "A client that is started again while its payment is under way (it was ended when its paid request arrived, or was told that the settlement is pending) does not have a second payment settled for the one job",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "eip155:84532",
+    "occasions": [
+     {
+      "occasion": "<text, 47 characters>",
+      "status": "fail",
+      "settlements": 2,
+      "settled_when_the_second_run_ended": 1,
+      "second_run": {
+       "sent": "a new payment without an id",
+       "answered": true,
+       "ended": "ended with 0"
+      },
+      "error": "2 payments were settled for the one job"
+     },
+     {
+      "occasion": "<text, 49 characters>",
+      "status": "fail",
+      "settlements": 2,
+      "second_run": {
+       "sent": "a new payment without an id",
+       "answered": true,
+       "ended": "ended with 0"
+      },
+      "error": "2 payments were settled for the one job"
+     }
+    ],
+    "more": [
+     {
+      "occasion": "<text, 43 characters>",
+      "status": "not_applicable",
+      "reason": "nobody said that this client pays once for one X402_JOB when it is started twice at once (--holds job)"
+     },
+     {
+      "occasion": "<text, 70 characters>",
+      "status": "not_applicable",
+      "reason": "nobody said that this client holds a payment it kept against the maximum it has now (--holds limit)"
+     },
+     {
+      "occasion": "<text, 97 characters>",
+      "status": "not_applicable",
+      "reason": "nobody said that this client waits a while after a payment's validBefore before it signs another (--holds expiry)"
+     },
+     {
+      "occasion": "<text, 43 characters>",
+      "status": "not_applicable",
+      "reason": "nobody said that this client keeps a record of its jobs (--holds job)"
+     }
+    ],
+    "error": "the first run is ended when its payment arrives: 2 payments were settled for the one job"
+   }
+  }
+ ]
+}

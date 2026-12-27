@@ -4,6 +4,7 @@ else writes nothing. A linked full-suite run must be a run in the row's own repo
 by tools/attestation.py. Rows show their tier, passed/applicable, the denominator, the suite tag and the date."""
 import json
 import os
+import pathlib
 import shutil
 import subprocess
 import sys
@@ -12,11 +13,14 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+import maintainer_run as run  # noqa: E402
+import matrix_rows as M  # noqa: E402
 from matrix_rows import (  # noqa: E402
     alignment,
     badge_svg,
     badge_text,
     form_labels,
+    from_issue,
     labels_missing,
     labels_needed,
     own_text,
@@ -256,6 +260,81 @@ class MatrixRows(unittest.TestCase):
                       "x402-conformance/matrix/#<slug>)", line)
         self.assertIn("Conformance tested by <a href=", next(x for x in md.splitlines() if x.startswith("- HTML: ")))
 
+    def test_a_row_that_the_ticked_maintainer_run_would_refuse_is_not_called_valid(self) -> None:
+        # The form said 'Your row is valid' of a row with the maintainer run ticked and a main network among its networks;
+        # the run refuses that row whole. The form's check asks the run's own rule first, and both must say the same.
+        tick = "- [X] Optitransfer may run the suite against the endpoint or package named here, by arrangement"
+        both, test_alone = "eip155:84532, eip155:8453", "eip155:84532"
+
+        def the_run_takes(root: str) -> str:
+            try:
+                run.load_row(pathlib.Path(root), "example-pay")
+            except run.Refused as e:
+                return str(e)
+            return ""
+
+        rc, out = self.submit(body(**{"Maintainer run": tick, "Type": "MCP tool", "Networks (CAIP-2 ids)": both}))
+        self.assertEqual(rc, 1, out)
+        self.assertNotIn("Your row is valid", out)
+        for part in ("Your row could not be added yet", "you ticked 'Maintainer run'", "test networks alone",
+                     "which names eip155:8453 (a main network",
+                     "Take it out of 'Networks (CAIP-2 ids)', or untick 'Maintainer run'",
+                     "Edit the issue to fix it, and the check runs again"):
+            self.assertIn(part, out)
+        self.assertNotIn("eip155:84532 (", out, "the test network is not named as a fault")
+        self.assertEqual(self.rows(), [], "nothing is written for such a row")
+        # the same row WRITTEN, as the old check wrote it: the run itself refuses it, for the reason the form now gives
+        row, _, bad = from_issue(body(**{"Maintainer run": tick, "Type": "MCP tool", "Networks (CAIP-2 ids)": both}), ISSUE)
+        self.assertEqual(bad, [])
+        os.makedirs(os.path.join(self.root, "matrix", "rows"), exist_ok=True)
+        with open(os.path.join(self.root, "matrix", "rows", "example-pay.json"), "w", encoding="utf-8") as f:
+            json.dump(row, f)
+        self.assertEqual(the_run_takes(self.root), run.NOT_TESTNET)
+        # each way out that the message names: without the main network, and without the tick
+        for form in ({"Maintainer run": tick, "Networks (CAIP-2 ids)": test_alone}, {"Networks (CAIP-2 ids)": both}):
+            self.setUp()
+            rc, out = self.submit(body(**form))
+            self.assertEqual(rc, 0, out)
+            self.assertIn("Your row is valid", out)
+            if "Maintainer run" in form:
+                self.assertEqual(the_run_takes(self.root), "", "a row the form calls valid with the tick is one the run takes")
+        # a facilitator may name the longer list of test networks, and nobody else: as the run has it
+        for kind, takes in (("facilitator (hosted)", True), ("SDK", False)):
+            self.setUp()
+            rc, out = self.submit(body(**{"Maintainer run": tick, "Type": kind, "Networks (CAIP-2 ids)": "stellar:testnet"}))
+            self.assertEqual(rc == 0, takes, out)
+            if not takes:
+                self.assertIn("which names stellar:testnet", out)
+        # an update: the arrangement a maintainer wrote is part of what is asked
+        self.setUp()
+        self.assertEqual(self.submit(body(**{"Maintainer run": tick, "Networks (CAIP-2 ids)": test_alone}))[0], 0)
+        path = os.path.join(self.root, "matrix", "rows", "example-pay.json")
+        with open(path, encoding="utf-8") as f:
+            arranged = json.load(f)
+        arranged["maintainer"] = {"kind": "package", "testnet_id": "eip155:1"}
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(arranged, f)
+        rc, out = self.submit(body(**{"Maintainer run": tick, "Networks (CAIP-2 ids)": test_alone}))
+        self.assertEqual(rc, 1, out)
+        self.assertIn(f"you ticked 'Maintainer run', and that run would refuse this row: {run.NOT_TESTNET}", out)
+
+    def test_a_row_that_names_no_network_is_not_called_valid(self) -> None:
+        # The form asks for the networks, and an issue can be EDITED until the field is empty. The check then said 'Your row
+        # is valid', with the maintainer run ticked too: that run's rule had nothing to compare, and a row without a
+        # network says nothing a reader of the matrix can use.
+        tick = "- [X] Optitransfer may run the suite against the endpoint or package named here, by arrangement"
+        for form in ({"Networks (CAIP-2 ids)": ""}, {"Networks (CAIP-2 ids)": " , ", "Maintainer run": tick}):
+            with self.subTest(form=sorted(form)):
+                self.setUp()
+                rc, out = self.submit(body(**form))
+                self.assertEqual(rc, 1, out)
+                self.assertNotIn("Your row is valid", out)
+                self.assertIn("'Networks (CAIP-2 ids)' names no network: write the CAIP-2 id of each network your project runs "
+                              "on, for example eip155:84532", out)
+                self.assertEqual(self.rows(), [], "nothing is written for such a row")
+        self.setUp()
+        self.assertEqual(self.submit(body())[0], 0, "the form as it is filled in passes as before")
+
     def test_mainnet_only_is_live_not_run(self) -> None:
         rc, out = self.submit(body(**{"Environments you offer": "mainnet-only", "Networks (CAIP-2 ids)": "eip155:8453"}))
         self.assertEqual(rc, 0, out)
@@ -358,6 +437,46 @@ class RowVersionPairsWithEvidence(unittest.TestCase):
         rc, out = self.check(root)
         self.assertEqual(rc, 1, out)
         self.assertIn(f"version 99.0.0 but its evidence ran version {version}", out)
+
+
+class VersionIsWhoseWord(unittest.TestCase):
+    """A run by address names no version of the project: the page says whose word the version is."""
+
+    def test_a_version_that_no_run_names_is_the_projects_word_and_one_that_a_run_names_is_not(self) -> None:
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        os.makedirs(os.path.join(root, "evidence/impl-matrix/p"))
+        run = os.path.join(root, "evidence/impl-matrix/p/run.json")
+        for said, want in (({"version": "1.2.3"}, "1.2.3"),
+                           ({"target": "https://p.example"}, "1.2.3 (as the project gives it)")):
+            with open(run, "w", encoding="utf-8") as f:
+                json.dump(said, f)
+            self.assertEqual(M.version_shown({"version": "1.2.3", "evidence": "evidence/impl-matrix/p"}, root), want)
+        self.assertEqual(M.version_shown({"version": "1.2.3"}, root), "1.2.3 (as the project gives it)")
+
+    def test_no_table_calls_it_the_version_tested_and_each_shows_whose_word_it_is(self) -> None:
+        rows, bad = M.load_rows(ROOT)
+        self.assertEqual(bad, [])
+        shown = {str(v["slug"]): str(v["version_shown"]) for v in M.view(rows, ROOT) if v["tier"]}
+        said = [M.SAID_BY_PROJECT in v for v in shown.values()]
+        self.assertTrue(any(said) and not all(said), shown)
+        md = M.table(rows, ROOT)
+        self.assertNotIn("version tested", md)
+        for v in shown.values():
+            self.assertIn(f"| {v} |", md)
+
+
+class HostedFacilitatorBeforeItsRun(unittest.TestCase):
+    """A hosted facilitator is out of reach until its operator has given both a testnet address and permission."""
+
+    def test_a_named_testnet_address_with_the_operators_permission_is_testnet(self) -> None:
+        row: dict[str, object] = {"type": "facilitator-hosted", "environments": ["testnet"],
+                                  "testnet_endpoint": "https://facilitator.example", "consent": {"facilitator_operator": True}}
+        self.assertEqual(M.environment(row, None), "testnet")
+        for less in ({"consent": {"facilitator_operator": False}}, {"consent": {}}, {"testnet_endpoint": None},
+                     {"environments": ["mainnet-only"]}):
+            self.assertEqual(M.environment({**row, **less}, None), "out-of-reach", less)
+        self.assertEqual(M.environment(row, {"environment": "devnet"}), "devnet", "a run says where it ran")
 
 
 class OwnerAddRows(unittest.TestCase):

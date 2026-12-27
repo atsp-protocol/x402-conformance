@@ -12,6 +12,11 @@ keeps the original property and is listed in CHANGELOG.md.
 
 --check fails when the committed registry is stale, when an id published at the
 --since tag is missing, or when that id's property changed without a deprecation entry.
+
+A label ("profile") is held as the property is, with ONE narrow way through: a check that was called normative and rests on
+no rule may lose that label, if we say so in public. Then the text is the same to the letter, its place in a listing is the
+same, and docs/known-faults.json has exactly one entry on that label, which names every release that had it and no other, and
+as mended_in a later one. --check prints a line for each such label. Anything else stays 'silent'.
 """
 
 from __future__ import annotations
@@ -23,6 +28,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from typing import Any
 
 REGISTRY = "docs/check-ids.json"
@@ -43,7 +49,26 @@ def deprecation_mentioned(changelog: str, cid: str) -> bool:
     return False
 
 
-def meaning_problems(since: dict[str, dict[str, Any]], registry: list[dict[str, Any]], changelog: str) -> list[str]:
+def numbers(release: str) -> tuple[int, ...]:
+    return tuple(int(n) for n in release.split(".")) if re.fullmatch(r"\d+\.\d+\.\d+", release) else ()
+
+
+def lowered(cid: str, was: dict[str, Any], now: dict[str, Any], had: list[str], faults: list[dict[str, Any]]) -> str | None:
+    """The one entry of the known faults by which this label may go, or None: a check that claimed too much and says so.
+    `had`: every release, by the tags, whose catalogue calls it normative."""
+    if was.get("profile") != "normative" or now.get("profile") not in ("security-profile", "resilience"):
+        return None
+    if now.get("property") != oneline(str(was.get("basis") or "")) or now.get("listing", True) != was.get("listing", True):
+        return None
+    told = [e for e in faults if cid in e.get("where", []) and "called normative" in str(e.get("wrong"))]
+    if len(told) != 1 or not had or sorted(told[0].get("releases", [])) != sorted(had):
+        return None
+    later = all(numbers(str(told[0].get("mended_in"))) > numbers(r) for r in had)
+    return str(told[0]["id"]) if later else None
+
+
+def meaning_problems(since: dict[str, dict[str, Any]], registry: list[dict[str, Any]], changelog: str,
+                     label: Callable[[str, dict[str, Any], dict[str, Any]], str | None] = lambda *_: None) -> list[str]:
     """Removed id, reused id, or a property change with no deprecation entry.
 
     A reused id is the same id with a new property after a deprecation entry: the entry
@@ -57,7 +82,7 @@ def meaning_problems(since: dict[str, dict[str, Any]], registry: list[dict[str, 
             continue
         got = by_id[cid]
         same = got.get("property") == oneline(str(meta.get("basis") or "")) and got.get("profile") == meta.get("profile")
-        if same:
+        if same or label(cid, meta, got):
             continue
         if got.get("property") != oneline(str(meta.get("basis") or "")) and deprecation_mentioned(changelog, cid):
             out.append(f"reused {cid}")
@@ -138,6 +163,11 @@ def first_releases(root: str, current: dict[str, dict[str, Any]]) -> dict[str, s
     for cid in current:
         found.setdefault(cid, pending or "unreleased")
     return found
+
+
+def called_normative(root: str, cid: str) -> list[str]:
+    """Every release, by the tags, whose catalogue calls this check normative."""
+    return [tag[1:] for tag in release_tags(root) if catalog_at(root, tag).get(cid, {}).get("profile") == "normative"]
 
 
 def make_entry(cid: str, meta: dict[str, Any], first: str, status: str) -> dict[str, str]:
@@ -224,7 +254,20 @@ def main(argv: list[str] | None = None) -> int:
         problems.append(f"stale {REGISTRY}")
     if args.since:
         changelog = open(os.path.join(root, "CHANGELOG.md"), encoding="utf-8").read()
-        problems.extend(meaning_problems(since, committed or [], changelog))
+        list_of_faults = os.path.join(root, "docs", "known-faults.json")
+        faults = read_json(list_of_faults)["entries"] if os.path.isfile(list_of_faults) else []   # none told: no way through
+        said: list[str] = []
+
+        def label(cid: str, was: dict[str, Any], now: dict[str, Any]) -> str | None:
+            if was.get("profile") == now.get("profile"):
+                return None
+            by = lowered(cid, was, now, called_normative(root, cid), faults)
+            if by:
+                said.append(f"label of {cid}: {was['profile']} to {now['profile']}, {by}")
+            return by
+
+        problems.extend(meaning_problems(since, committed or [], changelog, label))
+        print("\n".join(said), end="\n" if said else "")
     if problems:
         print("\n".join(problems))
         return 1

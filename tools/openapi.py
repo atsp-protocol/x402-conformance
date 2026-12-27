@@ -85,6 +85,8 @@ def monitor(refused: dict, error: dict, off: dict) -> dict:
     key = {"security": [{"monitorKey": []}]}
     unread = answer("The counts cannot be reached now; retry after Retry-After seconds", refused)
     no_key = answer("The key is missing or has another form", error)
+    often = answer("More than 30 requests with one key in a minute, reading and deleting together. Nothing was read or "
+                   "deleted", refused)
     return {
         "post": {"operationId": "monitorReport", "summary": "Send one report of the payment monitor", "description": on +
                  "Counts only, at most 8 KB. The hour is the receiver's. See docs/MONITOR.md.",
@@ -97,11 +99,11 @@ def monitor(refused: dict, error: dict, off: dict) -> dict:
         "get": {"operationId": "monitorCounts", "summary": "The counts kept for a key, by hour", "description": on +
                 "To the holder of the key alone.", **key,
                 "responses": {"200": answer("The hours that are not over 35 days old; none for a key that is not known", kept),
-                              "401": no_key, "404": off, "503": unread}},
+                              "401": no_key, "404": off, "429": often, "503": unread}},
         "delete": {"operationId": "monitorDelete", "summary": "Delete everything kept for a key, at once",
           "description": on.strip(), **key,
                    "responses": {"204": {"description": "Deleted, or there was nothing"}, "401": no_key, "404": off,
-                     "503": unread}}}
+                     "429": often, "503": unread}}}
 
 
 def document(root: str = ROOT) -> dict:

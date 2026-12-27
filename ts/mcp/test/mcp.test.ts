@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, test } from "node:test";
+import { readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { generateText } from "ai";
@@ -61,7 +62,7 @@ describe("MCP server over stdio", () => {
   test("serves the agent surface as resources, and the catalogue", async () => {
     const { resources } = await client.listResources();
     const uris = resources.map((r) => r.uri);
-    for (const u of ["x402://agent/index", "x402://agent/adopt", "x402://agent/catalog"])
+    for (const u of ["x402://agent/index", "x402://agent/adopt", "x402://agent/adopt-2", "x402://agent/catalog"])
       assert.ok(uris.includes(u), u);
     const idx = JSON.parse(String(((await client.readResource({ uri: "x402://agent/index" })).contents[0] as any).text));
     assert.equal(idx.schema, "x402-conformance.agent-index/1");
@@ -88,7 +89,7 @@ describe("MCP server over stdio", () => {
   test("x402_demo with a faulty server fails R2-R9 and points to the fix, the corpus and sharing", async () => {
     const t = text(await client.callTool({ name: "x402_demo", arguments: { fault: "serve_on_any_settle" } }));
     for (const id of ["R2", "R3", "R5", "R9"]) assert.match(t, new RegExp(`"${id}"`));
-    assert.match(t, /FIXES\.md#r3/);
+    assert.match(t, /(FIXES\.md|\/fixes\/[\d.]+\/)#r3/);
     assert.match(t, /tree\/main\/corpus\b/);
     assert.match(t, /corpus-case\.yml/);
   });
@@ -142,10 +143,10 @@ describe("MCP server over stdio", () => {
   test("x402_explain_check returns the FIXES.md section", async () => {
     const t = text(await client.callTool({ name: "x402_explain_check", arguments: { id: "R3" } }));
     assert.match(t, /^## R3/);
-    assert.match(t, /FIXES\.md#r3/);
+    assert.match(t, /(FIXES\.md|\/fixes\/[\d.]+\/)#r3/);
     const low = text(await client.callTool({ name: "x402_explain_check", arguments: { id: "R11a" } }));
     assert.match(low, /^## R11a/);
-    assert.match(low, /FIXES\.md#r11a/);
+    assert.match(low, /(FIXES\.md|\/fixes\/[\d.]+\/)#r11a/);
     const bad: any = await client.callTool({ name: "x402_explain_check", arguments: { id: "Z9" } });
     assert.equal(bad.isError, true);
   });
@@ -156,6 +157,13 @@ describe("MCP server over stdio", () => {
     assert.match(t, /nothing was sent/);
     assert.match(t, /issues\/new\?template=corpus-case\.yml/);
     assert.ok(!t.includes("127.0.0.1"));
+    // XC-445: the very case that both ports make
+    const root = new URL("../../../../corpus/fixtures/", import.meta.url), file = (n: string) => readFileSync(new URL(n, root), "utf8");
+    const { report: planted, stack: { language: _, ...stack } } = JSON.parse(file("shared-input.json"));
+    const same = text(await client.callTool({ name: "x402_share_case", arguments: { report: planted, ...stack } }));
+    const { stack: { language: __, ...said }, ...rest } = JSON.parse(file("shared-expected.json"));
+    assert.deepEqual(JSON.parse(same.slice(same.indexOf("\n{") + 1)), { ...rest, stack: said });
+    assert.ok(!same.includes("zebrafish"));
   });
 });
 

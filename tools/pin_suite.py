@@ -15,22 +15,24 @@ it fails unless the tag resolves to the commit, .github/workflows/conformance.ym
 and the check ids equal that commit's, and, when .github/workflows/acceptance-listing.yml exists, every call it
 makes to conformance.yml names the pinned tag. --require-pinned also fails on a null pin.
 
-Accepted releases (XC-210, addendum 7). suite.json also lists 'accepted': at most two entries {tag, commit, tag_object,
-v1_tag_object, until}, read from git, never from input. The first is the pin (until null); the second, when there is
-one, is the release pinned before it, accepted until 30 days after the new pin was written. tag_object is the release
+Accepted releases (XC-210, addendum 7; XC-459). suite.json also lists 'accepted': entries {tag, commit, tag_object,
+v1_tag_object, until}, read from git, never from input. The first is the pin (until null); behind it, the newest first,
+stands each release pinned before it, accepted until 30 days after the pin that followed it was written: two quick
+releases shorten nobody's days. tag_object is the release
 tag's annotated tag object (null for a lightweight tag); v1_tag_object is the major tag's (v1) object while that tag
 points at the release. A caller at an annotated tag is signed with the tag object's digest, not the commit, so
-tools/attestation.py accepts either for that one release. --tag moves the old pin to the second entry and drops an
-entry whose until has passed.
+tools/attestation.py accepts either for that one release. --tag moves the old pin behind the new one, keeps
+every other entry with the date it has, and drops one whose until has passed.
 
 The keeping tag (XC-243). When v1 moves to a new release, the v1 tag object it pointed at is referenced by nothing any
 more, and a run signed through @v1 before the move would match no accepted entry. So before v1 moves, the release
 procedure pushes one more tag name, kept-v1-at-<version v1 is leaving> (kept-v1-at-1.7.1), pointing at that v1 tag
 object itself. For an entry whose release v1 no longer points at, --tag reads v1_tag_object from that keeping tag, when
 it peels to the entry's commit. --check prints a note naming the keeping tag for an entry without a v1 object; the
-note does not fail the check. --check also fails when 'accepted' has more than two entries, its first entry is not
-the pin, a tag does not resolve to its entry's commit, a recorded tag object does not peel to its entry's commit, a
-commit has no .github/workflows/conformance.yml, or an until is in the past for --today (default: today, UTC).
+note does not fail the check. --check also fails when 'accepted' names a release twice, holds an until more than 30
+days away, its first entry is not the pin, a tag does not resolve to its entry's commit, a recorded tag object does not
+peel to its entry's commit, a commit has no .github/workflows/conformance.yml, or an until is in the past for --today
+(default: today, UTC).
 
 The rehearsal (XC-374). --rehearse makes, in a scratch clone that is removed afterwards, the commit the pin will be: this
 tree as the release, tagged there and nowhere else, then the pin written by --tag, the acceptance workflow's calls and the
@@ -70,7 +72,7 @@ GRACE_DAYS = 30
 # Written into the pin file with every pin, so it never says less than what is pinned (audit C12, 14 Dec 2026).
 DESCRIPTION = ("The suite release that tier-1 runs use and that tier-2 attestations must come from (XC-98): its tag, commit "
                "and version and the check ids of its catalogue, written from git by tools/pin_suite.py --tag. accepted "
-               "lists that release and, for 30 days after a new pin, the one before it. "
+               "lists that release and each one before it for 30 days after the pin that followed it. "
                "tools/pin_suite.py --check fails when any of them differs from git.")
 
 
@@ -144,8 +146,10 @@ def check_accepted(root: str, pin: dict[str, object], today: str) -> None:
     acc = pin.get("accepted")
     if not isinstance(acc, list) or not acc:
         raise Refused(f"{PIN} has no 'accepted' list: write the pin with --tag (XC-210)")
-    if len(acc) > 2:
-        raise Refused(f"{PIN} 'accepted' has {len(acc)} entries; at most two (the pin and the release before it)")
+    named = [str(e.get("tag")) for e in acc if isinstance(e, dict)]
+    if len(set(named)) != len(named):
+        raise Refused(f"{PIN} 'accepted' names a release twice: {', '.join(named)}")
+    last = (date.fromisoformat(today) + timedelta(days=GRACE_DAYS)).isoformat()
     first = acc[0]
     if not isinstance(first, dict) or first.get("tag") != pin.get("tag") or first.get("until") is not None:
         raise Refused(f"{PIN} 'accepted' must start with the pin {pin.get('tag')!r}, with until null")
@@ -175,6 +179,8 @@ def check_accepted(root: str, pin: dict[str, object], today: str) -> None:
                 raise Refused(f"accepted {tag}: the release before the pin needs an until date")
             if until < today:
                 raise Refused(f"accepted {tag}: its window ended on {until} (today {today}); write the pin again")
+            if until > last:
+                raise Refused(f"accepted {tag}: until {until} is more than {GRACE_DAYS} days after {today}")
 
 
 def has_file(root: str, commit: str, path: str) -> bool:
@@ -274,6 +280,14 @@ def check(root: str, require: bool, today: str | None = None) -> str:
     return "\n".join([f"pinned {tag} at {want['commit']}: {len(want['checks'])} checks"] + notes)  # type: ignore[arg-type]
 
 
+def kept(root: str, tag: str, until: str) -> dict[str, object]:
+    """The entry of an earlier release. One that git can't show here stops the pin: no release loses its days without a word."""
+    try:
+        return entry_from_git(root, tag, until)
+    except Refused as e:
+        raise Refused(f"{tag} is accepted until {until} and can't be kept: {e}; nothing was written") from e
+
+
 def write(root: str, tag: str, today: str | None = None) -> str:
     day = today or today_utc()
     pin = load_pin(root)
@@ -284,12 +298,10 @@ def write(root: str, tag: str, today: str | None = None) -> str:
     accepted: list[dict[str, object]] = [entry_from_git(root, tag, None)]
     if old_tag and old_tag != tag:
         until = (date.fromisoformat(day) + timedelta(days=GRACE_DAYS)).isoformat()
-        try:
-            accepted.append(entry_from_git(root, str(old_tag), until))
-        except Refused:
-            pass  # the old tag is gone from this clone: nothing can be checked against it, so it is not accepted
-    elif old and old_tag == tag and len(old) > 1 and isinstance(old[1].get("until"), str) and str(old[1]["until"]) >= day:
-        accepted.append(entry_from_git(root, str(old[1]["tag"]), str(old[1]["until"])))
+        accepted.append(kept(root, str(old_tag), until))
+    for e in old:   # XC-459: each earlier release keeps the days it was given, however soon the next one comes
+        if isinstance(e.get("until"), str) and str(e["until"]) >= day and e.get("tag") not in [a["tag"] for a in accepted]:
+            accepted.append(kept(root, str(e["tag"]), str(e["until"])))
     pin["accepted"] = accepted
     pin["description"] = DESCRIPTION
     with open(os.path.join(root, PIN), "w", encoding="utf-8") as f:

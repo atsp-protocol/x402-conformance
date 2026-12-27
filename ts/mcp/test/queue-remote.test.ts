@@ -29,7 +29,7 @@ async function coordinator() {
   const said: any[] = [], state: { fault: "" | "hang" | "500" | "junk" } = { fault: "" };
   const url = await listen(async (q, r) => {
     const parts: Buffer[] = [];
-    for await (const x of q) parts.push(x as Buffer);
+    try { for await (const x of q) parts.push(x as Buffer); } catch { return; }
     said.push(JSON.parse(Buffer.concat(parts).toString()));
     if (state.fault === "hang") return;
     if (state.fault === "500") { r.writeHead(500).end(); return; }

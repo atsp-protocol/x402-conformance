@@ -38,6 +38,12 @@ class AgentE2E(unittest.TestCase):
         self.assertTrue(found, f"no step named {name!r}: {[s['step'] for s in self.result['steps']]}")
         return found[0]
 
+    def test_a_link_to_a_folder_is_dead_only_when_the_folder_is_not_there(self) -> None:
+        tree = f"{agent_e2e.PUBLIC_REPO}/tree/main/"
+        self.assertTrue(agent_e2e.names_a_folder(tree + "examples/buyer"))
+        for url in (tree + "examples/nobody", tree + "../..", tree, "https://example.org/tree/main/examples/buyer"):
+            self.assertFalse(agent_e2e.names_a_folder(url), url)
+
     def test_each_entry_point_resolves_to_the_next(self) -> None:
         self.assertEqual(self.step("llms.txt")["dead_links"], [], "a link on llms.txt names no repository file")
         for name in ("agent index", "adoption workflow", "mcp registry", "registry names the npm package",

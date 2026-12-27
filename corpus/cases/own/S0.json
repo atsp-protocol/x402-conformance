@@ -16,7 +16,7 @@
    "S0"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "python"
  },
@@ -27,8 +27,9 @@
    "status": "fail",
    "severity": "error",
    "detail": {
-    "error": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
-    "http": null
+    "error": "<word>(<quoted>)",
+    "http": null,
+    "other_command": "<text, 131 characters>"
    }
   }
  ]

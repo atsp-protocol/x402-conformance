@@ -1,13 +1,13 @@
 # Roadmap
 
-**Where it stands.** 2.1.0 is the current release (2026-12-24), and it is still marked experimental. S0 to S4 check a
-facilitator's `GET /supported`; S5, F1 to F23 and F14a run against fault-injected facilitator doubles (F16 is graded in the suite's own tests) (and F1 to F6 over
+**Where it stands.** 2.2.0 is the current release, and it is still marked experimental. S0 to S4 check a
+facilitator's `GET /supported`; S5, F1 to F24 and F14a run against fault-injected facilitator doubles (F16 is graded in the suite's own tests); F43 to F49 ask a facilitator that its owner starts (`x402conf facilitator`) (and F1 to F6 over
 real `/verify` and `/settle` on Solana devnet); P1 to P7, P11, P12, P14 and P15 check any paid URL's 402 answer with one unpaid request, and P17 holds a seller's own list of what it advertises against its server; R0 to
 R10, R14 and R20 (with R20a to R20d) put a misbehaving facilitator in front of your own paid route on Solana devnet or Base
-Sepolia from the CLI and the Action, R11 and R11a to R11g check payment-to-request binding on that route, R32 (with
+Sepolia from the CLI and the Action, R11, R11a to R11i check payment-to-request binding on that route, R32 (with
 `--browser`) checks that a page in a browser can read the payment, and R12, R13, R15 to R19, R16a, R21 to R25, R27 to R31,
-R33, R35, W1 to W3, D1, G1, U1 to U3, B1 to B3, X1 and X2 run from code; P9, P10 and P13 check discovery metadata and the host
-manifest; C1 to C8 and C10 to C12 grade a client; and the Lean models cover the credit
+R33, R35 to R37, R40 to R55, W1 to W3, D1, G1, U1 to U4, B1 to B4, X1 to X6 run from code; P9, P10 and P13 check discovery metadata and the host
+manifest; C1 to C8, C10 to C19 and C21 to C27 grade a client; and the Lean models cover the credit
 rule, nonces, timeouts, `settlement_pending` and concurrent settles. Two projects run the suite in their own CI ([ADOPTION.md](ADOPTION.md)).
 [RELEASES.md](RELEASES.md) lists every release and what it added.
 
@@ -67,7 +67,7 @@ separately. Passing one profile says nothing about the others.
 
 | profile | what it means | example |
 |---|---|---|
-| **normative** | The x402 spec, a transport spec or an extension spec says MUST or REQUIRED, and the check quotes it | `/verify` must not commit payment state (V2 §7.1) |
+| **normative** | The x402 spec, a transport spec or an extension spec says so, by a MUST, a required field or a plain statement of the protocol, and the check names the lines | `/verify` must not commit payment state (V2 §7.1) |
 | **security profile** | The spec is silent or permissive, but a public, reproduced failure shows that a seller loses money or a buyer pays for nothing | a paid route must not be reachable through an encoded path separator |
 | **resilience** | Interoperability and recovery under real-world limits and faults | a `PAYMENT-REQUIRED` header small enough for common HTTP clients to read |
 
@@ -119,7 +119,7 @@ from the server's own matching.
   requirements the client says it accepted, and fails R11a to R11d; `decoded_match` matches paid routes on the decoded
   path while Express routes on the raw one, and fails R11e; `refuse_paid` never serves a paid request, and fails the
   R11 control. For R11f, the stock `@x402/extensions` 2.28.0 sign-in-with-x hook records access under the payload's
-  `resource.url`, and fails. The stock `@x402/express` server passes.
+  `resource.url`, and fails. The stock `@x402/express` server passes R11 to R11e (`ts/test/binding.test.ts`).
 - **F10 is narrowed** to what a facilitator can actually enforce (amount, asset, recipient and network in the
   requirements set a transaction was verified under), and its docs say resource binding is R11's job.
 - **R11f's expectation** is pinned to the upstream outcome. If upstream settles on a different rule, R11f follows the

@@ -13,7 +13,11 @@ can go to another origin, and for a paid probe it carries PAYMENT-SIGNATURE ther
     is refused, because the call it reaches cannot be checked here; use fetchNoFollow as the value instead.
     `globalThis.fetch`, `window.fetch` and `self.fetch` are the same global. `typeof fetch` and a property named fetch
     (`fetch: f`, `fetch?: ...`, `opts.fetch`) are not uses of the global;
-  - exempt, with the reason: ts/src/mock-server.ts (our own loopback servers) and the body of the function answers()
+  - exempt, with the reason: ts/src/mock-server.ts (our own loopback servers); ts/src/facilitator-hook.ts, which runs inside
+    the shop under test and hands on the shop's own requests with the shop's own redirect setting: no request of ours goes
+    through it, and with another setting the probe would test another shop. It leaks no payment by a redirect: a request with
+    a payment header, or to /verify or /settle of any other address, is held back; those of the named service go to the
+    stand-in on this machine; what is left are plain reads without one. And the body of the function answers()
     in ts/src/cli.ts (the readiness poll of our own server on 127.0.0.1). Only that function: a new fetch elsewhere in
     cli.ts is still checked.
 Comments, strings and regular-expression literals are masked before matching, so a fetch( in a comment is not a site.
@@ -21,7 +25,7 @@ Comments, strings and regular-expression literals are masked before matching, so
 --plant checks the guard itself: a clean copy of probe.ts must pass, and the same copy with one added fetch( that has
 no redirect option, then the global fetch added as a default value, as an object shorthand and as a globalThis.fetch(
 call, must each be rejected, naming that line.
-It exits 0 only when every one holds.
+And a file that has only the name of an exempt one must be rejected. It exits 0 only when every one holds.
 """
 from __future__ import annotations
 
@@ -32,7 +36,7 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EXEMPT_FILES = {"mock-server.ts"}
+EXEMPT_FILES = {os.path.join("ts", "src", f) for f in ("mock-server.ts", "facilitator-hook.ts")}   # and no namesake
 EXEMPT_FUNCTIONS = {"cli.ts": ["answers"]}
 MANUAL = re.compile(r"""redirect\s*:\s*["'`]manual["'`]""")
 # the global fetch: bare, or reached through globalThis, window or self (a property named fetch elsewhere is not it)
@@ -123,7 +127,7 @@ def exempt_spans(name: str, masked: str) -> list[tuple[int, int]]:
 
 def check_file(path: str, shown: str | None = None) -> list[str]:
     name = os.path.basename(path)
-    if name in EXEMPT_FILES:
+    if os.path.relpath(os.path.realpath(path), os.path.realpath(ROOT)) in EXEMPT_FILES:
         return []
     src = open(path, encoding="utf-8").read()
     masked = mask(src)
@@ -191,6 +195,10 @@ def plant() -> int:
                       *(got or ["(nothing rejected)"]), sep="\n  ")
                 return 1
             print(f"no_follow_guard --plant: the planted fetch ({what}) at line {line} is rejected: {hit[0]}")
+        shutil.copyfile(os.path.join(ROOT, "ts", "src", "facilitator-hook.ts"), os.path.join(tmp, "facilitator-hook.ts"))
+        if not check_file(os.path.join(tmp, "facilitator-hook.ts"), "facilitator-hook.ts (elsewhere)"):
+            print("no_follow_guard --plant: FAIL, a file with the name of an exempt one passes in another folder")
+            return 1
         print("no_follow_guard --plant: ok, the clean copy passes and each planted fetch is rejected")
         return 0
     finally:

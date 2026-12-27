@@ -38,12 +38,20 @@ and a faulty build it catches.
 A group of checks by what they test: S facilitator `/supported`, P a 402 answer, F facilitator safety, R a resource
 server, C a client, D discovery, G an A2A skill, W sign-in-with-x, U upto, B batch settlement, X paid MCP tools.
 
+## Not applicable
+A check that asks about something your project doesn't have. **It needs evidence**, one of two kinds: your project's own answer
+shows it (a 402 that declares no payment-identifier, a route that refuses GET), or you say so with an option (`--one-route`,
+`--pays-for-a-time`, `--sign-in-opens-the-path`, `neverRetries`). The check is named with that reason, is counted nowhere, leaves the run complete and changes no
+exit code. **Silence is no evidence:** a run that was not told whether there is a second paid route is not complete, and `skipped`
+names the option. Every reason, with its side and its evidence, stands in one table: `corpus/no-verdict.json`.
+
 ## Unsupported
-A check that could not be graded, for example because the server offers no network the probe grades. It is not a
-pass and not a failure. By default the run exits 0 and a warning names it; `--fail-on-unsupported` makes it exit 3.
+A check that applies and could not be graded, for example because the server offers no network the probe grades, or because the run
+was not told what the check needs; the reason names the option then. It is not a pass and not a failure. By default the run exits 0 and a warning names it; `--fail-on-unsupported` makes it exit 3.
 
 ## Incomplete
-The result of a run in which nothing failed but a check was unsupported. It never reads pass and earns no badge.
+A run of which a check was unsupported, or of which nobody said what a check needs: `complete: false`. `verdict` speaks of what was graded alone, so it can read
+`pass` beside it. A run with an unsupported check earns no badge.
 
 ## Devnet and testnet
 Public test networks (Solana devnet, Base Sepolia) where tokens have no value. The suite never uses mainnet money.

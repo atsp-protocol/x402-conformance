@@ -59,7 +59,13 @@ class ShippedRanges(unittest.TestCase):
     def test_the_offline_range_ends_at_the_last_check_offline_runs(self) -> None:
         sys.path.insert(0, os.path.join(ROOT, "tools"))
         import interdeps
-        self.assertEqual(interdeps.offline_fmax(ROOT), 23)  # F16 is in spec.CATALOG; check_safety does not run it
+        self.assertEqual(interdeps.offline_fmax(ROOT), 24)  # F16 is in spec.CATALOG; check_safety does not run it
+        # a line may name them one by one, without the gap, and then it has to name them all
+        held = interdeps.offline_fs(ROOT)
+        self.assertEqual(held, {*range(1, 16), *range(20, 25)})
+        self.assertEqual(interdeps.named_fs("the self-test: F1-F15, F20 to F24, F3a, F14a, S5"), held)
+        for short in ("F1-F15, S5", "F1-F15, F20-F23, S5", "F1-F16, F20-F24", "F2-F15, F20-F24"):
+            self.assertNotEqual(interdeps.named_fs(short), held, short)
 
     def test_a_stale_range_in_each_shipped_text_is_refused(self) -> None:
         # Each plant goes into its own copy of the tree, and the --docs runs (about 17 s each, one per plant) run side by
@@ -87,7 +93,7 @@ class ShippedRanges(unittest.TestCase):
             before = h.read()
         try:
             with open(f, "a", encoding="utf-8") as h:
-                h.write("\n# offline F1-F23, F14a and S5\n")
+                h.write("\n# offline F1-F24, F14a and S5\n")
             rc, out = run(self.src)
         finally:
             with open(f, "w", encoding="utf-8") as h:

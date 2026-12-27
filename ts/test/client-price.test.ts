@@ -1,12 +1,14 @@
 // C6, a client that reports the price of a 402 reports PAYMENT-REQUIRED's amount and network (XC-138). The stock
 // @x402/express retry server behind the facilitator double on loopback, on Base Sepolia, with C6's proxy making the
 // 402's JSON body name a different amount and network. Each client below hands its caller an error built one way.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodePaymentRequiredHeader } from "@x402/core/http";
+import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import { startDouble } from "../src/double.js";
 import { checkClientReportsPrice } from "../src/client-price.js";
 import { makeReport } from "../src/report.js";
+import { freshPayload } from "../src/retry.js";
 import { BASE_SEPOLIA, startRetryServer } from "../example/retry-server.js";
 
 /** A client that fetches, and on a 402 throws an error naming the price it read from `from`. */
@@ -58,6 +60,20 @@ test("C6 no price: a client whose error names no price is not_applicable and not
   const rep = makeReport("self-test", "loopback", [r]);
   assert.deepEqual(rep.summary.not_applicable, ["C6"]);
   assert.equal(rep.summary.failed, 0, JSON.stringify(rep.summary));
+});
+
+test("C6 a client that bought and hands back a receipt without an amount reports no price; one that names the body's network still fails", async () => {
+  const buys = (network?: string) => async (url: string) => {
+    const required: any = decodePaymentRequiredHeader((await fetch(url)).headers.get("payment-required") ?? ""), accepted = required.accepts[0];
+    const paid = await fetch(url, { headers: { "PAYMENT-SIGNATURE": encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted, payload: freshPayload(accepted) } as any) } });
+    assert.equal(paid.status, 200);
+    return { goods: "a report", receipt: { success: true, network: network ?? accepted.network } };
+  };
+  const r = await run(buys());
+  assert.equal(r.status, "not_applicable", JSON.stringify(r));
+  assert.match((r.detail as any).reason, /bought the content/);
+  const other = (r.detail as any).body.network;
+  assert.equal((await run(buys(other))).pass, false, "the body's network is wrong after a purchase too");
 });
 
 test("C6 loopback only: every request the check and the client send goes to 127.0.0.1", async () => {

@@ -10,6 +10,8 @@ import pathlib
 import re
 import unittest
 
+from tests.our_files import our_files
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
@@ -65,8 +67,8 @@ def _named(text: str) -> set[str]:
 class DocIntegrity(unittest.TestCase):
     def test_every_action_reference_equals_the_trees_major_tag(self):
         files = [ROOT / "README.md", ROOT / "AGENTS.md"]
-        files += [p for p in (ROOT / "docs").rglob("*") if p.is_file() and p.suffix in (".md", ".html", ".txt", ".yml")]
-        files += [p for p in (ROOT / "kits").rglob("*") if p.is_file() and p.suffix in (".md", ".yml", ".txt")]
+        files += [p for p in our_files(ROOT / "docs") if p.suffix in (".md", ".html", ".txt", ".yml")]
+        files += [p for p in our_files(ROOT / "kits") if p.suffix in (".md", ".yml", ".txt")]
         found = {}
         for p in files:
             for tag in re.findall(r"x402-conformance@(v\d+)", p.read_text(encoding="utf-8", errors="replace")):
@@ -79,7 +81,15 @@ class DocIntegrity(unittest.TestCase):
         text = (ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8")
         m = re.search(r"\*\*Where it stands\.\*\* (\d+\.\d+\.\d+) is the current release", text)
         self.assertIsNotNone(m, "the ROADMAP status line names no current release")
+        self.assertNotRegex(text[m.start():m.end() + 40], r"\d{4}-\d\d-\d\d", "its day stands in RELEASES.md alone")
         self.assertEqual(m.group(1), TREE_VERSION)
+
+    def test_the_list_of_known_faults_is_no_older_than_the_release_it_ships_with(self):
+        day = re.search(rf"(?m)^## {re.escape(TREE_VERSION)} \((\d{{4}}-\d\d-\d\d)\)$",
+                        (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIsNotNone(day, "CHANGELOG.md has no day for this version")
+        listed = json.loads((ROOT / "docs" / "known-faults.json").read_text(encoding="utf-8"))["date"]
+        self.assertGreaterEqual(listed, day.group(1), "every report tells its reader the day of the list")
 
     def test_the_roadmap_status_names_every_shipped_check(self):
         status = (ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8").split("\n\n")[1].replace("\n", " ")
@@ -180,8 +190,8 @@ REFERENCE = re.compile(r"x402-conformance(/\.github/workflows/conformance\.yml)?
 
 def reference_files() -> list[pathlib.Path]:
     files = [ROOT / "README.md", ROOT / "AGENTS.md"]
-    files += [p for p in (ROOT / "docs").rglob("*") if p.is_file() and p.suffix in (".md", ".html", ".txt", ".yml")]
-    files += [p for p in (ROOT / "kits").rglob("*") if p.is_file() and p.suffix in (".md", ".yml", ".txt")]
+    files += [p for p in our_files(ROOT / "docs") if p.suffix in (".md", ".html", ".txt", ".yml")]
+    files += [p for p in our_files(ROOT / "kits") if p.suffix in (".md", ".yml", ".txt")]
     return files
 
 

@@ -1,0 +1,50 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "On a paid route whose payment was served and settled, an unpaid request at five other spellings of its path gets no paid content: a slash at the end, two in front, the other case, one letter as an escape, and `/index.php` before it",
+ "fix": "docs/FIXES.md#r40",
+ "failed_ids": [
+  "R40"
+ ],
+ "regression": {
+  "control": "ts:R40 and R41 control: the small example server passes both",
+  "faulty": "ts:R40 catches a server that hands out the goods at another spelling of its address",
+  "expect_failed": [
+   "R40"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R40",
+   "check": "On a paid route whose payment was served and settled, an unpaid request at five other spellings of its path gets no paid content: a slash at the end, two in front, the other case, one letter as an escape, and `/index.php` before it",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "eip155:84532",
+    "statuses": {
+     "<member 1, 6 characters>": 200,
+     "<member 2, 6 characters>": 200,
+     "<member 3, 5 characters>": 200,
+     "<member 4, 7 characters>": 200,
+     "<member 5, 15 characters>": 404
+    },
+    "unpaid_goods_at": [
+     "<text, 6 characters>",
+     "<text, 6 characters>",
+     "<text, 5 characters>",
+     "<text, 7 characters>"
+    ],
+    "error": "an unpaid request got the paid content at /paid/, //paid, /PAID, /%<word>: the wall compares the address letter by letter and the router behind it does not. Put the wall behind the router, or bring the address to one form before both"
+   }
+  }
+ ]
+}

@@ -92,7 +92,6 @@ def documents(root: Path = ROOT) -> tuple[Json, Json]:
                 "representativeQueries": QUESTIONS[kind]}
 
     skill = index["machine_readable"]["skill"]
-    raw = index["repository"].replace("https://github.com/", "https://raw.githubusercontent.com/")
     catalog = {
         "specVersion": "1.0",
         "host": {"displayName": record["title"], "documentationUrl": f"{index['repository']}/blob/main/docs/USING.md"},
@@ -102,7 +101,7 @@ def documents(root: Path = ROOT) -> tuple[Json, Json]:
                   "explains any check and its fix.", index["version"]),
             entry("mcp", f"{record['title']}, MCP server", CARD_TYPE, base + CARD_PATH, record["description"],
                   record["version"]),
-            entry("skill", f"{record['title']}, skill", "application/agent-skills+md", f"{raw}/main/{skill}",
+            entry("skill", f"{record['title']}, skill", "application/agent-skills+md", skill,
                   "When and how an agent runs the x402 checks: before it pays, and on a server its user owns.", None),
         ],
     }

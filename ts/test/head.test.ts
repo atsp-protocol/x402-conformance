@@ -1,5 +1,6 @@
 // R16: a HEAD request carrying a payment is refused and never settled. A server on @x402/core behind the facilitator
 // double on loopback, on Solana devnet and Base Sepolia. XC-18 AC02.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startDouble } from "../src/double.js";

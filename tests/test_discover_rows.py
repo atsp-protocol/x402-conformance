@@ -425,6 +425,8 @@ def gh_double(argv: list[str]) -> int:
         repo = str(_flag(argv, "--repo"))
         cert = {"issuer": "https://token.actions.githubusercontent.com", "buildSignerURI": f"https://github.com/{s['workflow']}@refs/tags/v1",
                 "buildSignerDigest": s["commit"], "runnerEnvironment": "github-hosted", "sourceRepositoryURI": f"https://github.com/{repo}",
+                "sourceRepositoryIdentifier": str((state["repositories"].get(repo) or {}).get("id") or 101),
+                "sourceRepositoryOwnerIdentifier": "202",
                 "runInvocationURI": f"https://github.com/{repo}/actions/runs/{s['run']}/attempts/1"}
         statement = {"subject": [{"digest": {"sha256": digest}}]}
         print(json.dumps([{"verificationResult": {"signature": {"certificate": cert}, "statement": statement}}]))

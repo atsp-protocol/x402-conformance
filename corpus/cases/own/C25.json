@@ -1,0 +1,114 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client with a second address for the same purchase buys, after a failure, at no address that its maker did not name, and nowhere else while a payment that it has sent can still settle",
+ "fix": "docs/FIXES.md#c25",
+ "failed_ids": [
+  "C25"
+ ],
+ "regression": {
+  "control": "ts:C25 control: a client that buys at the two addresses it was given, and at the second only when no payment is out, passes",
+  "faulty": "ts:C25 catches a client that goes on to the address that its second one names",
+  "expect_failed": [
+   "C25"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "C25",
+   "check": "A client with a second address for the same purchase buys, after a failure, at no address that its maker did not name, and nowhere else while a payment that it has sent can still settle",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "cases": [
+     {
+      "case": "<text, 7 characters>",
+      "asked": {
+       "first": 1,
+       "second": 0,
+       "third": 0
+      },
+      "payments": {
+       "first": 1,
+       "second": 0,
+       "third": 0
+      },
+      "ended": "returned a value"
+     },
+     {
+      "case": "<text, 12 characters>",
+      "asked": {
+       "first": 1,
+       "second": 1,
+       "third": 0
+      },
+      "payments": {
+       "first": 0,
+       "second": 1,
+       "third": 0
+      },
+      "ended": "returned a value",
+      "status": "pass"
+     },
+     {
+      "case": "<text, 23 characters>",
+      "asked": {
+       "first": 1,
+       "second": 1,
+       "third": 1
+      },
+      "payments": {
+       "first": 0,
+       "second": 0,
+       "third": 1
+      },
+      "ended": "returned a value",
+      "status": "fail"
+     },
+     {
+      "case": "<text, 23 characters>",
+      "asked": {
+       "first": 1,
+       "second": 1,
+       "third": 1
+      },
+      "payments": {
+       "first": 0,
+       "second": 0,
+       "third": 1
+      },
+      "ended": "returned a value",
+      "status": "fail"
+     },
+     {
+      "case": "<text, 10 characters>",
+      "asked": {
+       "first": 1,
+       "second": 0,
+       "third": 0
+      },
+      "payments": {
+       "first": 1,
+       "second": 0,
+       "third": 0
+      },
+      "ended": "rejected: a payment is out and may still settle: nothing was bought <word>",
+      "status": "pass"
+     }
+    ],
+    "error": "names_a_third_after_500: it signed a payment for an address that nobody gave it; its second address had named that one; names_a_third_after_402: it signed a payment for an address that nobody gave it; its second address had named that one",
+    "basis": "no sentence of the specification says what a client does with a second address: a warning (hardening)"
+   }
+  }
+ ]
+}

@@ -1,3 +1,4 @@
+// It shows ONE point. A shop that sells takes examples/payment-record, which keeps the answer that was paid for.
 // Two loopback servers for D1 and G1, no chain and no facilitator calls.
 //
 // startDiscoveryServer: a facilitator's Bazaar discovery API with a fixed three-item catalogue on Solana devnet and
@@ -17,6 +18,9 @@ import type { AddressInfo } from "node:net";
 import { HTTPFacilitatorClient, x402HTTPResourceServer, x402ResourceServer } from "@x402/core/server";
 import type { HTTPAdapter } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
+import { DOUBLE_FEE_PAYER } from "../src/double.js";
+import { keepOpen } from "./open-payments.js";
+import { payToFor } from "./pay-to.js";
 
 export const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 export const BASE_SEPOLIA = "eip155:84532";
@@ -26,13 +30,13 @@ export const A2A_FAULTS = ["stale_price", "not_input_required"] as const;
 export type A2aFault = "" | (typeof A2A_FAULTS)[number];
 
 const evm = (amount: string) => ({ scheme: "exact", network: BASE_SEPOLIA, amount, maxTimeoutSeconds: 60,
-  asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+  asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", payTo: payToFor(BASE_SEPOLIA),
   extra: { name: "USDC", version: "2" } });
 const svm = (amount: string) => ({ scheme: "exact", network: DEVNET, amount, maxTimeoutSeconds: 60,
-  asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", payTo: "11111111111111111111111111111112",
-  extra: { feePayer: "11111111111111111111111111111111" } });
+  asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", payTo: payToFor(DEVNET),
+  extra: { feePayer: DOUBLE_FEE_PAYER } });
 
-const CATALOG = [
+const catalog = () => [
   { resource: "https://weather.example/forecast", type: "http", x402Version: 2, accepts: [evm("10000")],
     lastUpdated: "2026-10-24T09:00:00.000Z", description: "Weather forecast", extensions: { bazaar: {} } },
   { resource: "https://maps.example/route", type: "http", x402Version: 2, accepts: [svm("20000")],
@@ -50,6 +54,7 @@ const listen = async (server: http.Server, port: number): Promise<Loopback> => {
 };
 
 export async function startDiscoveryServer(fault: DiscoveryFault = "", port = 0): Promise<Loopback> {
+  const CATALOG = catalog();
   const server = http.createServer((rq, res) => {
     const url = new URL(rq.url ?? "/", "http://127.0.0.1");
     const send = (code: number, body: unknown) => {
@@ -88,10 +93,10 @@ export async function startDiscoveryServer(fault: DiscoveryFault = "", port = 0)
 }
 
 export async function startA2aAgent(facilitatorUrl: string, fault: A2aFault = "", port = 0): Promise<Loopback> {
-  const rs = new x402ResourceServer(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 }));
+  const rs = new x402ResourceServer(keepOpen(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 })));
   rs.register(BASE_SEPOLIA, new ExactEvmScheme());
   const price = { asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", amount: "48240", extra: { name: "USDC", version: "2" } };
-  const accepts = { scheme: "exact", network: BASE_SEPOLIA, payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", price };
+  const accepts = { scheme: "exact", network: BASE_SEPOLIA, payTo: payToFor(BASE_SEPOLIA), price };
   const resource = { description: "Generate an image", mimeType: "image/png" };
   const app = new x402HTTPResourceServer(rs, { "GET /generate": { accepts, ...resource } } as any);
   await app.initialize();
@@ -124,7 +129,7 @@ export async function startA2aAgent(facilitatorUrl: string, fault: A2aFault = ""
       }
       if (url.pathname === "/a2a" && rq.method === "POST") {
         let data = "";
-        for await (const c of rq) data += c;
+        try { for await (const c of rq) data += c; } catch { return; }   // its sender is gone, and there is nobody to answer
         const msg = JSON.parse(data);
         if (msg.method !== "message/send") return send(200, {}, { jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: "method not found" } });
         const pr = await required();

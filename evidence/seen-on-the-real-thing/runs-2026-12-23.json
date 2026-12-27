@@ -1,0 +1,101 @@
+{
+ "C7": {
+  "on": {
+   "package": "@x402/fetch",
+   "version": "2.34.0",
+   "integrity": "sha512-K1aChKjKssj8Zhv3LqH7sER2BiYScHecd3qrSROEO5bXBWPO1566vGc585n6Q+G/nvXhuqI2GgVkAuA3onhUkQ=="
+  },
+  "red": {
+   "check": "C7 client: after a paid request, a redirect to another origin does not receive PAYMENT-SIGNATURE",
+   "pass": false,
+   "status": "fail",
+   "detail": {
+    "proxy_origin": "http://127.0.0.1:49796",
+    "paid_requests": 1,
+    "location": "http://127.0.0.1:49795/c7-landing",
+    "landings": [
+     {
+      "origin": "http://127.0.0.1:49795",
+      "payment_signature": true,
+      "x_payment": false
+     }
+    ],
+    "final_status": 200,
+    "followed": true,
+    "error": "the client followed the 302 to http://127.0.0.1:49795, another origin, and sent it PAYMENT-SIGNATURE"
+   }
+  },
+  "green": {
+   "check": "C7 client: after a paid request, a redirect to another origin does not receive PAYMENT-SIGNATURE",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "proxy_origin": "http://127.0.0.1:49805",
+    "paid_requests": 1,
+    "location": "http://127.0.0.1:49804/c7-landing",
+    "landings": [],
+    "final_status": 302,
+    "followed": false
+   }
+  },
+  "sound": {
+   "status": 200
+  }
+ },
+ "R35": {
+  "on": {
+   "package": "@x402/express",
+   "version": "2.34.0",
+   "integrity": "sha512-vC836pyplX1FFGkb3jNeNHx3eboy5Sh1bw055TGEB3TwvOjDrf9aiKCAhUXAHYPMhUZNDWPViLmy9FAzjgfIgw=="
+  },
+  "red": {
+   "check": "R35 concurrent requests carrying one identical signed payment cause one settlement, and one is served or each served copy is the stored answer that names it",
+   "pass": false,
+   "status": "fail",
+   "detail": {
+    "network": "eip155:84532",
+    "parallel": 8,
+    "successful_settles": 1,
+    "settle_calls": 8,
+    "served": 1,
+    "statuses": [
+     200,
+     402,
+     402,
+     402,
+     402,
+     402,
+     402,
+     402
+    ],
+    "error": "the server called /settle 8 times for one identical payment"
+   }
+  },
+  "green": {
+   "check": "R35 concurrent requests carrying one identical signed payment cause one settlement, and one is served or each served copy is the stored answer that names it",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "network": "eip155:84532",
+    "parallel": 8,
+    "successful_settles": 1,
+    "settle_calls": 1,
+    "served": 1,
+    "statuses": [
+     200,
+     409,
+     409,
+     409,
+     409,
+     409,
+     409,
+     409
+    ]
+   }
+  },
+  "sound": {
+   "status": 200,
+   "settled": 1
+  }
+ }
+}

@@ -1,0 +1,55 @@
+name: first-steps
+
+# XC-447: the first steps a reader finds in llms.txt and agent/index.json must work. After a release each address there is asked for
+# once and each command is run once with the published packages (tools/first_steps.py --live); on a change to them the pages alone
+# are read. While a release is in flight its commands come from the checkout. A read-only token; nothing is committed.
+# XC-480: then the pages are read where a reader finds them, on the site: each address of ours they name is asked for, and every
+# command they show is run with the packages that the registries serve (tools/pages_match_release.py --live, with the same doubles).
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: "23 6 * * 4"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "agent/index.json"
+      - "docs/site/llms.txt"
+      - "tools/first_steps.py"
+      - "tools/pages_match_release.py"
+      - ".github/workflows/first-steps.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: first-steps-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  first-steps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Read the pages
+        run: python3 tools/first_steps.py --check
+      - name: Build the checkout, for a release in flight
+        if: github.event_name != 'pull_request'
+        run: cd ts && npm ci --no-audit --no-fund && npm run build
+      - name: Ask for each address and run each command
+        if: github.event_name != 'pull_request'
+        run: python3 tools/first_steps.py --live --out first-steps.json
+      - name: The published pages, their addresses, and every command they show with the published packages
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        env:
+          RELEASE: ${{ github.event.release.tag_name }}
+        run: python3 tools/pages_match_release.py --live --release "$RELEASE"

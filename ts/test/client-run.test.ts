@@ -2,6 +2,7 @@
 // client wrapped as a run command, and the guard that fails a client trying anything off loopback. Everything runs on
 // 127.0.0.1: the stock seller (ts/example/retry-server.ts) behind the facilitator double. The planted off-loopback
 // clients dial only when the guard has loaded, and the guard refuses before any socket is opened, so nothing is sent.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";

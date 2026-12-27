@@ -9,6 +9,7 @@ import contextlib
 import email.message
 import io
 import json
+import threading
 import unittest
 import urllib.error
 from collections.abc import Iterator
@@ -63,7 +64,9 @@ class Answer(unittest.TestCase):
             raise urllib.error.HTTPError(req.full_url, 402, "Payment Required", headers, io.BytesIO(b""))
 
         # both clocks of the time module, so that a measurement by either one is seen
-        with mock.patch("time.monotonic", clock), mock.patch("time.time", clock):
+        # and a note of its own of when the last request left: this clock's hour is the future of a machine just started
+        with (mock.patch("time.monotonic", clock), mock.patch("time.time", clock),
+              mock.patch.object(P, "_LEFT", threading.local())):
             self.pacer = P.Pacer(PAUSE, log=io.StringIO(), clock=clock, sleep=clock.sleep)
             yield self.pacer.wrap(base) if paced else base
 
@@ -76,6 +79,13 @@ class Answer(unittest.TestCase):
         with self.seller(0.25, 0.5, 0.75) as opener:
             got = [self.p12(H.run_resource(u, opener=opener)) for u in URLS]
         self.assertEqual(got, [(True, 250), (True, 500), (True, 750)])
+
+    def test_the_borrowed_clock_leaves_no_hour_behind(self) -> None:
+        with mock.patch.object(P, "_LEFT", threading.local()):
+            with self.seller(0.25) as opener:
+                H.run_resource(URLS[0], opener=opener)
+            with mock.patch("time.monotonic", lambda: 300.0):   # a machine that was started five minutes ago
+                self.assertEqual(P.answer_ms(299.5), 500)
 
     def test_a_slow_server_is_warned_on_the_first_and_on_a_later_address(self) -> None:
         with self.seller(10.5, 0.25, 12) as opener:
@@ -93,13 +103,13 @@ class Answer(unittest.TestCase):
             r24 = [c["ms"] for c in E.malformed_header(URLS[0], 402, opener=opener)["detail"]["cases"]]
         self.assertEqual((resource, live, advertised), ([500, 500], 500, [500, 500]))
         self.assertEqual(set(r24), {500})
-        self.assertEqual([r["waited_s"] for r in self.pacer.requests][:2], [0.0, 10.5])
+        self.assertEqual([r["waited_s"] for r in self.pacer.requests][:2], [0.0, 11.0])   # counted from the answer before it
 
     def test_the_pacers_record_still_says_how_long_it_waited(self) -> None:
         with self.seller(0.25, 0.25) as opener:
             for u in URLS[:2]:
                 H.run_resource(u, opener=opener)
-        self.assertEqual([r["waited_s"] for r in self.pacer.requests], [0.0, 10.75])
+        self.assertEqual([r["waited_s"] for r in self.pacer.requests], [0.0, 11.0])
 
     def test_an_opener_without_a_pacer_is_measured_as_before(self) -> None:
         with self.seller(0.25) as opener:   # a paced request earlier in this thread leaves nothing behind

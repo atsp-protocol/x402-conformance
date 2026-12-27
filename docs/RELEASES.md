@@ -5,7 +5,8 @@ the full entry for each change. A release is tagged only from a commit whose pin
 (`python3 tools/pin_suite.py --rehearse X.Y.Z`). [RELEASES.md](../RELEASES.md) at the repository root is the same history as one table,
 and [COVERAGE.md](COVERAGE.md) is what the suite covers today; this page is the narrative per release. Each GitHub release carries
 `RELEASE-SUMS-<tag>.json`, the SHA-256 of every published artefact, and `RELEASE-SUMS-<tag>.dsse.json`, that manifest
-signed with my owner key (`guard/owner.pub`). Release tags from v1.4.0 on are signed with my SSH release key, and the
+signed with my owner key (`guard/owner.pub`). A release is complete when `python3 tools/release_verify.py <tag> --sums FILE`, run on
+what the registries serve, ends with 0. Release tags from v1.4.0 on are signed with my SSH release key, and the
 `v1` tag always points at the latest 1.x release.
 
 Each package names the commit it was built from (XC-387). npm writes it by itself when it packs. The Python package needs
@@ -13,6 +14,14 @@ one command first, from a clean checkout of the release tag:
 
     python3 tools/source_commit.py      # writes the commit, refuses a tree with uncommitted changes
     python3 -m build
+
+The project site shows the latest release tag, and the branch main below `/main/` (XC-480). A row of the matrix goes out with its
+merge. A fix text that was wrong for the latest release goes out with its merge too: correct it in [FIXES.md](FIXES.md), then
+
+    python3 tools/pages_match_release.py --correct R18 --day 2026-12-24      # the check and the day of the correction
+
+which writes that text into `docs/corrections.json`. A new command, option, Action input or check carries the words "from the next
+release" where a page names it, and the pull request that sets the next version takes them away; `--check` finds both in CI.
 
 The npm MCP package is published with `npm run release` in `ts/mcp`, after `x402-conformance-svm`. In this repository it
 depends on the core package by path (`file:..`), which no registry can serve, so the release command publishes a packed
@@ -25,7 +34,8 @@ signed tag `mcp-v1.6.1` (the `v1.6.0` commit plus the publish scripts), with its
 
 | release | published | tag commit | PyPI `x402-conformance` | npm `x402-conformance-svm` | npm `x402-conformance-mcp` | GHCR image |
 |---|---|---|---|---|---|---|
-| [2.1.0](#210) | 2026-12-24 | the `v2.1.0` tag | 2.1.0 | 2.1.0 | 2.1.0 | `2.1.0`, `2`, `latest` |
+| [2.2.0](#220) | 2026-12-27 | the `v2.2.0` tag | 2.2.0 | 2.2.0 | 2.2.0 | `2.2.0`, `2`, `latest` |
+| [2.1.0](#210) | 2026-12-24 | the `v2.1.0` tag | 2.1.0 | 2.1.0 | 2.1.0 | `2.1.0` |
 | [2.0.0](#200) | 2026-12-22 | the `v2.0.0` tag | 2.0.0 | 2.0.0 | 2.0.0 | `2.0.0` |
 | [1.8.0](#180) | 2026-12-19 | the `v1.8.0` tag | 1.8.0 | 1.8.0 | 1.8.0 | `1.8.0`, `1` |
 | [1.7.2](#172) | 2026-12-16 | the `v1.7.2` tag | 1.7.2 | 1.7.2 | 1.7.2 | `1.7.2` |
@@ -47,6 +57,62 @@ Releases before 1.2.1 were GitHub releases only; 1.2.1 was the first on PyPI and
 package and the container image. The GitHub Action is listed on the Marketplace as
 [x402 Conformance](https://github.com/marketplace/actions/x402-conformance); the floating `v1` tag of that action
 runs the latest 1.x release.
+
+## 2.2.0
+
+Published 2026-12-27. A minor release of the 2 line: no option is removed, and `v2` moves to it. The old `v2` tag keeps a name of its
+own, `kept-v2-at-2.1.0`; `v1` stays on 1.8.0. It closes the release task XC-459.
+
+- **New checks that widely used software does not pass, said first.** C14, for a buyer's program that is ended as its payment arrives and started again: the stock x402 client keeps nothing over a restart and
+  fails it, as it fails C4. No clause asks it to: C14 is hardening. R18 warns, and fails nothing, when a payment that went through comes again and gets a new offer: a shop on the stock middleware gets that warning. The
+  behaviour is discussed in public (x402-foundation/x402 issues 3438, 4253 and 4293).
+- **If you copied an example of ours, take the new file.** Most made a new offer to a buyer whose payment may have gone through, some charged twice for one purchase, and they were paid at an address that was not yours. A shop that
+  sells takes `examples/payment-record`; a program that buys, `examples/buyer`. What we had wrong, how it was found and what holds it now stands in [LESSONS.md](LESSONS.md).
+- **48 new checks in all.** For shops: R36, R37, R40 to R55, R11h and R11i, and U4 and B4 for `upto` and `batch-settlement`. For buyers' programs: C13 to C19 and C21 to C27. For payment services: F24 and F43 to F49. For paid tools
+  and wallets: X3 to X6. Most of them only warn, and none decides a listing until the pin moves. Many ask for a fault that somebody has published, and each page names the record. The [changelog](../CHANGELOG.md) says what each asks.
+- **An error is no word.** Many checks took a 5xx, a limit or silence for a refusal, and passed a shop on it, or failed a sound shop for one lost answer. They say `unsupported` now and name the step (XC-588). Where the first request without a
+  payment gets such an answer, the run ends with 2. What was charged is judged first: a second charge, or goods for nothing, fails behind any status.
+- **Versions.** The suite and the examples to copy stand on `@x402/*` 2.35.0, x402 2.32.0 for Python and the Go module v2 2.35.0.
+
+- **Some of our advice was wrong; if you followed it, please change it.** For F20: count the payment's window from now, not from
+  `validAfter`, or you refuse the stock client (XC-448). For R14 and R18: "duplicate", or a nonce that is already used, is not "paid". It says that the payment was seen
+  before, not that anybody was paid, so don't serve on it; look for the transfer to your address (XC-458). If you copied
+  `ts/example/hardened-server.ts`, take the new one, with `ts/example/find-transfer.ts`, `ts/example/payment-file.ts` and `ts/example/pay-to.ts` beside it. That file also took a settlement as final
+  when the answer said success and named no transaction, or another network than the offer's (XC-496); and it forgot every payment at a restart. It keeps its
+  record in a file now, and a shop that restarts knows what it asked `/settle` for (XC-487). If you copied `find-transfer.ts`: its look-up can answer `"never"`, which is no transaction.
+  R3, R9, R12, R20d, R27 and X2 could have a buyer pay twice when the money had moved and only the answer of `/settle` was lost: once `/settle` was
+  asked and gave no answer or said "pending", name the payment, keep it open and make no new offer (XC-458). The hardened example does so
+  over a restart too, by the file it keeps.
+- **False alarms of ours are gone**: R14, R15, R18, F14a and F16 could fail sound software (XC-451), and R18 failed a shop that answers 409 and names
+  the payment (XC-458). C11 told a buyer that sent ONE signed payment three times that it had paid three times; it counts the payments signed
+  now, and names the requests beside them (XC-495). A check said `unsupported`, and the run `complete: false`, for what a shop's own answer
+  shows it does not offer: the payment-identifier extension, an upfront or escrow flow, Permit2, GET on a route that is paid by POST. Each is
+  `not_applicable` now, and the run is no less complete for it (XC-497). If one of them failed you, run it again. R15 is deprecated, and R36 takes its place; a program that reads
+  `failed_call.by_check` finds R36 beside R15; R15 stays in it and is always `not_tested`.
+- **One exit code changes** (XC-461). A run in which no check ended as pass or fail ends with 2 and says NOTHING WAS GRADED; before it was 0
+  at an address that answers 404, and at a shop that offers a main network alone. A failure goes first (1), then 3 where
+  `--fail-on-unsupported` was given, then this 2.
+- **A warning is seen** (XC-483). Each warning of a run stands in a line of its own on stderr before the closing line (`WARNING P4: ...`),
+  the report names them in `warnings` at its top, and while one stands the closing line counts it and offers no badge. Until now the
+  last lines said "All checks passed. Add the badge" beside a warning. No verdict and no exit code changes by it.
+- **More is graded strictly**, so a run that passed can fail or warn, rightly: C2, F2 and F20 (XC-448), F21 (XC-454), C6 (XC-455), and warnings of
+  P10 and P4 (XC-439). R35, R12 and R13 no longer pass a racy shop by chance: until now the copies met in a shop's gap only when they
+  happened to, and a pass of R35 by an older version is no proof (XC-467). R1 holds the settlement against the payment it sent: a shop that
+  asks `/verify`, serves and never settles was green (XC-484). F15 sends what ended a service: no payment at all, an empty authorization
+  and a request that is cut off in the middle, and after each it asks the service a sound question; a sound service that paces
+  `/supported` reads "not run", with what to do, where 2.1.0 said pass (XC-476). X2 no longer passes a paid tool whose call ran into the wait without any answer
+  in a fault case, and tells when a tool offers to be paid again after a settlement without a clear yes (XC-499).
+- Four of the new checks by name. R36: a call that ends in a server error is not charged (XC-451). R37: a route's own terms hold, whatever the buyer writes into the
+  payment (XC-453). F24: what the payer signed is the offer (XC-454). C13: a client that loses only the answer doesn't pay twice (XC-438).
+- **A case that you shared with an older version can hold more than the suite's own words.** Please look at it again (XC-445).
+- `x402conf facilitator` checks a payment service on its owner's own machine, with a stand-in for the chain and no payment (XC-457).
+- `x402conf-svm probe --method POST --body FILE` for a paid route that takes POST alone (XC-434), and a payment record to copy, for Express and for
+  FastAPI (XC-449).
+- A row of the matrix belongs to a repository by its number as well as by its name (XC-446).
+
+CHANGELOG.md's 2.2.0 section lists every change.
+[Lessons](LESSONS.md): L1 to L59: what this suite got wrong, who could lose by it, and the test that holds it now.
+[The known faults of each release](KNOWN-FAULTS.md): what an earlier release says that isn't so, by its lines.
 
 ## 2.1.0
 

@@ -1,0 +1,51 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "Whoever knows of a settled payment only what the chain shows (payer, authorization, nonce, transaction) gets no goods for it: `probeAfterSale` buys once and comes back with another signature, without one, and with the transaction's name alone, while the payment service refuses",
+ "fix": "docs/FIXES.md#r44",
+ "failed_ids": [
+  "R44"
+ ],
+ "regression": {
+  "control": "ts:R44 control: a shop that gives the stored answer to the signature that paid passes",
+  "faulty": "ts:R44 catches a shop that knows its payer by the nonce, which stands on the chain",
+  "expect_failed": [
+   "R44"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R44",
+   "check": "Whoever knows of a settled payment only what the chain shows (payer, authorization, nonce, transaction) gets no goods for it: `probeAfterSale` buys once and comes back with another signature, without one, and with the transaction's name alone, while the payment service refuses",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "tries": [
+     {
+      "stranger": "<text, 45 characters>",
+      "status": 200
+     },
+     {
+      "stranger": "<text, 42 characters>",
+      "status": 200
+     },
+     {
+      "stranger": "<text, 28 characters>",
+      "status": 402
+     }
+    ],
+    "error": "a stranger got the goods of somebody else's payment with the same authorization with another signature; the same authorization without a signature. Payer, nonce and transaction stand on the chain in public: give a stored answer only to who sends the signature that paid, or a word the chain never "
+   }
+  }
+ ]
+}

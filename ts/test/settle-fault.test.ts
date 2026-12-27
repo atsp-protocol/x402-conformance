@@ -1,6 +1,7 @@
 // R25, a server that fails after a successful settlement serves or names the transaction (XC-148). Each server below
 // is ts/example/settle-fault-server.ts behind the facilitator double on loopback, on Base Sepolia, with its fault hook
 // at POST /fault. The double's settle_fault mode arms the hook before /settle answers success.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startDouble } from "../src/double.js";

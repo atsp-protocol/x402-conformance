@@ -6,14 +6,14 @@
 //
 // A warning: V2 6.1 lets funds move only after the resource completes successfully, and does not say whether a refusal
 // with a 4xx is a completion. A 402 after a payment is the protocol's own answer and is not graded; a refusal before the
-// payment was verified is P14's; a handler that fails, redirects or throws is R15's.
-import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
+// payment was verified is P14's; a handler that fails or throws is R36's.
+import { decodePaymentRequiredHeader, decodePaymentResponseHeader } from "@x402/core/http";
 import { refuseDelivery, type DeliveryOptions } from "./delivery.js";
 import type { Double } from "./double.js";
 import { fetchNoFollow } from "./nofollow.js";
 import { methodDetail, routeInit, type Result } from "./probe.js";
 import { freshPayload } from "./retry.js";
-import { whyNotPaid } from "./signer.js";
+import { encodePaymentSignatureHeader, exactOffer, whyNotPaid } from "./signer.js";
 
 export const R33 = "R33 a paid request that the seller's handler refuses with a 4xx other than 402 is not charged, or the "
   + "answer names the transaction (warning)";
@@ -39,7 +39,7 @@ export async function probeRefusedOrder(url: string, double: Double, opts: Deliv
   const unpaid = await ask();
   let required: any = null;
   try { required = decodePaymentRequiredHeader(unpaid.headers.get("payment-required") ?? ""); } catch { required = null; }
-  const accepted = required?.accepts?.find((a: any) => a.scheme === "exact" && (!opts.network || a.network === opts.network));
+  const accepted = exactOffer(required?.accepts, opts.network);
   if (unpaid.status !== 402 || !accepted) {
     return answer("unsupported", { unpaid_status: unpaid.status, reason: "the route did not answer 402 with an exact offer the probe can pay" });
   }

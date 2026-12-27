@@ -3,6 +3,7 @@ A listing is verified against the pinned commit's reusable workflow, so the pin 
 commit, a commit that carries .github/workflows/conformance.yml, and that commit's catalogue."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -167,7 +168,7 @@ class _Releases(unittest.TestCase):
 
 class Accepted(_Releases):
     """XC-210-AC01. --tag writes the new pin as current, moves the old one to previous with until = today + 30 days,
-    keeps at most two, and drops an expired entry."""
+    keeps every earlier release for the days it was given (XC-459), and drops an expired entry."""
 
     def test_the_first_pin_is_the_only_accepted_entry(self):
         self.assertEqual(run(self.root, "--tag", "v1.7.0", "--today", "2026-12-15")[0], 0)
@@ -181,13 +182,40 @@ class Accepted(_Releases):
         self.assertEqual([(e["tag"], e["until"]) for e in acc], [("v1.8.0", None), ("v1.7.0", "2027-01-19")])
         self.assertEqual(self.pin()["tag"], "v1.8.0")
 
-    def test_at_most_two_entries_are_kept(self):
+    def release_19(self):
         self.put("pyproject.toml", '[project]\nname = "x402-conformance"\nversion = "1.9.0"\n')
         self.commit("release 1.9.0")
         git(self.root, "tag", "-a", "v1.9.0", "-m", "1.9.0")
-        for t in ("v1.7.0", "v1.8.0", "v1.9.0"):
-            run(self.root, "--tag", t, "--today", "2026-12-20")
-        self.assertEqual([e["tag"] for e in self.pin()["accepted"]], ["v1.9.0", "v1.8.0"])
+
+    def accepted(self, tag, day):
+        self.assertEqual(run(self.root, "--tag", tag, "--today", day)[0], 0)
+        self.assertEqual(run(self.root, "--check", "--today", day)[0], 0)
+        return [(e["tag"], e["until"]) for e in self.pin()["accepted"]]
+
+    def test_every_earlier_release_keeps_the_days_it_was_given(self):
+        self.release_19()
+        self.accepted("v1.7.0", "2026-12-15")
+        self.accepted("v1.8.0", "2026-12-20")
+        three = [("v1.9.0", None), ("v1.8.0", "2027-01-21"), ("v1.7.0", "2027-01-19")]
+        self.assertEqual(self.accepted("v1.9.0", "2026-12-22"), three, "a release two days later shortens nobody's days")
+        self.assertEqual(self.accepted("v1.9.0", "2027-01-19"), three, "written again on the last day: the same days")
+        self.assertEqual(self.accepted("v1.9.0", "2027-01-20"), three[:2])
+        self.assertEqual(self.accepted("v1.9.0", "2027-01-22"), three[:1])
+
+    def test_a_release_that_git_cannot_show_stops_the_pin_and_is_not_dropped_in_silence(self):
+        self.release_19()
+        self.accepted("v1.7.0", "2026-12-15")
+        self.accepted("v1.8.0", "2026-12-20")
+        for gone in ("v1.7.0", "v1.8.0"):   # one before the last pin, and the last pin itself
+            with self.subTest(gone):
+                obj = git(self.root, "rev-parse", f"refs/tags/{gone}").strip()
+                git(self.root, "tag", "-d", gone)
+                rc, _, err = run(self.root, "--tag", "v1.9.0", "--today", "2026-12-22")
+                self.assertEqual(rc, 1)
+                self.assertRegex(err, rf"{re.escape(gone)} is accepted until 2027-01-\d\d and can't be kept: no tag .*nothing")
+                self.assertEqual(self.pin()["tag"], "v1.8.0")
+                git(self.root, "update-ref", f"refs/tags/{gone}", obj)
+        self.assertEqual(len(self.accepted("v1.9.0", "2026-12-22")), 3)
 
     def test_rewriting_the_same_pin_drops_an_expired_previous_entry(self):
         run(self.root, "--tag", "v1.7.0", "--today", "2026-12-15")
@@ -198,7 +226,8 @@ class Accepted(_Releases):
 
 
 class AcceptedCheck(_Releases):
-    """XC-210-AC02. --check fails on three entries, on a tag that does not resolve to its commit, on a current entry
+    """XC-210-AC02. --check fails on a release named twice, on an until more than 30 days away, on a tag that does not
+    resolve to its commit, on a current entry
     that is not the pin, and on an until in the past for the --today given."""
 
     def setUp(self):
@@ -213,10 +242,15 @@ class AcceptedCheck(_Releases):
         self.put("matrix/queue/suite.json", json.dumps(p))
         return run(self.root, "--check", "--today", "2026-12-20")
 
-    def test_three_entries_fail(self):
+    def test_a_release_named_twice_fails(self):
         rc, _, err = self.edit(lambda p: p["accepted"].append(dict(p["accepted"][1])))
         self.assertEqual(rc, 1)
-        self.assertIn("at most two", err)
+        self.assertIn("names a release twice", err)
+
+    def test_an_until_more_than_30_days_away_fails(self):
+        rc, _, err = self.edit(lambda p: p["accepted"][1].update(until="2027-01-20"))
+        self.assertEqual(rc, 1)
+        self.assertIn("more than 30 days", err)
 
     def test_a_tag_that_does_not_resolve_to_its_commit_fails(self):
         rc, _, err = self.edit(lambda p: p["accepted"][1].update(commit=self.r18))

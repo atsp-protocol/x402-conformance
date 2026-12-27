@@ -6,6 +6,8 @@ One file for each new check, named by its id (`R33.md`). It is on main no later 
 ```markdown
 # <id>: <what the check asks, in one sentence>
 
+Comes from a finding: <yes or no>.
+
 ## Reading of the specification
 The clause the check rests on, quoted, and how it was read. Or: the specification is silent, and where that was looked for.
 

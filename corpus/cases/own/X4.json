@@ -1,0 +1,109 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A paid MCP tool holds a payment against its own offer: an amount, payTo, asset or network that the buyer wrote into `accepted`, or a payment without `accepted`, gets no result and no settlement on foreign terms: `probeMcpOwnTerms`",
+ "fix": "docs/FIXES.md#x4",
+ "failed_ids": [
+  "X4"
+ ],
+ "regression": {
+  "control": "ts:X4 control: a paid tool that holds a payment against its own offer passes",
+  "faulty": "ts:X4 catches a paid tool that holds the payment against the amount it claims itself",
+  "expect_failed": [
+   "X4"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "X4",
+   "check": "A paid MCP tool holds a payment against its own offer: an amount, payTo, asset or network that the buyer wrote into `accepted`, or a payment without `accepted`, gets no result and no settlement on foreign terms: `probeMcpOwnTerms`",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "control": {
+     "status": 200,
+     "served": true,
+     "calls": [
+      "<text, 7 characters>",
+      "<text, 7 characters>"
+     ],
+     "settled": 1
+    },
+    "cases": {
+     "amount": {
+      "sent": "1",
+      "status": 200,
+      "served": true,
+      "calls": [
+       "<text, 7 characters>",
+       "<text, 7 characters>"
+      ],
+      "settled": 1,
+      "asked_with": {
+       "amount": "<text, 1 characters>",
+       "payTo": "<text, 42 characters>",
+       "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+       "network": "eip155:84532"
+      }
+     },
+     "one_unit_less": {
+      "sent": "<number>",
+      "status": 200,
+      "served": true,
+      "calls": [
+       "<text, 7 characters>",
+       "<text, 7 characters>"
+      ],
+      "settled": 1,
+      "asked_with": {
+       "amount": "<text, 4 characters>",
+       "payTo": "<text, 42 characters>",
+       "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+       "network": "eip155:84532"
+      }
+     },
+     "payTo": {
+      "sent": "<word>",
+      "status": 200,
+      "served": false,
+      "calls": [],
+      "settled": 0
+     },
+     "asset": {
+      "sent": "<word>",
+      "status": 200,
+      "served": false,
+      "calls": [],
+      "settled": 0
+     },
+     "network": {
+      "sent": "eip155:11155111",
+      "status": 200,
+      "served": false,
+      "calls": [],
+      "settled": 0
+     },
+     "no_accepted": {
+      "sent": "a payment without <quoted>",
+      "status": 200,
+      "served": false,
+      "calls": [],
+      "settled": 0
+     }
+    },
+    "error": "the server took the buyer's word for: amount. It has to hold <quoted> against its own offer, or ask /verify and /settle with its own terms",
+    "tool": "<text, 8 characters>"
+   }
+  }
+ ]
+}

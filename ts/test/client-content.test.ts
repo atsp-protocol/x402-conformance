@@ -2,6 +2,7 @@
 // retry server (ts/example/retry-server.ts, no fault) behind the facilitator double on loopback, on Base Sepolia: the
 // check reads the route's own 402 and answers the client with a 200 carrying that offer, once per shape. The controls
 // pass; the faulty builds are caught; a fetch wrapper declared fetch-level is graded not_applicable with a warning.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startDouble } from "../src/double.js";

@@ -1,3 +1,4 @@
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import http from "node:http";
@@ -6,7 +7,7 @@ import { readFileSync, mkdtempSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { BASE_SEPOLIA, DEVNET, startDouble } from "../src/double.js";
+import { BASE_SEPOLIA, DEVNET, isTestNetwork, LISTED_NETWORKS, startDouble } from "../src/double.js";
 import { NEVER_REACHED, probe } from "../src/probe.js";
 import { explain, makeReport, passed } from "../src/report.js";
 import { startExample } from "../example/server.js";
@@ -97,8 +98,9 @@ describe("example servers", { concurrency: true }, () => {
         assert.equal(rep.summary.passed, results.filter((r) => r.status === "pass").length);
         assert.equal(rep.summary.passed! + rep.summary.failed + rep.summary.unsupported_ids!.length, results.length);
         assert.equal(passed(rep), false);
-        assert.match(explain(rep), / 7 unsupported/);
-        // Nothing paid was ever served, so R1 and R10 fail; R2 passes as today.
+        // a limit at every payment is no word on R2 either: it stands beside the seven
+        assert.match(explain(rep), fault === "refuse_after_first" ? / 8 unsupported/ : / 7 unsupported/);
+        // Nothing paid was ever served, so R1 and R10 fail.
         if (fault === "refuse_before_settle") assert.deepEqual(rep.summary.failed_ids, ["R1", "R10"]);
         else assert.deepEqual(rep.summary.failed_ids, []);
       });
@@ -130,11 +132,29 @@ describe("example servers", { concurrency: true }, () => {
   }
 });
 
-test("the double advertises Solana devnet and Base Sepolia", async () => {
+test("the double advertises Solana devnet and Base Sepolia first, and after them the networks it only lists", async () => {
   const double = await startDouble(0);
   try {
     const sup = await (await fetch(double.url + "/supported")).json();
-    assert.deepEqual(sup.kinds.map((k: any) => k.network), [DEVNET, BASE_SEPOLIA]);
+    assert.deepEqual(sup.kinds.map((k: any) => k.network), [DEVNET, BASE_SEPOLIA, ...LISTED_NETWORKS]);
+  } finally {
+    await double.close();
+  }
+});
+
+test("the double advertises its two test networks first, and refuses every main network it names", async () => {
+  const double = await startDouble(0);
+  try {
+    const sup = await (await fetch(double.url + "/supported")).json();
+    assert.deepEqual(sup.kinds.slice(0, 2).map((k: any) => k.network), [DEVNET, BASE_SEPOLIA]);
+    assert.ok(sup.kinds.length > 10);
+    // listed is not paid: a main network beside the two is refused at /verify and at /settle, and the two are taken as before
+    const says = async (at: string, network: string) => (await (await fetch(double.url + at, { method: "POST", body: JSON.stringify({ x402Version: 2,
+      paymentPayload: { accepted: { network }, payload: { transaction: network } }, paymentRequirements: { scheme: "exact", network, amount: "1" } }) })).json()) as any;
+    for (const n of sup.kinds.map((k: any) => k.network).filter((n: string) => !isTestNetwork(n))) {
+      assert.deepEqual([(await says("/verify", n)).isValid, (await says("/settle", n)).success], [false, false], n);
+    }
+    for (const n of [DEVNET, BASE_SEPOLIA]) assert.deepEqual([(await says("/verify", n)).isValid, (await says("/settle", n)).success], [true, true], n);
   } finally {
     await double.close();
   }
@@ -219,7 +239,7 @@ describe("CLI", () => {
     assert.equal(r.code, 0, r.err + r.out);
     const doc = lastDoc(r.out);
     assert.equal(doc.evidence, "x402-conformance-evidence/2");
-    for (const x of doc.results) assert.ok(x.profile && x.basis && x.fix.includes("FIXES.md#r"), JSON.stringify(x));
+    for (const x of doc.results) assert.ok(x.profile && x.basis && /(FIXES\.md|\/fixes\/[\d.]+\/)#r/.test(x.fix), JSON.stringify(x));
   });
   test("the CLI runs the R11 binding checks end to end and catches a server that trusts the client", async () => {
     const ex = join(new URL("../example/binding-server.js", import.meta.url).pathname);
@@ -234,10 +254,11 @@ describe("CLI", () => {
     const ok = await withPorts(1, ([port]) => cli(args("", port)));
     assert.equal(ok.code, 0, ok.err + ok.out);
     const ids = lastDoc(ok.out).results.map((x: any) => x.check.split(" ")[0]);
-    assert.deepEqual(ids, ["R11", "R11a", "R11b", "R11c", "R11d", "R11e"]);
+    assert.deepEqual(ids, ["R11", "R11a", "R11b", "R11c", "R11d", "R11e", "R11i"]);
+    assert.equal(lastDoc(ok.out).results.at(-1).status, "not_applicable", "this server declares no sign-in-with-x");
     const bad = await withPorts(1, ([port]) => cli(args("trust_client", port)));
     assert.equal(bad.code, 1, bad.err + bad.out);
-    const profiles = lastDoc(bad.out).results.filter((x: any) => !x.pass).map((x: any) => x.profile);
+    const profiles = lastDoc(bad.out).results.filter((x: any) => !x.pass && !(x.check.startsWith("R11i ") && x.status === "not_applicable")).map((x: any) => x.profile);
     assert.deepEqual(profiles, ["normative", "normative", "security-profile", "security-profile"]);
   });
   test("demo: the bundled mock passes R0-R10 in under 60 s with no wallet or project", async () => {
@@ -274,7 +295,7 @@ describe("CLI", () => {
         "--start", `PORT=${port} EXAMPLE_FAULT=${fault} node ${ex}`, ...flags]));
       assert.equal(r.code, code, r.err + r.out);
       if (fault === "refuse_after_first") {
-        assert.match(r.err, /warning: unsupported, not graded: R3, R4, R5, R6, R7, R8, R9/, r.err);
+        assert.match(r.err, /warning: unsupported, not graded: R2, R3, R4, R5, R6, R7, R8, R9, R37/, r.err);   // a limit at every payment is no word on R2 and R37 either
       }
       const doc = lastDoc(r.out);
       const st = Object.fromEntries(doc.results.map((x: any) => [x.check.split(" ")[0], x.status]));
@@ -284,7 +305,7 @@ describe("CLI", () => {
       // AC04: the published docs state the same order, and 1.7.0's notes carry it as a change.
       const text = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\s+/g, " ");
       assert.match(text("../../README.md"), /a failed check takes precedence: any failure exits 1, whatever else is unsupported/);
-      assert.match(text("../../../README.md"), /nothing failed, but a check is unsupported/);
+      assert.match(text("../../../README.md"), /nothing failed, but a check (that applies to your project )?is unsupported/);
       const log = text("../../../CHANGELOG.md");
       const unreleased = log.slice(log.indexOf("## Unreleased"), log.indexOf("## 1.6.0"));
       const changed = unreleased.indexOf("**Changed**");

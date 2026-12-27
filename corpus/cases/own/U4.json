@@ -1,0 +1,83 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "Several sound `upto` payments of one buyer come at once on EVM, `/verify` says yes to each, and the allowance covers one settlement: only a payment that settled gets the goods",
+ "fix": "docs/FIXES.md#u4",
+ "failed_ids": [
+  "U4"
+ ],
+ "regression": {
+  "control": "ts:U4 control: payments that come one after the other are served, and of those that come at once the settled one alone gets the goods",
+  "faulty": "ts:U4 catches a server that gives the goods for payments whose settlement was refused (serve_refused)",
+  "expect_failed": [
+   "U4"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "U4",
+   "check": "Several sound `upto` payments of one buyer come at once on EVM, `/verify` says yes to each, and the allowance covers one settlement: only a payment that settled gets the goods",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "eip155:84532",
+    "one_after_the_other": [
+     {
+      "status": 200,
+      "answer": "served",
+      "served": true,
+      "settled": true,
+      "refused": false
+     },
+     {
+      "status": 200,
+      "answer": "served",
+      "served": true,
+      "settled": true,
+      "refused": false
+     },
+     {
+      "status": 200,
+      "answer": "served",
+      "served": true,
+      "settled": true,
+      "refused": false
+     }
+    ],
+    "at_once": [
+     {
+      "status": 200,
+      "answer": "served",
+      "served": true,
+      "settled": false,
+      "refused": true
+     },
+     {
+      "status": 200,
+      "answer": "served",
+      "served": true,
+      "settled": true,
+      "refused": false
+     },
+     {
+      "status": 200,
+      "answer": "served",
+      "served": true,
+      "settled": false,
+      "refused": true
+     }
+    ],
+    "error": "2 of 3 payments that came at once got the goods although /settle refused them for want of allowance"
+   }
+  }
+ ]
+}

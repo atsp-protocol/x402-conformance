@@ -29,5 +29,6 @@
   "slug": "demo-project",
   "project": "Demo resource server",
   "type": "sdk",
-  "testnet_endpoint": null
+  "testnet_endpoint": null,
+  "repo_id": 1426906760
 }

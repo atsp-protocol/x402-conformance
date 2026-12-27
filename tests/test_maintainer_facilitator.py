@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "src"))
 import maintainer_run as M  # noqa: E402
 import matrix_rows as MR  # noqa: E402
 import row_from_evidence as RE  # noqa: E402
+from x402conf import pacing as PG  # noqa: E402
 from x402conf import spec  # noqa: E402
 from x402conf import tiers as T  # noqa: E402
 from x402conf import unpaid_facilitator as U  # noqa: E402
@@ -386,6 +387,23 @@ class Requests(unittest.TestCase):
             s.send("GET", "/supported")
         with self.assertRaises(U.BudgetExceeded):
             s.send("GET", "/supported")
+
+    def test_a_slow_connection_and_a_fast_one_still_arrive_the_whole_interval_apart(self) -> None:
+        c, arrived, slow = Clock(), [], iter([0.4, 0.0, 0.3, 0.0])
+
+        def transport(*a: object) -> tuple[int, dict[str, str], bytes]:
+            c.now += next(slow)   # the connection opens; then the request is there
+            arrived.append(c.now)
+            return 200, {}, b"{}"
+
+        s = U.Session(FAC, transport, c.clock, c.sleep)
+        p = PG.Pacer(5.0, log=io.StringIO(), clock=c.clock, sleep=c.sleep)
+        opener = p.wrap(lambda req: transport())
+        for send in (lambda: s.send("GET", "/supported"), lambda: opener(FAC)):
+            arrived.clear()
+            send()
+            send()
+            self.assertGreaterEqual(arrived[1] - arrived[0], 5.0)
 
     def test_spacing_from_the_injected_clock(self) -> None:
         c = Clock()

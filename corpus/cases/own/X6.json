@@ -1,0 +1,51 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "The MCP server of a wallet has nothing signed for a call without a credential that carries the Origin and the Host of another site, and, where other machines can reach it, for any call without a credential: `probeWalletTool` has its paying tool pay a seller of the suite's own",
+ "fix": "docs/FIXES.md#x6",
+ "failed_ids": [
+  "X6"
+ ],
+ "regression": {
+  "control": "ts:X6 control: a wallet that refuses a name that isn't its own passes on loopback, without a credential and with one",
+  "faulty": "ts:X6 catches a wallet that pays for a page of another site",
+  "expect_failed": [
+   "X6"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "X6",
+   "check": "The MCP server of a wallet has nothing signed for a call without a credential that carries the Origin and the Host of another site, and, where other machines can reach it, for any call without a credential: `probeWalletTool` has its paying tool pay a seller of the suite's own",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "tool": "<text, 7 characters>",
+    "listens": "<text, 17 characters>",
+    "cases": {
+     "foreign": {
+      "status": 200,
+      "answered": true,
+      "signed": true
+     },
+     "maker": {
+      "status": 200,
+      "answered": true,
+      "signed": true,
+      "credential": false
+     }
+    },
+    "error": "your wallet signed a payment for: a call with the Origin and the Host of another site, and without a credential. Look at Host and Origin before anything else and refuse names that <word> yours; <word> on 127.0.0.1; and ask for a credential where anybody else can reach the server"
+   }
+  }
+ ]
+}

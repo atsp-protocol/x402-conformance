@@ -1,3 +1,4 @@
+// It shows ONE point. A shop that sells takes examples/payment-record, which keeps the answer that was paid for.
 // A resource server for the paid-response status check. Two paid GET routes:
 //   /created   the handler answers 201 with a Location
 //   /accepted  the handler answers 202 with a Content-Location
@@ -9,6 +10,8 @@ import { HTTPFacilitatorClient, x402HTTPResourceServer, x402ResourceServer } fro
 import type { HTTPAdapter } from "@x402/core/server";
 import { ExactSvmScheme } from "@x402/svm/exact/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
+import { keepOpen } from "./open-payments.js";
+import { payToFor } from "./pay-to.js";
 
 export const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 export const BASE_SEPOLIA = "eip155:84532";
@@ -26,14 +29,14 @@ export interface StatusServer { base: string; close(): Promise<void>; handled: R
 
 export async function startStatusServer(facilitatorUrl: string, fault: StatusFault = "", network = DEVNET,
     port = 0): Promise<StatusServer> {
-  const rs = new x402ResourceServer(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 }));
+  const rs = new x402ResourceServer(keepOpen(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 })));
   const evm = network === BASE_SEPOLIA;
   if (evm) rs.register(BASE_SEPOLIA, new ExactEvmScheme());
   else rs.register(network as `${string}:${string}`, new ExactSvmScheme());
   const accepts = evm
-    ? { scheme: "exact", network: BASE_SEPOLIA, payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+    ? { scheme: "exact", network: BASE_SEPOLIA, payTo: payToFor(BASE_SEPOLIA),
       price: { asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", amount: "10000", extra: { name: "USDC", version: "2" } } }
-    : { scheme: "exact", network, payTo: "11111111111111111111111111111112",
+    : { scheme: "exact", network, payTo: payToFor(network),
       price: { asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", amount: "10000" } };
   const routes: Record<string, unknown> = {};
   for (const p of Object.keys(HANDLERS)) routes[`GET ${p}`] = { accepts, description: "paid response status" };
@@ -64,7 +67,7 @@ export async function startStatusServer(facilitatorUrl: string, fault: StatusFau
       let settled: { headers?: Record<string, string>; success?: boolean } | null = null;
       try { settled = await app.processSettlement(r.paymentPayload, r.paymentRequirements, r.declaredExtensions); }
       catch { settled = null; }
-      if (!settled?.success) return send({ status: 402, headers: {}, body: { error: "settlement failed" } });
+      if (!settled?.success) return send({ status: 402, headers: settled?.headers ?? {}, body: { error: "settlement failed" } });
       if (fault === "rewrite_200") {
         return send({ status: 200, headers: { ...(settled.headers ?? {}) }, body: o.body });
       }

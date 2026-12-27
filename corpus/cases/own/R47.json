@@ -1,0 +1,41 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A settlement that is plainly refused (the reason `insufficient_funds`; an empty `transaction` alone says nothing) is told as a refusal: a 5xx, 202, 409, 425 or 429 fails",
+ "fix": "docs/FIXES.md#r47",
+ "failed_ids": [
+  "R47"
+ ],
+ "regression": {
+  "control": "ts:R46 to R48 control: the small example server, the stock examples and the hardened one pass",
+  "faulty": "ts:R47 catches a server that calls every refused settlement uncertain",
+  "expect_failed": [
+   "R47"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R47",
+   "check": "A settlement that is plainly refused (the reason `insufficient_funds`; an empty `transaction` alone says nothing) is told as a refusal: a 5xx, 202, 409, 425 or 429 fails",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "control": 200,
+    "status": 503,
+    "reason_told": false,
+    "error": "/settle said no, with the reason insufficient_funds, and the buyer was answered 503, as if it were not known. Nobody was charged: answer 402 with the reason. An empty transaction alone does not say that: keep the answer open for a lost answer, settlement_pending, a refusal that names a transaction, ",
+    "basis": "V2 5.3.2: a failed settlement has <quoted> <quoted> and its reason; no sentence names the status a buyer gets: a warning"
+   }
+  }
+ ]
+}

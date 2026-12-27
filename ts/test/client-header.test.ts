@@ -1,6 +1,7 @@
 // C8, the PAYMENT-SIGNATURE a client sends is base64-encoded JSON (XC-153). The stock @x402/express retry server behind
 // the facilitator double on loopback, on Base Sepolia. The stock @x402/fetch client passes; three faulty clients send
 // the header as raw JSON, as a value that is not base64, and as base64 that is not a JSON object, and are caught.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startDouble } from "../src/double.js";

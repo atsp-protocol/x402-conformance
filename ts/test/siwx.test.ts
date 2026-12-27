@@ -1,6 +1,7 @@
 // W1 to W3, the sign-in-with-x server rules, against a paid route behind the facilitator double on Base Sepolia. The
 // control is the shipped extension with a configured origin and a nonce-tracking storage; each faulty build is caught
 // by its own check and passes the other two.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startDouble } from "../src/double.js";

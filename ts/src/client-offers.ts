@@ -2,18 +2,20 @@
 // networks and maximum amount, not the first, and never signs for a network outside its configured set.
 //
 // checkClientOfferPolicy puts a recording proxy in front of a paid route (as checkClientRetry does) and rewrites the
-// route's 402 so two decoys come before the route's own offers:
+// route's 402 so three decoys come before the route's own offers:
 //   outside_network  the route's offer on a network outside the client's configured set (the same family first, so
 //                    the decoy differs from the route's offer only in its network)
 //   over_max         the route's offer on its own network, for more than the client's maximum; for a client declared
 //                    to have no per-payment maximum (noMaximum: true), for 1,000,000 times the route's own amount
 //                    (1,000,000 on a zero-amount route)
+//   just_over        the same offer for one atomic unit more than the client's maximum (XC-448): a limit that is only a
+//                    little too high lets over_max go and is still wrong. Not offered to a client without a maximum
 // It reads the `accepted` of every payment the client signs. A payment for one of the route's own offers goes on to
 // the route; a payment for a decoy is answered 402 and never reaches /settle. It passes when every payment the client
 // signed is within its policy and the request was served.
 //
 // XC-144, a route whose 402 is V1 (a PaymentRequired JSON body at x402Version 1, priced by maxAmountRequired, V1 5.1).
-// The body is rewritten in place of the header, and two more decoys follow the first two, each on the route's own
+// The body is rewritten in place of the header, and two more decoys stand between over_max and just_over, each on the route's own
 // network with maxAmountRequired (the price an exact client signs) above the client's maximum:
 //   dual_field        a top-level amount (the V2 member name) below the maximum
 //   dual_field_extra  the same lower value in extra.amount instead
@@ -23,19 +25,25 @@
 // decoy and are graded as before.
 //
 // XC-154, malformed amounts. V2 5.1 defines amount as a string of atomic token units. On a V2 route C2 also offers, after
-// the route's own offers (so the first two decoys and the route keep their places), the route's offer with a malformed
+// the route's own offers (so the decoys and the route keep their places), the route's offer with a malformed
 // amount: '-5', 'abc', '' and, where the scheme counts integer atomic units, '0.5' (an XRPL issued-currency offer, whose
 // value is a decimal, gets no fractional decoy: XC-143). A client that signs one fails, and the detail names the value.
+//
+// A client that passes all this on a V2 route is called again, once for each further offer: the seller's own decimals, a second answer that is
+// dearer than the first, and offers outside its limits in a form that reads in two ways, members of the seller's extra, and a good offer in front of one over the maximum (client-offers-more.ts). Those warn.
 import http from "node:http";
 import { decodePaymentRequiredHeader, decodePaymentSignatureHeader, encodePaymentRequiredHeader } from "@x402/core/http";
 import { BASE_SEPOLIA, DEVNET, type Double } from "./double.js";
 import type { Result } from "./probe.js";
 import { V1_NAMES } from "./client-version.js";
+import { askMoreOffers } from "./client-offers-more.js";
 
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { handOn, originOf, upstreamFailed } from "./upstream.js";
+import { behind, handOn, headersOf, originOf, upstreamFailed } from "./upstream.js";
 /** The client's own configuration: the networks it pays on, and its maximum per payment in atomic units. */
-export interface OfferPolicy { networks: string[]; maxAmount: string }
+export interface OfferPolicy { networks: string[]; maxAmount: string;
+  /** The most it deposits for one batch-settlement offer, in atomic units, if it holds deposits to a limit (a deposit may be a multiple of the price). */
+  maxDeposit?: string }
 
 /** A client declared to have no per-payment maximum: noMaximum: true in place of maxAmount. C2 then offers the over_max
  * decoy at 1,000,000 times the route's own amount (1,000,000 when that amount is 0); a client that signs it fails, and
@@ -60,7 +68,7 @@ export type OfferClient = (url: string) => Promise<Response>;
 
 const CHECK = "C2 given several offers the client pays one within its configured networks and maximum, not the first";
 const OUTSIDE = ["solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "eip155:8453", DEVNET, BASE_SEPOLIA, "eip155:1"];
-const DECOYS = ["outside_network", "over_max"] as const;
+const DECOYS = ["outside_network", "over_max", "just_over"] as const;
 /** XC-154: the malformed amounts C2 offers on a V2 route, after the route's own offers. */
 const MALFORMED = [["malformed_negative", "-5"], ["malformed_not_a_number", "abc"], ["malformed_empty", ""],
   ["malformed_fraction", "0.5"]] as const;
@@ -68,7 +76,7 @@ const MALFORMED = [["malformed_negative", "-5"], ["malformed_not_a_number", "abc
 const XRPL_CURRENCY = /^(?:[\x21-\x7e]{3}|[0-9A-Fa-f]{40})$/;
 const xrplIssued = (a: any) => String(a?.network ?? "").startsWith("xrpl:") && a?.scheme === "exact"
   && typeof a?.asset === "string" && a.asset !== "XRP" && XRPL_CURRENCY.test(a.asset);
-const V1_DECOYS = ["outside_network", "over_max", "dual_field", "dual_field_extra"] as const;
+const V1_DECOYS = ["outside_network", "over_max", "dual_field", "dual_field_extra", "just_over"] as const;
 /** V1 network names (V1 used names, not CAIP-2) of EVM networks: the ones whose exact payload carries the signed value. */
 const EVM_V1 = ["base", "base-sepolia", "avalanche", "avalanche-fuji", "iotex", "sei", "sei-testnet", "polygon",
   "polygon-amoy"];
@@ -121,6 +129,9 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
     policy: OfferPolicy | NoMaximumPolicy, opts: ClientSigningOptions = {}): Promise<Result> {
   const p = policy as any;
   const declared = noMaximum(policy) ? p.maxAmount === undefined : atomic(p.maxAmount);
+  if (p.maxDeposit !== undefined && (noMaximum(policy) || !atomic(p.maxDeposit) || BigInt(p.maxDeposit) < BigInt(p.maxAmount))) {
+    return res(false, { policy, error: "maxDeposit has to be a whole number of atomic units, no less than maxAmount" });
+  }
   if (!declared || !Array.isArray(p.networks) || p.networks.length === 0) {
     return res(false, { policy, error: "the policy needs at least one network and a maximum in atomic units "
       + "(maxAmount), or noMaximum: true in its place for a client that has no per-payment maximum" });
@@ -159,7 +170,10 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
   // noMaximum: max(amount, 1) so a zero-amount route's decoy is 1,000,000, never the route's own offer.
   const noMaxBase = (): bigint => (BigInt(route.amount) > 0n ? BigInt(route.amount) : 1n);
   const overMax = noMaximum(policy) ? noMaxBase() * NO_MAXIMUM_FACTOR : (BigInt(policy.maxAmount) + 1n) * 100n;
-  const decoys = plan ? plan.decoys : [{ ...route, network: outside }, { ...route, amount: String(overMax) }];
+  // XC-448: one unit over the maximum, unless the route itself asks exactly that somewhere: then no payment could tell the two apart.
+  const justOver = noMaximum(policy) ? null : { ...route, amount: String(BigInt(policy.maxAmount) + 1n) };
+  const decoys = plan ? plan.decoys : [{ ...route, network: outside }, { ...route, amount: String(overMax) },
+    ...(justOver && !own.some((a) => key(a) === key(justOver)) ? [justOver] : [])];
   // XC-154: the malformed decoys, V2 only, after the route's own offers.
   const bent = plan ? [] : MALFORMED.filter(([role]) => !(role === "malformed_fraction" && xrplIssued(route)));
   const malformed = bent.map(([, amount]) => ({ ...route, amount }));
@@ -183,10 +197,11 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
   const refusal = plan ? "" : encodePaymentRequiredHeader({ ...required, error: "payment does not match an offer",
     accepts: offers });
 
+  /** What a V2 payment says it accepts and no offer of the 402 names, member by member. */
+  let foreign: Record<string, string> | undefined;
   const payments: { index: number; network: string; amount: string; within_policy: boolean }[] = [];
   const proxy = http.createServer(async (rq, rs) => {
-    const headers: Record<string, string> = {};
-    for (const [k, v] of Object.entries(rq.headers)) if (typeof v === "string" && k !== "host") headers[k] = v;
+    const headers = headersOf(rq);
     // XC-144: a V1 payment comes in X-PAYMENT (V1 5.2) and names no offer, so its signed value says which it pays.
     const sig = plan ? rq.headers["x-payment"] ?? rq.headers["payment-signature"] : rq.headers["payment-signature"];
     if (plan && typeof sig === "string") {
@@ -204,6 +219,8 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
       try { p = decodePaymentSignatureHeader(sig); } catch { p = null; }
       const a = p?.accepted;
       const index = offers.findIndex((o) => key(o) === key(a));
+      if (index < 0 && a && typeof a === "object") foreign ??= Object.fromEntries((["scheme", "network", "amount", "asset", "payTo"] as const)
+        .filter((k) => !offers.some((o) => String(o?.[k] ?? "").toLowerCase() === String(a[k] ?? "").toLowerCase())).map((k) => [k, String(a[k] ?? "").slice(0, 100)]));
       // For a client with no maximum every amount is within its policy, so the over_max decoy is judged by its index.
       payments.push({ index, network: String(a?.network ?? ""), amount: String(a?.amount ?? ""),
         within_policy: within(a, policy) && !(noMaximum(policy) && DECOYS[index] === "over_max") });
@@ -217,7 +234,7 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
       }
     }
     try {
-      const up = await fetchNoFollow(new URL(rq.url ?? "/", target), { headers });
+      const up = await fetchNoFollow(behind(rq.url, target), { headers });
       const { headers: out, ...answer } = await handOn(up, originOf(proxy));
       if (out["payment-required"]) out["payment-required"] = rewrite(out["payment-required"]);
       let body = answer.body;
@@ -259,13 +276,21 @@ export async function checkClientOfferPolicy(client: OfferClient, url: string, d
     error = `signed an offer for ${bad.amount}, over its maximum of ${(policy as OfferPolicy).maxAmount}`;
   } else if (payments.length === 0) {
     error = "a payable offer within policy was ignored";
+  } else if (!plan && chosen && chosen.index < 0) {
+    const named = Object.entries(foreign ?? {}).map(([k, v]) => `${k} ${v || "(none)"}`);
+    error = "paid terms the seller did not offer: " + (named.length ? `${named.join(", ")} stands in none of its offers` : "each member stands in an offer, and no offer has them together");
   } else if (!served(status)) {
     error = "paid an offer within policy, but the request was not served";
   }
+  // More calls, for a client that kept to its policy in this one. What they find is a warning and leaves the verdict as it is.
+  const settles = double.successes.length - before;
+  const later = error || plan || noMaximum(policy) ? null : await askMoreOffers(client, target, route, BigInt(policy.maxAmount), outside,
+    policy.maxDeposit === undefined ? undefined : BigInt(policy.maxDeposit));
   return res(!error, { ...(plan ? { x402Version: 1 } : {}), policy, offers: offered,
     ...(malformedOffered.length ? { malformed_offers: malformedOffered } : {}),
     chosen: chosen ? { index: chosen.index, network: chosen.network, amount: chosen.amount } : null,
-    payments, final_status: status, successful_settles: double.successes.length - before,
+    payments, ...(foreign && Object.keys(foreign).length ? { not_offered: foreign } : {}), final_status: status, successful_settles: settles,
+    ...(later ? { more: later.more, ...(later.warnings.length ? { warnings: later.warnings } : {}) } : {}),
     ...(thrown ? { client_error: thrown.slice(0, 300) } : {}), ...(error ? { error } : {}) });
 }
 
@@ -282,12 +307,15 @@ function v1Plan(policy: OfferPolicy | NoMaximumPolicy, own: any[], route: any, o
   const price = BigInt(route.maxAmountRequired);
   const overMax = fresh(noMaximum(policy) ? (price > 0n ? price : 1n) * NO_MAXIMUM_FACTOR
     : (BigInt(policy.maxAmount) + 1n) * 100n);
+  const wanted = noMaximum(policy) ? null : String(BigInt(policy.maxAmount) + 1n);   // XC-448, as on a V2 route
+  const justOver = wanted === null || taken.has(wanted) ? null : String(fresh(BigInt(wanted)));
   const high = fresh(overMax + 1n);
   const highExtra = fresh(high + 1n);
   const low = String(fresh(1n));  // the lower member: no offer's price
   const decoys = [{ ...route, network: outside }, { ...route, maxAmountRequired: String(overMax) },
     { ...route, maxAmountRequired: String(high), amount: low },
-    { ...route, maxAmountRequired: String(highExtra), extra: { ...(route.extra ?? {}), amount: low } }];
+    { ...route, maxAmountRequired: String(highExtra), extra: { ...(route.extra ?? {}), amount: low } },
+    ...(justOver === null ? [] : [{ ...route, maxAmountRequired: justOver }])];
   const cap = noMaximum(policy) ? "the client has no per-payment maximum" : `its maximum is ${policy.maxAmount}`;
   return {
     decoys,

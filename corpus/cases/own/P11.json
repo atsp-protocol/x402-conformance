@@ -34,13 +34,13 @@
      {
       "index": 0,
       "fields": [
-       "amount"
+       "<text, 6 characters>"
       ],
       "body": {
-       "amount": "20000"
+       "amount": "<text, 5 characters>"
       },
       "header": {
-       "amount": "10000"
+       "amount": "<text, 5 characters>"
       }
      }
     ],

@@ -22,6 +22,10 @@ Of EVERY check of the catalogue, a released one too, one thing more is asked (XC
 hold its controls and faulty builds uses code of the suite, and each title stands in one. An entry that is only a model says
 so where it runs, in the words of tools/build_coverage.py MODEL.
 
+Of a new check whose proposal says that it comes from a finding a seventh part is asked (XC-444): its record in
+evidence/seen-on-the-real-thing.json, red on a published version for the fault's own reason, green on a mended one, and the
+sound case accepted; or 'not run' and why. The reason is looked for in the kept output, not the colour alone.
+
 A check that comes from a coordinated disclosure has no proposal: docs/proposals/checks/disclosed.json names its id and
 the day the finding became public, and nothing else. A description there is refused.
 """
@@ -56,7 +60,10 @@ _TOKEN = re.compile(rf"""/\*.*?\*/|//[^\n]*|(?<=[(,=:\[!&|?{{}};])\s*/(?![/*])(?
 SUITE_TS = re.compile(r"""["'`](?:\.\./)+src/[\w./-]+["'`]""")
 SUITE_PY = re.compile(r"^\s*(?:from|import)\s+x402conf\b", re.M)
 COMMENT = re.compile(r"/\*.*?\*/|(?:^|(?<=\s))//[^\n]*", re.S)
-PARTS = ("class", "ground", "faulty build", "control", "fix text", "proposal")
+PARTS = ("class", "ground", "faulty build", "control", "fix text", "proposal", "real thing")
+SEEN, RUNS_ASKED = "evidence/seen-on-the-real-thing.json", ("red", "green", "sound")   # XC-444
+RUN_NAMES = ("package", "version", "integrity", "case", "reason", "day", "output")
+FROM_A_FINDING = re.compile(r"^Comes from a finding: (yes|no)\.$", re.M)
 
 
 def read(root: str, rel: str) -> str | None:
@@ -191,6 +198,48 @@ def judge(cid: str, entry: dict[str, Any], *, anchor: Any, proven: dict[str, boo
     return lacks
 
 
+def output_of(root: str, ref: str) -> str | None:
+    """The part of a kept output that a run was read from, as JSON text: 'file.json#A.b'. None when it isn't there."""
+    rel, _, at = ref.partition("#")
+    raw = read(root, rel) if rel.startswith("evidence/") and ".." not in rel else None
+    try:
+        node = json.loads(raw) if raw is not None else None
+        for key in at.split("."):
+            node = node[key] if node is not None else None
+    except (ValueError, KeyError, TypeError):
+        return None
+    return None if node is None else json.dumps(node, ensure_ascii=False)
+
+
+def unseen(root: str, cid: str, rec: Any) -> str | None:
+    """Why a record doesn't show the check on the real thing (XC-444), or None. 'not run' and why is a record, and no cover."""
+    if not isinstance(rec, dict):
+        return f"it comes from a finding and {SEEN} has no record of it"
+    if "not_run" in rec:
+        why = rec["not_run"]
+        told = set(rec) == {"not_run"} and isinstance(why, str) and len(why.strip()) >= 20
+        return None if told else "its record says 'not run' and not why"
+    for name in RUNS_ASKED:
+        r = rec.get(name)
+        if not isinstance(r, dict):
+            return f"its record has no {name} run"
+        if lack := [k for k in RUN_NAMES if not str(r.get(k) or "").strip()]:
+            return f"its {name} run does not name: {', '.join(lack)}"
+        if not DAY.fullmatch(r["day"]):
+            return f"its {name} run has no day (YYYY-MM-DD)"
+        out = output_of(root, r["output"])
+        if out is None:
+            return f"the output of its {name} run is not there: {r['output']}"
+        if r["reason"] not in out:
+            return f"its {name} run: the output does not hold the reason {r['reason']!r}, so it is no record of this"
+        failed = '"status": "fail"' in out
+        if failed != (name == "red"):
+            return f"its {name} run {'failed' if failed else 'did not fail'}"
+    if rec["red"]["version"] != rec["sound"]["version"] or rec["red"]["package"] != rec["sound"]["package"]:
+        return "its red and its sound run are not of the same package and version"
+    return None
+
+
 def new_checks(root: str) -> tuple[str, dict[str, dict[str, Any]]]:
     tags = check_ids.release_tags(root)
     if not tags:
@@ -211,20 +260,28 @@ def run(root: str, today: datetime.date) -> tuple[str, dict[str, dict[str, str]]
     fixes = fix_sections(read(root, "docs/FIXES.md") or "")
     mutation_matrix._load(root)
     ts, titles = mutation_matrix.ts_titles(root), test_titles(root)
+    ran = mutation_matrix.ahead(r for e in new.values() for r in [*(e.get("faulty") or []), *(e.get("controls") or [])])
 
     def holds(cid: str, ref: str) -> bool:
         kind, _, name = ref.partition(":")
         if kind == "ts":
             return bool(name) and any(t.startswith(name) for t in titles)
         try:
-            return bool(mutation_matrix.resolve(cid, ref, root, ts)["caught"])
+            return bool(mutation_matrix.resolve(cid, ref, root, ts, ran)["caught"])
         except (ImportError, AttributeError):   # a test that does not exist proves nothing
             return False
     out = {}
+    records = (json.loads(read(root, SEEN) or "{}") or {}).get("checks", {})
     for cid, e in sorted(new.items()):
         proven = {str(r): holds(cid, str(r)) for r in [*(e.get("faulty") or []), *(e.get("controls") or [])]}
         out[cid] = judge(cid, e, anchor=anchors.get(cid), proven=proven, fix=fixes.get(cid),
                          proposal=read(root, f"{PROPOSALS}/{cid}.md"), mark=good.get(cid), bad_mark=bad.get(cid))
+        if (text := read(root, f"{PROPOSALS}/{cid}.md")) is not None:
+            says = FROM_A_FINDING.findall(text)
+            if len(says) != 1:
+                out[cid]["real thing"] = "its proposal does not say, once, 'Comes from a finding: yes.' or '... no.'"
+            elif says == ["yes"] and (why := unseen(root, cid, records.get(cid))):
+                out[cid]["real thing"] = why
     return last, out
 
 
@@ -241,12 +298,19 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {part}: {lacks[part]}")
     refused = sum(1 for x in judged.values() if x)
     catalog = check_ids.current_catalog(a.root)
+    kept = (json.loads(read(a.root, SEEN) or "{}") or {}).get("checks", {})
+    wrong = {cid: why for cid, rec in kept.items()
+             if (why := unseen(a.root, cid, rec) or (None if cid in catalog else "no such check"))}
+    for cid, why in wrong.items():
+        print(f"{cid}: ITS RECORD IS REFUSED: {why}")
     empty = hollow(catalog, build_coverage.RUNS, tree(a.root, "ts/test", ".ts"), tree(a.root, "tests", ".py"))
     for cid, why in empty.items():
         print(f"{cid}: REFUSED: {why}")
     print(f"check_admission: {len(judged)} check(s) newer than {last}, {refused} not admitted; {len(catalog)} in the "
           f"catalogue, {len(empty)} without a test of the suite's own code")
-    return 1 if a.check and (refused or empty) else 0
+    print(f"check_admission: {sum('not_run' not in r for r in kept.values())} check(s) seen on the real thing, "
+          f"{sum('not_run' in r for r in kept.values())} not run and why, {len(wrong)} record(s) refused")
+    return 1 if a.check and (refused or empty or wrong) else 0
 
 
 if __name__ == "__main__":

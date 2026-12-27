@@ -14,6 +14,7 @@ import { decodePaymentRequiredHeader } from "@x402/core/http";
 import { type Result, whyRouteRefused } from "./probe.js";
 import type { OperatorPermission } from "./signer.js";
 
+import { answered, noWord, NO_WORD } from "./no-word.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
 import { trimTrailing } from "./upstream.js";
 export const D1 = "D1 /discovery/resources and /discovery/search answer in the V2 section 8 shapes, with complete "
@@ -75,8 +76,9 @@ export async function checkDiscovery(facilitatorUrl: string, opts: DiscoveryOpti
   // Not served: a 4xx or 501. A 5xx is a broken endpoint, not an absent one.
   const absent = (st: number) => (st >= 400 && st < 500) || st === 501;
   if (absent(list.status) && absent(search.status)) {
-    return [{ check: D1, pass: false, status: "unsupported", detail: { resources_status: list.status,
-      search_status: search.status, note: "the facilitator serves no discovery endpoints; they are optional" } }];
+    // XC-497: the service's own answers show that it serves none, and they are optional: the check does not apply to it
+    return [{ check: D1, pass: false, status: "not_applicable", detail: { resources_status: list.status,
+      search_status: search.status, reason: "the facilitator serves no discovery endpoints; they are optional" } }];
   }
   // A 3xx is not followed (XC-156): the endpoint that redirected could not be graded, and that is not a failure.
   const moved = [list, search].find((x) => isRedirect(x.status));
@@ -170,8 +172,13 @@ export async function checkA2aMirrorsHttp(target: A2aTarget, opts: DiscoveryOpti
     status = r.status;
     answer = await r.json().catch(() => null);
   } catch (e) { answer = { transport_error: String(e).slice(0, 200) }; }
-  const errors: string[] = [];
   const task = answer?.result;
+  // a task that came is judged whatever the status; without one an error, a limit or silence is no answer of the agent's
+  if (!isObj(task) && noWord(status)) {
+    return [{ check: G1, pass: false, status: "unsupported", detail: { http_status: 402, a2a_status: status,
+      reason: `message/send to the agent got no word: ${answered(status)}, and no task. ${NO_WORD}` } }];
+  }
+  const errors: string[] = [];
   const meta = task?.status?.message?.metadata;
   const pr = meta?.["x402.payment.required"];
   if (answer?.error) errors.push(`message/send answered a JSON-RPC error (${JSON.stringify(answer.error).slice(0, 120)})`);

@@ -74,13 +74,13 @@
    "name": "GitHub Actions",
    "how": "template",
    "template": "agent/templates/github-actions.yml",
-   "project": "docs/ci/fixtures/node",
+   "project": "examples/payment-record/express",
    "image": "node",
    "placeholders": {
     "DEFAULT_BRANCH": "main",
-    "INSTALL_COMMAND": "npm ci",
+    "INSTALL_COMMAND": "npm install --no-audit --no-fund",
     "LOCAL_PAID_URL": "http://127.0.0.1:4020/paid",
-    "START_COMMAND": "node server.js"
+    "START_COMMAND": "env PAY_TO_EVM=0x000000000000000000000000000000000000dEaD node server.mjs"
    },
    "url": "http://127.0.0.1:4020/paid",
    "fault": {
@@ -93,13 +93,13 @@
    "how": "template",
    "template": "agent/templates/github-actions-listing.yml",
    "job": "x402",
-   "project": "docs/ci/fixtures/node",
+   "project": "examples/payment-record/express",
    "image": "node",
    "placeholders": {
     "DEFAULT_BRANCH": "main",
-    "INSTALL_COMMAND": "npm ci",
+    "INSTALL_COMMAND": "npm install --no-audit --no-fund",
     "LOCAL_PAID_URL": "http://127.0.0.1:4020/paid",
-    "START_COMMAND": "node server.js",
+    "START_COMMAND": "env PAY_TO_EVM=0x000000000000000000000000000000000000dEaD node server.mjs",
     "ROW_SLUG": "first-time",
     "SERVER_PATH": ".",
     "RUNTIME": "node",
@@ -198,12 +198,12 @@
   "express": {
    "name": "Express",
    "how": "template",
-   "template": "agent/templates/github-actions-probe.yml",
+   "template": "agent/templates/github-actions-probe-node-example.yml",
    "project": "kits/express",
    "image": "node",
    "placeholders": "kits/express/ci.yml",
    "url": "http://127.0.0.1:4021/weather",
-   "not_run": "The install step: it was run when the kit's pinned image was built. The start line runs inside that image, beside the Action.",
+   "not_run": "The install step: it was run when the kit's pinned image was built. The step that makes the keys and the start line run inside that image, beside the Action.",
    "fault": {
     "plant": "front",
     "check": "R0"
@@ -212,12 +212,12 @@
   "hono": {
    "name": "Hono",
    "how": "template",
-   "template": "agent/templates/github-actions-probe.yml",
+   "template": "agent/templates/github-actions-probe-node-example.yml",
    "project": "kits/hono",
    "image": "node",
    "placeholders": "kits/hono/ci.yml",
    "url": "http://127.0.0.1:4021/weather",
-   "not_run": "The install step: it was run when the kit's pinned image was built. The start line runs inside that image, beside the Action.",
+   "not_run": "The install step: it was run when the kit's pinned image was built. The step that makes the keys and the start line run inside that image, beside the Action.",
    "fault": {
     "plant": "front",
     "check": "R0"
@@ -226,12 +226,12 @@
   "fastapi": {
    "name": "FastAPI",
    "how": "template",
-   "template": "agent/templates/github-actions-probe.yml",
+   "template": "agent/templates/github-actions-probe-python-example.yml",
    "project": "kits/fastapi",
    "image": "python",
    "placeholders": "kits/fastapi/ci.yml",
    "url": "http://127.0.0.1:4021/weather",
-   "not_run": "The install step: it was run when the kit's pinned image was built. The start line runs inside that image, beside the Action.",
+   "not_run": "The install step: it was run when the kit's pinned image was built. The step that makes the keys and the start line run inside that image, beside the Action.",
    "fault": {
     "plant": "front",
     "check": "R0"
@@ -240,12 +240,12 @@
   "flask": {
    "name": "Flask",
    "how": "template",
-   "template": "agent/templates/github-actions-probe.yml",
+   "template": "agent/templates/github-actions-probe-python-example.yml",
    "project": "kits/python",
    "image": "python",
    "placeholders": "kits/python/ci.yml",
    "url": "http://127.0.0.1:4021/weather",
-   "not_run": "The install step: it was run when the kit's pinned image was built. The start line runs inside that image, beside the Action.",
+   "not_run": "The install step: it was run when the kit's pinned image was built. The step that makes the keys and the start line run inside that image, beside the Action.",
    "fault": {
     "plant": "front",
     "check": "R0"

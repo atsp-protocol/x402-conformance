@@ -28,5 +28,6 @@
   "attestation": null,
   "slug": "demo-facilitator",
   "project": "Demo facilitator",
-  "type": "facilitator-self-hosted"
+  "type": "facilitator-self-hosted",
+  "repo_id": 1426906760
 }

@@ -52,6 +52,9 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import attestation as A  # noqa: E402
+
 ROWS = "matrix/rows"
 CAPS = "matrix/queue/caps.json"
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
@@ -152,6 +155,9 @@ def enqueue(opt: dict[str, str], root: str) -> list[str]:
 def attest(opt: dict[str, str], root: str) -> dict[str, object] | None:
     """A tier-2 attestation to verify (not run). One verification per slug and release tag."""
     req, row, bad = admit(opt, root, "attest")
+    if not bad:   # the same name is not enough: a request for a repository with another number ends here
+        why = A.number_problem(row, *A.numbers_on_github(A.repo_of(row)), root)
+        bad = [why] if why else []
     for b in bad:
         print(f"run-queue: {b}")
     if bad:
@@ -225,6 +231,9 @@ def publish(opt: dict[str, str], root: str) -> int:
     row = load(rpath)
     if not row:
         print(f"no row {slug}")
+        return 1
+    if not A.has_number(row, root):   # XC-446: no program changes a row that is bound to a name alone
+        print(f"publish: {slug} has no entry in {A.NUMBERS}, so the row stays as it is: a person adds it")
         return 1
     p = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "row_from_evidence.py"), opt["--bundle"], "--row", slug,
                         "--consent", str(row["source_issue"]), "--root", root, "--update"], capture_output=True, text=True)

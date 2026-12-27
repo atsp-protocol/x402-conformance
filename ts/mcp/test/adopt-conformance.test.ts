@@ -48,6 +48,14 @@ test("an MCP client reaches the same end state as the reader of the JSON alone o
     const changed = walk("--workflow", file);
     assert.equal(changed.code, 1);
     assert.equal(changed.out.match(/has other bytes/g)?.length, 2, changed.out);
+    // the second version is handed out beside it, and a project of each kind ends where the file of the repository leads it
+    assert.ok(listed.includes("x402://agent/adopt-2"), listed.join(", "));
+    const second = await client.readResource({ uri: "x402://agent/adopt-2" });
+    writeFileSync(file, second.contents.map((c) => String((c as { text?: unknown }).text)).join(""));
+    const [here, there] = [walk("--workflow", path.join(ROOT, "agent/adopt-2.json")), walk("--workflow", file)];
+    assert.equal(here.code, 0, here.out);
+    assert.deepEqual(there, here);
+    for (const name of [...FIXTURES, "post-seller", "mcp-tool", "buyer", "payment-service"]) assert.match(there.out, new RegExp(`^${name}: `, "m"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
     await client.close();

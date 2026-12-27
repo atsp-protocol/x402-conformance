@@ -92,13 +92,16 @@ class Admission(unittest.TestCase):
         self.assertIn(gate.READING, self.only("proposal", self.judge(proposal=unread)))
         self.assertIn(gate.OBJECT, self.only("proposal", self.judge(proposal=PROPOSAL.replace(FORM, "somewhere"))))
 
-    def planted(self) -> str:
-        """A clone of this repository whose catalogue holds one id that no release has."""
+    def planted(self, *, alone: bool = False) -> str:
+        """A clone of this repository whose catalogue holds one id that no release has. `alone`: its commit counts as released
+        there, so that id is the only new one, and the proofs of this release's own new checks aren't all run for its sake."""
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, True)
         repo = os.path.join(tmp, "repo")
         subprocess.run(["git", "clone", "-q", "--local", "--no-hardlinks", str(ROOT), repo], check=True)
         subprocess.run(["git", "-C", repo, "fetch", "-q", "--tags", str(ROOT)], check=True)
+        if alone:
+            subprocess.run(["git", "-C", repo, "tag", "v999.0.0"], check=True)
         spec = Path(repo, "src", "x402conf", "spec.py")
         head = "CATALOG: Final[dict[str, dict[str, object]]] = {\n"
         text = spec.read_text(encoding="utf-8")
@@ -116,7 +119,7 @@ class Admission(unittest.TestCase):
     def test_a_new_check_with_every_part_is_admitted(self) -> None:
         self.assertEqual(self.judge(), {})
         # and through the command, on a real tree: refused part by part, then admitted
-        repo = self.planted()
+        repo = self.planted(alone=True)
         rc, said = self.run_gate(repo)
         self.assertEqual(rc, 1, said)
         for part in ("ground", "faulty build", "control", "fix text", "proposal"):
@@ -126,7 +129,7 @@ class Admission(unittest.TestCase):
         with open(os.path.join(repo, "docs", "FIXES.md"), "a", encoding="utf-8") as f:
             f.write("\n## Z99\n\nDo this.\n")
         os.makedirs(os.path.join(repo, gate.PROPOSALS), exist_ok=True)
-        Path(repo, gate.PROPOSALS, "Z99.md").write_text(PROPOSAL, encoding="utf-8")
+        Path(repo, gate.PROPOSALS, "Z99.md").write_text("Comes from a finding: no.\n\n" + PROPOSAL, encoding="utf-8")
         rc, said = self.run_gate(repo)
         self.assertEqual(rc, 1, said)   # every part is there, and its test uses nothing of the suite (XC-415)
         self.assertRegex(said, r"(?m)^Z99: REFUSED: its tests use nothing of the suite")
@@ -134,7 +137,7 @@ class Admission(unittest.TestCase):
             f.write('import { probe } from "../src/probe.js";\n')
         rc, said = self.run_gate(repo)
         self.assertEqual(rc, 0, said)
-        self.assertIn("Z99: admitted", said)
+        self.assertEqual(re.findall(r"(?m)^(\w+): admitted$", said), ["Z99"], "no other check was new there")
 
     def test_a_check_of_the_last_release_is_not_judged_again(self) -> None:
         last, new = gate.new_checks(str(ROOT))
@@ -143,8 +146,9 @@ class Admission(unittest.TestCase):
         self.assertFalse(set(new) & set(held))
         # a released check that would not meet the rule today (no proposal) is not named; a planted one is
         _, judged = gate.run(self.planted(), TODAY)
-        self.assertIn("Z99", judged)
+        self.assertEqual(set(judged), {*new, "Z99"})
         self.assertFalse(set(judged) & set(held))
+        self.assertEqual({i: lacks for i, lacks in judged.items() if lacks and i != "Z99"}, {}, "each new check has its parts")
         self.assertFalse(Path(ROOT, gate.PROPOSALS, "R28.md").exists())
         # without release tags nothing can be said, and nothing is guessed
         bare = tempfile.mkdtemp()

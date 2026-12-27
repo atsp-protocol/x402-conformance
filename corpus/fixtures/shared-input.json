@@ -1,0 +1,130 @@
+{
+ "stack": {
+  "framework": "hono at https://zebrafish-7Q.example.com",
+  "sdk": "@x402/hono@2.34.0",
+  "sdk_version": "2.34.0",
+  "network": "eip155:84532",
+  "language": "typescript zebrafish-7Q"
+ },
+ "report": {
+  "schema": "x402-conformance.report/1",
+  "tool": "x402-conformance-svm",
+  "version": "2.0.0",
+  "via": "cli-py",
+  "kind": "resource-server",
+  "run_at": "2026-12-23T00:00:00Z",
+  "target": "https://zebrafish-7Q.example.com/a?b=zebrafish-7Q",
+  "results": [
+   {
+    "check": "R1 zebrafish-7Q",
+    "pass": true,
+    "status": "pass",
+    "severity": "error",
+    "detail": {
+     "x": "zebrafish-7Q"
+    }
+   },
+   {
+    "check": "R14 a zebrafish-7Q",
+    "pass": false,
+    "status": "fail",
+    "severity": "error",
+    "detail": {
+     "http": 500,
+     "body": "<h1>Error at /srv/zebrafish-7Q/app.py token=sk_live_zebrafish-7Q</h1>",
+     "body_excerpt": "zebrafish-7Q",
+     "header": "eyJwYXllciI6ICIweGFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIiLCAibm90ZSI6ICJ6ZWJyYWZpc2gtN1EifQ==",
+     "payment_response": "eyJwYXllciI6ICIweGFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIiLCAibm90ZSI6ICJ6ZWJyYWZpc2gtN1EifQ==",
+     "zebrafish-7Q": 1,
+     "X-zebrafish-7Q": {
+      "value": "zebrafish-7Q"
+     },
+     "error": "raised ValueError: zebrafish-7Q at https://zebrafish-7Q.example.com/pay?key=zebrafish-7Q",
+     "why": "isValid false, zebrafish-7Q",
+     "note": "the server said \"zebrafish-7Q is broken\" and answered 402 from 10.1.2.3:8080",
+     "problems": [
+      "it answered 402 to a payment that had settled: the client is asked to pay again for what it bought",
+      "no answer: Error: connect ECONNREFUSED zebrafish-7Q",
+      {
+       "index": 0,
+       "scheme": "zebrafish-7Q",
+       "network": "eip155:84532",
+       "payTo": "zebrafish-7Q",
+       "extra": {
+        "zebrafish-7Q": "zebrafish-7Q",
+        "name": "zebrafish-7Q",
+        "version": "2"
+       }
+      }
+     ],
+     "reason": "zebrafish-7Q",
+     "invalidReason": "zebrafish-7Q",
+     "location": "https://zebrafish-7Q/x",
+     "url": "http://127.0.0.1/zebrafish-7Q",
+     "amount": "10000",
+     "deep": {
+      "a": {
+       "b": {
+        "c": {
+         "d": {
+          "e": {
+           "f": {
+            "g": {
+             "h": {
+              "i": "x"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "list": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "10": "ten",
+     "2": "two",
+     "big": 12345678901234567890,
+     "flzqt": 1.0,
+     "hzqf": 0.5,
+     "zqxv": null,
+     "yqz": true,
+     "emzqi": "🦓é",
+     "transaction": "0x1111111111111111111111111111111111111111111111111111111111111111",
+     "outcome": "asked to pay again `zebrafish-7Q`",
+     "long": "9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999"
+    }
+   },
+   {
+    "check": "R28 x",
+    "pass": false,
+    "status": "fail",
+    "severity": "warning",
+    "detail": "zebrafish-7Q"
+   }
+  ],
+  "summary": {
+   "checks": 3,
+   "failed": 2,
+   "failed_ids": [
+    "R14",
+    "R28"
+   ],
+   "unsupported": false
+  },
+  "links": {}
+ }
+}

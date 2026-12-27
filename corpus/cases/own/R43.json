@@ -1,0 +1,100 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "The seller's error answer repeats neither the payment header nor the `Authorization` header it was sent",
+ "fix": "docs/FIXES.md#r43",
+ "failed_ids": [
+  "R43"
+ ],
+ "regression": {
+  "control": "ts:R43 control: the small example server repeats nothing it was sent",
+  "faulty": "ts:R43 catches a server whose error answers repeat the payment header",
+  "expect_failed": [
+   "R43"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R43",
+   "check": "The seller's error answer repeats neither the payment header nor the `Authorization` header it was sent",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "answers": [
+     {
+      "sent": "a payment that /verify refuses",
+      "header": "PAYMENT-SIGNATURE",
+      "status": 402,
+      "looked_at": true
+     },
+     {
+      "sent": "a payment that /settle refuses",
+      "header": "PAYMENT-SIGNATURE",
+      "status": 409,
+      "looked_at": true
+     },
+     {
+      "sent": "a malformed payment header",
+      "header": "PAYMENT-SIGNATURE",
+      "status": 400,
+      "looked_at": true
+     },
+     {
+      "sent": "a malformed payment header of version 1",
+      "header": "X-PAYMENT",
+      "status": 402,
+      "looked_at": true
+     },
+     {
+      "sent": "an unpaid request with an Authorization header",
+      "header": "<text, 13 characters>",
+      "status": 402,
+      "looked_at": true
+     }
+    ],
+    "repeated": [
+     {
+      "header": "PAYMENT-SIGNATURE",
+      "sent": "a payment that /verify refuses",
+      "status": 402,
+      "where": "<text, 8 characters>",
+      "whole": true
+     },
+     {
+      "header": "PAYMENT-SIGNATURE",
+      "sent": "a payment that /settle refuses",
+      "status": 409,
+      "where": "<text, 8 characters>",
+      "whole": true
+     },
+     {
+      "header": "PAYMENT-SIGNATURE",
+      "sent": "a malformed payment header",
+      "status": 400,
+      "where": "<text, 8 characters>",
+      "whole": true
+     },
+     {
+      "header": "X-PAYMENT",
+      "sent": "a malformed payment header of version 1",
+      "status": 402,
+      "where": "<text, 8 characters>",
+      "whole": true
+     }
+    ],
+    "error": "the seller's error answer repeats the header it was sent: PAYMENT-SIGNATURE in the body of the 402 to a payment that /verify refuses; PAYMENT-SIGNATURE in the body of the 409 to a payment that /settle refuses; PAYMENT-SIGNATURE in the body of the 400 to a malformed payment header; X-PAYMENT in the ",
+    "basis": "no sentence of the specification says what an error answer may not repeat, so this is a warning"
+   }
+  }
+ ]
+}

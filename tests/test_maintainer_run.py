@@ -8,16 +8,21 @@ import io
 import json
 import os
 import platform
+import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from unittest import mock
+
+from tests.ports import free_port
+from tests.stand_in_docker import StandInDocker
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -46,12 +51,6 @@ http.createServer((req, res) => {
   res.end(body);
 }).listen(port, '0.0.0.0');
 """
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
 
 
 def have_docker() -> bool:
@@ -428,7 +427,7 @@ class Isolation(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(len(seen), 1)
         args = seen[0]
-        allowed = {"--rm": 0, "--cap-drop": 1, "--security-opt": 1, "--read-only": 0, "--tmpfs": 1, "-p": 1}
+        allowed = {"--rm": 0, "--name": 1, "--cap-drop": 1, "--security-opt": 1, "--read-only": 0, "--tmpfs": 1, "-p": 1}
         i = 2
         while args[i].startswith("-"):
             self.assertIn(args[i], allowed, f"flag {args[i]} widens the container")
@@ -441,6 +440,34 @@ class Isolation(unittest.TestCase):
             i += 1 + allowed[args[i]]
         self.assertIn("--cap-drop", args[:i])
         self.assertIn("--security-opt", args[:i])
+
+    def test_a_run_ends_its_own_container_and_no_other_of_its_image(self) -> None:
+        """Docker finds a container by its image's id: a run that ended its container by the image ended this one too."""
+        port, name, popen = free_port(), f"x402-mrun-other-{os.getpid()}", subprocess.Popen
+
+        def beside(cmd: Any, *a: Any, **k: Any) -> Any:
+            if cmd[:2] == ["docker", "run"] and "-d" not in cmd:   # the run's own image under a second name, and its container
+                tag = cmd[cmd.index("--name") + 1] if "--name" in cmd else next(x for x in cmd if x.startswith("x402-mrun-"))
+                for c in (["tag", tag, name], ["run", "-d", "--name", name, "-p", f"127.0.0.1:{port}:{port}", name, "node",
+                                               "server.js", str(port), "pass"]):
+                    subprocess.run(["docker", *c], capture_output=True, timeout=60, check=True)
+            return popen(cmd, *a, **k)
+        t = Tree()
+        try:
+            with mock.patch.object(M.subprocess, "Popen", beside):
+                t.run()
+            self.assertEqual(t.passed(), "passed=true\n")
+            up = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", name], capture_output=True, text=True,
+                                timeout=30)
+            self.assertEqual(up.stdout.strip(), "true", "the run ended a container that isn't its own")
+        finally:
+            for c in (["rm", "-f", name], ["image", "rm", "-f", name]):
+                subprocess.run(["docker", *c], capture_output=True, timeout=60)
+            t.close()
+
+    def test_no_container_is_ended_by_its_image(self) -> None:
+        for f in sorted([*(ROOT / "tools").glob("*.*"), *(ROOT / ".github" / "workflows").glob("*.yml")]):
+            self.assertNotIn("ancestor=", f.read_text(encoding="utf-8"), f"{f.name} asks for containers by their image")
 
     def test_probe_ports_unreachable_from_container(self) -> None:
         # A probe-side server on 127.0.0.1 only, as the suite's own servers are.
@@ -498,6 +525,178 @@ class Isolation(unittest.TestCase):
         finally:
             t.close()
 
+
+
+class Proxied(ThreadingHTTPServer):
+    """A port as docker publishes it: it takes every connection at once, and closes it until the server behind is up."""
+    up = float("inf")
+    turned_away = 0
+
+    def process_request(self, request: Any, client_address: Any) -> None:
+        if time.time() < self.up:
+            self.turned_away += 1
+            self.shutdown_request(request)
+        else:
+            super().process_request(request, client_address)
+
+
+class Paid(BaseHTTPRequestHandler):
+    """SERVER_JS once more, in this process: a sound paid route."""
+
+    def do_GET(self) -> None:
+        known = self.path.startswith("/.well-known")
+        body = b"" if known or self.command == "HEAD" else b'{"error":"payment required"}'
+        self.send_response(404 if known else 402)
+        if not known:
+            self.send_header("PAYMENT-REQUIRED", PR)
+            self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    do_HEAD = do_GET
+
+    def log_message(self, *a: Any) -> None:
+        pass
+
+
+class OwnImage(unittest.TestCase):
+    """Two runs of the same package share no layer. No docker is needed to show it."""
+
+    def built(self, run: Any) -> tuple[str, str]:
+        with tempfile.TemporaryDirectory() as d:
+            private, tags = Path(d), []
+
+            def build(cmd: Any, *a: Any, **k: Any) -> Any:
+                if cmd[:2] == ["docker", "build"]:
+                    self.assertIn("--no-cache", cmd)
+                    tags.append(cmd[cmd.index("-t") + 1])
+                return subprocess.CompletedProcess(cmd, 1)
+            with mock.patch.object(M.subprocess, "run", build):
+                self.assertIsNone(run(private))
+            return tags[0], (private / "Dockerfile").read_text(encoding="utf-8")
+
+    def test_each_run_has_its_own_tag_under_every_layer(self) -> None:
+        pkg = {"registry": "npm", "name": "demo-x402-pkg", "dir": None, "port": 1, "path": "/", "start": []}
+        own = {"runtime": "node", "dir": ROOT, "port": 1, "type": "server", "route": "/", "start": []}
+        for run in (lambda p: M.run_package(pkg, "1.2.3", p, p), lambda p: M.container_grade(own, p)):
+            (tag, text), (other, text2) = self.built(run), self.built(run)
+            self.assertNotEqual(tag, other)
+            self.assertEqual(text.split("\n")[1], f'LABEL x402.run="{tag}"', "straight after FROM, under every other layer")
+            self.assertTrue(text.startswith("FROM "))
+            self.assertEqual(text.replace(tag, "T"), text2.replace(other, "T"), "nothing else differs")
+
+
+class OwnEnd(unittest.TestCase):
+    """A run leaves no container behind. The docker here is a program of the test's own (tests/stand_in_docker.py)."""
+
+    def setUp(self) -> None:
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.docker = StandInDocker(d.name)
+
+    def late(self, made_after: str, before: float = 0) -> None:
+        """A container that docker makes `made_after` seconds late; `before`: its docker command is ended as early as that."""
+        with mock.patch.dict(os.environ, self.docker.env(MADE_AFTER=made_after)), open(os.devnull, "wb") as log:
+            Path(self.docker.box, "somebody-elses").touch()
+            proc = subprocess.Popen(M.docker_cmd("image", 1, [], "x402-mrun-own"), stdout=log, stderr=log)
+            if before:
+                time.sleep(before)
+                proc.kill()
+                proc.wait()
+            M.end_container("x402-mrun-own", log, proc)
+            self.assertIsNotNone(proc.poll(), "its docker command is over")
+            time.sleep(1)
+        self.assertEqual(self.docker.up(), ["somebody-elses"])
+        asked = self.docker.asked()
+        self.assertGreater(sum(w[0] == "kill" for w in asked), 1, "it was asked for before it was there")
+        self.assertEqual(asked[-1], ["rm", "-f", "x402-mrun-own"], "the last word")
+        self.assertEqual({w[-1] for w in asked if w[0] != "run"}, {"x402-mrun-own"}, "and nothing but its own name")
+
+    def test_a_container_that_docker_makes_late_is_ended_all_the_same(self) -> None:
+        self.late("2.5")
+
+    def test_a_container_that_comes_after_its_command_has_ended_is_ended_too(self) -> None:
+        self.late("2", before=0.5)
+
+    def test_a_run_that_is_told_to_stop_ends_its_container_first(self) -> None:
+        t = Tree()
+        self.addCleanup(t.close)
+        self.docker.told_to_stop(self, ["package", "--slug", t.slug, "--version", t.version, "--out", "mrun", "--root",
+                                        str(t.root), "--path", "project/demo-pkg"], t.env())
+        self.assertEqual(t.passed(), "")
+
+
+class SlowStart(unittest.TestCase):
+    """docker's proxy takes connections before the server in the container listens. No docker is needed to show it."""
+
+    def ran(self, up_after: float) -> tuple[str, Proxied, int]:
+        t = Tree()
+        self.addCleanup(t.close)
+        front = Proxied(("127.0.0.1", t.port), Paid)
+        self.addCleanup(front.server_close)
+        self.addCleanup(front.shutdown)
+        threading.Thread(target=front.serve_forever, daemon=True).start()
+        run, suite, graded = subprocess.run, M.run_suite, []
+
+        def no_docker(cmd: Any, *a: Any, **k: Any) -> Any:
+            return subprocess.CompletedProcess(cmd, 0) if cmd[0] == "docker" else run(cmd, *a, **k)
+
+        def started(cmd: Any, *a: Any, **k: Any) -> Any:
+            front.up = time.time() + up_after
+            return mock.Mock()
+
+        def graded_by(*a: Any, **k: Any) -> Any:
+            graded.append(1)
+            with mock.patch.object(M.subprocess, "Popen", popen):
+                return suite(*a, **k)
+        popen = subprocess.Popen
+        with mock.patch.object(M.subprocess, "run", no_docker), mock.patch.object(M.subprocess, "Popen", started), \
+                mock.patch.object(M, "run_suite", graded_by):
+            self.assertEqual(t.run()[0], 0)
+        return t.passed(), front, len(graded)
+
+    def test_a_package_whose_server_starts_slowly_is_not_told_that_it_failed(self) -> None:
+        passed, front, _ = self.ran(1.5)
+        self.assertGreater(front.turned_away, 1, "the port was open before the server was up")
+        self.assertEqual(passed, "passed=true\n")
+
+    def test_a_server_that_never_answers_ends_the_run_ungraded(self) -> None:
+        with mock.patch.object(M, "START_S", 1.5):
+            passed, front, graded = self.ran(float("inf"))
+        self.assertGreater(front.turned_away, 1)
+        self.assertEqual((passed, graded), ("passed=false\n", 0))
+
+    def test_nobody_takes_an_open_port_for_a_server_that_is_up(self) -> None:
+        """Whoever publishes a port with docker asks with wait_http. A connection alone says nothing."""
+        named = []
+        for f in sorted((ROOT / "tools").glob("*.py")):
+            text = f.read_text(encoding="utf-8")
+            if re.search(r'127\.0\.0\.1:\{[^}]*\}:|"--publish"', text):
+                named.append(f.name)
+                self.assertNotRegex(text, r"wait_port|create_connection\(", f.name)
+                self.assertIn("wait_http(", text, f.name)
+        self.assertIn("maintainer_run.py", named)
+
+    def test_the_question_whether_it_is_up_follows_no_redirect_and_leaves_loopback_never(self) -> None:
+        class Away(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                asked.append(self.path)
+                self.send_response(302)
+                self.send_header("location", "/elsewhere")
+                self.end_headers()
+
+            def log_message(self, *a: Any) -> None:
+                pass
+        asked: list[str] = []
+        s = ThreadingHTTPServer(("127.0.0.1", 0), Away)
+        self.addCleanup(s.server_close)
+        self.addCleanup(s.shutdown)
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        self.assertEqual(M.answers(f"http://127.0.0.1:{s.server_port}/paid?a=1")[0], 302)
+        self.assertEqual(asked, ["/paid?a=1"])
+        with self.assertRaises(M.Refused):
+            M.answers("http://shop.example:80/paid")
 
 
 class PassRule(unittest.TestCase):

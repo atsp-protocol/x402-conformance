@@ -1454,7 +1454,7 @@
    "tags": [
     "positive-control"
    ],
-   "anchor": "R22",
+   "anchor": "R1",
    "profile": "normative",
    "note": "a valid signed payment is served after verify and settle (positive control)",
    "input": {

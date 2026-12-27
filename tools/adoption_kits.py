@@ -20,18 +20,15 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "src"))
-from x402conf.range import PAY_TO_EVM, PAY_TO_SVM  # noqa: E402  (one place for the unspendable pay-to values)
-
 BADGE = ("[![Tested with x402-conformance](https://img.shields.io/badge/tested%20with%20x402--conformance-2ea44f)]"
          "(https://github.com/atsp-protocol/x402-conformance)")
 
 # The kits run in probe mode (Sheet C.1): the suite's Action starts the example against its facilitator double on
 # loopback and hands the server that double's address as X402_FACILITATOR_URL; the examples read FACILITATOR_URL, so the
 # start line maps one to the other, and nothing reaches an outside facilitator. The examples also refuse to start
-# without pay-to addresses: the probe pays only the double, so these are the Range's deliberately unspendable
-# addresses (imported above, one place), never paid, not stand-ins.
-ENV = f"EVM_ADDRESS={PAY_TO_EVM} SVM_ADDRESS={PAY_TO_SVM} FACILITATOR_URL=$X402_FACILITATOR_URL"
+# without pay-to addresses. The suite warns of one nobody can be paid at, so a step of the kit's template makes a fresh key
+# for each run, with what the example has installed, and passes its address on in $GITHUB_ENV under these two names.
+ENV = "EVM_ADDRESS=$PAY_TO_EVM SVM_ADDRESS=$PAY_TO_SOLANA FACILITATOR_URL=$X402_FACILITATOR_URL"
 REPO = "https://github.com/x402-foundation/x402"
 COMMIT = "5a7491165101cfeb52125fed3e7dd364978ed236"
 
@@ -174,8 +171,9 @@ def pull_request_text(k: dict[str, str], tag: str) -> str:
         f"It installs the example as this repository does, then runs the suite's Action "
         f"(`atsp-protocol/x402-conformance@{tag}`) in probe mode: the Action starts the example against its own "
         "facilitator double on loopback and checks its paid route (R0-R10 and the 402 answer). The example's start line "
-        "points it at that double, so nothing reaches an outside facilitator. It never pays: the pay-to addresses are "
-        "unspendable on purpose and only the double is paid. It uses no key and reads no secret.",
+        "points it at that double, so nothing reaches an outside facilitator. It never pays: only the double is paid. The "
+        "example is paid at the addresses of throwaway keys, which a step makes for each run and keeps in the job's "
+        "temporary folder until the job ends. It reads no secret.",
         "",
         "## What it does not do",
         "",
@@ -193,13 +191,13 @@ def kit_files(slug: str, root: str = ROOT) -> dict[str, str]:
     # kits are read and written (the tests point it at a copy).
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import agent_surface  # noqa: PLC0415  (the one place the major tag and the kit templates are named)
-    path = agent_surface.KIT_TEMPLATE_FILES["github-actions-probe.yml"][0]
+    path = agent_surface.KIT_TEMPLATE_FILES[f"github-actions-probe-{k['runtime']}-example.yml"][0]
     tag = agent_surface.major_tag(agent_surface.tree_version(ROOT))
     action, key, version = SETUP[k["runtime"]]
     ci = _fill(_read(path, root), {
         "DEFAULT_BRANCH": k["default_branch"], "SETUP_ACTION": action, "SETUP_KEY": key, "SETUP_VERSION": version,
-        "INSTALL_COMMAND": install_command(slug), "MAJOR_TAG": tag, "START_COMMAND": k["start"], "PORT": k["port"],
-        "ROUTE": k["route"]})
+        "INSTALL_COMMAND": install_command(slug), "EXAMPLE": k["example"], "MAJOR_TAG": tag,
+        "START_COMMAND": k["start"], "PORT": k["port"], "ROUTE": k["route"]})
     return {f"kits/{slug}/ci.yml": ci, f"kits/{slug}/README-badge.md": BADGE + "\n",
             f"kits/{slug}/PULL-REQUEST.md": pull_request_text(k, tag)}
 
@@ -211,7 +209,7 @@ def kit_files(slug: str, root: str = ROOT) -> dict[str, str]:
 # and the answer is one JSON line on stdout. The kit adds that package to the SDK's repository beside the example.
 CLIENT_KITS: dict[str, dict[str, str]] = {
     "fetch": {"sdk": "@x402/fetch", "project": "the x402 fetch client", "default_branch": "main",
-              "row": "fetch-client", "path": "examples/typescript/clients/x402-conformance", "version": "2.34.0"},
+              "row": "fetch-client", "path": "examples/typescript/clients/x402-conformance", "version": "2.35.0"},
 }
 CLIENT_BIN = "x402-conformance-fetch-client"
 # The client run installs the package as a dependency (into node_modules) and runs its words with node_modules/.bin on
@@ -220,6 +218,8 @@ CLIENT_RUN = """#!/usr/bin/env node
 // The x402-conformance client run contract (docs/MATRIX.md, 'Client run contract'): the URL to fetch
 // is the last argument, the throwaway key is X402_CLIENT_KEY and its network X402_CLIENT_NETWORK, and the answer is
 // one JSON line on stdout. The SDK is used as examples/typescript/clients/fetch uses it.
+// This is a test: it buys from the suite's own seller with a key that holds nothing. Don't copy it to pay:
+// examples/buyer in the x402-conformance repository is made for that.
 import { x402Client, wrapFetchWithPayment, x402HTTPClient } from "@x402/fetch";
 import { ExactEvmScheme } from "@x402/evm/exact/client";
 import { ExactSvmScheme } from "@x402/svm/exact/client";

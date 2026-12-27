@@ -16,11 +16,11 @@
    "R14"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "typescript",
   "sdk": "@x402/core",
-  "sdk_version": "2.34.0"
+  "sdk_version": "2.35.0"
  },
  "results": [
   {
@@ -44,7 +44,7 @@
        "body": "{}"
       },
       "problems": [
-       "it called /settle again for a payment that had already settled",
+       "it called /settle again for a payment that had already settled, and the buyer has nothing for it",
        "it answered 402 to a payment that had settled: the client is asked to pay again for what it bought"
       ]
      },
@@ -61,7 +61,7 @@
        "body": "{}"
       },
       "problems": [
-       "it called /settle again for a payment that had already settled",
+       "it called /settle again for a payment that had already settled, and the buyer has nothing for it",
        "it answered 402 to a payment that had settled: the client is asked to pay again for what it bought"
       ]
      }

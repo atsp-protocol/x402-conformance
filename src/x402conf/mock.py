@@ -87,6 +87,8 @@ def _fail(reason: str, req: Json, tx: str = "") -> Json:
     return {"success": False, "errorReason": reason, "transaction": tx, "network": req.get("network")}
 
 
+# How far a payer's clock may be ahead of the reference's before a window that fits the offer is refused (XC-448).
+CLOCK_MARGIN_S = 30
 # Offline clock for the authorization validity-window checks (F20): fixed so every run grades the same instants.
 REFERENCE_NOW = 1_780_000_000
 
@@ -140,7 +142,7 @@ class Reference:
             return {"isValid": False, "invalidReason": "invalid_payment_requirements"}
         if not isinstance(p, dict) or not p.get("tx") or not p.get("memo"):
             return {"isValid": False, "invalidReason": "invalid_payload"}
-        if p.get("mint") != req["asset"] or p.get("dest") != req["payTo"]:
+        if p.get("mint") != req["asset"] or not self._holds("transfer_to", p.get("dest"), req["payTo"]):
             return {"isValid": False, "invalidReason": "invalid_payment_requirements"}
         kind = self._kind(req)
         if kind is not None:
@@ -172,6 +174,9 @@ class Reference:
             matching = 0
             for t in transfers:
                 if not isinstance(t, dict):
+                    continue
+                # an entry that names no instruction is a transfer; an approval names the same accounts and moves nothing
+                if t.get("instruction", "TransferChecked") != "TransferChecked":
                     continue
                 amt = self._units(t.get("amount"), allow_int=True)
                 if (str(t.get("mint")) == str(req["asset"]) and str(t.get("dest")) == str(req["payTo"])
@@ -210,7 +215,12 @@ class Reference:
         every chain that has the same verifying contract, so the reference requires it, and requires it to be the
         requirement's chain."""
         return isinstance(domain.get("chainId"), int) and not isinstance(domain.get("chainId"), bool) \
-            and domain["chainId"] == chain_id
+            and self._holds("signed_network", domain["chainId"], chain_id)
+
+    def _holds(self, rule: str, got: Any, want: Any) -> bool:
+        """F24: what the payer signed, or the transfer itself, against the offer. Each rule has a name, so that a faulty
+        double can leave out just that one."""
+        return bool(got == want)
 
     def _evm_authorization(self, p: Json, req: Json, required: int) -> Json | None:
         """An EIP-3009 TransferWithAuthorization (EVM exact): the signed domain is bound to the requirement's chain
@@ -225,20 +235,21 @@ class Reference:
             return {"isValid": False, "invalidReason": "invalid_payload"}
         if not self._domain_bound(domain, chain_id):
             return bad
-        if str(domain.get("verifyingContract", "")).lower() != str(req["asset"]).lower():
+        if not self._holds("signed_token", str(domain.get("verifyingContract", "")).lower(), str(req["asset"]).lower()):
             return {"isValid": False, "invalidReason": "invalid_payment_requirements"}
         try:
             signer = eip712.recover(eip712.transfer_digest(domain, msg), sig)
         except (KeyError, TypeError, ValueError):
             return {"isValid": False, "invalidReason": "invalid_payload"}
-        if signer is None or signer.lower() != str(msg.get("from", "")).lower():
+        if signer is None or not self._holds("signer", signer.lower(), str(msg.get("from", "")).lower()):
             return bad
-        if str(msg.get("to", "")).lower() != str(req["payTo"]).lower():
+        if not self._holds("signed_to", str(msg.get("to", "")).lower(), str(req["payTo"]).lower()):
             return {"isValid": False, "invalidReason": "invalid_payment_requirements"}
         value = atomic_units(str(msg.get("value")))
-        if value is None or value < required:
+        if value is None or not self._holds("signed_value", value >= required, True):
             return {"isValid": False, "invalidReason": "insufficient_funds"}
-        # F20: EIP-3009 validAfter/validBefore must enclose now and the window must fit maxTimeoutSeconds.
+        # F20: the payment is valid now, and lasts no longer from now than maxTimeoutSeconds, with a margin for clocks that
+        # differ. How long ago it began doesn't matter: the stock client writes a validAfter that lies long back (XC-448).
         if p.get("_ignore_validity"):
             return None
         va = atomic_units(msg.get("validAfter"))
@@ -251,7 +262,7 @@ class Reference:
             return {"isValid": False, "invalidReason": "invalid_exact_evm_payload_authorization_valid_before"}
         max_timeout = req.get("maxTimeoutSeconds")
         if isinstance(max_timeout, int) and not isinstance(max_timeout, bool) and max_timeout > 0 \
-                and vb - va > max_timeout:
+                and vb - self.now > max_timeout + CLOCK_MARGIN_S:
             return {"isValid": False, "invalidReason": "invalid_payment_requirements"}
         return None
 
@@ -326,13 +337,18 @@ class Faulty(Reference):
                  reasonless_invalid: bool = False, trust_asset: bool = False,
                  trust_network: bool = False, chainless_domain: bool = False,
                  http_500_non_object: bool = False, http_500_empty: bool = False,
-                 http_500_no_authorization: bool = False,
+                 http_500_no_authorization: bool = False, ends_on_null_payment: bool = False,
+                 ends_on_empty_authorization: bool = False,
                  ignore_validity_window: bool = False, accept_multiple_transfers: bool = False,
-                 accept_zero_transfers: bool = False, ignore_fee_payer_isolation: bool = False,
+                 accept_zero_transfers: bool = False, accept_approval_as_transfer: bool = False,
+                 ignore_fee_payer_isolation: bool = False,
                  allow_extra_signers: bool = False, ignore_transfer_method: bool = False,
                  dup_same_reason: bool = False, dup_no_reason: bool = False,
-                 dup_unlisted_reason: bool = False) -> None:
+                 dup_unlisted_reason: bool = False, unchecked: str = "",
+                 read_the_payers_terms: bool = False) -> None:
         super().__init__()
+        self.read_the_payers_terms = read_the_payers_terms
+        self.unchecked = unchecked   # XC-454 (F24): the one rule about what was signed that this double leaves out
         # XC-349 (F3a): the duplicate is refused, and the reason does not say so. dup_same_reason answers it as this
         # double answers a payment that was never valid; dup_no_reason gives no reason; dup_unlisted_reason a word of
         # its own that the specification does not list.
@@ -352,9 +368,12 @@ class Faulty(Reference):
         self.http_500_non_object = http_500_non_object
         self.http_500_empty = http_500_empty
         self.http_500_no_authorization = http_500_no_authorization
+        self.ends_on_null_payment = ends_on_null_payment
+        self.ends_on_empty_authorization = ends_on_empty_authorization
         self.ignore_validity_window = ignore_validity_window
         self.accept_multiple_transfers = accept_multiple_transfers
         self.accept_zero_transfers = accept_zero_transfers
+        self.accept_approval_as_transfer = accept_approval_as_transfer
         self.ignore_fee_payer_isolation = ignore_fee_payer_isolation
         self.allow_extra_signers = allow_extra_signers
         self.ignore_transfer_method = ignore_transfer_method
@@ -368,6 +387,13 @@ class Faulty(Reference):
         return doc
 
     def verify(self, p: Any, req: Json) -> Json:
+        # XC-476: a service that ends on no payment at all, or on an authorization that is an empty object, and refuses the
+        # three bodies F15 sent before as it should: until F15 sent these two it passed.
+        if self.ends_on_null_payment and p is None:
+            raise RuntimeError("no payment at all")
+        inner = p.get("payload") if isinstance(p, dict) else None
+        if self.ends_on_empty_authorization and isinstance(inner, dict) and inner.get("authorization") == {}:
+            raise RuntimeError("an empty authorization")
         # The in-process form of HTTP 500: the library raises instead of returning invalid_payload.
         if self.http_500_non_object and not isinstance(p, dict):
             raise RuntimeError("non-object payload")
@@ -381,6 +407,8 @@ class Faulty(Reference):
                 raise KeyError(f"no verifier registered for {ADVERTISED_ONLY}")   # in HTTP terms, a 500
             if self.reasonless_invalid:
                 return {"isValid": False}
+        if self.read_the_payers_terms and isinstance(p, dict):
+            req = p.get("paymentRequirements", req)   # the fault: the first requirements it finds, whoever wrote them
         v = self._verify(p, req)
         if self.verify_commits and v.get("isValid") and isinstance(p, dict):
             # the fault: /verify records the payment as settled, so the settle that follows is a "duplicate"
@@ -420,6 +448,10 @@ class Faulty(Reference):
                 p = dict(p, _ignore_transfer_count=True)
             if self.accept_zero_transfers and isinstance(p.get("transfers"), list):
                 p = dict(p, _ignore_transfer_count=True)
+            if self.accept_approval_as_transfer and isinstance(p.get("transfers"), list):
+                # the fault: the accounts and the amount are read, and not what the instruction does with them
+                p = dict(p, transfers=[{k: v for k, v in t.items() if k != "instruction"} if isinstance(t, dict) else t
+                                       for t in p["transfers"]])
             if self.ignore_fee_payer_isolation and isinstance(p.get("sponsor"), dict):
                 p = dict(p, sponsor={**p["sponsor"], "accounts": [], "authorities": []})
             if self.allow_extra_signers and isinstance(p.get("sponsor"), dict):
@@ -430,6 +462,9 @@ class Faulty(Reference):
         if self.chainless_domain and "chainId" not in domain:
             return True   # the fault: a domain with no chainId is accepted, so its signature is valid on every chain
         return super()._domain_bound(domain, chain_id)
+
+    def _holds(self, rule: str, got: Any, want: Any) -> bool:
+        return rule == self.unchecked or super()._holds(rule, got, want)   # the fault: this rule is never asked
 
     def _kind(self, req: Json) -> Json | None:
         # the fault: the network and asset are taken from the requirements on trust
@@ -482,6 +517,7 @@ FAULTS: dict[str, Callable[[], Reference]] = {
     "reference": Reference,
     "open_on_malformed": lambda: Faulty(open_on_malformed=True),
     "accept_dust": lambda: Faulty(accept_dust=True),
+    "read_the_payers_terms": lambda: Faulty(read_the_payers_terms=True),
     "no_dup_cache": lambda: Faulty(no_dup_cache=True),
     "no_memo_check": lambda: Faulty(no_memo_check=True),
     "success_before_final": lambda: Faulty(success_before_final=True),
@@ -500,15 +536,24 @@ FAULTS: dict[str, Callable[[], Reference]] = {
     "http_500_non_object": lambda: Faulty(http_500_non_object=True),
     "http_500_empty": lambda: Faulty(http_500_empty=True),
     "http_500_no_authorization": lambda: Faulty(http_500_no_authorization=True),
+    "ends_on_null_payment": lambda: Faulty(ends_on_null_payment=True),
+    "ends_on_empty_authorization": lambda: Faulty(ends_on_empty_authorization=True),
     "ignore_validity_window": lambda: Faulty(ignore_validity_window=True),
     "accept_multiple_transfers": lambda: Faulty(accept_multiple_transfers=True),
     "accept_zero_transfers": lambda: Faulty(accept_zero_transfers=True),
+    "accept_approval_as_transfer": lambda: Faulty(accept_approval_as_transfer=True),
     "ignore_fee_payer_isolation": lambda: Faulty(ignore_fee_payer_isolation=True),
     "allow_extra_signers": lambda: Faulty(allow_extra_signers=True),
     "ignore_transfer_method": lambda: Faulty(ignore_transfer_method=True),
     "dup_same_reason": lambda: Faulty(dup_same_reason=True),
     "dup_no_reason": lambda: Faulty(dup_no_reason=True),
     "dup_unlisted_reason": lambda: Faulty(dup_unlisted_reason=True),
+    "any_signer": lambda: Faulty(unchecked="signer"),
+    "any_signed_recipient": lambda: Faulty(unchecked="signed_to"),
+    "any_signed_amount": lambda: Faulty(unchecked="signed_value"),
+    "any_signed_token": lambda: Faulty(unchecked="signed_token"),
+    "any_transfer_recipient": lambda: Faulty(unchecked="transfer_to"),
+    "any_signed_network": lambda: Faulty(unchecked="signed_network"),
 }
 
 

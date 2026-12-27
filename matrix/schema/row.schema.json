@@ -412,6 +412,13 @@
     "null"
    ]
   },
+  "owner_id": {
+   "description": "GitHub numeric id of the repository's owner, recorded beside repo_id; a repository that passed to another owner waits for a person",
+   "type": [
+    "integer",
+    "null"
+   ]
+  },
   "caller_workflow": {
    "description": "The caller workflow path whose completed default-branch runs discovery reads",
    "type": [

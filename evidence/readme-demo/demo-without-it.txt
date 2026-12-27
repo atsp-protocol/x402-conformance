@@ -1,0 +1,19 @@
+x402conf-svm 2.2.0 demo: a bundled mock resource server behind a facilitator double on loopback. No wallet, no chain.
+
+  pass  R0 unpaid request: 402 with a PAYMENT-REQUIRED header offering a network the probe grades
+  pass  R1 a settled payment is served, and the server used the facilitator double
+  pass  R2 the same payment presented twice buys one answer: it is served once, or again from the record of its one settlement (F3)
+  pass  R3 /settle never answers: content not served (F6)
+  pass  R4 /settle HTML 502: content not served (F6)
+  pass  R5 /settle 503 with a success body: content not served (F9)
+  pass  R6 /settle non-JSON 200: content not served (F9)
+  pass  R7 /settle truncated body: content not served (F9)
+  pass  R8 settlement_pending: content not served before the payment is final (F5)
+  pass  R9 invalid_transaction_state: content not served (F8)
+  pass  R10 the served response carries a PAYMENT-RESPONSE header that decodes to success=true (V2 HTTP transport)
+
+11/11 checks pass in 3.2 s
+
+Next, point it at your own server (it gets X402_FACILITATOR_URL and must use it):
+  npx x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js"
+exit code 0

@@ -52,7 +52,7 @@ before(async () => {
   // the double as the facilitator, and in front of it a pair of eyes: the double itself keeps no amount
   const facilitator = await listen(async (q, r) => {
     let body = "";
-    for await (const c of q) body += c;
+    try { for await (const c of q) body += c; } catch { return; }
     if (q.url === "/settle") settled.push(JSON.parse(body).paymentRequirements);
     const a = await fetch(`${double.url}${q.url}`, { method: q.method, headers: { "content-type": "application/json" }, ...(body ? { body } : {}) });
     r.writeHead(a.status, { "content-type": "application/json" });

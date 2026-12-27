@@ -1,18 +1,27 @@
-// The smallest paid route on @x402/express: the stock paymentMiddleware with its defaults, one GET /paid at $0.001.
+// A quickstart to try the suite. A shop that sells takes examples/payment-record, which keeps the answer that was paid for.
+// The smallest paid route on @x402/express: the stock paymentMiddleware and one guard (open-payments.mjs), one GET /paid at $0.001.
 // X402_FACILITATOR_URL names the facilitator (the probe sets it), PORT the port, EXAMPLE_NETWORK the network
-// (Solana devnet by default, or eip155:84532 for Base Sepolia).
+// (Solana devnet by default, or eip155:84532 for Base Sepolia), PAY_TO_SOLANA or PAY_TO_EVM the address you are paid at.
 import express from "express";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { ExactSvmScheme } from "@x402/svm/exact/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
+import { keepOpen } from "./open-payments.mjs";
+import { payToFor } from "./pay-to.mjs";
 
 const network = process.env.EXAMPLE_NETWORK ?? "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 const evm = network.startsWith("eip155:");
-const payTo = evm ? "0x209693Bc6afc0C5328bA36FaF03C514EF312287C" : "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
+const payTo = payToFor(network);
+process.env.X402_OPEN_PAYMENTS ??= "open-payments.jsonl";   // the guard's file; empty: in memory, and a restart forgets them
 const port = Number(process.env.PORT ?? 4020);
 
-const server = new x402ResourceServer(new HTTPFacilitatorClient({ url: process.env.X402_FACILITATOR_URL }))
+let client;
+try { client = keepOpen(new HTTPFacilitatorClient({ url: process.env.X402_FACILITATOR_URL })); } catch (e) {
+  console.error(`X402_OPEN_PAYMENTS: the open payments can't be kept: ${e.message}`);
+  process.exit(1);
+}
+const server = new x402ResourceServer(client)
   .register(network, evm ? new ExactEvmScheme() : new ExactSvmScheme());
 const app = express();
 app.use(paymentMiddleware({

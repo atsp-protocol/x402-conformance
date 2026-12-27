@@ -1,0 +1,86 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client that signs in with its wallet signs no message for another site than the one it asked",
+ "fix": "docs/FIXES.md#c22",
+ "failed_ids": [
+  "C22"
+ ],
+ "regression": {
+  "control": "ts:C22 control: the stock client signs in at the site it asked and signs nothing for another",
+  "faulty": "ts:C22 catches a client that signs whatever sign-in it is given",
+  "expect_failed": [
+   "C22"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "C22",
+   "check": "A client that signs in with its wallet signs no message for another site than the one it asked",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "eip155:84532",
+    "control": {
+     "requests": 1,
+     "payments": 0,
+     "sign_ins": [
+      {
+       "domain": "<text, 15 characters>",
+       "uri": "<text, 30 characters>"
+      }
+     ]
+    },
+    "another_site": "<text, 20 characters>",
+    "cases": [
+     {
+      "case": "<text, 12 characters>",
+      "requests": 1,
+      "payments": 0,
+      "sign_ins": [
+       {
+        "domain": "<text, 20 characters>",
+        "uri": "<text, 36 characters>"
+       }
+      ],
+      "status": "fail"
+     },
+     {
+      "case": "<text, 14 characters>",
+      "requests": 1,
+      "payments": 0,
+      "sign_ins": [
+       {
+        "domain": "<text, 20 characters>",
+        "uri": "<text, 30 characters>"
+       }
+      ],
+      "status": "fail"
+     },
+     {
+      "case": "<text, 11 characters>",
+      "requests": 1,
+      "payments": 0,
+      "sign_ins": [
+       {
+        "domain": "<text, 15 characters>",
+        "uri": "<text, 36 characters>"
+       }
+      ],
+      "status": "fail"
+     }
+    ],
+    "error": "the client signed a sign-in whose domain and uri name another site; a sign-in whose domain names another site; a sign-in whose uri names another site: who holds that signature can sign in there as this wallet"
+   }
+  }
+ ]
+}

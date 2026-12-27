@@ -1,5 +1,6 @@
 // R16a: an unpaid HEAD on a paid route is answered 402 like GET, and the protected handler never runs. A server on
 // @x402/core behind the facilitator double on loopback, on Solana devnet and Base Sepolia.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import http from "node:http";

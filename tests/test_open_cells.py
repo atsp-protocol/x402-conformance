@@ -7,6 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -48,8 +49,8 @@ class Roadmap(unittest.TestCase):
         self.assertEqual(roadmap("- Settlement preemption.", "## Built beyond this plan"), [], "a heading about built work")
 
     def test_a_later_line_naming_a_scheme_with_checks_fails(self) -> None:
-        self.one("- The `upto` scheme.", "upto", "U1, U2, U3")
-        self.one("- More work, and then on the next\n  line the batch-settlement scheme.", "batch-settlement", "B1, B2, B3")
+        self.one("- The `upto` scheme.", "upto", "U1, U2, U3, U4")
+        self.one("- More work, and then on the next\n  line the batch-settlement scheme.", "batch-settlement", "B1, B2, B3, B4")
 
     def test_a_later_line_naming_a_transport_with_checks_fails(self) -> None:
         self.one("- **The MCP transport**: a read-only check.", "mcp", "X1, X2")
@@ -68,7 +69,8 @@ class Cells(unittest.TestCase):
     def test_every_check_states_how_it_can_be_run(self) -> None:
         ways = {c["id"]: c["ways"] for c in made()["checks"]}
         self.assertEqual(set(ways), set(CAT))
-        self.assertEqual({i for i, w in ways.items() if not w}, {"F16"}, "only the suite's own tests run it")
+        self.assertEqual({i for i, w in ways.items() if not w}, set(), "each can be run by whoever uses the suite")
+        self.assertEqual(ways["F16"], ["python_cli"], "since `x402conf facilitator` (XC-457)")
         self.assertEqual(ways["P1"], ["python_cli", "typescript_cli", "action", "hosted", "library"])
         self.assertEqual(ways["S5"], ["python_cli"])
         self.assertEqual(ways["R14"], ["typescript_cli", "action"])
@@ -88,22 +90,29 @@ class Cells(unittest.TestCase):
         self.assertEqual(closed["count"], reg["count"] - 1)
 
     def test_the_nine_client_checks_have_a_command_path(self) -> None:
-        nine = {"C1", "C2", "C3", "C5", "C6", "C7", "C8", "C10", "C11", "C12"}
+        nine = set("C1 C2 C3 C5 C6 C7 C8 C10 C11 C12 C13 C15 C16 C17 C18 C19 C21 C22 C23 C24 C25 C26 C27".split())
         cli = (ROOT / "ts" / "src" / "cli.ts").read_text(encoding="utf-8")
         listed = re.search(r'^  client: "([^"]+)",$', cli, re.M)   # what --list-checks prints for the client command
         assert listed is not None
-        self.assertEqual(set(listed.group(1).split()), nine | {"C4"}, "C4 is the tenth since XC-416")
+        # the command's list is what the page says that it runs; the buyer of a paid tool (--mcp) is a program of its own
+        runs = {i: way for i, way in build_coverage.RUNS.items() if "`x402conf-svm client" in way}
+        self.assertEqual(set(listed.group(1).split()), set(runs))
+        of_a_tool = {i for i, way in runs.items() if "`x402conf-svm client --mcp`" in way}
+        self.assertEqual(set(runs) - of_a_tool, nine | {"C4", "C14"}, "the two that start the command again")
+        said = (ROOT / "ts" / "src" / "route-checks.ts").read_text(encoding="utf-8")
+        needs = dict(re.findall(r'^  (\w+): "(--[^"]*)', said, re.M))
+        self.assertEqual({i for i in runs if needs.get(i, "").startswith("--mcp")}, of_a_tool, "--list-checks names it")
         reg = made()
         self.assertEqual({c["id"] for c in reg["checks"] if c["id"] in nine and "typescript_cli" in c["ways"]}, nine)
-        self.assertEqual(set(names(reg)) & nine, set())
-        self.assertNotIn("C4", names(reg), "a client can be given to it")
+        self.assertEqual(set(names(reg)) & (nine | of_a_tool), set())
+        self.assertEqual({"C4", "C14"} & set(names(reg)), set(), "a client can be given to them")
 
     def test_the_twenty_one_server_side_checks_have_a_command_path(self) -> None:
-        ids = set("B1 B2 B3 D1 G1 R11g R13 R15 R19 R21 R22 R25 R29 R31 U1 U2 U3 W1 W2 W3 X2".split())
+        ids = set("B1 B2 B3 B4 D1 G1 R11g R13 R15 R19 R21 R22 R25 R29 R31 U1 U2 U3 U4 R55 W1 W2 W3 X2 X3 X4 R11h R42".split())
         reg = made()
         self.assertEqual({c["id"] for c in reg["checks"] if c["id"] in ids and "typescript_cli" in c["ways"]}, ids)
         self.assertEqual(set(names(reg)) & ids, set())
-        self.assertIn("F16", names(reg), "F16 stays open, with its reason")
+        self.assertNotIn("F16", names(reg), "a payment service is asked for it by `x402conf facilitator`")
 
     def test_a_ledger_entry_without_a_check_is_an_open_cell(self) -> None:
         reg = made()
@@ -120,7 +129,9 @@ class Cells(unittest.TestCase):
         reg = made(reasons={"R33": "a reason of this test"})
         self.assertEqual({c["name"]: c["reason"] for c in reg["open"]}["R33"], "a reason of this test")
         self.assertIn("| R33 | check | only a library call reaches it | a reason of this test |", open_cells.section(reg))
-        self.assertIn("| F16 | check | nothing a user can run reaches it | no reason written |", open_cells.section(reg))
+        with mock.patch.dict(build_coverage.RUNS, {"F16": "`python3 -m unittest tests.test_offline.F16`"}):
+            self.assertIn("| F16 | check | nothing a user can run reaches it | no reason written |",
+                          open_cells.section(made(reasons={})))
         with self.assertRaises(SystemExit) as end:
             made(reasons={"P1": "not open at all"})
         self.assertIn("P1", str(end.exception))

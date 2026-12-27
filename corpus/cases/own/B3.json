@@ -16,11 +16,11 @@
    "B3"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "typescript",
   "sdk": "@x402/core",
-  "sdk_version": "2.34.0"
+  "sdk_version": "2.35.0"
  },
  "results": [
   {
@@ -35,26 +35,26 @@
      "claims": 2,
      "report": [
       {
-       "channelId": "<base58>",
+       "channelId": "<text, 44 characters>",
        "ok": true,
-       "maxClaimableAmount": "2400"
+       "maxClaimableAmount": "<text, 4 characters>"
       },
       {
-       "channelId": "<base58>",
+       "channelId": "<text, 44 characters>",
        "ok": true,
-       "maxClaimableAmount": "2400"
+       "maxClaimableAmount": "<text, 4 characters>"
       },
       {
-       "channelId": "<base58>",
+       "channelId": "<text, 44 characters>",
        "ok": true,
-       "maxClaimableAmount": "2400"
+       "maxClaimableAmount": "<text, 4 characters>"
       }
      ]
     },
     "run4": {
      "claimed": 0
     },
-    "error": "run 3 reports channel qrAGLMXbfN as claimed, but its claim failed; run 3 reports channel p455z6Fr3g as claimed, but its claim failed; run 4 sent 0 claim row(s); it must claim again exactly the 2 whose claim failed"
+    "error": "run 3 reports channel <word> as claimed, but its claim failed; run 3 reports channel <word> as claimed, but its claim failed; run 4 sent 0 claim row(s); it must claim again exactly the 2 whose claim failed"
    }
   }
  ]

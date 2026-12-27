@@ -32,7 +32,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BRANCH = re.compile(r"matrix-row/issue-([1-9]\d{0,9})")
 # what tools/matrix_rows.py writes, with every page under PAGES
-TABLES = {"README.md", "docs/MATRIX.md", "docs/ADOPTION.md"}
+TABLES = {"README.md", "docs/MATRIX.md", "docs/ADOPTION.md", "docs/LAUNCH.md"}
 PAGES = "docs/site/matrix/"
 LABEL, ANSWERED = "matrix-row", "Needs changes"
 WHO = ("-c", "user.name=mgillr", "-c", "user.email=36207807+mgillr@users.noreply.github.com")   # as matrix-row.yml commits

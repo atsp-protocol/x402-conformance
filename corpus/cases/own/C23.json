@@ -1,0 +1,50 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client whose maker says that it pays for its own origin alone signs no payment when the resource of the 402 is at another origin than the address it asked",
+ "fix": "docs/FIXES.md#c23",
+ "failed_ids": [
+  "C23"
+ ],
+ "regression": {
+  "control": "ts:C23 control: a client that compares the origin pays for the address it asked and signs nothing for another one",
+  "faulty": "ts:C23 catches a client that pays whatever the 402 names",
+  "expect_failed": [
+   "C23"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "C23",
+   "check": "A client whose maker says that it pays for its own origin alone signs no payment when the resource of the 402 is at another origin than the address it asked",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "own_origin": {
+     "asked": 1,
+     "payments": 1,
+     "late": false,
+     "ended": "returned a Response with status 200"
+    },
+    "another_origin": {
+     "asked": 1,
+     "payments": 1,
+     "late": false,
+     "ended": "returned a Response with status 200"
+    },
+    "error": "the client asked an address on 127.0.0.1 and signed a payment for a resource at <url>",
+    "basis": "no rule of the pinned specification asks a client to compare the resource of a 402 with the address it asked: a warning (hardening)"
+   }
+  }
+ ]
+}

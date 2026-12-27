@@ -68,10 +68,12 @@ export class OutboundTooLarge extends Error {
  * comes back as a fetch Response. Used instead of the global fetch, which installGuard replaces. The body is read up
  * to MAX_OUTBOUND_BODY; past it the connection is destroyed and the request fails with OutboundTooLarge. */
 export function nodeSend(url: URL, init: any, cap = MAX_OUTBOUND_BODY): Promise<Response> {
+  // the TLS handshake names a host by its name alone: an address goes without one, and a URL writes an IPv6 address in brackets
+  const servername = isIP(url.hostname.replace(/^\[|\]$/g, "")) ? "" : url.hostname;
   return new Promise((resolve, reject) => {
     const req = (url.protocol === "https:" ? httpsRequest : httpRequest)(url, {
       method: init.method ?? "GET", headers: init.headers ? Object.fromEntries(new Headers(init.headers)) : {},
-      lookup: init.lookup, servername: url.hostname, signal: init.signal, agent: init.agent,
+      lookup: init.lookup, servername, signal: init.signal, agent: init.agent,
     }, (res) => {
       const chunks: Buffer[] = [];
       let size = 0, over = false;

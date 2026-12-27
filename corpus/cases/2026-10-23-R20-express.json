@@ -113,10 +113,10 @@
     },
     "retry": {
      "status": 200,
-     "settlement_ref": "double-tx-9dfd34b3-216"
+     "settlement_ref": "<text, 22 characters>"
     },
     "successful_settles": 2,
-    "first_transaction": "double-tx-63d4c71d-216",
+    "first_transaction": "<text, 22 characters>",
     "error": "the request was paid twice"
    }
   },
@@ -136,7 +136,7 @@
     },
     "successful_settles": 1,
     "settle_calls_on_retry": 1,
-    "first_transaction": "double-tx-5e6a7157-216",
+    "first_transaction": "<text, 22 characters>",
     "error": "not settled twice, but the retry lost the original result"
    }
   }

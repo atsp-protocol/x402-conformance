@@ -22,6 +22,7 @@ Thanks for helping. This project is experimental. Review happens in the open, th
 - **[Proofline](https://github.com/Optitransfer/proofline).** Scope and acceptance criteria live in `proofline.json`. A pull request that adds work outside every task's scope fails the `vv` job. Contract changes are proposed in a PR, and the owner re-signs them.
 - **Changelog.** Add `changes/<name>.md`, one entry that names its task (`XC-nnn: what changed`), instead of editing `CHANGELOG.md`; the release assembles them. CI fails a change under `src/` or `ts/**/src/` that adds none, unless a commit message says `Changelog: none - <reason>`.
 - **Downstream docs, contracts and tests.** On a pull request CI runs `python3 tools/interdeps.py --gate --base origin/<base>`. It fails when your change leaves a doc, contract or test component directly downstream neither touched nor acknowledged, and lists the rest for review. If you checked one and it needs no change, add a line `Interdeps-Ack: <component>[, <component>] - <reason>` to a commit message or the pull request body.
+- **`npx` in a clone:** inside `ts/` of a clone `npx -y x402-conformance-svm` finds that folder and not the published package, and ends with "command not found" (127). Go one folder up, or run your build: `node ts/dist/src/cli.js`.
 - **Before you push,** run the local checks:
 
       pip install ruff==0.7.4 mypy==1.13.0 pytest==8.3.5 pyyaml==6.0.2

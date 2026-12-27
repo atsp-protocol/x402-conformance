@@ -402,6 +402,161 @@
         "type": "string"
       },
       "description": "How an agent starts, for the first time or again, and what it does with a step that is not done."
+    },
+    "kinds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "how",
+        "known",
+        "unclear",
+        "none"
+      ],
+      "description": "The kinds of project this workflow knows, and how a project's kind is found. A step that a kind names is for that kind alone; a step no kind names is for all.",
+      "properties": {
+        "how": {
+          "type": "array",
+          "minItems": 1,
+          "description": "How the looks lead to one kind, to a question, or to none.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "known": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "is",
+              "looks",
+              "gives_way_to",
+              "needs",
+              "steps",
+              "templates"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,40}$"
+              },
+              "is": {
+                "type": "string",
+                "minLength": 1
+              },
+              "looks": {
+                "type": "array",
+                "minItems": 1,
+                "description": "The kind is met when one of these commands gives what it expects. Each only reads.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "finds",
+                    "command",
+                    "expect"
+                  ],
+                  "properties": {
+                    "finds": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "command": {
+                      "$ref": "#/$defs/command"
+                    },
+                    "expect": {
+                      "$ref": "#/$defs/expect"
+                    },
+                    "unsure": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Why this look alone is no proof: a kind that it alone met makes no other give way."
+                    }
+                  }
+                }
+              },
+              "gives_way_to": {
+                "type": "array",
+                "description": "The kinds beside which this one doesn't count.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "needs": {
+                "type": "array",
+                "description": "What must hold before the kind's own step starts anything of the project.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "description": "The ids of the steps that are for this kind.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "templates": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "The template a step names, and the one this kind takes in its place."
+              }
+            }
+          }
+        },
+        "unclear": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cases",
+            "look",
+            "question",
+            "when"
+          ],
+          "description": "When more than one kind is left, or none was met and look gives what it expects, the user is asked.",
+          "properties": {
+            "cases": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "look": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "command",
+                "expect"
+              ],
+              "properties": {
+                "command": {
+                  "$ref": "#/$defs/command"
+                },
+                "expect": {
+                  "$ref": "#/$defs/expect"
+                }
+              }
+            },
+            "question": {
+              "type": "string",
+              "minLength": 1
+            },
+            "when": {
+              "type": "string"
+            }
+          }
+        },
+        "none": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the user is told when the project is of no kind: nothing is changed."
+        }
+      }
     }
   },
   "$defs": {

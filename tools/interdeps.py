@@ -83,7 +83,8 @@ def tracked(root: str) -> list[str]:
         return sorted(set(files))  # a file mid-merge is listed once per stage
     out = []  # not a git tree (the tests' copies): every file, dotfiles included, outside .git and node_modules
     for d, dirs, names in os.walk(root):
-        dirs[:] = [x for x in dirs if x not in (".git", "node_modules", "__pycache__")]
+        dirs[:] = [x for x in dirs if x not in (".git", "node_modules", ".next", "__pycache__")
+                   and not os.path.exists(os.path.join(d, x, "pyvenv.cfg"))]   # nor in a Python environment
         out += [os.path.relpath(os.path.join(d, n), root) for n in names if not n.endswith((".pyc", ".pyo"))]
     return sorted(out)
 
@@ -168,7 +169,8 @@ def doc_files(root: str) -> list[str]:
 def code_flags(root: str) -> dict[str, set[str]]:
     py: set[str] = set()
     # x402conf devnet and x402conf parity hand their flags to their runners
-    for f in ("src/x402conf/cli.py", "src/x402conf/devnet/runner.py", "src/x402conf/parity/runner.py"):
+    for f in ("src/x402conf/cli.py", "src/x402conf/facilitator_command.py", "src/x402conf/devnet/runner.py",
+              "src/x402conf/parity/runner.py"):
         py.update(re.findall(r"add_argument\(\s*\"(--[a-z][a-z0-9-]*)\"", read(root, f)))
     ts_src = read(root, "ts/src/cli.ts")
     ts: set[str] = set()
@@ -178,6 +180,7 @@ def code_flags(root: str) -> dict[str, set[str]]:
     if b:
         ts.update(f"--{x}" for x in re.findall(r"\"([a-z][a-z0-9-]*)\"", b.group(1)))
     ts.update(re.findall(r"argv\.includes\(\"(--[a-z][a-z0-9-]*)\"\)", ts_src))
+    ts.update(re.findall(r"argv\[0\] === \"(--[a-z][a-z0-9-]*)\"", ts_src))
     ts.update(re.findall(r"\"(--[a-z][a-z0-9-]*)\"(?=[^\n]*\]\.includes\(argv)", ts_src))
     plugin = set(re.findall(r"addoption\(\s*\"(--[a-z][a-z0-9-]*)\"", read(root, "src/x402conf/pytest_plugin.py")))
     return {"x402conf": py | {"--help"}, "x402conf-svm": ts | {"--help"}, "pytest": plugin}
@@ -320,6 +323,16 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("agent-e2e-tests", "test", ("tests/test_agent_e2e.py",), "the agent walk's four tests"),
     ("registry-live", "code", ("tools/registry_live.py", "registry/live.json", ".github/workflows/registry-live.yml"),
      "XC-377: each entry of ours in a registry or directory with its state; the live ones are read back once a week"),
+    ("first-steps", "code", ("tools/first_steps.py", ".github/workflows/first-steps.yml"),
+     "XC-447: every address and command of the two entry pages, tried once after each release"),
+    ("workflow-parser", "code", ("tools/workflow-parser/**",),
+     "GitHub's own parser over every workflow that is run or handed out"),
+    ("fix-pages", "code", ("tools/fix_pages.py",), "the page of each release's fix texts on the site"),
+    ("pages-match", "code", ("tools/pages_match_release.py", "docs/corrections.json"),
+     "XC-480: the published site is the latest release's, with main's rows, known faults and corrected fix texts; what a page "
+     "names and no release has is said to come with the next one"),
+    ("pages-match-tests", "test", ("tests/test_pages_match_release.py",), "a tag's site, main beside it; what a page names"),
+    ("first-steps-tests", "test", ("tests/test_first_steps.py",), "what a reader meets first: pages, results, exit codes"),
     ("verifier", "code", ("verifier/verify-bundle.mjs", "docs/RESULT-BUNDLE.md"),
      "XC-397: the format of a result bundle and a verifier that shares no code with the suite"),
     ("verifier-tests", "test", ("verifier/test/**", "verifier/fixtures/**", "tests/test_result_bundle.py"),
@@ -332,6 +345,12 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "XC-425: Infinity, NaN and a version of true, the same verdicts from both languages"),
     ("watch-tests", "test", ("tests/test_watch.py",),
      "XC-379: the watch and its workflow, step by step, against a server, a repository and a gh of our own"),
+    ("row-number-tests", "test", ("tests/test_row_number.py",),
+     "XC-446: a row counts for one repository by its number; the bot, the verifier, the listing and the queue refuse another"),
+    ("agreement-promise-tests", "test", ("tests/test_agreement_promise.py",),
+     "XC-452: the owner's promise to somebody who gave their code, word for word, and the 90 days for everybody else"),
+    ("payment-record-tests", "test", ("tests/test_payment_record.py", "tests/fixtures/payment-record/**"),
+     "XC-449: the payment record for Express and FastAPI: crash, full disk, copies, wrong answers of a payment service"),
     ("ci-file-tests", "test", ("tests/test_ci_file.py",),
      "XC-375: from a report to a CI file; its steps run on a server of ours"),
     ("registry-live-tests", "test", ("tests/test_registry_live.py",), "the read-back of our entries, against stand-ins"),
@@ -367,6 +386,9 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("changelog-fragments-tests", "test", ("tests/test_changelog.py",), "the changelog fragments' tests"),
     ("catalog-walk", "code", ("tools/catalog_walk.py", "evidence/catalog-walk/**"),
      "XC-330: every check of agent/catalog.json walked on the route the catalogue names, and the record of it"),
+    ("walks", "code", ("tools/walks.py", "evidence/walks/**", "ts/test/walk-stories.ts"),
+     "XC-481: seals a round of walks, reads a walk's log and holds the rounds; the judge's run of the money stories"),
+    ("walks-tests", "test", ("tests/test_walks.py",), "a planted record for each rule of a walk and of a round"),
     ("catalog-walk-tests", "test", ("tests/test_every_route.py",), "the walk's four tests"),
     ("full-catalog-tests", "test", ("tests/test_full_catalog.py",),
      "XC-324: every public field of agent/catalog.json equals its source, one versioned shape, the same bytes everywhere"),
@@ -374,8 +396,18 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
      "the machine-readable agent surface: the adoption workflow, the check catalogue and its templates, "
      "generated by tools/agent_surface.py and checked in CI"),
     ("coverage", "code", ("tools/build_coverage.py", "tools/coverage_ledger.py", "tools/evidence_guard.py",
-                          "tools/release_gate.py", "docs/coverage-ledger.json"),
-     "the generator of the check table in docs/COVERAGE.md, the coverage ledger checker and the shared evidence guard"),
+                          "tools/release_gate.py", "tools/release_verify.py", "tools/lessons.py", "docs/lessons.json",
+                          "tools/known_faults.py", "docs/known-faults.json",
+                          "tools/readme_page.py", "docs/site/readme/**", "evidence/readme-demo/**",
+                          "docs/coverage-ledger.json"),
+     "the generator of the check table in docs/COVERAGE.md, the coverage ledger checker, the shared "
+     "evidence guard, the look at what the registries serve, the page of our own faults and the known faults of each release"),
+    ("known-faults-tests", "test", ("tests/test_known_faults.py",),
+     "XC-479: the list holds what the change logs name, every result names it, and nothing is fetched unasked, six tests"),
+    ("testbed", "code", ("testbed/**", "tools/testbed.py", ".github/workflows/testbed.yml"),
+     "XC-489: the test codebase: small projects, what a run of each has to show, the tool and the jobs that hold them"),
+    ("testbed-tests", "test", ("tests/test_testbed.py",),
+     "XC-489: every project twice, the ways the gate fails, the source of every row and what the folder covers, sixteen tests"),
     ("stamp", "code", ("tools/stamp.mjs",),
      "XC-399: makes a stamp from a signed passing url-mode run, in two commands around the owner's own signing"),
     ("monitor-tests", "test", ("tests/test_monitor.py",), "XC-400: the monitor's page agrees with its code, four tests"),
@@ -427,7 +459,7 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("ts-cli", "code", ("ts/src/cli.ts",), "the x402conf-svm CLI"),
     ("ts-suite", "code", ("ts/src/**", "ts/package.json", "ts/package-lock.json", "ts/tsconfig.json", "ts/LICENSE"),
      "the TypeScript suite, library and matchers"),
-    ("ts-tests", "test", ("ts/test/**", "ts/vitest/**", "ts/vitest.config.mjs"),
+    ("ts-tests", "test", ("ts/test/**", "ts/vitest/**", "ts/vitest.config.mjs", "ts/test-run.mjs"),
      "the TypeScript tests and the vitest matchers"),
     ("ts-examples", "code", ("ts/example/**",), "the TypeScript example servers"),
     ("ts-readme", "doc", ("ts/README.md",), "the npm package README"),
@@ -442,14 +474,16 @@ COMPONENTS: list[tuple[str, str, tuple[str, ...], str]] = [
       "tools/range_worker.py"),
      "the Docker image, the GitLab CI component, the MCP Registry, the glama manifest and Pages publishing, the "
      "directory entries, and the Cloudflare deploy kit (the hosted discovery files included)"),
-    ("mutation-matrix", "test", ("tools/mutation_matrix.py", "docs/site/mutation-matrix.json"),
-     "the mutation matrix: which faulty build each check is proven to catch, built from the catalogue, on the site"),
+    ("mutation-matrix", "test", ("tools/mutation_matrix.py", "docs/site/mutation-matrix.json", "tools/suite_mutants.py",
+      "evidence/suite-mutants.json"),
+     "the mutation matrix: which faulty build each check is proven to catch, built from the catalogue, on the site; and "
+     "the other way round, the wrong rules of the reference that no offline check sees (XC-454)"),
     ("site", "doc", ("docs/site/**",), "the project site"),
     ("lean", "code", ("lean/**", "tools/lean_axioms.py"), "the Lean models and the axiom check"),
     ("corpus-schemas", "data", ("corpus/*.schema.json",), "the corpus case and report schemas"),
     ("corpus", "data", ("corpus/**",), "the corpus of anonymised cases and its fixtures"),
     ("evidence", "data", ("evidence/**",), "hashed evidence from live and devnet runs"),
-    ("impl-matrix", "code", (".github/workflows/impl-matrix.yml",),
+    ("impl-matrix", "code", (".github/workflows/impl-matrix.yml", "tools/impl_matrix_agree.py"),
      "the implementation matrix workflow: the probe against stock servers at pinned versions, one job per evidence row"),
     ("compat-matrix", "code", ("tools/compat_matrix.py", "tools/row_from_evidence.py",
                                 "tools/maintainer_run.py", "tools/url_run.py", ".github/workflows/maintainer-run.yml",
@@ -1062,15 +1096,17 @@ def align_problems(root: str) -> list[str]:
     for o in outs:
         if not re.search(rf"(?m)^\| `{re.escape(o)}` \|", readme):
             p.append(f"README.md / docs/GUIDE.md: the Action outputs table has no row for `{o}`")
-    # current-state docs and shipped text: an F range is the devnet F1 to F6 or the offline run's F1 to its last check
-    fmax = offline_fmax(root)
+    # current-state docs and shipped text: an F range is the devnet F1 to F6 or the offline run's F1 to its last check; or the
+    # line names exactly the checks that the offline run asks, its gaps left out (F1-F15, F20-F24)
+    offline = offline_fs(root)
+    fmax = max(offline, default=0)
     for path in CURRENT + RANGE_TEXTS:
         text = read(root, path)
         if path == "docs/COVERAGE.md":
             text = re.sub(r"<!-- generated from.*?<!-- end generated -->", "", text, flags=re.S)
         for n, line in enumerate(text.splitlines(), 1):
             for m in re.finditer(r"(?<![A-Za-z0-9])F1(?:-| to )F(\d+)\b", line):
-                if int(m.group(1)) not in (6, fmax):
+                if int(m.group(1)) not in (6, fmax) and named_fs(line) != offline:
                     p.append(f"{path}:{n}: names {m.group(0)}; the offline self-test is F1 to F{fmax} and devnet F1 to F6")
         p += stale_proposed(root, path, text, st["signed"])
     a, b = unreleased(ch)
@@ -1081,13 +1117,23 @@ def align_problems(root: str) -> list[str]:
     return p
 
 
+def named_fs(line: str) -> set[int]:
+    """The numbers of the F checks that a line names: F1-F15 and F1 to F15 are fifteen of them, F3a is F3."""
+    ends = re.findall(r"(?<![A-Za-z0-9])F(\d+)a?(?:(?:-| to )F(\d+))?\b", line)
+    return {n for a, b in ends for n in range(int(a), int(b or a) + 1)}
+
+
 def offline_fmax(root: str) -> int:
-    """The last numbered F check `x402conf offline` runs, read from harness.check_safety: its result titles ("F3 ...")
-    and its _fN( calls. A catalogue check no mode runs (F16 in 1.7.0) does not extend the range."""
+    """The last numbered F check `x402conf offline` runs. A catalogue check no mode runs (F16 in 1.7.0) does not extend it."""
+    return max(offline_fs(root), default=0)
+
+
+def offline_fs(root: str) -> set[int]:
+    """The numbered F checks `x402conf offline` runs, read from harness.check_safety: its result titles ("F3 ...") and its
+    _fN( calls."""
     src = read(root, "src/x402conf/harness.py")
     body = src.split("\ndef check_safety(", 1)[1].split("\ndef ", 1)[0] if "\ndef check_safety(" in src else ""
-    ids = {int(n) for n in re.findall(r'"F(\d+)a? ', body) + re.findall(r"\b_f(\d+)a?\(", body)}
-    return max(ids, default=0)
+    return {int(n) for n in re.findall(r'"F(\d+)a? ', body) + re.findall(r"\b_f(\d+)a?\(", body)}
 
 
 def anchors(text: str) -> set[str]:

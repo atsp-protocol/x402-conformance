@@ -19,7 +19,7 @@ EVM = {
     "network": "eip155:84532",
     "amount": "10000",
     "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-    "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+    "payTo": "0x789Df09f16803E86c01b6DF944eDB852504a1510",
     "maxTimeoutSeconds": 60,
     "extra": {"name": "USDC", "version": "2"},
 }
@@ -75,7 +75,9 @@ class PayTo(unittest.TestCase):
         self.assertEqual(warned(SOLANA), [])
 
     def test_other_schemes_and_networks_are_left_alone(self) -> None:
-        for change in ({"scheme": "upto"}, {"network": "stellar:testnet"}, {"network": "xrpl:1"}, {"network": "base"}):
+        # upto and batch-settlement pay to the payTo too: tests/test_dead_pay_to.py holds that they are warned of
+        for change in ({"scheme": "a-scheme-of-its-own"}, {"network": "stellar:testnet"}, {"network": "xrpl:1"},
+                       {"network": "base"}):
             self.assertEqual(warned({**EVM, "payTo": "hello", **change}), [], change)
 
     def test_the_verdict_and_the_exit_code_stay(self) -> None:

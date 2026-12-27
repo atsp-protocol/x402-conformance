@@ -34,13 +34,13 @@
     "paid": {
      "status": 200,
      "marked": false,
-     "cache_control": "public, max-age=60",
+     "cache_control": "<text, 18 characters>",
      "vary": null
     },
     "unpaid_after": {
      "status": 200,
      "from_cache": true,
-     "body": "{\"content\":\"paid content\",\"serial\":1}"
+     "body": "<text, 37 characters>"
     },
     "error": "an unpaid request for the same URL got 200 from the cache: the paid response leaked"
    }

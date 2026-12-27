@@ -8,12 +8,14 @@ import io
 import json
 import os
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
+
+from tests.ports import free_port
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
@@ -22,6 +24,18 @@ import attestation as A  # noqa: E402
 import auto_listing as AL  # noqa: E402
 import maintainer_run as MR  # noqa: E402
 from x402conf import spec  # noqa: E402
+
+NUMBER, OWNER = 101, 202   # what GitHub writes into the certificate for the example's repository (XC-446)
+
+
+def give_number(root: str, slug: str, repo: str) -> None:
+    """The entry that binds a row to its repository's number, as a person adds it."""
+    p = os.path.join(root, "matrix", "repository-numbers.json")
+    with open(p, encoding="utf-8") as f:
+        book = json.load(f)
+    book[slug] = {"repository": repo, "repository_number": NUMBER, "owner_number": OWNER}
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(book, f, indent=1)
 
 TOOLS = os.path.join(ROOT, "tools")
 SLUG = "example-pay"
@@ -66,6 +80,7 @@ def verified(commit: str, run: dict, **over: object) -> dict:
     text = json.dumps(run, sort_keys=True)
     doc = {"schema": A.SUITE_RUN, "slug": SLUG, "verified_at": "2026-12-11", "signer": "suite-workflow",
            "signer_digest": commit, "runner": "github-hosted", "source_repository": REPO,
+           "source_repository_number": str(NUMBER), "source_owner_number": str(OWNER),
            "run": REPO_URL + "/actions/runs/1", "suite_status": "current",
            "pinned": {"commit": commit, "version": "1.7.0", "expected": "1.7.0"},
            "run_sha256": hashlib.sha256(text.encode()).hexdigest(), "run_json": text}
@@ -85,6 +100,7 @@ def make_root(git: bool = False) -> tuple[str, str]:
         shutil.copy(os.path.join(ROOT, f), os.path.join(root, f))
     with open(os.path.join(root, AL.ROWS, f"{SLUG}.json"), "w") as f:
         json.dump(row_doc(), f)
+    give_number(root, SLUG, REPO)
     commit = "a" * 40
     if git:
         g = ["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
@@ -523,6 +539,7 @@ d = hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest()
 # The issuer and the signer workflow are the tool's own constants (tools/attestation.py ISSUER, SIGNER_WORKFLOW).
 cert = {{"issuer": os.environ["X402_STUB_ISSUER"], "buildSignerURI": os.environ["X402_STUB_SIGNER"] + "@" + c,
         "buildSignerDigest": c, "runnerEnvironment": "github-hosted", "sourceRepositoryURI": url,
+        "sourceRepositoryIdentifier": "101", "sourceRepositoryOwnerIdentifier": "202",
         "runInvocationURI": url + "/actions/runs/1/{MARK}"}}
 print(json.dumps([{{"verificationResult": {{"signature": {{"certificate": cert}}, "statement": {{
     "subject": [{{"name": "run.json", "digest": {{"sha256": d}}}}]}}}}, "note": "{MARK}"}}]))
@@ -872,12 +889,6 @@ FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 REPOSITORY_URL = HOST + AL.REPOSITORY
 
 
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
-
-
 def have_docker() -> bool:
     try:
         return subprocess.run(["docker", "info"], capture_output=True, timeout=30).returncode == 0
@@ -940,7 +951,8 @@ class Demos(unittest.TestCase):
         pin = json.load(open(os.path.join(root, AL.PIN)))
         run = {**run, "suite": {**run["suite"], "repository": AL.REPOSITORY, "commit": commit, "version": "1.7.0"}}
         row = json.load(open(os.path.join(FIXTURES, slug, "row.json")))
-        doc = {**verified(commit, run, slug=slug, source_repository=AL.REPOSITORY),
+        doc = {**verified(commit, run, slug=slug, source_repository=AL.REPOSITORY,
+                          source_repository_number=str(row["repo_id"])),
                "run": REPOSITORY_URL + "/actions/runs/1"}
         return AL.eligibility(row, doc, pin, commit, root)
 
@@ -996,7 +1008,9 @@ class Demos(unittest.TestCase):
                                             "version": "1.7.0"}}
                     doc = os.path.join(root, "verified.json")
                     with open(doc, "w") as f:
-                        json.dump({**verified(commit, run, slug=slug, source_repository=AL.REPOSITORY),
+                        number = json.load(open(os.path.join(FIXTURES, slug, "row.json")))["repo_id"]
+                        json.dump({**verified(commit, run, slug=slug, source_repository=AL.REPOSITORY,
+                                              source_repository_number=str(number)),
                                    "run": REPOSITORY_URL + "/actions/runs/1"}, f)
                     env = {**os.environ, "PATH": stub + os.pathsep + os.environ.get("PATH", "")}
                     p = subprocess.run([sys.executable, os.path.join(TOOLS, "auto_listing.py"), "check", "--row-file",
@@ -1171,7 +1185,7 @@ if __name__ == "__main__":
 
 
 # ---------------------------------------------------------------- XC-210: accepted releases and tag objects
-R18, R17 = "2" * 40, "1" * 40                    # the v1.8.0 and v1.7.0 release commits
+R18, R17, R19 = "2" * 40, "1" * 40, "3" * 40       # the v1.8.0, v1.7.0 and v1.9.0 release commits
 T18, T17, V1 = "c" * 40, "d" * 40, "e" * 40      # their annotated tag objects, and v1's (on v1.8.0)
 
 
@@ -1186,6 +1200,17 @@ def pin_two(root: str, until17: str) -> dict:
     return pin
 
 
+def pin_three(root: str, until17: str) -> dict:
+    """XC-459: v1.9.0 pinned two days after v1.8.0: v1.7.0 stands third, with the date it had."""
+    pin = pin_two(root, until17)
+    pin["accepted"][0]["until"] = "2027-01-21"
+    pin["accepted"].insert(0, {"tag": "v1.9.0", "commit": R19, "tag_object": "a" * 40, "v1_tag_object": None, "until": None})
+    pin.update({"tag": "v1.9.0", "commit": R19, "version": "1.9.0"})
+    with open(os.path.join(root, AL.PIN), "w", encoding="utf-8") as f:
+        json.dump(pin, f)
+    return pin
+
+
 def fake_gh(digest: str, ref: str, signer: str = A.SIGNER_WORKFLOW, repo: str = REPO):
     """gh attestation verify as the spike saw it for an outside caller: it passes only when --signer-digest is the
     certificate's digest and the signer workflow is the suite's."""
@@ -1195,6 +1220,7 @@ def fake_gh(digest: str, ref: str, signer: str = A.SIGNER_WORKFLOW, repo: str = 
         sha = hashlib.sha256(open(path, "rb").read()).hexdigest()
         cert = {"issuer": A.ISSUER, "buildSignerURI": f"{HOST}{signer}@{ref}", "buildSignerDigest": digest,
                 "runnerEnvironment": "github-hosted", "sourceRepositoryURI": f"{HOST}{repo}",
+                "sourceRepositoryIdentifier": str(NUMBER), "sourceRepositoryOwnerIdentifier": str(OWNER),
                 "runInvocationURI": f"{HOST}{repo}/actions/runs/1/attempts/1"}  # GitHub's form: run and attempt
         return [{"verificationResult": {"signature": {"certificate": cert},
                                         "statement": {"subject": [{"digest": {"sha256": sha}}]}}}]
@@ -1210,8 +1236,8 @@ class _Signed(unittest.TestCase):
         self.f = os.path.join(self.root, "run.json")
 
     def signed(self, digest: str, ref: str, suite_commit: str, version: str, now: str, until17: str = "2099-01-01",
-               **kw: str) -> dict:
-        pin = pin_two(self.root, until17)
+               pinned: Any = None, **kw: str) -> dict:
+        pin = (pinned or pin_two)(self.root, until17)
         run = run_doc(suite_commit, suite={"repository": AL.REPOSITORY, "commit": suite_commit, "version": version})
         if AL.release_of(run) and AL.release_of(run) > AL.LAST_WITHOUT_RUN:  # type: ignore[operator]
             run["run"] = {"id": "1", "attempt": "1", "started": "2026-12-20T00:00:00Z"}  # XC-230: the release writes it
@@ -1237,6 +1263,16 @@ class Grace(_Signed):
         doc = self.signed(T17, "refs/tags/v1.7.0", R17, "1.7.0", "2026-12-20", until17="2000-01-01")
         self.assertEqual(doc["signer"], "project-workflow")
         self.assertNotEqual(AL.eligibility(row_doc(), doc, self.pin, R18, self.root), [])
+
+    def test_a_run_signed_two_releases_back_is_listed_until_its_own_date(self) -> None:
+        for digest, tag, commit in ((T17, "v1.7.0", R17), (T18, "v1.8.0", R18)):
+            with self.subTest(tag):
+                doc = self.signed(digest, f"refs/tags/{tag}", commit, tag[1:], "2027-01-19", until17="2027-01-19",
+                                  pinned=pin_three)
+                self.assertEqual((doc["signer"], doc["suite_status"], doc["tested_with"]), ("suite-workflow", "current", tag))
+                self.assertEqual(AL.eligibility(row_doc(), doc, self.pin, R19, self.root), [])
+        doc = self.signed(T17, "refs/tags/v1.7.0", R17, "1.7.0", "2027-01-20", until17="2027-01-19", pinned=pin_three)
+        self.assertEqual(doc["signer"], "project-workflow")
 
     def test_the_merge_path_never_takes_expect_commit(self) -> None:
         p = subprocess.run([sys.executable, os.path.join(TOOLS, "auto_listing.py"), "merge", "--expect-commit", R18,

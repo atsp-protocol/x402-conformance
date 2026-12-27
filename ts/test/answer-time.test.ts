@@ -14,7 +14,7 @@ test("the time of an answer holds no pause of the paced fetch", async (t) => {
   for (const n of [1, 2, 3]) got.push(await fetch402(`https://seller.example/${n}`, { fetch: paced }));
   assert.deepEqual(got.map((a) => a.ms), [200, 300, 10_500]);
   assert.deepEqual(got.map((a) => check402(a).find((c) => c.check === P12)?.pass), [true, true, false]);
-  assert.deepEqual(paced.requests.map((r) => r.waited_ms), [0, 10_800, 10_700]);
+  assert.deepEqual(paced.requests.map((r) => r.waited_ms), [0, 11_000, 11_000], "the whole pause, counted from the answer before it");
   // a fetch that is not paced is measured as before
   assert.equal((await fetch402("https://seller.example/4", { fetch: seller })).ms, 400);
 });

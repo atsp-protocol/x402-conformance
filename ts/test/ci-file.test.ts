@@ -26,8 +26,14 @@ test("ci-file writes the same workflow as the Python CLI from the same report", 
     ...(["C1", "D1", "G1", "X1", "R1", "F1", "S5", "P3", "R24", "U1"].flatMap((c) => ["self-test", "resource-402", "resource-server", "facilitator-supported"]
       .map((k) => rep(k, k === "resource-server" ? "http://127.0.0.1:4020/paid" : url, { results: [{ check: `${c} x`, pass: true }] })))),
     rep("self-test", "x", { subject: "client" }), rep("resource-402", url, { evidence: "x", provenance: { run: { options: { method: "POST" } } } }),
+    ...[{ method: "post", body: true, facilitator_env: ["PAY_URL"], one_route: true }, { method: "TRACE" }, { method: "POST", executed: "x" }, { method: "GET" }, { method: 7 }, { facilitator_env: ["PAY_URL", "B2"] }, { facilitator_env: "PAY_URL" }, { facilitator_env: ["A; curl x"] }, { facilitator_env: ["A\n"] },
+      { facilitator_env: [] }, { facilitator_is: true, let_out: true }, { facilitator_is: "https://x.example" }, { network: "eip155:84532", offers: ["eip155:31337"] }, { network: "auto" }, { network: "eip155:8453" },
+      { cheap: "http://127.0.0.1:4020/a", expensive: "http://127.0.0.1:4020/b" }, { cheap: "http://127.0.0.1:4020/a" }, { cheap: "http://127.0.0.1/$&" }, { one_route: true, pays_for_a_time: true, private_goods: true }, { sign_in_opens_the_path: true }, { one_route: false },
+      { one_route: "true" }, { executed: "x", by_query: "y", status_route: ["201=z"], executed_too: 1 }, { cheap: null }]
+      .map((options) => rep("resource-server", "http://127.0.0.1:4020/paid", { provenance: { run: { options } } })),
     rep("constructor", url), { mode: "constructor", results: [] },
-    { mode: "resource-advertised", results: [] }, [], {}, null, "x"];
+    { mode: "resource-advertised", results: [] },
+    rep("resource-402", url, { mode: "resource-advertised", results: [{ check: "P17 x", pass: true }] }), [], {}, null, "x"];
   try {
     // every case through the code of both, Python started once for all of them; the commands themselves on a few below
     const cases = docs.flatMap((doc) => [false, true].map((gitlab) => ({ doc, gitlab })));

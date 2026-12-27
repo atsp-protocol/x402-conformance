@@ -1,6 +1,7 @@
 // R19, upfront and escrow flows: a server on @x402/core behind the facilitator double on loopback, on Solana devnet
 // and Base Sepolia. The control runs the resource only behind a passed check; each faulty build is caught. The probe
 // reads the server's own execution count, so a resource that ran behind a refusal is graded, not only inferred.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startDouble } from "../src/double.js";
@@ -51,7 +52,8 @@ for (const [name, net] of NETS) {
   test(`R19 control: a route with no upfront or escrow offer grades nothing and fails, ${name}`, async () => {
     const { r, d } = await run("", net, "/authorization");
     assert.equal(r.pass, false);
-    assert.equal(r.status, "unsupported");
+    assert.equal(r.status, "not_applicable", "the 402 was read and offers no such flow: the check does not apply");
+    assert.match(d.reason, /does not declare an upfront or escrow payment flow/);
     assert.equal(d.declared_flow, null);
   });
   test(`R19 control: a URL that is not a paid route grades nothing and fails, ${name}`, async () => {

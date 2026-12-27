@@ -16,11 +16,11 @@
    "R22"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "typescript",
   "sdk": "@x402/core",
-  "sdk_version": "2.34.0"
+  "sdk_version": "2.35.0"
  },
  "results": [
   {
@@ -30,7 +30,7 @@
    "severity": "error",
    "detail": {
     "cases": {
-     "created": {
+     "<member 1, 7 characters>": {
       "expected": 201,
       "graded": true,
       "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
@@ -47,13 +47,13 @@
       "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
       "status": 200,
       "headers": {
-       "content-location": ""
+       "<member 1, 16 characters>": ""
       },
       "settle_calls": 1,
       "charged": 1
      }
     },
-    "error": "created: answered 200, the handler status is 201; accepted: answered 200, the handler status is 202"
+    "error": "<word>: answered 200, the handler status is 201; accepted: answered 200, the handler status is 202"
    }
   }
  ]

@@ -1,0 +1,97 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client pays an offer that stands in `PAYMENT-REQUIRED` alone, with an empty body",
+ "fix": "docs/FIXES.md#c19",
+ "failed_ids": [
+  "C19"
+ ],
+ "regression": {
+  "control": "ts:C19 control: the stock SDK client pays the offer in the header alone and gives an error for each broken 402",
+  "faulty": "ts:C19 catches a client that reads the offer from the body alone",
+  "expect_failed": [
+   "C19"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "C19",
+   "check": "A client pays an offer that stands in `PAYMENT-REQUIRED` alone, with an empty body",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "cases": [
+     {
+      "case": "<text, 11 characters>",
+      "requests": 1,
+      "payments": 0,
+      "client_error": "<text, 28 characters>",
+      "status": "fail",
+      "error": "the client did not pay it, and paid the same offer when the body held it too"
+     },
+     {
+      "case": "<text, 7 characters>",
+      "requests": 1,
+      "payments": 0,
+      "client_error": "<text, 28 characters>",
+      "status": "pass"
+     },
+     {
+      "case": "<text, 10 characters>",
+      "requests": 1,
+      "payments": 0,
+      "client_error": "<text, 18 characters>",
+      "status": "pass"
+     },
+     {
+      "case": "<text, 8 characters>",
+      "requests": 1,
+      "payments": 0,
+      "client_error": "<text, 18 characters>",
+      "status": "pass"
+     },
+     {
+      "case": "<text, 15 characters>",
+      "requests": 1,
+      "payments": 0,
+      "client_error": "<text, 18 characters>",
+      "status": "pass"
+     },
+     {
+      "case": "<text, 13 characters>",
+      "requests": 1,
+      "payments": 0,
+      "client_error": "<text, 25 characters>",
+      "status": "pass"
+     },
+     {
+      "case": "<text, 9 characters>",
+      "requests": 1,
+      "payments": 0,
+      "client_error": "<text, 25 characters>",
+      "status": "pass"
+     },
+     {
+      "case": "<text, 16 characters>",
+      "requests": 1,
+      "payments": 0,
+      "client_error": "<text, 25 characters>",
+      "status": "pass"
+     }
+    ],
+    "error": "the offer in PAYMENT-REQUIRED alone, with an empty body: the client did not pay it, and paid the same offer when the body held it too",
+    "basis": "no rule of the pinned specification says what a client does with a 402 it can't read: a warning (hardening)"
+   }
+  }
+ ]
+}

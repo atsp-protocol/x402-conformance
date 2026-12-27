@@ -229,20 +229,22 @@ class Partition(Case):
             for t in vv.CONTRACT["tasks"]:
                 got = [u for p in parts for u in p if u["id"] == t["id"]]
                 if t["id"] in pieces:
-                    self.assertEqual([[c["id"] for c in u["criteria"]] for u in sorted(got, key=vv.uid)], pieces[t["id"]])
+                    got.sort(key=lambda u: int(u["piece"].rpartition("/")[2]))   # by number: the tenth comes after the second
+                    self.assertEqual([[c["id"] for c in u["criteria"]] for u in got], pieces[t["id"]])
                 else:
                     self.assertEqual(got, [t], t["id"])
             self.assertEqual(parts, [vv.partition(vv.CONTRACT["tasks"], i, n, costs, pieces) for i in range(n)])
 
-    def test_the_committed_file_names_xc_02_alone(self) -> None:
-        pieces = vv.load_pieces()
-        self.assertEqual(list(pieces), ["XC-02"])
+    def test_the_committed_file_names_the_tasks_that_take_longer_than_ten_minutes(self) -> None:
+        pieces, costs = vv.load_pieces(), vv.load_costs()[0] or {}
+        self.assertEqual(sorted(pieces), ["XC-02", "XC-501", "XC-526", "XC-588"])
         self.assertEqual(vv.pieces_problems(vv.CONTRACT["tasks"], pieces), [])
-        self.assertGreater(len(pieces["XC-02"]), 1)
-        costs = vv.load_costs()[0] or {}
-        self.assertNotIn("XC-02", costs, "its pieces have the costs")
-        for k in range(1, len(pieces["XC-02"]) + 1):
-            self.assertIn(f"XC-02/{k}", costs)
+        for task, parts in pieces.items():
+            with self.subTest(task):
+                self.assertGreater(len(parts), 1)
+                self.assertNotIn(task, costs, "its pieces have the costs")
+                self.assertGreater(sum(costs[f"{task}/{k}"] for k in range(1, len(parts) + 1)), 600)
+        self.assertEqual({k: v for k, v in costs.items() if v > 600}, {}, "one that alone sets the time of the run")
 
     def test_without_pieces_the_split_is_that_of_xc_126(self) -> None:
         def longest_first(tasks: list[dict[str, Any]], n: int, costs: dict[str, float]) -> list[list[str]]:
@@ -335,9 +337,9 @@ class Workflow(unittest.TestCase):
         steps = "\n".join(str(s) for s in self.jobs["vv-shard"]["steps"])
         self.assertNotIn("download-artifact", steps, "a shard uses nothing that another job made")
 
-    def test_the_matrix_has_18_shards_and_no_timeout_was_raised(self) -> None:
-        self.assertEqual(self.jobs["vv-shard"]["strategy"]["matrix"]["shard"], list(range(18)))
-        self.assertEqual(vv.ci_shard_count(), 18)
+    def test_the_matrix_has_72_shards_and_no_timeout_was_raised(self) -> None:
+        self.assertEqual(self.jobs["vv-shard"]["strategy"]["matrix"]["shard"], list(range(72)))
+        self.assertEqual(vv.ci_shard_count(), 72)
         for name, most in self.LIMITS.items():
             self.assertLessEqual(self.jobs[name]["timeout-minutes"], most, name)
         for name, job in self.jobs.items():

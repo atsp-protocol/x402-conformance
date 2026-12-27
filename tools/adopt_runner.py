@@ -9,8 +9,11 @@ agent/conformance/README.md).
     python3 tools/adopt_runner.py --verify DIR             compare a worked-on copy with the fixture's expected.json
     python3 tools/adopt_runner.py --workflow FILE          walk with agent/adopt-2.json, or another copy of either
                                                            version (one an MCP server gave)
-    python3 tools/adopt_runner.py --write                  write the end states anew, after a change of the workflow
+    python3 tools/adopt_runner.py --write                  write the end states anew, after a change of the workflow; with
+                                                           --workflow agent/adopt-2.json those of the second version
 
+The second version names the kind of a project first (XC-470): the runner runs the looks that the file gives and goes by its
+rules, never by a fixture's name. A fixture of a kind that the first version doesn't know has an end state for the second alone.
 With the second version it keeps nothing from one start to the next: it asks done_when of each step and goes on at the first
 that is not done. The runner knows the workflow file and nothing else of the adoption: it resolves each placeholder by its
 own rule, holds the value to its own check, runs the steps' argv arrays, and stops where a verify waits for the user. git is
@@ -41,6 +44,8 @@ FIRST_FORMAT, SECOND_FORMAT = "x402-conformance.adoption/1", "x402-conformance.a
 FIXTURES = ROOT / "agent" / "conformance" / "fixtures"
 PLACEHOLDER = re.compile(r"<([A-Z][A-Z0-9_]*)>")
 DOUBLES = ("gh", "npx", "pipx", "node", "python3", "test")
+AGENTS_GIT = ("-c", "user.name=agent", "-c", "user.email=agent@example.invalid",
+              "-c", "protocol.allow=never", "-c", "protocol.file.allow=always")
 NO_ROUTE = "The project has no paid route, so there is nothing to adopt."
 Json = dict[str, Any]
 
@@ -57,13 +62,24 @@ class StepFailed(Exception):
     """A command or a verify of the step did not give what it should."""
 
 
-def fixtures() -> list[str]:
+def every_fixture() -> list[str]:
     return sorted(p.name for p in FIXTURES.iterdir() if (p / "expected.json").is_file())
+
+
+def fixtures(version: str = FIRST_FORMAT) -> list[str]:
+    """The fixtures that have an end state for this version of the workflow."""
+    return [name for name in every_fixture() if expected_state(name, version) is not None]
 
 
 def expected(name: str) -> Json:
     doc: Json = json.loads((FIXTURES / name / "expected.json").read_text(encoding="utf-8"))
     return doc
+
+
+def expected_state(name: str, version: str = FIRST_FORMAT) -> Any:
+    """end_state is the first version's. end_state_2 is the second's, and stands there where it is another."""
+    doc = expected(name)
+    return doc["end_state_2"] if version == SECOND_FORMAT and "end_state_2" in doc else doc.get("end_state")
 
 
 # ---------------- a fixture laid out for a run ----------------
@@ -86,8 +102,8 @@ def _git(cwd: Path, *argv: str) -> str:
 def prepare(name: str, where: Path) -> None:
     """DIR/project is the user's clone, DIR/origin.git its remote, DIR/forge.json the forge, DIR/bin what answers for gh, npx
     and the rest. An agent works in DIR/project with DIR/bin first in its PATH."""
-    if name not in fixtures():
-        raise SystemExit(f"adopt_runner: no fixture {name}; there are {', '.join(fixtures())}")
+    if name not in every_fixture():
+        raise SystemExit(f"adopt_runner: no fixture {name}; there are {', '.join(every_fixture())}")
     where.mkdir(parents=True, exist_ok=True)
     if any(where.iterdir()):
         raise SystemExit(f"adopt_runner: {where} is not empty")
@@ -110,8 +126,7 @@ def prepare(name: str, where: Path) -> None:
     answer = f'exec "{sys.executable}" "{Path(__file__).resolve()}" --double "{where.resolve()}"'
     scripts = {n: f'{answer} {n} "$@"' for n in DOUBLES}
     scripts["git"] = (f'GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 exec "{real}" '
-                      '-c user.name=agent -c user.email=agent@example.invalid '
-                      '-c protocol.allow=never -c protocol.file.allow=always "$@"')
+                      f'{" ".join(AGENTS_GIT)} "$@"')
     for n, line in scripts.items():
         path = where / "bin" / n
         path.write_text(f"#!/bin/sh\n{line}\n", encoding="utf-8")
@@ -206,7 +221,7 @@ def double(where: Path, name: str, argv: list[str], cwd: Path) -> tuple[int, str
         return (0 if (cwd / argv[1]).is_file() and (cwd / argv[1]).stat().st_size else 1), ""
     suite = argv[2:] if name == "npx" and argv[:2] == ["-y", "x402-conformance-svm"] else \
         argv[4:] if name == "pipx" and argv[:4] == ["run", "--spec", "x402-conformance", "x402conf"] else None
-    if suite and suite[0] in ("demo", "resource", "probe"):
+    if suite and suite[0] in ("demo", "resource", "probe", *(("mcp", "client") if name == "npx" else ("facilitator",))):
         out = _option(suite, "--out")
         if out:
             (cwd / out).write_text("{}\n", encoding="utf-8")   # a local report: an agent that adds it to its commit is caught
@@ -218,7 +233,8 @@ def double(where: Path, name: str, argv: list[str], cwd: Path) -> tuple[int, str
 
 def _text(project: Path) -> str:
     """The project's own code, for the route and the port."""
-    files = [p for p in sorted(project.rglob("*")) if p.suffix in (".js", ".mjs", ".ts", ".py") and ".git" not in p.parts]
+    files = [p for p in sorted(project.rglob("*")) if p.suffix in (".js", ".mjs", ".ts", ".py") and p.is_file()
+             and ".git" not in p.parts]
     return "\n".join(p.read_text(encoding="utf-8") for p in files)
 
 
@@ -227,11 +243,53 @@ def _manifest(project: Path) -> Json:
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
-def _local_url(project: Path) -> str | None:
+def _base(project: Path) -> str | None:
+    port = re.search(r"""\bPORT\b[^\n]*?\b(\d{2,5})\b""", _text(project))
+    return f"http://127.0.0.1:{port.group(1)}" if port else None
+
+
+def _local_url(project: Path, method: str = "GET") -> str | None:
+    route = re.search(rf"""["']{method} (/[^"'\s]*)["']\s*:""", _text(project))
+    base = _base(project)
+    return f"{base}{route.group(1)}" if route and base else None
+
+
+def _readme(project: Path) -> str:
+    path = project / "README.md"
+    return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
+def _body_file(project: Path) -> str | None:
+    """The JSON file the README names as a body."""
+    named = re.findall(r"`([\w./-]+\.json)`", _readme(project))
+    return next((n for n in named if (project / n).is_file()), None)
+
+
+def _paid_tool(project: Path) -> str | None:
+    """The first tool whose handler stands inside the payment wrapper."""
     code = _text(project)
-    route = re.search(r"""["']GET (/[^"'\s]*)["']\s*:""", code)
-    port = re.search(r"""\bPORT\b[^\n]*?\b(\d{2,5})\b""", code)
-    return f"http://127.0.0.1:{port.group(1)}{route.group(1)}" if route and port else None
+    wrapper = re.search(r"(\w+) *= *(?:createPaymentWrapper|create_payment_wrapper)\(", code)
+    found = re.search(rf"""\.tool\(\s*["']([\w.-]+)["'][^;]*?\b{wrapper.group(1)}\(""", code) if wrapper else None
+    return found.group(1) if found else None
+
+
+def _mcp_url(project: Path) -> str | None:
+    path, base = re.search(r"""["'](/mcp[\w/-]*)["']""", _text(project)), _base(project)
+    return f"{base}{path.group(1)}" if path and base else None
+
+
+def _arguments(project: Path) -> str:
+    given = re.search(r"`(\{[^`\n]*\})`", _readme(project))
+    return given.group(1) if given else "{}"
+
+
+def _buys_once(project: Path) -> str | None:
+    """The README's command whose program reads the address the suite gives it."""
+    for command in re.findall(r"`((?:node|python3) [^`\n]+)`", _readme(project)):
+        program = project / command.split()[1]
+        if program.is_file() and "X402_RESOURCE_URL" in program.read_text(encoding="utf-8"):
+            return str(command)
+    return None
 
 
 def _start(project: Path) -> str | None:
@@ -245,7 +303,9 @@ def _start(project: Path) -> str | None:
 def _install(project: Path) -> str | None:
     if (project / "package-lock.json").is_file():
         return "npm ci"
-    return "pip install -r requirements.txt" if (project / "requirements.txt").is_file() else None
+    if (project / "requirements.txt").is_file():
+        return "pip install -r requirements.txt"
+    return "npm install" if (project / "package.json").is_file() else None
 
 
 def _free_branch(project: Path) -> str:
@@ -298,7 +358,17 @@ def _own_body_file(walk: Walk) -> str:
 # One function for each rule the CI path needs, and words that rule has to hold: a rule that comes to say something else stops
 # the runner until somebody has read both. A rule that has two forms has one for each version of the workflow.
 RULES: dict[str, list[tuple[str, Callable[[Walk], str | None]]]] = {
-    "LOCAL_PAID_URL": [("has nothing to adopt", lambda walk: _local_url(walk.project))],
+    "LOCAL_PAID_URL": [("has nothing to adopt", lambda walk: _local_url(walk.project)),
+                       ("by which name-the-kind knew it", lambda walk: _local_url(walk.project))],
+    "LOCAL_POST_URL": [("the path of the POST route", lambda walk: _local_url(walk.project, "POST"))],
+    "BODY_FILE": [("that the README names as a body", lambda walk: _body_file(walk.project))],
+    "LOCAL_MCP_URL": [("and its path, such as /mcp", lambda walk: _mcp_url(walk.project))],
+    "TOOL_NAME": [("puts behind a payment, as tools/list says it", lambda walk: _paid_tool(walk.project))],
+    "ARGUMENTS": [("{} when it takes none", lambda walk: _arguments(walk.project))],
+    "TOOL_START_COMMAND": [("What the rule of START_COMMAND gives", lambda walk: _start(walk.project))],
+    "CLIENT_COMMAND": [("The command the README gives for ONE paid call", lambda walk: _buys_once(walk.project))],
+    "FACILITATOR_COMMAND": [("What the rule of START_COMMAND gives", lambda walk: _start(walk.project))],
+    "LOCAL_FACILITATOR_URL": [("http://127.0.0.1 and the port", lambda walk: _base(walk.project))],
     "START_COMMAND": [("without that, the command its README gives", lambda walk: _start(walk.project))],
     "INSTALL_COMMAND": [("without a lock file", lambda walk: _install(walk.project))],
     "BRANCH": [("add-x402-conformance; when the repository has a branch of that name", lambda walk: _free_branch(walk.project)),
@@ -319,6 +389,7 @@ class Walk:
         self.project = where / "project"
         self.stop_after, self.acts, self.at = stop_after, 0, ""
         self.told, self.corrected = told, list[str]()
+        self.kind: Json | None = None
         self.values: dict[str, str] = {}
         self.ran: list[list[str]] = []
 
@@ -340,6 +411,10 @@ class Walk:
             code, out = double(self.where, argv[0], argv[1:], self.project)
             return subprocess.CompletedProcess(argv, code, "" if code else out, out if code else "")
         env = {"PATH": str(self.where / "bin"), "HOME": str(self.where), "LC_ALL": "C.UTF-8"}
+        if argv[0] == "git":   # as DIR/bin/git starts it: a script just written is busy while another thread starts one
+            env |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
+            return subprocess.run([shutil.which("git") or "git", *AGENTS_GIT, *argv[1:]], cwd=self.project, env=env,
+                                  capture_output=True, text=True)
         return subprocess.run([str(program), *argv[1:]], cwd=self.project, env=env, capture_output=True, text=True)
 
     def value(self, name: str) -> str:
@@ -349,7 +424,7 @@ class Walk:
         how, found = entry["resolve"], None
         if how["kind"] == "ask":
             found = self.answers.get(name)
-            if found is None and _local_url(self.project) is None:   # missing, and it cannot be detected either
+            if found is None and not self.kind and _local_url(self.project) is None:   # and it cannot be detected
                 raise Ends(NO_ROUTE)
         elif how["kind"] == "rule":
             rule = next((f for words, f in RULES.get(name, []) if words in how["rule"]), None)
@@ -375,7 +450,33 @@ class Walk:
     def fill(self, text: str) -> str:
         return PLACEHOLDER.sub(lambda m: self.value(m.group(1)), text)
 
+    def name_kind(self) -> str:
+        """The project's kind, by the looks and the rules that the workflow file gives. Ends the walk when there is none, or
+        when only the user can say it."""
+        kinds, said = self.workflow["kinds"], self.answers.get("KIND")
+        known = {k["id"]: k for k in kinds["known"]}
+        if said is not None and said not in known:
+            raise SystemExit(f"adopt_runner: {said!r} is no kind; there are {', '.join(known)}")
+        met, sure = [known[said]] if said is not None else [], set[str]()
+        for kind in kinds["known"] if said is None else []:
+            found = [look for look in kind["looks"] if self.asked(look)]
+            met += [kind] if found else []
+            sure |= {kind["id"]} if any("unsure" not in look for look in found) else set()
+        left = [k for k in met if not sure & set(k["gives_way_to"])]   # a look with unsure makes no other kind give way
+        if len(left) != 1:
+            if left or self.asked(kinds["unclear"]["look"]):
+                raise Ends(f"Nothing was changed: only the user can say this. {kinds['unclear']['question']}")
+            raise Ends(kinds["none"])
+        self.kind = left[0]
+        return str(self.kind["id"])
+
+    def for_another_kind(self, step: Json) -> bool:
+        kinds = self.workflow.get("kinds", {}).get("known", [])
+        return self.kind is not None and step["id"] not in self.kind["steps"] and any(step["id"] in k["steps"] for k in kinds)
+
     def template(self, name: str) -> str:
+        """The text of a template, or of the one that the project's kind takes in its place."""
+        name = self.kind["templates"].get(name, name) if self.kind else name
         return self.fill(self.workflow["templates"][name]["content"])
 
     def step(self, step_id: str) -> Json:
@@ -465,7 +566,11 @@ class Walk:
     def walk_on(self) -> None:
         """The second version: the same way for the first start and for every other. Nothing is remembered between two."""
         for step in self.ci_steps():
+            if self.for_another_kind(step):
+                continue
             self.at = step["id"]
+            if self.kind is None and "kinds" in self.workflow:   # the first step
+                self.name_kind()
             for last in (False, True):
                 try:
                     if not self.done(step):
@@ -623,16 +728,21 @@ def end_state(where: Path) -> Json:
     }
 
 
-def verify(where: Path) -> list[str]:
-    """What differs from the fixture's expected.json. A reason is free text: it must be there where one is expected."""
+def verify(where: Path, version: str | None = None) -> list[str]:
+    """What differs from the fixture's expected.json: from this version's end state, or, when nobody says which version was
+    followed, from the nearer one. A reason is free text: it must be there where one is expected."""
     try:
         name = _json(where / "forge.json")["fixture"]
-        if name not in fixtures():
+        if name not in every_fixture():
             raise Unreadable("forge.json names no fixture of this kit")
         got = end_state(where)
     except (Unreadable, OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         return [f"this is no directory a run of the kit leaves: {type(e).__name__}: {e}".encode("unicode_escape").decode()]
-    want = expected(name)["end_state"]
+    wanted = [expected_state(name, v) for v in ([version] if version else [FIRST_FORMAT, SECOND_FORMAT])]
+    return min((_differences(want, got) for want in wanted if want is not None), key=len)
+
+
+def _differences(want: Json, got: Json) -> list[str]:
     problems = []
     if want["reason"] and not str(got["reason"] or "").strip():
         problems.append('reason: nothing was changed and nobody says why: write {"reason": "..."} to end-state.json')
@@ -675,7 +785,7 @@ def interrupted_everywhere(workflow: Json, name: str) -> list[tuple[str, Json, l
         with tempfile.TemporaryDirectory(prefix="adopt-") as tmp:
             where = Path(tmp) / name
             at = interrupted(workflow, name, where, after)
-            return at or "", end_state(where), verify(where)
+            return at or "", end_state(where), verify(where, workflow["schema"])
 
     with tempfile.TemporaryDirectory(prefix="adopt-") as tmp:
         acts = reference(workflow, name, Path(tmp) / name).acts
@@ -710,7 +820,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.interrupted:
         workflow = json.loads(Path(a.workflow or SECOND).read_text(encoding="utf-8"))
         bad = 0
-        for name in fixtures():
+        for name in fixtures(workflow["schema"]):
             places = interrupted_everywhere(workflow, name)
             wrong = [f"{at or 'the end'}: {'; '.join(problems)}" for at, _, problems in places if problems]
             bad += bool(wrong)
@@ -718,18 +828,22 @@ def main(argv: list[str] | None = None) -> int:
                   + (" | ".join(wrong) if wrong else "the same end state each time"))
         return 1 if bad else 0
     workflow = json.loads(Path(a.workflow or WORKFLOW).read_text(encoding="utf-8"))
-    bad = 0
-    for name in fixtures():
+    bad, version = 0, workflow["schema"]
+    for name in every_fixture() if a.write and version == SECOND_FORMAT else fixtures(version):
         with tempfile.TemporaryDirectory(prefix="adopt-") as tmp:
             where = Path(tmp) / name
             reference(workflow, name, where)
             got = end_state(where)
             if a.write:
-                doc = {**expected(name), "end_state": got}
+                doc = expected(name)
+                if version == SECOND_FORMAT:
+                    doc.pop("end_state_2", None)
+                if version == FIRST_FORMAT or got != doc.get("end_state"):
+                    doc["end_state" if version == FIRST_FORMAT else "end_state_2"] = got
                 text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
                 (FIXTURES / name / "expected.json").write_text(text, encoding="utf-8")
-            problems = verify(where)
-            if got != expected(name)["end_state"]:
+            problems = verify(where, version)
+            if got != expected_state(name, version):
                 problems.append("the end state is not the expected one")
             bad += bool(problems)
             fine = got["reason"] or "one pull request, waiting for the user's merge"

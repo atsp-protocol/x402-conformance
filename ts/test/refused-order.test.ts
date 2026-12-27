@@ -1,5 +1,6 @@
 // XC-403, R33: an order that the seller's handler refuses with a 400 after the payment was verified. On loopback, behind
 // the facilitator double, on Solana devnet and Base Sepolia.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";

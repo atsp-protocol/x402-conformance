@@ -38,7 +38,7 @@
      "items": 2,
      "off_network": 0
     },
-    "error": "items[0].x402Version is not a number; items[0].accepts[0].maxTimeoutSeconds is not a number; items[0].lastUpdated is not an ISO 8601 timestamp; items[1].x402Version is not a number; items[1].accepts[0].maxTimeoutSeconds is not a number; items[1].lastUpdated is not an ISO 8601 timestamp; resources[0]"
+    "error": "items[0].x402Version is not a number; items[0].accepts[0].maxTimeoutSeconds is not a number; items[0].lastUpdated is not an ISO <number> timestamp; items[1].x402Version is not a number; items[1].accepts[0].maxTimeoutSeconds is not a number; items[1].lastUpdated is not an ISO <number> timestamp; "
    }
   }
  ]

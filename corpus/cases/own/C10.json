@@ -36,12 +36,12 @@
      {
       "extensions": [],
       "problems": [
-       "dropped: the payment carries no \"payment-identifier\" extension"
+       "dropped: the payment carries no <quoted> extension"
       ]
      }
     ],
     "final_status": 200,
-    "error": "dropped: the payment carries no \"payment-identifier\" extension"
+    "error": "dropped: the payment carries no <quoted> extension"
    }
   }
  ]

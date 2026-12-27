@@ -1,6 +1,9 @@
 // R31: duplicate or conflicting PAYMENT-SIGNATURE headers are refused before any settlement.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { startDouble, BASE_SEPOLIA } from "../src/double.js";
 import { probeDuplicateHeaders } from "../src/duplicate-headers.js";
 import { startGapServer, type GapFault } from "../example/gap-server.js";
@@ -34,4 +37,25 @@ test("R31 records duplicate identical values and rejects them", async () => {
   const d = r.detail as any;
   assert.ok(d.cases.identical_valid, JSON.stringify(d));
   assert.equal(d.cases.identical_valid.status, 400);
+});
+test("R31 passes a refusal whose error stands behind a long text, and fails a server that breaks its answer off", async () => {
+  for (const broken of [false, true]) {
+    const double = await startDouble(0), srv = await startGapServer(double.url, "", BASE_SEPOLIA);
+    const front = http.createServer(async (q, r) => {
+      if (q.headers["payment-signature"] === undefined) {
+        const a = await fetch(srv.url);
+        r.writeHead(a.status, { "payment-required": a.headers.get("payment-required")!, "content-type": "application/json" });
+        return void r.end(await a.text());
+      }
+      r.writeHead(400, { "content-type": "application/json" });
+      if (broken) { r.write('{"error":'); return void setTimeout(() => r.destroy(), 20); }
+      r.end(JSON.stringify({ help: "how to pay here: ".repeat(60), error: "two payment headers" }));
+    });
+    await new Promise<void>((ok) => front.listen(0, "127.0.0.1", ok));
+    try {
+      const [r] = await probeDuplicateHeaders(`http://127.0.0.1:${(front.address() as AddressInfo).port}/paid`, double, { network: BASE_SEPOLIA, timeoutMs: 3000 });
+      assert.equal(r.status, broken ? "fail" : "pass", JSON.stringify(r).slice(0, 600));
+      for (const c of Object.values((r.detail as any).cases) as any[]) assert.ok(c.body.length <= 400, "the result quotes the beginning alone");
+    } finally { front.closeAllConnections(); front.close(); await srv.close(); await double.close(); }
+  }
 });

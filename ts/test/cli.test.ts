@@ -67,3 +67,18 @@ test("R24 help count: no README gives R24 another count of malformed values than
   assert.ok(r, "README.md or docs/GUIDE.md gives live's request totals");
   assert.deepEqual([Number(r![1]), Number(r![2])], [v2, both], "README.md / docs/GUIDE.md totals");
 });
+
+test("an option that a command takes and doesn't use is told, and the run goes on as it did", async () => {
+  // 2.1.0 took these four without a word. Refusing them now would end a run that works, so each is said in one line.
+  const srv = http.createServer((_rq, rs) => { rs.writeHead(404); rs.end(); });
+  await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", () => ok()));
+  const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}/paid`;
+  const run = (...args: string[]) => new Promise<string>((ok) => execFile(process.execPath, [CLI, ...args], { timeout: 60_000 }, (_e, _out, err) => ok(err)));
+  try {
+    for (const [option, ...args] of [["--retry", "resource", "--url", url, "--retry"], ["--retry", "live", "--url", url, "--retry"],
+      ["--method", "mcp", "--url", url, "--tool", "t", "--method", "POST"], ["--body", "mcp", "--url", url, "--tool", "t", "--body", "no-such-file"]]) {
+      assert.match(await run(...args), new RegExp(`^x402conf-svm: ${option} does nothing with ${args[0]}: `, "m"), args.join(" "));
+    }
+    assert.doesNotMatch(await run("resource", "--url", url, "--timeout", "5"), /does nothing with/);
+  } finally { srv.closeAllConnections(); srv.close(); }
+});

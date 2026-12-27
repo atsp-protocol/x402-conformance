@@ -21,5 +21,8 @@ you give it, and nothing checks who runs that server, so point it only at a serv
 set to the double. The devnet runner refuses a facilitator that is not on loopback unless `--operator-permission`
 names the operator's written permission.
 
+## Your own code, given to me under an agreement
+If you gave me your code under a written agreement, I publish nothing about faults in it without your written yes, whether you mend them or not. If you don't mend them, I don't list you and never say that you passed. A fault in software that others use goes to its makers first, by the rule above. The kind of fault may become a public check after 90 days, with nothing that points to you. This holds unless the law obliges me to say more.
+
 ## What the suite will not do
 It holds no keys of yours and never pays on mainnet. Live mode is GET-only; resource mode and the server probes send GET by default, and send an unpaid POST to a host off loopback only with `--operator-permission`, the operator's written permission (the library's `operatorPermission` or `operator_permission`), and never a payment or a signature with it. Both are tested, in the CLIs and the library. The devnet runner signs devnet payments in a throwaway test token with throwaway keypairs from a directory outside the repository (`X402C_KEYS`), and the paid probes sign their test payments with throwaway keys made in memory for the run, which hold nothing, and only on test networks.

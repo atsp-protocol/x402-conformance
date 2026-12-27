@@ -1,0 +1,95 @@
+name: testbed
+
+# XC-489: the test codebase. Every project of testbed/ is run twice in a row, and both runs equal testbed/expected.json and each other: on
+# each pull request that touches a check, a command or a fix text, and on each release. A second job takes the newest x402 packages on a
+# schedule, tells what differs and gates nothing. A third holds the last published release against docs/known-faults.json.
+on:
+  pull_request:
+    paths:
+      - "testbed/**"
+      - "tools/testbed.py"
+      - "tests/test_testbed.py"
+      - "tests/facilitator_double.py"
+      - "src/x402conf/**"
+      - "ts/src/**"
+      - "ts/mcp/src/**"
+      - "ts/example/**"
+      - "ts/test/money-stories.ts"
+      - "ts/package.json"
+      - "ts/package-lock.json"
+      - "docs/FIXES.md"
+      - "docs/known-faults.json"
+      - "docs/false-alarms.json"
+      - "docs/lessons.json"
+      - ".github/workflows/testbed.yml"
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  schedule:
+    - cron: "41 5 * * 3"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testbed-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  gate:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: The file, its sources, and no check that changed together with its rows
+        if: github.event_name == 'pull_request'
+        run: python3 tools/testbed.py --check --since "origin/${{ github.base_ref }}"
+      - run: cd ts && npm ci --no-audit --no-fund && npm run build
+      - name: Every project, twice
+        run: python3 tools/testbed.py --runs 2 --shard ${{ matrix.shard }}/4
+  newest-packages:
+    # It gates nothing: what differs is a line in the log and a warning, looked at by a person.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: cd ts && npm ci --no-audit --no-fund
+      - name: The newest x402 packages in place of the locked ones
+        run: cd ts && npm install --no-audit --no-fund --no-save @x402/core@latest @x402/evm@latest @x402/svm@latest @x402/express@latest @x402/hono@latest @x402/extensions@latest && npm run build
+      - run: python3 tools/testbed.py --runs 1 --gates-nothing --report newest.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: testbed-newest-packages, path: newest.json, if-no-files-found: ignore }
+  published:
+    # The rows that differ with the commands of the last published release are its known faults, no more and no fewer.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: cd ts && npm ci --no-audit --no-fund && npm run build
+      - run: python3 tools/testbed.py --published last --report published.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: testbed-published-release, path: published.json, if-no-files-found: ignore }

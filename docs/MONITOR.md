@@ -16,7 +16,7 @@ that is off as well, until you set its address and a key. A count is no check an
   `AfterSettleAbortError` or returns `recovered`. Register the monitor first.
 - A second settlement of the same payment object in the same phase. The first one is counted.
 
-It is for sellers on the TypeScript SDK, and it is tested with the SDK's express middleware, `@x402/express` 2.34.0.
+It is for sellers on the TypeScript SDK, and it is tested with the SDK's express middleware, `@x402/express` 2.35.0.
 
 ## Switch it on
 
@@ -166,4 +166,6 @@ What it can't do:
 - Whoever has your key can read and delete your counts. If you lose it, nobody can give them back to you.
 - An id may send 60 reports a minute. 500 new ids are taken a day, for everybody together, so one caller can use them up for that day.
   Over either limit the answer is `429`, and ids that are known go on.
+- One key may read and delete 30 times a minute, both together; over that the answer is `429` and says when to come back. I don't look
+  at a caller's address, so somebody who makes a new key for every request isn't held by this: they find nothing, and it costs me a little.
 - It gives no warning when payments start to fail, and there is no sender for other languages.

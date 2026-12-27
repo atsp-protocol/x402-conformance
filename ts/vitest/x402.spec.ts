@@ -32,6 +32,6 @@ describe("x402 conformance in vitest", () => {
   test("a server that serves whatever /settle answers fails, and .not works", async () => {
     const report = await runConformance({ via: "vitest", start: (f) => startExample(f, "serve_on_any_settle") });
     expect(report).not.toPassX402Conformance();
-    expect(() => expect(report).toPassX402Conformance()).toThrow(/how to fix: .*FIXES\.md#r3/);
+    expect(() => expect(report).toPassX402Conformance()).toThrow(/how to fix: https:\/\/\S+\/fixes\/\d+\.\d+\.\d+\/#r3/);
   });
 });

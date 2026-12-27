@@ -1,0 +1,54 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A sign-in after a purchase opens what was bought: a wallet that bought the cheaper of two prices on one path, by its query or by its method, and signs in at the dearer one is answered 402 with an offer",
+ "fix": "docs/FIXES.md#r11i",
+ "failed_ids": [
+  "R11i"
+ ],
+ "regression": {
+  "control": "ts:R11i control: a shop that keeps the method, the path and the query of a sale passes, by query and by method",
+  "faulty": "ts:R11i catches a shop that keeps the path of a sale alone, by query",
+  "expect_failed": [
+   "R11i"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R11i",
+   "check": "A sign-in after a purchase opens what was bought: a wallet that bought the cheaper of two prices on one path, by its query or by its method, and signs in at the dearer one is answered 402 with an offer",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "error": "a wallet that had bought the cheaper one alone signed in at the dearer one of the same path and was served. Keep the method and the query that set the price with the purchase, and let a sign-in open that alone. If a purchase opens the whole path here, say so with --sign-in-opens-the-path: the check ",
+    "asked": {
+     "by_query": {
+      "status": "fail",
+      "network": "eip155:84532",
+      "cheaper": {
+       "url": "<text, 42 characters>",
+       "method": "GET"
+      },
+      "dearer": {
+       "url": "<text, 44 characters>",
+       "method": "GET"
+      },
+      "bought": 200,
+      "control": 200,
+      "dearer_answered": 200,
+      "error": "a wallet that had bought the cheaper one alone signed in at the dearer one of the same path and was served. Keep the method and the query that set the price with the purchase, and let a sign-in open that alone. If a purchase opens the whole path here, say so with --sign-in-opens-the-path: the check "
+     }
+    }
+   }
+  }
+ ]
+}

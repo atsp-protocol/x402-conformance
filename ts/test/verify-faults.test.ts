@@ -1,5 +1,6 @@
 // R27: a refused or failed /verify buys nothing. Hand-rolled loopback servers behind the facilitator double; the
 // control refuses cleanly, the faulty builds serve, settle or execute after the refusal.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -27,6 +28,25 @@ test("R27 control: a server that refuses a failed /verify without serving, settl
     assert.equal(r.pass, true, JSON.stringify(r, null, 1));
     assert.equal((r.detail as any).network, BASE_SEPOLIA);
   } finally { await srv.close(); await double.close(); }
+});
+
+test("R27 tells whether a payment service without a verdict sounds like a refused payment, and grades nothing by it", async () => {
+  const same = (await run("")).r, d = same.detail as any;
+  assert.deepEqual([same.pass, d.no_verdict.told_from_a_refusal], [true, false], JSON.stringify(d.no_verdict));
+  assert.match(d.no_verdict.note, /Told, not graded/);
+  // the same shop behind a front that turns its answer to a missing verdict into a 503
+  const double = await startDouble(0), shop = await startGapServer(double.url, "", BASE_SEPOLIA);
+  const front = http.createServer(async (q, r) => {
+    const sent = q.headers["payment-signature"], mode = double.mode;
+    const up = await fetch(shop.url, { headers: typeof sent === "string" ? { "PAYMENT-SIGNATURE": sent } : {}, signal: AbortSignal.timeout(300) }).catch(() => null);
+    if (!up || (sent && mode !== "verify_refused")) return void r.writeHead(503, { "retry-after": "5" }).end("{}");
+    r.writeHead(up.status, { "content-type": "application/json", "PAYMENT-REQUIRED": up.headers.get("payment-required") ?? "" }).end(await up.text());
+  });
+  await new Promise<void>((ok) => front.listen(0, "127.0.0.1", ok));
+  try {
+    const [r] = await probeVerifyFaults(`http://127.0.0.1:${(front.address() as AddressInfo).port}/paid`, double, { network: BASE_SEPOLIA, timeoutMs: 2_000 });
+    assert.deepEqual([r.pass, (r.detail as any).no_verdict], [true, { told_from_a_refusal: true, names_a_time_to_retry: true }], JSON.stringify(r.detail));
+  } finally { front.closeAllConnections(); front.close(); await shop.close(); await double.close(); }
 });
 
 test("R27 catches a server that serves content after a failed /verify", async () => {

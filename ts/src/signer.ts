@@ -8,6 +8,8 @@
 import { randomBytes } from "node:crypto";
 import { secp256k1 } from "@noble/curves/secp256k1";
 import { keccak_256 } from "@noble/hashes/sha3";
+import { encodePaymentSignatureHeader as encodeHeader } from "@x402/core/http";
+import { isTestNetwork, NETWORKS } from "./double.js";
 import { isLoopback } from "./pace.js";
 
 /** The EVM chains the probes sign on: Base Sepolia (84532), the network they grade, and Ethereum Sepolia (11155111),
@@ -58,18 +60,38 @@ export function domainOf(accepted: any): Eip712Domain | null {
   return { name, version, chainId: BigInt(chain), verifyingContract: String(accepted.asset) };
 }
 
-/** The 32-byte digest an EIP-3009 TransferWithAuthorization signs: keccak256(0x1901 || domainSeparator || structHash). */
-export function transferDigest(domain: Eip712Domain, auth: TransferAuthorization): Uint8Array {
+/** keccak256(0x1901 || domainSeparator || structHash): what an EIP-712 signature is made over. */
+function typedDigest(domain: Eip712Domain, struct: Uint8Array): Uint8Array {
   const separator = keccak_256(cat(DOMAIN_TYPEHASH, keccak_256(utf8(domain.name)), keccak_256(utf8(domain.version)),
     word(domain.chainId), address(domain.verifyingContract)));
-  const struct = keccak_256(cat(TRANSFER_TYPEHASH, address(auth.from), address(auth.to), word(BigInt(auth.value)),
-    word(BigInt(auth.validAfter)), word(BigInt(auth.validBefore)), bytes32(auth.nonce)));
   return keccak_256(cat(Uint8Array.from([0x19, 0x01]), separator, struct));
+}
+
+/** The 32-byte digest an EIP-3009 TransferWithAuthorization signs. */
+export function transferDigest(domain: Eip712Domain, auth: TransferAuthorization): Uint8Array {
+  return typedDigest(domain, keccak_256(cat(TRANSFER_TYPEHASH, address(auth.from), address(auth.to), word(BigInt(auth.value)),
+    word(BigInt(auth.validAfter)), word(BigInt(auth.validBefore)), bytes32(auth.nonce))));
 }
 
 /** The address of a secp256k1 private key: the last 20 bytes of keccak256 of the uncompressed public key. */
 export function addressOf(key: Uint8Array): string {
   return "0x" + hex(keccak_256(secp256k1.getPublicKey(key, false).slice(1)).slice(-20));
+}
+
+/** Whether a payload's EIP-3009 transfer is signed by the address it is from, for this domain. False for a signature that can't be read, or a contract's. */
+export function signedBy(domain: Eip712Domain, payload: any): boolean {
+  try {
+    const sig = Buffer.from(String(payload.signature).slice(2), "hex");
+    if (sig.length !== 65) return false;
+    const key = secp256k1.Signature.fromCompact(sig.subarray(0, 64)).addRecoveryBit(sig[64] % 27).recoverPublicKey(transferDigest(domain, payload.authorization)).toRawBytes(false);
+    return `0x${hex(keccak_256(key.slice(1)).slice(-20))}` === String(payload.authorization.from).toLowerCase();
+  } catch { return false; }
+}
+
+/** The same address in mixed letters, as EIP-55 writes it. */
+export function mixedLetters(a: string): string {
+  const small = a.toLowerCase().replace(/^0x/, ""), h = hex(keccak_256(utf8(small)));
+  return "0x" + [...small].map((c, i) => (parseInt(h[i], 16) >= 8 ? c.toUpperCase() : c)).join("");
 }
 
 /** A 65-byte signature r || s || v (v = 27 + recovery id), low-s, as EIP-3009 contracts and the x402 SDKs take it. */
@@ -106,24 +128,155 @@ export function signedExactPayload(accepted: any,
   return { signature: signDigest(key, transferDigest(domain, authorization)), authorization };
 }
 
-/** Why an exact EVM offer cannot be signed, or null when it can (Solana offers are not affected: null). The probes send
+// ---- upto on EVM: Permit2's PermitWitnessTransferFrom with the scheme's witness (scheme_upto_evm.md) ----
+const PERMIT2 = "0x000000000022D473030F116dDEE9F6B43aC78BA3";
+const PERMIT2_DOMAIN_TYPEHASH = keccak_256(utf8("EIP712Domain(string name,uint256 chainId,address verifyingContract)"));
+const TOKEN_PERMISSIONS = "TokenPermissions(address token,uint256 amount)", UPTO_WITNESS = "Witness(address to,address facilitator,uint256 validAfter)";
+const UPTO_PERMIT_TYPEHASH = keccak_256(utf8("PermitWitnessTransferFrom(TokenPermissions permitted,address spender,uint256 nonce,uint256 deadline,"
+  + `Witness witness)${TOKEN_PERMISSIONS}${UPTO_WITNESS}`));
+export interface UptoAuthorization {
+  from: string; permitted: { token: string; amount: string }; spender: string; nonce: string; deadline: string;
+  witness: { to: string; facilitator: string; validAfter: string };
+}
+
+/** The signature of an upto authorization by the run's key, on a test chain of the probes' own list. Throws when a member is not what the scheme says. */
+export function signedUpto(network: string, a: UptoAuthorization): string {
+  const chain = network.replace(/^eip155:/, "");
+  if (!TEST_CHAINS.has(chain)) throw new Error(`no upto payment is signed for ${network}: it is no test network of the probes' own list`);
+  const separator = keccak_256(cat(PERMIT2_DOMAIN_TYPEHASH, keccak_256(utf8("Permit2")), word(BigInt(chain)), address(PERMIT2)));
+  const permitted = keccak_256(cat(keccak_256(utf8(TOKEN_PERMISSIONS)), address(a.permitted.token), word(BigInt(a.permitted.amount))));
+  const witness = keccak_256(cat(keccak_256(utf8(UPTO_WITNESS)), address(a.witness.to), address(a.witness.facilitator), word(BigInt(a.witness.validAfter))));
+  const struct = keccak_256(cat(UPTO_PERMIT_TYPEHASH, permitted, address(a.spender), word(BigInt(a.nonce)), word(BigInt(a.deadline)), witness));
+  return signDigest(RUN_KEY, keccak_256(cat(Uint8Array.from([0x19, 0x01]), separator, struct)));
+}
+
+// ---- batch-settlement on EVM: the channel, its deposit and its vouchers (scheme_batch_settlement_evm.md) ----
+const BATCH_CONTRACT = "0x4020074e9dF2ce1deE5A9C1b5c3f541D02a10003", DEPOSIT_COLLECTOR = "0x4020806089470a89826cB9fB1f4059150b550004";
+const CHANNEL_TYPEHASH = keccak_256(utf8("ChannelConfig(address payer,address payerAuthorizer,address receiver,address receiverAuthorizer,address token,uint40 withdrawDelay,bytes32 salt)"));
+const VOUCHER_TYPEHASH = keccak_256(utf8("Voucher(bytes32 channelId,uint128 maxClaimableAmount)"));
+const RECEIVE_TYPEHASH = keccak_256(utf8("ReceiveWithAuthorization(address from,address to,uint256 value," +
+  "uint256 validAfter,uint256 validBefore,bytes32 nonce)"));
+/** Half of the order of secp256k1: a signature with a larger s is in the high-s form. */
+const HALF_ORDER = secp256k1.CURVE.n / 2n;
+
+export interface ChannelConfig {
+  payer: string; payerAuthorizer: string; receiver: string; receiverAuthorizer: string; token: string; withdrawDelay: number; salt: string;
+}
+/** How a voucher's signature is written: as the contract takes it, or in one of the two forms of the same signature that it can't recover. */
+export type VoucherForm = "usual" | "high_s" | "v_0_1";
+
+function batchDomain(network: string): Eip712Domain {
+  const chain = network.replace(/^eip155:/, "");
+  if (!TEST_CHAINS.has(chain)) throw new Error(`no voucher is signed for ${network}: it is no test network of the probes' own list`);
+  return { name: "x402 Batch Settlement", version: "1", chainId: BigInt(chain), verifyingContract: BATCH_CONTRACT };
+}
+
+/** A channel's id: the EIP-712 hash of its configuration. Throws when a member is not what the scheme says. */
+export function channelIdOf(network: string, c: ChannelConfig): string {
+  if (!Number.isSafeInteger(c.withdrawDelay) || c.withdrawDelay < 0) throw new Error("withdrawDelay is not a whole number of seconds");
+  return "0x" + hex(typedDigest(batchDomain(network), keccak_256(cat(CHANNEL_TYPEHASH, address(c.payer), address(c.payerAuthorizer),
+    address(c.receiver), address(c.receiverAuthorizer), address(c.token), word(BigInt(c.withdrawDelay)), bytes32(c.salt)))));
+}
+
+/** The digest that a voucher signs. */
+export const voucherDigest = (network: string, channelId: string, maxClaimableAmount: string): Uint8Array =>
+  typedDigest(batchDomain(network), keccak_256(cat(VOUCHER_TYPEHASH, bytes32(channelId), word(BigInt(maxClaimableAmount)))));
+
+/** A voucher's signature by the run's key, in the form asked for. All three are the same signature to a program that recovers any form. */
+export function signedVoucher(network: string, channelId: string, maxClaimableAmount: string, form: VoucherForm = "usual"): string {
+  const usual = signDigest(RUN_KEY, voucherDigest(network, channelId, maxClaimableAmount));
+  const r = usual.slice(2, 66), s = BigInt("0x" + usual.slice(66, 130)), v = parseInt(usual.slice(130), 16);
+  if (form === "high_s") return "0x" + r + hex(word(secp256k1.CURVE.n - s)) + (v === 27 ? 28 : 27).toString(16);
+  return form === "v_0_1" ? "0x" + r + usual.slice(66, 130) + (v - 27).toString(16).padStart(2, "0") : usual;
+}
+
+/** A signature that the batch-settlement contract can't recover because of its form alone: 65 bytes with s in the upper half, or v of 0 or 1. */
+export function unrecoverableForm(signature: unknown): boolean {
+  if (typeof signature !== "string" || !/^0x[0-9a-fA-F]{130}$/.test(signature)) return false;
+  return BigInt("0x" + signature.slice(66, 130)) > HALF_ORDER || parseInt(signature.slice(130), 16) < 2;
+}
+
+/** The deposit that opens a channel, signed by the run's key: an EIP-3009 ReceiveWithAuthorization to the scheme's collector, bound to the
+ *  channel by its nonce. Null when the offer names no EIP-712 domain. */
+export function signedDeposit(accepted: any, channelId: string, amount: string): Record<string, unknown> | null {
+  const domain = domainOf(accepted);
+  if (!domain) return null;
+  const salt = "0x" + randomBytes(32).toString("hex"), nonce = keccak_256(cat(bytes32(channelId), bytes32(salt)));
+  const validBefore = String(Math.floor(Date.now() / 1000) + Number(accepted.maxTimeoutSeconds ?? 60));
+  const struct = keccak_256(cat(RECEIVE_TYPEHASH, address(RUN_ADDRESS), address(DEPOSIT_COLLECTOR), word(BigInt(amount)), word(0n),
+    word(BigInt(validBefore)), nonce));
+  return { erc3009Authorization: { validAfter: "0", validBefore, salt, signature: signDigest(RUN_KEY, typedDigest(domain, struct)) } };
+}
+
+/** Why an offer gets no payment because of its network, or null: only the networks of TEST_NETWORKS are ever paid on. */
+export const whyNotTestNetwork = (accepted: any): string | null => isTestNetwork(accepted?.network) ? null
+  : `the probes pay and sign only on test networks of their own list; ${String(accepted?.network).slice(0, 100)} is not on it, so nothing was signed`;
+
+/** The payment as it was given, when its network is a test network; throws otherwise. Every payment a probe sends goes through here, as
+ * a header (encodePaymentSignatureHeader below) or in an MCP call, so a check that picks the wrong offer sends nothing. */
+export function testPayment<T extends { accepted?: any }>(payment: T): T {
+  const why = whyNotTestNetwork(payment?.accepted);
+  if (why) throw new Error(why);
+  return payment;
+}
+
+/** The PAYMENT-SIGNATURE header of a payment, for a test network alone. No other file takes the encoder from the x402 package. */
+export const encodePaymentSignatureHeader = (payment: any): string => encodeHeader(testPayment(payment));
+
+/** A payment that leaves `accepted` out (R37, X4). What it is signed for is given beside it, and the same rule holds for that. */
+export function paymentWithoutAccepted(payment: any, signedFor: any): any {
+  testPayment({ accepted: signedFor });
+  const { accepted: _left, ...rest } = payment;
+  return rest;
+}
+/** The same as a header. */
+export const headerWithoutAccepted = (payment: any, signedFor: any): string => encodeHeader(paymentWithoutAccepted(payment, signedFor));
+
+/** The exact offer a check pays: the one on `network` when it is named; else the first on a network the suite grades, then on any test
+ * network. A route may offer a main network first and still be graded on its test one. With no test offer at all it is the first exact
+ * offer, which whyNotPaid refuses with the reason. */
+export function exactOffer(accepts: any, network?: string): any {
+  const exact = (Array.isArray(accepts) ? accepts : []).filter((a: any) => a?.scheme === "exact");
+  if (network) return exact.find((a: any) => a.network === network);
+  return exact.find((a: any) => (NETWORKS as readonly string[]).includes(a.network)) ?? exact.find((a: any) => isTestNetwork(a.network)) ?? exact[0];
+}
+
+/** The flow of an offer whose payment is settled before the resource runs (V2 6.1), or undefined for the authorization flow. No /verify belongs to
+ * such an order, a /settle before a failed answer is right in it, and its buyer has paid by then. */
+export const settledFirst = (offer: any): "upfront" | "escrow" | undefined => (["upfront", "escrow"] as const).find((f) => f === offer?.extra?.paymentFlow);
+
+export const NO_AMOUNT = "the offer's amount is not an integer string of atomic units, so nothing was signed";
+/** The amount of an offer in atomic units, or null where it is no whole number: it comes from the server under test, and may be anything. */
+export function atomicUnits(offer: any): bigint | null {
+  const v = offer?.amount;
+  return typeof v === "string" && /^[0-9]{1,78}$/.test(v) ? BigInt(v) : null;
+}
+/** Whether one of these offers is there and its price is no whole number: then no two prices can be held against each other. */
+export const priceIsNoNumber = (...offers: any[]): boolean => offers.some((o) => o && atomicUnits(o) === null);
+/** Whether the first offer costs less than the second. Two prices of which one is no number are not in any order. */
+export function costsLess(a: any, b: any): boolean {
+  const x = atomicUnits(a), y = atomicUnits(b);
+  return x !== null && y !== null && x < y;
+}
+
+/** Why an exact EVM offer cannot be signed, or null when it can (a Solana offer is asked for its network alone). The probes send
  * no payment for such an offer and grade its paid checks unsupported with this reason, instead of throwing: an amount
  * that is not an integer, a payTo or asset that is not an address, or a timeout that is not a number. */
 export function whyUnsignable(accepted: any): string | null {
   const network = String(accepted?.network ?? "");
-  if (!network.startsWith("eip155:")) return null;
+  if (!network.startsWith("eip155:")) return whyNotTestNetwork(accepted);
   const name = accepted?.extra?.name, version = accepted?.extra?.version;
   if (typeof name !== "string" || !name || typeof version !== "string" || !version) return NO_DOMAIN;
   const chain = network.slice("eip155:".length);
   if (!/^\d+$/.test(chain)) return "the offer's network has no numeric chain id, so nothing was signed";
   // The probes sign only on test chains (owner rule: nothing touches mainnet), even with a key that holds nothing.
-  if (!TEST_CHAINS.has(chain)) return `the probes sign only on test networks; ${network} is not one, so nothing was signed`;
+  if (!TEST_CHAINS.has(chain)) return `the probes sign only on test networks of their own list; ${network} is not on it, so nothing was signed`;
   const isAddress = (a: unknown) => typeof a === "string" && /^0x[0-9a-fA-F]{40}$/.test(a);
   if (!isAddress(accepted?.asset)) return "the offer's asset is not an EVM address, so nothing was signed";
   if (!isAddress(accepted?.payTo)) return "the offer's payTo is not an EVM address, so nothing was signed";
   const amount = accepted?.amount;
   if (typeof amount !== "string" || !/^[0-9]+$/.test(amount) || BigInt(amount) >= 1n << 256n) {
-    return "the offer's amount is not an integer string of atomic units, so nothing was signed";
+    return NO_AMOUNT;
   }
   const timeout = accepted?.maxTimeoutSeconds;
   // validBefore is now + the timeout, signed as a uint256: a fraction or a number past 2^53 would not be an integer.
@@ -160,7 +313,7 @@ export function whyNotSentTo(urls: string | readonly (string | undefined)[], per
 /** Why a paid check pays nothing: the offer is not one the signer may use, or its host is off loopback without the
  * operator's permission. null when it may pay. */
 export function whyNotPaid(accepted: any, urls: string | readonly (string | undefined)[], permission?: string): string | null {
-  return whyUnsignable(accepted) ?? whyNotSentTo(urls, permission);
+  return whyUnsignable(accepted) ?? whyNotTestNetwork(accepted) ?? whyNotSentTo(urls, permission);
 }
 
 /** The reason a check gives when the server refused its control payment before asking any facilitator (XC-157): the

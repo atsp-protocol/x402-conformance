@@ -1,0 +1,53 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A route that can read the item from its address and from its body prices and delivers one and the same: `probeItemBinding` names the cheap item in one and the dear one in the other, both ways",
+ "fix": "docs/FIXES.md#r11h",
+ "failed_ids": [
+  "R11h"
+ ],
+ "regression": {
+  "control": "ts:R11h control: a shop that refuses two names for the item passes",
+  "faulty": "ts:R11h catches a price from the address and goods from the body, and the other way round",
+  "expect_failed": [
+   "R11h"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R11h",
+   "check": "A route that can read the item from its address and from its body prices and delivers one and the same: `probeItemBinding` names the cheap item in one and the dear one in the other, both ways",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "eip155:84532",
+    "prices": {
+     "cheap": "<text, 5 characters>",
+     "dear": "<text, 6 characters>"
+    },
+    "cases": {
+     "<member 1, 24 characters>": {
+      "asked": "<text, 5 characters>",
+      "status": 200,
+      "settles": 1,
+      "goods": "<text, 4 characters>"
+     },
+     "<member 2, 24 characters>": {
+      "asked": "<text, 6 characters>",
+      "outcome": "asked at least the dear price"
+     }
+    },
+    "error": "the dear item was had for less than its price: cheap address, dear body. Read the item from ONE place, for the price and for the goods"
+   }
+  }
+ ]
+}

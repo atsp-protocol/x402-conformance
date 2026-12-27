@@ -23,7 +23,8 @@ def read(rel: str) -> str:
 def ts_cli() -> tuple[set, set]:
     """The commands and options of x402-conformance-svm, from the lists its own parser uses."""
     code = read("ts/src/cli.ts")
-    commands = set(re.findall(r'"([a-z-]+)"', re.search(r"if \(!\[(.*?)\]\.includes\(argv\[0\]\)\)", code).group(1)))
+    listed = re.search(r"export const COMMANDS = \[(.*?)\]", read("ts/src/commands.ts")).group(1)
+    commands = set(re.findall(r'"([a-z0-9-]+)"', listed))
     lists = re.findall(r"const (?:FLAGS|BOOL) = new Set\(\[(.*?)\]\)", code, re.S) + re.findall(r"FLAGS\.add\((.*?)\)", code)
     lists += re.findall(r'\[((?:"--[a-z-]+",? ?)+)\]\.includes\(argv\[i\]\)', code)
     lists += re.findall(r'argv\.includes\(("--(?:help|version)")\)', code)

@@ -111,6 +111,20 @@ def venv_runs(py: str) -> bool:
         return False
 
 
+def kept_venv(where: str, packages: list[str], cwd: str) -> str:
+    """The interpreter of a venv that is kept in `where` with `packages` (pip's own arguments) in it, made once. It is made
+    again when its interpreter doesn't start (venv_runs), and when an install before didn't come to its end: `.installed`
+    is written last, so a venv that lacks it has none of the packages, or some. The interpreter is linked and not copied, as
+    `python -m venv` does it: a copy of one that finds its library by its own place, as uv's on macOS, never starts."""
+    py, whole = os.path.join(where, "bin", "python"), os.path.join(where, ".installed")
+    if not (os.path.exists(whole) and venv_runs(py)):
+        venv.EnvBuilder(with_pip=True, clear=True, symlinks=os.name != "nt").create(where)
+        _run([py, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", *packages], cwd)
+        with open(whole, "w", encoding="utf-8"):
+            pass
+    return py
+
+
 def prepare(sdk: str, root: str, cache: str, pins: dict[str, Any]) -> list[str]:
     """Install the pinned library for one SDK and return the command that starts its harness."""
     if sdk == "ts":
@@ -121,12 +135,8 @@ def prepare(sdk: str, root: str, cache: str, pins: dict[str, Any]) -> list[str]:
     if sdk == "python":
         want = pins["sdks"]["python"]
         env_dir = os.path.join(cache, f"python-{want['package']}-{want['version']}")
-        py = os.path.join(env_dir, "bin", "python")
-        if not venv_runs(py):   # missing, or its base interpreter gone (a system Python upgrade removes it): rebuild
-            venv.EnvBuilder(with_pip=True, clear=True).create(env_dir)
-            _run([py, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
-                  f"{want['package']}[{','.join(want.get('extras', []))}]=={want['version']}"
-                  if want.get("extras") else f"{want['package']}=={want['version']}"], root)
+        py = kept_venv(env_dir, [f"{want['package']}[{','.join(want.get('extras', []))}]=={want['version']}"
+                                 if want.get("extras") else f"{want['package']}=={want['version']}"], root)
         return [py, "-I", os.path.join(root, "examples", "python", "parity_harness.py")]
     if sdk == "go":
         d = os.path.join(root, "examples", "go", "parity")

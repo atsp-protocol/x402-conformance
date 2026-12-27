@@ -7,7 +7,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from check_ids import meaning_problems, write_registry  # noqa: E402
+from check_ids import lowered, meaning_problems, write_registry  # noqa: E402
 
 SINCE = {"F1": {"profile": "normative", "basis": "pays once"}}
 
@@ -34,6 +34,35 @@ class CheckIds(unittest.TestCase):
 
     def test_unchanged_property_is_clean(self) -> None:
         self.assertEqual(meaning_problems(SINCE, [entry("pays once")], ""), [])
+
+    def test_a_label_that_claimed_too_much_may_go_when_we_say_so_and_in_no_other_way(self) -> None:
+        was, now = {"profile": "normative", "basis": "pays once"}, {**entry("pays once"), "profile": "resilience"}
+        told = {"id": "K9", "where": ["F1"], "releases": ["1.6.0", "2.1.0"], "mended_in": "2.2.0",
+                "wrong": "F1 was called normative. No rule names it."}
+
+        def got(was: dict = was, now: dict = now, faults: list | None = None, had: tuple = ("1.6.0", "2.1.0")) -> list[str]:
+            return meaning_problems({"F1": was}, [now], "", lambda c, a, b: lowered(
+                c, a, b, list(had), [told] if faults is None else faults))
+        self.assertEqual(got(), [])
+        self.assertEqual(meaning_problems({"F1": was}, [now], ""), ["silent F1"])
+        self.assertEqual(got(now={**now, "profile": "security-profile"}), [])
+        for why, case in {
+                "no entry": {"faults": []},
+                "an entry for another id": {"faults": [{**told, "where": ["F2"]}]},
+                "an entry on another fault of it": {"faults": [{**told, "wrong": "F1 failed a sound service."}]},
+                "two entries": {"faults": [told, {**told, "id": "K10"}]},
+                "an entry that lacks a release that had it": {"had": ("1.6.0", "2.0.0", "2.1.0")},
+                "an entry that names a release that hadn't": {"had": ("2.1.0",)},
+                "mended in a release that had it": {"faults": [{**told, "mended_in": "2.1.0"}]},
+                "no release to mend it": {"faults": [{**told, "mended_in": "soon"}]},
+                "no release had it": {"had": ()},
+                "the text changed with it": {"now": {**now, "property": "pays twice"}},
+                "its place in a listing changed": {"now": {**now, "listing": False}},
+                "the label goes up": {"was": {**was, "profile": "resilience"}, "now": entry("pays once")},
+                "from one hardening label to the other": {"was": {**was, "profile": "security-profile"}},
+                "a label that there isn't": {"now": {**now, "profile": "advice"}}}.items():
+            with self.subTest(why):
+                self.assertEqual(got(**case), ["silent F1"])
 
     def test_write_keeps_other_top_level_keys(self) -> None:
         checks = [{"id": "not-a-check", "profile": "normative", "anchor": {"line_start": 1}}]

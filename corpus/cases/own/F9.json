@@ -16,7 +16,7 @@
    "F9"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "python"
  },
@@ -28,9 +28,9 @@
    "severity": "error",
    "detail": {
     "broken_transport_credit": {
-     "http503": true,
+     "<member 1, 7 characters>": true,
      "non_json": false,
-     "truncated": false
+     "<member 3, 9 characters>": false
     },
     "retries_after": [
      false,

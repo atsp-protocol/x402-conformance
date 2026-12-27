@@ -2,7 +2,7 @@
 
 ## What it adds
 
-`.github/workflows/x402-conformance.yml` runs [x402-conformance](https://github.com/atsp-protocol/x402-conformance) on each commit to <DEFAULT_BRANCH>, on each release, weekly and on demand. It installs your project, starts your server on the CI machine with its own stand-in for the facilitator, and checks that the server never hands out paid content on a failed or doubtful payment.
+`.github/workflows/x402-conformance.yml` runs [x402-conformance](https://github.com/atsp-protocol/x402-conformance) on each commit to <DEFAULT_BRANCH>, on each release, weekly and on demand. It installs your project, starts your server on the CI machine with its own stand-in for the facilitator, and checks that the server never hands out paid content on a failed or doubtful payment. It runs every check that fits a shop: to see whether a payment gets lost, it ends the server it started on purpose and starts it again, on the CI machine alone.
 
 - **Permissions:** it may read this repository (`contents: read`), and nothing more.
 - **Secrets and money:** it uses no secret and never pays. The test payments are signed with a throwaway key that holds nothing.

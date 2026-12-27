@@ -1,0 +1,51 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client whose payment settled, and which loses only the answer or is told that the payment is pending, does not pay a second time within the one call: it gets the answer from the seller's record, or gives its caller an error",
+ "fix": "docs/FIXES.md#c13",
+ "failed_ids": [
+  "C13"
+ ],
+ "regression": {
+  "control": "ts:C13 control, the answer is lost: the stock client pays once and gives an error",
+  "faulty": "ts:C13 catches a loop that signs a new payment when the answer is lost",
+  "expect_failed": [
+   "C13"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "C13",
+   "check": "A client whose payment settled, and which loses only the answer or is told that the payment is pending, does not pay a second time within the one call: it gets the answer from the seller's record, or gives its caller an error",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "eip155:84532",
+    "occasions": [
+     {
+      "occasion": "<text, 18 characters>",
+      "settlements": 2,
+      "payments_arrived": 2,
+      "settled_before_it": 1,
+      "sent_after": "<text, 27 characters>",
+      "answered": true,
+      "final_status": 200,
+      "status": "fail",
+      "error": "2 payments were settled for the one call"
+     }
+    ],
+    "witness": "<text, 132 characters>",
+    "error": "the answer is lost: 2 payments were settled for the one call"
+   }
+  }
+ ]
+}

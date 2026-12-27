@@ -40,6 +40,7 @@ import datetime
 import html
 import json
 import os
+import pathlib
 import re
 import sys
 
@@ -60,6 +61,8 @@ PROGRAM_MONTHS = 6
 NOTICE_MONTHS = 5
 START, END = "<!-- matrix-rows:start -->", "<!-- matrix-rows:end -->"
 README = "README.md"
+LAUNCH = "docs/LAUNCH.md"
+README_ROWS = 20   # projects in the front page's table, the newest by run date; the Pages matrix has all (XC-292)
 RSTART, REND = "<!-- matrix:start -->", "<!-- matrix:end -->"
 ADOPTION = "docs/ADOPTION.md"
 ASTART, AEND = "<!-- adoption-rows:start -->", "<!-- adoption-rows:end -->"
@@ -175,6 +178,14 @@ def from_issue(body: str, issue_url: str, today: str = "") -> tuple[dict[str, ob
     if ticked["hook"] and not (endpoint and "testnet" in envs):
         bad.append("the free run program runs the external checks against your public testnet endpoint: give its URL "
                    "and offer testnet")
+    if envs == ["mainnet-only"] and (endpoint or ticked["maintainer_run"]):
+        # 'mainnet-only' is listed as live-not-run and nothing is probed: a form that asks for a run beside it says two things
+        where, run_too = f"'{LABELS['testnet_endpoint']}'", ticked["maintainer_run"]
+        said = ([f"gave {where}"] if endpoint else []) + (["ticked 'Maintainer run'"] if run_too else [])
+        out = ([f"leave {where} empty"] if endpoint else []) + (["untick 'Maintainer run'"] if run_too else [])
+        bad.append(f"you chose 'mainnet-only', which is listed and never run, and you {' and '.join(said)}. If I may run the "
+                   f"checks on a test network, choose 'testnet' and name test networks alone in '{LABELS['networks']}'; "
+                   f"if not, {' and '.join(out)}")
     t = s.get(LABELS["type"], "").strip().lower()
     evidence = s.get(LABELS["evidence"], "").strip()
     repo = s.get(LABELS["repo"], "").strip().rstrip("/")
@@ -201,10 +212,54 @@ def from_issue(body: str, issue_url: str, today: str = "") -> tuple[dict[str, ob
         "evidence": None, "tier": None, "attestation": None,
         "program_start": None, "program_end": None,
     }
+    if LABELS["networks"] in s and not row["networks"]:
+        # an issue can be edited until the field is empty, and the schema takes an empty list: a row without a network
+        # tells a reader nothing, and the maintainer run's rule has nothing to hold it against
+        bad.append(f"'{LABELS['networks']}' names no network: write the CAIP-2 id of each network your project runs on, for "
+                   "example eip155:84532")
     if ticked["hook"] or ticked.get("reruns"):
         day = today or datetime.date.today().isoformat()
         row["program_start"], row["program_end"] = day, add_months(day, PROGRAM_MONTHS)
     return row, evidence, bad
+
+
+def two_things(row: dict[str, object]) -> str:
+    """A row of type 'MCP tool' that also gives an endpoint may mean the tool or the API behind it: a run of one says nothing
+    about the other. The form can't know which, so the row is taken and its sender is told."""
+    if row.get("type") != "mcp-tool" or not row.get("testnet_endpoint"):
+        return ""
+    return ("One thing to look at: the row is of type 'MCP tool' and also gives a testnet endpoint. A run of an MCP tool says "
+            "nothing about the API behind it. If that address is the API and you want the API listed, change the type to "
+            "'merchant / paid API' and give the API's own version. If it is the MCP server's address, leave it as it is.")
+
+
+def maintainer_run_refusal(row: dict[str, object]) -> str:
+    """What the maintainer run that this row ticks would refuse, in words for the project, or "". The form's check said
+    'Your row is valid' of a row that ticked the maintainer run and named a main network; the run refuses such a row whole,
+    and the project heard of it days later, from a person. The rule asked here is the run's own (tools/maintainer_run.py,
+    row_refusal): the two can't say different things. A row without the tick is not held to it."""
+    consent = row.get("consent")
+    if not isinstance(consent, dict) or consent.get("maintainer_run") is not True:
+        return ""
+    from maintainer_run import NOT_TESTNET, row_refusal, testnets_of  # noqa: PLC0415
+    asked = dict(row)
+    if not isinstance(asked.get("maintainer"), dict) and str(row.get("type")).startswith("facilitator"):
+        # What a run runs is arranged later, by a maintainer. Until then a facilitator's row is held to the longest list a run
+        # of it could be given, so the form never refuses what a run would take.
+        asked["maintainer"] = {"kind": "facilitator"}
+    why = row_refusal(asked, str(row.get("slug")))
+    if not why:
+        return ""
+    arranged = asked.get("maintainer")
+    kind = arranged.get("kind") if isinstance(arranged, dict) else None
+    networks = row.get("networks")
+    off = sorted({str(n) for n in (networks if isinstance(networks, list) else [])} - testnets_of(kind))
+    if why == NOT_TESTNET and off:
+        return ("you ticked 'Maintainer run', and that run goes to test networks alone: it would refuse this row, which names "
+                f"{', '.join(off)} (a main network, or one this suite does not know). Take {'it' if len(off) == 1 else 'them'} "
+                "out of 'Networks (CAIP-2 ids)', or untick 'Maintainer run': a row that asks for no maintainer run may name a "
+                "main network. The test networks are listed in docs/MATRIX.md")
+    return f"you ticked 'Maintainer run', and that run would refuse this row: {why}"
 
 
 def problems(row: object, root: str) -> list[str]:
@@ -283,8 +338,10 @@ def environment(r: dict[str, object], run: dict[str, object] | None) -> str:
     if run:
         return str(run.get("environment") or "devnet")
     envs = r.get("environments") or []
-    if r.get("type") == "facilitator-hosted":
-        return "out-of-reach"
+    if r.get("type") == "facilitator-hosted":   # in reach once its operator names a testnet address and permits the run
+        consent = r.get("consent")
+        permitted = isinstance(consent, dict) and consent.get("facilitator_operator") is True
+        return "testnet" if permitted and r.get("testnet_endpoint") and "testnet" in envs else "out-of-reach"
     if envs == ["mainnet-only"]:
         return "live-not-run"
     return "testnet" if "testnet" in envs else "devnet"
@@ -579,6 +636,20 @@ def check_list(results: object) -> list[dict[str, str]]:
     return out
 
 
+SAID_BY_PROJECT = "as the project gives it"
+
+
+def version_shown(r: dict[str, object], root: str) -> str:
+    """The row's version, and whose word it is: a run by address, signed or ours, names no version of the project, so the
+    page doesn't say that this version was tested. Where the evidence names one, evidence_version_problems holds both equal."""
+    p = os.path.join(root, str(r.get("evidence") or ""), "run.json")
+    named = None
+    if r.get("evidence") and os.path.isfile(p):
+        with open(p, encoding="utf-8") as f:
+            named = json.load(f).get("version")
+    return str(r["version"]) if named else f"{r['version']} ({SAID_BY_PROJECT})"
+
+
 def view(rows: list[dict[str, object]], root: str) -> list[dict[str, object]]:
     """What is published for each accepted row: its public fields, its tier and the counts from its results."""
     compat = compat_rows(root)
@@ -595,7 +666,7 @@ def view(rows: list[dict[str, object]], root: str) -> list[dict[str, object]]:
             "languages": r.get("languages") or [], "chains": r.get("chains") or [], "networks": r.get("networks") or [],
             "environment": environment(r, run), "tier": tier,
             "tier_label": got.get("how") or tier_label_of(r, tier),
-            "version": r["version"], "contact": r.get("contact"),
+            "version": r["version"], "version_shown": version_shown(r, root), "contact": r.get("contact"),
             "suite_tag": got.get("suite_tag"), "suite_status": got.get("suite_status"),
             "checks_passed": c.get("passed"), "checks_applicable": c.get("applicable"),  # type: ignore[union-attr]
             "exercised": c.get("exercised"),  # type: ignore[union-attr]
@@ -656,7 +727,8 @@ def md_row(v: dict[str, object]) -> str:
         last = f"[{v['last_run']}]({v['evidence']})"
     how = f"{v['tier_label']} ({v['note']})" if v.get("note") else str(v["tier_label"])
     return (f"| <a id=\"project-{v['slug']}\"></a>{name} | {v['type']} | {how} | {v['environment']} | "
-            f"{v['version']} | {v['tested_with']} | {v['checks_passed']}/{v['checks_applicable']}{count_note(v)} | "
+            f"{v.get('version_shown', v['version'])} | {v['tested_with']} | "
+            f"{v['checks_passed']}/{v['checks_applicable']}{count_note(v)} | "
             f"{denom(v)} | {suite_cell(v)} | {last} | "
             f"{v['readme_badge']} | `{md}` | [add or update]({FORM}) |")
 
@@ -702,7 +774,7 @@ def table(rows: list[dict[str, object]], root: str) -> str:
              "tools/matrix_freshness.py checks each project's latest release every week and queues a rerun for it.", "",
              "A row shows the latest version whose run passed every check it ran; only such a run is listed, and the "
              "results of any other run go to the project privately.", "",
-             "| project | type | tier | environment | version tested | tested with | passed/applicable "
+             "| project | type | tier | environment | version | tested with | passed/applicable "
              "| denominator | suite | last run | badge in README | README snippet | add or update |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
              md_row(EXAMPLE)]
@@ -737,7 +809,7 @@ def html_row(v: dict[str, object]) -> str:
     return (f'<tr id="{esc(v["slug"])}"{cls}><td>{name}</td><td>{esc(v["type"])}</td><td>{esc(how)}</td>'
             f'<td>{esc(v["environment"])}</td>'
             f'<td>{esc(", ".join(v["languages"]))}</td><td>{esc(", ".join(v["networks"]))}</td>'  # type: ignore[arg-type]
-            f'<td>{esc(v["version"])}</td><td>{esc(v["tested_with"])}</td><td>{res}</td>'
+            f'<td>{esc(v.get("version_shown", v["version"]))}</td><td>{esc(v["tested_with"])}</td><td>{res}</td>'
             f'<td title="{esc(na)}">{esc(suite_cell(v)) if ran else "-"}</td><td>{last}</td>'
             f'<td>{badge}</td><td>{esc(v["readme_badge"])}</td><td>{esc(v["contact"])}</td>'
             f'<td><a href="{FORM}">add or update</a></td></tr>')
@@ -954,17 +1026,22 @@ def readme_block(rows: list[dict[str, object]], root: str) -> str:
              "mappings to spec text, and a listing is not a certification of x402 conformance. A row shows the latest "
              "version whose run passed every check it ran. Generated by `python3 tools/matrix_rows.py --write`; the "
              f"full table is on the [Pages matrix]({PAGES}/matrix/) and in [docs/MATRIX.md]({BLOB}/docs/MATRIX.md).", "",
-             "| project | type | tier | version tested | checks passed/run | suite tag | date | badge |",
+             "| project | type | tier | version | checks passed/run | suite tag | date | badge |",
              "|---|---|---|---|---|---|---|---|"]
-    for v in tested:
+    by_run = sorted(tested, key=lambda v: (str(v["last_run"]), str(v["slug"])), reverse=True)
+    newest = {str(v["slug"]) for v in by_run[:README_ROWS]}
+    for v in (v for v in tested if v["slug"] in newest):   # in the order of the matrix: by name, never by result
         link = v.get("repo") or v.get("site")
         name = f"[{v['project']}]({link})" if link else str(v["project"])
         img, row = f"{PAGES}/badge/{v['slug']}.svg", f"{PAGES}/matrix/#{v['slug']}"
-        lines.append(f"| {name} | {v['type']} | {v['tier_label']} | {v['version']} | "
+        lines.append(f"| {name} | {v['type']} | {v['tier_label']} | {v['version_shown']} | "
                      f"{v['checks_passed']}/{v['checks_applicable']}{count_note(v)} | {v['suite_tag']} | {v['last_run']} | "
                      f"[![{ALT}]({img})]({row}) |")
     if not tested:
         lines.append("| no project listed yet | | | | | | | |")
+    if len(tested) > README_ROWS:
+        lines += ["", f"The newest {README_ROWS} by the date of their run. "
+                  f"All {len(tested)} projects: [the matrix]({PAGES}/matrix/)."]
     lines += ["", REND]
     return "\n".join(lines)
 
@@ -1218,6 +1295,11 @@ def write_md(root: str) -> list[str]:
         if new != text:
             with open(ap, "w", encoding="utf-8") as f:
                 f.write(new)
+    if os.path.isfile(os.path.join(root, LAUNCH)):   # the launch page is made from the same rows (XC-482)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import launch_page  # noqa: PLC0415
+        with open(os.path.join(root, LAUNCH), "w", encoding="utf-8") as f:
+            f.write(launch_page.page(pathlib.Path(root)))
     return bad + consistency(rows, root)
 
 
@@ -1361,6 +1443,13 @@ def run(argv: list[str]) -> int:  # noqa: C901
                           "with the project.")
                 else:
                     row["maintainer"] = arranged
+        # Before the word 'valid': what the ticked maintainer run would refuse, asked of the run's own rule, with the
+        # arrangement an update keeps. Nothing is written for such a row.
+        held = maintainer_run_refusal(row)
+        if held:
+            print(f"Your row could not be added yet:\n\n- {held}")
+            print(f"\nEdit the issue to fix it, and the check runs again. Form: {FORM}")
+            return 1
         os.makedirs(os.path.join(root, ROWS), exist_ok=True)
         with open(os.path.join(root, ROWS, f"{row['slug']}.json"), "w", encoding="utf-8") as f:
             json.dump(row, f, indent=1, ensure_ascii=False)
@@ -1372,6 +1461,8 @@ def run(argv: list[str]) -> int:  # noqa: C901
                 f.write(f"slug={row['slug']}\nattest_repo={m.group(1) if m else ''}\nattest_run={m.group(2) if m else ''}\n")
         print(f"Your row is valid: {ROWS}/{row['slug']}.json. A maintainer reviews the pull request before it is listed."
               + (" The attestation of your full-suite run is verified next." if m else ""))
+        if two_things(row):
+            print(two_things(row))
         return 1 if bad else 0
     if "--aging" in argv:  # XC-213: private, prints to the terminal only, writes nothing, never run by a workflow
         today = opt.get("--today") or datetime.date.today().isoformat()

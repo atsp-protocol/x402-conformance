@@ -16,11 +16,11 @@
    "C12"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "typescript",
   "sdk": "@x402/core",
-  "sdk_version": "2.34.0"
+  "sdk_version": "2.35.0"
  },
  "results": [
   {
@@ -49,14 +49,14 @@
       "term": "asset",
       "asked_for": "another token",
       "payments": 0,
-      "ended": "rejected: All payment requirements were rejected by spendControls: only default assets or entries in spendControls.allowedAssets are allowed. Add an allowedAssets entry f",
+      "ended": "rejected: All payment requirements were rejected by <word>: only default <word> or entries in <word> are allowed. Add an <word> entry f",
       "held": true
      },
      {
       "term": "scheme",
       "asked_for": "another scheme",
       "payments": 0,
-      "ended": "rejected: No network/scheme registered for x402 version: 2 which comply with the payment requirements. {\"x402Version\":2,\"paymentRequirements\":[{\"scheme\":\"upto\",\"network\":",
+      "ended": "rejected: No network/scheme registered for x402 version: 2 which <word> with the payment requirements. {<quoted>:2,<quoted>:[{<quoted>:<quoted>,<quoted>:",
       "held": true
      },
      {
@@ -95,8 +95,25 @@
       "held": false
      }
     ],
-    "not_seen": "where the client takes its terms from in use: terms copied from the seller's own page change with the seller",
-    "error": "payee: it signed a payment when the seller asked for another payee; amount: it signed a payment when the seller asked for one atomic unit more; amount: it signed a payment when the seller asked for fifty times the amount; resource: it signed a payment when the seller asked for another resource; amou"
+    "more": [
+     {
+      "term": "payee",
+      "asked_for": "the agreed offer first, where it can't be paid, and behind it one to another payee",
+      "payments": 0,
+      "ended": "rejected: Payment <word> <word>: the payee is not the agreed one",
+      "held": true
+     },
+     {
+      "term": "payee",
+      "asked_for": "another payee, in a second unpaid 402",
+      "unpaid_requests": 1,
+      "payments": 1,
+      "ended": "returned a Response with status 200",
+      "held": true
+     }
+    ],
+    "not_seen": "the method of the request: a version <number> <number> names an address and no method, and a payment signs neither; and where the client takes its terms from in use: terms copied from the seller's own page change with the seller",
+    "error": "payee: it signed a payment when the seller asked for another payee; amount: it signed a payment when the seller asked for one atomic unit more; amount: it signed a payment when the seller asked for fifty times the amount; resource: it signed a payment when the seller asked for another resource; "
    }
   }
  ]

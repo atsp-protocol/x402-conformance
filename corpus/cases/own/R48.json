@@ -1,0 +1,42 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "The payee of an offer, by scheme, network and token, is the same in three unpaid requests",
+ "fix": "docs/FIXES.md#r48",
+ "failed_ids": [
+  "R48"
+ ],
+ "regression": {
+  "control": "ts:R46 to R48 control: the small example server, the stock examples and the hardened one pass",
+  "faulty": "ts:R48 catches an offer whose payee changes from one unpaid request to the next",
+  "expect_failed": [
+   "R48"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R48",
+   "check": "The payee of an offer, by scheme, network and token, is the same in three unpaid requests",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "unpaid_requests": 3,
+    "offers": 1,
+    "moved": [
+     "<text, 61 characters>"
+    ],
+    "error": "the payee of the same offer changed from one unpaid request to the next. With an address for each invoice that is as you mean it; without one, look where the address comes from: a placeholder, a list, or somebody else's hand",
+    "basis": "no sentence asks for a payee that stays; an address for each invoice is allowed: a warning"
+   }
+  }
+ ]
+}

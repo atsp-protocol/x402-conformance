@@ -5,9 +5,19 @@
 
 /** fetch with redirects not followed: a 3xx is returned to the caller as the answer, and nothing is sent to Location. */
 // Typed as fetch itself, so it can stand wherever the global fetch is passed as a value (a default, an option).
-export const fetchNoFollow: typeof fetch = (input, init = {}) =>
-  // redirect comes last, so no caller's init can turn following back on.
-  fetch(input, { ...init, redirect: "manual" });
+export const fetchNoFollow: typeof fetch = (input, init = {}) => (recorder ?? send)(input, init);
+// redirect comes last, so no caller's init can turn following back on.
+const send: typeof fetch = (input, init = {}) => fetch(input, { ...init, redirect: "manual" });
+
+/** In a request's init: true for a text that repeats a secret of that request, which probe --log then does not write (R43). fetch ignores it. */
+export const NOT_WRITTEN = Symbol("not written");
+
+/** The host as node:http wants it: a URL writes an IPv6 address in brackets, and with them it is looked up as a name and never found. */
+export const hostOf = (u: URL) => u.hostname.replace(/^\[|\]$/g, "");
+
+let recorder: typeof fetch | undefined;
+/** probe --log: from now on every request that goes through fetchNoFollow goes through `wrap(send)`; undefined ends it. */
+export function recordRequests(wrap: ((base: typeof fetch) => typeof fetch) | undefined): void { recorder = wrap?.(send); }
 
 /** True for a redirect status the probe no longer follows. */
 export const isRedirect = (status: number | null | undefined): boolean => !!status && status >= 300 && status < 400;

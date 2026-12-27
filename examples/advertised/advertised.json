@@ -7,7 +7,7 @@
       "amount": "10000",
       "network": "eip155:84532",
       "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-      "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+      "payTo": "0x789Df09f16803E86c01b6DF944eDB852504a1510",
       "source": "generated"
     },
     {
@@ -15,7 +15,7 @@
       "amount": "2000",
       "network": "eip155:84532",
       "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-      "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+      "payTo": "0x789Df09f16803E86c01b6DF944eDB852504a1510",
       "source": "generated"
     },
     {
@@ -23,7 +23,7 @@
       "amount": "10000",
       "network": "eip155:84532",
       "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-      "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+      "payTo": "0x789Df09f16803E86c01b6DF944eDB852504a1510",
       "source": "hand-written"
     }
   ]

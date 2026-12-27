@@ -1,0 +1,114 @@
+{
+ "schema": "x402-conformance.case/1",
+ "tool_version": "2.0.0",
+ "via": "cli-py",
+ "kind": "resource-server",
+ "target": "redacted",
+ "stack": {
+  "framework": "<text, 40 characters>",
+  "sdk": "@x402/hono@2.34.0",
+  "sdk_version": "2.34.0",
+  "network": "eip155:84532",
+  "language": "<text, 23 characters>"
+ },
+ "failed_ids": [
+  "R14",
+  "R28"
+ ],
+ "results": [
+  {
+   "id": "R1",
+   "check": "R1 V2 7.2: the resource server settles through its facilitator",
+   "status": "pass",
+   "severity": "error",
+   "detail": null
+  },
+  {
+   "id": "R14",
+   "check": "R14 payment-identifier: same id, same payload returns the cached response; V2 6.1: in the authorization flow funds move only after the resource completes; V2 9: a transaction is surfaced so the caller can reconcile",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "<member 1, 1 characters>": "<text, 3 characters>",
+    "<member 2, 2 characters>": "<text, 3 characters>",
+    "http": 500,
+    "body": "<text, 69 characters>",
+    "body_excerpt": "<text, 12 characters>",
+    "header": "<text, 108 characters>",
+    "payment_response": "<text, 108 characters>",
+    "<member 8, 12 characters>": 1,
+    "<member 9, 14 characters>": {
+     "value": "<text, 12 characters>"
+    },
+    "error": "raised ValueError: <quoted>",
+    "why": "isValid false, <word>",
+    "note": "the server said <quoted> and answered 402 from <number>:<number>",
+    "problems": [
+     "it answered 402 to a payment that had settled: the client is asked to pay again for what it bought",
+     "no answer: <quoted>",
+     {
+      "index": 0,
+      "scheme": "<text, 12 characters>",
+      "network": "eip155:84532",
+      "payTo": "<text, 12 characters>",
+      "extra": {
+       "<member 1, 12 characters>": "<text, 12 characters>",
+       "name": "<text, 12 characters>",
+       "version": "<text, 1 characters>"
+      }
+     }
+    ],
+    "reason": "<word>",
+    "invalidReason": "<text, 12 characters>",
+    "location": "<text, 22 characters>",
+    "url": "<text, 29 characters>",
+    "amount": "<text, 5 characters>",
+    "<member 19, 4 characters>": {
+     "a": {
+      "b": {
+       "c": {
+        "d": {
+         "e": {
+          "f": {
+           "g": {
+            "h": "<truncated>"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "<member 20, 4 characters>": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "big": "<number>",
+    "<member 22, 5 characters>": 1,
+    "<member 23, 4 characters>": 0.5,
+    "<member 24, 4 characters>": null,
+    "<member 25, 3 characters>": true,
+    "<member 26, 5 characters>": "<text, 2 characters>",
+    "transaction": "<text, 66 characters>",
+    "outcome": "asked to pay again <quoted>",
+    "<member 29, 4 characters>": "<text, 400 characters>"
+   }
+  },
+  {
+   "id": "R28",
+   "check": "R28 one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required)",
+   "status": "fail",
+   "severity": "warning",
+   "detail": "<text, 12 characters>"
+  }
+ ]
+}

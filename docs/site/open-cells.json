@@ -30,6 +30,13 @@
    ]
   },
   {
+   "id": "B4",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
    "id": "C1",
    "ways": [
     "typescript_cli",
@@ -101,6 +108,104 @@
   },
   {
    "id": "C12",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C13",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C14",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C15",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C16",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C17",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C18",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C19",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C21",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C22",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C23",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C24",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C25",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C26",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "C27",
    "ways": [
     "typescript_cli",
     "library"
@@ -218,7 +323,9 @@
   },
   {
    "id": "F16",
-   "ways": []
+   "ways": [
+    "python_cli"
+   ]
   },
   {
    "id": "F20",
@@ -240,6 +347,54 @@
   },
   {
    "id": "F23",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F24",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F43",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F44",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F45",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F46",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F47",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F48",
+   "ways": [
+    "python_cli"
+   ]
+  },
+  {
+   "id": "F49",
    "ways": [
     "python_cli"
    ]
@@ -383,7 +538,9 @@
   {
    "id": "P17",
    "ways": [
-    "python_cli"
+    "python_cli",
+    "typescript_cli",
+    "action"
    ]
   },
   {
@@ -528,6 +685,20 @@
    "ways": [
     "typescript_cli",
     "library"
+   ]
+  },
+  {
+   "id": "R11h",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R11i",
+   "ways": [
+    "typescript_cli",
+    "action"
    ]
   },
   {
@@ -736,6 +907,132 @@
    ]
   },
   {
+   "id": "R36",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R37",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R40",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R41",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R42",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R43",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R44",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R45",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R46",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R47",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R48",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R49",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R50",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R51",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R52",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R53",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R54",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "R55",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
    "id": "S0",
    "ways": [
     "python_cli",
@@ -798,6 +1095,13 @@
    ]
   },
   {
+   "id": "U4",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
    "id": "W1",
    "ways": [
     "typescript_cli",
@@ -831,6 +1135,34 @@
     "typescript_cli",
     "library"
    ]
+  },
+  {
+   "id": "X3",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "X4",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "X5",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
+  },
+  {
+   "id": "X6",
+   "ways": [
+    "typescript_cli",
+    "library"
+   ]
   }
  ],
  "ledger": [
@@ -849,6 +1181,9 @@
     "F21",
     "F22",
     "F23",
+    "F24",
+    "F44",
+    "F49",
     "P5",
     "P15",
     "R21",
@@ -861,9 +1196,11 @@
    "name": "upto",
    "checks": [
     "P7",
+    "R55",
     "U1",
     "U2",
-    "U3"
+    "U3",
+    "U4"
    ]
   },
   {
@@ -872,7 +1209,8 @@
    "checks": [
     "B1",
     "B2",
-    "B3"
+    "B3",
+    "B4"
    ]
   },
   {
@@ -913,6 +1251,8 @@
     "R11e",
     "R11f",
     "R11g",
+    "R11h",
+    "R11i",
     "R12",
     "R13",
     "R14",
@@ -939,7 +1279,25 @@
     "R31",
     "R32",
     "R33",
-    "R35"
+    "R35",
+    "R36",
+    "R37",
+    "R40",
+    "R41",
+    "R42",
+    "R43",
+    "R44",
+    "R45",
+    "R46",
+    "R47",
+    "R48",
+    "R49",
+    "R50",
+    "R51",
+    "R52",
+    "R53",
+    "R54",
+    "R55"
    ]
   },
   {
@@ -947,7 +1305,11 @@
    "name": "mcp",
    "checks": [
     "X1",
-    "X2"
+    "X2",
+    "X3",
+    "X4",
+    "X5",
+    "X6"
    ]
   },
   {
@@ -983,7 +1345,9 @@
    "kind": "extension",
    "name": "sign-in-with-x",
    "checks": [
+    "C22",
     "R11f",
+    "R11i",
     "W1",
     "W2",
     "W3"
@@ -1003,12 +1367,6 @@
  "open": [
   {
    "kind": "check",
-   "name": "F16",
-   "open": "nothing a user can run reaches it",
-   "reason": "graded in the suite's own tests: against a real facilitator it needs a signed payment for a network that facilitator does not offer"
-  },
-  {
-   "kind": "check",
    "name": "R33",
    "open": "only a library call reaches it",
    "reason": null
@@ -1026,5 +1384,5 @@
    "reason": "its rules are held in the suite's own tests (`src/x402conf/extensions.py`); no check of the catalogue grades it yet"
   }
  ],
- "count": 4
+ "count": 3
 }

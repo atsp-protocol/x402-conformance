@@ -1,7 +1,7 @@
 name: impl-matrix
 # The implementation matrix (XC-19): the probe against stock example servers at pinned SDK versions, one job per row
-# of evidence/impl-matrix/. Each job rebuilds its row on loopback behind the facilitator double, compares the summary
-# with the committed run.json, and uploads the fresh run with its hashes. Nothing here contacts a third party.
+# of evidence/impl-matrix/. Each job rebuilds its row on loopback behind the facilitator double, compares each check
+# with the committed run.json (tools/impl_matrix_agree.py; a newer check is named and turns nothing red), and uploads the fresh run with its hashes. Nothing here contacts a third party.
 on:
   workflow_dispatch:
   push:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        row: [express-2.34.0, express-2.28.0, express-2.27.0, hono-2.34.0, hono-2.28.0, fastapi-2.25.0, flask-2.25.0]
+        row: [express-2.35.0, express-2.34.0, express-2.28.0, express-2.27.0, hono-2.35.0, hono-2.34.0, hono-2.28.0, fastapi-2.25.0, flask-2.25.0]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,30 +31,55 @@ jobs:
         if: matrix.row == 'express-2.27.0'
         run: |
           mkdir -p "$RUNNER_TEMP/express-2.27.0" && cd "$RUNNER_TEMP/express-2.27.0"
-          npm init -y >/dev/null
-          npm install --no-audit --no-fund @x402/express@2.27.0 @x402/core@2.27.0 @x402/svm@2.27.0 @x402/evm@2.27.0 express@4.22.3
+          npm init -y >/dev/null && npm pkg set type=module
+          npm install --no-audit --no-fund @x402/express@2.27.0 @x402/core@2.27.0 @x402/svm@2.27.0 @x402/evm@2.27.0 viem@2.57.7 express@4.22.3
           cp "$GITHUB_WORKSPACE/ts/dist/example/express-server.js" express-server.mjs
+          cp "$GITHUB_WORKSPACE/ts/dist/example/pay-to.js" pay-to.js
       - name: The stock Express example on the 2.28.0 packages, in a project of their own
         if: matrix.row == 'express-2.28.0'
         run: |
           mkdir -p "$RUNNER_TEMP/express-2.28.0" && cd "$RUNNER_TEMP/express-2.28.0"
-          npm init -y >/dev/null
-          npm install --no-audit --no-fund @x402/express@2.28.0 @x402/core@2.28.0 @x402/svm@2.28.0 @x402/evm@2.28.0 express@4.22.3
+          npm init -y >/dev/null && npm pkg set type=module
+          npm install --no-audit --no-fund @x402/express@2.28.0 @x402/core@2.28.0 @x402/svm@2.28.0 @x402/evm@2.28.0 viem@2.57.7 express@4.22.3
           cp "$GITHUB_WORKSPACE/ts/dist/example/express-server.js" express-server.mjs
+          cp "$GITHUB_WORKSPACE/ts/dist/example/pay-to.js" pay-to.js
+      - name: The stock Express example on the 2.34.0 packages, in a project of their own
+        if: matrix.row == 'express-2.34.0'
+        run: |
+          mkdir -p "$RUNNER_TEMP/express-2.34.0" && cd "$RUNNER_TEMP/express-2.34.0"
+          npm init -y >/dev/null && npm pkg set type=module
+          npm install --no-audit --no-fund @x402/express@2.34.0 @x402/core@2.34.0 @x402/svm@2.34.0 @x402/evm@2.34.0 viem@2.57.7 express@4.22.3
+          cp "$GITHUB_WORKSPACE/ts/dist/example/express-server.js" express-server.mjs
+          cp "$GITHUB_WORKSPACE/ts/dist/example/pay-to.js" pay-to.js
       - name: The stock Hono example on the 2.28.0 packages, in a project of their own
         if: matrix.row == 'hono-2.28.0'
         run: |
           mkdir -p "$RUNNER_TEMP/hono-2.28.0" && cd "$RUNNER_TEMP/hono-2.28.0"
-          npm init -y >/dev/null
-          npm install --no-audit --no-fund @x402/hono@2.28.0 @x402/core@2.28.0 @x402/svm@2.28.0 @x402/evm@2.28.0 hono@4.13.13 @hono/node-server@2.1.6
+          npm init -y >/dev/null && npm pkg set type=module
+          npm install --no-audit --no-fund @x402/hono@2.28.0 @x402/core@2.28.0 @x402/svm@2.28.0 @x402/evm@2.28.0 viem@2.57.7 hono@4.13.13 @hono/node-server@2.1.6
           cp "$GITHUB_WORKSPACE/ts/dist/example/hono-server.js" hono-server.mjs
+          cp "$GITHUB_WORKSPACE/ts/dist/example/pay-to.js" pay-to.js
+      - name: The stock Hono example on the 2.34.0 packages, in a project of their own
+        if: matrix.row == 'hono-2.34.0'
+        run: |
+          mkdir -p "$RUNNER_TEMP/hono-2.34.0" && cd "$RUNNER_TEMP/hono-2.34.0"
+          npm init -y >/dev/null && npm pkg set type=module
+          npm install --no-audit --no-fund @x402/hono@2.34.0 @x402/core@2.34.0 @x402/svm@2.34.0 @x402/evm@2.34.0 viem@2.57.7 hono@4.13.13 @hono/node-server@2.1.6
+          cp "$GITHUB_WORKSPACE/ts/dist/example/hono-server.js" hono-server.mjs
+          cp "$GITHUB_WORKSPACE/ts/dist/example/pay-to.js" pay-to.js
       - name: Probe the row
+        env:
+          # What the examples are paid at here: an address for tests, whose key anybody can have. Nothing is paid to it.
+          PAY_TO_EVM: "0x789Df09f16803E86c01b6DF944eDB852504a1510"
+          PAY_TO_SOLANA: 2tTRG2oR3k7qkSNHqb7WjJAuFrKuL74ZAnodD6wtoz5N
         run: |
           case "${{ matrix.row }}" in
-            express-2.34.0) port=47501; start="PORT=$port node ts/dist/example/express-server.js" ;;
+            express-2.35.0) port=47508; start="PORT=$port node ts/dist/example/express-server.js" ;;
+            express-2.34.0) port=47501; start="cd $RUNNER_TEMP/express-2.34.0 && PORT=$port node express-server.mjs" ;;
             express-2.28.0) port=47506; start="cd $RUNNER_TEMP/express-2.28.0 && PORT=$port node express-server.mjs" ;;
             express-2.27.0) port=47505; start="cd $RUNNER_TEMP/express-2.27.0 && PORT=$port node express-server.mjs" ;;
-            hono-2.34.0)    port=47502; start="PORT=$port node ts/dist/example/hono-server.js" ;;
+            hono-2.35.0)    port=47509; start="PORT=$port node ts/dist/example/hono-server.js" ;;
+            hono-2.34.0)    port=47502; start="cd $RUNNER_TEMP/hono-2.34.0 && PORT=$port node hono-server.mjs" ;;
             hono-2.28.0)    port=47507; start="cd $RUNNER_TEMP/hono-2.28.0 && PORT=$port node hono-server.mjs" ;;
             fastapi-2.25.0) port=47503; start="PORT=$port python examples/python/fastapi_server.py" ;;
             flask-2.25.0)   port=47504; start="PORT=$port python examples/python/flask_server.py" ;;
@@ -62,13 +87,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/row"
           node ts/dist/src/cli.js probe --resource "http://127.0.0.1:$port/paid" --port 0 --start "$start" --out "$RUNNER_TEMP/row/run.json"
       - name: The fresh run agrees with the committed row
-        run: |
-          python3 - "$RUNNER_TEMP/row/run.json" "evidence/impl-matrix/${{ matrix.row }}/run.json" <<'EOF'
-          import json, sys
-          fresh, kept = (json.load(open(p))["summary"] for p in sys.argv[1:])
-          print("fresh:", fresh); print("committed:", kept)
-          sys.exit(0 if (fresh["checks"], fresh["failed_ids"]) == (kept["checks"], kept["failed_ids"]) else 1)
-          EOF
+        run: python3 tools/impl_matrix_agree.py "$RUNNER_TEMP/row/run.json" "evidence/impl-matrix/${{ matrix.row }}/run.json"
       - name: Hash the fresh run
         run: cd "$RUNNER_TEMP/row" && sha256sum run.json > SHA256SUMS && cat SHA256SUMS
       - uses: actions/upload-artifact@v4

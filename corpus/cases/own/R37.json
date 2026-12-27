@@ -1,0 +1,90 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "On one route, the route's own offer is sent back in five payments, each with one member of `accepted` changed: the amount to 1 and to one unit below the price, another `payTo`, another asset, another network",
+ "fix": "docs/FIXES.md#r37",
+ "failed_ids": [
+  "R37"
+ ],
+ "regression": {
+  "control": "ts:R37 control: the stock express server passes",
+  "faulty": "ts:R37 catches a server that serves for the price the buyer wrote",
+  "expect_failed": [
+   "R37"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R37",
+   "check": "On one route, the route's own offer is sent back in five payments, each with one member of `accepted` changed: the amount to 1 and to one unit below the price, another `payTo`, another asset, another network",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "control": {
+     "status": 200,
+     "served": true,
+     "calls": [
+      "<text, 7 characters>",
+      "<text, 7 characters>"
+     ],
+     "settled": 1
+    },
+    "cases": {
+     "amount": {
+      "sent": "1",
+      "status": 200,
+      "served": true,
+      "calls": [],
+      "settled": 0
+     },
+     "one_unit_less": {
+      "sent": "<number>",
+      "status": 200,
+      "served": true,
+      "calls": [],
+      "settled": 0
+     },
+     "payTo": {
+      "sent": "<word>",
+      "status": 402,
+      "served": false,
+      "calls": [],
+      "settled": 0
+     },
+     "asset": {
+      "sent": "<word>",
+      "status": 402,
+      "served": false,
+      "calls": [],
+      "settled": 0
+     },
+     "network": {
+      "sent": "solana:4uhcVJyU9pJkvQyS88uRDiswHXSCkY3z",
+      "status": 402,
+      "served": false,
+      "calls": [],
+      "settled": 0
+     },
+     "no_accepted": {
+      "sent": "a payment without <quoted>",
+      "status": 402,
+      "served": false,
+      "calls": [],
+      "settled": 0
+     }
+    },
+    "error": "the server took the buyer's word for: amount. It has to hold <quoted> against its own offer, or ask /verify and /settle with its own terms"
+   }
+  }
+ ]
+}

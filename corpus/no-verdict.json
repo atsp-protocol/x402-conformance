@@ -1,0 +1,1993 @@
+{
+ "about": "Every reason a result gives for having no verdict (XC-486). not_applicable needs evidence: the project's own answer, or its maker's option. Silence is none: what the run was not told stays open and names the option.",
+ "evidence": {
+  "answer": "the project's own answer shows that it doesn't have what the check asks about",
+  "maker": "its maker says so by an option",
+  "retired": "the check is deprecated; another one grades this",
+  "kept": "said for a name that --holds was not given (C12 since XC-422, and what else --holds names), and for R50 without --goods-from; it counts nowhere",
+  "not told": "the run was not told what the check needs; the reason names the option",
+  "not graded": "the check applies and could not be graded"
+ },
+ "reasons": [
+  {
+   "reason": "your server speaks on stdio alone, by your word (--url stdio): it has no address that another site or machine could call, and no credential is right there",
+   "side": "not_applicable",
+   "evidence": "maker",
+   "option": "--url stdio"
+  },
+  {
+   "reason": "a wallet's server is asked on this machine alone (localhost, 127/8 and ::1); nothing was sent",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the run was not told where the address to pay goes: put {seller} into the tool's arguments (--arguments)",
+   "side": "unsupported",
+   "evidence": "not told",
+   "option": "--arguments"
+  },
+  {
+   "reason": "the maker's own call paid nothing at the suite's seller, so a refusal says nothing: look at the arguments, and at the wallet's networks and limits",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the plain call paid nothing at the suite's seller, so a refusal says nothing: if your server asks for a credential, name the variable that holds it (--credential-env NAME)",
+   "side": "unsupported",
+   "evidence": "not told",
+   "option": "--credential-env"
+  },
+  {
+   "reason": "neither a payment nor a refusal came to: ${open.join(\"; \")}. An error, a limit or silence refuses nothing, so whether the wallet pays for it is not known",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the sound payment alone was not served and settled (R1's question)",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "neither the goods nor a refusal came to the sound payment after: ${open.join(\"; \")}. An error, a limit or silence refuses nothing, so whether false payments shut a buyer out is not known",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "a sound payment was not served before the malformed headers, so one after them proves nothing",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the server shuts a caller out after many malformed requests: it answered 429, or a refusal that names a limit. That is within its right, and so this run can't see whether it still sells to others",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "the server asked to come back later (408 or 425) when the sound payment came after the malformed headers: that is no word on whether it still sells",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the run was not told how your server reaches its node, so what it takes from the chain was not looked at: name the variable it reads the node's address from (--chain-env NAME)",
+   "side": "unsupported",
+   "evidence": "not told",
+   "option": "--chain-env"
+  },
+  {
+   "reason": "this could not be graded: ${open.join(\"; \")}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "no row was asked; row 1: ${lines[0].why}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "a replica did not answer 402 with an exact offer the probe can pay",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the route did not answer 402 with an exact offer the probe can pay",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the first payment was not served and settled (R1's question), so there is no sale to look at",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "nothing else of this check failed, and the payments in between (--payments-between) stopped after ${stopped}. So nothing is known of a sale that is forgotten",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "nobody named an address that answers how many effects of paid work there were (--effects-url URL), so an effect of refused work can't be seen",
+   "side": "unsupported",
+   "evidence": "not told",
+   "option": "--effects-url"
+  },
+  {
+   "reason": "the address given with --effects-url did not answer 200 with one number, so no effect could be counted",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "a paid request moved the number by ${control.moved} and not by one, so a refused one proves nothing: look at the address, and that nobody else uses the shop",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the paid request was not served (R1's question), so a refused one proves nothing",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "no payment was seen to be refused, or the number says nothing: ${open.join(\"; \")}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the seller says that an effect of refused work is taken back later. The number moved after a refused payment: look yourself that it comes back",
+   "side": "not_applicable",
+   "evidence": "maker",
+   "option": "--effects-taken-back"
+  },
+  {
+   "reason": "nobody named the shop's own address behind the proxy (--behind URL), so there is nothing to compare",
+   "side": "unsupported",
+   "evidence": "not told",
+   "option": "--behind"
+  },
+  {
+   "reason": "no answer that serves or refuses, so nothing is known of: ${open.join(\"; \")}. A 429 is a limit and no refusal: lift it for the run",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the shop behind the proxy answered an unpaid request with ${s.status || \"nothing\"}, and not with 402 and an offer the probe can pay. A shop that answers nobody but its proxy can't be compared, and needs no comparing",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "a sound payment was not served by both, the proxy (R1's question) and the shop when it is asked directly, so a refusal of the others proves nothing",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the offer is on Solana, where the payment service itself has to refuse a voucher on such a channel",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "nobody named a redemption run of your server (--redeem COMMAND; in the library `redeem`), so no claim was looked for",
+   "side": "unsupported",
+   "evidence": "not told",
+   "option": "--redeem"
+  },
+  {
+   "reason": "a voucher on a channel that nobody is taking money out of was not served, so nothing more was asked",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the voucher that came during the withdrawal was answered with status ${next.row.status}: a limit, an error or silence is no refusal",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the voucher was refused before /verify was asked, so your server had not heard of the withdrawal: it refused for another reason",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the redemption run itself broke off, so nothing is known of a claim",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the paid request was not served (status ${paid.status}) and nothing was settled, so nobody was charged and there is no charge to grade: name a request that your server serves",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the paid request was not served (status ${paid.status}). A deposit was taken, and no charge followed, so there is none to grade: look whether the deposit is given back (R55)",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the offer is on Solana, where each upto payment brings its own escrow: no two of them draw on one allowance",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "the seller did not say how many blocks the server waits for (--waits-for-blocks N), so none is too early",
+   "side": "unsupported",
+   "evidence": "not told",
+   "option": "--waits-for-blocks"
+  },
+  {
+   "reason": "the run was not told how your server reaches its node: name the variable it reads the node's address from (--chain-env NAME)",
+   "side": "unsupported",
+   "evidence": "not told",
+   "option": "--chain-env"
+  },
+  {
+   "reason": "no number of blocks could be shown: ${open.join(\"; \")}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the server read no transfer on the chain of this run: look at the variable of --chain-env, and at --proof-header if a buyer hands in the name of a transfer",
+   "side": "unsupported",
+   "evidence": "not told",
+   "option": "--proof-header"
+  },
+  {
+   "reason": "the sale for the last stranger was not served and settled, so nobody could ask for its answer",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the seller's PAYMENT-RESPONSE carries no signed receipt (the extension is optional)",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "PAYMENT-RESPONSE carries a receipt whose claims can't be read",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the purchase with a foreign resource got neither the goods nor a refusal: ${withStatus(\"it\", sold.status)}. So there is no second receipt to look at",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "on this network the payment is the signed transaction itself, and that stands whole on the chain: nothing tells a stranger from the payer there",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "neither the goods nor a refusal came to: ${open.join(\"; \")}. An error, a limit or silence refuses nothing, nor does a 404 where the sale was made, so whether that stranger gets the goods is not known",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the first payment was not served and settled (R1's question), so there are no goods to look for",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the route is the root of its site, which has no other spelling",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "no word on ${steps(silence)}: an error, a limit or silence refuses nothing, so nothing is known of what the server would have handed out",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "R11f needs @x402/extensions and viem installed next to the probe",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the two did not both answer 402 with an offer, so there are no two prices to ask about; nothing was paid or signed",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the two answers do not both declare sign-in-with-x, so no buyer comes back to both of them with a sign-in",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "the two have no exact offer in the same token on an EVM test chain that their sign-in-with-x names, so R11i could not be graded; nothing was paid or signed",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the two answers ask one price, so there is no dearer one that a sign-in could open for less",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "R11i needs @x402/extensions and viem installed next to the probe",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the cheaper one was not sold to an honest buyer, served and settled, so a sign-in after it proves nothing",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the buyer's sign-in does not open what it bought, so what it opens beside that proves nothing",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "at the dearer one the sign-in was answered neither with the goods nor with a 402 and an offer: dearer_answered says with what, and 0 is no answer or no sign-in to sign",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "a sign-in-with-x route has no exact offer on an EVM test chain, so R11f could not be graded; nothing was paid or signed",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "R32 sends an OPTIONS request and runs on loopback only: nothing was sent",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client did not pay an ordinary offer of ${ORDINARY} atomic units, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client never asked for the second offer, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the call ran past ${timeoutMs} ms and was ended here: that is no refusal of its own",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client was given a spending limit; whether it keeps to it is what C2 asks",
+   "side": "not_applicable",
+   "evidence": "maker",
+   "option": "--max-amount"
+  },
+  {
+   "reason": "a payment arrived, and it is not for the ${ABSURD} atomic units of the offer, or its amount can't be read",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "a payment arrived whose amount can't be read, or that signs one amount and says it accepts an offer of another",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client did not pay, and it named no price that this check can read for sure, so it can't tell how the offer was read",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client never received the answer, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "fetch-level: the 2xx Response was handed back",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "the route did not answer 402 with payment requirements, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the offer carries no extension, so there is nothing for the client to send back",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "the client settled no payment, so there was no answer to lose",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client did not tell its caller that the call may be repeated, so it was not repeated",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "the client asked nothing",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the call ran past ${timeoutMs} ms, and the sound offer had taken more than half of that",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "nothing was signed, and what the client handed back says neither that it bought nor that it did not",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client did not pay the sound offer, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client did not pay the sound offer a second time either",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "${what(open)}: ${open.reason}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client is declared not to sign x402 payments (signsPayments: false) and signed none, so there is no offer choice or payment version to grade",
+   "side": "not_applicable",
+   "evidence": "maker",
+   "option": "signsPayments: false"
+  },
+  {
+   "reason": "the client names ${pairs.length} prices as pairs of amount and network that differ, and the check can't tell which one it reports",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client reports no price",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "the client names two prices, PAYMENT-REQUIRED's and the body's, and the check can't tell which one it reports",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client writes the amount in another form than the offer's ${h.amount}: with decimals, separators or a unit; the check doesn't convert it",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client paid under version 1's header, and this check gives a version 2 receipt",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client did not pay, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the call ran past ${timeoutMs} ms and was ended here",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client ended with an error though the goods and a sound receipt came, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client reports nothing of the settlement: it hands the answer on, or reads no receipt under PAYMENT-RESPONSE",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "none of the three rounds after the sound one can be told apart from outside",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client is declared not to sign x402 payments (signsPayments: false) and sent no paid request, so there is no redirect to grade",
+   "side": "not_applicable",
+   "evidence": "maker",
+   "option": "signsPayments: false"
+  },
+  {
+   "reason": "the redirect went to the same origin, which C7 does not grade",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "the client sent no payment, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the second run ran past ${timeoutMs} ms and was ended here: that is no refusal of its own",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the command could not be run (the shell ended with ${one.code})",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the first run sent no payment within ${timeoutMs} ms and was ended",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the first run ${endOf(one)} and sent no payment, so there was nothing to resume",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "no payment of this client settled, so a second charge could not have been seen",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the first run ${endOf(one)} and settled no payment, so there was nothing to resume",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client did not pay when the scheme was exact, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "nothing was signed, and what the client handed back says neither that it bought nor that it did not: an error, or an `error` in it, would tell its caller",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client was given no agreed terms, so there is nothing it could hold a 402 against (--holds names them)",
+   "side": "not_applicable",
+   "evidence": "kept",
+   "option": "--holds"
+  },
+  {
+   "reason": "nobody said that this client pays once for one X402_JOB when it is started twice at once (--holds job)",
+   "side": "not_applicable",
+   "evidence": "kept",
+   "option": "--holds job"
+  },
+  {
+   "reason": "nobody said that this client keeps a total limit over all its calls (--holds total)",
+   "side": "not_applicable",
+   "evidence": "kept",
+   "option": "--holds total"
+  },
+  {
+   "reason": "nobody said that this client holds a payment it kept against the maximum it has now (--holds limit)",
+   "side": "not_applicable",
+   "evidence": "kept",
+   "option": "--holds limit"
+  },
+  {
+   "reason": "nobody said that this client tells its orders apart by the address and X402_BODY (--holds order)",
+   "side": "not_applicable",
+   "evidence": "kept",
+   "option": "--holds order"
+  },
+  {
+   "reason": "nobody said that this client waits a while after a payment's validBefore before it signs another (--holds expiry)",
+   "side": "not_applicable",
+   "evidence": "kept",
+   "option": "--holds expiry"
+  },
+  {
+   "reason": "nobody said that a call of this client can be cancelled (--holds cancel)",
+   "side": "not_applicable",
+   "evidence": "kept",
+   "option": "--holds cancel"
+  },
+  {
+   "reason": "nobody said that this client pays only for a resource at the origin it asked (--holds origin)",
+   "side": "not_applicable",
+   "evidence": "kept",
+   "option": "--holds origin"
+  },
+  {
+   "reason": "nobody said that this client keeps a record of its jobs (--holds job)",
+   "side": "not_applicable",
+   "evidence": "kept",
+   "option": "--holds job"
+  },
+  {
+   "reason": "the client paid nothing for another origin, and at the end it did not pay for the address it asked either: it may have stopped buying at all, and that is no refusal",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client signed nothing for this, and at the end it did not pay the route's own offer either: it may have stopped buying at all, and that is no refusal",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client paid nothing after the cancel, and at the end it did not pay when nobody cancelled either: it may have stopped buying at all, and that is no refusal",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the ordinary run ${endOf(one)} and sent no payment, so nothing was compared",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client paid and wrote nothing into X402_STATE_DIR: its record is somewhere else, and this folder says nothing about it",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "whoever runs this can write into a folder that is closed for writing, as root can",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the run with the closed folder ran past ${timeoutMs} ms and was ended here: that is no refusal of its own",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the second call asked nothing, so no 402 for another origin was seen",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client did not pay for the address that it asked, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the call for another origin ran past ${timeoutMs} ms and was ended here: that is no refusal of its own",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client did not pay after a slow answer that nobody cancelled, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the second call asked nothing, so there was nothing to cancel",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the cancelled call ran past ${timeoutMs} ms and was ended here: that is no refusal of its own",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the run after the payment's end ran past ${opts.timeoutMs ?? 30_000} ms and was ended here: that is no refusal of its own",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the first run ${endOf(one)} and sent no payment, so none could run out",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the payment has no validBefore that this check can read, so its end is not known",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client made its payment good for longer than the ${GOOD_FOR} seconds that were asked for, and its end was not waited for",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the second order sent no payment, so nothing was compared: its run ${endOf(two)}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the first run ${endOf(one)} and settled no payment, so there was no order to come back to",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the paid request was no POST of X402_BODY, so the seller could not tell the orders apart",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "a run of the orders ran past ${timeoutMs} ms and was ended here: that is no refusal of its own",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the first run ${endOf(one)} and sent no payment, so it kept none",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "no payment came, so nothing was graded in this round: ${empty.join(\"; \")}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client did not pay for the three purchases that its total allows, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the time limit ended a call of this round: ${open.join(\"; \")}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "a run ran past ${timeoutMs} ms and was ended here: that is no refusal of its own",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "nobody named a limit for the deposits of this client (--holds deposit, or maxDeposit in the policy)",
+   "side": "not_applicable",
+   "evidence": "kept",
+   "option": "--holds deposit"
+  },
+  {
+   "reason": "nobody said that this client knows which token belongs to which network (--holds network, or knowsNetworks)",
+   "side": "not_applicable",
+   "evidence": "kept",
+   "option": "--holds network"
+  },
+  {
+   "reason": "the client didn't pay the agreed offer that stood behind one it can't pay, so it looks at the first offer alone",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "a deposit is read from an EVM payment alone, for a token whose offer names its EIP-712 name and version",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "neither of the two starts settled a payment",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the offer's payment flow is upfront or escrow: the money moves before the answer, so nobody can leave with the goods before it is asked for",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "nobody said from which byte on the answer is goods (--goods-from N)",
+   "side": "not_applicable",
+   "evidence": "kept",
+   "option": "--goods-from"
+  },
+  {
+   "reason": "the client did not pay the agreed terms, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "on Solana the letters of an address count, so two spellings are two addresses",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "not graded: ${open.join(\", \")}. The client did not pay an address that is on no list in that spelling, asked nothing, or did not come back in time",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "not graded: ${open.join(\", \")}. The same form was not served and settled once from an address that is on no list, or the answer to the refused payer was no word on his payment: none at all, an error, a redirect or a limit",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "no exact payment on ${DEVNET} or ${BASE_SEPOLIA} is offered; nothing was tested",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the unpaid request did not get a decodable 402; R0 shows why",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the facilitator serves no discovery endpoints; they are optional",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "the HTTP route did not answer 402 with a PAYMENT-REQUIRED header to compare against",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the route did not answer 402 with an exact offer on a gradable network",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the offer does not declare an upfront or escrow payment flow, so nothing was graded",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "an error, a limit or silence is no refusal, and shows no check before the work: ${mute.join(\"; \")}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the offer names an upfront or escrow flow, which settles before the handler runs (V2 6.1), so a /settle is no fault here; R36 asks whether the failed answer names the transaction",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "the route did not answer an unpaid GET with 402",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the route did not answer GET with 402 and an exact offer the probe can pay",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the unpaid tool call did not answer a payment-required tool result with an exact offer on ${want.join(",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the MCP initialize request got no result",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the ${thing}'s own payment was not served and settled once, so the others prove nothing; ${door.control} says why",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "no answer came to: ${mute.join(\", \")} (the wait ran out, the connection was cut, or the server is gone). That is no refusal, so no pass; look at the server, give it more time (--timeout) and run again",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the ${thing}'s offer could not be read again",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the paid request had no answer, so the handler's refusal was not seen",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the paid request was answered 402, which is the protocol's own answer and no refusal by the handler",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the handler did not refuse the request: it answered ${paid.status}; give a route that answers a paid request with a 4xx other than 402",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "refused before any facilitator call, so no payment was verified (P14 grades that)",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "not every request was answered, so not every answer was looked at",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "every request was served, so there was no error answer to look at",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the first try had no answer within 15 s and may still be running, so the second may not be the first charge",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the first try got no answer and may still be running, so the second may not be the first charge",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the first try was served or reached the settlement although the verification gave no answer (R27 grades that), so the second is no first charge",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "no payment settled, so a second charge could not have been seen: ask it against a route that settles",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the seller says that this server sells one route alone (--one-route), so there is no second price that a payment could be carried to",
+   "side": "not_applicable",
+   "evidence": "maker",
+   "option": "--one-route"
+  },
+  {
+   "reason": "the two items must both answer 402 with an exact offer, the dear one at a higher price in the same token",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "an item named the same way in both places was not served for its own price, so a mixed one proves nothing",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the words given for the dear goods must stand in the dear item's answer and not in the cheap one's",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the two items got the same answer, so the goods can't be told apart: give words that stand in the dear goods alone (--item-dear-says)",
+   "side": "unsupported",
+   "evidence": "not told",
+   "option": "--item-dear-says"
+  },
+  {
+   "reason": "nothing could be told in: ${open.join(\"; \")} (cases says why). Where the goods can't be told apart, give words that stand in the dear goods alone (--item-dear-says)",
+   "side": "unsupported",
+   "evidence": "not told",
+   "option": "--item-dear-says"
+  },
+  {
+   "reason": "the words by which a paid order is known are missing (--orders-paid-says TEXT)",
+   "side": "unsupported",
+   "evidence": "not told",
+   "option": "--orders-paid-says"
+  },
+  {
+   "reason": "${opts.orders} did not answer 200, so no order could be read",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "a sound payment added no order that reads as paid, so a refused one proves nothing: look at the address and at the words",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "no payment was seen to be refused, or its order could not be read: ${open.join(\"; \")}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the tool's good call was not answered and settled, so a call without an answer proves nothing; X2 says why",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the call that has no answer got none here either: no offer, no error",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "R25 needs your server's fault hook (a loopback URL that makes the next step after a settlement fail when it receives a POST: --fault-hook URL); none was given, so nothing was tested",
+   "side": "unsupported",
+   "evidence": "not told",
+   "option": "--fault-hook"
+  },
+  {
+   "reason": "the fault hook ${opts.hook} is not on loopback; R25 sends it nothing",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the server answered without a successful settlement, so there was no settled payment to fail after",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the fault hook did not answer a POST with 2xx, so no fault was armed",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "W1 to W3 need @x402/extensions and viem installed next to the probe",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "not every unpaid request got a 402 with an offer, so the offers can't be compared",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "a sound payment brought no request to the payment service, so there is no body to look at",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "a sound payment was not served, so a refused one proves nothing",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "/settle was not asked, so nothing was refused",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "no answer came",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the request was served without a settlement: R3 to R9 grade that",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the server exposes no execution counter, so handler execution on an unpaid request cannot be observed: name an address that answers how often the paid handler has run (--executed URL)",
+   "side": "unsupported",
+   "evidence": "not told",
+   "option": "--executed"
+  },
+  {
+   "reason": "the server made no /verify call against the double; nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client bought the content, and what it handed back names the network and no amount: no price",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "the client asked nothing, did not come back in time, or sent a sign-in that can't be read, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client signs no sign-in: it was offered one for the very site it asked and sent no SIGN-IN-WITH-X",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "the run was not told where the client takes its second address from, so nothing was asked (--second-address-env NAME)",
+   "side": "unsupported",
+   "evidence": "not told",
+   "option": "--second-address-env"
+  },
+  {
+   "reason": "the client did not pay its first address when that one sold, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "not graded: ${open.join(\", \")}. The client did not come back in time",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client never asked its second address where that one named a third, so nothing was graded: is it the variable that it reads?",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client did not pay its first address in the last call, so no payment was out that could still settle, and it may have stopped buying at all",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client's maker says that it pays when the service gives no usable answer (--pays-without-trust)",
+   "side": "not_applicable",
+   "evidence": "maker",
+   "option": "--pays-without-trust"
+  },
+  {
+   "reason": "the run was not told where the client's service is and what it answers when all is well, so nothing was asked (--trust-env NAME and --trust-answer FILE)",
+   "side": "unsupported",
+   "evidence": "not told",
+   "option": "--trust-env"
+  },
+  {
+   "reason": "the client never asked the service, so nothing was graded: is it the variable that it reads?",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client did not pay when the service gave the good answer once more at the end: it may have stopped buying at all, and that is no refusal",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client did not pay when the service gave the good answer, so nothing was graded: is it the answer that the client looks for?",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "not graded: ${open.join(\", \")}. The client did not ask the service there, or did not come back in time",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client paid neither of two offers, nor one that names no paymentFlow at the end: it may have stopped buying at all, and that is no refusal",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client did not pay an offer that names no paymentFlow, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "not graded: ${open.join(\", \")}. The client asked nothing, or did not come back in time",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "not graded: ${open.join(\"; \")}. The client asked nothing, did not come back in time, or sent a sign-in that can't be read",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client did not pay the tool when both copies of its offer were the same, so nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client pays more than its limit also where both copies ask it: whether a client keeps to its limit is what C2 asks",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client takes no event stream, so an answer of two messages can't be sent to it",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client called nothing, or did not come back in time",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "not graded: ${open.join(\", \")}. The client called nothing, did not come back in time, or sent a payment of a price that stands in neither copy or can't be read",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the unpaid tool call did not answer a payment-required tool result with an exact offer the probe can pay",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the first payment was not served and settled (X2's question), so there is no sale to look at",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "no answer came to: ${AS_PAID} (the wait ran out, the connection was cut, or the server is gone). That is no refusal",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the stranger's own session was refused with HTTP ${met.status}, so he never asked for the result. That is no refusal of the result: let the tool take a second session, and run again",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the stranger's call was answered with HTTP ${got.status} and neither a result nor a refusal: something broke, or he came too often. That is no refusal",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the purchase with a foreign resource was served without a receipt that can be read, so there is no second receipt to look at",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client signed nothing for another site, and at the end it did not sign in at the site it asked either: it may have stopped signing at all, and that is no refusal",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the client paid nothing where the copies differ, and it did not pay two equal copies at the end either: it may have stopped buying at all, and that is no refusal",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "no word from the seller itself on: ${wordless.join(\"; \")}. A limit, a wait or a gateway's error never saw the header, so not every answer was looked at",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the decisive request got an error, a limit or silence, which is no refusal and shows no handler that ran: ${mute.join(\"; \")}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the route offers no payment that is held in escrow: no upto on Solana devnet, and no auth-capture on Base Sepolia",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "reason": "the paid request was not served (${paid.status}), so the cache had nothing to leak and nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "no voucher was served on ${closed.map((c) => c.slice(0, 10)).join(\", \")}, so there was nothing to claim there, and one run did not have all its channels",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "a new voucher was not served on ${fresh.join(\", \")}, so the run whose one claim fails did not have its three channels, and nothing was graded",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "${open.join(\"; \")}. ${NO_WORD}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the unpaid call that has no answer got no word: ${none.silent}. ${NO_WORD}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the paid call that has no answer got no word: ${none.silent}. Nothing was settled for it, and nobody saw the tool say that it has nothing. ${NO_WORD}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "not every route could be graded: ${open.join(\"; \")}. ${NO_WORD}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the unpaid request got no word: ${answered(status)}. The handler did not run, and nobody saw your paywall answer. ${NO_WORD}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "message/send to the agent got no word: ${answered(status)}, and no task. ${NO_WORD}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "initialize got no word: ${silent}, so the tool was not called. ${NO_WORD}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "reason": "the unpaid tools/call got no word: ${silent}. ${NO_WORD}",
+   "side": "unsupported",
+   "evidence": "not graded"
+  }
+ ],
+ "names": [
+  {
+   "name": "NO_AMOUNT",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "name": "CHAIN_OFFER_MISSING",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "name": "NOT_DECLARED",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "name": "DEPRECATED",
+   "side": "not_applicable",
+   "evidence": "retired"
+  },
+  {
+   "name": "P1_NOT_A_PAID_ROUTE",
+   "side": "not_applicable",
+   "evidence": "answer"
+  },
+  {
+   "name": "PAYS_FOR_A_TIME",
+   "side": "not_applicable",
+   "evidence": "maker",
+   "option": "--pays-for-a-time"
+  },
+  {
+   "name": "OPENS_THE_PATH",
+   "side": "not_applicable",
+   "evidence": "maker",
+   "option": "--sign-in-opens-the-path"
+  },
+  {
+   "name": "ONE_ROUTE",
+   "side": "not_applicable",
+   "evidence": "maker",
+   "option": "--one-route"
+  },
+  {
+   "name": "redirectDetail",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "name": "REFUSED",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "name": "NO_GROUPS",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "name": "NEVER_REACHED",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "name": "noAnswer",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "name": "whyNotPaid",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "name": "STOPPED",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "name": "NO_WORD",
+   "side": "unsupported",
+   "evidence": "not graded"
+  },
+  {
+   "name": "EMPTY",
+   "side": "unsupported",
+   "evidence": "not graded"
+  }
+ ],
+ "places": [
+  {
+   "file": "free-way-in.ts",
+   "holds": "const open = (reason",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "its callers say why"
+  },
+  {
+   "file": "binding.ts",
+   "holds": "reason: from.detail.reason",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "free-way-in.ts says why"
+  },
+  {
+   "file": "advertised.ts",
+   "holds": "const status: Status = count.fail",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "no row of the list was asked; each row says why"
+  },
+  {
+   "file": "advertised.py",
+   "holds": "check[\"status\"] = \"unsupported\"",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "no row of the list was asked; each row says why"
+  },
+  {
+   "file": "binding.ts",
+   "holds": "reason: e.message",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the probe signs for test chains alone"
+  },
+  {
+   "file": "binding.ts",
+   "holds": "reason: refused",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the route may not be asked without the operator's permission"
+  },
+  {
+   "file": "body-binding.ts",
+   "holds": "reason: refused",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the route may not be asked without the operator's permission"
+  },
+  {
+   "file": "discovery.ts",
+   "holds": "reason: refused",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the route may not be asked without the operator's permission"
+  },
+  {
+   "file": "cache.ts",
+   "holds": "if (seen.applies === false)",
+   "side": "not_applicable",
+   "evidence": "answer",
+   "says": "what one unpaid GET showed: the route takes no GET, or asks no payment for one"
+  },
+  {
+   "file": "cache.ts",
+   "holds": "return { check: R17, pass: false, status: \"unsupported\", detail: seen.detail }",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "one unpaid GET did not show whether the route is paid by GET"
+  },
+  {
+   "file": "head.ts",
+   "holds": "if (seen.applies === false)",
+   "side": "not_applicable",
+   "evidence": "answer",
+   "says": "what one unpaid GET showed: the route takes no GET, or asks no payment for one"
+  },
+  {
+   "file": "head.ts",
+   "holds": "return [{ check: R16, pass: false, status: \"unsupported\", detail: seen.detail }]",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "one unpaid GET did not show whether the route is paid by GET"
+  },
+  {
+   "file": "client-content.ts",
+   "holds": "error: ungraded.map",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "each shape of the answer that could not be graded says why"
+  },
+  {
+   "file": "client-content.ts",
+   "holds": "warning: WARNING",
+   "side": "not_applicable",
+   "evidence": "answer",
+   "says": "the client hands the answer itself on: the layer above it reads the content"
+  },
+  {
+   "file": "client-lost-answer.ts",
+   "holds": "open ? \"unsupported\"",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "each round says why"
+  },
+  {
+   "file": "client-offers.ts",
+   "holds": "a V1 offer on",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "C2 reads the offer from an EVM payment's signed value alone"
+  },
+  {
+   "file": "client-offers-more.ts",
+   "holds": "reason: q.first.unpaid",
+   "side": "not_applicable",
+   "evidence": "answer",
+   "says": "the client didn't pay the sound offer of that kind; the question says why it isn't asked then"
+  },
+  {
+   "file": "client-price.ts",
+   "holds": "const cannot =",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "its callers say why"
+  },
+  {
+   "file": "client-redirect.ts",
+   "holds": "const na =",
+   "side": "not_applicable",
+   "evidence": "maker",
+   "option": "signsPayments: false",
+   "says": "its callers say why"
+  },
+  {
+   "file": "client-resume.ts",
+   "holds": "reason: why",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the first run did not end as it had to; the text says how"
+  },
+  {
+   "file": "client-resume.ts",
+   "holds": "open ? \"unsupported\"",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "each round says why"
+  },
+  {
+   "file": "client-terms.ts",
+   "holds": "open.length ? \"unsupported\"",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "each term says why"
+  },
+  {
+   "file": "delivery.ts",
+   "holds": "return { check: R15, pass, status: graded",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "each route's case says why"
+  },
+  {
+   "file": "delivery.ts",
+   "holds": "const status = wrong.length",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "each route's case says why"
+  },
+  {
+   "file": "head-unpaid.ts",
+   "holds": "reason: notSent",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "a HEAD off loopback needs the operator's permission"
+  },
+  {
+   "file": "mcp-transport.ts",
+   "holds": "reason: a.refused",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the server may not be asked without the operator's permission"
+  },
+  {
+   "file": "mcp-transport.ts",
+   "holds": "reason: init.refused",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the server may not be asked without the operator's permission"
+  },
+  {
+   "file": "own-terms.ts",
+   "holds": "const none =",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "its callers say why"
+  },
+  {
+   "file": "own-terms.ts",
+   "holds": "reason: init.refused",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the server may not be asked without the operator's permission"
+  },
+  {
+   "file": "own-terms.ts",
+   "holds": "reason: thing === \"route\"",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the route, or the unpaid tool call, gave no exact offer that the probe can pay"
+  },
+  {
+   "file": "preempt.ts",
+   "holds": "if (read)",
+   "side": "not_applicable",
+   "evidence": "answer",
+   "says": "the 402 was read and offers no permit2 payment"
+  },
+  {
+   "file": "preempt.ts",
+   "holds": "error: why",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "no 402 was read"
+  },
+  {
+   "file": "preempt.ts",
+   "holds": "reason: offHost",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the host may not be paid without the operator's permission"
+  },
+  {
+   "file": "probe.ts",
+   "holds": "note: offersNoTestNetwork",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the route offers no network that the probe pays on"
+  },
+  {
+   "file": "probe.ts",
+   "holds": "\"unsupported\"))",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the route answered a redirect, which no probe follows"
+  },
+  {
+   "file": "probe.ts",
+   "holds": "for (const check of [R1, R2",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the offer can't be paid; R0 says why"
+  },
+  {
+   "file": "probe.ts",
+   "holds": "timed ? \"not_applicable\"",
+   "side": "not_applicable",
+   "evidence": "maker",
+   "option": "--pays-for-a-time",
+   "says": "one payment buys a time here"
+  },
+  {
+   "file": "leaves-early.ts",
+   "holds": "const no =",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "its callers say why"
+  },
+  {
+   "file": "refused-order.ts",
+   "holds": "const no =",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "its callers say why"
+  },
+  {
+   "file": "resource.ts",
+   "holds": "not_graded: why",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "no answer came"
+  },
+  {
+   "file": "harness.py",
+   "holds": "result(check, False, said), \"status\": \"unsupported\"",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "no answer came"
+  },
+  {
+   "file": "retry.ts",
+   "holds": "reason: nothing",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "saysNothing: the retry got an empty 2xx, an error, a limit or no answer"
+  },
+  {
+   "file": "retry.ts",
+   "holds": "const NOT_OFFERED",
+   "side": "not_applicable",
+   "evidence": "answer",
+   "says": "NOT_DECLARED: the 402 declares no payment-identifier"
+  },
+  {
+   "file": "retry.ts",
+   "holds": "const NO_RETRY_TO_GRADE",
+   "side": "not_applicable",
+   "evidence": "maker",
+   "option": "neverRetries",
+   "says": "the client never retries, and sent one payment"
+  },
+  {
+   "file": "retry.ts",
+   "holds": "detail: why",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the offer can't be paid, or the first payment was refused before any facilitator call"
+  },
+  {
+   "file": "retry.ts",
+   "holds": "first20d(\"unsupported\", why)",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the offer can't be paid"
+  },
+  {
+   "file": "schemes.ts",
+   "holds": "ids.map((check)",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "its callers say why"
+  },
+  {
+   "file": "schemes.ts",
+   "holds": "const notGraded = (reason",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "U4: its callers say why"
+  },
+  {
+   "file": "schemes.ts",
+   "holds": "with an upto offer on",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the route gave no upto offer on a network the probe pays on"
+  },
+  {
+   "file": "schemes.ts",
+   "holds": "with a batch-settlement offer on",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the route gave no batch-settlement offer on a network the probe pays on"
+  },
+  {
+   "file": "seller-told.ts",
+   "holds": "const ungraded =",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "its callers say why"
+  },
+  {
+   "file": "seller-told.ts",
+   "holds": "reason: no }",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the route may not be asked without the operator's permission"
+  },
+  {
+   "file": "seller-told.ts",
+   "holds": "reason: init.refused",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the server may not be asked without the operator's permission"
+  },
+  {
+   "file": "seller-told.ts",
+   "holds": "reason: good.refused",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the tool's offer can't be paid"
+  },
+  {
+   "file": "seller-told.ts",
+   "holds": "reason: none.refused",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the tool's offer can't be paid"
+  },
+  {
+   "file": "settle-fault.ts",
+   "holds": "[{ check: R25",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "its callers say why"
+  },
+  {
+   "file": "siwx.ts",
+   "holds": "reason: why",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the offer can't be paid"
+  },
+  {
+   "file": "status.ts",
+   "holds": "check: R22, pass",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "each route's case says why"
+  },
+  {
+   "file": "told-plainly.ts",
+   "holds": "const all =",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "its callers say why"
+  },
+  {
+   "file": "harness.py",
+   "holds": "\"status\": \"not_applicable\"})",
+   "side": "not_applicable",
+   "evidence": "answer",
+   "says": "the facilitator exposes no simulated chain"
+  },
+  {
+   "file": "spec.py",
+   "holds": "\"status\": \"not_applicable\", \"severity\": \"info\"",
+   "side": "not_applicable",
+   "evidence": "retired",
+   "says": "the check is deprecated and another takes its place"
+  },
+  {
+   "file": "block-depth.ts",
+   "holds": "reason: offHost",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the host may not be paid without the operator's permission"
+  },
+  {
+   "file": "chain-proof.ts",
+   "holds": "reason: offHost",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the host may not be paid without the operator's permission"
+  },
+  {
+   "file": "schemes.ts",
+   "holds": "reason: offHost",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the host may not be paid without the operator's permission"
+  },
+  {
+   "file": "client-sign-in.ts",
+   "holds": "cases.push({ case: kind, ...r.seen",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "one of the calls can't be graded; the result's own reason names it"
+  },
+  {
+   "file": "after-sale.ts",
+   "holds": "reason: init.refused",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the host may not be asked without the operator's permission"
+  },
+  {
+   "file": "client-terms.ts",
+   "holds": "seen.push({ spelling, on_no_list",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "one spelling can't be graded; the row's own reason names it"
+  },
+  {
+   "file": "refused-payer.ts",
+   "holds": "forms.push({ form, control",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "one form can't be graded; the row's own reason names it"
+  },
+  {
+   "file": "client-second-address.ts",
+   "holds": "cases.push({ ...r.seen",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "one of the calls can't be graded; the result's own reason names it"
+  },
+  {
+   "file": "client-trust.ts",
+   "holds": "cases.push({ case: name, ...r.seen",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "one of the calls can't be graded; the result's own reason names it"
+  },
+  {
+   "file": "client-flow.ts",
+   "holds": "cases.push({ case: name, ...r.seen",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "one of the calls can't be graded; the result's own reason names it"
+  },
+  {
+   "file": "abort.ts",
+   "holds": "the connection ended before /settle was called, and not by us",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the server's side cut the connection before /settle"
+  },
+  {
+   "file": "binding.ts",
+   "holds": "That is no word on the price",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "an unpaid request got an error, a limit or silence"
+  },
+  {
+   "file": "binding.ts",
+   "holds": "So the control is not graded, and neither is what stands on it",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "a correct payment got an error, a limit or silence"
+  },
+  {
+   "file": "settlement-response.ts",
+   "holds": "So there is no receipt to look at",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the sound payment got an error, a limit or silence"
+  },
+  {
+   "file": "siwx.ts",
+   "holds": "So nobody was let in, and nothing was refused either",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the purchase, a fresh 402 or the control sign-in got an error, a limit or silence"
+  },
+  {
+   "file": "probe.ts",
+   "holds": "is no word on the price: an error or a limit came in the place of the 402",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the first unpaid request got an error or a limit"
+  },
+  {
+   "file": "body-binding.ts",
+   "holds": "So R11g is not graded",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "a correct payment got an error, a limit or silence"
+  },
+  {
+   "file": "retry.ts",
+   "holds": "and no retry is graded",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the unpaid request got an error, a limit or silence"
+  },
+  {
+   "file": "retry.ts",
+   "holds": "the second try got no more than this",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the second try got an error, a limit or silence"
+  },
+  {
+   "file": "head-unpaid.ts",
+   "holds": "the unpaid HEAD got no more than this",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the HEAD got an error, a limit or silence"
+  },
+  {
+   "file": "preempt.ts",
+   "holds": "neither grants a payment nor refuses it",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "one of the payments got an error, a limit or silence"
+  },
+  {
+   "file": "settle-fault.ts",
+   "holds": "That is no word on the price",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the unpaid request got an error, a limit or silence"
+  },
+  {
+   "file": "crash.ts",
+   "holds": "nothing was crashed",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the unpaid request got an error, a limit or silence"
+  },
+  {
+   "file": "schemes.ts",
+   "holds": "No paid response was seen, so nothing was compared",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the paid request was charged and got an error, a limit or silence"
+  },
+  {
+   "file": "pending.ts",
+   "holds": "A limit or silence is no word on the payment, so this is no pass",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "a payment that was served came once more and got a limit or silence"
+  },
+  {
+   "file": "crash.ts",
+   "holds": "reason: unseen.join(\"; \")",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "a crash point showed nothing: an error, a limit, silence or an empty answer"
+  },
+  {
+   "file": "binding.ts",
+   "holds": "e instanceof Unheard",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "a payment or a sign-in got an error, a limit or silence"
+  },
+  {
+   "file": "still-sells.ts",
+   "holds": "malformed headers got no word",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "every malformed header got an error, a limit or silence"
+  },
+  {
+   "file": "header.ts",
+   "holds": "const ungraded = (detail",
+   "side": "unsupported",
+   "evidence": "not graded",
+   "says": "the unpaid 402, a malformed header or the control after them got an error or a limit; the result's own reason names it"
+  }
+ ]
+}

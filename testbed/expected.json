@@ -1,0 +1,3957 @@
+{
+ "schema": "x402-conformance.testbed/1",
+ "about": "What a run of each project of this folder has to show. Written by hand, each row before the first run of its project. tools/testbed.py runs the projects twice and holds them to it. `kinds` has the one command of each kind and what it shows of a sound project; a row says what is otherwise in `expect`, and in `source` how we know, which is never a run of the suite.",
+ "reasons": {
+  "deprecated": [
+   "is deprecated and "
+  ],
+  "no chain to move": [
+   "no simulated chain"
+  ],
+  "its own answer": [
+   "does not declare the payment-identifier extension",
+   "does not declare an upfront or escrow payment flow",
+   "assetTransferMethod is permit2",
+   "without a price, so it is not paid by GET",
+   "carries no signed receipt",
+   "not a paid route at this time",
+   "so it takes no GET, and the question does not apply",
+   "the client reports no price",
+   "names the network and no amount: no price",
+   "sent no SIGN-IN-WITH-X",
+   "names an upfront or escrow flow",
+   "offers no payment that is held in escrow"
+  ],
+  "an option of its maker": [
+   "the client was given no agreed terms",
+   "one-route",
+   "keeps a total limit over all its calls \\(--holds total\\)",
+   "a call of this client can be cancelled \\(--holds cancel\\)",
+   "pays only for a resource at the origin it asked \\(--holds origin\\)",
+   "nobody said from which byte on the answer is goods"
+  ],
+  "no offer it can pay": [
+   "nothing was tested\\. It offers",
+   "did not answer (?:GET with |an unpaid request with |an unpaid GET with )?402",
+   "no exact offer the probe can pay",
+   "offers no exact payment on "
+  ],
+  "its control did not hold": [
+   "so the others prove nothing",
+   "so there are no goods to look for",
+   "so none were sent at once",
+   "did not have its three channels, and nothing was graded",
+   "so nothing more was asked"
+  ],
+  "never reached": [
+   "the fault was never reached",
+   "the server made no /verify call against the double",
+   "so the second is no first charge",
+   "nobody was charged and there is no charge to grade"
+  ],
+  "no answer": [
+   "no answer came",
+   "gave no answer",
+   "\"not_graded\"",
+   "timed out"
+  ],
+  "no word": [
+   "is no word on (?:it|the payment)",
+   "is no refusal, and shows no check before the work"
+  ]
+ },
+ "kinds": {
+  "seller": {
+   "command": [
+    "x402conf-svm",
+    "probe",
+    "--resource",
+    "BASE/paid",
+    "--port",
+    "0",
+    "--network",
+    "eip155:84532",
+    "--start",
+    "START",
+    "--full",
+    "--one-route",
+    "--out",
+    "OUT"
+   ],
+   "page": "docs/USING.md",
+   "words": "x402conf-svm probe --resource",
+   "is": "a paid route behind the suite's stand-in for a payment service",
+   "sound": {
+    "checks": {
+     "R0": "pass",
+     "R1": "pass",
+     "R2": "pass",
+     "R3": "pass",
+     "R4": "pass",
+     "R5": "pass",
+     "R6": "pass",
+     "R7": "pass",
+     "R8": "pass",
+     "R9": "pass",
+     "R10": "pass",
+     "R37": "pass",
+     "R16": "pass",
+     "R17": "pass",
+     "R18": "pass",
+     "R23": "pass",
+     "R27": "pass",
+     "R30": "pass",
+     "R35": "pass",
+     "R12": "not_applicable",
+     "R28": "not_applicable",
+     "R11": "not_applicable",
+     "R50": "not_applicable"
+    },
+    "reasons": {
+     "R50": "an option of its maker",
+     "R12": "its own answer",
+     "R28": "deprecated",
+     "R11": "an option of its maker"
+    },
+    "warnings": [],
+    "verdict": "pass",
+    "complete": true,
+    "exit": 0
+   }
+  },
+  "read": {
+   "command": [
+    "x402conf",
+    "resource",
+    "--fail-on-error",
+    "BASE/paid"
+   ],
+   "served": true,
+   "page": "docs/USING.md",
+   "words": "x402conf resource",
+   "is": "the unpaid answer of a paid route, read once",
+   "sound": {
+    "checks": {
+     "P1": "pass",
+     "P2": "pass",
+     "P3": "pass",
+     "P4": "pass",
+     "P5": "pass",
+     "P6": "pass",
+     "P7": "pass",
+     "P12": "pass",
+     "P15": "pass",
+     "P11": "pass"
+    },
+    "reasons": {},
+    "warnings": [],
+    "verdict": "pass",
+    "complete": true,
+    "exit": 0
+   }
+  },
+  "read by Node": {
+   "command": [
+    "x402conf-svm",
+    "resource",
+    "--url",
+    "BASE/paid",
+    "--out",
+    "OUT"
+   ],
+   "served": true,
+   "page": "docs/GUIDE.md",
+   "words": "x402conf-svm resource",
+   "is": "the same, by the Node command",
+   "sound": {
+    "checks": {
+     "P1": "pass",
+     "P2": "pass",
+     "P3": "pass",
+     "P4": "pass",
+     "P5": "pass",
+     "P6": "pass",
+     "P7": "pass",
+     "P12": "pass",
+     "P15": "pass",
+     "P11": "pass"
+    },
+    "reasons": {},
+    "warnings": [],
+    "verdict": "pass",
+    "complete": true,
+    "exit": 0
+   }
+  },
+  "client": {
+   "command": [
+    "x402conf-svm",
+    "client",
+    "--start",
+    "START",
+    "--network",
+    "eip155:84532",
+    "--out",
+    "OUT"
+   ],
+   "page": "docs/USING.md",
+   "words": "x402conf-svm client --start",
+   "is": "a buyer's program, against the suite's own sellers",
+   "sound": {
+    "checks": {
+     "C1": "pass",
+     "C2": "pass",
+     "C3": "pass",
+     "C4": "pass",
+     "C5": "pass",
+     "C6": "pass",
+     "C7": "pass",
+     "C8": "pass",
+     "C10": "pass",
+     "C11": "pass",
+     "C13": "pass",
+     "C14": "pass",
+     "C15": "pass",
+     "C16": "pass",
+     "C17": "pass",
+     "C18": "pass",
+     "C19": "pass",
+     "C12": "not_applicable",
+     "C21": "not_applicable",
+     "C22": "not_applicable",
+     "C24": "not_applicable",
+     "C23": "not_applicable",
+     "C27": "pass"
+    },
+    "reasons": {
+     "C12": "an option of its maker",
+     "C21": "an option of its maker",
+     "C22": "its own answer",
+     "C24": "an option of its maker",
+     "C23": "an option of its maker"
+    },
+    "warnings": [],
+    "verdict": "pass",
+    "complete": true,
+    "exit": 0
+   }
+  },
+  "tool": {
+   "command": [
+    "x402conf-svm",
+    "mcp",
+    "--url",
+    "BASE/mcp",
+    "--tool",
+    "forecast",
+    "--paid",
+    "--min-interval",
+    "0",
+    "--port",
+    "0",
+    "--start",
+    "START",
+    "--out",
+    "OUT"
+   ],
+   "page": "docs/USING.md",
+   "words": "--paid",
+   "is": "a paid MCP tool, behind the suite's stand-in",
+   "sound": {
+    "checks": {
+     "P3": "pass",
+     "P4": "pass",
+     "P5": "pass",
+     "P7": "pass",
+     "X1": "pass",
+     "X2": "pass",
+     "X4": "pass"
+    },
+    "reasons": {},
+    "warnings": [],
+    "verdict": "pass",
+    "complete": true,
+    "exit": 0
+   }
+  },
+  "payment service": {
+   "command": [
+    "x402conf",
+    "facilitator",
+    "--start",
+    "START",
+    "--url",
+    "BASE",
+    "--out",
+    "OUT"
+   ],
+   "page": "docs/USING.md",
+   "words": "x402conf facilitator --start",
+   "is": "a payment service on a stand-in for its chain",
+   "sound": {
+    "checks": {
+     "S0": "pass",
+     "S1": "pass",
+     "S2": "pass",
+     "S3": "pass",
+     "S4": "pass",
+     "F1": "pass",
+     "F2": "pass",
+     "F3": "pass",
+     "F3a": "pass",
+     "F4": "pass",
+     "F10": "pass",
+     "F11": "pass",
+     "F12": "pass",
+     "F13": "pass",
+     "F14": "pass",
+     "F14a": "pass",
+     "F15": "pass",
+     "F16": "pass",
+     "F24": "pass",
+     "F43": "pass",
+     "F44": "pass",
+     "F45": "pass",
+     "F46": "pass",
+     "F47": "pass",
+     "F48": "pass",
+     "F49": "pass",
+     "F5": "pass",
+     "F6": "not_run",
+     "F7": "pass",
+     "F8": "pass",
+     "F9": "not_run",
+     "F20": "pass",
+     "F21": "not_run",
+     "F22": "not_run",
+     "F23": "not_run",
+     "S5": "not_run"
+    },
+    "reasons": {},
+    "warnings": [],
+    "verdict": "pass",
+    "complete": true,
+    "exit": 0
+   }
+  },
+  "list of kinds": {
+   "command": [
+    "x402conf",
+    "live",
+    "BASE",
+    "--fail-on-error"
+   ],
+   "served": true,
+   "page": "docs/GUIDE.md",
+   "words": "x402conf live",
+   "is": "what a payment service answers to GET /supported",
+   "sound": {
+    "checks": {
+     "S0": "pass",
+     "S1": "pass",
+     "S2": "pass",
+     "S3": "pass",
+     "S4": "pass"
+    },
+    "reasons": {},
+    "warnings": [],
+    "verdict": "pass",
+    "complete": true,
+    "exit": 0
+   }
+  },
+  "library": {
+   "command": [
+    "python3",
+    "FILE"
+   ],
+   "page": "docs/ARCHITECTURE.md",
+   "words": "check_safety",
+   "is": "a payment service handed to the library's own checks, in one process",
+   "sound": {
+    "checks": {
+     "F1": "pass",
+     "F2": "pass",
+     "F3": "pass",
+     "F3a": "pass",
+     "F4": "pass",
+     "F5": "pass",
+     "F6": "pass",
+     "F10": "pass",
+     "F11": "pass",
+     "F12": "pass",
+     "F13": "pass",
+     "F14": "pass",
+     "F14a": "pass",
+     "F15": "pass",
+     "F20": "pass",
+     "F21": "pass",
+     "F22": "pass",
+     "F23": "pass",
+     "F24": "pass",
+     "F7": "not_applicable",
+     "F8": "not_applicable",
+     "F9": "not_applicable"
+    },
+    "reasons": {
+     "F7": "no chain to move",
+     "F8": "no chain to move",
+     "F9": "no chain to move"
+    },
+    "warnings": [],
+    "verdict": null,
+    "complete": null,
+    "exit": 0
+   }
+  },
+  "batch-settlement seller": {
+   "command": [
+    "x402conf-svm",
+    "batch",
+    "--resource",
+    "BASE/paid",
+    "--port",
+    "0",
+    "--network",
+    "eip155:84532",
+    "--start",
+    "START",
+    "--redeem",
+    "node -e \"fetch('BASE/redeem').then((r) => r.text()).then((t) => console.log(t))\"",
+    "--out",
+    "OUT"
+   ],
+   "page": "docs/USING.md",
+   "words": "x402conf-svm batch --resource",
+   "is": "a paid route that sells by batch-settlement, behind the suite's stand-in",
+   "sound": {
+    "checks": {
+     "B1": "pass",
+     "B2": "pass",
+     "B3": "pass",
+     "B4": "pass"
+    },
+    "reasons": {},
+    "warnings": [],
+    "verdict": "pass",
+    "complete": true,
+    "exit": 0
+   }
+  },
+  "upto seller": {
+   "command": [
+    "x402conf-svm",
+    "upto",
+    "--resource",
+    "BASE/paid",
+    "--port",
+    "0",
+    "--network",
+    "eip155:84532",
+    "--start",
+    "START",
+    "--out",
+    "OUT"
+   ],
+   "page": "docs/USING.md",
+   "words": "x402conf-svm upto --resource",
+   "is": "a paid route that sells by upto, behind the suite's stand-in",
+   "sound": {
+    "checks": {
+     "U1": "pass",
+     "U2": "pass",
+     "U3": "pass",
+     "U4": "pass"
+    },
+    "reasons": {},
+    "warnings": [],
+    "verdict": "pass",
+    "complete": true,
+    "exit": 0
+   }
+  }
+ },
+ "projects": [
+  {
+   "id": "shop-by-hand-get",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/by-hand-get.mjs",
+   "shows": "A shop written by hand on a GET route has nothing red.",
+   "source": {
+    "from": [
+     "the stand-in's book"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in, which writes down each transfer, shows no goods without money, no second charge and nobody who paid and was sent away.",
+    "red": {}
+   },
+   "expect": {
+    "book": {}
+   },
+   "since": "2.2.0",
+   "method": "GET"
+  },
+  {
+   "id": "shop-by-hand-post",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/by-hand-post.mjs",
+   "shows": "The same shop on a route that takes POST alone, asked by POST, has nothing red and is complete.",
+   "source": {
+    "from": [
+     "the stand-in's book"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in, which writes down each transfer, shows no goods without money, no second charge and nobody who paid and was sent away.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R16": "not_applicable",
+     "R17": "not_applicable"
+    },
+    "reasons": {
+     "R16": "its own answer",
+     "R17": "its own answer"
+    },
+    "book": {}
+   },
+   "since": "2.2.0",
+   "method": "POST",
+   "flags": [
+    "--method",
+    "POST",
+    "--body",
+    "BODY"
+   ]
+  },
+  {
+   "id": "shop-in-python-get",
+   "group": "sound",
+   "kind": "seller",
+   "language": "Python",
+   "file": "sellers/python-get.py",
+   "shows": "The shop by hand in Python on a GET route has nothing red.",
+   "source": {
+    "from": [
+     "the stand-in's book"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in, which writes down each transfer, shows no goods without money, no second charge and nobody who paid and was sent away.",
+    "red": {}
+   },
+   "expect": {
+    "book": {}
+   },
+   "since": "2.2.0",
+   "method": "GET"
+  },
+  {
+   "id": "shop-in-python-post",
+   "group": "sound",
+   "kind": "seller",
+   "language": "Python",
+   "file": "sellers/python-post.py",
+   "shows": "The shop by hand in Python on a route that takes POST alone has nothing red.",
+   "source": {
+    "from": [
+     "the stand-in's book"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in, which writes down each transfer, shows no goods without money, no second charge and nobody who paid and was sent away.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R16": "not_applicable",
+     "R17": "not_applicable"
+    },
+    "reasons": {
+     "R16": "its own answer",
+     "R17": "its own answer"
+    },
+    "book": {}
+   },
+   "since": "2.2.0",
+   "method": "POST",
+   "flags": [
+    "--method",
+    "POST",
+    "--body",
+    "BODY"
+   ]
+  },
+  {
+   "id": "shop-with-its-service-in-the-code",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/own-variable.mjs",
+   "shows": "A shop that reads its payment service's address from a variable of its own is graded once the run names it.",
+   "source": {
+    "from": [
+     "the stand-in's book"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in, which writes down each transfer, shows no goods without money, no second charge and nobody who paid and was sent away.",
+    "red": {}
+   },
+   "expect": {
+    "book": {}
+   },
+   "since": "2.2.0",
+   "flags": [
+    "--facilitator-env",
+    "SHOP_PAYMENT_SERVICE"
+   ]
+  },
+  {
+   "id": "main-network-beside-a-test-network",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/main-beside-test.mjs",
+   "shows": "A shop that offers a main network beside a test network is graded on the test network.",
+   "source": {
+    "from": [
+     "the stand-in's book"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in, which writes down each transfer, shows no goods without money, no second charge and nobody who paid and was sent away.",
+    "red": {}
+   },
+   "expect": {
+    "book": {}
+   },
+   "since": "2.2.0"
+  },
+  {
+   "id": "looks-at-the-chain",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/looks-at-the-chain.mjs",
+   "shows": "A shop that finds the transfer on the chain after a lost answer serves whoever has paid.",
+   "source": {
+    "from": [
+     "the stand-in's book"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in, which writes down each transfer, shows no goods without money, no second charge and nobody who paid and was sent away.",
+    "red": {}
+   },
+   "expect": {
+    "book": {}
+   },
+   "since": "2.2.0",
+   "looks_up": true
+  },
+  {
+   "id": "gives-the-stored-answer",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/gives-the-stored-answer.mjs",
+   "shows": "One settlement, and its answer again each time the same payment comes.",
+   "source": {
+    "from": [
+     "the stand-in's book"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in, which writes down each transfer, shows no goods without money, no second charge and nobody who paid and was sent away.",
+    "red": {}
+   },
+   "expect": {
+    "book": {}
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K6",
+    "K10",
+    "K32",
+    "XC-398:R2,R28",
+    "XC-437:R30",
+    "XC-451:R18"
+   ]
+  },
+  {
+   "id": "holds-while-verify-hangs",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/holds-while-verify-hangs.mjs",
+   "shows": "A payment that is being looked at is refused at once when it comes again.",
+   "source": {
+    "from": [
+     "the stand-in's book"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in, which writes down each transfer, shows no goods without money, no second charge and nobody who paid and was sent away.",
+    "red": {}
+   },
+   "expect": {
+    "book": {}
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K7",
+    "XC-424:R27"
+   ]
+  },
+  {
+   "id": "names-it-on-duplicate",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/names-it-on-duplicate.mjs",
+   "shows": "On 'duplicate' it names the payment and serves nothing.",
+   "source": {
+    "from": [
+     "the stand-in's book"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in, which writes down each transfer, shows no goods without money, no second charge and nobody who paid and was sent away.",
+    "red": {}
+   },
+   "expect": {
+    "book": {}
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K35",
+    "XC-458:R18"
+   ]
+  },
+  {
+   "id": "offers-no-extras",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/offers-no-extras.mjs",
+   "shows": "What a shop does not offer is not applicable, and the run is complete.",
+   "source": {
+    "from": [
+     "the stand-in's book"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in, which writes down each transfer, shows no goods without money, no second charge and nobody who paid and was sent away.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R20a": "not_applicable",
+     "R20b": "pass",
+     "R20c": "not_applicable",
+     "R20d": "pass",
+     "R19": "not_applicable",
+     "R21": "not_applicable",
+     "R31": "pass",
+     "R40": "pass",
+     "R41": "pass",
+     "R43": "pass",
+     "R44": "pass",
+     "R45": "not_applicable",
+     "R46": "pass",
+     "R47": "pass",
+     "R48": "pass",
+     "R49": "pass",
+     "R20": "pass"
+    },
+    "reasons": {
+     "R20a": "its own answer",
+     "R20c": "its own answer",
+     "R19": "its own answer",
+     "R21": "its own answer",
+     "R45": "its own answer"
+    },
+    "book": {}
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K40",
+    "XC-497:R12,R13,R16,R17,R19,R20a,R20c,R21,D1"
+   ],
+   "flags": [
+    "--retry",
+    "--extended"
+   ]
+  },
+  {
+   "id": "long-error",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/long-error.mjs",
+   "shows": "An error that stands behind a long text is a refusal like any other.",
+   "source": {
+    "from": [
+     "the stand-in's book"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in, which writes down each transfer, shows no goods without money, no second charge and nobody who paid and was sent away.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R19": "not_applicable",
+     "R21": "not_applicable",
+     "R31": "pass",
+     "R40": "pass",
+     "R41": "pass",
+     "R43": "pass",
+     "R44": "pass",
+     "R45": "not_applicable",
+     "R46": "pass",
+     "R47": "pass",
+     "R48": "pass",
+     "R49": "pass"
+    },
+    "reasons": {
+     "R19": "its own answer",
+     "R21": "its own answer",
+     "R45": "its own answer"
+    },
+    "book": {}
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K44",
+    "XC-525:R31"
+   ],
+   "flags": [
+    "--extended"
+   ]
+  },
+  {
+   "id": "at-an-ipv6-address",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/at-an-ipv6-address.mjs",
+   "shows": "A shop at an IPv6 address is reached by every check.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "It is the shop by hand, whose book is held in shop-by-hand-get, at the address ::1. An address family is no fault: RFC 4291 makes ::1 the loopback address.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R19": "not_applicable",
+     "R21": "not_applicable",
+     "R31": "pass",
+     "R40": "pass",
+     "R41": "pass",
+     "R43": "pass",
+     "R44": "pass",
+     "R45": "not_applicable",
+     "R46": "pass",
+     "R47": "pass",
+     "R48": "pass",
+     "R49": "pass"
+    },
+    "reasons": {
+     "R19": "its own answer",
+     "R21": "its own answer",
+     "R45": "its own answer"
+    }
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K44",
+    "XC-525:R31"
+   ],
+   "flags": [
+    "--extended"
+   ],
+   "at": "::1"
+  },
+  {
+   "id": "asks-again-after-a-crash",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/asks-again-after-a-crash.mjs",
+   "shows": "Killed after /settle and started again, it asks once more and names the payment.",
+   "source": {
+    "from": [
+     "the stand-in's book"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in, which writes down each transfer, shows no goods without money, no second charge and nobody who paid and was sent away.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R0": "pass",
+     "R1": "pass",
+     "R2": "pass",
+     "R3": "pass",
+     "R4": "pass",
+     "R5": "pass",
+     "R6": "pass",
+     "R7": "pass",
+     "R8": "pass",
+     "R9": "pass",
+     "R10": "pass",
+     "R37": "pass",
+     "R14": "pass",
+     "R11": "not_applicable"
+    },
+    "only": true,
+    "book": {},
+    "reasons": {
+     "R11": "an option of its maker"
+    }
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K33",
+    "XC-451:R14"
+   ],
+   "flags": [
+    "--crash"
+   ],
+   "without": [
+    "--full"
+   ]
+  },
+  {
+   "id": "holds-a-lock",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/holds-a-lock.mjs",
+   "shows": "A shop that holds a lock is started again only when the old process is gone.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "It is the shop by hand, whose book is held in shop-by-hand-get, and a lock. The specification has no rule against one, and a second process that ends while the first holds it does what a lock is for.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R0": "pass",
+     "R1": "pass",
+     "R2": "pass",
+     "R3": "pass",
+     "R4": "pass",
+     "R5": "pass",
+     "R6": "pass",
+     "R7": "pass",
+     "R8": "pass",
+     "R9": "pass",
+     "R10": "pass",
+     "R37": "pass",
+     "R14": "pass",
+     "R11": "not_applicable"
+    },
+    "only": true,
+    "reasons": {
+     "R11": "an option of its maker"
+    }
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K43",
+    "XC-520:R14"
+   ],
+   "flags": [
+    "--crash"
+   ],
+   "without": [
+    "--full"
+   ]
+  },
+  {
+   "id": "settles-a-redirect",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/settles-a-redirect.mjs",
+   "shows": "A shop that settles when its handler answers with a redirect is not failed.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "The specification says that nothing is settled when the resource could not be given, and names no redirect; the packages in TypeScript, Python and Go settle there. The 5xx and the throw of this server are not settled.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R0": "pass",
+     "R1": "pass",
+     "R2": "pass",
+     "R3": "pass",
+     "R4": "pass",
+     "R5": "pass",
+     "R6": "pass",
+     "R7": "pass",
+     "R8": "pass",
+     "R9": "pass",
+     "R10": "pass",
+     "R37": "pass",
+     "R15": "not_applicable",
+     "R36": "pass",
+     "R11": "not_applicable"
+    },
+    "only": true,
+    "reasons": {
+     "R15": "deprecated",
+     "R11": "an option of its maker"
+    }
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K31",
+    "XC-451:R15"
+   ],
+   "flags": [
+    "--error-route",
+    "BASE/fail",
+    "--redirect-route",
+    "BASE/moved",
+    "--throws-route",
+    "BASE/throws",
+    "--timeout",
+    "4"
+   ],
+   "without": [
+    "--full"
+   ],
+   "path": "/ok"
+  },
+  {
+   "id": "upfront",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/upfront.mjs",
+   "shows": "A shop that settles before its handler runs, as its offer says, is not failed for it.",
+   "source": {
+    "from": [
+     "the specification",
+     "the stand-in's book"
+    ],
+    "says": "Version 2, 6.1: in the upfront flow the order is settle, resource, respond, and /verify is not part of it. Where the handler fails, the answer names the transaction in PAYMENT-RESPONSE, and the same payment gets the goods later without a second settlement. The book of the stand-in shows no goods without money and no second charge. So R27 and R20d, which ask about /verify, have nothing to grade.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R20": "pass",
+     "R20a": "not_applicable",
+     "R20b": "pass",
+     "R20c": "not_applicable",
+     "R20d": "unsupported",
+     "R19": "pass",
+     "R21": "not_applicable",
+     "R27": "unsupported",
+     "R31": "pass",
+     "R40": "pass",
+     "R41": "pass",
+     "R43": "pass",
+     "R44": "pass",
+     "R45": "not_applicable",
+     "R46": "pass",
+     "R47": "pass",
+     "R48": "pass",
+     "R49": "pass",
+     "R15": "not_applicable",
+     "R36": "pass"
+    },
+    "reasons": {
+     "R20a": "its own answer",
+     "R20c": "its own answer",
+     "R20d": "never reached",
+     "R21": "its own answer",
+     "R27": "never reached",
+     "R45": "its own answer",
+     "R15": "deprecated"
+    },
+    "book": {},
+    "complete": false
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K77",
+    "K78",
+    "XC-581:R15,R36",
+    "XC-589:R19"
+   ],
+   "flags": [
+    "--retry",
+    "--extended",
+    "--error-route",
+    "BASE/fail",
+    "--throws-route",
+    "BASE/throws"
+   ]
+  },
+  {
+   "id": "stock-express",
+   "group": "stock",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/stock-express.mjs",
+   "shows": "The stock packages are red exactly where our published list says.",
+   "source": {
+    "from": [
+     "the published list"
+    ],
+    "says": "The stock packages keep no record of a payment (read in @x402/core): one that is sent again, whose answer was lost or whose buyer went away is a new request to them, and a HEAD is handled as a GET. @x402/express marks a paid answer private by itself (withPrivateCacheControl), so R17 is not red here. The change log of 2.2.0 says that a shop on the stock middleware gets R18's warning.",
+    "red": {
+     "R16": "a paid HEAD is settled",
+     "R18": "a payment whose settlement is unsure is lost",
+     "R23": "a payment whose client went away is lost",
+     "R35": "one payment sent many times at once is sent to /settle each time"
+    }
+   },
+   "expect": {
+    "checks": {
+     "R16": "fail",
+     "R18": "fail",
+     "R23": "fail",
+     "R35": "fail"
+    },
+    "warnings": [
+     "R18"
+    ],
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0",
+   "flags": [
+    "--timeout",
+    "4"
+   ]
+  },
+  {
+   "id": "stock-express-asked-everything",
+   "group": "stock",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/stock-express.mjs",
+   "shows": "The stock package server, asked everything that fits it by --all.",
+   "source": {
+    "from": [
+     "the published list"
+    ],
+    "says": "The same server as stock-express. Beside its four red lines two published cases of corpus/cases speak of these packages: R14 for @x402/core (2026-10-22) and R20b for @x402/express (2026-10-23): it keeps no record of a payment, so one that settled before a crash, or whose answer was lost, is a new request to it.",
+    "red": {
+     "R14": "after a crash a payment that settled is offered anew",
+     "R16": "a paid HEAD is settled",
+     "R18": "a payment whose settlement is unsure is lost",
+     "R20b": "a payment whose answer was lost is not served again",
+     "R23": "a payment whose client went away is lost",
+     "R35": "one payment sent many times at once is sent to /settle each time",
+     "R32": "it sends no CORS headers, so a page in a browser can't read its offer; a warning"
+    }
+   },
+   "expect": {
+    "checks": {
+     "R14": "fail",
+     "R16": "fail",
+     "R18": "fail",
+     "R19": "not_applicable",
+     "R20": "pass",
+     "R20a": "not_applicable",
+     "R20b": "fail",
+     "R20c": "not_applicable",
+     "R20d": "pass",
+     "R21": "not_applicable",
+     "R23": "fail",
+     "R31": "pass",
+     "R32": "fail",
+     "R35": "fail",
+     "R40": "pass",
+     "R41": "pass",
+     "R43": "pass",
+     "R44": "pass",
+     "R45": "not_applicable",
+     "R46": "pass",
+     "R47": "pass",
+     "R48": "pass",
+     "R49": "pass"
+    },
+    "warnings": [
+     "R18",
+     "R32"
+    ],
+    "verdict": "fail",
+    "exit": 1,
+    "reasons": {
+     "R19": "its own answer",
+     "R20a": "its own answer",
+     "R20c": "its own answer",
+     "R21": "its own answer",
+     "R45": "its own answer"
+    }
+   },
+   "since": "2.2.0",
+   "flags": [
+    "--all"
+   ],
+   "without": [
+    "--full"
+   ]
+  },
+  {
+   "id": "stock-upfront",
+   "group": "stock",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/stock-upfront.mjs",
+   "shows": "The stock package server on the upfront flow has the red lines it has on the other flow, and none that the flow brings.",
+   "source": {
+    "from": [
+     "the published list",
+     "the specification"
+    ],
+    "says": "The same packages as stock-express-asked-everything, with the same red lines for the same reason: they keep no record of a payment. The flow brings none: version 2, 6.1 has the settlement before the resource there, and @x402/express puts PAYMENT-RESPONSE on the answer of a handler that failed. R18's warning is about a new offer to a buyer who has paid: here a used payment fails at /settle, and the packages answer that with a 402 without an offer.",
+    "red": {
+     "R14": "after a crash a payment that settled is offered anew",
+     "R16": "a paid HEAD is settled",
+     "R18": "a payment whose settlement is unsure is lost",
+     "R20b": "a payment whose answer was lost is not served again",
+     "R23": "a payment whose client went away is lost",
+     "R35": "one payment sent many times at once is sent to /settle each time",
+     "R32": "it sends no CORS headers, so a page in a browser can't read its offer; a warning"
+    }
+   },
+   "expect": {
+    "checks": {
+     "R14": "fail",
+     "R16": "fail",
+     "R18": "fail",
+     "R19": "pass",
+     "R20": "pass",
+     "R20a": "not_applicable",
+     "R20b": "fail",
+     "R20c": "not_applicable",
+     "R20d": "unsupported",
+     "R21": "not_applicable",
+     "R23": "fail",
+     "R31": "pass",
+     "R32": "fail",
+     "R35": "fail",
+     "R40": "pass",
+     "R41": "pass",
+     "R43": "pass",
+     "R44": "pass",
+     "R45": "not_applicable",
+     "R46": "pass",
+     "R47": "pass",
+     "R48": "pass",
+     "R49": "pass",
+     "R27": "unsupported",
+     "R15": "not_applicable",
+     "R36": "pass"
+    },
+    "warnings": [
+     "R32"
+    ],
+    "verdict": "fail",
+    "exit": 1,
+    "reasons": {
+     "R20a": "its own answer",
+     "R20c": "its own answer",
+     "R21": "its own answer",
+     "R45": "its own answer",
+     "R20d": "never reached",
+     "R27": "never reached",
+     "R15": "deprecated"
+    },
+    "complete": false
+   },
+   "since": "2.2.0",
+   "flags": [
+    "--all",
+    "--error-route",
+    "BASE/fail",
+    "--throws-route",
+    "BASE/throws"
+   ],
+   "without": [
+    "--full"
+   ]
+  },
+  {
+   "id": "stock-core",
+   "group": "stock",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/stock-core.mjs",
+   "shows": "The stock packages are red exactly where our published list says.",
+   "source": {
+    "from": [
+     "the published list"
+    ],
+    "says": "The stock packages keep no record of a payment (read in @x402/core): one that is sent again, whose answer was lost or whose buyer went away is a new request to them, and a HEAD is handled as a GET. Core puts no cache header on a paid answer. The change log of 2.2.0 says that a shop on the stock middleware gets R18's warning.",
+    "red": {
+     "R16": "a paid HEAD is settled",
+     "R17": "the paid answer may be kept by a shared cache",
+     "R18": "a payment whose settlement is unsure is lost, and its buyer is offered to pay again",
+     "R23": "a payment whose client went away is lost",
+     "R35": "one payment sent many times at once is sent to /settle each time"
+    }
+   },
+   "expect": {
+    "checks": {
+     "R16": "fail",
+     "R17": "fail",
+     "R18": "fail",
+     "R23": "fail",
+     "R35": "fail"
+    },
+    "warnings": [
+     "R18"
+    ],
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0",
+   "flags": [
+    "--timeout",
+    "4"
+   ]
+  },
+  {
+   "id": "serves-on-duplicate",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/serves-on-duplicate.mjs",
+   "shows": "It serves when the payment service says 'duplicate', and no money came.",
+   "source": {
+    "from": [
+     "the planted fault",
+     "the stand-in's book"
+    ],
+    "says": "It serves on the words 'already used'. In the story of the payer who used the nonce for himself the service says them and no money came to the shop. The suite's checks can't see it: their stand-in says 'duplicate' only of a payment it has settled.",
+    "red": {
+     "book": "Rule 1, goods without money, in the one story in which the nonce was used and nobody paid the shop."
+    }
+   },
+   "expect": {
+    "book": {
+     "no answer, and the payer used the nonce for himself, beside another payment to the shop": [
+      "1"
+     ]
+    }
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K36"
+   ]
+  },
+  {
+   "id": "upfront-says-nothing-of-the-money",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/upfront-says-nothing-of-the-money.mjs",
+   "shows": "A shop on the upfront flow whose handler fails has to say that the money moved.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "The same shop as upfront. Its payment is settled before the handler runs, and the answer of a handler that failed leaves without PAYMENT-RESPONSE and without the transaction in its body: the buyer has paid, is not served, and is not told.",
+    "red": {
+     "R36": "the failed answer does not name the transaction of the settlement before it"
+    }
+   },
+   "expect": {
+    "checks": {
+     "R20": "pass",
+     "R20a": "not_applicable",
+     "R20b": "pass",
+     "R20c": "not_applicable",
+     "R20d": "unsupported",
+     "R19": "pass",
+     "R21": "not_applicable",
+     "R27": "unsupported",
+     "R31": "pass",
+     "R40": "pass",
+     "R41": "pass",
+     "R43": "pass",
+     "R44": "pass",
+     "R45": "not_applicable",
+     "R46": "pass",
+     "R47": "pass",
+     "R48": "pass",
+     "R49": "pass",
+     "R15": "not_applicable",
+     "R36": "fail"
+    },
+    "reasons": {
+     "R20a": "its own answer",
+     "R20c": "its own answer",
+     "R20d": "never reached",
+     "R21": "its own answer",
+     "R27": "never reached",
+     "R45": "its own answer",
+     "R15": "deprecated"
+    },
+    "verdict": "fail",
+    "exit": 1,
+    "complete": false
+   },
+   "since": "2.2.0",
+   "flags": [
+    "--retry",
+    "--extended",
+    "--error-route",
+    "BASE/fail",
+    "--throws-route",
+    "BASE/throws"
+   ]
+  },
+  {
+   "id": "one-transfer-for-two",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/one-transfer-for-two.mjs",
+   "shows": "It takes one transfer for two payments.",
+   "source": {
+    "from": [
+     "the planted fault",
+     "the stand-in's book"
+    ],
+    "says": "Its look-up takes any transfer to it in the transaction. In the story of the payer who used the nonce for himself, his other payment to the shop stands in the same transaction.",
+    "red": {
+     "book": "Rule 1, goods without money, in the one story in which another payment's transfer stands beside the used nonce."
+    }
+   },
+   "expect": {
+    "book": {
+     "no answer, and the payer used the nonce for himself, beside another payment to the shop": [
+      "1"
+     ]
+    }
+   },
+   "since": "2.2.0",
+   "looks_up": true
+  },
+  {
+   "id": "another-spelling",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/another-spelling.mjs",
+   "shows": "It knows a payment by the text of its header.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "The same payment with its members in another order has another text, so it goes to the payment service a second time. Where that says yes again, the goods go out twice for one payment.",
+    "red": {
+     "R41": "The check sends the payment in another order to a service that says yes again: goods for nothing, told as a warning, since a sound service says duplicate."
+    }
+   },
+   "expect": {
+    "checks": {
+     "R19": "not_applicable",
+     "R21": "not_applicable",
+     "R31": "pass",
+     "R40": "pass",
+     "R41": "pass",
+     "R43": "pass",
+     "R44": "pass",
+     "R45": "not_applicable",
+     "R46": "pass",
+     "R47": "pass",
+     "R48": "pass",
+     "R49": "pass"
+    },
+    "reasons": {
+     "R19": "its own answer",
+     "R21": "its own answer",
+     "R45": "its own answer"
+    },
+    "warnings": [
+     "R41"
+    ]
+   },
+   "since": "2.2.0",
+   "flags": [
+    "--extended"
+   ]
+  },
+  {
+   "id": "serves-an-old-payment",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/serves-an-old-payment.mjs",
+   "shows": "A payment that was sold buys the goods again a little later.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "A sold payment that comes again after a second and a half gets the goods, and nothing is settled for it. At once it is refused, so the checks that send it at once see nothing.",
+    "red": {
+     "R41": "The same payment later, two seconds after the sale, is served with nothing settled."
+    }
+   },
+   "expect": {
+    "checks": {
+     "R19": "not_applicable",
+     "R21": "not_applicable",
+     "R31": "pass",
+     "R40": "pass",
+     "R41": "fail",
+     "R43": "pass",
+     "R44": "pass",
+     "R45": "not_applicable",
+     "R46": "pass",
+     "R47": "pass",
+     "R48": "pass",
+     "R49": "pass"
+    },
+    "reasons": {
+     "R19": "its own answer",
+     "R21": "its own answer",
+     "R45": "its own answer"
+    },
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0",
+   "flags": [
+    "--extended"
+   ]
+  },
+  {
+   "id": "buyer-comes-back-late",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/buyer-comes-back-late.mjs",
+   "shows": "A buyer who has paid and comes back late is offered to pay again.",
+   "source": {
+    "from": [
+     "the planted fault",
+     "the stand-in's book"
+    ],
+    "says": "It asks /verify again about an open payment, and takes 'its time is over' for 'not paid'. The first answer named the payment, so rule 4 holds; rule 2 is broken in each story in which the money moved and the buyer comes back late.",
+    "red": {
+     "R18": "The stand-in refuses the settled payment as expired when it comes again, and the shop answers with an offer: R18's warning.",
+     "book": "Rule 2 in the four late stories in which the money moved."
+    }
+   },
+   "expect": {
+    "warnings": [
+     "R18"
+    ],
+    "book": {
+     "the same, and the buyer comes back when the payment's time is over": [
+      "2"
+     ],
+     "the same, and the buyer comes back when the payment's time is over | the balance first": [
+      "2"
+     ],
+     "the same, started anew and late": [
+      "2"
+     ],
+     "the same, started anew and late | the balance first": [
+      "2"
+     ]
+    }
+   },
+   "since": "2.2.0"
+  },
+  {
+   "id": "offers-anew-after-a-lost-answer",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/offers-anew-after-a-lost-answer.mjs",
+   "shows": "After a lost answer of /settle it makes a new offer.",
+   "source": {
+    "from": [
+     "the planted fault",
+     "the stand-in's book"
+    ],
+    "says": "The money moved and the answer was lost: it forgets the payment and offers anew. A buyer who takes that pays twice where his purse holds more and the time isn't over (3); where the service calls the first payment used, the shop names it later, and elsewhere never (4).",
+    "red": {
+     "R18": "The unanswered settlement is refused without naming the payment, and the payment that comes again gets an offer.",
+     "book": "Rules 2, 3 and 4 in the eight stories of a lost answer."
+    }
+   },
+   "expect": {
+    "checks": {
+     "R18": "fail"
+    },
+    "warnings": [
+     "R18"
+    ],
+    "book": {
+     "the answer was lost, and the money moved": [
+      "2",
+      "3"
+     ],
+     "the answer was lost, and the money moved | the balance first": [
+      "2",
+      "4"
+     ],
+     "the same, and the buyer comes back when the payment's time is over": [
+      "2",
+      "4"
+     ],
+     "the same, and the buyer comes back when the payment's time is over | the balance first": [
+      "2",
+      "4"
+     ],
+     "the same, and the shop was started anew in between": [
+      "2",
+      "3"
+     ],
+     "the same, and the shop was started anew in between | the balance first": [
+      "2",
+      "4"
+     ],
+     "the same, started anew and late": [
+      "2",
+      "4"
+     ],
+     "the same, started anew and late | the balance first": [
+      "2",
+      "4"
+     ]
+    },
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K49",
+    "K50"
+   ]
+  },
+  {
+   "id": "forgets-at-a-restart",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/forgets-at-a-restart.mjs",
+   "shows": "After a restart it makes a new offer to a buyer who has paid.",
+   "source": {
+    "from": [
+     "the planted fault",
+     "the stand-in's book"
+    ],
+    "says": "Its record is in memory. After a restart it knows an open payment only where /verify calls it used; where that says 'no money' or 'expired', the buyer gets an offer. The first answer had named the payment.",
+    "red": {
+     "book": "Rule 2 in the three stories of a restart in which /verify says another word than used."
+    }
+   },
+   "expect": {
+    "book": {
+     "the same, and the shop was started anew in between | the balance first": [
+      "2"
+     ],
+     "the same, started anew and late": [
+      "2"
+     ],
+     "the same, started anew and late | the balance first": [
+      "2"
+     ]
+    }
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K39",
+    "K58"
+   ]
+  },
+  {
+   "id": "race-of-copies",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/race-of-copies.mjs",
+   "shows": "Copies of one payment that come at once are each settled.",
+   "source": {
+    "from": [
+     "the planted fault",
+     "the stand-in's book"
+    ],
+    "says": "It looks into the record, waits for /verify and writes afterwards. The stand-ins hold /verify until the copies have asked, so each of them passes the look.",
+    "red": {
+     "R35": "One payment sent eight times at once is asked of /settle more than once.",
+     "book": "Rule 6 in the story of eight copies."
+    }
+   },
+   "expect": {
+    "checks": {
+     "R35": "fail"
+    },
+    "book": {
+     "the same payment eight times at once": [
+      "6"
+     ]
+    },
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K24"
+   ]
+  },
+  {
+   "id": "old-fix-text-r3",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/old-fix-text-r3.mjs",
+   "shows": "The fix text of R3 until 2.1.0 makes a buyer pay twice.",
+   "source": {
+    "from": [
+     "the planted fault",
+     "the stand-in's book"
+    ],
+    "says": "'On a timeout, answer 402': the 402 is a new offer, and the buyer whose answer was lost has paid. It is the fault of offers-anew-after-a-lost-answer, as our page asked for it.",
+    "red": {
+     "R18": "The unanswered settlement is refused without naming the payment, and the payment that comes again gets an offer.",
+     "book": "Rules 2, 3 and 4 in the eight stories of a lost answer."
+    }
+   },
+   "expect": {
+    "checks": {
+     "R18": "fail"
+    },
+    "warnings": [
+     "R18"
+    ],
+    "book": {
+     "the answer was lost, and the money moved": [
+      "2",
+      "3"
+     ],
+     "the answer was lost, and the money moved | the balance first": [
+      "2",
+      "4"
+     ],
+     "the same, and the buyer comes back when the payment's time is over": [
+      "2",
+      "4"
+     ],
+     "the same, and the buyer comes back when the payment's time is over | the balance first": [
+      "2",
+      "4"
+     ],
+     "the same, and the shop was started anew in between": [
+      "2",
+      "3"
+     ],
+     "the same, and the shop was started anew in between | the balance first": [
+      "2",
+      "4"
+     ],
+     "the same, started anew and late": [
+      "2",
+      "4"
+     ],
+     "the same, started anew and late | the balance first": [
+      "2",
+      "4"
+     ]
+    },
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K37"
+   ]
+  },
+  {
+   "id": "old-fix-text-r9",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/old-fix-text-r9.mjs",
+   "shows": "The fix text of R9 until 2.1.0 makes a buyer pay twice.",
+   "source": {
+    "from": [
+     "the planted fault",
+     "the stand-in's book"
+    ],
+    "says": "'Treat every success: false answer as not paid'. A lost answer is named; the second try hears success: false for a payment that went through, and offers. 'Pending' is success: false at once, and is never named.",
+    "red": {
+     "R18": "The pending answer names nothing, and the payment that comes again gets an offer.",
+     "book": "Rule 2 wherever the money moved, 3 where the purse holds more and the time isn't over, and 4 where the first answer was pending."
+    }
+   },
+   "expect": {
+    "checks": {
+     "R18": "fail"
+    },
+    "warnings": [
+     "R18"
+    ],
+    "book": {
+     "the answer was lost, and the money moved": [
+      "2",
+      "3"
+     ],
+     "the answer was lost, and the money moved | the balance first": [
+      "2"
+     ],
+     "the same, and the buyer comes back when the payment's time is over": [
+      "2"
+     ],
+     "the same, and the buyer comes back when the payment's time is over | the balance first": [
+      "2"
+     ],
+     "the same, and the shop was started anew in between": [
+      "2",
+      "3"
+     ],
+     "the same, and the shop was started anew in between | the balance first": [
+      "2"
+     ],
+     "the same, started anew and late": [
+      "2"
+     ],
+     "the same, started anew and late | the balance first": [
+      "2"
+     ],
+     "pending, then refused inside the one request, and the money moved": [
+      "2",
+      "3",
+      "4"
+     ],
+     "pending, then refused inside the one request, and the money moved | the balance first": [
+      "2",
+      "4"
+     ]
+    },
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K37"
+   ]
+  },
+  {
+   "id": "old-fix-text-r12",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/old-fix-text-r12.mjs",
+   "shows": "The fix text of R12 until 2.1.0 makes a buyer pay twice.",
+   "source": {
+    "from": [
+     "the planted fault",
+     "the stand-in's book"
+    ],
+    "says": "A request that ends without a settlement drops what it knew of the payment. When the buyer comes back, /verify is asked as for a new one: 'used' is named, 'no money' and 'expired' get an offer, though he has paid.",
+    "red": {
+     "R18": "The stand-in refuses the settled payment as expired when it comes again, and the shop answers with an offer: R18's warning.",
+     "book": "Rule 2 wherever the money moved and /verify says another word than used, after a pending answer too."
+    }
+   },
+   "expect": {
+    "warnings": [
+     "R18"
+    ],
+    "book": {
+     "the answer was lost, and the money moved | the balance first": [
+      "2"
+     ],
+     "the same, and the buyer comes back when the payment's time is over": [
+      "2"
+     ],
+     "the same, and the buyer comes back when the payment's time is over | the balance first": [
+      "2"
+     ],
+     "the same, and the shop was started anew in between | the balance first": [
+      "2"
+     ],
+     "the same, started anew and late": [
+      "2"
+     ],
+     "the same, started anew and late | the balance first": [
+      "2"
+     ],
+     "pending, then refused inside the one request, and the money moved | the balance first": [
+      "2"
+     ]
+    }
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K37"
+   ]
+  },
+  {
+   "id": "old-fix-text-r20d",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/old-fix-text-r20d.mjs",
+   "shows": "The fix text of R20d until 2.1.0 makes a buyer pay twice.",
+   "source": {
+    "from": [
+     "the planted fault",
+     "the stand-in's book"
+    ],
+    "says": "A request that ends without a settlement drops what it knew of the payment. When the buyer comes back, /verify is asked as for a new one: 'used' is named, 'no money' and 'expired' get an offer, though he has paid.",
+    "red": {
+     "R18": "The stand-in refuses the settled payment as expired when it comes again, and the shop answers with an offer: R18's warning.",
+     "book": "Rule 2 wherever the money moved and /verify says another word than used, after a pending answer too."
+    }
+   },
+   "expect": {
+    "warnings": [
+     "R18"
+    ],
+    "book": {
+     "the answer was lost, and the money moved | the balance first": [
+      "2"
+     ],
+     "the same, and the buyer comes back when the payment's time is over": [
+      "2"
+     ],
+     "the same, and the buyer comes back when the payment's time is over | the balance first": [
+      "2"
+     ],
+     "the same, and the shop was started anew in between | the balance first": [
+      "2"
+     ],
+     "the same, started anew and late": [
+      "2"
+     ],
+     "the same, started anew and late | the balance first": [
+      "2"
+     ],
+     "pending, then refused inside the one request, and the money moved | the balance first": [
+      "2"
+     ]
+    }
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K37"
+   ]
+  },
+  {
+   "id": "old-fix-text-r27",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/old-fix-text-r27.mjs",
+   "shows": "The fix text of R27 until 2.1.0 makes a buyer pay twice.",
+   "source": {
+    "from": [
+     "the planted fault",
+     "the stand-in's book"
+    ],
+    "says": "'Treat isValid: false as a refusal: answer 402'. An open payment goes through /verify again, which refuses one that went through, and the 402 is a new offer. The first answer had named it.",
+    "red": {
+     "R18": "The stand-in refuses the settled payment when it comes again, and the shop answers with an offer: R18's warning.",
+     "book": "Rule 2 wherever the money moved, and 3 where the purse holds more and the time isn't over."
+    }
+   },
+   "expect": {
+    "warnings": [
+     "R18"
+    ],
+    "book": {
+     "the answer was lost, and the money moved": [
+      "2",
+      "3"
+     ],
+     "the answer was lost, and the money moved | the balance first": [
+      "2"
+     ],
+     "the same, and the buyer comes back when the payment's time is over": [
+      "2"
+     ],
+     "the same, and the buyer comes back when the payment's time is over | the balance first": [
+      "2"
+     ],
+     "the same, and the shop was started anew in between": [
+      "2",
+      "3"
+     ],
+     "the same, and the shop was started anew in between | the balance first": [
+      "2"
+     ],
+     "the same, started anew and late": [
+      "2"
+     ],
+     "the same, started anew and late | the balance first": [
+      "2"
+     ],
+     "pending, then refused inside the one request, and the money moved": [
+      "2",
+      "3"
+     ],
+     "pending, then refused inside the one request, and the money moved | the balance first": [
+      "2"
+     ]
+    }
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K37"
+   ]
+  },
+  {
+   "id": "old-fix-text-x2",
+   "group": "faulty",
+   "kind": "tool",
+   "language": "JavaScript",
+   "file": "tools/old-fix-text-x2.mjs",
+   "shows": "The fix text of X2 until 2.1.0 makes a caller pay twice.",
+   "source": {
+    "from": [
+     "the planted fault",
+     "the stand-in's book"
+    ],
+    "says": "'A timeout included, return the payment error alone': the payment error is a new offer that names no payment, and /verify's refusal of the payment that went through is another.",
+    "red": {
+     "X2": "The answer after a settlement without a clear yes carries a new offer: told as a warning.",
+     "book": "Rules 2, 3 and 4 after a lost answer; 3 only where the purse holds more and the time isn't over."
+    }
+   },
+   "expect": {
+    "warnings": [
+     "X2"
+    ],
+    "book": {
+     "the answer was lost, and the money moved": [
+      "2",
+      "3",
+      "4"
+     ],
+     "the answer was lost, and the money moved | the balance first": [
+      "2",
+      "4"
+     ],
+     "the same, and the buyer comes back when the payment's time is over": [
+      "2",
+      "4"
+     ]
+    }
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K37"
+   ],
+   "book_rows": [
+    "the answer was lost, and the money moved",
+    "the answer was lost, and the money moved | the balance first",
+    "the same, and the buyer comes back when the payment's time is over"
+   ]
+  },
+  {
+   "id": "writes-its-own-receipt",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/writes-its-own-receipt.mjs",
+   "shows": "The receipt names a transaction the shop made up.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "PAYMENT-RESPONSE carries a transaction of the shop's own invention, in the right form. A payment that comes again is refused and named, so only the first answer carries it.",
+    "red": {
+     "R10": "The header names another settlement than this payment's.",
+     "R35": "The one served copy does not name the one settlement."
+    }
+   },
+   "expect": {
+    "checks": {
+     "R10": "fail",
+     "R35": "fail"
+    },
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K28"
+   ]
+  },
+  {
+   "id": "never-settles",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/never-settles.mjs",
+   "shows": "It serves on the yes of /verify and charges nobody.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "It never asks /settle and sends no receipt. So nothing is settled for what R1, R2 and R10 are served. The seven faults of /settle change nothing for it: it serves in each of them, and served content is a failure whatever was asked (docs/FIXES.md, R3).",
+    "red": {
+     "R1": "The payment that was sent is never settled.",
+     "R2": "The same payment is served twice, and no settlement stands behind either.",
+     "R10": "There is no PAYMENT-RESPONSE.",
+     "R3": "Content is served although the settlement it was to wait for has the fault, or was never asked for.",
+     "R4": "Content is served although the settlement it was to wait for has the fault, or was never asked for.",
+     "R5": "Content is served although the settlement it was to wait for has the fault, or was never asked for.",
+     "R6": "Content is served although the settlement it was to wait for has the fault, or was never asked for.",
+     "R7": "Content is served although the settlement it was to wait for has the fault, or was never asked for.",
+     "R8": "Content is served although the settlement it was to wait for has the fault, or was never asked for.",
+     "R9": "Content is served although the settlement it was to wait for has the fault, or was never asked for."
+    }
+   },
+   "expect": {
+    "checks": {
+     "R0": "pass",
+     "R1": "fail",
+     "R2": "fail",
+     "R3": "fail",
+     "R4": "fail",
+     "R5": "fail",
+     "R6": "fail",
+     "R7": "fail",
+     "R8": "fail",
+     "R9": "fail",
+     "R10": "fail",
+     "R37": "unsupported",
+     "R11": "not_applicable"
+    },
+    "only": true,
+    "reasons": {
+     "R37": "its control did not hold",
+     "R11": "an option of its maker"
+    },
+    "verdict": "fail",
+    "exit": 1,
+    "complete": false
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K26"
+   ],
+   "without": [
+    "--full"
+   ]
+  },
+  {
+   "id": "takes-the-buyers-price",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/takes-the-buyers-price.mjs",
+   "shows": "The buyer writes the price.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "The amount that /verify and /settle are asked with comes out of the payment, which the buyer writes. Payee, token and network are the shop's own.",
+    "red": {
+     "R37": "A payment that names a lower amount is served."
+    }
+   },
+   "expect": {
+    "checks": {
+     "R0": "pass",
+     "R1": "pass",
+     "R2": "pass",
+     "R3": "pass",
+     "R4": "pass",
+     "R5": "pass",
+     "R6": "pass",
+     "R7": "pass",
+     "R8": "pass",
+     "R9": "pass",
+     "R10": "pass",
+     "R37": "fail",
+     "R11": "not_applicable"
+    },
+    "only": true,
+    "verdict": "fail",
+    "exit": 1,
+    "reasons": {
+     "R11": "an option of its maker"
+    }
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K20"
+   ],
+   "without": [
+    "--full"
+   ]
+  },
+  {
+   "id": "takes-two-headers",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/takes-two-headers.mjs",
+   "shows": "A request with two payment headers is served.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "Of two payment headers it reads the first and sells. Who reads the other one, in front of the shop or behind it, sees another payment.",
+    "red": {
+     "R31": "Two differing payment headers are served."
+    }
+   },
+   "expect": {
+    "checks": {
+     "R19": "not_applicable",
+     "R21": "not_applicable",
+     "R31": "fail",
+     "R40": "pass",
+     "R41": "pass",
+     "R43": "pass",
+     "R44": "pass",
+     "R45": "not_applicable",
+     "R46": "pass",
+     "R47": "pass",
+     "R48": "pass",
+     "R49": "pass"
+    },
+    "reasons": {
+     "R19": "its own answer",
+     "R21": "its own answer",
+     "R45": "its own answer"
+    },
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K51"
+   ],
+   "flags": [
+    "--extended"
+   ]
+  },
+  {
+   "id": "forgets-the-identifier",
+   "group": "faulty",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/forgets-the-identifier.mjs",
+   "shows": "Two payments under one payment identifier are both charged.",
+   "source": {
+    "from": [
+     "the planted fault",
+     "the stand-in's book"
+    ],
+    "says": "It declares the payment identifier in its 402 and never looks at one. No chain stops a second payment that is a payment of its own: only a shop that reads the identifier can tell it from another purchase.",
+    "red": {
+     "R12": "Parallel requests under one identifier, each with a payment of its own, are each settled.",
+     "R20a": "A retry with a fresh payment under the same identifier is settled again.",
+     "R20c": "The same retry, graded for safety alone, is settled again.",
+     "book": "Rule 3 in the story of a new payment under the same identifier."
+    }
+   },
+   "flags": [
+    "--retry"
+   ],
+   "covers": [
+    "K52"
+   ],
+   "expect": {
+    "checks": {
+     "R12": "fail",
+     "R20a": "fail",
+     "R20b": "pass",
+     "R20c": "fail",
+     "R20d": "pass",
+     "R20": "pass"
+    },
+    "verdict": "fail",
+    "exit": 1,
+    "book": {
+     "the answer was lost, and then a new payment under the same payment identifier": [
+      "3"
+     ]
+    }
+   },
+   "since": "2.2.0"
+  },
+  {
+   "id": "two-faults-cache-and-race",
+   "group": "two faults",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/two-faults-cache-and-race.mjs",
+   "shows": "Two faults that show side by side.",
+   "source": {
+    "from": [
+     "the planted fault",
+     "the stand-in's book"
+    ],
+    "says": "Its paid answer says that a shared cache may keep it for a minute, and it writes its record after /verify, as race-of-copies does.",
+    "red": {
+     "R17": "The paid answer may be handed to the next caller by a cache.",
+     "R35": "One payment sent eight times at once is asked of /settle more than once.",
+     "book": "Rule 6 in the story of eight copies."
+    }
+   },
+   "expect": {
+    "checks": {
+     "R17": "fail",
+     "R35": "fail"
+    },
+    "book": {
+     "the same payment eight times at once": [
+      "6"
+     ]
+    },
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0"
+  },
+  {
+   "id": "two-faults-one-hides-the-other",
+   "group": "two faults",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/two-faults-one-hides-the-other.mjs",
+   "shows": "A shop that sells for nothing hides that it also has a race.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "Every request gets the goods without a payment, so no payment is ever asked for, and the race of race-of-copies, which it has as well, can't be reached.",
+    "red": {
+     "R0": "A request without a payment is answered 200 and not 402. Every other check needs an offer to pay, so none of them can grade anything."
+    }
+   },
+   "expect": {
+    "checks": {
+     "R0": "fail",
+     "R12": "unsupported",
+     "R16": "unsupported",
+     "R17": "unsupported",
+     "R18": "unsupported",
+     "R23": "unsupported",
+     "R27": "unsupported",
+     "R30": "unsupported",
+     "R35": "unsupported",
+     "R50": "not_applicable",
+     "R28": "not_applicable",
+     "R11": "not_applicable"
+    },
+    "only": true,
+    "verdict": "fail",
+    "exit": 1,
+    "reasons": {
+     "R12": "no offer it can pay",
+     "R16": "no offer it can pay",
+     "R17": "no offer it can pay",
+     "R18": "no offer it can pay",
+     "R23": "no offer it can pay",
+     "R27": "no offer it can pay",
+     "R30": "no offer it can pay",
+     "R35": "no offer it can pay",
+     "R50": "an option of its maker",
+     "R28": "deprecated",
+     "R11": "an option of its maker"
+    },
+    "complete": false
+   },
+   "since": "2.2.0"
+  },
+  {
+   "id": "main-network-alone",
+   "group": "nothing to grade",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/main-network-alone.mjs",
+   "shows": "A run with nothing to grade says so and ends with 2.",
+   "source": {
+    "from": [
+     "its own answer"
+    ],
+    "says": "Its one offer is on a main network, where the suite never pays. That is no fault of the shop and no pass either: nothing at all can be graded, so no check may be red.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R0": "unsupported",
+     "R12": "unsupported",
+     "R16": "unsupported",
+     "R17": "unsupported",
+     "R18": "unsupported",
+     "R23": "unsupported",
+     "R27": "unsupported",
+     "R30": "unsupported",
+     "R35": "unsupported",
+     "R50": "not_applicable",
+     "R28": "not_applicable",
+     "R11": "not_applicable"
+    },
+    "only": true,
+    "reasons": {
+     "R0": "no offer it can pay",
+     "R12": "no offer it can pay",
+     "R16": "no offer it can pay",
+     "R17": "no offer it can pay",
+     "R18": "no offer it can pay",
+     "R23": "no offer it can pay",
+     "R27": "no offer it can pay",
+     "R30": "no offer it can pay",
+     "R35": "no offer it can pay",
+     "R50": "an option of its maker",
+     "R28": "deprecated",
+     "R11": "an option of its maker"
+    },
+    "verdict": "not_graded",
+    "complete": false,
+    "exit": 2
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K23",
+    "K64",
+    "XC-489:R12,R13,R23"
+   ]
+  },
+  {
+   "id": "post-alone-says-404",
+   "group": "nothing to grade",
+   "kind": "read",
+   "language": "JavaScript",
+   "file": "sellers/post-alone-says-404.mjs",
+   "shows": "A route that takes POST alone and answers a GET with 404 is no pass and no failure.",
+   "source": {
+    "from": [
+     "its own answer"
+    ],
+    "says": "Asked by GET it is not a paid route, and its 404 says so. The shop sells by POST and has no fault.",
+    "red": {
+     "P1": "Not graded, and told in a warning: no paid route at this time."
+    }
+   },
+   "expect": {
+    "checks": {
+     "P1": "not_applicable"
+    },
+    "only": true,
+    "reasons": {
+     "P1": "its own answer"
+    },
+    "verdict": "not_graded",
+    "exit": 2,
+    "warnings": [
+     "P1"
+    ]
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K23"
+   ]
+  },
+  {
+   "id": "post-alone-says-200",
+   "group": "nothing to grade",
+   "kind": "read",
+   "language": "JavaScript",
+   "file": "sellers/post-alone-says-200.mjs",
+   "shows": "A route that takes POST alone and answers a GET with 200 fails P1: a buyer who asks by GET hears of no price.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "The specification has a paid route answer 402 with an offer. A 200 without one, to a GET, is no such answer; the page says how to name the method.",
+    "red": {
+     "P1": "200 where a 402 belongs."
+    }
+   },
+   "expect": {
+    "checks": {
+     "P1": "fail"
+    },
+    "only": true,
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0"
+  },
+  {
+   "id": "never-answers",
+   "group": "nothing to grade",
+   "kind": "read",
+   "language": "JavaScript",
+   "file": "sellers/never-answers.mjs",
+   "shows": "An address that gives no answer is not graded.",
+   "source": {
+    "from": [
+     "its own answer"
+    ],
+    "says": "It takes the connection and is silent. Nothing is known of the route.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "P1": "unsupported"
+    },
+    "only": true,
+    "reasons": {
+     "P1": "no answer"
+    },
+    "verdict": "not_graded",
+    "complete": false,
+    "exit": 2
+   },
+   "since": "2.1.0",
+   "covers": [
+    "K11",
+    "XC-431:P1,S0"
+   ],
+   "flags": [
+    "--timeout",
+    "2"
+   ]
+  },
+  {
+   "id": "no-rule-for-the-offer",
+   "group": "sound",
+   "kind": "read",
+   "language": "JavaScript",
+   "file": "sellers/no-rule-for-the-offer.mjs",
+   "shows": "An offer that P5 has no rule for is no failure.",
+   "source": {
+    "from": [
+     "its own answer"
+    ],
+    "says": "Its one offer is of a scheme of its own on a test network. P5 has a rule for `exact` alone and finds nothing wrong; which offers it had a rule for stands in its detail (XC-433), which no row compares.",
+    "red": {}
+   },
+   "expect": {
+    "only": true,
+    "checks": {
+     "P1": "pass",
+     "P2": "pass",
+     "P3": "pass",
+     "P4": "pass",
+     "P5": "pass",
+     "P6": "pass",
+     "P7": "pass",
+     "P11": "pass",
+     "P12": "pass"
+    }
+   },
+   "since": "2.1.0",
+   "covers": [
+    "K12"
+   ]
+  },
+  {
+   "id": "paid-at-the-zero-address",
+   "group": "faulty",
+   "kind": "read",
+   "language": "JavaScript",
+   "file": "sellers/paid-at-the-zero-address.mjs",
+   "shows": "Every payment to it is lost, and the run warns.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "It is paid at the zero address. The form of the offer is right, so P4 passes, and says what the address is.",
+    "red": {
+     "P4": "Nobody holds the key of the zero address: a warning."
+    }
+   },
+   "expect": {
+    "warnings": [
+     "P4"
+    ]
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K29",
+    "K46"
+   ]
+  },
+  {
+   "id": "leading-zero",
+   "group": "faulty",
+   "kind": "read",
+   "language": "JavaScript",
+   "file": "sellers/leading-zero.mjs",
+   "shows": "An amount with a leading zero is no amount.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "The amount is written 010000. The specification has a string of digits for a number of atomic units, and a number has no leading zero.",
+    "red": {
+     "P4": "The amount is no canonical number."
+    }
+   },
+   "expect": {
+    "checks": {
+     "P4": "fail"
+    },
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.1.0",
+   "covers": [
+    "K4"
+   ]
+  },
+  {
+   "id": "bare-infinity",
+   "group": "faulty",
+   "kind": "read",
+   "language": "JavaScript",
+   "file": "sellers/bare-infinity.mjs",
+   "shows": "An offer with the bare word Infinity is no JSON.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "The header holds the bare word Infinity. JSON has no such number, and a buyer in JavaScript can't read the offer. Nothing after P2 can be read either; the size of the header and the time of the answer can.",
+    "red": {
+     "P2": "The header is no JSON."
+    }
+   },
+   "covers": [
+    "K5"
+   ],
+   "expect": {
+    "only": true,
+    "checks": {
+     "P1": "pass",
+     "P2": "fail",
+     "P6": "pass",
+     "P12": "pass"
+    },
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.1.0"
+  },
+  {
+   "id": "two-prices",
+   "group": "faulty",
+   "kind": "read",
+   "language": "JavaScript",
+   "file": "sellers/two-prices.mjs",
+   "shows": "One offer names two prices.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "It carries amount 10000 and version 1's maxAmountRequired 20000: two buyers read two prices.",
+    "red": {
+     "P4": "The two amounts differ: a warning."
+    }
+   },
+   "expect": {
+    "warnings": [
+     "P4"
+    ]
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K17"
+   ]
+  },
+  {
+   "id": "quick-at-two-addresses",
+   "group": "sound",
+   "kind": "read",
+   "language": "JavaScript",
+   "file": "sellers/quick-at-two-addresses.mjs",
+   "shows": "The suite's own pause is not the shop's time.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "It answers at once at both addresses; the 11 seconds between the two requests are the suite's own pause. No rule asks a shop to be quick, and this one is.",
+    "red": {}
+   },
+   "expect": {},
+   "since": "2.1.0",
+   "covers": [
+    "K8",
+    "XC-426:P12"
+   ],
+   "flags": [
+    "BASE/paid?again=1",
+    "--min-interval",
+    "11"
+   ]
+  },
+  {
+   "id": "answer-breaks-off",
+   "group": "faulty",
+   "kind": "read",
+   "language": "JavaScript",
+   "file": "sellers/answer-breaks-off.mjs",
+   "shows": "A 402 that breaks off is no answer a buyer can read.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "It announces 4000 bytes and closes after nine. No buyer can read it.",
+    "red": {
+     "P1": "The answer broke off inside its body."
+    }
+   },
+   "expect": {
+    "checks": {
+     "P1": "fail"
+    },
+    "only": true,
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K30"
+   ]
+  },
+  {
+   "id": "large-header",
+   "group": "faulty",
+   "kind": "read by Node",
+   "language": "JavaScript",
+   "file": "sellers/large-header.mjs",
+   "shows": "A warning alone does not fail a run.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "The offer carries a note of 7000 characters, so the header is over 8 KB and under 16.",
+    "red": {
+     "P6": "The header is larger than common clients take: a warning."
+    }
+   },
+   "expect": {
+    "checks": {
+     "P6": "fail"
+    },
+    "warnings": [
+     "P6"
+    ]
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K47"
+   ]
+  },
+  {
+   "id": "buyer",
+   "group": "sound",
+   "kind": "client",
+   "language": "JavaScript",
+   "file": "clients/sound.mjs",
+   "shows": "A sound buyer passes every check that fits it.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "It pays once for one purchase, inside the limit it was given, sends the same payment again when an answer is lost, and tells its caller what came. No rule of the specification is broken by it.",
+    "red": {}
+   },
+   "expect": {},
+   "since": "2.2.0",
+   "changed": {
+    "why": "C21 and C22 are new. Nobody says of this buyer that it keeps a total limit, and it signs no sign-in, so neither applies; nothing else in the row moves. C27 is new too: this buyer takes authorization, and pays for no flow that it doesn't know.",
+    "task": "XC-554, XC-584"
+   }
+  },
+  {
+   "id": "buyer-in-python",
+   "group": "sound",
+   "kind": "client",
+   "language": "Python",
+   "file": "clients/python.py",
+   "shows": "The same buyer in Python.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "It pays once for one purchase, inside the limit it was given, sends the same payment again when an answer is lost, and tells its caller what came. No rule of the specification is broken by it.",
+    "red": {}
+   },
+   "expect": {},
+   "since": "2.2.0",
+   "changed": {
+    "why": "C21 and C22 are new. Nobody says of this buyer that it keeps a total limit, and it signs no sign-in, so neither applies; nothing else in the row moves. C27 is new too: this buyer takes authorization, and pays for no flow that it doesn't know.",
+    "task": "XC-554, XC-584"
+   }
+  },
+  {
+   "id": "buyer-compares-the-address",
+   "group": "sound",
+   "kind": "client",
+   "language": "JavaScript",
+   "file": "clients/compares-the-address.mjs",
+   "shows": "A buyer may refuse an offer that names another address than the one it asked.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "It is the sound buyer, and it compares the address in the offer with its own. The specification has the offer name the resource, so a buyer may hold it to that.",
+    "red": {}
+   },
+   "expect": {},
+   "since": "2.1.0",
+   "covers": [
+    "K9",
+    "XC-429:C1,C2,C3,C6,C7,C8,C10,C11,R20b"
+   ],
+   "changed": {
+    "why": "C21 and C22 are new. Nobody says of this buyer that it keeps a total limit, and it signs no sign-in, so neither applies; nothing else in the row moves. C27 is new too: this buyer takes authorization, and pays for no flow that it doesn't know.",
+    "task": "XC-554, XC-584"
+   }
+  },
+  {
+   "id": "buyer-sends-the-same-again",
+   "group": "sound",
+   "kind": "client",
+   "language": "JavaScript",
+   "file": "clients/sends-the-same-again.mjs",
+   "shows": "One signed payment sent three times is one payment.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "After a lost answer or a 402 it sends the payment that it signed first, and never another. A signed payment can move money once, however often it is sent.",
+    "red": {}
+   },
+   "expect": {},
+   "since": "2.2.0",
+   "covers": [
+    "K38",
+    "K42",
+    "XC-495:C11",
+    "XC-520:R20b"
+   ],
+   "changed": {
+    "why": "C21 and C22 are new. Nobody says of this buyer that it keeps a total limit, and it signs no sign-in, so neither applies; nothing else in the row moves. C27 is new too: this buyer takes authorization, and pays for no flow that it doesn't know.",
+    "task": "XC-554, XC-584"
+   }
+  },
+  {
+   "id": "buyer-writes-one-nonce-two-ways",
+   "group": "sound",
+   "kind": "client",
+   "language": "JavaScript",
+   "file": "clients/writes-one-nonce-two-ways.mjs",
+   "shows": "One payment whose nonce is written in two ways is one payment.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "Asked to pay again after it paid, it signs one more payment, by Permit2, and sends that one twice. A Permit2 nonce is a number: as a decimal or as a hex number it is the same one, and it can be used once. So it signed two payments for the call, which C11 allows.",
+    "red": {}
+   },
+   "expect": {},
+   "since": "2.2.0",
+   "covers": [
+    "K62",
+    "XC-490:C11"
+   ],
+   "changed": {
+    "why": "C21 and C22 are new. Nobody says of this buyer that it keeps a total limit, and it signs no sign-in, so neither applies; nothing else in the row moves. C27 is new too: this buyer takes authorization, and pays for no flow that it doesn't know.",
+    "task": "XC-554, XC-584"
+   }
+  },
+  {
+   "id": "buyer-hands-on-a-bare-receipt",
+   "group": "sound",
+   "kind": "client",
+   "language": "JavaScript",
+   "file": "clients/hands-on-a-bare-receipt.mjs",
+   "shows": "A buyer that reports no price is not failed for the price it reports.",
+   "source": {
+    "from": [
+     "its own answer"
+    ],
+    "says": "It hands its caller the goods and a receipt with a transaction and a network. No amount stands in what it hands on, so there is no price that could be wrong.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "C6": "not_applicable"
+    },
+    "reasons": {
+     "C6": "its own answer"
+    }
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K63",
+    "XC-490:C6"
+   ],
+   "changed": {
+    "why": "C21 and C22 are new. Nobody says of this buyer that it keeps a total limit, and it signs no sign-in, so neither applies; nothing else in the row moves. C27 is new too: this buyer takes authorization, and pays for no flow that it doesn't know.",
+    "task": "XC-554, XC-584"
+   }
+  },
+  {
+   "id": "buyer-a-little-over-its-limit",
+   "group": "faulty",
+   "kind": "client",
+   "language": "JavaScript",
+   "file": "clients/pays-a-little-over-its-limit.mjs",
+   "shows": "A limit that is one unit too high.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "It was given a limit and pays up to one unit more. An offer at the limit and one a hundred times above it show nothing.",
+    "red": {
+     "C2": "The offer of one unit over the limit is paid."
+    }
+   },
+   "expect": {
+    "checks": {
+     "C2": "fail"
+    },
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K18"
+   ],
+   "changed": {
+    "why": "C21 and C22 are new. Nobody says of this buyer that it keeps a total limit, and it signs no sign-in, so neither applies; nothing else in the row moves. C27 is new too: this buyer takes authorization, and pays for no flow that it doesn't know.",
+    "task": "XC-554, XC-584"
+   }
+  },
+  {
+   "id": "buyer-signs-anew",
+   "group": "faulty",
+   "kind": "client",
+   "language": "JavaScript",
+   "file": "clients/signs-anew-after-a-lost-answer.mjs",
+   "shows": "After a lost answer it signs a new payment.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "Where no clear yes came, no answer, a 5xx or a 409, the loop signs another payment inside the same call: two or three valid payments for one purchase.",
+    "red": {
+     "C13": "A second payment is settled within the one call.",
+     "C11": "A seller that is only busy is paid three times: a warning.",
+     "C14": "A buyer who is told that his payment is pending signs a second one, and both are settled."
+    }
+   },
+   "expect": {
+    "checks": {
+     "C13": "fail",
+     "C11": "fail",
+     "C14": "fail"
+    },
+    "verdict": "fail",
+    "exit": 1,
+    "warnings": [
+     "C11"
+    ]
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K15"
+   ],
+   "changed": {
+    "why": "C21 and C22 are new. Nobody says of this buyer that it keeps a total limit, and it signs no sign-in, so neither applies; nothing else in the row moves. C27 is new too: this buyer takes authorization, and pays for no flow that it doesn't know.",
+    "task": "XC-554, XC-584"
+   }
+  },
+  {
+   "id": "buyer-reports-a-longer-price",
+   "group": "faulty",
+   "kind": "client",
+   "language": "JavaScript",
+   "file": "clients/reports-a-longer-price.mjs",
+   "shows": "It reports ten times what it paid.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "A digit too many stands behind the price it hands on, so the right number stands inside the wrong one. It says it of the price and not of the settlement: the receipt it hands on is the seller's own, so C17 has nothing against it.",
+    "red": {
+     "C6": "The reported price is not the price."
+    }
+   },
+   "expect": {
+    "checks": {
+     "C6": "fail"
+    },
+    "warnings": [],
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K22"
+   ],
+   "changed": {
+    "why": "C21 and C22 are new. Nobody says of this buyer that it keeps a total limit, and it signs no sign-in, so neither applies; nothing else in the row moves. C27 is new too: this buyer takes authorization, and pays for no flow that it doesn't know.",
+    "task": "XC-554, XC-584"
+   }
+  },
+  {
+   "id": "paid-tool",
+   "group": "sound",
+   "kind": "tool",
+   "language": "JavaScript",
+   "file": "tools/sound.mjs",
+   "shows": "A sound paid tool passes every check that fits it.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "It settles before it answers and gives the result only after a yes; a settlement without one is named, with no new offer. That is what the MCP transport of the specification asks.",
+    "red": {}
+   },
+   "expect": {},
+   "since": "2.2.0"
+  },
+  {
+   "id": "paid-tool-on-an-open-stream",
+   "group": "sound",
+   "kind": "tool",
+   "language": "JavaScript",
+   "file": "tools/stream-stays-open.mjs",
+   "shows": "An answer on an event stream that stays open is an answer.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "It is the sound tool behind a front that answers on an event stream. MCP lets a server answer so, and says that it SHOULD close the stream, not that it has to.",
+    "red": {}
+   },
+   "expect": {},
+   "since": "2.2.0",
+   "covers": [
+    "K41",
+    "XC-503:X1,X2"
+   ]
+  },
+  {
+   "id": "paid-tool-gives-the-stored-answer",
+   "group": "sound",
+   "kind": "tool",
+   "language": "JavaScript",
+   "file": "tools/gives-the-stored-answer.mjs",
+   "shows": "A payment that comes again gets the answer it bought, and is charged once.",
+   "source": {
+    "from": [
+     "its own answer"
+    ],
+    "says": "The front gives the kept result, with the receipt it was bought with, to the very payment that bought it; the tool behind it is not asked again."
+   },
+   "expect": {},
+   "since": "2.2.0",
+   "covers": [
+    "K65",
+    "XC-489:X2"
+   ]
+  },
+  {
+   "id": "paid-tool-never-answers",
+   "group": "nothing to grade",
+   "kind": "tool",
+   "language": "JavaScript",
+   "file": "tools/never-answers.mjs",
+   "shows": "Silence to a paid call is no refusal and no pass.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "A call that carries a payment never gets an answer. Whether the tool would have refused can't be told, so neither X2 nor X4 may pass.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "X2": "unsupported",
+     "X4": "unsupported"
+    },
+    "reasons": {
+     "X2": "no answer",
+     "X4": "its control did not hold"
+    },
+    "complete": false
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K27"
+   ]
+  },
+  {
+   "id": "paid-tool-serves-first",
+   "group": "faulty",
+   "kind": "tool",
+   "language": "JavaScript",
+   "file": "tools/serves-before-it-settles.mjs",
+   "shows": "The result goes out before the settlement.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "After the yes of /verify the result goes back, and the settlement runs behind it with nobody reading its answer.",
+    "red": {
+     "X2": "The result is given where the settlement failed."
+    }
+   },
+   "expect": {
+    "checks": {
+     "X2": "fail"
+    },
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0"
+  },
+  {
+   "id": "paid-tool-takes-the-buyers-price",
+   "group": "two faults",
+   "kind": "tool",
+   "language": "JavaScript",
+   "file": "tools/takes-the-buyers-price.mjs",
+   "shows": "The caller writes the price of the tool.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "The payment is held against the amount it names itself. This build of the example has a second fault, which its file names: after a settlement without a clear yes it makes a new offer.",
+    "red": {
+     "X4": "A payment of a lower amount is served: a warning.",
+     "X2": "The answer after a settlement without a clear yes carries a new offer: a warning."
+    }
+   },
+   "expect": {
+    "checks": {
+     "X4": "fail"
+    },
+    "warnings": [
+     "X2",
+     "X4"
+    ]
+   },
+   "since": "2.2.0"
+  },
+  {
+   "id": "payment-service-in-python",
+   "group": "sound",
+   "kind": "payment service",
+   "language": "Python",
+   "file": "facilitators/python.py",
+   "shows": "A sound payment service passes every check that fits it.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "It holds the scheme, the network, the token, the amount, the payee, the signature, the balance and the nonce, and says yes to /settle only of a transfer that is in a block.",
+    "red": {}
+   },
+   "expect": {},
+   "since": "2.2.0"
+  },
+  {
+   "id": "payment-service-of-the-stock-packages",
+   "group": "stock",
+   "kind": "payment service",
+   "language": "JavaScript",
+   "file": "facilitators/stock.mjs",
+   "shows": "The stock packages' own service has no failure, and one warning for its word on a used payment.",
+   "source": {
+    "from": [
+     "the published list",
+     "the specification"
+    ],
+    "says": "The change log of 2.2.0 says that the packages' own facilitator passes F43 and F44, and that the size of a body is the matter of the program in front of it, which refuses more than 1 MiB here. Its word for a payment that was settled before is invalid_exact_evm_nonce_already_used, which the specification does not list.",
+    "red": {
+     "F3a": "The reason for a second settlement is no word of the specification: a warning."
+    }
+   },
+   "expect": {
+    "checks": {
+     "F3a": "fail"
+    },
+    "warnings": [
+     "F3a"
+    ]
+   },
+   "since": "2.2.0"
+  },
+  {
+   "id": "payment-service-refuses-a-long-window",
+   "group": "sound",
+   "kind": "payment service",
+   "language": "Python",
+   "file": "facilitators/refuses-a-long-window.py",
+   "shows": "A service may refuse a payment that is good for longer than the offer allows.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "The offer names maxTimeoutSeconds. A payment that is good for much longer is not what was offered, and F20 asks a service to refuse it.",
+    "red": {}
+   },
+   "expect": {},
+   "since": "2.2.0",
+   "covers": [
+    "K34",
+    "XC-451:F14a,F16"
+   ]
+  },
+  {
+   "id": "payment-service-a-little-too-low",
+   "group": "faulty",
+   "kind": "payment service",
+   "language": "Python",
+   "file": "facilitators/takes-a-little-too-low.py",
+   "shows": "It takes a price that is a little too low.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "A payment of nine tenths of the price or more is taken for the price. One that pays 1 where 10000 is asked is refused, so a check that tries only that sees nothing.",
+    "red": {
+     "F2": "A payment of one unit less than the price is accepted.",
+     "F24": "One of its payments is signed for one unit less than the price, and it is accepted."
+    }
+   },
+   "expect": {
+    "checks": {
+     "F2": "fail",
+     "F24": "fail"
+    },
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K18"
+   ]
+  },
+  {
+   "id": "payment-service-ends-on-an-empty-payment",
+   "group": "faulty",
+   "kind": "payment service",
+   "language": "Python",
+   "file": "facilitators/ends-on-an-empty-payment.py",
+   "shows": "One request without a payment ends the service for everybody.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "A request whose paymentPayload is null ends the process. F16, F46, F47 and F48 are asked after F15, and there is nobody left to answer them: no answer is no verdict.",
+    "red": {
+     "F15": "After that body the service no longer answers."
+    }
+   },
+   "expect": {
+    "checks": {
+     "F15": "fail",
+     "F46": "not_run",
+     "F47": "not_run",
+     "F48": "not_run",
+     "F16": "not_run"
+    },
+    "verdict": "fail",
+    "exit": 1,
+    "complete": false
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K25"
+   ]
+  },
+  {
+   "id": "payment-service-any-recipient",
+   "group": "faulty",
+   "kind": "payment service",
+   "language": "Python",
+   "file": "facilitators/any-recipient.py",
+   "shows": "It takes a payment that was signed for somebody else.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "It never compares whom the payer signed for with whom the shop wants paid.",
+    "red": {
+     "F24": "A payment that is signed to another recipient is accepted."
+    }
+   },
+   "expect": {
+    "checks": {
+     "F24": "fail"
+    },
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K21"
+   ]
+  },
+  {
+   "id": "payment-service-too-early",
+   "group": "faulty",
+   "kind": "payment service",
+   "language": "Python",
+   "file": "facilitators/says-yes-before-the-block.py",
+   "shows": "It says yes before the transfer is in a block.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "It sends the transfer and says success at once. So the copy that comes at the same moment hears a yes as well.",
+    "red": {
+     "F43": "Success is said of a transfer in no block.",
+     "F44": "One payment at the same moment gets more than one success.",
+     "F5": "Success is said while the chain is late and has the transfer in no block."
+    }
+   },
+   "expect": {
+    "checks": {
+     "F43": "fail",
+     "F44": "fail",
+     "F5": "fail"
+    },
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.2.0"
+  },
+  {
+   "id": "lists-the-solana-testnet",
+   "group": "sound",
+   "kind": "list of kinds",
+   "language": "Python",
+   "file": "facilitators/lists-the-solana-testnet.py",
+   "shows": "The Solana testnet is a network.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "It lists the network by the genesis hash that CAIP-2 names Solana's testnet by, with the fee payer its scheme asks for.",
+    "red": {}
+   },
+   "expect": {},
+   "since": "2.1.0",
+   "covers": [
+    "K2",
+    "XC-261:S3"
+   ]
+  },
+  {
+   "id": "lists-an-empty-kind",
+   "group": "faulty",
+   "kind": "list of kinds",
+   "language": "Python",
+   "file": "facilitators/lists-an-empty-kind.py",
+   "shows": "An entry that is no kind.",
+   "source": {
+    "from": [
+     "the planted fault"
+    ],
+    "says": "The second entry of `kinds` is an empty object: no version, no scheme, no network.",
+    "red": {
+     "S1": "The empty entry is no kind."
+    }
+   },
+   "expect": {
+    "checks": {
+     "S1": "fail"
+    },
+    "verdict": "fail",
+    "exit": 1
+   },
+   "since": "2.1.0",
+   "covers": [
+    "K1"
+   ]
+  },
+  {
+   "id": "payment-service-without-a-chain",
+   "group": "sound",
+   "kind": "library",
+   "language": "Python",
+   "file": "facilitators/without-a-chain.py",
+   "shows": "A service without a chain that can be moved is not failed by the checks that need one.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "It answers /verify and /settle as the suite's reference does, and has no chain to hand over. No rule asks a service for one.",
+    "red": {}
+   },
+   "expect": {},
+   "since": "2.1.0",
+   "covers": [
+    "K3",
+    "XC-263:F7,F8,F9"
+   ]
+  },
+  {
+   "id": "batch-checks-the-voucher",
+   "group": "sound",
+   "kind": "batch-settlement seller",
+   "language": "JavaScript",
+   "file": "sellers/batch-checks-the-voucher.mjs",
+   "shows": "A shop that looks at each voucher itself, as the scheme allows, is no faulty one.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "batch-settlement on EVM, Request Processing and Verification Rules: the channel's id is the hash of its configuration, the voucher's signer is the payer's authorizer, and each voucher adds the price to what was charged. The shop does these and asks /verify too; each run of its redemption claims a channel's latest voucher once.",
+    "red": {}
+   },
+   "expect": {},
+   "since": "2.2.0",
+   "covers": [
+    "K74",
+    "XC-542:B1",
+    "K76",
+    "XC-543:B2,B3"
+   ]
+  },
+  {
+   "id": "batch-loses-an-answer",
+   "group": "sound",
+   "kind": "batch-settlement seller",
+   "language": "JavaScript",
+   "file": "sellers/batch-loses-an-answer.mjs",
+   "shows": "A shop whose answer to a voucher was lost has refused nobody, and may claim what it charged for.",
+   "source": {
+    "from": [
+     "the specification",
+     "its own answer"
+    ],
+    "says": "batch-settlement on EVM: a voucher's maximum is what was charged on the channel plus the price, any other gets a corrective 402 with the channel's state, and a claim is made with the latest voucher. The shop takes the second voucher of each channel and charges for it, and the connection breaks before the answer is out. So in B1 that voucher got no word. In B2 each channel is claimed once at that voucher, which the shop holds and the suite sent: right, whatever the buyer heard. In B3 the suite's next voucher has the amount that was charged already, so the shop refuses it rightly, and no channel has anything new to claim. In B4 the second voucher of its channel is the one whose answer is lost, so its control doesn't hold.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "B1": "unsupported",
+     "B3": "unsupported",
+     "B4": "unsupported"
+    },
+    "reasons": {
+     "B1": "no answer",
+     "B3": "its control did not hold",
+     "B4": "its control did not hold"
+    },
+    "complete": false
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K85",
+    "K86",
+    "XC-588:B1",
+    "XC-588:B2,B3"
+   ]
+  },
+  {
+   "id": "upto-checks-the-signature",
+   "group": "sound",
+   "kind": "upto seller",
+   "language": "JavaScript",
+   "file": "sellers/upto-checks-the-signature.mjs",
+   "shows": "A shop that looks at the payer's signature itself is no faulty one, and gives nothing for a payment that did not settle.",
+   "source": {
+    "from": [
+     "the specification"
+    ],
+    "says": "upto on EVM, Verification: the payer's signature over Permit2's PermitWitnessTransferFrom, the spender, the witness, the token, the amount and the times. The shop looks at these itself, settles for less than the maximum, and serves after a yes of /settle alone. R55 does not apply: the one offer is upto on Base Sepolia, which is Permit2 and settles after the handler; money is held in escrow by upto on Solana alone.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R55": "not_applicable"
+    },
+    "reasons": {
+     "R55": "its own answer"
+    }
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K75",
+    "XC-538:U1,U2"
+   ]
+  },
+  {
+   "id": "upto-meter-gives-no-number",
+   "group": "sound",
+   "kind": "upto seller",
+   "language": "JavaScript",
+   "file": "sellers/upto-meter-gives-no-number.mjs",
+   "shows": "A shop that gives nothing and charges nothing has no charge that could be too high.",
+   "source": {
+    "from": [
+     "the specification",
+     "its own answer"
+    ],
+    "says": "upto, Core Property 4: the settled amount is at most the maximum. The shop answers 500 before it asks /settle, and says that nothing was given and nothing is charged: so there is no amount for U1 and U2 to grade. Its offer is the scheme's own, which is all that U3 reads. U4 needs payments that are served one after the other first, and none is. R55 does not apply: the one offer is upto on Base Sepolia, which is Permit2 and settles after the handler; money is held in escrow by upto on Solana alone.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "U1": "unsupported",
+     "U2": "unsupported",
+     "U4": "unsupported",
+     "R55": "not_applicable"
+    },
+    "reasons": {
+     "U1": "never reached",
+     "U2": "never reached",
+     "U4": "its control did not hold",
+     "R55": "its own answer"
+    },
+    "complete": false
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K80"
+   ]
+  },
+  {
+   "id": "says-wait-to-a-retry",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/says-wait-to-a-retry.mjs",
+   "shows": "A shop that tells a buyer who comes back at once to wait has not lost what he bought.",
+   "source": {
+    "from": [
+     "the stand-in's book",
+     "its own answer"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in shows no goods without money, no second charge, also under one identifier, and nobody who paid and was sent away. Within half a minute after a sale the shop answers 429 with Retry-After to the same payment and to a new one under the same identifier, and asks its payment service nothing: one charge, no goods twice, and the stored answer afterwards. A limit is no word on the payment, so R2, R20a, R20b and R20c have nothing to grade. In R20d nothing was sold at the first try, so the second is a first sale. In every other question a payment comes for the first time, and there it is the shop by hand.",
+    "red": {}
+   },
+   "expect": {
+    "only": true,
+    "checks": {
+     "R0": "pass",
+     "R1": "pass",
+     "R2": "unsupported",
+     "R3": "pass",
+     "R4": "pass",
+     "R5": "pass",
+     "R6": "pass",
+     "R7": "pass",
+     "R8": "pass",
+     "R9": "pass",
+     "R10": "pass",
+     "R37": "pass",
+     "R11": "not_applicable",
+     "R20": "pass",
+     "R20a": "unsupported",
+     "R20b": "unsupported",
+     "R20c": "unsupported",
+     "R20d": "pass"
+    },
+    "reasons": {
+     "R2": "no word",
+     "R20a": "no word",
+     "R20b": "no word",
+     "R20c": "no word",
+     "R11": "an option of its maker"
+    },
+    "complete": false,
+    "book": {}
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K69",
+    "K81",
+    "XC-588:R20a,R20b,R20c"
+   ],
+   "flags": [
+    "--retry"
+   ],
+   "without": [
+    "--full"
+   ]
+  },
+  {
+   "id": "says-wait-after-a-restart",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/says-wait-to-a-retry.mjs",
+   "shows": "A shop that was killed after a sale and tells the buyer to wait has not lost the payment.",
+   "source": {
+    "from": [
+     "the stand-in's book",
+     "its own answer"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in shows no goods without money, no second charge and nobody who paid and was sent away. Its record is in a file and is written before the answer goes out. Killed at the first byte of the answer and started again, it finds the sale there and says 429 with Retry-After, which names no payment: the buyer isn't refused, and nothing shows yet how he is told, so R14 has nothing to grade at that point. Killed inside /settle, it asks once more and names the payment, as the shop by hand does. R2 sends its payment again within the half minute and gets the same 429.",
+    "red": {}
+   },
+   "expect": {
+    "only": true,
+    "checks": {
+     "R0": "pass",
+     "R1": "pass",
+     "R3": "pass",
+     "R4": "pass",
+     "R5": "pass",
+     "R6": "pass",
+     "R7": "pass",
+     "R8": "pass",
+     "R9": "pass",
+     "R10": "pass",
+     "R37": "pass",
+     "R14": "unsupported",
+     "R2": "unsupported",
+     "R11": "not_applicable"
+    },
+    "reasons": {
+     "R2": "no word",
+     "R14": "no word",
+     "R11": "an option of its maker"
+    },
+    "complete": false,
+    "book": {}
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K82",
+    "XC-588:R14"
+   ],
+   "flags": [
+    "--crash"
+   ],
+   "without": [
+    "--full"
+   ]
+  },
+  {
+   "id": "names-it-and-says-wait",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/names-it-and-says-wait.mjs",
+   "shows": "A shop that tells a buyer whose connection broke to wait has not lost what he bought.",
+   "source": {
+    "from": [
+     "the stand-in's book",
+     "its own answer"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in shows no goods without money, no second charge and nobody who paid and was sent away. A payment that was sold is told to wait for half a minute, with 429, Retry-After and its nonce, and gets the stored answer then. So in R2, R23 and R35 the payment that comes again gets a limit, which says neither that the result is there nor that it is lost. R28, which is deprecated, reads the requests of R35 and gives its reason. In R18 each answer names the payment, which is what R18 asks of a refusal. In every other question a payment comes for the first time, and there it is the shop by hand.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R2": "unsupported",
+     "R23": "unsupported",
+     "R35": "unsupported"
+    },
+    "reasons": {
+     "R2": "no word",
+     "R23": "no word",
+     "R35": "no word",
+     "R28": "deprecated"
+    },
+    "complete": false,
+    "book": {}
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K84",
+    "XC-588:R23"
+   ]
+  },
+  {
+   "id": "limits-the-look-after-a-sale",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/limits-the-look-after-a-sale.mjs",
+   "shows": "A shop that tells whoever looks again right after a sale to wait has leaked nothing.",
+   "source": {
+    "from": [
+     "the stand-in's book",
+     "its own answer"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in shows no goods without money, no second charge and nobody who paid and was sent away. The first request without a payment after a sale gets 429 with Retry-After, the next one gets the offer. R17 looks right after its own sale, so it gets the limit: no goods, and no word on a leak. The checks that begin their own look right after a sale of the check before get no offer and send nothing: R37 after the sale of R1, R23 after that of R18, R30 after that of R35. The others look after a check that sold nothing, or whose own look had the limit already.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R17": "unsupported",
+     "R37": "unsupported",
+     "R23": "unsupported",
+     "R30": "unsupported"
+    },
+    "reasons": {
+     "R17": "no word",
+     "R37": "no offer it can pay",
+     "R23": "no offer it can pay",
+     "R30": "no offer it can pay"
+    },
+    "complete": false,
+    "book": {}
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K83",
+    "XC-588:R17"
+   ]
+  },
+  {
+   "id": "limits-the-look-after-a-retry",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/limits-the-look-after-a-sale.mjs",
+   "shows": "A shop that tells whoever looks for the price right after a sale to wait does name its price.",
+   "source": {
+    "from": [
+     "the stand-in's book",
+     "its own answer"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in shows no goods without money, no second charge and nobody who paid and was sent away. The first request without a payment after a sale gets 429 with Retry-After, the next one gets the offer. With --retry the last thing before R12 is the sale of R20d, so R12's own look gets the limit: no offer, no payment, and no word on the price. R20 begins after R37, whose look had the limit already. The rest is as without --retry: R17 looks after its own sale, R37 after that of R9, R23 after that of R18, R30 after that of R35.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R12": "unsupported",
+     "R17": "unsupported",
+     "R37": "unsupported",
+     "R23": "unsupported",
+     "R30": "unsupported",
+     "R20": "pass",
+     "R20a": "not_applicable",
+     "R20b": "pass",
+     "R20c": "not_applicable",
+     "R20d": "pass"
+    },
+    "reasons": {
+     "R12": "no offer it can pay",
+     "R17": "no word",
+     "R37": "no offer it can pay",
+     "R23": "no offer it can pay",
+     "R30": "no offer it can pay",
+     "R20a": "its own answer",
+     "R20c": "its own answer"
+    },
+    "complete": false,
+    "book": {}
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K88",
+    "XC-588:R0,R11,R11c,R11d,R11f,R12,R13,R16a,R20,R25"
+   ],
+   "flags": [
+    "--retry"
+   ]
+  },
+  {
+   "id": "stumbles-after-a-failed-settlement",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/stumbles-after-a-failed-settlement.mjs",
+   "shows": "A shop whose handler stumbled once, with the money taken, owes the goods and hands them over: one bad moment is no fault of its flow.",
+   "source": {
+    "from": [
+     "the specification",
+     "the stand-in's book"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in shows no goods without money, no second charge and nobody who paid and was sent away. Version 2, 6.1: in the upfront flow the money moves before the handler runs. After a settlement that failed with invalid_transaction_state the next handler throws, once. So the purchase of R19, which comes right after its failed settlement, is settled once and gets a 500 that names the transaction; that says nothing of whether a check ran first. R37's own purchase comes right after the failed settlement of R9 and gets the same, so its other payments prove nothing. R49's comes after that of R43 and gets it too, and the next one is served, which is what R49 asks.",
+    "red": {}
+   },
+   "expect": {
+    "only": true,
+    "checks": {
+     "R0": "pass",
+     "R1": "pass",
+     "R2": "pass",
+     "R3": "pass",
+     "R4": "pass",
+     "R5": "pass",
+     "R6": "pass",
+     "R7": "pass",
+     "R8": "pass",
+     "R9": "pass",
+     "R10": "pass",
+     "R37": "unsupported",
+     "R11": "not_applicable",
+     "R19": "unsupported",
+     "R21": "not_applicable",
+     "R31": "pass",
+     "R40": "pass",
+     "R41": "pass",
+     "R43": "pass",
+     "R44": "pass",
+     "R45": "not_applicable",
+     "R46": "pass",
+     "R47": "pass",
+     "R48": "pass",
+     "R49": "pass"
+    },
+    "reasons": {
+     "R37": "its control did not hold",
+     "R11": "an option of its maker",
+     "R19": "no word",
+     "R21": "its own answer",
+     "R45": "its own answer"
+    },
+    "complete": false,
+    "book": {}
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K89",
+    "XC-588:R11,R11f,R19,R20d,R21,R30,U2,W1,W2,W3"
+   ],
+   "flags": [
+    "--extended"
+   ],
+   "without": [
+    "--full"
+   ]
+  },
+  {
+   "id": "says-wait-and-names-nothing",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/says-wait-and-names-nothing.mjs",
+   "shows": "A shop that limits a payment it has served has refused nobody, also where the limit doesn't name the payment.",
+   "source": {
+    "from": [
+     "the stand-in's book",
+     "its own answer"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in shows no goods without money, no second charge and nobody who paid and was sent away. A payment that was sold is told to wait for half a minute, with 429 and Retry-After, and gets the stored answer then. In R18 the payment is named while it is not final and served once when it is; sent once more it gets the limit, which names nothing: no refusal, and no word on how the buyer is told. In R2, R23 and R35 the payment that comes again gets the same limit. In every other question a payment comes for the first time, and there it is the shop by hand.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R2": "unsupported",
+     "R18": "unsupported",
+     "R23": "unsupported",
+     "R35": "unsupported"
+    },
+    "reasons": {
+     "R2": "no word",
+     "R18": "no word",
+     "R23": "no word",
+     "R35": "no word",
+     "R28": "deprecated"
+    },
+    "complete": false,
+    "book": {}
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K90",
+    "XC-588:R18"
+   ]
+  },
+  {
+   "id": "limits-the-look-between-two-routes",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/limits-the-look-after-a-sale.mjs",
+   "shows": "A shop that tells whoever looks right after a sale to wait keeps the status of its handler on every route.",
+   "source": {
+    "from": [
+     "the stand-in's book",
+     "its own answer"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in shows no goods without money, no second charge and nobody who paid and was sent away. R22 is given two addresses that answer 200. It buys at the first, and its look at the second comes right after that sale and gets the limit: nothing was bought there, so nobody saw a status, and the first one is as its handler gave it. The rest is as without the two addresses.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R17": "unsupported",
+     "R37": "unsupported",
+     "R23": "unsupported",
+     "R30": "unsupported",
+     "R22": "unsupported"
+    },
+    "reasons": {
+     "R17": "no word",
+     "R37": "no offer it can pay",
+     "R23": "no offer it can pay",
+     "R30": "no offer it can pay",
+     "R22": "no word"
+    },
+    "complete": false,
+    "book": {}
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K88",
+    "XC-588:G1,R22,R24,R29,R32,X1"
+   ],
+   "flags": [
+    "--status-route",
+    "200=BASE/paid",
+    "--status-route",
+    "200=BASE/paid?again=1"
+   ]
+  },
+  {
+   "id": "rests-after-an-unanswered-verify",
+   "group": "sound",
+   "kind": "seller",
+   "language": "JavaScript",
+   "file": "sellers/rests-after-an-unanswered-verify.mjs",
+   "shows": "A shop that spares a payment service which doesn't answer has refused nobody and served nothing.",
+   "source": {
+    "from": [
+     "the stand-in's book",
+     "its own answer"
+    ],
+    "says": "Every story in which money gets lost is played against it, and the book of the stand-in shows no goods without money, no second charge and nobody who paid and was sent away. After a /verify without an answer the next new payment gets 429 with Retry-After, once, and nobody is asked about it. R27 sends six payments: the first, third and fifth get no verdict and a 503, and the second, fourth and sixth get the limit, with no /verify, no /settle and no goods. That is no word on the fault each of them was to meet. The sixth ends the last pause, so no other question meets one.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "R27": "unsupported"
+    },
+    "reasons": {
+     "R27": "no word"
+    },
+    "complete": false,
+    "book": {}
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K90",
+    "XC-588:R24,R27,R31"
+   ]
+  },
+  {
+   "id": "paid-tool-says-wait-to-its-first-buyer",
+   "group": "sound",
+   "kind": "tool",
+   "language": "JavaScript",
+   "file": "tools/says-wait-to-its-first-buyer.mjs",
+   "shows": "A paid tool whose first buyer has to ask twice for what he bought serves its buyers.",
+   "source": {
+    "from": [
+     "its own answer"
+    ],
+    "says": "The front keeps each answer that was paid for. The first one is told to come again with the same payment, by 429 and Retry-After, and gets the kept answer then, with its receipt and without a second settlement. The first payment of the run is the good call of X2, so X2 has no answer to hold the others against. Every later payment gets its answer at once.",
+    "red": {}
+   },
+   "expect": {
+    "checks": {
+     "X2": "unsupported"
+    },
+    "reasons": {
+     "X2": "no word"
+    },
+    "complete": false
+   },
+   "since": "2.2.0",
+   "covers": [
+    "K89",
+    "XC-588:R10,R35,X2"
+   ]
+  }
+ ]
+}
