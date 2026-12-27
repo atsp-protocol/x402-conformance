@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import os
+import subprocess
 import threading
 import time
 import unittest
@@ -148,6 +149,35 @@ class Devnet(unittest.TestCase):
         self.assertNotIn(S.SOLANA_MAINNET, json.dumps(run_doc))
         self.assertTrue(run_doc["results"]["reference"]["self_hosted"])
         self.assertEqual(len(run_doc["results"]["reference"]["checks"]), 6)
+
+
+class AnswersHoldCodes(unittest.TestCase):
+    """The self-hosted facilitator of the devnet runner: it answers the specification's codes, the rest is for its log."""
+    NODE = os.path.join(ROOT, "src", "x402conf", "devnet", "node")
+
+    def test_an_answer_holds_the_specifications_codes(self):
+        code_ = "invalid_exact_svm_payload_transaction_simulation_failed"
+        said = [{"isValid": False, "invalidReason": code_, "invalidMessage": "a long text", "payer": "P"},
+                {"success": False, "errorReason": "Some text of a program: 12", "errorMessage": "more", "transaction": "",
+                 "network": "N"},
+                {"success": True, "transaction": "T", "network": "N", "payer": "P"}, {"isValid": True, "payer": "P"}]
+        code = ("import { answer } from './answer.mjs'; let t = ''; for await (const c of process.stdin) t += c;"
+                "console.log(JSON.stringify(JSON.parse(t).map(answer)))")
+        r = subprocess.run(["node", "--input-type=module", "-e", code], cwd=self.NODE, input=json.dumps(said),
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), [
+            {"isValid": False, "invalidReason": code_, "payer": "P"},
+            {"success": False, "errorReason": "unexpected_settle_error", "transaction": "", "network": "N"},
+            said[2], said[3]])
+        for text in ("a long text", "Some text of a program: 12", "more"):
+            self.assertIn(text, r.stderr)
+
+    def test_the_program_sends_nothing_past_it(self):
+        with open(os.path.join(self.NODE, "facilitator.mjs"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("send(code, answer(out));", text)
+        self.assertNotIn("e?.message", text)
 
 
 if __name__ == "__main__":

@@ -80,7 +80,7 @@ class States(unittest.TestCase):
 
     def test_a_cell_that_waits_while_its_checks_ship_fails(self):
         self.one(planted("schemes", "upto", state="open", task="no task yet"),
-                 "waits while the catalogue has checks for it: P7, U1, U2, U3")
+                 "waits while the catalogue has checks for it: P7, R55, U1, U2, U3, U4")
         old = planted("transports", "mcp", task="XC-51")  # the row as 2.0.0 had it
         self.assertTrue(any("waits while the catalogue has checks for it: X1, X2" in b for b in old), old)
         self.one(planted("chains", "xrpl", family="XRPL", state="open", task="no task yet"),
@@ -153,8 +153,8 @@ class Shipped(unittest.TestCase):
         self.assertLessEqual(set(checks), set(row["checks"]), row)
 
     def test_upto_and_batch_settlement_name_their_checks(self):
-        self.cell("schemes", "upto", "U1", "U2", "U3")
-        self.cell("schemes", "batch-settlement", "B1", "B2", "B3")
+        self.cell("schemes", "upto", "U1", "U2", "U3", "U4")
+        self.cell("schemes", "batch-settlement", "B1", "B2", "B3", "B4")
 
     def test_the_mcp_and_a2a_transports_name_their_checks(self):
         self.cell("transports", "mcp", "X1", "X2")

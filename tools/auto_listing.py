@@ -72,7 +72,7 @@ STAMP = "matrix-row: auto at "
 ROWS = "matrix/rows"
 OUT = "matrix/attestations"
 PIN = "matrix/queue/suite.json"
-GENERATED = ("README.md", "docs/MATRIX.md", "docs/ADOPTION.md", "docs/site/matrix/index.html",
+GENERATED = ("README.md", "docs/MATRIX.md", "docs/ADOPTION.md", "docs/LAUNCH.md", "docs/site/matrix/index.html",
              "docs/site/matrix/rows.json")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
@@ -291,6 +291,10 @@ def eligibility(row: object, doc: object, pin: dict[str, object], commit: str, r
         bad.append("the run was not on a GitHub-hosted runner")
     if doc.get("source_repository") != repo_of(row):
         bad.append("the attestation is from another repository than the row's")
+    elif why := A.number_problem(row, doc.get("source_repository_number"), doc.get("source_owner_number"), root):
+        bad.append(why)   # XC-446: the same name is not enough
+        if isinstance(doc.get("source_repository_number"), str) and "has no entry" in why:
+            bad.append(A.entry_to_add(slug, repo_of(row), doc["source_repository_number"], doc.get("source_owner_number") or 0))
     if doc.get("suite_status") != "current":
         bad.append("tested with an earlier suite release than the accepted ones")
     run = run_of(doc)
@@ -725,6 +729,7 @@ def ci_checks(tree: str) -> list[str]:
     """The checks CI runs on matrix files, in the merged tree: the rows and table, the attestations, and the README."""
     bad: list[str] = []
     for name, cmd in (("tools/matrix_rows.py --check", ["tools/matrix_rows.py", "--check", "--root", tree]),
+                      ("tools/launch_page.py --check", ["tools/launch_page.py", "--check", "--root", tree]),
                       ("tools/attestation.py check", ["tools/attestation.py", "check", "--root", tree])):
         p = subprocess.run([sys.executable, os.path.join(ROOT, *cmd[:1]), *cmd[1:]], capture_output=True)
         if p.returncode != 0:
@@ -747,7 +752,8 @@ def reverify(doc: dict[str, object], row: dict[str, object], commit: str, root: 
         pin = pin if isinstance(pin, dict) else {}
         entries = A.accepted_entries(pin, A.today_utc(), None if commit == pin.get("commit") else commit)
         facts = A.signer_facts(f, repo_of(row), entries, root)
-        return facts is not None and facts.get("signer") == "suite-workflow"
+        return (facts.get("signer") == "suite-workflow"
+                and not A.number_problem(row, facts.get("source_repository_number"), facts.get("source_owner_number"), root))
     finally:
         shutil.rmtree(d, ignore_errors=True)
 

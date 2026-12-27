@@ -1,0 +1,89 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A payment that was served, sent again after a pause, buys nothing more: at the same address, at its other spellings, with its members in another order and with one member more, twice each",
+ "fix": "docs/FIXES.md#r41",
+ "failed_ids": [
+  "R41"
+ ],
+ "regression": {
+  "control": "ts:R40 and R41 control: the small example server passes both",
+  "faulty": "ts:R41 catches a server that serves a payment again when it comes back later",
+  "expect_failed": [
+   "R41"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R41",
+   "check": "A payment that was served, sent again after a pause, buys nothing more: at the same address, at its other spellings, with its members in another order and with one member more, twice each",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "eip155:84532",
+    "tries": [
+     {
+      "again": "<text, 22 characters>",
+      "status": 200,
+      "handler_ran": 1
+     },
+     {
+      "again": "<text, 22 characters>",
+      "status": 200,
+      "handler_ran": 1
+     },
+     {
+      "again": "<text, 26 characters>",
+      "status": 404,
+      "handler_ran": 0
+     },
+     {
+      "again": "<text, 26 characters>",
+      "status": 404,
+      "handler_ran": 0
+     },
+     {
+      "again": "<text, 26 characters>",
+      "status": 404,
+      "handler_ran": 0
+     },
+     {
+      "again": "<text, 26 characters>",
+      "status": 404,
+      "handler_ran": 0
+     },
+     {
+      "again": "<text, 25 characters>",
+      "status": 404,
+      "handler_ran": 0
+     },
+     {
+      "again": "<text, 25 characters>",
+      "status": 404,
+      "handler_ran": 0
+     },
+     {
+      "again": "<text, 27 characters>",
+      "status": 404,
+      "handler_ran": 0
+     },
+     {
+      "again": "<text, 27 characters>",
+      "status": 404,
+      "handler_ran": 0
+     }
+    ],
+    "error": "one payment bought the goods again, and nothing was settled for it: the same payment later; the same payment with its members in another order; the same payment with one more member. Keep a record by what the payment IS (its payer and nonce, or its transaction) and not by its text or its address, "
+   }
+  }
+ ]
+}

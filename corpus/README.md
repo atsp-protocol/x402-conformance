@@ -24,9 +24,10 @@ faulty build and pass on its control.
 
 1. A run fails, in any entry point: the CLIs, the Action, the vitest or jest matchers, node:test, pytest, the MCP server,
    the agent tools or the Docker image. They report the same check IDs under `schema: x402-conformance.report/1`
-   ([report.schema.json](report.schema.json)). The JSON that `x402conf-svm probe` prints and writes with `--out` lacks
-   the schema's required `version` and `target`, and the JSON of `x402conf-svm resource` lacks `version` and names its
-   results `checks`, so neither validates against it; the case that `--share` writes is built from the full report.
+   ([report.schema.json](report.schema.json)). Since 2.2.0 the JSON of every
+   command has all that the schema requires. Two members keep the meaning they had before: `evidence` at the top is a text
+   there, the name of the results format, and the schema's object stands in `provenance.run` (`x402conf-svm`) or in each of
+   `reports` (`x402conf`); and `results` of `x402conf` has one row for each address, and `reports` a whole report for each. The case that `--share` writes is built from the full report.
 2. Its owner opts in: `--share` on `x402conf resource`, `x402conf-svm probe` and `x402conf-svm resource`, `--x402-share`
    with pytest, `X402_SHARE=true` for the Docker image's `ci` run, `saveReport(report, { share: true })` in tests, or
    the `x402_share_case` tool (MCP, the AI SDK and LangChain). The CLIs, pytest and the image write the anonymised case

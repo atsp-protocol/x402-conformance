@@ -1,0 +1,179 @@
+{
+ "schema": "x402-conformance.seen-on-the-real-thing/1",
+ "checks": {
+  "C7": {
+   "red": {
+    "package": "@x402/fetch",
+    "version": "2.34.0",
+    "integrity": "sha512-K1aChKjKssj8Zhv3LqH7sER2BiYScHecd3qrSROEO5bXBWPO1566vGc585n6Q+G/nvXhuqI2GgVkAuA3onhUkQ==",
+    "case": "the published client, untouched: wrapFetchWithPayment(fetch, client)",
+    "reason": "the client followed the 302 to",
+    "day": "2026-12-23",
+    "output": "evidence/seen-on-the-real-thing/runs-2026-12-23.json#C7.red"
+   },
+   "green": {
+    "package": "@x402/fetch",
+    "version": "2.34.0",
+    "integrity": "sha512-K1aChKjKssj8Zhv3LqH7sER2BiYScHecd3qrSROEO5bXBWPO1566vGc585n6Q+G/nvXhuqI2GgVkAuA3onhUkQ==",
+    "mended": "by us",
+    "case": "the same with a fetch of ours that does not follow a redirect",
+    "reason": "\"status\": \"pass\"",
+    "day": "2026-12-23",
+    "output": "evidence/seen-on-the-real-thing/runs-2026-12-23.json#C7.green"
+   },
+   "sound": {
+    "package": "@x402/fetch",
+    "version": "2.34.0",
+    "integrity": "sha512-K1aChKjKssj8Zhv3LqH7sER2BiYScHecd3qrSROEO5bXBWPO1566vGc585n6Q+G/nvXhuqI2GgVkAuA3onhUkQ==",
+    "case": "the published client pays a seller that does not redirect",
+    "reason": "\"status\": 200",
+    "day": "2026-12-23",
+    "output": "evidence/seen-on-the-real-thing/runs-2026-12-23.json#C7.sound"
+   }
+  },
+  "R35": {
+   "red": {
+    "package": "@x402/express",
+    "version": "2.34.0",
+    "integrity": "sha512-vC836pyplX1FFGkb3jNeNHx3eboy5Sh1bw055TGEB3TwvOjDrf9aiKCAhUXAHYPMhUZNDWPViLmy9FAzjgfIgw==",
+    "case": "the published middleware, untouched, with no record of its own",
+    "reason": "the server called /settle 8 times for one identical payment",
+    "day": "2026-12-23",
+    "output": "evidence/seen-on-the-real-thing/runs-2026-12-23.json#R35.red"
+   },
+   "green": {
+    "package": "@x402/express",
+    "version": "2.34.0",
+    "integrity": "sha512-vC836pyplX1FFGkb3jNeNHx3eboy5Sh1bw055TGEB3TwvOjDrf9aiKCAhUXAHYPMhUZNDWPViLmy9FAzjgfIgw==",
+    "mended": "by us",
+    "case": "ts/example/hardened-server.ts, which reserves a payment before it settles",
+    "reason": "\"status\": \"pass\"",
+    "day": "2026-12-23",
+    "output": "evidence/seen-on-the-real-thing/runs-2026-12-23.json#R35.green"
+   },
+   "sound": {
+    "package": "@x402/express",
+    "version": "2.34.0",
+    "integrity": "sha512-vC836pyplX1FFGkb3jNeNHx3eboy5Sh1bw055TGEB3TwvOjDrf9aiKCAhUXAHYPMhUZNDWPViLmy9FAzjgfIgw==",
+    "case": "one buyer, one payment, on the published middleware",
+    "reason": "\"status\": 200",
+    "day": "2026-12-23",
+    "output": "evidence/seen-on-the-real-thing/runs-2026-12-23.json#R35.sound"
+   }
+  },
+  "S1": {
+   "not_run": "no published version of a facilitator package is known to us that has the fault; its faulty builds are doubles of the suite (tests.test_live)"
+  },
+  "R11h": {
+   "not_run": "The check was run on our own faulty and sound builds alone; no run on a published package is kept here."
+  },
+  "R42": {
+   "not_run": "The check was run on our own faulty and sound builds alone; no run on a published package is kept here."
+  },
+  "R44": {
+   "not_run": "The check was run on our own faulty and sound builds alone; no run on a published package is kept here."
+  },
+  "R45": {
+   "not_run": "The check was run on our own faulty and sound builds alone; no run on a published package is kept here."
+  },
+  "R53": {
+   "not_run": "It comes from published advisories. The check was run on our own faulty and sound builds alone; no run on a published package is kept here."
+  },
+  "X6": {
+   "not_run": "It comes from published advisories. The check was run on our own faulty and sound builds alone; no run on a published package is kept here."
+  },
+  "X4": {
+   "not_run": "The check was run on our own faulty and sound builds alone; no run on a published package is kept here."
+  },
+  "X3": {
+   "not_run": "The check was run on our own faulty and sound builds alone; no run on a published package is kept here."
+  },
+  "F43": {
+   "not_run": "The check was run on our own faulty and sound builds; no run on a published package is kept here."
+  },
+  "F44": {
+   "not_run": "The check was run on our own faulty and sound builds; no run on a published package is kept here."
+  },
+  "F45": {
+   "not_run": "The check was run on our own faulty and sound builds; no run on a published package is kept here."
+  },
+  "F46": {
+   "not_run": "The check was run on our own faulty and sound builds; no run on a published package is kept here."
+  },
+  "F47": {
+   "not_run": "The check was run on our own faulty and sound builds; no run on a published package is kept here."
+  },
+  "F48": {
+   "not_run": "The check was run on our own faulty and sound builds; no run on a published package is kept here."
+  },
+  "F49": {
+   "not_run": "The check was run on our own faulty and sound builds; no run on a published package is kept here."
+  },
+  "R46": {
+   "not_run": "The check was run on our own faulty and sound builds; no run on a published package is kept here."
+  },
+  "R47": {
+   "not_run": "The check was run on our own faulty and sound builds; no run on a published package is kept here."
+  },
+  "R49": {
+   "not_run": "The public record is of somebody else's project. The check was run on our own faulty and sound builds; no run on a published package is kept here."
+  },
+  "R48": {
+   "not_run": "The check was run on our own faulty and sound builds; no run on a published package is kept here."
+  },
+  "C16": {
+    "not_run": "The check was run on our own faulty and sound builds; no run on a published package is kept here. The stock clients, in TypeScript and in Python, pass with their own spending limit on, and sign with it switched off: by our run, not kept here."
+  },
+  "C17": {
+   "not_run": "The check was run on our own faulty and sound builds; no run on a published package is kept here. The stock client in TypeScript hands the answer on and reports nothing of the settlement, so C17 does not apply to it: by our run, not kept here."
+  },
+  "C18": {
+    "not_run": "The check was run on our own faulty and sound builds; no run on a published package is kept here. The stock clients, in TypeScript and in Python, pass: by our run, not kept here."
+  },
+  "C19": {
+    "not_run": "The check was run on our own faulty and sound builds; no run on a published package is kept here. The stock client in TypeScript passes: by our run, not kept here."
+  },
+  "C21": {
+    "not_run": "The failure is published, by the numbers in its proposal. No published version that has it was run here. The verdict rests on our own builds: a faulty one for each thing that the check asks, and sound ones."
+  },
+  "C24": {
+    "not_run": "The failure is published, by the numbers in its proposal. No published version that has it was run here. The verdict rests on our own faulty and sound builds."
+  },
+  "C23": {
+    "not_run": "The failure is published, by the number in its proposal. Which published versions have it is not told here. The verdict rests on our own faulty and sound builds. Of the stock client, for which nobody gave the word that opens the check, it reads not applicable: by our test."
+  },
+  "C22": {
+   "not_run": "The fault is public. The check was run on our own faulty and sound builds; no run on a published package with the fault is kept here. The stock client in TypeScript at the pinned version signs in and passes: by our run, not kept here."
+  },
+  "C25": {
+   "not_run": "The fault is public. The check was run on our own faulty and sound builds alone, around the stock client in TypeScript; no run on a published package with the fault is kept here."
+  },
+  "C26": {
+   "not_run": "The fault is public. The check was run on our own faulty and sound builds alone, around the stock client in TypeScript; no run on a published package with the fault is kept here."
+  },
+  "C27": {
+   "not_run": "It comes from reading the specification. The check was run on our own faulty and sound builds; no run on a published package is kept here."
+  },
+  "R55": {
+   "not_run": "No project with the fault is known to us. The check was run on our own faulty and sound builds alone; no run on a published package is kept here."
+  },
+  "X5": {
+   "not_run": "The fault is public. The check was run on our own faulty and sound builds alone; no run on a published package is kept here."
+  },
+  "R54": {
+   "not_run": "The fault is public. The check was run on our own faulty and sound builds alone; no run on a published package is kept here."
+  },
+  "R52": {
+   "not_run": "The fault is public. The check was run on our own faulty and sound builds alone; no run on a published package is kept here."
+  },
+  "U4": {
+    "not_run": "The fault is public. The check was run on our own faulty and sound builds; no run on a published package with the fault is kept here. A shop on the stock server for upto passes: by our run, not kept here."
+  },
+  "B4": {
+    "not_run": "The fault is public. The check was run on our own faulty and sound builds; no run on a published package with the fault is kept here. A shop on the stock server for batch-settlement passes: by our run, not kept here."
+  },
+  "R51": {
+   "not_run": "The fault is public. The check was run on our own faulty and sound builds alone; no run on a published package is kept here."
+  }
+ }
+}

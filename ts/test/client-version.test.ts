@@ -1,6 +1,7 @@
 // C3, a client offered V2 keeps V2. The stock @x402/express retry server behind the facilitator double on loopback,
 // on Solana devnet and Base Sepolia, with a proxy that adds a V1 body to its 402. The stock @x402/fetch client passes;
 // a client that pays the V1 offer is caught, and nothing settles for it.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startDouble } from "../src/double.js";

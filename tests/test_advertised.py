@@ -351,8 +351,7 @@ class Page(Base):
             for name in os.listdir(os.path.join(ROOT, folder)):
                 if name.endswith(ends):
                     self.assertNotRegex(page(f"{folder}/{name}"), r"\bP17\b|--advertised", name)
-        for rel in ("tools/url_run.py", "tools/maintainer_run.py", "tools/run_queue.py", "tools/merchant_rows.py",
-                    "action.yml"):
+        for rel in ("tools/url_run.py", "tools/maintainer_run.py", "tools/run_queue.py", "tools/merchant_rows.py"):
             self.assertNotRegex(page(rel), r"\bP17\b|--advertised|x402conf\.advertised", rel)
 
     def test_the_ci_step_on_the_page_carries_fail_on_error_and_the_page_says_why(self) -> None:

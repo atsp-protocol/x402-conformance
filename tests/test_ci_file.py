@@ -68,12 +68,29 @@ def step(text: str) -> dict[str, str]:
 
 class CiFile(unittest.TestCase):
     def test_a_report_of_a_run_becomes_a_workflow_that_repeats_the_same_kind_of_run(self) -> None:
-        wants = {"resource-server": {"resource-url": KINDS["resource-server"], "start": "<START_COMMAND>"},
+        wants = {"resource-server": {"resource-url": KINDS["resource-server"], "start": "<START_COMMAND>",
+                                     "all": "true"},
                  "resource-402": {"resources": PAID, "offline": "false"},
                  "facilitator-supported": {"facilitators": KINDS["facilitator-supported"], "offline": "false"},
                  "self-test": {"offline": "true"}}
         schema = json.loads((ROOT / "corpus/report.schema.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(wants), set(schema["properties"]["kind"]["enum"]))
+        # XC-470: the kinds grew by a paid tool's; a payment service's report and one of a POST route get a file too
+        self.assertEqual({*wants, "client", "facilitator", "mcp-tool"}, set(schema["properties"]["kind"]["enum"]))
+        service = CF.ci_file({**report("self-test"), "kind": "facilitator", "target": "http://127.0.0.1:4022"})[0]
+        self.assertIn("x402conf facilitator --start '<FACILITATOR_COMMAND>' --url http://127.0.0.1:4022", service)
+        with self.assertRaisesRegex(CF.NoFile, "a kind this command doesn't know"):
+            CF.ci_file({**report("self-test"), "kind": "a kind nobody has"})
+        # a buyer's run is no input of the Action: it's a command of its own, with the two options that change what it grades
+        sol = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+        for options, flags in (({}, ""), ({"returns_response": True, "network": sol}, f" --network {sol} --returns-response"),
+                               ({"network": "x; rm -rf /", "returns_response": "yes"}, "")):
+            # the second kind is how such a run was written until 2.1.0
+            for kind, more in (("client", {}), ("self-test", {"subject": "client"})):
+                doc = {**report("self-test"), "kind": kind, "results": [{"check": "C1 x", "pass": True}], **more,
+                       "provenance": {"run": {"options": options}}}
+                (job,) = load(CF.ci_file(doc)[0])["jobs"].values()
+                self.assertEqual(job["steps"][-1]["run"],
+                                 f"npx -y x402-conformance-svm@2 client{flags} --start '<CLIENT_COMMAND>'")
         for kind, given in wants.items():
             with self.subTest(kind=kind):
                 self.assertEqual(step(CF.ci_file(report(kind))[0]), given)
@@ -85,9 +102,7 @@ class CiFile(unittest.TestCase):
         self.assertEqual(step(CF.ci_file({"results": {"reference": []}})[0]), {"offline": "true"})
         # and what is no such run gives no file
         for doc, why in (([], "no report"), ({}, "no report"), ({**report(), "kind": "x"}, "kind"),
-                         ({"mode": "resource-advertised", "results": []}, "ADVERTISED.md"),
-                         (report(evidence={"options": {"method": "POST"}}), "another method"),
-                         ({**two, "method": "POST"}, "another method")):
+                         ({"mode": "resource-advertised", "results": []}, "ADVERTISED.md")):
             with self.assertRaisesRegex(CF.NoFile, why):
                 CF.ci_file(doc)
 
@@ -106,8 +121,70 @@ class CiFile(unittest.TestCase):
         CF.ci_file(report("self-test", PAID))   # a self-test names no address, whatever its report says
         for doc in (of("resource-402", "P1", "R16a", "R24"), of("self-test", "F1", "S5"), of("resource-server", "R0", "R11a")):
             CF.ci_file(doc)
-        with self.assertRaisesRegex(CF.NoFile, "another method"):   # as the Node command writes it down
-            CF.ci_file(of("resource-402", "P1", provenance={"run": {"options": {"method": "POST"}}}, evidence="x"))
+        # a route asked with POST: the command with its method, as either language writes the method down (XC-470)
+        for doc in (of("resource-402", "P1", provenance={"run": {"options": {"method": "POST"}}}, evidence="x"),
+                    report(evidence={"options": {"method": "POST"}}), {**two, "method": "POST"}):
+            self.assertIn(" resource --url ", CF.ci_file(doc)[0])
+            self.assertIn(" --method POST ", CF.ci_file(doc)[0])
+
+    def test_a_shops_file_gives_again_what_its_run_was_given(self) -> None:
+        """481 (e): the fresh job asks the same thing. A POST shop that was asked by GET there would be red for nothing."""
+        def of(**options: Any) -> dict[str, Any]:
+            return report("resource-server", provenance={"run": {"options": {"all": True, "started": True, **options}}})
+        plain = step(CF.ci_file(of())[0])
+        cases: tuple[tuple[dict[str, Any], dict[str, Any], str], ...] = (
+            ({"facilitator_env": ["PAY_URL", "B2"]}, {"facilitator-env": "PAY_URL B2"},
+             "--facilitator-env PAY_URL --facilitator-env B2 "),
+            ({"facilitator_is": True, "let_out": True}, {"facilitator-is": "<PAYMENT_SERVICE_URL>", "let-out": "<LET_OUT>"},
+             "--facilitator-is <PAYMENT_SERVICE_URL> --let-out <LET_OUT> "),
+            ({"network": "eip155:84532", "offers": ["eip155:31337"]}, {"network": "eip155:84532", "offers": "eip155:31337"},
+             "--network eip155:84532 --offers eip155:31337 "),
+            ({"cheap": "http://127.0.0.1:4020/a", "expensive": "http://127.0.0.1:4020/b"},
+             {"binding-cheap-url": "http://127.0.0.1:4020/a", "binding-expensive-url": "http://127.0.0.1:4020/b"},
+             "--cheap http://127.0.0.1:4020/a --expensive http://127.0.0.1:4020/b "),
+            ({"one_route": True, "pays_for_a_time": True}, {"one-route": "true", "pays-for-a-time": "true"},
+             "--pays-for-a-time --one-route "),
+            ({"private_goods": True, "sign_in_opens_the_path": True},
+             {"private-goods": "true", "sign-in-opens-the-path": "true"}, "--private-goods --sign-in-opens-the-path "),
+            ({"goods_from": "120"}, {"goods-from": 120}, "--goods-from 120 "))
+        inputs = load((ROOT / "action.yml").read_text(encoding="utf-8"))["inputs"]
+        for options, given, flags in cases:
+            with self.subTest(options=options):
+                text, left = CF.ci_file(of(**options))
+                self.assertEqual(step(text), {**plain, **given})
+                self.assertLessEqual(set(given), set(inputs), "inputs the Action has")
+                self.assertEqual("one paid route alone?" in text, not {"one_route", "cheap"} & set(options))
+                self.assertIn(f"--start \"$X402_START\" --all {flags}--out", CF.ci_file(of(**options), gitlab=True)[0])
+                for name in ("PAYMENT_SERVICE_URL", "LET_OUT"):
+                    self.assertEqual(name in left, f"<{name}>" in str(given))
+                    self.assertEqual(f"#   {name}: " in text, name in left, "its head says how it is found")
+        # a report may come from anybody: what has not its form is named, and never taken over
+        for options, flag in (({"facilitator_env": ["A; curl x"]}, "--facilitator-env"),
+                              ({"facilitator_env": "A\nB: c"}, "--facilitator-env"),
+                              ({"network": "eip155:8453"}, "--network"), ({"offers": ["eip155:1 --x"]}, "--offers"),
+                              ({"offers": []}, "--offers"), ({"cheap": "http://127.0.0.1/a$(x)"}, "--cheap"),
+                              ({"cheap": "https://a.example/x"}, "--cheap"), ({"one_route": "true"}, "--one-route"),
+                              ({"goods_from": "12;x"}, "--goods-from"),
+                              ({"executed": "http://127.0.0.1/${{ secrets.X }}"}, "--executed"),
+                              ({"location_is_the_goods": True}, "--location-is-the-goods"),
+                              ({"by_query": "x"}, "--by-query")):
+            for gitlab in (False, True):
+                with self.subTest(options=options, gitlab=gitlab):
+                    text = CF.ci_file(of(**options), gitlab=gitlab)[0]
+                    self.assertEqual([x.strip() for x in text.splitlines() if "not taken over from your run" in x],
+                                     [CF.DATA["shop"]["left_out"]["gitlab" if gitlab else "github"].strip() + " " + flag])
+                    for part in ("curl", "8453", "$(x)", "a.example", "secrets", "eip155:1 "):
+                        self.assertNotIn(part, text)
+                    if not gitlab:
+                        self.assertEqual(step(text), plain)
+        # a shop asked by POST is handed the same, beside its method and its body
+        posted = step(CF.ci_file(of(method="POST", body=True, facilitator_env=["PAY_URL"], one_route=True))[0])
+        self.assertEqual({k: posted[k] for k in ("resource-method", "resource-body", "facilitator-env", "one-route", "all")},
+                         {"resource-method": "POST", "resource-body": "<BODY_FILE>", "facilitator-env": "PAY_URL",
+                          "one-route": "true", "all": "true"})
+        with self.assertRaisesRegex(CF.NoFile, "--all --facilitator-env PAY_URL --one-route # not taken over .*: --executed$"):
+            CF.ci_file(of(method="POST", body=True, facilitator_env=["PAY_URL"], one_route=True, executed="x"), gitlab=True)
+        self.assertEqual(CF.ci_file(of(network="auto"))[0], CF.ci_file(of())[0])
 
     def test_the_file_passes_the_templates_own_rules_and_its_steps_run_green_on_the_fixture(self) -> None:
         template = (ROOT / "agent/templates/github-actions.yml").read_text(encoding="utf-8")
@@ -128,20 +205,24 @@ class CiFile(unittest.TestCase):
             self.assertLessEqual(set(step(text)), set(inputs), "inputs the Action has")
         node = shutil.which("node")
         self.assertTrue(node and (ROOT / "ts/dist/example/server.js").exists(), "node and the built suite are needed")
-        for fault, want in (("", 0), ("serve_on_any_settle", 1)):
-            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as tmp:
+        # XC-464: the file asks for every check that fits a shop, and the stock example fails some of the long ones
+        for example, fault, want in (("hardened-server", "", 0), ("server", "", 1), ("server", "serve_on_any_settle", 1)):
+            with self.subTest(example=example, fault=fault), tempfile.TemporaryDirectory() as tmp:
                 text = CF.ci_file(report("resource-server", "http://127.0.0.1:4731/paid"))[0]
-                serve = f"env PORT=4731 EXAMPLE_FAULT={fault} node {ROOT}/ts/dist/example/server.js"
+                serve = f"env PORT=4731 EXAMPLE_FAULT={fault} node {ROOT}/ts/dist/example/{example}.js"
                 for name, value in (("DEFAULT_BRANCH", "main"), ("INSTALL_COMMAND", "true"), ("START_COMMAND", serve)):
                     text = text.replace(f"<{name}>", value)
-                self.assertEqual(self.run_steps(load(text), Path(tmp), str(node)), want)
+                code, said = self.run_steps(load(text), Path(tmp), str(node))
+                self.assertEqual(code, want, said)
 
-    def run_steps(self, doc: dict[str, Any], tmp: Path, node: str) -> int:
-        """The file's steps in order; the suite's Action from action.yml, with the Node that is here and no download."""
+    def run_steps(self, doc: dict[str, Any], tmp: Path, node: str) -> tuple[int, str]:
+        """The code of the file's steps in order, and what they said; the suite's Action from action.yml, with the Node that
+        is here and no download."""
         action = load((ROOT / "action.yml").read_text(encoding="utf-8"))
         (tmp / "x402c-node/bin").mkdir(parents=True)
         os.symlink(node, tmp / "x402c-node/bin/node")
         env = {**os.environ, "RUNNER_TEMP": str(tmp), "GITHUB_ACTION_PATH": str(ROOT),
+               "PAY_TO_SOLANA": "2tTRG2oR3k7qkSNHqb7WjJAuFrKuL74ZAnodD6wtoz5N",   # an address for the example server
                "GITHUB_STEP_SUMMARY": str(tmp / "summary.md")}
         (job,) = doc["jobs"].values()
         for s in job["steps"]:
@@ -150,6 +231,7 @@ class CiFile(unittest.TestCase):
             elif s["uses"] == ACTION:
                 given = {k: str(v.get("default") or "") for k, v in action["inputs"].items()} | s["with"] | {"offline": "false"}
                 ctx = {"inputs": given, "github": {"action_path": str(ROOT), "token": ""}}
+                said = ""
                 for a in action["runs"]["steps"]:
                     named = str(a.get("name"))
                     if not named.startswith(("Python 3.10+", "Resource-server checks", "SARIF and JUnit", "Summary")):
@@ -158,10 +240,11 @@ class CiFile(unittest.TestCase):
                     more = {k: filled(v, ctx) for k, v in (a.get("env") or {}).items()}
                     p = subprocess.run(["bash", "-eo", "pipefail", "-c", a["run"]], cwd=tmp, env={**env, **more},
                                        capture_output=True, text=True, timeout=120)
+                    said += f"\n== {named}: rc {p.returncode}\n{p.stderr[:600]}\n...\n{p.stderr[-1500:]}"
                     if named == "Summary":
                         last = (tmp / "summary.md").read_text(encoding="utf-8").strip().splitlines()[-1]
                         self.assertEqual(last, cli.CI_LINE)
-                        return p.returncode
+                        return p.returncode, said
                     self.assertEqual(p.returncode, 0, p.stderr[-800:])
             else:
                 self.assertEqual(s["uses"], "actions/checkout@v4")
@@ -219,9 +302,10 @@ class CiFile(unittest.TestCase):
             self.assertEqual(cli.funnel_footer(rep).splitlines()[-1], cli.CI_LINE)
             self.assertEqual(rep["links"]["ci_file"], cli.LINKS["ci_file"])
         # a run no file repeats says that in the same place, and leads nobody to a refusal
-        for rep in (cli.make_report("self-test", "x", [{"check": "C1 x", "pass": True, "severity": "error", "detail": {}}]),
-                    cli.make_report("resource-402", PAID, [], options={"method": "POST"})):
-            self.assertEqual(cli.funnel_footer(rep).splitlines()[-1], cli.CI_NONE)
+        rep = cli.make_report("self-test", "x", [{"check": "C1 x", "pass": True, "severity": "error", "detail": {}}])
+        self.assertEqual(cli.funnel_footer(rep).splitlines()[-1], cli.CI_NONE)
+        posted = cli.make_report("resource-402", PAID, [], options={"method": "POST"})   # it has a file since XC-470
+        self.assertEqual(cli.funnel_footer(posted).splitlines()[-1], cli.CI_LINE)
         self.assertIn(f'CI_NONE = "{cli.CI_NONE}"', (ROOT / "ts/src/report.ts").read_text(encoding="utf-8"))
         self.assertIn("x402conf ci-file --from", cli.CI_LINE)
         for rel in ("ts/src/report.ts", "ts/src/corpus.ts"):
@@ -258,7 +342,7 @@ class CiFile(unittest.TestCase):
     def test_gitlab_gives_the_gitlab_job_from_the_same_report(self) -> None:
         shown = (ROOT / "ts/ci/gitlab/x402-conformance.gitlab-ci.yml").read_text(encoding="utf-8")
         for kind, want in (("resource-server", {"X402_RESOURCE_URL": KINDS["resource-server"],
-                                                "X402_START": "<INSTALL_COMMAND> && <START_COMMAND>"}),
+                                                "X402_START": "<START_COMMAND>"}),
                            ("resource-402", {"X402_RESOURCES": PAID})):
             doc = load(CF.ci_file(report(kind), gitlab=True)[0])
             self.assertEqual(doc["x402-conformance"]["variables"], want)
@@ -266,6 +350,10 @@ class CiFile(unittest.TestCase):
             self.assertIn(from_["remote"], shown, "the address the GitLab template itself gives")
             for name in want:
                 self.assertIn(name, shown)
+        # XC-464: the server's start command is run again after each end, so the install is no part of it
+        job = load(CF.ci_file(report("resource-server"), gitlab=True)[0])["x402-conformance"]
+        self.assertEqual(job["before_script"], ["<INSTALL_COMMAND>"])
+        self.assertIn(' --start "$X402_START" --all ', job["script"][-1])
         for kind in ("facilitator-supported", "self-test"):
             with self.assertRaisesRegex(CF.NoFile, "GitLab template has no such run"):
                 CF.ci_file(report(kind), gitlab=True)

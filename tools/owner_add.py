@@ -469,6 +469,9 @@ def gate_and_run(o: dict[str, str], env: dict[str, str], fetch: Callable[[str], 
     print(f"owner_add: written matrix/rows/{o['--slug']}.json and evidence/owner-add/{o['--slug']}/; sign "
           f"payload.json with the contract key (evidence.dsse.json), check it with node tools/verify-owner-add.mjs "
           f"{o['--slug']}, then open the pull request from this machine")
+    import attestation as A  # noqa: PLC0415
+    if said := A.hint(row, str(root)):   # XC-446: printed for the owner, never written
+        print(f"owner_add: {said}")
     return 0
 
 

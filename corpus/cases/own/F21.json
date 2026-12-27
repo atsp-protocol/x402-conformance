@@ -16,7 +16,7 @@
    "F21"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "python"
  },
@@ -33,7 +33,27 @@
      },
      "settle": {
       "success": true,
-      "transaction": "<redacted>",
+      "transaction": "<text, 14 characters>",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+     }
+    },
+    "another_recipient": {
+     "verify": {
+      "isValid": true
+     },
+     "settle": {
+      "success": true,
+      "transaction": "<text, 24 characters>",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+     }
+    },
+    "another_token": {
+     "verify": {
+      "isValid": true
+     },
+     "settle": {
+      "success": true,
+      "transaction": "<text, 20 characters>",
       "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
      }
     },
@@ -43,7 +63,7 @@
      },
      "settle": {
       "success": true,
-      "transaction": "<redacted>",
+      "transaction": "<text, 19 characters>",
       "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
      }
     },
@@ -53,7 +73,17 @@
      },
      "settle": {
       "success": true,
-      "transaction": "<redacted>",
+      "transaction": "<text, 20 characters>",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+     }
+    },
+    "approval_for_a_transfer": {
+     "verify": {
+      "isValid": true
+     },
+     "settle": {
+      "success": true,
+      "transaction": "<text, 30 characters>",
       "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
      }
     }

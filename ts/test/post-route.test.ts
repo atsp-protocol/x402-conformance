@@ -2,6 +2,7 @@
 // JSON body; every request a probe sends to the paid route then carries them, its payment header beside them. GET stays
 // the default and a GET run is graded as before. The fixture refuses a POST without a JSON object body, and records
 // every request, so each test can see what a probe sent.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { execFile } from "node:child_process";
@@ -231,7 +232,7 @@ describe("POST route", { concurrency: 2 }, () => {
   });
 
   test("POST route: unpaid send gate: MCP session POST off loopback is unsupported before any request without the permission, with no throw, and is sent with it", async () => {
-    await gatedSite(["McpSession", "unpaidToolCall", "checkMcpPaymentRequired", "checkMcpSeller", "probeMcpTransport",
+    await gatedSite(["McpSession", "unpaidToolCall", "checkMcpPaymentRequired", "checkMcpSeller", "probeMcpTransport", "probeMcpOwnTerms", "probeMcpAfterSale",
       "createPacedFetch (passed to unpaidToolCall)"]);
   });
 
@@ -304,7 +305,7 @@ async function offLoopback(target: string) {
   const methods: string[] = [];
   const proxy = http.createServer(async (rq, rs) => {
     const chunks: Buffer[] = [];
-    for await (const c of rq) chunks.push(c as Buffer);
+    try { for await (const c of rq) chunks.push(c as Buffer); } catch { return; }
     const body = Buffer.concat(chunks);
     const paid = !!(rq.headers["payment-signature"] || rq.headers["x-payment"] || body.includes('"x402/payment"'));
     if (!paid) methods.push(String(rq.method));
@@ -325,8 +326,8 @@ const NOT_SENT = /a (POST|HEAD) request goes to a host off loopback only with th
  * an MCP session, and R16a's HEAD, also with a fetch passed in. Off loopback without the permission each is unsupported
  * before its first request. */
 const UNPAID_NON_GET = ["probeBinding (R11c, by method)", "checkA2aMirrorsHttp", "checkMcpPaymentRequired", "checkMcpSeller",
-  "unpaidToolCall", "probeMcpTransport", "McpSession", "probeUnpaidHead", "createPacedFetch (passed to probeUnpaidHead)",
-  "createPacedFetch (passed to unpaidToolCall)", "probeBodyBinding"];
+  "unpaidToolCall", "probeMcpTransport", "probeMcpOwnTerms", "probeMcpAfterSale", "McpSession", "probeUnpaidHead", "createPacedFetch (passed to probeUnpaidHead)",
+  "createPacedFetch (passed to unpaidToolCall)", "probeBodyBinding", "probeItemBinding", "probeEmptyAnswer"];
 
 /** Public functions that send nothing to the host under test, each with the reason. */
 const SENDS_TO_NO_PROBED_HOST: Record<string, string> = {
@@ -338,6 +339,8 @@ const SENDS_TO_NO_PROBED_HOST: Record<string, string> = {
   SpawnedServer: "starts and stops the caller's own server command; the requests are probeCrash's, run below",
   commandControl: "runs the caller's kill and restart commands; it sends no request",
   startDouble: "starts the facilitator double on loopback", startSchemeDouble: "starts the scheme double on loopback",
+  startChainDouble: "starts the stand-in for a node on loopback",
+  writesPayments: "writes what the double settled onto the stand-in for a node, in this process; it sends no request",
   checkClientHandles402: "a client check: it starts a seller on loopback and lets the caller's client pay it",
   checkClientKeepsV2: "a client check: it starts a seller on loopback and lets the caller's client pay it",
   checkClientOfferPolicy: "a client check: it starts a seller on loopback and lets the caller's client pay it",
@@ -346,8 +349,23 @@ const SENDS_TO_NO_PROBED_HOST: Record<string, string> = {
   checkClientRedirect: "a client check: it starts a recording proxy and a second origin on loopback and lets the caller's client pay through them",
   checkClientHeaderEncoding: "a client check: it starts a recording proxy on loopback and lets the caller's client pay through it",
   checkClientEchoesExtensions: "a client check: it starts a recording proxy on loopback and lets the caller's client pay through it",
+  checkClientLostAnswer: "a client check: it takes no address, and the sellers it starts on loopback are its own",
   checkClientKeepsTerms: "a client check: it takes no address, and the seller it starts on loopback is its own",
+  checkClientUnknownScheme: "a client check: it takes no address, and the seller it starts on loopback is its own",
+  checkClientAbsurdPrice: "a client check: it takes no address, and the seller it starts on loopback is its own",
+  checkClientTinyPrice: "a client check: it takes no address, and the seller it starts on loopback is its own",
+  checkClientOddChallenges: "a client check: it takes no address, and the seller it starts on loopback is its own",
+  checkClientKeepsTotal: "a client check: it takes no address, and the seller it starts on loopback is its own",
+  checkClientKeepsOrigin: "a client check: it takes no address, and the seller it starts on loopback is its own",
+  checkClientCancelled: "a client check: it takes no address, and the seller it starts on loopback is its own",
+  checkClientReportsReceipt: "a client check: it takes no address, and the seller it starts on loopback is its own",
+  checkClientSignIn: "a client check: it takes no address, and the seller it starts on loopback is its own",
+  checkClientSecondAddress: "a client check: it takes no address, and the sellers it starts on loopback are its own",
+  checkClientTrust: "a client check: it takes no address, and what it starts on loopback is its own",
+  checkClientFlows: "a client check: it takes no address, and the seller it starts on loopback is its own",
+  checkMcpBuyer: "a client check: it takes no address, and the seller it starts on loopback is its own",
   checkClientResumes: "a client check: it starts a seller on loopback and the user's command, which pays it",
+  checkClientEndedOnArrival: "a client check: it starts a seller on loopback and the user's command, which pays it",
   checkClientStopsPaying: "a client check: it starts a recording proxy on loopback, lets the caller's client pay it and passes no payment on",
   echoProblems: "compares two objects passed in",
   headerCause: "reads a header value passed in",
@@ -358,9 +376,10 @@ const SENDS_TO_NO_PROBED_HOST: Record<string, string> = {
   answeredByTheHostedService: "sets a word this process puts into its own reports; sends nothing",
   checkId: "reads a check's id from its name", explain: "formats a result", fixUrl: "builds a link",
   funnelFooter: "formats text", isLoopback: "reads a URL", itemProblems: "grades an object passed in",
+  warningsOf: "reads the warnings out of results",
   makeReport: "builds a report", markedPrivate: "reads headers passed in", normalise: "rewrites a result",
   notApplicable: "builds a result", offerOf: "reads an answer passed in", parseRpc: "parses text passed in",
-  passed: "reads results", paymentRef: "builds a reference", paymentRequiredProblems: "grades an answer passed in",
+  passed: "reads results", paymentRef: "builds a reference", paymentKey: "builds a reference", paymentRequiredProblems: "grades an answer passed in",
   requirementProblems: "grades an object passed in", anonymise: "rewrites a case", scrub: "rewrites text",
   shareUrl: "builds a link; the caller opens it", userAgent: "builds a header value",
   doubleTransaction: "builds a fake transaction", batchPayload: "builds a payload", uptoPayload: "builds a payload",
@@ -384,28 +403,48 @@ const LOOPBACK_ONLY = "R32 runs on loopback only: probeBrowserClient answers uns
 /** Every function of ts/src that holds a way to send a request, by file and name: how many ways it names (each
  * fetchNoFollow, fetch or network module it names) and how it is gated. */
 const SENDERS: Record<string, [number, string]> = {
-  "abort.ts:payAndDisconnect": [1, ROUTE], "abort.ts:resend": [1, ROUTE], "abort.ts:probeAbortRun": [1, ROUTE],
+  "leaves-early.ts:read": [2, ROUTE + " (node:http or https chosen as a value)"], "leaves-early.ts:probeLeavesEarly": [1, ROUTE],
+  "abort.ts:payAndDisconnect": [2, ROUTE + " (node:http or https chosen as a value)"], "abort.ts:resend": [1, ROUTE], "abort.ts:probeAbortRun": [1, ROUTE],
   "binding.ts:get": [1, GATED + "; the leaf for R11's requests: it refuses any method other than GET without the permission"],
   "browser-client.ts:probeBrowserClient": [1, LOOPBACK_ONLY], "browser-client.ts:run": [3, LOOPBACK_ONLY],
   "cache.ts:startCache": [1, ROUTE + " (R17's cache on loopback forwards the probe's own requests)"],
   "cache.ts:probeCacheLeakRun": [3, ROUTE],
-  "cli.ts:answers": [1, "waits for a server the CLI started itself, with GET"],
-  "cli.ts:pacedFetch": [2, CLI], "evidence.ts:requestLog": [4, CLI + " (--log: it passes each request of the command on as it is, and keeps a copy)"],
-  "cli.ts:resourceMain": [1, CLI], "cli.ts:liveMain": [3, CLI], "cli.ts:mcpMain": [2, CLI],
+  "causes.ts:causesOf": [1, "XC-475: one unpaid request by the run's own method, after a sale of this very run; off loopback under whyRouteRefused"],
+  "facilitator-hook.ts:(module)": [16, "no check: it runs in the seller's own process under --facilitator-is and stands in front of these ways out, to stop what pays or leaves the machine; it sends nothing of its own"],
+  "facilitator-hook.ts:request": [1, "the same: it hands on the shop's own request, to the stand-in when it was for the named payment service"],
+  "cli.ts:(module)": [2, "holds what --log puts around the question whether the server is up, and sends nothing"],
+  "cli.ts:answers": [2, "waits for the server of --resource, with GET or the method of --method, which the CLI's parse refuses off loopback without the permission"],
+  "start-option.ts:taken": [1, "one connection to the address of --start, without a byte: is anything there already? startShop refuses a host off loopback first"],
+  "start-option.ts:answers": [1, "waits for the server of --start with GET alone; startShop refuses a host off loopback first"],
+  "cli.ts:pacedFetch": [4, CLI + " (atOnce is the log without the pace, for the paid calls of mcp --paid, which the parse holds to loopback)"], "evidence.ts:requestLog": [5, CLI + " (--log: it passes each request of the command on as it is, and keeps a copy)"],
+  "advertised.ts:run": [5, "asks each row of the seller's own list once: GET, or the POST, PUT or PATCH a row names, which off loopback is not asked without the permission"],
+  "cli.ts:advertisedMain": [1, CLI], "cli.ts:main": [1, CLI + " (--log: it puts the recorder below in front of fetchNoFollow, and sends nothing itself)"],
+  "cli.ts:resourceMain": [1, CLI], "cli.ts:liveMain": [3, CLI], "cli.ts:mcpMain": [3, CLI],
   "client-content.ts:checkClientRejectsPaymentRequiredContent": [1, CLIENT], "client-offers.ts:checkClientOfferPolicy": [3, CLIENT],
+  "client-offers-more.ts:call": [2, CLIENT + " (its proxy passes on unpaid requests alone, each as a GET)"], "client-offers-more.ts:askMoreOffers": [1, CLIENT],
   "client-status.ts:checkClientHandles402": [3, CLIENT], "client-version.ts:checkClientKeepsV2": [2, CLIENT],
   "client-price.ts:checkClientReportsPrice": [1, CLIENT], "client-header.ts:checkClientHeaderEncoding": [2, CLIENT],
   "client-redirect.ts:checkClientRedirect": [2, CLIENT],
   "client-echo.ts:checkClientEchoesExtensions": [2, CLIENT + " (through the check's recording proxy, which passes each request on as a GET)"],
-  "client-repeat.ts:checkClientStopsPaying": [2, CLIENT + " (through the check's recording proxy, which passes each request on as a GET and never a payment)"],
+  "client-repeat.ts:call": [2, CLIENT + " (through the check's recording proxy, which passes each request on as a GET and never a payment)"],
+  "client-repeat.ts:checkClientStopsPaying": [1, CLIENT],
   "retry.ts:checkClientRetry": [3, CLIENT],
+  "client-lost-answer.ts:one": [1, CLIENT], "client-lost-answer.ts:checkClientLostAnswer": [1, CLIENT],
   "client-run.ts:runClientChecks": [3, CLIENT + " (the client's process runs under the guard, which refuses any host off loopback)"],
   "concurrency.ts:offer": [1, ROUTE], "concurrency.ts:send": [1, ROUTE],
-  "crash.ts:request": [2, "R14 sends GET only (node:http or https chosen as a value)"],
-  "delivery.ts:payOnce": [2, ROUTE], "refused-order.ts:probeRefusedOrder": [1, ROUTE], "flow.ts:probeFlows": [2, GET_ONLY], "preempt.ts:get": [1, GET_ONLY],
-  "preempt.ts:probePreempt": [1, GET_ONLY], "schemes.ts:get": [1, GET_ONLY], "siwx.ts:request": [1, GET_ONLY],
+  "id-elsewhere.ts:quote": [1, GATED], "id-elsewhere.ts:askIdElsewhere": [1, GATED],
+  "crash.ts:request": [2, ROUTE + " (node:http or https chosen as a value)"],
+  "wallet-tool.ts:reachedByOthers": [1, "a connection to an address of this very machine, opened and closed without a byte: do others reach the server too?"],
+  "wallet-tool.ts:sender": [3, "X6 runs on loopback only: probeWalletTool answers unsupported for any other host before it opens a session (the run-time test below)"],
+  "delivery.ts:payOnce": [2, ROUTE], "refused-order.ts:probeRefusedOrder": [1, ROUTE], "own-terms.ts:probeOwnTerms": [1, ROUTE], "refused-payer.ts:askRefusedPayer": [2, ROUTE], "own-terms.ts:probeMcpOwnTerms": [2, GATED],
+  "again-elsewhere.ts:probeAgainElsewhere": [2, ROUTE], "yes-again.ts:yesAgain": [1, ROUTE], "after-sale.ts:probeAfterSale": [1, ROUTE], "after-sale.ts:probeMcpAfterSale": [2, GATED], "repeated-header.ts:probeRepeatedHeader": [2, ROUTE], "told-plainly.ts:probeToldPlainly": [1, ROUTE], "shut-out.ts:probeShutOut": [1, ROUTE], "chain-proof.ts:probeChainProof": [1, ROUTE], "still-sells.ts:probeStillSells": [1, ROUTE], "free-way-in.ts:freeWayIn": [1, ROUTE],
+  "flow.ts:run": [2, ROUTE], "preempt.ts:ask": [1, ROUTE],
+  "behind.ts:probeBehind": [1, ROUTE],
+  "block-depth.ts:probeBlockDepth": [1, ROUTE],
+  "preempt.ts:run": [1, ROUTE], "schemes.ts:get": [1, GET_ONLY], "escrow.ts:probeEscrow": [1, GET_ONLY], "siwx.ts:request": [2, GET_ONLY + " (node:http or https chosen as a value)"],
   "siwx.ts:probeSiwx": [1, GET_ONLY], "status.ts:payOnce": [2, GET_ONLY], "discovery.ts:getJson": [1, "D1 sends GET only"],
-  "head.ts:probeHead": [2, "R16: its unpaid request is GET; its HEAD carries a payment, under XC-157's signer gate"],
+  "head.ts:probeHead": [2, "R16: its unpaid request is GET, and with another method it sends nothing of its own; its HEAD carries a payment, under XC-157's signer gate"],
+  "head.ts:lookByGet": [1, "XC-497: ONE unpaid GET that shows whether a route paid by another method is paid by GET too; off loopback under whyRouteRefused with that method, so with the permission its run needs"],
   "discovery.ts:checkA2aMirrorsHttp": [2, GATED], "head-unpaid.ts:probeUnpaidHead": [3, GATED],
   "mcp-transport.ts:McpSession.constructor": [2, GATED + "; every request of the session goes through its post()"],
   "mcp-transport.ts:unpaidToolCall": [3, GATED], "mcp-transport.ts:probeMcpTransport": [3, GATED],
@@ -415,18 +454,22 @@ const SENDERS: Record<string, [number, string]> = {
   "settle-fault.ts:send": [1, ROUTE + "; and R25's POST to the operator's fault hook, which it sends only to a hook on loopback"],
   "monitor-hosted.ts:send": [1, "no check: the seller's own server posts its counts to the address the seller sets, https or loopback, with no payment"],
   "mock-server.ts:post": [1, OWN], "mock-server.ts:startMockResource": [1, OWN],
-  "nofollow.ts:fetchNoFollow": [3, WRAPPER], "pace.ts:createPacedFetch": [5, WRAPPER],
+  "nofollow.ts:fetchNoFollow": [2, WRAPPER], "nofollow.ts:send": [2, WRAPPER], "nofollow.ts:(module)": [1, "holds the recorder of --log, and sends nothing"],
+  "nofollow.ts:recordRequests": [2, "sets the recorder of --log, and sends nothing"],
+  "pace.ts:createPacedFetch": [5, WRAPPER],
   "pending.ts:send": [1, ROUTE], "pending.ts:probePendingRun": [1, ROUTE],
   "probe.ts:get": [1, ROUTE], "resource.ts:fetch402": [3, ROUTE + " (fetch402 asks refuseRoute itself)"],
   "resource.ts:checkPaymentRequired": [1, ROUTE + " (through fetch402)"],
   "retry.ts:send": [1, ROUTE], "retry.ts:probeRetryRun": [1, ROUTE],
   "body-binding.ts:challenge": [1, GATED], "body-binding.ts:probeBodyBinding": [1, GATED],
-  "duplicate-headers.ts:rawRequest": [1, GATED], "duplicate-headers.ts:probeDuplicateHeaders": [1, GATED],
+  "seller-told.ts:ask": [1, GATED], "seller-told.ts:probeEmptyAnswer": [2, GATED],
+  "duplicate-headers.ts:rawRequest": [2, GATED + " (node:http or https chosen as a value)"], "duplicate-headers.ts:probeDuplicateHeaders": [1, GATED],
+  "known-faults.ts:fetched": [1, "one GET for the list of the suite's own known faults, at the address that --known-faults names; nothing of a host under test"],
   "same-payment.ts:probeIdenticalPayment": [2, ROUTE],
   "route-checks.ts:count": [1, "reads the caller's own counter (--executed) with GET; off loopback routeProblem refuses the flag without the permission"],
   "settlement-response.ts:probeSettlementResponse": [2, ROUTE],
   "unpaid-execution.ts:probeUnpaidExecution": [1, ROUTE],
-  "verify-faults.ts:probeVerifyFaults": [2, ROUTE],
+  "verify-faults.ts:run": [2, ROUTE],
 };
 
 /** The functions of ts/src (by "file:name") that hold a way to send: fetchNoFollow or fetch named anywhere in them, as a
@@ -532,7 +575,17 @@ async function offLoopbackSends(permission?: string, only?: string[]) {
     probeCacheLeak: async () => L.probeCacheLeak(await via(ex.url), d, { ...t, ...op }),
     probeAbort: async () => L.probeAbort(await via(ex.url), d, { settleStartMs: 1500, ...op } as any),
     probeDelivery: async () => L.probeDelivery({ error: await via(ex.url) }, d, { ...t, ...op }),
+    probeOwnTerms: async () => L.probeOwnTerms(await via(ex.url), d, { ...t, ...op }),
+    probeStillSells: async () => L.probeStillSells(await via(ex.url), d, { ...t, ...op }),
+    probeLeavesEarly: async () => L.probeLeavesEarly(await via(ex.url), d, { ...t, ...op, goodsFrom: 0 }),
+    probeToldPlainly: async () => L.probeToldPlainly(await via(ex.url), d, { ...t, ...op }),
+    probeChainProof: async () => { const c = await L.startChainDouble(); try { return await L.probeChainProof(await via(ex.url), d, c, { ...t, ...op }); } finally { await c.close(); } },
+    probeBlockDepth: async () => { const c = await L.startChainDouble(); try { return await L.probeBlockDepth(await via(ex.url), d, c, { blocks: 6, ...t, ...op }); } finally { await c.close(); } },
+    probeRepeatedHeader: async () => L.probeRepeatedHeader(await via(ex.url), d, { ...t, ...op }),
     probeRefusedOrder: async () => L.probeRefusedOrder(await via(ex.url), d, { ...t, ...op }),
+    probeAgainElsewhere: async () => L.probeAgainElsewhere(await via(ex.url), d, { ...t, laterMs: 100, ...op }),
+    probeAfterSale: async () => L.probeAfterSale(await via(ex.url), d, { ...t, ...op }),
+    probeBehind: async () => { const u = await via(ex.url); return L.probeBehind(u, d, { behind: u, ...t, ...op }); },
     probeStatus: async () => L.probeStatus({ paid: { url: await via(ex.url), status: 200 } } as any, d, { ...t, ...op }),
     probeBinding: async () => L.probeBinding({ cheap: await via(`${bind.base}/cheap`),
       expensive: await via(`${bind.base}/expensive`) }, d, DEVNET, op),
@@ -543,9 +596,14 @@ async function offLoopbackSends(permission?: string, only?: string[]) {
     probeSiwx: async () => L.probeSiwx(await via(ex.url), d, { ...t, ...op } as any),
     probePreempt: async () => L.probePreempt(await via(ex.url), d, { ...t, ...op }),
     probeSettleFault: async () => L.probeSettleFault(await via(ex.url), d, { hook: "http://127.0.0.1:9/fault", deadlineMs: 4000, ...op }),
+    probeEscrow: async () => L.probeEscrow({ paid: await via(ex.url) }, sd, { ...t, ...op }),
     probeUpto: async () => L.probeUpto(await via(ex.url), sd, { ...t, ...op }),
     probeBatch: async () => L.probeBatch(await via(ex.url), sd, { ...t, redeem: async () => [], ...op }),
     probeBodyBinding: async () => L.probeBodyBinding(await via(ex.url), d, { timeoutMs: 4000, ...op }),
+    probeItemBinding: async () => { const u = await via(ex.url); return L.probeItemBinding({ url: u, body: "{}" }, { url: u, body: "{}" }, d, { timeoutMs: 4000, ...op }); },
+    probeRefusedPaymentOrders: async () => { const u = await via(ex.url); return L.probeRefusedPaymentOrders(u, d, { orders: u, paidSays: "paid", timeoutMs: 4000, ...op }); },
+    probeRefusedEffects: async () => { const u = await via(ex.url); return L.probeRefusedEffects(u, d, { effects: u, timeoutMs: 4000, ...op }); },
+    probeEmptyAnswer: async () => L.probeEmptyAnswer(await tool(), {}, d, { ...t, ...op }),
     probeDuplicateHeaders: async () => L.probeDuplicateHeaders(await via(ex.url), d, { timeoutMs: 4000, ...op }),
     probeIdenticalPayment: async () => L.probeIdenticalPayment(await via(ex.url), d, { timeoutMs: 4000, ...op }),
     probeSettlementResponse: async () => L.probeSettlementResponse(await via(ex.url), d, { timeoutMs: 4000, ...op }),
@@ -553,6 +611,9 @@ async function offLoopbackSends(permission?: string, only?: string[]) {
     probeVerifyFaults: async () => L.probeVerifyFaults(await via(ex.url), d, { timeoutMs: 800, ...op }),
     probeBrowserClient: async () => L.probeBrowserClient(await via(ex.url), d, { ...t, ...op }),
     probeMcpTransport: async () => L.probeMcpTransport(await tool(), d, { ...t, ...op }),
+    probeWalletTool: async () => L.probeWalletTool({ ...await tool(), arguments: { url: "{seller}" } }, t),
+    probeMcpOwnTerms: async () => L.probeMcpOwnTerms(await tool(), d, { ...t, ...op }),
+    probeMcpAfterSale: async () => L.probeMcpAfterSale(await tool(), d, { ...t, ...op }),
     probeUnpaidHead: async () => L.probeUnpaidHead(await via(ex.url), { ...t, ...op }),
     probeMalformedHeader: async () => L.probeMalformedHeader(await via(ex.url), { calls: [] } as any, op),
     checkPaymentRequired: async () => (await L.checkPaymentRequired(await via(ex.url), op)).results,

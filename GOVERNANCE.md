@@ -46,7 +46,7 @@ I am the licensor: Ryan Gillespie. Optitransfer is my company. I publish the res
 
 ## Disclosure
 
-Security reports follow [SECURITY.md](SECURITY.md). Those rules apply to every report, whoever sends it.
+Security reports follow [SECURITY.md](SECURITY.md). Those rules apply to every report, whoever sends it. What I publish about somebody who gave me their code under a written agreement stands there as well: nothing about its faults without their written yes ([the paragraph](SECURITY.md#your-own-code-given-to-me-under-an-agreement)).
 
 ## Stewardship
 

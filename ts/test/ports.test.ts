@@ -1,6 +1,7 @@
 // The port helpers behind the CLI tests: fresh distinct ports, and a run that is repeated on new ports only when the
 // CLI says a port was taken (#67).
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import net from "node:net";
 import { test } from "node:test";
@@ -118,4 +119,10 @@ test("withPorts gives up after three attempts and says the ports were taken", as
   assert.equal(r.code, 2);
   assert.match(r.err, /already in use/);
   assert.match(r.err, /taken on all 3 attempts/);
+});
+
+test("no test file picks a port of its own for a subprocess: a port the OS gave and took back can be another test's by then", () => {
+  const here = new URL("../../test/", import.meta.url), own = readdirSync(here).filter((f) => f.endsWith(".test.ts"))
+    .filter((f) => /(?:function|const)\s+freePorts?\b/.test(readFileSync(new URL(f, here), "utf8")));
+  assert.deepEqual(own, [], "import freePort from ./ports.js");
 });

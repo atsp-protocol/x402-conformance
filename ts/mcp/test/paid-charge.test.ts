@@ -30,7 +30,7 @@ type Word = "ok" | "drop" | "hang" | "html502" | "ok503" | "text" | "cut" | "pen
 const TX = "5".repeat(64);
 let settleWords: Word[] = ["ok"], verifyReason: string | null = null, verifies = 0, settles = 0;
 const facilitator = await listen(async (q, r) => {
-  for await (const _ of q) { /* read */ }
+  try { for await (const _ of q) { /* read */ } } catch { return; }
   const json = (status: number, o: unknown) => { r.writeHead(status, { "content-type": "application/json" }); r.end(JSON.stringify(o)); };
   if (q.url === "/supported") return json(200, await (await clientFetch(`${double.url}/supported`)).json());
   if (q.url === "/verify") { verifies++; return json(200, verifyReason ? { isValid: false, invalidReason: verifyReason } : { isValid: true, payer: "payer-of-the-test" }); }

@@ -28,13 +28,21 @@ if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 from x402conf import cli  # noqa: E402
 from x402conf.discovery import Validator  # noqa: E402
+from x402conf.spec import SOLANA_TESTNET  # noqa: E402
 
 CASES = "corpus/cases"
 REPO = "https://github.com/atsp-protocol/x402-conformance/"
 RESERVED = re.compile(r"(?:^|\.)(?:example|test|invalid|localhost)$|(?:^|\.)example\.(?:com|net|org)$")
-# what our doubles use: the constants the anonymiser keeps, the TypeScript double's signer and its fee payer
-OURS = {*cli._KEEP, "0x000000000000000000000000000000000000dEaD", "11111111111111111111111111111111"}
+# what our doubles use: the constants the anonymiser keeps, the TypeScript double's signer and its fee payer (its own address
+# since 2.2.0, ts/src/double.ts; the System Program's until then, which older cases hold)
+# and the name of a public test network, solana:<genesis hash>: it looks like an address and is no account (R37 asks for it)
+OURS = {*cli._KEEP, "0x000000000000000000000000000000000000dEaD", "11111111111111111111111111111111",
+        "7qh9desy2heGLYjuajFizUcK47AKxBXWBVFu7GgLU6XS", SOLANA_TESTNET.split(":")[1]}
 URL = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s\"'<>`]+", re.I)
+EVM = re.compile(r"\b0x[0-9a-fA-F]{16,}\b")
+B58 = re.compile(r"\b[1-9A-HJ-NP-Za-km-z]{32,88}\b")
+HOST = re.compile(r"\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|xyz|ai|app|dev|co|cloud|sh|gg|so|me|tech)\b", re.I)
+IP = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b")
 KEYS = (re.compile(r"-----BEGIN [A-Z ]+-----"), re.compile(r"\b(?:0x)?[0-9a-fA-F]{64}\b"),
         re.compile(r"\b[1-9A-HJ-NP-Za-km-z]{80,90}\b"), re.compile(r"\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*"),
         re.compile(r"\b(?:sk|pk|rk|ghp|gho|xox[abp])[-_][A-Za-z0-9_-]{16,}\b"))
@@ -69,10 +77,10 @@ def foreign(case: dict[str, Any]) -> list[str]:
             found.append("it holds a key or a signature")
         hosts = [urlsplit(u).hostname or "" for u in URL.findall(text)]
         bare = URL.sub(" ", text)
-        hosts += [m.group(0) for m in cli._HOST.finditer(bare)] + [m.group(0).split(":")[0] for m in cli._IP.finditer(bare)]
+        hosts += [m.group(0) for m in HOST.finditer(bare)] + [m.group(0).split(":")[0] for m in IP.finditer(bare)]
         found += [f"it names the host {h}, which is not ours" for h in hosts if not ours(h)]
         # the anonymiser cuts a long text, and one of ours at its very end may be cut with it
-        found += [f"it holds the address {a}, which is not one of our doubles'" for pattern in (cli._EVM, cli._B58)
+        found += [f"it holds the address {a}, which is not one of our doubles'" for pattern in (EVM, B58)
                   for a in pattern.findall(text) if a not in OURS and not any(k.search(a) for k in KEYS)
                   and not (len(text) == 300 and text.endswith(a) and any(o.startswith(a) for o in OURS))]
     for text in strings(case.get("regression")):

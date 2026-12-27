@@ -20,9 +20,13 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import catalog_walk as walk  # noqa: E402
 
-IDS = {"B1", "B2", "B3", "D1", "G1", "R11g", "R13", "R15", "R19", "R21", "R22", "R25", "R29", "R31",
-       "U1", "U2", "U3", "W1", "W2", "W3", "X2"}
+IDS = {"B1", "B2", "B3", "B4", "D1", "G1", "R11g", "R13", "R15", "R19", "R21", "R22", "R25", "R29", "R31", "R36",
+       "R11h", "R40", "R41", "R42", "R43", "R44", "R45", "R46", "R47", "R48", "R49", "R50", "R51", "R52", "R53", "R54", "R55",
+       "X3", "U1", "U2", "U3", "U4", "W1", "W2", "W3", "X2", "X4", "X6"}
 SUBS = ("probe", "upto", "batch", "siwx", "mcp", "a2a", "discovery")
+# red on their faulty build; the exit code stays 0. R50 is a warning too, but its faulty build ends with 1 for another
+# reason: goods before the money are red in R3 to R10 as well
+WARNINGS = {"R43", "R44", "R45", "R46", "R47", "R48", "R49", "R51", "R52", "R53", "R54", "X4", "X6", "B4"}
 FAR = "http://shop.example"
 
 
@@ -32,7 +36,9 @@ def cli(*args: str) -> subprocess.CompletedProcess[str]:
 
 def verdicts(doc: dict[str, Any]) -> dict[str, str]:
     rows = doc.get("results") or doc.get("checks") or []
-    return {r["check"].split()[0]: "pass" if r["pass"] else str(r["status"]) for r in rows}
+    # a deprecated check is shown as not applicable, with what it found (XC-451)
+    return {r["check"].split()[0]: str((r.get("detail") or {}).get("found") or ("pass" if r["pass"] else r["status"]))
+            for r in rows}
 
 
 class Front(http.server.ThreadingHTTPServer):
@@ -100,7 +106,9 @@ class Paths(unittest.TestCase):
                 listed[c["id"]] = c
         self.assertEqual(IDS - set(listed), set())
         self.assertEqual({i for _, _, _, faults in walk.ROUTE_CASES for i in faults}, IDS, "each has a faulty build of its own")
-        for i in ("R11g", "R13", "R15", "R19", "R21", "R22", "R25", "R29", "R31", "B2", "B3", "X2"):
+        for i in ("R11g", "R13", "R15", "R36", "R19", "R21", "R22", "R25", "R29", "R31", "R40", "R41", "B2", "B3", "B4", "X2",
+                  "X3", "X4", "X6",
+                  "R11h", "R42", "R43", "R44", "R45", "R46", "R47", "R48", "R49", "R50", "R51", "R52", "R53", "R54"):
             self.assertTrue(listed[i]["needs"].startswith("--"), i)
         catalog = {c["id"]: c for c in json.loads((ROOT / "agent" / "catalog.json").read_text("utf-8"))["checks"]}
         for label, _, _, faults in walk.ROUTE_CASES:
@@ -122,7 +130,7 @@ class Paths(unittest.TestCase):
                 doc = self.ran[label, kind, tuple(args), fault]
                 with self.subTest(check=i, fault=fault):
                     self.assertEqual(verdicts(doc).get(i), "fail", doc.get("error"))
-                    self.assertEqual(doc["rc"], 1)
+                    self.assertEqual(doc["rc"], 0 if i in WARNINGS else 1)
                 seen.add(i)
         self.assertEqual(seen, IDS)
 
@@ -154,7 +162,15 @@ class Limits(unittest.TestCase):
                     r = subprocess.run(["node", str(walk.CLI), sub, "--resource", url, *more, "--port", "0", "--timeout", "4",
                                         "--start", start, *permission],
                                        capture_output=True, text=True, timeout=150)
-                    self.assertIn(r.returncode, (0, 1), r.stderr[-300:])
+                    # without the permission some commands send what they may and grade that; batch and siwx can send
+                    # nothing that grades anything: such a run ends with 2 and says so, and with no other 2
+                    if r.returncode == 2:
+                        self.assertIn("NOTHING WAS GRADED (exit 2)", r.stderr, r.stderr[-300:])
+                        self.assertFalse(permission, "with the permission something is graded")
+                    else:
+                        self.assertIn(r.returncode, (0, 1), r.stderr[-300:])
+                    nothing_to_grade = sub in ("batch", "siwx") and not permission
+                    self.assertEqual(r.returncode == 2, nothing_to_grade, f"{sub} ended with {r.returncode}")
                     self.assertGreater(front.asked, 0, "the server was asked")
                     self.assertEqual(front.signed > 0, bool(permission), f"{front.signed} paid or signed requests")
 
@@ -185,11 +201,15 @@ class Needs(unittest.TestCase):
         cls.plain = walk.route_case("x402conf-svm probe", "settle-fault", ["--resource", "BASE/paid"], "")
 
     def test_a_check_without_its_needed_input_is_skipped_with_the_reason(self) -> None:
-        self.assertEqual([s["id"] for s in self.batch["skipped"]], ["B2", "B3"])
+        self.assertEqual([s["id"] for s in self.batch["skipped"]], ["B2", "B3", "B4"])
         self.assertTrue(all(s["needs"].startswith("--redeem") for s in self.batch["skipped"]))
-        self.assertEqual({s["id"] for s in self.hook["skipped"]}, {"R19", "R21", "R31", "R29", "R11g", "R13", "R15", "R22"})
+        self.assertEqual({s["id"] for s in self.hook["skipped"]},
+                         {"R19", "R21", "R31", "R40", "R41", "R43", "R44", "R45", "R46", "R47", "R48", "R49", "R53", "R29",
+                          "R11g", "R13", "R15", "R36", "R22", "R11", "R11h",
+                          "R42", "R51", "R52", "R54"})
         self.assertEqual(set(verdicts(self.hook)) & {s["id"] for s in self.hook["skipped"]}, set(), "no result is made up")
-        self.assertNotIn("skipped", self.plain, "a run without the new flags says nothing of them")
+        self.assertEqual([s["id"] for s in self.plain["skipped"]], ["R11"],
+                         "a run without the new flags says nothing of them; it names R11, which needs a second price (XC-453)")
         self.assertEqual(set(verdicts(self.plain)) & IDS, set())
 
     def test_a_skipped_check_does_not_turn_the_run_red(self) -> None:

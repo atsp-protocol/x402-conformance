@@ -2,7 +2,7 @@
 // and the check that sent the request is not graded, never passed.
 import assert from "node:assert/strict";
 import { createServer, type Server, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createServer as createTcp, type AddressInfo } from "node:net";
 import { after, before, describe, test } from "node:test";
 import { HOSTED_TOOLS, MAX_OUTBOUND_BODY, OutboundTooLarge, nodeSend, setResolveForTests, setSendForTests }
   from "../src/http.js";
@@ -92,4 +92,21 @@ describe("the outbound body cap (XC-317)", () => {
       setResolveForTests(async () => []);
     }
   });
+});
+
+test("a TLS handshake names a host by its name, and an address by nothing: never '[::1]'", async (t) => {
+  for (const host of ["127.0.0.1", "[::1]", "localhost"]) {
+    let said: (b: Buffer) => void;
+    const heard = new Promise<Buffer>((ok) => { said = ok; });
+    const tcp = createTcp((s) => { s.on("error", () => {}); s.once("data", (b) => { said(b); s.destroy(); }); });
+    const at = host === "[::1]" ? "::1" : "127.0.0.1";
+    if (!await new Promise((ok) => { tcp.once("error", () => ok(false)); tcp.listen(0, at, () => ok(true)); })) { t.diagnostic(`no ${at} here`); continue; }
+    try {
+      const lookup = (_h: string, o: any, cb: any) => (o?.all ? cb(null, [{ address: at, family: 4 }]) : cb(null, at, 4));
+      nodeSend(new URL(`https://${host}:${(tcp.address() as AddressInfo).port}/`), { lookup }).catch(() => {});
+      const hello = await heard;
+      assert.equal(hello[0], 0x16, "a TLS handshake");
+      assert.equal(hello.includes(host), host === "localhost", host);
+    } finally { tcp.close(); }
+  }
 });

@@ -21,12 +21,21 @@ const EXTENSION = { "payment-identifier": { info: { required: false }, schema: {
 export interface MockOptions {
   network?: string;
   extension?: boolean;
+  /** For how many seconds a payment is asked to be good (60). */
+  seconds?: number;
   /** Keep what has settled and answer it again. The three calls tell a check what happens here. */
   record?: {
-    /** A payment came: its signed payload as JSON, and its payment-identifier id. */
-    paid(payload: string, id: string | null): void;
-    /** It has settled. False: don't answer. */
-    settled(): boolean;
+    /** A payment came: its signed payload as JSON, and its payment-identifier id. A promise holds the request, before anything is looked
+     * up, verified or settled, until it resolves (C14). "drop": the connection ends there, and the payment is neither verified nor settled. */
+    paid(payload: string, id: string | null, over: Promise<void>, body: string): void | "drop" | Promise<void | "drop">;   // `over`: this request has its answer, or its sender is gone
+    /** An unpaid request came. A promise holds its answer until it resolves (C14, two starts at once). */
+    asked?(): void | Promise<void>;
+    /** It has settled. True: answer. False: don't, and leave the connection open (C4 has ended the client). "drop": end the
+     * connection before any byte of the answer. "pending": answer 500 and settlement_pending, naming the transaction (C13). "breaks": answer
+     * 200 with the receipt and end the connection in the middle of the content. "again": answer 402 with the same offer, and with the receipt.
+     * "failed": answer 500, with the receipt that says success and names the payment.
+     * "unsaid": answer 402 with the same offer and say nothing of the payment. */
+    settled(): boolean | "drop" | "pending" | "breaks" | "again" | "failed" | "unsaid";
     /** The content went out. */
     answered(): void;
   };
@@ -48,7 +57,7 @@ export async function startMockResource(facilitatorUrl: string, fault = "", port
   if (!kind || (!evm && !kind.extra?.feePayer)) {
     throw new Error(`the facilitator offers no exact kind on ${evm ? "Base Sepolia" : "Solana devnet"}`);
   }
-  const requirements = { scheme: "exact", network: evm ? BASE_SEPOLIA : DEVNET, amount: "10000", maxTimeoutSeconds: 60,
+  const requirements = { scheme: "exact", network: evm ? BASE_SEPOLIA : DEVNET, amount: "10000", maxTimeoutSeconds: opts.seconds ?? 60,
     ...(evm ? EVM_OFFER : { asset: USDC_DEVNET, payTo: PAY_TO, extra: { feePayer: kind.extra.feePayer } }) };
   const send = (res: http.ServerResponse, status: number, headers: Record<string, string>, body: unknown) => {
     res.writeHead(status, { "content-type": "application/json", ...headers });
@@ -68,7 +77,15 @@ export async function startMockResource(facilitatorUrl: string, fault = "", port
         ...(opts.extension ? { extensions: EXTENSION } : {}) } as any) },
       {});
     const header = rq.headers["payment-signature"];
-    if (typeof header !== "string") return challenge("payment required");
+    if (typeof header !== "string") {
+      await opts.record?.asked?.();
+      return challenge("payment required");
+    }
+    let body = "";   // of a POST, for a check that sells by what is ordered
+    if (opts.record && rq.method === "POST") {
+      rq.setEncoding("utf8");
+      try { for await (const part of rq) body += part; } catch { return; }   // its sender is gone, and there is nobody to answer
+    }
     let payload: any;
     try { payload = decodePaymentSignatureHeader(header); } catch { return challenge("malformed payment"); }
     const a = payload?.accepted ?? {};
@@ -78,16 +95,16 @@ export async function startMockResource(facilitatorUrl: string, fault = "", port
     const signed = JSON.stringify(payload.payload ?? null);
     const said = payload.extensions?.["payment-identifier"]?.info?.id;
     const id = typeof said === "string" && said ? said : null;
-    opts.record?.paid(signed, id);
+    if (await opts.record?.paid(signed, id, new Promise((ok) => res.once("close", ok)), body) === "drop") return void rq.socket.destroy();
     const known = opts.record && ((id && kept.get(`id ${id}`)) || kept.get(`payment ${signed}`));
     if (known) return content(res, known);
-    const body = { x402Version: 2, paymentPayload: payload, paymentRequirements: requirements };
+    const asked = { x402Version: 2, paymentPayload: payload, paymentRequirements: requirements };
     try {
-      const v = await post(`${base}/verify`, body);
+      const v = await post(`${base}/verify`, asked);
       if (v?.isValid !== true) return challenge("payment not valid");
     } catch { return challenge("verification failed"); }
     let s: any;
-    try { s = await post(`${base}/settle`, body); } catch (e) {
+    try { s = await post(`${base}/settle`, asked); } catch (e) {
       if (fault === "serve_on_any_settle") return send(res, 200, {}, { content: "paid content" });
       return challenge("settlement failed");
     }
@@ -97,7 +114,21 @@ export async function startMockResource(facilitatorUrl: string, fault = "", port
       if (opts.record) {
         if (id) kept.set(`id ${id}`, pr);
         kept.set(`payment ${signed}`, pr);
-        if (!opts.record.settled()) return;
+        const what = opts.record.settled();
+        if (what === "drop") return void rq.socket.destroy();
+        if (what === "pending") return send(res, 500, {}, { error: "settlement_pending", transaction: s.transaction, network: s.network });
+        if (what === "again") {
+          for (const [k, v] of Object.entries(pr)) res.setHeader(k, v);
+          return challenge(`this payment has settled: ${s.transaction}`);
+        }
+        if (what === "failed") return send(res, 500, pr, { error: "internal error" });
+        if (what === "unsaid") return challenge("settlement_retry");
+        if (what === "breaks") {
+          const text = JSON.stringify({ content: "paid content" });
+          res.writeHead(200, { "content-type": "application/json", "content-length": String(text.length), ...pr });
+          return void res.write(text.slice(0, 10), () => setTimeout(() => rq.socket.destroy(), 20));
+        }
+        if (!what) return;
       }
       return content(res, pr);
     }

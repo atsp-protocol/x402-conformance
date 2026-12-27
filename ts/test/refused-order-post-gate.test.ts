@@ -1,4 +1,5 @@
 // XC-420: an unpaid POST can do something, so R15 and R33 send none off loopback without the operator's permission.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BASE_SEPOLIA, startDeliveryServer } from "../example/delivery-server.js";

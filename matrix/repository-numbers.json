@@ -1,0 +1,48 @@
+{
+ "_doc": "XC-446: the number of each row's repository and of its owner. A name on GitHub can pass to somebody else, a number can't. No program writes here: an entry is added by a person, and tools/attestation.py says which.",
+ "a2a-live-node": {
+  "repository": "khoap1220-hue/a2a-live-node",
+  "repository_number": 1483875417,
+  "owner_number": 233728558
+ },
+ "agent-tip-jar": {
+  "repository": "matt8poi/agent-tip-jar",
+  "repository_number": 1482580370,
+  "owner_number": 30165792
+ },
+ "epochrail": {
+  "repository": "ademcakal63-hue/agent-pit-data-hub-mcp",
+  "repository_number": 1475811100,
+  "owner_number": 250815571
+ },
+ "inamprotocol": {
+  "repository": "inamprotocol/inam-protocol",
+  "repository_number": 1342581345,
+  "owner_number": 319748821
+ },
+ "paydlux": {
+  "repository": "Mesher589/paydlux",
+  "repository_number": 1438825703,
+  "owner_number": 349975244
+ },
+ "sipiteno": {
+  "repository": "Sipi-bot/sipiteno-x402",
+  "repository_number": 1499241009,
+  "owner_number": 275484609
+ },
+ "sitesy": {
+  "repository": "asheeran/sitesy-website-intelligence",
+  "repository_number": 1439854758,
+  "owner_number": 350299155
+ },
+ "sui-facilitator-uig-studios": {
+  "repository": "DrVelvetFog/sui-x402-facilitator",
+  "repository_number": 1267730677,
+  "owner_number": 97964694
+ },
+ "with-silex": {
+  "repository": "WithSilex/x402-mcp",
+  "repository_number": 1462097525,
+  "owner_number": 326363759
+ }
+}

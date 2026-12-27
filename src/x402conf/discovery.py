@@ -680,6 +680,23 @@ PRICE_FIELDS = ("priceUsd", "priceUsdc", "price", "usd", "amountAtomic", "maxAmo
 _ATOMIC = re.compile(r"[0-9]+")
 
 
+# XC-439: the names under which an entry may say what it prices. P10 compares url and resource alone.
+ADDRESS_FIELDS = ("url", "resource", "path", "endpoint", "route", "uri", "href")
+
+
+def _prices_without_address(doc: Json) -> str | None:
+    """A problem that counts the entries of resources with a price and no address, by place, and repeats none of their text."""
+    entries = _list(doc.get("resources"))
+    at = [n for n, r in enumerate(entries, 1) if isinstance(r, dict)
+          and any(k in r for k in (*PRICE_FIELDS, "amount", "accepts"))
+          and not any(isinstance(r.get(k), str) and r[k].strip() for k in ADDRESS_FIELDS)]
+    if not at:
+        return None
+    places = ", ".join(map(str, at[:10])) + (" and more" if len(at) > 10 else "")
+    return (f"{len(at)} of {len(entries)} entries in resources state{'s' if len(at) == 1 else ''} a price and no address "
+            f"(place {places}), so nobody can tell what the price is for")
+
+
 def _atomic(v: Any) -> bool:
     return isinstance(v, str) and _ATOMIC.fullmatch(v) is not None
 
@@ -735,6 +752,8 @@ def check_well_known(wk: Json, target: str, offers: list[Any]) -> list[CheckResu
             probs.append(f"listed resource {u!r} is not HTTPS on this host or a subdomain of it")
     if doc.get("resources") is not None and _strip(target) not in {_strip(u) for u in urls}:
         probs.append(f"the paid URL {_strip(target)} is not listed in resources")
+    if (nameless := _prices_without_address(doc)) is not None:
+        probs.append(nameless)
     live = [a for a in offers if isinstance(a, dict)]
     compared = []
     priced = False
@@ -753,6 +772,8 @@ def check_well_known(wk: Json, target: str, offers: list[Any]) -> list[CheckResu
             matched.append(t)
         compared.append(row)
     detail: Json = {"manifest": wk["url"], "listed": len(urls), "terms_compared": compared, "problems": probs[:20]}
-    if live and not priced:
+    if not isinstance(doc.get("resources"), list) and not urls and not compared:   # XC-439
+        detail["note"] = "nothing was compared: the manifest has no list under resources"
+    elif live and not priced:
         detail["note"] = _price_note(doc, target, matched)
     return [result(P10, not probs, detail, severity="warning")]

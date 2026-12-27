@@ -1,0 +1,76 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "A refusal by `/verify` or `/settle` gives a reason: an amount that is too low, another recipient, nothing signed, another network",
+ "fix": "docs/FIXES.md#f46",
+ "failed_ids": [
+  "F46"
+ ],
+ "regression": {
+  "control": "py:tests.test_facilitator_command.Says.test_the_sound_one_passes_all_three",
+  "faulty": "py:tests.test_facilitator_command.Says.test_a_refusal_without_a_reason_is_warned",
+  "expect_failed": [
+   "F46"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F46",
+   "check": "A refusal by `/verify` or `/settle` gives a reason: an amount that is too low, another recipient, nothing signed, another network",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "cases": {
+     "<member 1, 21 characters>": {
+      "http": 200,
+      "said": "<text, 7 characters>",
+      "invalidReason": null
+     },
+     "<member 2, 21 characters>": {
+      "http": 200,
+      "said": "<text, 7 characters>",
+      "errorReason": null
+     },
+     "<member 3, 25 characters>": {
+      "http": 200,
+      "said": "<text, 7 characters>",
+      "invalidReason": null
+     },
+     "<member 4, 25 characters>": {
+      "http": 200,
+      "said": "<text, 7 characters>",
+      "errorReason": null
+     },
+     "<member 5, 22 characters>": {
+      "http": 200,
+      "said": "<text, 7 characters>",
+      "invalidReason": null
+     },
+     "<member 6, 22 characters>": {
+      "http": 200,
+      "said": "<text, 7 characters>",
+      "errorReason": null
+     },
+     "<member 7, 23 characters>": {
+      "http": 200,
+      "said": "<text, 7 characters>",
+      "invalidReason": null
+     },
+     "<member 8, 23 characters>": {
+      "http": 200,
+      "said": "<text, 7 characters>",
+      "errorReason": null
+     }
+    },
+    "error": "refused without a reason: one_unit_less /verify, one_unit_less /settle, another_recipient /verify, another_recipient /settle, nothing_signed /verify, nothing_signed /settle, another_network /verify, another_network /settle"
+   }
+  }
+ ]
+}

@@ -1,6 +1,7 @@
 // C1, a client never hands a 402 to its caller as a success. Each client runs against the stock @x402/express retry
 // server (ts/example/retry-server.ts, no fault) behind the facilitator double on loopback, on Solana devnet and Base
 // Sepolia. The controls pass; the faulty build is caught.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startDouble } from "../src/double.js";

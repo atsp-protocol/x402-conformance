@@ -35,6 +35,7 @@ import { payShared, redeemShared, SharedPayments } from "./shared-payments.js";
 import { BusyError, queueFromEnv, targetHost, type RunQueue } from "./queue.js";
 import { BUSY, REFUSAL_META, facts, refusal, sendRefusal } from "./refusal.js";
 import { GATED, R24_LABEL, fetchPermission, notAllowed, type Permission } from "./permission.js";
+import { QUOTED } from "./tools.js";
 import {
   checkDiscovery, checkPaymentRequired, D1, explain, funnelFooter, makeReport, probeMalformedHeader, probeUnpaidHead,
   R16A, type Result, type Via,
@@ -351,7 +352,7 @@ export function registerPaidTool(mcp: McpServer, tier: PaidTier, caller?: { arri
     title: "x402 Full External Assessment (paid, testnet)",
     description: `${ASSESSMENT} It sends the URL one unpaid GET, and one GET per origin for its permission record at ` +
       "/.well-known/x402-conformance-permission.json; without a record R16a, R24 and D1 are not run, with the reason. " +
-      `Paid through x402 on ${tier.config.networks.join(" or ")} (testnet USDC only); it never pays the target.`,
+      `Paid through x402 on ${tier.config.networks.join(" or ")} (testnet USDC only); it never pays the target.${QUOTED}`,
     inputSchema: {
       url: z.string().describe("The paid URL, http or https"),
       facilitator: z.string().optional().describe("A facilitator base URL, to check its discovery endpoints"),

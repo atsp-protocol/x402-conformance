@@ -1,25 +1,18 @@
 // XC-252: probe --full exposes the route-and-double library checks through the CLI; the Action has a full input.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import net from "node:net";
 import { execFile } from "node:child_process";
 import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { freePort } from "./ports.js";
 
 const CLI = new URL("../src/cli.js", import.meta.url).pathname;
 const SERVER = new URL("../example/server.js", import.meta.url).pathname;
 const ACTION = new URL("../../../action.yml", import.meta.url).pathname;
 
-function freePort(): Promise<number> {
-  return new Promise((ok, fail) => {
-    const s = net.createServer();
-    s.once("error", fail);
-    s.listen(0, "127.0.0.1", () => { const p = (s.address() as net.AddressInfo).port; s.close(() => ok(p)); });
-  });
-}
-// Two ports for one run: the server's and the facilitator double's. freePort() closes its socket before the probe binds,
-// so two calls can return the same port; ask again until they differ.
+// Two ports for one run: the server's and the facilitator double's.
 async function twoPorts(): Promise<[number, number]> {
   const a = await freePort();
   for (let i = 0; i < 20; i++) { const b = await freePort(); if (b !== a) return [a, b]; }
@@ -46,7 +39,7 @@ function resultIds(r: Run, out: string): Set<string> {
   return new Set(results.map((x: any) => String(x.check).split(" ")[0]));
 }
 
-test("probe --full runs R12, R16, R17, R18, R23, R27, R28, R30 and R35 against the bundled example server", async () => {
+test("probe --full runs R12, R16, R17, R18, R23, R27, R28, R30, R35 and R50 against the bundled example server", async () => {
   const [port, dport] = await twoPorts();
   const out = join(tmpdir(), `x402-cli-full-${process.pid}.json`);
   try {
@@ -54,7 +47,7 @@ test("probe --full runs R12, R16, R17, R18, R23, R27, R28, R30 and R35 against t
       "--start", `PORT=${port} EXAMPLE_NETWORK=eip155:84532 node ${SERVER}`, "--full",
       "--port", String(dport), "--network", "eip155:84532", "--out", out]);
     const ids = resultIds(r, out);
-    for (const id of ["R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30", "R35"]) {
+    for (const id of ["R12", "R16", "R17", "R18", "R23", "R27", "R28", "R30", "R35", "R50"]) {
       assert.ok(ids.has(id), `missing ${id}: ${[...ids].join(",")}\n${why(r)}`);
     }
   } finally { rmSync(out, { force: true }); }

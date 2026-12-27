@@ -1,4 +1,4 @@
-// A resource server for B1-B3, the batch-settlement scheme, on Solana devnet or Base Sepolia. One paid GET route,
+// A resource server for B1-B4, the batch-settlement scheme, on Solana devnet or Base Sepolia. One paid GET route,
 // /api, at most 1000 atomic units a request (the actual charge is 700), plus a redemption run, redeem(), that claims
 // the stored vouchers through the facilitator in batches of at most two channels (one claim /settle per batch).
 //
@@ -7,41 +7,55 @@
 // maxClaimableAmount is the charged total plus the per-request amount (anything else gets a corrective 402), runs the
 // handler, then commits the charge. A redemption run claims each channel's latest voucher above what it has already
 // claimed and reports one item per channel. Every payload is checked with the facilitator's /verify first.
-// BATCH_FAULT shows what B1-B3 catch:
+// THE receiverAuthorizer SIGNS THE CLAIMS that a facilitator relays: it has to be an address whose key you hold, or nothing can be claimed. Here it is
+// the pay-to address (pay-to.ts). BATCH_FAULT shows what B1-B4 catch:
+//   any_form             checks a voucher's signature itself, takes every form that recovers to the payer's key, and doesn't ask /verify for
+//                        it: one in a form that the contract can't recover is served, and its claim will be refused (B1, EVM alone)
 //   accept_replay        takes any voucher whose amount is within the channel's latest, so a spent voucher is served
 //                        again (B1)
 //   claim_every_voucher  claims every voucher it ever stored, not only each channel's latest, and never records a claim
 //                        (B2)
+//   skips_withdrawing    goes on serving a channel whose payer is taking the deposit back, and leaves it out of every redemption run (B4)
 //   drop_failed          records a failed batch's channels as claimed and reports them claimed (B3)
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import { recoverTypedDataAddress } from "viem";
 import { decodePaymentSignatureHeader, encodePaymentRequiredHeader, encodePaymentResponseHeader } from "@x402/core/http";
+import { DOUBLE_FEE_PAYER } from "../src/double.js";
+import { payToFor } from "./pay-to.js";
 
 export const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 export const BASE_SEPOLIA = "eip155:84532";
-export const BATCH_FAULTS = ["accept_replay", "claim_every_voucher", "drop_failed"] as const;
+export const BATCH_FAULTS = ["accept_replay", "claim_every_voucher", "drop_failed", "any_form", "skips_withdrawing"] as const;
 export type BatchFault = "" | (typeof BATCH_FAULTS)[number];
 export const PER_REQUEST = 1000n;
 export const CHARGE = 700n;
 
-interface ChannelState { charged: bigint; latest: bigint; claimed: bigint; vouchers: bigint[]; payer: string }
+interface ChannelState { charged: bigint; latest: bigint; claimed: bigint; vouchers: bigint[]; payer: string; withdrawing?: boolean }
 export interface RedeemItem { channelId: string; ok: boolean; maxClaimableAmount?: string; error?: string }
 export interface BatchServer {
   base: string; handled: number; channels: Map<string, ChannelState>;
   redeem(): Promise<RedeemItem[]>; close(): Promise<void>;
 }
 
+/** any_form: whether the voucher's signature recovers to the payer's key, in whatever form it is written. */
+const recoversToPayer = async (network: string, pl: any): Promise<boolean> => (await recoverTypedDataAddress({
+  domain: { name: "x402 Batch Settlement", version: "1", chainId: Number(network.split(":")[1]), verifyingContract: "0x4020074e9dF2ce1deE5A9C1b5c3f541D02a10003" },
+  types: { Voucher: [{ name: "channelId", type: "bytes32" }, { name: "maxClaimableAmount", type: "uint128" }] }, primaryType: "Voucher",
+  message: { channelId: pl.voucher.channelId, maxClaimableAmount: BigInt(pl.voucher.maxClaimableAmount) }, signature: pl.voucher.signature,
+}).catch(() => "")).toLowerCase() === String(pl.channelConfig?.payerAuthorizer).toLowerCase();
+
 export async function startBatchServer(facilitatorUrl: string, fault: BatchFault = "", network = DEVNET,
     port = 0): Promise<BatchServer> {
   const evm = network === BASE_SEPOLIA;
   const accepted = evm
     ? { scheme: "batch-settlement", network, amount: String(PER_REQUEST), asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-      payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", maxTimeoutSeconds: 300,
-      extra: { receiverAuthorizer: "0x000000000000000000000000000000000000dEaD", withdrawDelay: 900, name: "USDC",
+      payTo: payToFor(BASE_SEPOLIA), maxTimeoutSeconds: 300,
+      extra: { receiverAuthorizer: payToFor(BASE_SEPOLIA), withdrawDelay: 900, name: "USDC",
         version: "2" } }
     : { scheme: "batch-settlement", network, amount: String(PER_REQUEST), asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
-      payTo: "11111111111111111111111111111112", maxTimeoutSeconds: 300,
-      extra: { feePayer: "11111111111111111111111111111111", receiverAuthorizer: "SysvarRent111111111111111111111111111111111",
+      payTo: payToFor(network), maxTimeoutSeconds: 300,
+      extra: { feePayer: DOUBLE_FEE_PAYER, receiverAuthorizer: payToFor(network),
         withdrawDelay: 900, tokenProgram: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" } };
   const resource = { url: "", description: "batch-settlement example", mimeType: "application/json" };
   const channels = new Map<string, ChannelState>();
@@ -53,7 +67,7 @@ export async function startBatchServer(facilitatorUrl: string, fault: BatchFault
   const state: BatchServer = { base: "", handled: 0, channels, close: async () => {},
     redeem: async () => {
       const due = [...channels.entries()].filter(([, c]) => fault === "claim_every_voucher" ? c.vouchers.length > 0
-        : c.latest > c.claimed);
+        : c.latest > c.claimed && !(fault === "skips_withdrawing" && c.withdrawing));
       const rows = due.flatMap(([id, c]) => fault === "claim_every_voucher"
         ? c.vouchers.map((v) => ({ channelId: id, maxClaimableAmount: String(v) }))
         : [{ channelId: id, maxClaimableAmount: String(c.latest) }]);
@@ -103,9 +117,12 @@ export async function startBatchServer(facilitatorUrl: string, fault: BatchFault
       return required("invalid_payload");
     }
     try {
-      const v = await facilitator("/verify", p, accepted);
+      const ownCheck = fault === "any_form" && evm && pl.type === "voucher";
+      const v = ownCheck ? { isValid: await recoversToPayer(network, pl), invalidReason: "invalid_batch_settlement_evm_voucher_signature" }
+        : await facilitator("/verify", p, accepted);
       if (v?.isValid !== true) return required(String(v?.invalidReason ?? "invalid_payload"));
       let c = channels.get(id);
+      if (c && Number(v.extra?.withdrawRequestedAt ?? 0) > 0) c.withdrawing = true;
       if (!c && pl.type !== "deposit") return required("invalid_batch_settlement_channel_not_found");
       const charged = c?.charged ?? 0n;
       const fresh = max === charged + PER_REQUEST;

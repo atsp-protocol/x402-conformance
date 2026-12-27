@@ -1,5 +1,7 @@
 // R14: a crash between a successful /settle and the response. The crash server runs as a real subprocess: the probe
 // SIGKILLs its process group at the crash point and starts it again with the same store file.
+import { answered, offers402 } from "./answered.js";
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -13,24 +15,14 @@ import { freePort, withPorts } from "./ports.js";
 import piHttp from "node:http";
 import type { AddressInfo as PiAddress } from "node:net";
 import * as piCodec from "@x402/core/http";
+import { fixUrl } from "../src/fix-page.js";
+import { behind as relayed } from "../src/upstream.js";
 
 const CLI = new URL("../src/cli.js", import.meta.url).pathname;
 const SERVER = new URL("../example/crash-server.js", import.meta.url).pathname;
 
-async function up(url: string): Promise<void> {
-  let last = "no response";
-  for (let i = 0; i < 100; i++) {
-    try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(1000) });
-      last = `HTTP ${r.status}${r.headers.has("payment-required") ? " with PAYMENT-REQUIRED" : ""}`;
-      // The example server binds its port before facilitator discovery has necessarily completed.
-      // A listening socket (or its temporary 503) is not readiness: wait for the actual unpaid 402 offer.
-      if (r.status === 402 && r.headers.has("payment-required")) return;
-    } catch (e) { last = String(e); }
-    await new Promise((ok) => setTimeout(ok, 100));
-  }
-  throw new Error(`crash server did not become payment-ready at ${url}; last response: ${last}`);
-}
+/** The example binds its port before it has asked its payment service: ready is the unpaid offer, not an open port or its first 503. */
+const up = (url: string): Promise<Response> => answered(url, { ready: offers402 });
 
 /** Starts the crash server under a SpawnedServer, runs R0-R10 and R14 against it, and returns both. */
 async function run(fault: string, network: string) {
@@ -64,7 +56,8 @@ describe("R14 crash between settle and response", { concurrency: true }, () => {
       for (const p of ["settle", "response"]) {
         assert.equal(point(d, p).first_attempt, "no response (server killed)");
         assert.equal(point(d, p).settlements, 1);
-        assert.equal(point(d, p).settle_calls_after_restart, 0);
+        // Killed during /settle it asks once more since 2.2.0, as docs/FIXES.md says under R14, and hears "duplicate"; killed later it has its record.
+        assert.equal(point(d, p).settle_calls_after_restart, p === "settle" ? 1 : 0);
         assert.equal(point(d, p).payment_identifier, "sent");
       }
       // Killed during /settle, it never heard the outcome: it refuses and names the payment for reconciliation.
@@ -110,6 +103,37 @@ describe("R14 crash between settle and response", { concurrency: true }, () => {
   });
 });
 
+// XC-451: asking /settle again after a crash is no fault by itself. What counts is one settlement, and a buyer who isn't sent away with nothing.
+test("R14 control: a server that asks again after a crash, hears duplicate and delivers passes", async () => {
+  for (const net of [DEVNET, BASE_SEPOLIA]) {
+    const { r14, d } = await run("asks_again", net);
+    assert.equal(r14.pass, true, JSON.stringify(r14, null, 1));
+    assert.deepEqual([point(d, "settle").settle_calls_after_restart, point(d, "settle").settlements, point(d, "settle").after_restart.outcome], [1, 1, "delivered"]);
+  }
+});
+test("R14 control: a server that asks again and answers 409 with the name of the payment passes", async () => {
+  const { r14, d } = await run("asks_again_names", BASE_SEPOLIA);
+  assert.equal(r14.pass, true, JSON.stringify(r14, null, 1));
+  assert.deepEqual([point(d, "settle").settle_calls_after_restart, point(d, "settle").after_restart.status], [1, 409]);
+});
+test("R14 catches a server that asks again after a crash and refuses without naming the payment", async () => {
+  const { r14, d } = await run("asks_again_silent", BASE_SEPOLIA);
+  assert.equal(r14.pass, false);
+  assert.equal(point(d, "settle").after_restart.outcome, "refused, nothing surfaced");
+});
+test("R14 catches the stock server that forgets the payment and answers 402", async () => {
+  const double = await startDouble(0), port = await freePort(), url = `http://127.0.0.1:${port}/paid`;
+  const srv = new SpawnedServer(`node ${new URL("../example/server.js", import.meta.url).pathname}`, { ...process.env, X402_FACILITATOR_URL: double.url,
+    PORT: String(port), EXAMPLE_NETWORK: BASE_SEPOLIA, EXAMPLE_FAULT: "forgets" }, "ignore");
+  srv.start();
+  try {
+    await up(url);
+    const [r14] = await probeCrash(url, double, srv, { deadlineMs: 10_000, upMs: 20_000 });
+    assert.equal(r14.pass, false);
+    assert.equal(point(r14.detail, "settle").after_restart.outcome, "asked to pay again");
+  } finally { srv.stop(); await double.close(); }
+});
+
 describe("R14 from the CLI", { concurrency: true }, () => {
   const cli = (args: string[], env: Record<string, string> = {}): Promise<{ code: number; out: string; err: string }> =>
     new Promise((ok) => {
@@ -136,9 +160,9 @@ describe("R14 from the CLI", { concurrency: true }, () => {
       const r14 = doc.results.find((x: any) => x.check.startsWith("R14"));
       assert.equal(r14.pass, code === 0, JSON.stringify(r14, null, 1));
       assert.equal(r14.profile, "resilience");
-      assert.ok(r14.fix.endsWith("FIXES.md#r14"));
-      assert.equal(doc.results.length, 12, "R0-R10 and R14");
-      assert.equal(lastDoc(r.out).results.length, 12);
+      assert.ok(r14.fix.endsWith(fixUrl("R14")));
+      assert.equal(doc.results.length, 13, "R0-R10, R37 and R14");
+      assert.equal(lastDoc(r.out).results.length, 13);
     }
   });
   test("R14 the CLI crashes and restarts a server it did not start with --crash-kill and --crash-restart", async () => {
@@ -195,7 +219,7 @@ async function piProxy(upstream: string, opts: { rewrite?: boolean; strict?: boo
     const headers: Record<string, string> = {};
     for (const [k, v] of Object.entries(rq.headers)) if (typeof v === "string" && !["host", "connection"].includes(k)) headers[k] = v;
     let r: Response;
-    try { r = await fetch(new URL(rq.url ?? "/", target), { method: rq.method, headers, redirect: "manual" }); } catch {
+    try { r = await fetch(relayed(rq.url, target), { method: rq.method, headers, redirect: "manual" }); } catch {
       res.writeHead(502); return res.end();
     }
     const out: Record<string, string> = {};
@@ -258,3 +282,15 @@ for (const net of [DEVNET, BASE_SEPOLIA]) {
     } finally { await p.close(); srv.stop(); await double.close(); }
   });
 }
+
+test("the probe's kill is over when every process of the server is gone, not when its shell is", async () => {
+  // the server under the shell holds half a gigabyte, so the system takes a moment to put it away
+  const srv = new SpawnedServer(`node -e "globalThis.b=[];for(let i=0;i<8;i++)b.push(Buffer.alloc(64<<20,1));setInterval(()=>{},1e6)" & wait`, process.env, "ignore");
+  for (let n = 0; n < 5; n++) {
+    srv.start();
+    await new Promise((ok) => setTimeout(ok, 1200));
+    const group = srv.child!.pid!;
+    await srv.kill();
+    assert.throws(() => process.kill(-group, 0), "a process of the killed server is still there");
+  }
+});

@@ -1,0 +1,66 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "An offer whose `amount` is a word, a JSON number or missing is refused before the chain is asked about the payment",
+ "fix": "docs/FIXES.md#f47",
+ "failed_ids": [
+  "F47"
+ ],
+ "regression": {
+  "control": "py:tests.test_facilitator_command.Says.test_the_sound_one_passes_all_three",
+  "faulty": "py:tests.test_facilitator_command.Says.test_a_malformed_amount_that_reaches_the_chain_or_is_taken_is_warned",
+  "expect_failed": [
+   "F47"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F47",
+   "check": "An offer whose `amount` is a word, a JSON number or missing is refused before the chain is asked about the payment",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "cases": {
+     "<member 1, 14 characters>": {
+      "http": 200,
+      "refused": true,
+      "chain_asked": 1
+     },
+     "<member 2, 14 characters>": {
+      "http": 200,
+      "refused": true,
+      "chain_asked": 1
+     },
+     "<member 3, 16 characters>": {
+      "http": 200,
+      "refused": true,
+      "chain_asked": 1
+     },
+     "<member 4, 16 characters>": {
+      "http": 200,
+      "refused": true,
+      "chain_asked": 1
+     },
+     "<member 5, 17 characters>": {
+      "http": 200,
+      "refused": true,
+      "chain_asked": 1
+     },
+     "<member 6, 17 characters>": {
+      "http": 200,
+      "refused": true,
+      "chain_asked": 1
+     }
+    },
+    "error": "the chain was asked first: a_word /verify, a_word /settle, a_number /verify, a_number /settle, no_amount /verify, no_amount /settle"
+   }
+  }
+ ]
+}

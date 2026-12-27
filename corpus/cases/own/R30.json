@@ -32,7 +32,7 @@
     "network": "eip155:84532",
     "settled": {
      "status": 200,
-     "payment_response": "eyJzdWNjZXNzIjp0cnVlLCJwYXllciI6IjB4YWMzOTRhMjllZTM4ZjQzNzVhOTNjYjM4OGRiOGY4ZGY2MzI1MzdhZSIsInRyYW5zYWN0aW9uIjoiIiwibmV0d29yayI6ImVpcDE1NTo4NDUzMiJ9",
+     "payment_response": "<text, 148 characters>",
      "decoded": {
       "success": true,
       "payer": "<redacted>",

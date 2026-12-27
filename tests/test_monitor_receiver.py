@@ -246,6 +246,26 @@ console.log(JSON.stringify(out));
         self.assertEqual((r["gone"], r["alarm"]), ([], None), "an id that sent nothing for 35 days is gone whole")
         self.assertEqual((r["broken"], r["stays"], r["unseen"], r["last"], r["many"]), (True, 1, 0, [], 1))
 
+    def test_one_key_may_read_and_delete_thirty_times_a_minute_and_an_ask_leaves_nothing_behind(self) -> None:
+        r = world("""
+const out = {}, n = (l, s) => l.filter((x) => x.status === s).length;
+await post();
+const asks = []; for (let i = 0; i < 31; i++) asks.push(await ask("GET", { key: KEY }));
+out.asks = [n(asks, 200), asks[30].status, asks[30].retry, asks[30].json.ran, asks[30].json.not_done];
+const gone = await ask("DELETE", { key: KEY }); out.gone = [gone.status, gone.json.not_done, gone.store];
+out.posts = (await post()).status;                       // a report is counted by itself
+out.other = (await ask("GET", { key: OTHER_KEY })).status;   // and so is every other key
+const theirs = held().filter(([name]) => name !== ID && name !== "new-ids"); out.left = theirs.map((x) => [x[1], x[2]]);
+await go(60000); out.next = [(await ask("GET", { key: KEY })).status, await total()];
+out.deleted = (await ask("DELETE", { key: KEY })).status;
+console.log(JSON.stringify(out));
+""")
+        self.assertEqual(r["asks"], [30, 429, "60", False, "the counts were not read"])
+        self.assertEqual(r["gone"], [429, "the counts were not deleted", "no-store"])
+        self.assertEqual((r["posts"], r["other"], r["left"]), (204, 200, [[[], None]]),
+                         "an id that never reported holds nothing")
+        self.assertEqual((r["next"], r["deleted"]), ([200, 2], 204))
+
     def test_an_id_over_its_limit_and_a_new_id_over_the_days_limit_are_answered_429_and_known_ids_go_on(self) -> None:
         r = world("""
 const id = (n) => n.toString(16).padStart(64, "0"), out = {};
@@ -391,8 +411,8 @@ class Pages(unittest.TestCase):
         doc = json.loads(read("docs/site/openapi.json"))
         ops = doc["paths"]["/monitor"]
         self.assertEqual({m: sorted(op["responses"]) for m, op in ops.items()}, {
-            "post": ["204", "400", "404", "413", "429", "503"], "get": ["200", "401", "404", "503"], "delete": ["204", "401",
-              "404", "503"]})
+            "post": ["204", "400", "404", "413", "429", "503"], "get": ["200", "401", "404", "429", "503"],
+            "delete": ["204", "401", "404", "429", "503"]})
         schema = ops["post"]["requestBody"]["content"]["application/json"]["schema"]
         self.assertEqual(sorted(schema["properties"]), ["counts", "format", "id", "not_confirmed"])
         self.assertEqual(sorted(schema["properties"]["counts"]["items"]["properties"]), sorted([*FIELDS, "count"]))

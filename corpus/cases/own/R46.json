@@ -1,0 +1,48 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "`/verify` and `/settle` are asked in the form of version 2: `x402Version` 2 beside the payment, `amount` as a string in the requirements",
+ "fix": "docs/FIXES.md#r46",
+ "failed_ids": [
+  "R46"
+ ],
+ "regression": {
+  "control": "ts:R46 to R48 control: the small example server, the stock examples and the hardened one pass",
+  "faulty": "ts:R46 catches a server that asks its payment service with version 1's names",
+  "expect_failed": [
+   "R46"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R46",
+   "check": "`/verify` and `/settle` are asked in the form of version 2: `x402Version` 2 beside the payment, `amount` as a string in the requirements",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "asked": [
+     "<text, 7 characters>",
+     "<text, 7 characters>"
+    ],
+    "wrong": [
+     "<text, 42 characters>",
+     "<text, 64 characters>",
+     "<text, 42 characters>",
+     "<text, 64 characters>"
+    ],
+    "error": "the payment service was asked in another form than version 2's: /verify: no x402Version beside the payment; /verify: maxAmountRequired, version 1's name, in place of amount; /settle: no x402Version beside the payment; /settle: maxAmountRequired, version 1's name, in place of amount",
+    "basis": "V2 7.1 and 7.2 show the body of both requests, and no sentence says what a service does with another form: a warning"
+   }
+  }
+ ]
+}

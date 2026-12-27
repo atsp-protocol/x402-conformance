@@ -26,6 +26,10 @@ import { VERSION } from "./report.js";
 /** The networks a client run pays on. */
 export const CLIENT_NETWORKS = [BASE_SEPOLIA, DEVNET] as const;
 
+/** What the suite's own seller is paid at, on 127.0.0.1 behind the double: no payment to it ever reaches a chain. */
+const SELLER_PAY_TO: Record<string, string> = { [BASE_SEPOLIA]: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+  [DEVNET]: "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin" };
+
 /** The run plan, as tools/maintainer_run.py writes it from the row. */
 export interface ClientPlan {
   /** maintainer.client.run: the command's words. */
@@ -118,7 +122,7 @@ export async function runClientChecks(plan: ClientPlan, opts: ClientRunOptions =
   // Named through a variable, so a build that ships ts/src alone (the suite's own image, the npm package) compiles.
   const sellerModule = "../example/retry-server.js";
   const { startRetryServer } = await import(sellerModule) as { startRetryServer:
-    (facilitatorUrl: string, fault: "", network: string) => Promise<{ url: string; close: () => Promise<void> }> };
+    (facilitatorUrl: string, fault: "", network: string, port: number, payTo: string) => Promise<{ url: string; close: () => Promise<void> }> };
   const guard = opts.guard ?? writeGuards();
   const key = throwawayKey(plan.network);
   const client = processClient(plan.run, { key, network: plan.network, maxAtomic: plan.max_amount_atomic, guard,
@@ -129,7 +133,7 @@ export async function runClientChecks(plan: ClientPlan, opts: ClientRunOptions =
   const refused: GuardEntry[] = [];
   for (const c of checks) {
     const double = await startDouble(0);
-    const seller = await startRetryServer(double.url, "", plan.network);
+    const seller = await startRetryServer(double.url, "", plan.network, 0, SELLER_PAY_TO[plan.network]);
     const before = readGuardLog(guard).length;
     let r: Result;
     try {

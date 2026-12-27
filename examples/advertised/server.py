@@ -1,5 +1,6 @@
 """A stand-in seller for docs/ADVERTISED.md: two paid addresses, and the short one its old docs still name. It asks for
-payment and never takes one.
+payment and never takes one. The address it names, as advertised.json does, is one for tests: anybody can have its key,
+so your own shop and your own list name your own.
 
     python3 examples/advertised/server.py
     x402conf resource --advertised examples/advertised/advertised.json --fail-on-error
@@ -13,6 +14,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PRICES = {"/v1/report": "10000", "/v1/quote": "2000", "/report": "10000"}
 
+# the address of the key sha256("x402-conformance: an address for tests")
+PAY_TO = "0x789Df09f16803E86c01b6DF944eDB852504a1510"
+
 
 class Seller(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
@@ -21,7 +25,7 @@ class Seller(BaseHTTPRequestHandler):
         if amount:
             offer = {"scheme": "exact", "network": "eip155:84532", "amount": amount, "maxTimeoutSeconds": 60,
                      "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-                     "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "extra": {"name": "USDC", "version": "2"}}
+                     "payTo": PAY_TO, "extra": {"name": "USDC", "version": "2"}}
             required = {"x402Version": 2, "error": "Payment required",
                         "resource": {"url": f"http://{self.headers.get('host')}{self.path}", "description": "A report",
                                      "mimeType": "application/json"}, "accepts": [offer]}

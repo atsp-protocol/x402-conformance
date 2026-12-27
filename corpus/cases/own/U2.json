@@ -30,24 +30,24 @@
    "severity": "error",
    "detail": {
     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
-    "max": "10000",
+    "max": "<text, 5 characters>",
     "status": 200,
     "served": true,
     "settles": [
      {
       "type": "deposit",
-      "amount": "10000"
+      "amount": "<text, 5 characters>"
      },
      {
       "type": "claim",
-      "amount": "3000"
+      "amount": "<text, 4 characters>"
      }
     ],
     "reported": {
-     "amount": "10000",
+     "amount": "<text, 5 characters>",
      "transaction": "<redacted>"
     },
-    "error": "PAYMENT-RESPONSE reports 10000, the settle charged 3000"
+    "error": "PAYMENT-RESPONSE reports <number>, the settle charged <number>"
    }
   }
  ]

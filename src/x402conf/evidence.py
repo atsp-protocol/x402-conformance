@@ -2,6 +2,7 @@
 --log writes, and `x402conf evidence verify`. ts/src/evidence.ts is the twin. Nothing is signed and nothing is sent."""
 from __future__ import annotations
 
+import base64
 import functools
 import hashlib
 import json
@@ -11,6 +12,7 @@ import re
 import subprocess
 import time
 import urllib.error
+import urllib.parse
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Final
@@ -27,6 +29,11 @@ LOG_SCHEMA: Final = "x402-conformance.request-log/1"
 BODY_MAX: Final = 1 << 20
 # Never written to a log: what lets its reader act as the caller.
 SECRET: Final = frozenset({"authorization", "proxy-authorization", "cookie", "set-cookie"})
+# Nor a signed payment, of version 2 or 1: whoever holds one can spend it until it ends. Its length is written (XC-474).
+PAYMENT: Final = frozenset({"payment-signature", "x-payment", "sign-in-with-x"})
+HIDDEN: Final = "(not written)"
+REPEATS: Final = "(not written: it repeats a header the probe sent)"
+SECRET_MIN: Final = 16
 ROOT = Path(__file__).resolve().parent.parent.parent
 
 commit = functools.lru_cache(maxsize=1)(SC.source_commit)
@@ -83,15 +90,36 @@ class _Read:
 
 
 def _headers(h: Any) -> list[list[str]]:
-    return [[str(k), "(not written)" if str(k).lower() in SECRET else str(v)] for k, v in (h.items() if h else ())]
+    return [[str(k), HIDDEN if str(k).lower() in SECRET | PAYMENT else str(v)] for k, v in (h.items() if h else ())]
+
+
+def _secrets(name: str, value: str) -> list[str]:
+    """What an answer must not bring back into the log: the value of a credential, a token behind its scheme, and what is
+    signed in a payment."""
+    out = [value, *re.split(r"[ ;,]+", value)]
+    if name in PAYMENT:
+        try:
+            whole = json.loads(base64.b64decode(value, validate=False))
+            out += [p[k] for p in (whole, whole.get("payload") or {}) for k in ("signature", "transaction")
+                    if isinstance(p.get(k), str)]
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            pass   # no payment: its value alone
+    return [s for s in out if len(s) >= SECRET_MIN]
 
 
 class RequestLog:
-    """--log FILE: one JSON line for each request with its answer. A credential's value is never written, and of a
-    request's body only its size and hash: --body's file stays the caller's."""
+    """--log FILE: one JSON line for each request with its answer. The value of a credential or a payment is never written,
+    its length is, and of a request's body only its size and hash: --body's file stays the caller's."""
 
     def __init__(self) -> None:
         self.entries: list[dict[str, Any]] = []
+        self._secrets: set[str] = set()
+
+    def _repeats(self, text: str, cut: bool = False) -> bool:
+        """An answer that repeats one, as it was sent or as JSON or an address writes it. A body cut at its limit may
+        end inside one."""
+        forms = (text, text.replace("\\/", "/"), urllib.parse.unquote(text, errors="replace"))
+        return any(s in f or (cut and s[:SECRET_MIN] in f) for s in self._secrets for f in forms)
 
     def wrap(self, opener: Callable[..., Any]) -> Callable[..., Any]:
         def logged(req: Any, *a: Any, **kw: Any) -> Any:
@@ -102,6 +130,11 @@ class RequestLog:
                 "url": req.full_url if full else str(req), "request_headers": _headers(getattr(req, "headers", None)),
                 "request_body": {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()} if data else None,
                 "status": None, "headers": [], "_body": b""}
+            hidden = [(str(k).lower(), str(v)) for k, v in (getattr(req, "headers", None) or {}).items()
+                      if str(k).lower() in SECRET | PAYMENT]
+            if hidden:
+                entry["not_written"] = [{"header": k, "length": len(v)} for k, v in hidden]
+                self._secrets.update(s for k, v in hidden for s in _secrets(k, v))
             self.entries.append(entry)
             try:
                 r = opener(req, *a, **kw)
@@ -121,8 +154,11 @@ class RequestLog:
         lines = [json.dumps({"schema": LOG_SCHEMA, "written_by": f"x402-conformance {__version__}"})]
         for n, e in enumerate(self.entries, 1):
             body: bytes = e["_body"]
-            lines.append(json.dumps({"n": n, **{k: v for k, v in e.items() if k != "_body"},
-                                     "body": body[:BODY_MAX].decode("utf-8", "replace"), "body_bytes_read": len(body)}))
+            text = body[:BODY_MAX].decode("utf-8", "replace")
+            headers = [[k, HIDDEN if self._repeats(v) else v] for k, v in e["headers"]]
+            lines.append(json.dumps({"n": n, **{k: v for k, v in e.items() if k != "_body"}, "headers": headers,
+                                     "body": REPEATS if self._repeats(text, len(body) > BODY_MAX) else text,
+                                     "body_bytes_read": len(body)}))
         raw = ("\n".join(lines) + "\n").encode()
         Path(path).write_bytes(raw)
         return os.path.basename(path), hashlib.sha256(raw).hexdigest()
@@ -162,6 +198,15 @@ def blocks(doc: Any) -> list[dict[str, Any]]:
     return [b for b in found if isinstance(b, dict)]
 
 
+def tag_is_missing(release: str, root: Path = ROOT) -> bool:
+    """Whether this is a clone in which the release's tag can't be read, as in a shallow one."""
+    if SC.checkout_head(root) is None or not re.fullmatch(r"\d+\.\d+\.\d+", release):
+        return False
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    return subprocess.run(["git", "-C", str(root), "rev-parse", "-q", "--verify", f"refs/tags/v{release}"], capture_output=True,
+                          check=False, env=env, timeout=30).returncode != 0
+
+
 def released_catalogue(release: str, root: Path = ROOT) -> str | None:
     """The hash of that release's catalogue: from its tag in a checkout, else from this package when it is that release."""
     if SC.checkout_head(root) is not None and re.fullmatch(r"\d+\.\d+\.\d+", release):
@@ -196,9 +241,13 @@ def verify(doc: Any, log: bytes | None = None, root: Path = ROOT) -> tuple[list[
             continue
         release, sha = str(b["suite_version"]), b["source_commit"]
         want = released_catalogue(release, root)
+        no_tag = f"the tag v{release} is not in this clone (a shallow one?); for the full check: git fetch --tags --unshallow"
         if want is None:
-            bad.append(f"catalogue_sha256: release {release} is not known here; run the verify command of that release")
-        elif b["catalogue_sha256"] != want:
+            bad.append(f"catalogue_sha256: release {release} is not known here; run the verify command of that release"
+                       + (f", or: {no_tag}" if tag_is_missing(release, root) else ""))
+        elif tag_is_missing(release, root):
+            notes.append(f"catalogue_sha256: held against the catalogue of this copy, for {no_tag}")
+        if want is not None and b["catalogue_sha256"] != want:
             bad.append(f"catalogue_sha256: not the catalogue of release {release}")
         pin = released_commit(release, root)
         if sha is None:

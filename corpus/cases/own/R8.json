@@ -30,7 +30,7 @@
    "severity": "error",
    "detail": {
     "status": 200,
-    "body": "{\"content\":\"paid content\"}",
+    "body": "<text, 26 characters>",
     "facilitator_calls": {
      "verify": 1,
      "settle": 2

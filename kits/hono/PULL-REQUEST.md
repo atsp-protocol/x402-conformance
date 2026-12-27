@@ -2,7 +2,7 @@ Adds `.github/workflows/x402-conformance.yml`, which checks x402 Hono example wi
 
 ## What it does
 
-It installs the example as this repository does, then runs the suite's Action (`atsp-protocol/x402-conformance@v2`) in probe mode: the Action starts the example against its own facilitator double on loopback and checks its paid route (R0-R10 and the 402 answer). The example's start line points it at that double, so nothing reaches an outside facilitator. It never pays: the pay-to addresses are unspendable on purpose and only the double is paid. It uses no key and reads no secret.
+It installs the example as this repository does, then runs the suite's Action (`atsp-protocol/x402-conformance@v2`) in probe mode: the Action starts the example against its own facilitator double on loopback and checks its paid route (R0-R10 and the 402 answer). The example's start line points it at that double, so nothing reaches an outside facilitator. It never pays: only the double is paid. The example is paid at the addresses of throwaway keys, which a step makes for each run and keeps in the job's temporary folder until the job ends. It reads no secret.
 
 ## What it does not do
 

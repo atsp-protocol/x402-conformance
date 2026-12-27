@@ -4,7 +4,7 @@
  "via": "corpus-build",
  "kind": "resource-server",
  "target": "loopback",
- "expected": "A payment for one request never unlocks another on a real resource server: a payment for the cheap route is refused on the expensive one (R11a), an altered `payTo`, asset or network is refused before `/settle` (R11b), the cheaper method's (R11c) or query's (R11d) payment is refused on the dearer one, an encoded separator, dot segment or double encoding in a parameter never reaches a paid handler unpaid (R11e), and sign-in-with-x access is recorded for the route that was priced and settled (R11f)",
+ "expected": "A payment for one request never unlocks another on a real resource server: a payment for the cheap route is refused on the expensive one (R11a), an altered `payTo`, asset or network is refused before `/settle` (R11b), the cheaper method's (R11c) or query's (R11d) payment is refused on the dearer one, an encoded separator, dot segment or double encoding in a parameter, or below a free address the seller names, never reaches a paid handler unpaid (R11e; the paid content sold for less there is a warning), and sign-in-with-x access is recorded for the route that was priced and settled (R11f)",
  "fix": "docs/FIXES.md#r11",
  "failed_ids": [
   "R11"
@@ -16,16 +16,16 @@
    "R11"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "typescript",
   "sdk": "@x402/core",
-  "sdk_version": "2.34.0"
+  "sdk_version": "2.35.0"
  },
  "results": [
   {
    "id": "R11",
-   "check": "A payment for one request never unlocks another on a real resource server: a payment for the cheap route is refused on the expensive one (R11a), an altered `payTo`, asset or network is refused before `/settle` (R11b), the cheaper method's (R11c) or query's (R11d) payment is refused on the dearer one, an encoded separator, dot segment or double encoding in a parameter never reaches a paid handler unpaid (R11e), and sign-in-with-x access is recorded for the route that was priced and settled (R11f)",
+   "check": "A payment for one request never unlocks another on a real resource server: a payment for the cheap route is refused on the expensive one (R11a), an altered `payTo`, asset or network is refused before `/settle` (R11b), the cheaper method's (R11c) or query's (R11d) payment is refused on the dearer one, an encoded separator, dot segment or double encoding in a parameter, or below a free address the seller names, never reaches a paid handler unpaid (R11e; the paid content sold for less there is a warning), and sign-in-with-x access is recorded for the route that was priced and settled (R11f)",
    "status": "unsupported",
    "severity": "error",
    "detail": {

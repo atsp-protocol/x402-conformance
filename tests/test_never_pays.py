@@ -1,6 +1,7 @@
 """XC-366: the pages say what the suite never pays with, and name the one command that pays test funds."""
 from __future__ import annotations
 
+import ast
 import contextlib
 import io
 import json
@@ -25,6 +26,14 @@ LIMIT = re.compile(r"real (money|funds)|mainnet|test funds", re.I)
 CHAIN = re.compile(r"createSolanaRpc|sendTransaction|sendRawTransaction|sendAndConfirm|createWalletClient|createPublicClient|"
                    r"JsonRpcProvider|api\.(devnet|testnet|mainnet-beta)\.solana\.com|sepolia\.base\.org|getGenesisHash|"
                    r"eth_sendRaw")
+# The generated list of the words that a shared case may hold: it names such calls and makes none. It stands once in each of
+# two files, where tools/corpus_build.py --check holds it to the words; anywhere else such marks hide nothing.
+WORD_LIST = re.compile(r"(?:#|//) XC-445, written by .*?(?:#|//) XC-445 end", re.S)
+WORD_FILES = ("src/x402conf/cli.py", "ts/src/corpus.ts")
+
+
+def reaches_a_chain(rel: str, text: str) -> bool:
+    return bool(CHAIN.search(WORD_LIST.sub("", text, count=1) if rel in WORD_FILES else text))
 
 
 def pages() -> Iterator[tuple[str, str]]:
@@ -74,9 +83,25 @@ class NeverPays(unittest.TestCase):
     def test_the_command_the_pages_name_is_the_only_one_that_pays_funds_on_a_chain(self) -> None:
         reach = {p.relative_to(ROOT).as_posix() for d in ("src/x402conf", "ts/src", "ts/mcp/src") for p in (ROOT / d).rglob("*")
                  if p.suffix in (".py", ".ts", ".mjs", ".js") and "node_modules" not in p.parts
-                 and CHAIN.search(p.read_text(encoding="utf-8"))}
+                 and reaches_a_chain(p.relative_to(ROOT).as_posix(), p.read_text(encoding="utf-8"))}
         self.assertTrue(reach, "the pattern finds the code that does reach a chain")
-        self.assertEqual({r for r in reach if not r.startswith("src/x402conf/devnet/")}, set())
+        # XC-457: the stand-ins for a chain answer these calls themselves on loopback; they hold nothing that could pass one on
+        stand_in, solana = "src/x402conf/chain_double.py", "src/x402conf/svm_double.py"
+        self.assertEqual({r for r in reach if not r.startswith("src/x402conf/devnet/")}, {stand_in, solana})
+        text = (ROOT / solana).read_text(encoding="utf-8")   # it has no server of its own: it answers through the other one
+        took = {(n.module or "." * n.level if isinstance(n, ast.ImportFrom) else "", a.name)
+                for n in ast.walk(ast.parse(text)) if isinstance(n, ast.Import | ast.ImportFrom) for a in n.names}
+        self.assertEqual({m for m, name in took if m not in ("", "chain_double")}, {"__future__", "typing", "."})
+        self.assertEqual({name for m, name in took if m in ("", ".")}, {"base64", "hashlib", "struct", "time", "svm"})
+        self.assertNotRegex(text, r"urlopen|HTTPS?Connection|create_connection|socket|subprocess|__import__|https?://")
+        text = (ROOT / stand_in).read_text(encoding="utf-8")
+        took = {(n.module or "." * n.level if isinstance(n, ast.ImportFrom) else "", a.name)
+                for n in ast.walk(ast.parse(text)) if isinstance(n, ast.Import | ast.ImportFrom) for a in n.names}
+        self.assertEqual(took, {("", "json"), ("", "threading"), ("", "time"), ("__future__", "annotations"), ("typing", "Any"),
+                                ("http.server", "BaseHTTPRequestHandler"), ("http.server", "ThreadingHTTPServer"),
+                                (".", "eip712")}, "nothing that can send, and of the suite only what hashes")
+        self.assertNotRegex(text, r"urlopen|HTTPS?Connection|create_connection|socket|subprocess|__import__|https://(?!eips)")
+        self.assertRegex(text, r'ThreadingHTTPServer\(\("127\.0\.0\.1", ')
         used = [p.name for p in (ROOT / "src" / "x402conf").glob("*.py")
                 if re.search(r"^\s*(from|import) (x402conf)?\.devnet", p.read_text(encoding="utf-8"), re.M)]
         self.assertEqual(used, ["cli.py"], "one door leads to it")
@@ -88,6 +113,13 @@ class NeverPays(unittest.TestCase):
             cli.main(["devnet", "--help"])
         self.assertEqual(end.exception.code, 0)
         self.assertIn("--facilitator", out.getvalue())
+
+    def test_the_word_lists_marks_hide_a_call_nowhere_else(self) -> None:
+        block = "# XC-445, written by a tool\nsendTransaction\n# XC-445 end\n"
+        self.assertFalse(reaches_a_chain(WORD_FILES[0], block))
+        for rel, text in ((WORD_FILES[0], block * 2), (WORD_FILES[0], block + "sendTransaction()"),
+                          ("src/x402conf/pacing.py", block)):
+            self.assertTrue(reaches_a_chain(rel, text), (rel, text))
 
     def test_the_action_and_the_reusable_workflow_never_run_that_command(self) -> None:
         runs = re.compile(r"x402conf(\.cli)?[\"']?\s+devnet\b|x402conf\.devnet|devnet[./]runner")

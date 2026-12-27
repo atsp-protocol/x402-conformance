@@ -1056,9 +1056,11 @@
    "state": "checks, no run on record",
    "checks": [
     "P7",
+    "R55",
     "U1",
     "U2",
-    "U3"
+    "U3",
+    "U4"
    ]
   },
   {
@@ -1067,7 +1069,8 @@
    "checks": [
     "B1",
     "B2",
-    "B3"
+    "B3",
+    "B4"
    ]
   }
  ],
@@ -1082,7 +1085,11 @@
    "state": "checks, no run on record",
    "checks": [
     "X1",
-    "X2"
+    "X2",
+    "X3",
+    "X4",
+    "X5",
+    "X6"
    ]
   },
   {
@@ -1120,7 +1127,9 @@
    "name": "sign-in-with-x",
    "state": "checks, no run on record",
    "checks": [
+    "C22",
     "R11f",
+    "R11i",
     "W1",
     "W2",
     "W3"

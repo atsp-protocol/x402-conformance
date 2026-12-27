@@ -1,10 +1,11 @@
 // R18, a pending, late or unanswered settlement: a server on @x402/core behind the facilitator double on loopback, on
 // Solana devnet and Base Sepolia. The control ends every case explicit and reconcilable; each faulty build is caught.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
-import { encodePaymentResponseHeader } from "@x402/core/http";
+import { decodePaymentSignatureHeader, encodePaymentResponseHeader } from "@x402/core/http";
 import { HTTPFacilitatorClient, x402HTTPResourceServer, x402ResourceServer } from "@x402/core/server";
 import type { HTTPAdapter } from "@x402/core/server";
 import { ExactSvmScheme } from "@x402/svm/exact/server";
@@ -34,7 +35,7 @@ async function run(fault: PendingFault, network: string, path = "/paid") {
 // pendingIn "payment-response" (XC-137): the pending answer names the transaction only in a PAYMENT-RESPONSE header, as
 // a settlement response with success false; its body carries the error and no transaction.
 async function startServeOnceServer(facilitatorUrl: string, network: string, serveOnUnanswered = false,
-    pendingIn: "body" | "payment-response" | "payment-response-wrong" = "body") {
+    pendingIn: "body" | "payment-response" | "payment-response-wrong" = "body", repeat: "refuse" | "stored" | "settle" = "refuse") {
   const rs = new x402ResourceServer(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 }));
   const evm = network === BASE_SEPOLIA;
   if (evm) rs.register(BASE_SEPOLIA, new ExactEvmScheme());
@@ -46,7 +47,7 @@ async function startServeOnceServer(facilitatorUrl: string, network: string, ser
       price: { asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", amount: "10000" } };
   const app = new x402HTTPResourceServer(rs, { "GET /paid": { accepts, description: "serve-once control" } } as any);
   await app.initialize();
-  const delivered = new Set<string>();
+  const delivered = new Set<string>(), stored = new Map<string, [Record<string, string>, unknown]>();
   const seen = new Set<string>();
   const out = { served: 0 };
   const server = http.createServer(async (rq, res) => {
@@ -70,7 +71,8 @@ async function startServeOnceServer(facilitatorUrl: string, network: string, ser
       if (r.type === "no-payment-required") return send(404, {}, { error: "not found" });
       if (r.type === "payment-error") return send(r.response.status, r.response.headers, r.response.body);
       const key = paymentRef(r.paymentPayload.payload);
-      if (delivered.has(key)) return send(402, {}, { error: "already delivered", payment: key });
+      if (repeat === "stored" && stored.has(key)) return send(200, ...stored.get(key)!);
+      if (repeat !== "settle" && delivered.has(key)) return send(402, {}, { error: "already delivered", payment: key });
       const resend = seen.has(key);
       seen.add(key);
       let s: any;
@@ -94,7 +96,8 @@ async function startServeOnceServer(facilitatorUrl: string, network: string, ser
       }
       out.served++;
       delivered.add(key);
-      return send(200, s.headers ?? {}, { content: "paid content", serial: out.served, payment: key });
+      stored.set(key, [s.headers ?? {}, { content: "paid content", serial: out.served, payment: key }]);
+      return send(200, ...stored.get(key)!);
     } catch (e) {
       send(500, {}, { error: String(e).slice(0, 200) });
     }
@@ -120,7 +123,7 @@ function neverCompleteLateSettle(double: Double): Double {
 for (const [name, net] of NETS) {
   test(`R18 settled never served: a server that refuses the lost answer and every retry, naming the payment, while the double settled it, fails, ${name}`,
     async () => {
-      const { r, d, served, double } = await run("", net);
+      const { r, d, served, double } = await run("asks_for_ever", net);
       assert.equal(r.pass, false, JSON.stringify(r, null, 1));
       const c = d.late_success;
       assert.equal(c.successful_settles, 1, "the double completed the lost settlement");
@@ -133,7 +136,8 @@ for (const [name, net] of NETS) {
       assert.equal(d.pending_then_success.successful_settles, 1);
       for (const x of d.pending_until_deadline.answers) { assert.equal(x.status, 402); assert.equal(x.surfaced, true); }
       assert.equal(served, 1, "the handler served once, for scenario 1's payment only");
-      assert.equal(double.successes.length, 2, "one success per settled payment: scenario 1's and the lost one");
+      const comeAgain = Object.keys(d.refused_when_it_comes_again).length;   // scenario 4 loses one answer for each word
+      assert.equal(double.successes.length, 2 + comeAgain, "one success per settled payment: scenario 1's and the lost ones");
     });
   test(`R18 control: a server that refuses while pending, names the payment, and serves once when final, a lost answer's duplicate included, passes, ${name}`,
     async () => {
@@ -244,5 +248,137 @@ for (const [name, net] of NETS) {
     const { r } = await run("", net, "/free");
     assert.equal(r.pass, false);
     assert.equal(r.status, "unsupported");
+  });
+}
+
+// XC-451: what "once" means is R2's own rule (XC-398): one settlement, one answer, which may be given again from its record.
+async function repeats(network: string, repeat: "stored" | "settle") {
+  const double = await startDouble(0), s = await startServeOnceServer(double.url, network, false, "body", repeat);
+  try {
+    const [r] = await probePending(s.url, double, { network });
+    return { r, d: r.detail as any };
+  } finally { await s.close(); await double.close(); }
+}
+test("R18 control: the stored answer of one settlement given each time passes", async () => {
+  for (const [, net] of NETS) {
+    const { r, d } = await repeats(net, "stored");
+    assert.equal(r.pass, true, JSON.stringify(r, null, 1));
+    assert.deepEqual([d.late_success.served, d.late_success.successful_settles, d.late_success.answered_from_record], [2, 1, true]);
+  }
+});
+test("R18 catches a second settlement after a lost answer", async () => {
+  for (const [, net] of NETS) {
+    const { r, d } = await repeats(net, "settle");
+    assert.equal(r.pass, false);
+    assert.match(d.error, /served more than once for one payment: the server called \/settle 2 times for one payment; a second served answer is not the first one/);
+  }
+});
+test("R18 catches settled and never served", async () => {
+  for (const [, net] of NETS) {
+    const { r, d } = await run("asks_for_ever", net);
+    assert.equal(r.pass, false);
+    assert.equal(d.late_success.outcome, "settled, never served");
+  }
+});
+test("the pending example's sound build passes R18: a duplicate without a transfer gets a 409 that names the payment", async () => {
+  for (const [, net] of NETS) {
+    const { r, d } = await run("", net);
+    assert.equal(r.pass, true, JSON.stringify(r, null, 1));
+    assert.equal(d.late_success.outcome, "settled, not served, named");
+    assert.deepEqual([d.late_success.lost.status, d.late_success.retry.status, d.late_success.again.status], [402, 409, 409]);
+  }
+});
+
+// What real facilitators say of a payment that comes again after its settlement: they refuse it at /verify, in words of their own. The double
+// says yes there, so R18 can't see what this example answers then.
+async function facilitatorThatLosesTheAnswer(word: string, network: string): Promise<{ url: string; settled: () => number; close(): Promise<void> }> {
+  const { createServer } = await import("node:http"), { paymentRef } = await import("../src/crash.js");
+  const seen = new Set<string>();
+  const server = createServer(async (q, s) => {
+    const say = (body: unknown) => s.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
+    if (q.url === "/supported") return void say({ kinds: [{ x402Version: 2, scheme: "exact", network, extra: { feePayer: "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin" } }],
+      extensions: [], signers: {} });
+    let text = "";
+    try { for await (const c of q) text += c; } catch { return; }
+    const name = paymentRef(JSON.parse(text).paymentPayload.payload).toLowerCase();   // a chain knows no capitals
+    if (q.url === "/verify") return void say(seen.has(name) ? { isValid: false, invalidReason: word } : { isValid: true, payer: "" });
+    seen.add(name);
+    q.socket.destroy();   // settled, and the answer is lost
+  });
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  return { url: `http://127.0.0.1:${(server.address() as any).port}`, settled: () => seen.size,
+    close: () => new Promise((ok) => { server.closeAllConnections(); server.close(() => ok()); }) };
+}
+
+for (const network of [DEVNET, BASE_SEPOLIA]) {
+  test(`a payment whose settlement got no answer is never answered with a new offer, whatever /verify says of it later, ${network}`, async () => {
+    const { decodePaymentRequiredHeader, decodePaymentSignatureHeader, encodePaymentSignatureHeader } = await import("@x402/core/http"), { freshPayload } = await import("../src/retry.js");
+    for (const word of ["invalid_exact_evm_nonce_already_used", "invalid_exact_evm_payload_authorization_valid_before", "a word nobody has heard"]) {
+      const f = await facilitatorThatLosesTheAnswer(word, network), s = await startPendingServer(f.url, "", network);
+      try {
+        const required: any = decodePaymentRequiredHeader((await fetch(s.url)).headers.get("payment-required")!), accepted = required.accepts[0];
+        const pay = () => encodePaymentSignatureHeader({ x402Version: 2, resource: required.resource, accepted, payload: freshPayload(accepted) } as any);
+        const ask = (header: string) => fetch(s.url, { headers: { "PAYMENT-SIGNATURE": header } });
+        const mine = pay();
+        for (let n = 0; n < 4; n++) {
+          const r = await ask(mine), body: any = await r.json();
+          assert.equal(r.headers.get("payment-required"), null, `${word}, request ${n + 1}: a new offer`);
+          assert.ok(typeof body.payment === "string" && body.payment.length > 10, `${word}, request ${n + 1}: the payment is named`);
+          assert.equal(r.status, n ? 409 : 402);
+        }
+        // the same payment in other words: its fields turned round, its hex in capitals. It is the same money, and gets no offer either
+        const p: any = decodePaymentSignatureHeader(mine), a = p.payload.authorization;
+        if (a) {
+          p.payload = { authorization: { ...Object.fromEntries(Object.entries(a).reverse()), nonce: "0x" + a.nonce.slice(2).toUpperCase() }, signature: p.payload.signature };
+          const r = await ask(encodePaymentSignatureHeader(p));
+          assert.deepEqual([r.status, r.headers.get("payment-required")], [409, null], `${word}: respelled`);
+        }
+        assert.equal(f.settled(), 1);
+        assert.equal(s.served, 0);
+      } finally { await s.close(); await f.close(); }
+    }
+  });
+}
+
+for (const network of [DEVNET, BASE_SEPOLIA]) {
+  test(`R18 warns of a new offer for a settled payment that the facilitator refuses at /verify, and fails nothing by it, ${network}`, async () => {
+    const { warningsOf } = await import("../src/report.js"), { OFFERS_AGAIN } = await import("../src/pending.js"), { createServer } = await import("node:http");
+    const { fetchNoFollow } = await import("../src/nofollow.js");
+    // where the offer comes: in the header of every refusal; one request after the first refusal; in the body alone
+    // and a shop that asks /settle again itself, without /verify, and lets go of the payment on that answer, or keeps it
+    for (const how of ["none", "every", "one later", "body", "settle", "settle, sound"]) {
+      const makesAnOffer = !["none", "settle, sound"].includes(how), double = await startDouble(0), s = await startPendingServer(double.url, "", network), refused = new Map<string, number>();
+      const offer = (await fetch(s.url)).headers.get("payment-required")!;
+      // the sound example, and in front of it one that puts the route's offer on every refusal of a payment it knows
+      const front = createServer(async (q, r) => {
+        if (how.startsWith("settle") && double.refusesSettled !== undefined) {
+          const sent = String(q.headers["payment-signature"]), paymentPayload = decodePaymentSignatureHeader(sent), name = paymentRef(paymentPayload.payload);
+          const { errorReason } = await (await fetch(`${double.url}/settle`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ x402Version: 2, paymentPayload, paymentRequirements: paymentPayload.accepted }) })).json() as any;
+          refused.set(sent, (refused.get(sent) ?? 0) + 1);
+          const letsGo = how === "settle" && errorReason === double.refusesSettled;
+          r.writeHead(letsGo ? 402 : 409, letsGo ? { "payment-required": offer } : {}).end(JSON.stringify({ payment: name, errorReason }));
+          return;
+        }
+        const up = await fetchNoFollow(s.url, { method: q.method, headers: q.headers["payment-signature"] ? { "PAYMENT-SIGNATURE": String(q.headers["payment-signature"]) } : {} });
+        const headers = Object.fromEntries([...up.headers].filter(([k]) => !["content-length", "connection", "transfer-encoding"].includes(k)));
+        const body = Buffer.from(await up.arrayBuffer()), late = up.status === 409 && double.refusesSettled !== undefined, sig = String(q.headers["payment-signature"]);
+        if (late) refused.set(sig, (refused.get(sig) ?? 0) + 1);
+        const offers = up.status === 409 && (how === "every" || (late && (how === "body" || (how === "one later" && refused.get(sig)! > 1))));
+        r.writeHead(offers ? 402 : up.status, { ...headers, ...(offers && how !== "body" ? { "payment-required": offer } : {}) })
+          .end(offers && how === "body" ? JSON.stringify({ ...JSON.parse(Buffer.from(offer, "base64").toString()), was: body.toString() }) : body);
+      });
+      await new Promise<void>((ok) => front.listen(0, "127.0.0.1", ok));
+      try {
+        const [r] = await probePending(`http://127.0.0.1:${(front.address() as AddressInfo).port}/paid`, double, { network });
+        // the shop in front makes an offer of a 409 of the third scenario too: that fails R18 by itself; without it the example passes
+        assert.equal(r.pass, how !== "every", JSON.stringify(r.detail).slice(0, 900));
+        assert.deepEqual(warningsOf([r]).map((w) => w.warning), makesAnOffer ? [OFFERS_AGAIN] : [], how);
+        const seen = Object.values((r.detail as any).refused_when_it_comes_again) as any[];
+        assert.equal(seen.length, network === DEVNET ? 2 : 3);
+        for (const a of seen) assert.deepEqual([a.served, a.surfaced, a.offer === true], [false, true, makesAnOffer], how);
+        for (const n of refused.values()) assert.equal(n, !makesAnOffer ? 3 : how === "one later" ? 2 : 1, `${how}: three times, and no more once the offer is seen`);
+        assert.equal(double.refusesSettled, undefined, "the double is left as it was found");
+      } finally { front.closeAllConnections(); await new Promise<void>((ok) => front.close(() => ok())); await s.close(); await double.close(); }
+    }
   });
 }

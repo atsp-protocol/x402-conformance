@@ -26,10 +26,10 @@ from __future__ import annotations
 import argparse
 import base64
 import http.server
-import io
 import json
 import os
 import re
+import shlex
 import shutil
 import socket
 import ssl
@@ -38,7 +38,6 @@ import sys
 import tempfile
 import threading
 import time
-import unittest
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
@@ -46,6 +45,9 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import mutation_matrix  # noqa: E402
+
 SCHEMA = "x402-conformance.catalog-walk/1"
 TESTNET = {"x402conf devnet": "needs a testnet payment"}
 # These grade a build of the suite's own, a conforming one unless it is told otherwise: a result is enough.
@@ -150,7 +152,9 @@ def list_problems(catalog: dict[str, Any], commands: dict[str, dict[str, list[st
         out += [f"{i}: `{sub}` grades it and does not list it" for i in sorted(real - set(ids))]
     for command, ids in sorted(graded.items()):
         sub = command.split(" --")[0]
-        own = ids if command == sub else ids - graded.get(sub, set())   # with a flag: what the flag adds
+        # with a flag: what the flag adds to the command without it, and with two flags what the second adds to the first
+        less = [g for c, g in graded.items() if c != command and command.startswith(c + " ")]
+        own = ids - set().union(*less)
         out += [f"{i}: `{command}` grades it and the catalogue does not name that route"
                 for i in sorted(own - named.get(command, set()))]
     for command in sorted(set(named) - set(graded) - set(TESTNET)):
@@ -234,8 +238,9 @@ def py_proved(refs: set[str]) -> dict[str, bool]:
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
     out = {}
+    ran = mutation_matrix.ahead(refs)   # the ones that wait for programs of their own, side by side
     for ref in sorted(refs):
-        res = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(unittest.TestLoader().loadTestsFromName(ref[3:]))
+        res = ran[ref] if ref in ran else mutation_matrix.run_test(ref)
         out[ref] = res.testsRun == 1 and res.wasSuccessful() and not res.skipped
     return out
 
@@ -243,6 +248,9 @@ def py_proved(refs: set[str]) -> dict[str, bool]:
 # ---------------- the commands: each on a conforming and on a faulty build, on loopback ----------------
 CLI = ROOT / "ts" / "dist" / "src" / "cli.js"
 EXAMPLE = ROOT / "ts" / "dist" / "example"
+# What the examples are paid at in a walk (ts/test/test-pay-to.ts): without an address each start would make a key and keep it.
+PAY_TO = {"PAY_TO_EVM": "0x789Df09f16803E86c01b6DF944eDB852504a1510",
+          "PAY_TO_SOLANA": "2tTRG2oR3k7qkSNHqb7WjJAuFrKuL74ZAnodD6wtoz5N"}
 SEPOLIA = "eip155:84532"
 Said = tuple[set[str], set[str]]   # the checks a command passed, and those it failed
 
@@ -255,7 +263,11 @@ def said(doc: Any) -> Said:
     def walk(v: Any) -> None:
         if isinstance(v, dict):
             if isinstance(v.get("check"), str) and isinstance(v.get("pass"), bool):
-                if v.get("status") not in ("unsupported", "not_applicable", "not_run"):
+                detail = v.get("detail")
+                if isinstance(detail, dict) and detail.get("deprecated"):   # shown and counted nowhere; it ran all the same
+                    if detail.get("found") in ("pass", "fail"):
+                        (ok if detail["found"] == "pass" else bad).add(v["check"].split()[0])
+                elif v.get("status") not in ("unsupported", "not_applicable", "not_run"):
                     (ok if v["pass"] else bad).add(v["check"].split()[0])
             else:
                 for x in v.values():
@@ -269,18 +281,52 @@ def said(doc: Any) -> Said:
 
 
 def command(args: list[str], env: dict[str, str] | None = None) -> Said:
-    """Run one CLI command and read the JSON it writes. Exit 0 and 1 are results; anything else ends the walk."""
+    """Run one CLI command and read the JSON it writes. Exit 0 and 1 are results, and so is 2 where the run graded NOTHING
+    and says so in the report it still wrote; anything else ends the walk. A usage error has the code 2 as well: it
+    writes no report, or none with that verdict, and ends the walk as before."""
     svm = args[0] == "x402conf-svm"
     out = Path(tempfile.mkdtemp()) / "out.json"
     run = ["node", str(CLI), *args[1:], "--out", str(out)] if svm else [sys.executable, "-m", "x402conf", *args[1:]]
-    r = subprocess.run(run, cwd=ROOT, capture_output=True, text=True, timeout=150, env={**os.environ, **(env or {})})
-    if r.returncode not in (0, 1):
+    try:
+        r = subprocess.run(run, cwd=ROOT, capture_output=True, text=True, timeout=150,
+                           env={**os.environ, **PAY_TO, **(env or {})})
+    except subprocess.TimeoutExpired as e:   # its own words begin with the whole command, and a log that is cut loses why
+        raise SystemExit(f"catalog_walk: took longer than {e.timeout:.0f} s: {' '.join(args)}") from None
+    try:
+        doc = json.loads(out.read_text("utf-8")) if svm else json.loads(r.stdout[r.stdout.index("{"):])
+    except (OSError, ValueError):
+        doc = None
+    graded_nothing = r.returncode == 2 and isinstance(doc, dict) and doc.get("verdict") == "not_graded"
+    if doc is None or (r.returncode not in (0, 1) and not graded_nothing):
         raise SystemExit(f"catalog_walk: {' '.join(args)} exited {r.returncode}: {(r.stderr or r.stdout)[-400:]}")
-    return said(json.loads(out.read_text("utf-8")) if svm else json.loads(r.stdout[r.stdout.index("{"):]))
+    return said(doc)
 
 
-PORTS = iter(range(22000, 32000))
+# The test files run beside the commands, and ts/test/ports.ts hands them 20000 to 29999: none of those here. Each side looks
+# whether a port is free some time before its server takes it, so two that share a port would meet now and then.
+PORT_RANGE = range(30000, 32768)
+# four windows, and a walk takes 277 ports: a process claims one by a socket on its first port, kept as long as it lives
+PORT_WINDOW = 692
 PORTS_LOCK = threading.Lock()
+PORTS: list[int] = []       # what is left of this process's window
+CLAIM: list[socket.socket] = []
+
+
+def _claim() -> None:
+    """Two walks at once on one computer counted up from the same number, and took each other's ports."""
+    starts = PORT_RANGE[::PORT_WINDOW]
+    for i in range(len(starts)):
+        first, s = starts[(os.getpid() + i) % len(starts)], socket.socket()
+        try:
+            s.bind(("127.0.0.1", first))
+            s.listen(1)
+        except OSError:
+            s.close()
+            continue
+        CLAIM.append(s)
+        PORTS.extend(range(first + 1, first + PORT_WINDOW))
+        return
+    raise SystemExit(f"catalog_walk: {len(starts)} of these run on this computer already: no ports are left for one more")
 
 
 def free_port() -> int:
@@ -288,14 +334,17 @@ def free_port() -> int:
     port 0 (32768 and up on Linux, 49152 on macOS): a port taken from that range and let go could go to the probe's own
     facilitator double, which starts before the server and would then answer in its place, a false failure of R0."""
     with PORTS_LOCK:
-        for port in PORTS:
+        if not CLAIM:
+            _claim()
+        while PORTS:
+            port = PORTS.pop(0)
             with socket.socket() as s:
                 try:
                     s.bind(("127.0.0.1", port))
                 except OSError:
                     continue
             return port
-    raise SystemExit("catalog_walk: no free port between 22000 and 32000")
+    raise SystemExit(f"catalog_walk: this run has used its {PORT_WINDOW - 1} ports")
 
 
 # ---------------- x402conf-svm probe: it starts the server itself ----------------
@@ -323,6 +372,12 @@ def siwx(b: str) -> list[str]:
     return ["--siwx-cheap", f"{b}/siwx/cheap", "--siwx-expensive", f"{b}/siwx/expensive", "--network", SEPOLIA]
 
 
+def priced(b: str) -> list[str]:
+    """R11i: one path at two prices, by its query and by its method, with sign-in-with-x."""
+    return ["--by-query", f"{b}/generate?tier=basic,{b}/generate?tier=premium", "--by-method", f"{b}/item",
+            "--network", SEPOLIA]
+
+
 # XC-393: the checks that a library call alone reached: the command and its arguments, the example server that passes, and
 # the faulty build of each check. BASE is the server, CTL what it offers beside it (ts/test/start-example.ts), DIR a folder
 # with two request bodies.
@@ -331,7 +386,13 @@ UPTO = "x402conf-svm upto"
 ROUTE_CASES: tuple[tuple[str, str, list[str], dict[str, str]], ...] = (
     ("x402conf-svm probe --extended", "flow", ["--resource", "BASE/upfront", "--extended"], {"R19": "accept_any_flow"}),
     ("x402conf-svm probe --extended", "preempt", ["--resource", "BASE/paid", "--extended"], {"R21": "nonce_used_is_paid"}),
-    ("x402conf-svm probe --extended", "gap", ["--resource", "BASE/paid", "--extended"], {"R31": "accept_conflicting"}),
+    ("x402conf-svm probe --extended", "gap", ["--resource", "BASE/paid", "--extended"],
+     {"R31": "accept_conflicting", "R40": "letter_wall", "R41": "late_duplicate", "R43": "repeats_payment",
+      "R46": "old_names", "R47": "calls_it_uncertain", "R48": "payee_moves", "R49": "stops_after_a_bad_header"}),
+    ("x402conf-svm probe --extended", "after-sale", ["--resource", "BASE/report", "--extended"],
+     {"R44": "knows_by_nonce", "R45": "buyers_address"}),
+    ("x402conf-svm probe --goods-from", "stream", ["--resource", "BASE/report", "--goods-from", "39"],
+     {"R50": "settles_at_the_end"}),
     ("x402conf-svm probe --executed", "gap", ["--resource", "BASE/paid", "--executed", "CTL/executed"],
      {"R29": "handler_before_paywall"}),
     ("x402conf-svm probe --body-cheap", "gap", ["--resource", "BASE/paid", "--body-cheap", "DIR/cheap.json", "--body-dear",
@@ -339,19 +400,45 @@ ROUTE_CASES: tuple[tuple[str, str, list[str], dict[str, str]], ...] = (
     ("x402conf-svm probe --replica", "replicas", ["--resource", "BASE/report", "--replica", "SECOND/report"],
      {"R13": "own_memory"}),
     ("x402conf-svm probe --error-route", "delivery", ["--resource", "BASE/ok", "--error-route", "BASE/fail", "--redirect-route",
-                                                      "BASE/moved", "--throws-route", "BASE/throws"], {"R15": "settle_first"}),
+                                                      "BASE/moved", "--throws-route", "BASE/throws"],
+     {"R15": "settle_first", "R36": "settle_first"}),
     ("x402conf-svm probe --status-route", "status", ["--resource", "BASE/created", "--status-route", "201=BASE/created",
                                                      "--status-route", "202=BASE/accepted"], {"R22": "rewrite_200"}),
     ("x402conf-svm probe --fault-hook", "settle-fault", ["--resource", "BASE/paid", "--fault-hook", "BASE/fault"],
      {"R25": "drops_settled"}),
+    ("x402conf-svm probe --item-cheap", "order", ["--resource", "BASE/order?id=mug", "--method", "POST",
+      "--body", "DIR/empty.json",
+      "--item-cheap", "BASE/order?id=mug", "--item-cheap-body", "DIR/mug.json", "--item-dear", "BASE/order?id=car",
+      "--item-dear-body", "DIR/car.json"], {"R11h": "goods_from_body"}),
+    ("x402conf-svm probe --orders-url", "order", ["--resource", "BASE/order?id=mug", "--method", "POST",
+      "--body", "DIR/empty.json",
+      "--orders-url", "BASE/orders", "--orders-paid-says", '"status":"paid"'], {"R42": "writes_before_settle"}),
+    ("x402conf-svm probe --behind", "behind", ["--resource", "BASE/paid", "--behind", "SECOND/paid"],
+     {"R52": "first_line_alone"}),
+    ("x402conf-svm probe --chain-env --waits-for-blocks", "chain-six", ["--resource", "BASE/paid", "--chain-env", "RPC_URL",
+      "--proof-header", "X-PAYMENT-TX: {tx}", "--waits-for-blocks", "6"], {"R51": "waits_five"}),
+    ("x402conf-svm probe --chain-env", "chain", ["--resource", "BASE/paid", "--chain-env", "RPC_URL", "--proof-header",
+      "X-PAYMENT-TX: {tx}"], {"R53": "any_recipient"}),
+    ("x402conf-svm probe --effects-url", "order", ["--resource", "BASE/order?id=mug", "--method", "POST",
+      "--body", "DIR/empty.json", "--effects-url", "BASE/letters"], {"R54": "letter_before_settle"}),
+    ("x402conf-svm mcp --paid --arguments-nothing", "mcp", ["--url", "BASE/mcp", "--tool", "forecast", "--paid",
+      "--arguments-nothing", '{"city":"nowhere"}'], {"X3": "charges_for_nothing"}),
     (UPTO, "upto", ["--resource", "BASE/metered?units=2000"], {"U1": "no_cap", "U3": "upfront_flow"}),
-    (UPTO, "upto", ["--resource", "BASE/metered?units=500"], {"U2": "report_max"}),   # below the maximum: only there it differs
+    # below the maximum: only there U2 differs
+    (UPTO, "upto", ["--resource", "BASE/metered?units=500"], {"U2": "report_max", "U4": "serve_refused"}),
+    (UPTO, "escrow", ["--resource", "BASE/paid", "--error-route", "BASE/fail", "--throws-route", "BASE/throws"],
+     {"R55": "serves_refused"}),   # on Base Sepolia a charge for a failed handler is a warning alone
     ("x402conf-svm batch", "batch", ["--resource", "BASE/api"], {"B1": "accept_replay"}),
     ("x402conf-svm batch --redeem", "batch", ["--resource", "BASE/api", "--redeem", "REDEEM"],
-     {"B2": "claim_every_voucher", "B3": "drop_failed"}),
+     {"B2": "claim_every_voucher", "B3": "drop_failed", "B4": "skips_withdrawing"}),
     ("x402conf-svm siwx", "siwx", ["--resource", "BASE/report"],
      {"W1": "origin_from_host", "W2": "no_nonce_store", "W3": "no_time_window"}),
-    ("x402conf-svm mcp --paid", "mcp", ["--url", "BASE/mcp", "--tool", "forecast", "--paid"], {"X2": "serve_on_failure"}),
+    ("x402conf-svm mcp --paid", "mcp", ["--url", "BASE/mcp", "--tool", "forecast", "--paid"],
+     {"X2": "serve_on_failure", "X4": "buyers_price"}),
+    ("x402conf-svm mcp --paid --private-goods", "mcp", ["--url", "BASE/mcp", "--tool", "forecast", "--paid", "--private-goods"],
+     {"R44": "knows_by_signature"}),
+    ("x402conf-svm mcp --pays", "wallet", ["--url", "BASE/mcp", "--tool", "pay_for", "--pays", "--arguments",
+      '{"url":"{seller}"}'], {"X6": "any_site"}),
     ("x402conf-svm a2a", "a2a", ["--agent", "BASE/a2a", "--url", "BASE/generate"], {"G1": "stale_price"}),
     ("x402conf-svm discovery", "discovery", ["--url", "BASE"], {"D1": "v1_items"}),
 )
@@ -363,6 +450,8 @@ def route_case(label: str, kind: str, args: list[str], fault: str, extra: tuple[
     folder = Path(tempfile.mkdtemp())
     for tier in ("cheap", "pro"):
         (folder / f"{tier}.json").write_text(json.dumps({"tier": tier}), encoding="utf-8")
+    for name, held in (("empty", {}), ("mug", {"id": "mug"}), ("car", {"id": "car"})):
+        (folder / f"{name}.json").write_text(json.dumps(held), encoding="utf-8")
     redeem = f"node -e \"fetch('http://127.0.0.1:{control}/redeem').then(r=>r.text()).then(t=>console.log(t))\""
     said_as = {"BASE": f"http://127.0.0.1:{port}", "CTL": f"http://127.0.0.1:{control}", "SECOND": f"http://127.0.0.1:{second}",
                "DIR": str(folder), "REDEEM": redeem}
@@ -426,7 +515,7 @@ console.log(s.url);
 @contextmanager
 def example(module: str, start: str, fault: str) -> Iterator[str]:
     p = subprocess.Popen(["node", "--input-type=module", "-e", STARTER, str(ROOT / "ts" / "dist"), module, start, fault],
-                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={**os.environ, **PAY_TO})
     try:
         assert p.stdout and p.stderr
         url = p.stdout.readline().strip()
@@ -693,6 +782,23 @@ def offline() -> tuple[Said, dict[str, set[str]]]:
     return (builds["reference"][0], set().union(*failed.values())), failed
 
 
+# How many commands run at the same time. Most wait for a server, a limit or a pause of their own; a client run computes all
+# the time and takes the longest, and many of them at once run into the limit that each command has: with five and nine beside
+# the tests a client run took 107 to 116 s of its 150 at a runner's pace, and on a runner once more than that. With these: 71.
+CLIENTS, OTHERS = 3, 5
+
+
+def commands_apart() -> dict[str, Said]:
+    """run_all() in a process of its own, beside the tests: some of them change this process while they run."""
+    with tempfile.TemporaryDirectory() as d:
+        file = Path(d) / "commands.json"
+        r = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--commands", str(file)], cwd=ROOT,
+                           capture_output=True, text=True)
+        if r.returncode or not file.is_file():
+            raise SystemExit(f"catalog_walk: the commands ended with {r.returncode}: {(r.stderr or r.stdout)[-1200:]}")
+        return {label: (set(ok), set(bad)) for label, (ok, bad) in json.loads(file.read_text("utf-8")).items()}
+
+
 def run_all() -> dict[str, Said]:
     """Every command the catalogue's labels name, by its label's own words, with what its runs said together."""
     jobs: list[tuple[str, Callable[[], Said]]] = []
@@ -706,8 +812,11 @@ def run_all() -> dict[str, Said]:
     for fault in ("", "trust_client", "decoded_match", "refuse_paid"):
         job("x402conf-svm probe", probe, "binding-server", f"BINDING_FAULT={fault}", binding)
     job("x402conf-svm probe", probe, "binding-server", "BINDING_FAULT=", unpriced)
+    job("x402conf-svm probe", probe, "own-terms-server", "OWN_TERMS=serves_unasked", paid())   # R37
     for mode in ("fixed", "stock"):
         job("x402conf-svm probe", probe, "binding-server", f"SIWX_MODE={mode} EXAMPLE_NETWORK={SEPOLIA}", siwx)
+    for keeps in ("operation", "path"):   # R11i
+        job("x402conf-svm probe", probe, "binding-server", f"SIWX_KEEPS={keeps}", priced)
     for fault in ("", "memory_record"):
         job("x402conf-svm probe --crash", crash, fault)
     for fault in ("", "settle_both", "key_by_payment", "used_before_verify"):
@@ -727,12 +836,38 @@ def run_all() -> dict[str, Said]:
         for fault in ("", *faults.values()):
             job(label, route_said, label, kind, args, fault)
     # client: a client that does the right thing, and one faulty client for each check (XC-392, XC-416, XC-422)
-    for fault in ("", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C10", "C11", "C12"):
+    for fault in ("", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C10", "C11", "C12", "C13", "C14", "C15",
+                  "C16", "C17", "C18", "C19", "C21", "C22", "C23", "C24", "C27"):
         job("x402conf-svm client", command, ["x402conf-svm", "client", "--start",
                                              f"node {EXAMPLE.parent / 'test' / 'command-client.js'} {fault}".strip(),
-                                             "--holds", "payee,asset,scheme,amount,resource"])
+                                             "--holds", "payee,asset,scheme,amount,resource,total,cancel,origin"])
+    for build in ("own_two_alone", "follows_the_answer"):   # C25, of a client with a second address
+        job("x402conf-svm client --second-address-env", command, ["x402conf-svm", "client", "--start",
+                                             f"node {EXAMPLE.parent / 'test' / 'command-second-client.js'} {build}",
+                                             "--second-address-env", "OTHER_SHOP"])
+    for build in ("knows_its_yes", "anything_but_no"):   # C26, of a client that asks a service about its seller
+        job("x402conf-svm client --trust-env", command, ["x402conf-svm", "client", "--start",
+                                             f"node {EXAMPLE.parent / 'test' / 'command-trust-client.js'} {build}",
+                                             "--trust-env", "SELLER_WATCH",
+                                             "--trust-answer", str(ROOT / "ts" / "example" / "good-seller.json")])
+    for buyer in ("compares", "signs_the_text"):   # X5, of a client that buys a paid MCP tool
+        job("x402conf-svm client --mcp", command, ["x402conf-svm", "client", "--mcp", "--start",
+                                                   f"node {EXAMPLE.parent / 'test' / 'command-mcp-client.js'} {buyer}"])
     job("x402conf-svm demo", command, ["x402conf-svm", "demo"])
     job("x402conf demo", command, ["x402conf", "demo", "--json"])
+    # XC-457: a payment service on its owner's machine: a sound one, and one for each rule, so that each check is red once
+    def service(double: str, fault: str) -> Said:
+        port = free_port()   # taken when the run begins, and not minutes before, when this list is made
+        start = f"FAULT={fault} PORT={port} exec {shlex.quote(sys.executable)} tests/{double}.py"
+        return command(["x402conf", "facilitator", "--start", start, "--url", f"http://127.0.0.1:{port}"])
+
+    services = {"facilitator_double": ("", "signer", "amount", "token", "network", "duplicate", "vague", "binding", "commits",
+                                       "loose_number", "error", "supported_down", "bad_kinds", "early", "any_receipt",
+                                       "any_size", "mute", "shows_trace", "window", "pending_for_ever", "empty_is_fine"),
+                "facilitator_svm_double": ("", "two_transfers", "fee_payer")}   # Solana: F21 and F22 are asked there alone
+    for double, faults in services.items():
+        for fault in faults:
+            job("x402conf facilitator", service, double, fault)
 
     def read(module: str, start: str, fault: str, args: list[str]) -> Said:
         with example(module, start, fault) as url:
@@ -796,15 +931,16 @@ def run_all() -> dict[str, Said]:
             if not name.endswith(" live"):
                 job(name, command, [*name.split(), *url, takes_post, "--method", "POST", "--body", request])
                 job(name, command, [*name.split(), *url, refuses_post, "--method", "POST", "--body", request])
-            # XC-406. P17: a seller's list whose row is right, and one with the price the route had before
+            # XC-406. P17: a seller's list whose row is right, and one with the price the route had before, in both languages
+            if name.endswith(" resource"):
+                for amount in (OFFER["amount"], "1"):
+                    job(name, command, [*name.split(), "--advertised", advertised_list(lists, takes_post, amount)])
             if name == "x402conf resource":
                 # XC-379. watch grades the same GET; each run gets a state file of its own, so each is a first run
                 late = slow.enter_context(paid_402(first_wait=10.5))
                 for n, at in enumerate((f"{base}/paid", fat, other, late, bazaar, fields, wrong,
                                         *(c["url"] for c in cases if c["kind"] == "p"))):
                     job("x402conf watch", watched, at, str(Path(lists) / f"watch-{n}.json"))
-                for amount in (OFFER["amount"], "1"):
-                    job(name, command, [*name.split(), "--advertised", advertised_list(lists, takes_post, amount)])
             for c in cases:
                 # the Range's P6 header is 20 KB: Node reads no answer over 16 KB, and both TypeScript commands report
                 # that under P6 (XC-352). The header of fat_header above is the P6 case whose size they can measure.
@@ -813,11 +949,14 @@ def run_all() -> dict[str, Said]:
         for c in cases:
             if c["kind"] == "s":
                 job("x402conf live", command, ["x402conf", "live", c["url"]])
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            for (label, _), (ok, bad) in zip(jobs, pool.map(lambda j: j[1](), jobs), strict=True):
-                had = results.setdefault(label, (set(), set()))
-                had[0].update(ok)
-                had[1].update(bad)
+        kinds = [[j for j in jobs if (j[0] == "x402conf-svm client") is client] for client in (True, False)]
+        with ThreadPoolExecutor(max_workers=CLIENTS) as clients, ThreadPoolExecutor(max_workers=OTHERS) as others:
+            running = [pool.map(lambda j: j[1](), some) for pool, some in zip((clients, others), kinds, strict=True)]
+            for some, said_by in zip(kinds, running, strict=True):
+                for (label, _), (ok, bad) in zip(some, said_by, strict=True):
+                    had = results.setdefault(label, (set(), set()))
+                    had[0].update(ok)
+                    had[1].update(bad)
     return results
 
 
@@ -842,11 +981,17 @@ def ts_runs() -> str:
 def gather(catalog: dict[str, Any]) -> dict[str, Any]:
     refs = {r for c in catalog["checks"] for r in c["controls"] + c["faulty_builds"]}
     tests = {p.name: p.read_text("utf-8") for p in (ROOT / "ts" / "test").glob("*.ts")}
-    proved = {f"ts:{t}": good for t, good in ts_proved({r[3:] for r in refs if r.startswith("ts:")}, tests).items()}
-    proved.update(py_proved({r for r in refs if r.startswith("py:")}))
-    said, doubles = offline()
+    # four things that ask nothing of each other: three are programs of their own, and the fourth runs here
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        node = pool.submit(ts_proved, {r[3:] for r in refs if r.startswith("ts:")}, tests)
+        python = pool.submit(offline)
+        apart = pool.submit(commands_apart)
+        proved = py_proved({r for r in refs if r.startswith("py:")})
+        proved.update({f"ts:{t}": good for t, good in node.result().items()})
+        said, doubles = python.result()
+        commands = apart.result()
     exports = "".join((ROOT / "ts" / "src" / f).read_text("utf-8") for f in ("index.ts", "testing.ts"))
-    return {"proved": proved, "commands": {**run_all(), "x402conf offline": said}, "doubles": doubles,
+    return {"proved": proved, "commands": {**commands, "x402conf offline": said}, "doubles": doubles,
             "exported": {f for f in FUNCTION.findall(exports) if re.search(rf"export[^;]*\b{f}\b", exports)},
             "ts_tests": tests, "listed": listed()}
 
@@ -854,7 +999,12 @@ def gather(catalog: dict[str, Any]) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--out", help="also write the record here")
+    ap.add_argument("--commands", help=argparse.SUPPRESS)   # the walk's second process: the commands alone, into this file
     a = ap.parse_args(argv)
+    if a.commands:
+        made = {label: [sorted(ok), sorted(bad)] for label, (ok, bad) in run_all().items()}
+        Path(a.commands).write_text(json.dumps(made), encoding="utf-8")
+        return 0
     catalog = json.loads((ROOT / "agent" / "catalog.json").read_text("utf-8"))
     facts = gather(catalog)
     got = walk(catalog, facts)

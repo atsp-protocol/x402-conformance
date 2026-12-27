@@ -63,13 +63,14 @@ import argparse
 import base64
 import functools
 import hashlib
+import http.client
 import json
 import os
 import re
 import secrets
 import shlex
 import shutil
-import socket
+import signal
 import subprocess
 import sys
 import tempfile
@@ -195,18 +196,34 @@ def load_row(root: Path, slug: str) -> dict[str, Any]:
         row = json.loads(p.read_text(encoding="utf-8"))
     except ValueError:
         raise Refused("the row is not JSON") from None
+    why = row_refusal(row, slug)
+    if why:
+        raise Refused(why)
+    return dict(row)
+
+
+def row_refusal(row: object, slug: str) -> str:
+    """Why no maintainer run takes this row, or "" when one may. The ONE place that says it: load_row refuses by it, and
+    the listing form's check (tools/matrix_rows.py --from-issue) asks it before it tells a project that its row is valid:
+    a row that ticks the maintainer run and that this would refuse is not called valid there.
+
+    This is what EVERY kind of run refuses, whatever is arranged later. What one kind alone refuses is not asked here,
+    and the form can't know it: which kind a row gets is agreed with the project and written by a maintainer after the
+    form. Those refusals stay where they are and are said when that kind is arranged or run: an endpoint that is not a
+    plain https URL (live), a hosted facilitator without its operator's written permission or its testnet id
+    (facilitator), a package or a client release that is not published or not arranged (package, client)."""
     if not isinstance(row, dict) or row.get("slug") != slug:
-        raise Refused("the row does not match its slug")
+        return "the row does not match its slug"
     if (row.get("consent") or {}).get("maintainer_run") is not True:
-        raise Refused("the row has no consent.maintainer_run: the project has not agreed to a maintainer run")
+        return "the row has no consent.maintainer_run: the project has not agreed to a maintainer run"
     nets = {str(n) for n in row.get("networks") or []}
     raw = row.get("maintainer")
     m: dict[str, Any] = raw if isinstance(raw, dict) else {}
     if m.get("testnet_id"):
         nets.add(str(m["testnet_id"]))
     if nets - testnets_of(m.get("kind")):
-        raise Refused(NOT_TESTNET)
-    return row
+        return NOT_TESTNET
+    return ""
 
 
 def maintainer(row: dict[str, Any], kind: str) -> dict[str, Any]:
@@ -304,10 +321,51 @@ def package_plan(row: dict[str, Any], version: str, root: Path, rel: Path | None
             **({"candidate": {"row_version": row_version}} if candidate else {})}
 
 
-def docker_cmd(image: str, port: int, start: list[str]) -> list[str]:
-    """The only container command a maintainer run uses: nothing widens the container."""
-    return ["docker", "run", "--rm", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-            "--read-only", "--tmpfs", "/tmp", "-p", f"127.0.0.1:{port}:{port}", image, *start]
+def docker_cmd(image: str, port: int, start: list[str], name: str | None = None) -> list[str]:
+    """The only container command a maintainer run uses: nothing widens the container. `name` is what ends it again."""
+    return ["docker", "run", "--rm", *(["--name", name] if name else []), "--cap-drop", "ALL",
+            "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", "/tmp", "-p",
+            f"127.0.0.1:{port}:{port}", image, *start]
+
+
+END_S = 20   # how long docker may take to end a container
+
+
+def end_container(name: str, log: Any, proc: subprocess.Popen[bytes] | None = None) -> None:
+    """Ends the one container that this run started, by its own name. Never by its image: two images of one content have
+    one id, so the container of another run beside this one would be ended with it. docker may still be making the
+    container, and nobody can end it before it is there: so this asks again, while `proc`, its `docker run`, lives, and for
+    three seconds more when no container was met. The last word, on every way, takes away what was made and never started."""
+    def met() -> bool:
+        return subprocess.run(["docker", "kill", name], stdout=log, stderr=log, check=False).returncode == 0
+    ended, until = met(), time.monotonic() + END_S
+    while proc is not None and time.monotonic() < until:
+        try:
+            proc.wait(timeout=1)
+            break
+        except subprocess.TimeoutExpired:
+            ended = met() or ended
+    if proc is not None and proc.poll() is None:
+        proc.kill()
+        proc.wait()
+    for _ in range(3):
+        if ended:
+            break
+        time.sleep(1)
+        ended = met()
+    subprocess.run(["docker", "rm", "-f", name], stdout=log, stderr=log, check=False)
+
+
+NO_CACHE = "--no-cache"
+
+
+def of_one_run(text: str, tag: str) -> str:
+    """The Dockerfile with this run's own tag under every layer. Docker keeps a layer once for all that build the same, and
+    a run that takes its image away at the end took the layers from under another run that was still building on them.
+    The build asks for no cache either (NO_CACHE): the builder of a docker without buildx looks for one through every
+    image on the same base, and gives up when another run takes one of them away in that moment."""
+    base, rest = text.split("\n", 1)
+    return f'{base}\nLABEL x402.run="{tag}"\n{rest}'
 
 
 def dockerfile(plan: dict[str, Any], version: str) -> str:
@@ -322,14 +380,34 @@ def dockerfile(plan: dict[str, Any], version: str) -> str:
     return f"FROM {base}\nRUN pip install --no-cache-dir {plan['name']}=={version}\nUSER 65534\n"
 
 
-def wait_port(port: int, seconds: float) -> bool:
+START_S = 60   # how long the server in a container may take until it answers
+
+
+def answers(url: str, timeout: float = 10) -> tuple[int, dict[str, str], bytes]:
+    """One plain unpaid GET on loopback: the status, or 0 when nobody answers. A redirect is an answer and is not followed."""
+    u = urllib.parse.urlsplit(url)
+    if u.hostname != "127.0.0.1" or u.port is None:
+        raise Refused("a server is asked on 127.0.0.1 only")
+    c = http.client.HTTPConnection(u.hostname, u.port, timeout=timeout)
+    try:
+        c.request("GET", (u.path or "/") + (f"?{u.query}" if u.query else ""))
+        return c.getresponse().status, {}, b""
+    except (OSError, http.client.HTTPException):
+        return 0, {}, b""
+    finally:
+        c.close()
+
+
+def wait_http(url: str, seconds: float,
+              get: Callable[[str], tuple[int, dict[str, str], bytes]] = answers) -> bool:
+    """True once the server itself answers over HTTP (any status). An open port says nothing: docker's port proxy takes
+    connections before the process in the container listens, and closes them. A run that began then told a sound package
+    whose server starts slowly that it had not passed."""
     end = time.time() + seconds
     while time.time() < end:
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=1):
-                return True
-        except OSError:
-            time.sleep(0.3)
+        if get(url)[0] != 0:
+            return True
+        time.sleep(0.3)
     return False
 
 
@@ -439,33 +517,26 @@ def run_package(plan: dict[str, Any], version: str, root: Path, private: Path,
     ctx = root / plan["dir"] if plan["dir"] is not None else private / "ctx"
     ctx.mkdir(exist_ok=True)
     df = private / "Dockerfile"
-    df.write_text(dockerfile(plan, version), encoding="utf-8")
+    df.write_text(of_one_run(dockerfile(plan, version), tag), encoding="utf-8")
     proc = None
     try:
-        b = subprocess.run(["docker", "build", "-q", "-t", tag, "-f", str(df), str(ctx)], stdout=log, stderr=log,
-                           timeout=900, check=False)
+        b = subprocess.run(["docker", "build", "-q", "-t", tag, NO_CACHE, "-f", str(df), str(ctx)], stdout=log,
+                           stderr=log, timeout=900, check=False)
         if b.returncode != 0:
             return None
         port = plan["port"]
-        proc = subprocess.Popen(docker_cmd(tag, port, plan["start"]), stdout=log, stderr=log)
-        if not wait_port(port, 60):
+        proc = subprocess.Popen(docker_cmd(tag, port, plan["start"], tag), stdout=log, stderr=log)
+        paid = f"http://127.0.0.1:{port}{plan['path']}"
+        if not wait_http(paid, START_S):
             return None
-        time.sleep(0.5)
-        doc = run_suite(suite_cmd(f"http://127.0.0.1:{port}{plan['path']}", live=False), private, suite_root)
+        doc = run_suite(suite_cmd(paid, live=False), private, suite_root)
         if doc is not None:
             doc.update({"tier": TIER_PACKAGE, "package": {"registry": plan["registry"], "name": plan["name"],
                                                           "version": version}})
         return doc
     finally:
-        ids = subprocess.run(["docker", "ps", "-q", "--filter", f"ancestor={tag}"], capture_output=True, text=True,
-                             check=False).stdout.split()
-        if ids:
-            subprocess.run(["docker", "kill", *ids], stdout=log, stderr=log, check=False)
         if proc is not None:
-            try:
-                proc.wait(timeout=20)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+            end_container(tag, log, proc)
         subprocess.run(["docker", "image", "rm", "-f", tag], stdout=log, stderr=log, check=False)
         log.close()
 
@@ -541,10 +612,10 @@ def client_run_plan(plan: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def client_docker_cmd(image: str) -> list[str]:
+def client_docker_cmd(image: str, name: str | None = None) -> list[str]:
     """The client run's only container command: no network at all, no port, no mount, no environment."""
-    return ["docker", "run", "--rm", "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-            "--read-only", "--tmpfs", "/tmp", image, *CLIENT_RUN]
+    return ["docker", "run", "--rm", *(["--name", name] if name else []), "--network", "none", "--cap-drop", "ALL",
+            "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", "/tmp", image, *CLIENT_RUN]
 
 
 def client_dockerfile(plan: dict[str, Any], version: str) -> str:
@@ -636,20 +707,36 @@ def suite_version() -> str:
     return str(json.loads((SUITE_TS / "package.json").read_text(encoding="utf-8")).get("version") or "")
 
 
+def lost_an_image(log: Path, began: int) -> bool:
+    """docker's own words for a build that another run's clean-up ended (of_one_run says how). Every other reason stands."""
+    return b'unable to find image "sha256:' in log.read_bytes()[began:]
+
+
 def run_client(plan: dict[str, Any], version: str, private: Path,
                require_listable: bool = True) -> dict[str, Any] | None:
     """Builds the image and runs it once with no network: the only two docker calls (the runner is thrown away after
-    the job, so nothing is cleaned up with a third). Everything the build and the run print goes to the private
-    output; the run.json it returns holds no detail."""
+    the job, so nothing is cleaned up with a third), but for a client whose run is cut short: its container is ended.
+    Everything the build and the run print goes to the private output; the run.json it returns holds no detail."""
     tag = f"x402-mrun-{secrets.token_hex(6)}"
     ctx = client_context(plan, version, private)
     with open(private / "docker.log", "wb") as log:
-        b = subprocess.run(["docker", "build", "-q", "-t", tag, "-f", str(ctx / "Dockerfile"), str(ctx)],
-                           stdout=log, stderr=log, timeout=1800, check=False)
+        for _ in range(3):   # this build takes minutes without its cache, so it keeps it
+            began = (private / "docker.log").stat().st_size
+            b = subprocess.run(["docker", "build", "-q", "-t", tag, "-f", str(ctx / "Dockerfile"), str(ctx)],
+                               stdout=log, stderr=log, timeout=1800, check=False)
+            if b.returncode == 0 or not lost_an_image(private / "docker.log", began):
+                break
         if b.returncode != 0:
             return None
+        r = None
         with open(private / "client.json", "wb") as f:
-            r = subprocess.run(client_docker_cmd(tag), stdout=f, stderr=log, timeout=900, check=False)
+            try:
+                r = subprocess.run(client_docker_cmd(tag, tag), stdout=f, stderr=log, timeout=900, check=False)
+            except subprocess.TimeoutExpired:
+                return None
+            finally:   # its time is over, or the run is told to stop: that ends the docker command, not the container
+                if r is None:
+                    end_container(tag, log)
     raw = (private / "client.json").read_text(encoding="utf-8", errors="replace").strip().splitlines()
     if r.returncode != 0 or len(raw) != 1:
         return None
@@ -703,18 +790,6 @@ def loopback_get(url: str, timeout: float = 10) -> tuple[int, dict[str, str], by
         return e.code, {k.lower(): v for k, v in (e.headers or {}).items()}, e.read(1 << 20)
     except (OSError, ValueError):
         return 0, {}, b""
-
-
-def wait_http(url: str, seconds: float,
-              get: Callable[[str], tuple[int, dict[str, str], bytes]] = loopback_get) -> bool:
-    """True once the server itself answers over HTTP (any status). An open port is not enough: Docker Desktop's port
-    proxy accepts connections before the process in the container listens."""
-    end = time.time() + seconds
-    while time.time() < end:
-        if get(url)[0] != 0:
-            return True
-        time.sleep(0.3)
-    return False
 
 
 S0_HELD = "GET /supported answered HTTP 200 with a JSON object (the live run graded S1-S4 on it)"
@@ -831,17 +906,17 @@ def container_grade(plan: dict[str, Any], private: Path) -> tuple[dict[str, Any]
     tag = f"x402-srun-{secrets.token_hex(6)}"
     log = open(private / "docker.log", "wb")
     df = private / "Dockerfile"
-    df.write_text(self_dockerfile(plan["runtime"], plan["dir"]), encoding="utf-8")
+    df.write_text(of_one_run(self_dockerfile(plan["runtime"], plan["dir"]), tag), encoding="utf-8")
     proc = None
     try:
-        b = subprocess.run(["docker", "build", "-q", "-t", tag, "-f", str(df), str(plan["dir"])], stdout=log,
-                           stderr=log, timeout=900, check=False)
+        b = subprocess.run(["docker", "build", "-q", "-t", tag, NO_CACHE, "-f", str(df), str(plan["dir"])],
+                           stdout=log, stderr=log, timeout=900, check=False)
         if b.returncode != 0:
             return None
         port = plan["port"]
-        proc = subprocess.Popen(docker_cmd(tag, port, plan["start"]), stdout=log, stderr=log)
+        proc = subprocess.Popen(docker_cmd(tag, port, plan["start"], tag), stdout=log, stderr=log)
         ready = f"http://127.0.0.1:{port}" + ("/supported" if plan["type"] == "facilitator" else plan["route"])
-        if not wait_port(port, 60) or not wait_http(ready, 60):
+        if not wait_http(ready, START_S):
             return None
         offer = offer_from(plan["type"], port, plan["route"])
         target = f"http://127.0.0.1:{port}"
@@ -853,15 +928,8 @@ def container_grade(plan: dict[str, Any], private: Path) -> tuple[dict[str, Any]
             files = {"resource-402.json": doc} if doc is not None else {}
         return (files, offer) if files else None
     finally:
-        ids = subprocess.run(["docker", "ps", "-q", "--filter", f"ancestor={tag}"], capture_output=True, text=True,
-                             check=False).stdout.split()
-        if ids:
-            subprocess.run(["docker", "kill", *ids], stdout=log, stderr=log, check=False)
         if proc is not None:
-            try:
-                proc.wait(timeout=20)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+            end_container(tag, log, proc)
         subprocess.run(["docker", "image", "rm", "-f", tag], stdout=log, stderr=log, check=False)
         log.close()
 
@@ -1178,5 +1246,12 @@ def main(argv: list[str] | None = None, env: dict[str, str] | None = None,
     return 0
 
 
+def told_to_stop(*_: Any) -> None:
+    """The way out leads through each `finally`, so the container is ended first; a second word does not cut that short."""
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    sys.exit(143)
+
+
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, told_to_stop)
     sys.exit(main())

@@ -1,5 +1,6 @@
 // R12 and R13, one payment is at most one grant under concurrency: real @x402/express servers behind the facilitator
 // double on loopback, on Solana devnet and Base Sepolia. The controls pass; each faulty build is caught.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startDouble } from "../src/double.js";
@@ -10,6 +11,17 @@ import { startStockExpress } from "../example/express-server.js";
 import piHttp from "node:http";
 import type { AddressInfo as PiAddress } from "node:net";
 import * as piCodec from "@x402/core/http";
+import crashFs from "node:fs";
+import crashOs from "node:os";
+import crashPath from "node:path";
+import { startCrashServer } from "../example/crash-server.js";
+import { startRecordServer } from "../example/record-server.js";
+import { startRetryServer } from "../example/retry-server.js";
+import { probeIdenticalPayment } from "../src/same-payment.js";
+import { probeHead } from "../src/head.js";
+import { probeCacheLeak } from "../src/cache.js";
+import { probePending } from "../src/pending.js";
+import { behind as relayed } from "../src/upstream.js";
 
 const NETS = [["Solana devnet", DEVNET], ["Base Sepolia", BASE_SEPOLIA]] as const;
 const one = (id: string, rs: Result[]) => {
@@ -90,7 +102,7 @@ for (const [name, net] of NETS) {
       const s = await startStockExpress(double.url, net);
       let r: Result;
       try { r = one("R12", await probeParallel(s.url, double, { network: net })); } finally { await s.close(); await double.close(); }
-      assert.equal(r.status, "unsupported", JSON.stringify(r));
+      assert.equal(r.status, "not_applicable", JSON.stringify(r));   // XC-497: the 402 was read and declares none: it does not apply
       assert.equal(r.pass, false);
       assert.match(String((r.detail as any).reason), NOT_DECLARED);
       assert.equal(double.calls.filter((c) => c.path === "/settle").length, 0, "nothing was paid for an ungraded check");
@@ -107,7 +119,7 @@ for (const [name, net] of NETS) {
       try { r = one("R13", await probeReplicas(a.url, b.url, double, { network: net })); } finally {
         await a.close(); await b.close(); await double.close();
       }
-      assert.equal(r.status, "unsupported", JSON.stringify(r));
+      assert.equal(r.status, "not_applicable", JSON.stringify(r));   // XC-497
       assert.equal(r.pass, false);
       assert.match(String((r.detail as any).reason), NOT_DECLARED);
       assert.equal(double.calls.filter((c) => c.path === "/settle").length, 0, "nothing was paid for an ungraded check");
@@ -139,7 +151,7 @@ async function piProxy(upstream: string, opts: { rewrite?: boolean; strict?: boo
     const headers: Record<string, string> = {};
     for (const [k, v] of Object.entries(rq.headers)) if (typeof v === "string" && !["host", "connection"].includes(k)) headers[k] = v;
     let r: Response;
-    try { r = await fetch(new URL(rq.url ?? "/", target), { method: rq.method, headers, redirect: "manual" }); } catch {
+    try { r = await fetch(relayed(rq.url, target), { method: rq.method, headers, redirect: "manual" }); } catch {
       res.writeHead(502); return res.end();
     }
     const out: Record<string, string> = {};
@@ -209,7 +221,7 @@ for (const [name, net] of NETS) {
       const r12 = one("R12", await probeParallel(p.url, double, { network: net }));
       const r13 = one("R13", await probeReplicas(p.url, p.url, double, { network: net }));
       for (const r of [r12, r13]) {
-        assert.equal(r.status, "unsupported", JSON.stringify(r));
+        assert.equal(r.status, "not_applicable", JSON.stringify(r));   // XC-497
         assert.match(String((r.detail as any).reason), NOT_DECLARED);
       }
       assert.equal(p.payments.filter((x) => x?.extensions?.["payment-identifier"]).length, 0, "no payment carries the extension");
@@ -247,3 +259,63 @@ for (const [name, net] of NETS) {
     } finally { await pa.close(); await pb.close(); await a.close(); await b.close(); await double.close(); }
   });
 }
+
+// The example that survives a crash is named on the fix page as one way to do it, so its sound build must not charge a buyer twice for one
+// purchase either: R12 by the suite's own function, five rounds on each network. R12 sends eight requests that carry ONE payment identifier,
+// each with a signed payment of its own. Until 2.2.0 the example looked into its record, awaited /verify and only then wrote "settling": two
+// of the eight passed the look, and both payments were settled.
+for (const [name, network] of NETS) {
+  test(`crash-server.ts, the sound build: eight requests with one payment identifier at once are charged once, R12, five rounds, ${name}`, async () => {
+    for (let round = 1; round <= 5; round++) {
+      const dir = crashFs.mkdtempSync(crashPath.join(crashOs.tmpdir(), "x402-r12-crash-"));
+      const double = await startDouble(0);
+      const shop = await startCrashServer(double.url, { store: crashPath.join(dir, "store.json"), network });
+      try {
+        const r = one("R12", await probeParallel(shop.url, double, { network }));
+        assert.deepEqual([r.pass, r.status ?? "pass"], [true, "pass"], `round ${round}: ${JSON.stringify(r.detail)}`);
+        assert.equal(double.successes.length, 1, `round ${round}: settled ${double.successes.length} times`);
+      } finally { await shop.close(); await double.close(); crashFs.rmSync(dir, { recursive: true, force: true }); }
+    }
+  });
+}
+
+// An example that a reader is told to copy passes the checks of the page's own long command: a HEAD that pays, a shared cache, a pending and a
+// lost settlement, eight copies of one payment.
+for (const [name, network] of NETS) {
+  test(`the sound builds of the examples pass R16, R17, R18 and R35, ${name}`, async () => {
+    const dir = crashFs.mkdtempSync(crashPath.join(crashOs.tmpdir(), "x402-examples-"));
+    const shops: Record<string, (f: string) => Promise<{ url: string; close(): Promise<void> }>> = {
+      "retry-server.ts": (f) => startRetryServer(f, "", network), "replica-server.ts": (f) => startReplicaServer(f, { network }),
+      "crash-server.ts": (f) => startCrashServer(f, { store: crashPath.join(dir, "store.json"), network }),
+      ...(network === BASE_SEPOLIA ? { "record-server.ts": (f: string) => startRecordServer(f) } : {}) };
+    try {
+      for (const [file, start] of Object.entries(shops)) {
+        const double = await startDouble(0), shop = await start(double.url);
+        try {
+          const seen = [...await probeHead(shop.url, double, { network }), ...await probeCacheLeak(shop.url, double, { network }),
+            ...await probePending(shop.url, double, { network }), ...await probeIdenticalPayment(shop.url, double, { network })];
+          for (const id of ["R16", "R17", "R18", "R35"]) {
+            const r = one(id, seen);
+            assert.equal(r.pass, true, `${file}, ${id}: ${JSON.stringify(r.detail).slice(0, 700)}`);
+          }
+        } finally { await shop.close(); await double.close(); }
+      }
+    } finally { crashFs.rmSync(dir, { recursive: true, force: true }); }
+  });
+}
+
+test("crash-server.ts, the sound build, serves eight copies of one payment once, twenty times of twenty; look_then_write, as it was, is caught by R12", async () => {
+  const dir = crashFs.mkdtempSync(crashPath.join(crashOs.tmpdir(), "x402-once-"));
+  const run = async (fault: "" | "look_then_write", probe: typeof probeParallel, i: number) => {
+    const double = await startDouble(0);
+    const shop = await startCrashServer(double.url, { fault, store: crashPath.join(dir, `${fault || "sound"}-${i}.json`), network: BASE_SEPOLIA });
+    try { return (await probe(shop.url, double, { network: BASE_SEPOLIA }))[0]; } finally { await shop.close(); await double.close(); }
+  };
+  try {
+    for (let i = 0; i < 20; i++) {
+      const r = await run("", probeIdenticalPayment as typeof probeParallel, i), d = r.detail as any;
+      assert.deepEqual([r.pass, d.settle_calls, d.served], [true, 1, 1], `round ${i}: ${JSON.stringify(d)}`);
+    }
+    assert.equal((await run("look_then_write", probeParallel, 0)).pass, false);
+  } finally { crashFs.rmSync(dir, { recursive: true, force: true }); }
+});

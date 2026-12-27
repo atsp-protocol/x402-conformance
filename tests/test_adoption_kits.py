@@ -10,8 +10,10 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 import adoption_kits as AK  # noqa: E402
+import test_kit_pay_to as KP  # noqa: E402
 
 # Kits whose upstream example, at the pinned commit, offers nothing the probe can grade, and why (read in the pinned
 # image, 20 Dec 2026). The offline test requires exactly that finding for them, and a graded run for every other kit.
@@ -19,6 +21,12 @@ OFFERS_NOTHING = {
     "core": ("examples/typescript/servers/custom/index.ts line 118 calls createPaymentRequiredResponse, which is async in "
              "@x402/core, without await, so the PAYMENT-REQUIRED header is base64 of {} and the 402 offers nothing"),
 }
+
+
+def container_names(slug: str, run: int | None = None) -> tuple[str, str]:
+    """The probe's container and the example's, with this process in the name: two runs on one machine keep apart."""
+    of = f"x402c-kit-{run or os.getpid()}-{slug}"
+    return f"{of}-probe", f"{of}-app"
 
 
 class AdoptionKits(unittest.TestCase):
@@ -108,8 +116,6 @@ class AdoptionKits(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(bundle, "dist", "src", "probe.mjs")),
                         "action-dist/dist/src/probe.mjs is missing: python3 tools/build_action.py")
         images = json.load(open(os.path.join(ROOT, "kits", "images.json"), encoding="utf-8"))
-        sys.path.insert(0, os.path.join(ROOT, "src"))
-        from x402conf.range import PAY_TO_EVM, PAY_TO_SVM  # noqa: PLC0415
         node = "node:22-bookworm-slim@" + AK.NODE_BASE.split("@")[1]
         run = lambda *a, **k: subprocess.run([docker, *a], capture_output=True, text=True, **k)  # noqa: E731
 
@@ -121,7 +127,7 @@ class AdoptionKits(unittest.TestCase):
             if pulled.returncode:
                 out["error"] = f"cannot pull {ref}: {pulled.stderr[-300:]}"
                 return out
-            a, b = f"x402c-kit-{slug}-probe", f"x402c-kit-{slug}-app"
+            a, b = container_names(slug)
             run("rm", "-f", a, b)
             try:
                 started = run("run", "-d", "--name", a, "--network", "none", "-v", f"{bundle}:/suite:ro", node, "node",
@@ -132,13 +138,16 @@ class AdoptionKits(unittest.TestCase):
                     return out
                 time.sleep(3)
                 app = run("run", "-d", "--name", b, "--network", f"container:{a}", "--platform",
-                          pinned.get("platform", "linux/amd64"), "-e", f"EVM_ADDRESS={PAY_TO_EVM}",
-                          "-e", f"SVM_ADDRESS={PAY_TO_SVM}", "-e", "FACILITATOR_URL=http://127.0.0.1:4402", ref)
+                          pinned.get("platform", "linux/amd64"), "-w", "/src", "-e", f"STEP={KP.key_step(slug)}",
+                          "-e", f"START={KP.start_line(slug)}", "-e", "X402_FACILITATOR_URL=http://127.0.0.1:4402", ref,
+                          "bash", "-c", KP.APP_IN_IMAGE)
                 if app.returncode:
                     out["error"] = f"the example did not start: {app.stderr[-300:]}"
                     return out
                 run("wait", a, timeout=300)
                 out["logs"] = run("logs", a).stdout
+                shown = run("logs", b)
+                out["app"] = shown.stdout + shown.stderr
                 out["net_rc"] = run("run", "--rm", "--network", f"container:{b}", node, "node", "-e",
                                     "const s=require('net').connect({host:'1.1.1.1',port:443,timeout:3000});"
                                     "s.on('connect',()=>{console.log('reached');process.exit(1)});"
@@ -166,8 +175,29 @@ class AdoptionKits(unittest.TestCase):
                     self.assertEqual(summary.get("passed", 0) + summary.get("failed", 0), 0, slug)
                 else:
                     self.assertGreater(summary.get("passed", 0) + summary.get("failed", 0), 0,
-                                       f"{slug}: the probe graded nothing: {logs[-400:]}")
+                                       f"{slug}: the probe graded nothing: {logs[-400:]}\n{out['app'][-800:]}")
+                self.assertIn("a throwaway key made for this run", out["app"], slug)
+                self.assertNotRegex(logs, r"payTo \S+ is (the|Solana|no address)", f"{slug}: its pay-to is warned of")
                 self.assertEqual(out["net_rc"], 0, f"{slug}: an outside address was reachable")
+
+    def test_each_kits_key_step_runs_in_its_pinned_image(self) -> None:
+        # The image holds what the kit's install step installs and nothing more, so a step that calls anything else fails
+        # here. Run twice, with no network: two runs never share an address.
+        import shutil  # noqa: PLC0415
+        docker = shutil.which("docker")
+        self.assertTrue(docker, "docker is needed to run the kit images: a missing tool fails, never skips")
+        with open(os.path.join(ROOT, "kits", "images.json"), encoding="utf-8") as f:
+            images = json.load(f)
+        for slug in AK.KITS:
+            with self.subTest(kit=slug):
+                i, seen = images[slug], []
+                for _ in range(2):
+                    r = subprocess.run([str(docker), "run", "--rm", "--network", "none", "--platform", i["platform"], "-w",
+                                        "/src", "-e", f"STEP={KP.key_step(slug)}", f"{i['image']}@{i['digest']}", "bash",
+                                        "-c", KP.STEP_IN_IMAGE], capture_output=True, text=True, timeout=900)
+                    self.assertEqual(r.returncode, 0, r.stderr[-300:])
+                    seen += KP.check_image_run(self, r.stdout).values()
+                self.assertEqual(len(set(seen)), 4, slug)
 
     def test_every_kit_image_is_pinned_labelled_and_carries_its_licence(self) -> None:
         import re

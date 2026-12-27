@@ -91,22 +91,41 @@ class BuyerFacts(unittest.TestCase):
     def test_passed_stands_only_where_every_named_check_ran_and_passed(self) -> None:
         for ids, member in ((REPEATED, "repeated_payment"), (FAILED_CALL, "failed_call")):
             full = dict.fromkeys(ids, "pass")
-            self.assertEqual(buyer_facts(rows(**full))[member], {"state": "passed", "by_check": dict.fromkeys(ids, "passed")})
+            still = {"R15": "not_tested"} if member == "failed_call" else {}
+            want = {"state": "passed", "by_check": {**dict.fromkeys(ids, "passed"), **still}}
+            self.assertEqual(buyer_facts(rows(**full))[member], want)
             for cid in ids:
                 less = {k: v for k, v in full.items() if k != cid}
                 self.assertEqual(buyer_facts(rows(**less))[member]["state"], "not_tested", cid)
-        self.assertEqual((REPEATED, FAILED_CALL), (("R2", "R20b", "R35"), ("R15", "R33")))
+        self.assertEqual((REPEATED, FAILED_CALL), (("R2", "R20b", "R35"), ("R36", "R33")))
         self.assertNotRegex(json.dumps(buyer_facts(rows(**dict.fromkeys(REPEATED, "pass")), REQUIRED)), r"\b(true|false)\b")
 
+    def test_r15_is_named_still_for_an_older_reader_and_decides_no_state(self) -> None:
+        # until 2.2.0 failed_call named R15 and the schema required it: a program built then still finds it (XC-385)
+        for found in ("pass", "fail", "unsupported"):
+            got = buyer_facts(rows(R15=found, R36="pass", R33="pass"))["failed_call"]
+            want = {"state": "passed", "by_check": {"R36": "passed", "R33": "passed", "R15": "not_tested"}}
+            self.assertEqual(got, want, found)
+        alone = buyer_facts(rows(R15="pass", R33="pass"))["failed_call"]["state"]
+        self.assertEqual(alone, "not_tested", "R15 stands for nothing")
+        self.assertEqual(buyer_facts(rows(R15="pass", R36="fail", R33="pass"))["failed_call"]["state"], "failed")
+        schema = json.loads((ROOT / "corpus/report.schema.json").read_text(encoding="utf-8"))
+        by = schema["properties"]["buyer_facts"]["properties"]["failed_call"]["properties"]["by_check"]
+        self.assertEqual((by["type"], by["required"]), ("object", ["R15", "R33"]), "the form a reader of 2.1.0 was given")
+        self.assertNotIn("oneOf", by, "a report that names all three would be refused")
+        self.assertNotIn("R15", buyer_facts(rows())["repeated_payment"]["by_check"])
+
     def test_one_failed_check_makes_failed_and_one_that_did_not_run_makes_not_tested(self) -> None:
-        got = buyer_facts(rows(R2="pass", R20b="fail", R15="pass"))
+        got = buyer_facts(rows(R2="pass", R20b="fail", R36="pass"))
         self.assertEqual(
             got["repeated_payment"], {"state": "failed", "by_check": {"R2": "passed", "R20b": "failed", "R35": "not_tested"}}
         )
-        self.assertEqual(got["failed_call"], {"state": "not_tested", "by_check": {"R15": "passed", "R33": "not_tested"}})
-        twice = buyer_facts([*rows(R15="pass", R33="pass"), *rows(R15="fail")])
         self.assertEqual(
-            twice["failed_call"]["by_check"]["R15"], "failed", "a check that stands twice passed only when it did both times"
+            got["failed_call"], {"state": "not_tested", "by_check": {"R36": "passed", "R33": "not_tested", "R15": "not_tested"}}
+        )
+        twice = buyer_facts([*rows(R36="pass", R33="pass"), *rows(R36="fail")])
+        self.assertEqual(
+            twice["failed_call"]["by_check"]["R36"], "failed", "a check that stands twice passed only when it did both times"
         )
         self.assertEqual(
             buyer_facts(rows(R20="pass", R2a="pass", R28="pass"))["repeated_payment"]["by_check"],
@@ -179,9 +198,9 @@ class BuyerFacts(unittest.TestCase):
         said = [
             rows(),
             rows(R2="pass", R20b="pass", R35="pass"),
-            rows(R2="fail", R15="unsupported"),
-            rows(R15="pass", R33="not_run"),
-            [*rows(R33="pass", R15="pass"), *rows(R33="fail")],
+            rows(R2="fail", R36="unsupported"),
+            rows(R36="pass", R33="not_run"),
+            [*rows(R33="pass", R36="pass"), *rows(R33="fail")],
             [{"check": "R2: words", "pass": True}],
         ]
         cases = [[said[i % len(said)], r, MANIFEST_SHA if i % 3 == 0 else None] for i, r in enumerate(required)]
@@ -216,6 +235,11 @@ class BuyerFacts(unittest.TestCase):
         self.assertLessEqual(set(block["required"]), set(facts))
         self.assertLessEqual(set(facts), set(block["properties"]))
         self.assertEqual(valid(facts, block), [])
+        # a report written before 2.2.0 names R15 without R36, which took its place (XC-451): it stays valid
+        older = {**facts, "failed_call": {"state": "not_tested", "by_check": {"R15": "not_tested", "R33": "not_tested"}}}
+        self.assertEqual(valid(older, block), [])
+        neither = {**facts, "failed_call": {"state": "not_tested", "by_check": {"R33": "not_tested"}}}
+        self.assertNotEqual(valid(neither, block), [])
         for wrong in ({**facts, "reported_by": "us"}, {**facts, "offers": "none"}, {**facts, "failed_call": {"state": True}}):
             self.assertNotEqual(valid(wrong, block), [], "the schema refuses what the block may not say")
         report = cli.make_report("resource-402", "http://127.0.0.1/paid", rows(P1="pass"))

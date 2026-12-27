@@ -29,6 +29,8 @@ export interface Group {
   child: ChildProcess;
   /** Ends every process of the group at once. */
   end(): void;
+  /** Asks every process of the group to stop, as Ctrl-C does. Each may do with it what it likes. */
+  interrupt(): void;
 }
 
 /** Start `command` through the shell, as the leader of a new group. When the leader has ended, what it left behind in the group is
@@ -38,11 +40,12 @@ export function startGroup(command: string, env: NodeJS.ProcessEnv, stdio: Stdio
   // Once the leader has ended and the rest was ended with it, the number is not ours any more: the system may give it to another
   // program, so nothing is sent to it again.
   let over = false;
-  const kill = () => {
+  const tell = (signal: NodeJS.Signals) => {
     if (over || !child.pid) return;
-    try { process.kill(-child.pid, "SIGKILL"); } catch { /* the group is gone */ }
+    try { process.kill(-child.pid, signal); } catch { /* the group is gone */ }
   };
+  const kill = () => tell("SIGKILL");
   child.once("exit", () => { kill(); over = true; });
   const done = untilDone(kill);
-  return { child, end: () => { kill(); done(); } };
+  return { child, end: () => { kill(); done(); }, interrupt: () => tell("SIGINT") };
 }

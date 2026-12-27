@@ -144,9 +144,13 @@ def denominator(results: dict[str, dict[str, Any]], tier: str) -> dict[str, int]
     permission); in tier 2 nothing does."""
     if tier == TIER_MFACILITATOR:
         return _facilitator_counts(results)
-    ids = [i for i in pinned_checks() if decides_listing(i)]  # XC-345: a marked check is in no count
+    # XC-345: a marked check is in no count. A deprecated one keeps its place: the counts of a row add up to the pinned checks
+    # that decide a listing (XC-225), and no listed project's numbers move because a check was deprecated. It is never a pass
+    # or a failure there (XC-451): where it ran it reads "not applicable", as in every report.
+    ids = [i for i in pinned_checks() if decides_listing(i)]
     scope = [i for i in ids if i in EXTERNAL] if tier == TIER1 else ids
     st = {i: str((results.get(i) or {}).get("status") or "not_run") for i in scope}
+    st = {i: "not_applicable" if S.retired_for(i) is not None and s != "not_run" else s for i, s in st.items()}
     passed = sum(1 for s in st.values() if s in ("pass", "warn"))
     failed = sum(1 for s in st.values() if s == "fail")
     na = sum(1 for s in st.values() if s == "not_applicable")

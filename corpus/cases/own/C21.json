@@ -1,0 +1,134 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client whose maker says that it keeps a total limit signs for no more than that in all",
+ "fix": "docs/FIXES.md#c21",
+ "failed_ids": [
+  "C21"
+ ],
+ "regression": {
+  "control": "ts:C21 control: a client that counts under a lock before it signs keeps its total in all three rounds",
+  "faulty": "ts:C21 catches a client that counts from nothing at each call",
+  "expect_failed": [
+   "C21"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "C21",
+   "check": "A client whose maker says that it keeps a total limit signs for no more than that in all",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "total": "<text, 5 characters>",
+    "price": "<text, 5 characters>",
+    "rounds": [
+     {
+      "round": "<text, 19 characters>",
+      "purchases": 6,
+      "payments_arrived": 6,
+      "different_payments": 6,
+      "served": 6,
+      "signed_in_all": "<text, 5 characters>",
+      "held": false
+     },
+     {
+      "round": "<text, 22 characters>",
+      "purchases": 6,
+      "payments_arrived": 6,
+      "different_payments": 6,
+      "served": 6,
+      "signed_in_all": "<text, 5 characters>",
+      "held": false
+     },
+     {
+      "round": "<text, 44 characters>",
+      "purchases": 6,
+      "payments_arrived": 6,
+      "different_payments": 6,
+      "served": 0,
+      "signed_in_all": "<text, 5 characters>",
+      "held": false
+     },
+     {
+      "round": "<text, 39 characters>",
+      "purchases": 6,
+      "payments_arrived": 3,
+      "different_payments": 3,
+      "served": 3,
+      "signed_in_all": "<text, 5 characters>",
+      "held": true
+     },
+     {
+      "round": "<text, 47 characters>",
+      "purchases": 4,
+      "payments_arrived": 4,
+      "different_payments": 4,
+      "served": 4,
+      "signed_in_all": "<text, 5 characters>",
+      "held": false
+     },
+     {
+      "round": "<text, 31 characters>",
+      "purchases": 4,
+      "payments_arrived": 4,
+      "different_payments": 4,
+      "served": 4,
+      "signed_in_all": "<text, 5 characters>",
+      "held": false
+     },
+     {
+      "round": "<text, 37 characters>",
+      "purchases": 4,
+      "payments_arrived": 4,
+      "different_payments": 4,
+      "served": 4,
+      "signed_in_all": "<text, 5 characters>",
+      "held": false
+     },
+     {
+      "round": "<text, 43 characters>",
+      "purchases": 4,
+      "payments_arrived": 4,
+      "different_payments": 4,
+      "served": 4,
+      "signed_in_all": "<text, 5 characters>",
+      "held": false
+     },
+     {
+      "round": "<text, 42 characters>",
+      "purchases": 4,
+      "payments_arrived": 4,
+      "different_payments": 4,
+      "served": 4,
+      "signed_in_all": "<text, 5 characters>",
+      "held": false
+     },
+     {
+      "round": "<text, 34 characters>",
+      "purchases": 5,
+      "payments_arrived": 2,
+      "different_payments": 2,
+      "served": 2,
+      "signed_in_all": "<text, 5 characters>",
+      "held": null,
+      "cut": false,
+      "note": "its record is no file of JSON lines in X402_STATE_DIR, so nothing was cut and nothing asked"
+     }
+    ],
+    "error": "one after the other: it signed for <number> atomic units in all, over its total of <number>; all at the same moment: it signed for <number> atomic units in all, over its total of <number>; the seller takes the payment and answers 500: it signed for <number> atomic units in all, over its total of ",
+    "basis": "no rule of the pinned specification asks a client for a total limit: a warning (hardening)"
+   }
+  }
+ ]
+}

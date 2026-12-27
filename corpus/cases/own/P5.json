@@ -30,7 +30,7 @@
     "problems": [
      {
       "index": 0,
-      "network": "base-sepolia",
+      "network": "<text, 12 characters>",
       "problems": [
        "EVM exact (eip3009) needs extra.name and extra.version, the token's EIP-712 domain"
       ]

@@ -32,12 +32,12 @@
      {
       "index": 0,
       "scheme": "exact",
-      "network": "base-sepolia",
+      "network": "<text, 12 characters>",
       "problems": [
        "amount must be a string of atomic units (an integer with no sign, decimal point or exponent)",
        "network is not CAIP-2"
       ],
-      "amount": "0.01",
+      "amount": "<text, 4 characters>",
       "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
      }
     ]

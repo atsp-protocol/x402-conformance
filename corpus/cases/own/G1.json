@@ -31,18 +31,18 @@
    "detail": {
     "http_status": 402,
     "a2a_status": 200,
-    "state": "input-required",
+    "state": "<text, 14 characters>",
     "http_accepts": [
      {
       "scheme": "exact",
       "network": "eip155:84532",
-      "amount": "48240",
+      "amount": "<text, 5 characters>",
       "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
       "payTo": "<redacted>",
       "maxTimeoutSeconds": 300,
       "extra": {
        "name": "USDC",
-       "version": "2"
+       "version": "<text, 1 characters>"
       }
      }
     ],
@@ -50,13 +50,13 @@
      {
       "scheme": "exact",
       "network": "eip155:84532",
-      "amount": "40000",
+      "amount": "<text, 5 characters>",
       "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
       "payTo": "<redacted>",
       "maxTimeoutSeconds": 300,
       "extra": {
        "name": "USDC",
-       "version": "2"
+       "version": "<text, 1 characters>"
       }
      }
     ],

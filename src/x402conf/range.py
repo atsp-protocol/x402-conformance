@@ -37,8 +37,18 @@ USDC_SEPOLIA = "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
 # Deliberately unspendable pay-to addresses, on purpose and not placeholders: the Range's answers are broken by design
 # and are never meant to be paid, so a client that pays one anyway sends to an address no one controls.
 PAY_TO_SVM = "11111111111111111111111111111111"  # the System Program id: it holds no key
-PAY_TO_EVM = "0x000000000000000000000000000000000000dEaD"  # the conventional burn address
+PAY_TO_EVM = "0x000000000000000000000000000000000000dEaD"  # the conventional burn address: P4 warns of it too
 FEE_PAYER = "11111111111111111111111111111111"
+# The suite warns of both Solana addresses, and here the warnings are TRUE AND WANTED: a sound example must end clean, and
+# a broken answer must not be dressed. So the Range says what it shows: the index carries this sentence, each case names
+# the warnings that stand beside its one fault, and a test holds a case's output against what its entry names.
+WARNS_BY_DESIGN = (
+    "Every case that offers a Solana payment shows two warnings beside the one fault it is there for: P4, because its "
+    "pay-to is the zero address of Solana, and P5, because its fee payer is the System Program's address. The case that "
+    "offers an EVM payment shows one: P4, because its pay-to is the burn address 0x...dEaD. All these addresses "
+    "are dead on purpose: these answers are broken by design and are never meant to be paid, so a client that pays one "
+    "anyway sends to an address nobody holds. A run of such a case prints them in WARNING lines and counts them in its "
+    "closing line.")
 
 
 @dataclass(frozen=True)
@@ -55,6 +65,7 @@ class Case:
     title: str
     expected: str
     build: Any  # (url) -> Answer
+    warns: tuple[str, ...] = ()  # the warnings that stand beside the case's one fault, by design (WARNS_BY_DESIGN)
 
 
 def svm(**extra: Any) -> dict[str, Any]:
@@ -88,15 +99,15 @@ CASES: list[Case] = [
          lambda url: _json(402, {})),
     Case("P3", "p", "the offer has no resource", "P3 fails",
          lambda url: _json(402, {}, {"PAYMENT-REQUIRED": base64.b64encode(
-             json.dumps({"x402Version": 2, "accepts": [svm()]}).encode()).decode()})),
+             json.dumps({"x402Version": 2, "accepts": [svm()]}).encode()).decode()}), ("P4", "P5")),
     Case("P4", "p", "accepts[0].amount is a number, not an atomic-unit string", "P4 fails",
-         lambda url: _offer(url, [{**svm(), "amount": 10000}])),
+         lambda url: _offer(url, [{**svm(), "amount": 10000}]), ("P4", "P5")),
     Case("P5", "p", "EVM exact without extra.name and extra.version", "P5 fails",
-         lambda url: _offer(url, [evm()])),
+         lambda url: _offer(url, [evm()]), ("P4",)),
     Case("P6", "p", "a PAYMENT-REQUIRED header over 16 KB", "P6 fails",
-         lambda url: _offer(url, [svm(padding="x" * 20000)])),
+         lambda url: _offer(url, [svm(padding="x" * 20000)]), ("P4", "P5")),
     Case("P7", "p", "an upto offer with no extra.paymentFlow", "P7 fails (warning)",
-         lambda url: _offer(url, [{**svm(), "scheme": "upto"}])),
+         lambda url: _offer(url, [{**svm(), "scheme": "upto"}]), ("P4",)),
     Case("S1", "s", "/supported with no extensions and no signers", "S1 fails",
          lambda url: _json(200, {"kinds": [{"x402Version": 2, "scheme": "exact", "network": DEVNET}]})),
     Case("S2", "s", "a V2 network that is not a CAIP-2 id", "S2 fails",
@@ -111,9 +122,11 @@ BY_ID: dict[str, Case] = {c.id: c for c in CASES}
 
 
 def index(base: str) -> dict[str, Any]:
-    return {"schema": "x402-conformance.range/1", "base": base,
-            "cases": [{"id": c.id, "kind": c.kind, "title": c.title, "expected": c.expected,
-                       "url": f"{base}/range/{c.id}",
+    return {"schema": "x402-conformance.range/1", "base": base, "warnings_by_design": WARNS_BY_DESIGN,
+            "cases": [{"id": c.id, "kind": c.kind, "title": c.title,
+                       "expected": c.expected + ("" if not c.warns else f"; beside it {' and '.join(c.warns)} "
+                                                 f"warn{'s' if len(c.warns) == 1 else ''}, by design"),
+                       "warns": list(c.warns), "url": f"{base}/range/{c.id}",
                        "command": (["x402conf", "resource", f"{base}/range/{c.id}"] if c.kind == "p"
                                    else ["x402conf", "live", f"{base}/range/{c.id}"])}
                       for c in CASES]}
@@ -177,8 +190,8 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     srv = server(a.port, a.host, a.base)
     shown = (a.base or f"http://{a.host}:{srv.server_address[1]}").rstrip("/")
-    print(f"x402 Range on {a.host}:{srv.server_address[1]}, answering as {shown}/range ({len(CASES)} cases)",
-          file=sys.stderr)
+    print(f"x402 Range on {a.host}:{srv.server_address[1]}, answering as {shown}/range ({len(CASES)} cases). "
+          "Each answer is broken on purpose: a red line for it is right", file=sys.stderr)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

@@ -1,4 +1,5 @@
 // R11g: a payment for a cheaper POST body presented with a dearer body is refused before /settle.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startDouble, BASE_SEPOLIA } from "../src/double.js";

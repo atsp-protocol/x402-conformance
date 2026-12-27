@@ -8,13 +8,29 @@ name: pages
 # every job uploads under a new name, and a re-run of the failed deploy job alone finds the bundle its build made.
 # Before it deploys it waits until the repository's own listing of the run shows the bundle; that listing is not the
 # one deploy-pages reads, so the wait is a second safeguard and its tries are kept in the log. Only main deploys: on
-# any other ref the deploy job is skipped and build alone runs.
+# any other ref the deploy job is skipped and build alone runs. And only a RELEASED version deploys: from the merge of a
+# release until its cut the deploy job is skipped, the run's summary says why, and the cut starts this workflow itself.
+# WHAT GOES OUT (XC-480): the site of the LATEST RELEASE TAG, and this tree's site below /main/, named as unreleased. Of this
+# tree the published pages take its rows (the matrix, the badges and their two counts, the history of the adoption numbers), the
+# known faults of that release, and the fix texts that docs/corrections.json holds for it; nothing else. These go out with every
+# merge: no release and no tag is needed.
 on:
   push:
     branches: [main]
     paths: [docs/site/**, docs/legal/**, docs/ADOPTION.md, tools/legal_pages.py, agent/**, AGENTS.md,
+            docs/known-faults.json, docs/corrections.json, tools/pages_match_release.py, tools/fix_pages.py,
             .github/workflows/pages.yml]
   workflow_dispatch:
+    inputs:
+      tree:
+        # While a release is merged and not cut, main's own version has no tag and nothing of main goes out. A removal on
+        # somebody's word, or a correction that can cost money, must not wait for the cut: make it on a branch of main as
+        # it was before the unreleased version came in (the held run names that commit), and start this workflow ON MAIN
+        # with that branch named here. It goes out; a tree that holds a commit of the waiting release never does, whoever
+        # names it and whatever version its file says; and while nothing waits, a tree beside main is not put out at all.
+        description: "The tree to put out while a release waits: a branch made on main as it was before. Empty: main."
+        required: false
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -28,10 +44,77 @@ jobs:
       contents: read
     outputs:
       bundle: ${{ steps.name.outputs.bundle }}
+      released: ${{ steps.released.outputs.released }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tree || github.sha }}
       - id: name
         run: echo "bundle=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Is this tree's version released? The site of an unreleased version does not go out
+        # From the merge of a release until its cut the tree names commands that no registry serves yet, and an agent that
+        # follows the page fails at the first one. So while no tag of the tree's own version exists the site stays as the
+        # last deploy left it, this run says so in its summary, and the cut starts this workflow by hand after the tag and
+        # the packages are out. Between releases the version is tagged, and every merge goes out at once, as before.
+        id: released
+        shell: bash
+        run: |
+          v=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          case "$v" in [0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::pyproject.toml gave no version: ${v:0:40}"; exit 1 ;; esac
+          if tags=$(git ls-remote --tags origin "refs/tags/v*"); then :; else echo "::error::the tags could not be asked"; exit 1; fi
+          names=$(awk '{print $2}' <<< "$tags")
+          tagged() { grep -qxF "refs/tags/v$1" <<< "$names"; }
+          # The whole history of this tree and of main: the checkout holds one commit, and no main when another tree was named.
+          # Whatever can't be fetched or asked below stops the run or holds the site; nothing here ends in "released" by default.
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then git fetch -q --no-tags --unshallow origin; fi
+          git fetch -q --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then echo "::error::this tree's history could not be fetched"; exit 1; fi
+          main=$(git rev-parse --verify -q "refs/remotes/origin/main^{commit}")
+          head=$(git rev-parse --verify -q "HEAD^{commit}")
+          # MAIN AS IT WAS BEFORE AN UNRELEASED VERSION CAME IN: the newest commit on main's line of first parents whose own
+          # version has a tag. Between releases that is main's newest commit. From the merge of a release until its cut it is
+          # the commit before that merge, with every row and page that was merged since the last tag: a site built from the
+          # tag itself would lose those. This rests on how a release comes into main: as ONE merge commit, never by a rebase
+          # or a squash that replays its commits onto main's line; if the way of merging is ever changed, this step's test
+          # (tests/test_site_waits_for_the_release.py) is run first.
+          before=""
+          last=""
+          for c in $(git rev-list --first-parent -n 300 "$main"); do
+            w=$(git show "$c:pyproject.toml" 2> /dev/null | python3 -c "import sys, tomllib; print(tomllib.loads(sys.stdin.read())['project']['version'])" 2> /dev/null || true)
+            if [ -z "$w" ] || [ "$w" = "$last" ]; then continue; fi
+            if tagged "$w"; then before=$c; break; fi
+            last=$w
+          done
+          waits=$(git show "$main:pyproject.toml" 2> /dev/null | python3 -c "import sys, tomllib; print(tomllib.loads(sys.stdin.read())['project']['version'])" 2> /dev/null || true)
+          # A tree goes out when its own version is released AND it holds nothing of main that came in after that commit AND,
+          # where it is a tree beside main, main is waiting for a release. So a commit of the waiting release never goes out,
+          # whatever version its file still names, and while nothing waits every change goes through main, as before.
+          # WHAT THIS CAN'T TELL: what a branch made on that commit holds beside the one change is its maker's word.
+          how="make it on a branch of ${before:-the newest commit of main whose version is released} (main as it was before version ${waits:-of the release} came in, with every row merged since the last release), and start this workflow by hand on main with that branch as its tree"
+          why=""
+          if ! tagged "$v"; then
+            why="this tree is version $v, and no tag v$v exists yet. The site stays as the last deploy left it. The cut of $v deploys it, after the tag and the packages are out. A removal or a correction that can't wait: $how."
+          elif [ -z "$before" ]; then
+            why="no commit of main names a released version, so nothing says what this tree may hold. The site stays as the last deploy left it."
+          else
+            shared=$(git merge-base --all "$head" "$main")
+            if [ -z "$shared" ]; then echo "::error::this tree shares no commit with main"; exit 1; fi
+            # shellcheck disable=SC2086
+            beyond=$(git rev-list --count $shared --not "$before")
+            if [ "$beyond" != 0 ]; then
+              why="this tree names version $v, which is released, but it holds $beyond commit(s) of main that came in after $before: commits of version ${waits:-of the release}, which is not released. The site stays as the last deploy left it. A removal or a correction that can't wait: $how."
+            elif [ "$before" = "$main" ] && ! git merge-base --is-ancestor "$head" "$main"; then
+              why="this tree is not main, and main is not waiting for a release: nothing is held. The site stays as the last deploy left it. Merge the change into main: it goes out at once."
+            fi
+          fi
+          if [ -z "$why" ]; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+            echo "Version $v is released (the tag v$v exists): the site goes out, from the tree ${head:0:12}." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
+            echo "THE SITE IS NOT DEPLOYED BY THIS RUN: $why" >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=pages::held: the site is not deployed by this run; its summary says why"
+          fi
       - name: Serve the agent surface at /agent/
         run: |
           mkdir -p docs/site/agent
@@ -45,13 +128,23 @@ jobs:
         env:
           SUPPORT_CONTACT: ${{ secrets.SUPPORT_CONTACT }}
         run: python3 tools/legal_pages.py
+      - name: Put the site of the latest release tag in front, and this tree's own below /main/
+        # Until here docs/site is this tree's site. A failure stops the build, and the site before it stays up. A tree from before
+        # this tool (a branch made on main as it was before 2.2.0) goes out as it is, by the rule it was made under.
+        env:
+          SUPPORT_CONTACT: ${{ secrets.SUPPORT_CONTACT }}
+        run: |
+          if [ ! -f tools/pages_match_release.py ]; then echo "::notice::this tree has no such tool: its own site goes out"; exit 0; fi
+          git fetch -q origin "+refs/tags/v*:refs/tags/v*"
+          python3 tools/pages_match_release.py --build docs/site >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v3
         with:
           name: ${{ steps.name.outputs.bundle }}
           path: docs/site
   deploy:
     needs: build
-    if: github.ref == 'refs/heads/main'
+    # only main deploys, and only a tree whose own version is released: see the step `released` of build
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.released == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

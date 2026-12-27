@@ -11,7 +11,8 @@ import { decodePaymentRequiredHeader } from "@x402/core/http";
 import { type Result, whyRouteRefused } from "./probe.js";
 import { isLoopback, RequestBudgetExceeded } from "./pace.js";
 
-import { fetchNoFollow } from "./nofollow.js";
+import { answered, noWord } from "./no-word.js";
+import { fetchNoFollow, isRedirect } from "./nofollow.js";
 /** HEAD is not a GET: off loopback the probe sends it only with the operator's written permission
  * (`--operator-permission REF`, the convention of the devnet runner), and skips R16a without it. */
 export function headNeedsPermission(url: string, permission?: string): boolean {
@@ -80,6 +81,11 @@ export async function probeUnpaidHead(url: string, opts: UnpaidHeadOptions = {})
       detail: { get_status: getStatus ?? null, error: "the route did not answer an unpaid GET with 402" } }];
   }
   const head = await f(url, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(t) }).catch(keepBudget);
+  const said = head?.status ?? 0;
+  if (noWord(said) && !isRedirect(said)) {   // a redirect is an answer, and none of the two that are right
+    return [{ check: R16A, pass: false, status: "unsupported", detail: { get_status: getStatus, head_status: head?.status ?? null,
+      reason: `the unpaid HEAD got no more than this: ${answered(said)}. An error, a limit or silence is no word on it` } }];
+  }
   const h = head?.headers.get("payment-required");
   let offers = 0;
   try { offers = h ? ((decodePaymentRequiredHeader(h) as any)?.accepts?.length ?? 0) : 0; } catch { offers = 0; }

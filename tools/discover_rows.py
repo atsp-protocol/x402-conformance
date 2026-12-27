@@ -32,6 +32,9 @@ import zlib
 from urllib.parse import quote
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import attestation as A  # noqa: E402
+
 ROWS = "matrix/rows"
 OUT = "matrix/attestations"
 TOPIC = "x402-conformance"
@@ -47,7 +50,7 @@ MAX_RUNS = 40               # runs of a listed row read back until one passed
 CONSENTS = ("listing", "data_license", "testnet_only", "badge")
 TYPES = {"server": "merchant-paid-api", "facilitator": "facilitator-self-hosted", "client": "client-wallet"}
 BRANCH = "matrix-discover/"
-GENERATED = ("README.md", "docs/MATRIX.md", "docs/ADOPTION.md", "docs/site/matrix", "docs/site/badge")
+GENERATED = ("README.md", "docs/MATRIX.md", "docs/ADOPTION.md", "docs/LAUNCH.md", "docs/site/matrix", "docs/site/badge")
 
 
 class Unreadable(Exception):
@@ -197,7 +200,8 @@ def build_row(repo: dict, run_json: dict, slug: str, today: str, commit: str | N
         "version": str(run_json.get("version") or (commit or "0.0.0")[:7]),   # the signed run names no version: the commit
         "contact": "@" + str(owner)[:39], "consent": consented,
         "evidence": None, "tier": "external-verified", "attestation": f"{OUT}/{slug}.json",
-        "repo_id": repo.get("id"), "caller_workflow": run_json.get("caller_workflow") or caller or CALLER_DEFAULT,
+        "repo_id": repo.get("id"), "owner_id": (repo.get("owner") or {}).get("id"),
+        "caller_workflow": run_json.get("caller_workflow") or caller or CALLER_DEFAULT,
         "program_start": today, "program_end": None,
     }
 
@@ -263,6 +267,7 @@ def discover(root: str, facts: dict, today: str) -> dict:
     vetoed = {p.get("slug") for p in prs_in if isinstance(p, dict) and p.get("closed") and p.get("kind") != "remove"}
     seen: set[str] = set()
     prs: list[dict] = []
+    left: list[str] = []
     for repo in repos:
         if not isinstance(repo, dict) or not isinstance(repo.get("full_name"), str):
             continue
@@ -273,9 +278,12 @@ def discover(root: str, facts: dict, today: str) -> dict:
         if slug is None:
             continue
         row = rows.get(slug)
-        if row is not None and row.get("repo_id") is not None and repo.get("id") is not None \
-                and str(row.get("repo_id")) != str(repo.get("id")):
-            continue  # renamed or transferred: never updated by the bot
+        if row is not None:   # renamed, transferred, another repository under the name, or a row without a number (XC-446)
+            owned = repo["owner"] if isinstance(repo.get("owner"), dict) else {}
+            why = A.number_problem(row, repo.get("id"), owned.get("id"), root)
+            if why:
+                left.append(why)
+                continue
         runs = all_runs.get(full) if isinstance(all_runs.get(full), list) else []
         branch = str(repo.get("default_branch") or "main")
         caller = str(row.get("caller_workflow") or CALLER_DEFAULT) if row else caller_of(runs, facts, branch)
@@ -342,7 +350,7 @@ def discover(root: str, facts: dict, today: str) -> dict:
             prs.append({"kind": "remove-topic", "slug": slug, "labels": [AUTO],
                         "title": f"Remove matrix row {slug}: topic removed", "files": {},
                         "delete": [f"{ROWS}/{slug}.json"], "body": REMOVED_TOPIC, "message": REMOVED_TOPIC})
-    return {"checked": len(repos), "prs": prs}
+    return {"checked": len(repos), "prs": prs, **({"left_for_a_person": left} if left else {})}
 
 
 def README_TITLE(slug: str) -> str:
@@ -373,6 +381,8 @@ def main(argv: list[str] | None = None) -> int:
     if not a.dry_run and facts:
         for pr in rec["prs"]:
             open_pr(pr, a.root)
+    for why in rec.get("left_for_a_person", []):
+        print(f"matrix-discover: {why}")
     print(f"matrix-discover: checked {rec['checked']} repositories")
     return 0
 

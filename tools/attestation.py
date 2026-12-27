@@ -61,6 +61,7 @@ from x402conf import tiers as T  # noqa: E402
 ROWS = "matrix/rows"
 OUT = "matrix/attestations"
 PIN = "matrix/queue/suite.json"
+NUMBERS = "matrix/repository-numbers.json"
 VERIFIED = "x402-conformance.verified-attestation/1"
 ISSUER = "https://token.actions.githubusercontent.com"
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -81,6 +82,67 @@ def load(path: str) -> object:
 
 def repo_of(row: dict[str, object]) -> str:
     return str(row.get("repo") or "").rstrip("/").removeprefix("https://github.com/")
+
+
+def number_problem(row: dict[str, object], number: object, owner: object, root: str) -> str | None:
+    """XC-446: why a repository with these numbers is not the row's, or None. A row the bot made holds its number itself
+    (repo_id, and its owner's, owner_id); every other one has an entry in matrix/repository-numbers.json, and without one no
+    program touches it."""
+    slug, given = str(row.get("slug")), (str(number or ""), str(owner or ""))
+    if isinstance(row.get("repo_id"), int):
+        if given[0] != str(row["repo_id"]):
+            return f"{slug}: another repository than the row's (its number differs)"
+        if isinstance(row.get("owner_id"), int) and given[1] != str(row["owner_id"]):
+            return f"{slug}: the repository has moved to another owner, so the row waits for a person"
+        return None
+    try:
+        book = load(os.path.join(root, NUMBERS))
+    except (OSError, ValueError):
+        return f"{NUMBERS} can't be read, so no run counts for {slug}"
+    e = book.get(slug) if isinstance(book, dict) else None
+    if not isinstance(e, dict):
+        return f"{slug} has no entry in {NUMBERS}, so no program changes the row: a person adds it"
+    if given[0] != str(e.get("repository_number")):
+        return f"{slug}: another repository than the row's (its number differs)"
+    if given[1] != str(e.get("owner_number")):
+        return f"{slug}: the repository has moved to another owner, so the row waits for a person"
+    return None
+
+
+def numbers_on_github(repo: str) -> tuple[str, str]:
+    """The repository's number and its owner's, as GitHub has them now; empty where it doesn't say."""
+    try:
+        p = subprocess.run(["gh", "api", f"repos/{repo}"], capture_output=True, text=True, timeout=60)
+        d = json.loads(p.stdout) if p.returncode == 0 else {}
+        return str(d["id"]), str(d["owner"]["id"])
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+        return "", ""
+
+
+def has_number(row: dict[str, object], root: str) -> bool:
+    """Whether the row is bound to a repository's number: its own (a row the bot made) or its entry's."""
+    try:
+        book = load(os.path.join(root, NUMBERS))
+    except (OSError, ValueError):
+        book = {}
+    return isinstance(row.get("repo_id"), int) or (isinstance(book, dict) and isinstance(book.get(str(row.get("slug"))), dict))
+
+
+def hint(row: dict[str, object], root: str) -> str | None:
+    """What a tool that made this row says to the person who adds it: the entry, when there is none yet."""
+    if has_number(row, root):
+        return None
+    slug = str(row.get("slug"))
+    number, owner = numbers_on_github(repo_of(row))
+    if not number:
+        return f"{slug} has no entry in {NUMBERS}, and GitHub didn't say its numbers: gh api repos/{repo_of(row)}"
+    return entry_to_add(slug, repo_of(row), number, owner)
+
+
+def entry_to_add(slug: str, repo: str, number: object, owner: object) -> str:
+    """The entry for a person to add, printed and never written (XC-446)."""
+    e = {"repository": repo, "repository_number": int(str(number)), "owner_number": int(str(owner))}
+    return f"add to {NUMBERS}: {json.dumps(slug)}: {json.dumps(e)}"
 
 
 def suite_status(att: dict[str, object], pin: dict[str, object]) -> str:
@@ -142,7 +204,7 @@ def structure(att: object, row: dict[str, object], pin: dict[str, object]) -> tu
     return bad, missing
 
 
-def identity(gh: object, att_path: str, att: dict[str, object]) -> list[str]:
+def identity(gh: object, att_path: str, att: dict[str, object], row: dict[str, object], root: str) -> list[str]:
     """The Sigstore verification gh made, read back: this file, GitHub's OIDC issuer, the row's repository, the
     attested commit, tag and run."""
     digest = hashlib.sha256(open(att_path, "rb").read()).hexdigest()
@@ -166,8 +228,9 @@ def identity(gh: object, att_path: str, att: dict[str, object]) -> list[str]:
             is not None,
         }
         failed = [k for k, ok in checks.items() if not ok]
-        if not failed:
-            return []
+        if not failed:   # XC-446: the name is the row's; now the numbers GitHub wrote into the certificate
+            why = number_problem(row, cert.get("sourceRepositoryIdentifier"), cert.get("sourceRepositoryOwnerIdentifier"), root)
+            return [why] if why else []
         return [f"the signing identity does not match the attestation: {', '.join(failed)}"]
     return ["no verified signature over this file: run gh attestation verify on it (GitHub artifact attestations)"]
 
@@ -196,7 +259,7 @@ def verify(opt: dict[str, str], root: str) -> tuple[dict[str, object] | None, li
             gh = load(opt["--gh-json"])
         except (OSError, ValueError, KeyError):
             gh = None
-        bad += identity(gh, opt["--file"], att)  # type: ignore[arg-type]
+        bad += identity(gh, opt["--file"], att, row, root)  # type: ignore[arg-type]
     if bad:
         return None, bad
     assert isinstance(att, dict)
@@ -332,6 +395,8 @@ def signer_facts(path: str, repo: str, entries: list[dict[str, object]], root: s
                     ok_run = re.fullmatch(rf"https://github\.com/{re.escape(repo)}/actions/runs/[0-9]+(/attempts/[0-9]+)?", run)
                     return {"signer": "suite-workflow", "signer_digest": dg, "runner": "github-hosted",
                             "source_repository": repo, "run": run if ok_run else None,
+                            "source_repository_number": str(cert.get("sourceRepositoryIdentifier") or "") or None,
+                            "source_owner_number": str(cert.get("sourceRepositoryOwnerIdentifier") or "") or None,
                             "accepted": {"tag": e.get("tag"), "commit": e["commit"]}}
     return other
 

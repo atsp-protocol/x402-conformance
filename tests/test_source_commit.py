@@ -101,7 +101,7 @@ class SourceCommit(unittest.TestCase):
         (d / TS).write_text("0" * 40 + "\n", encoding="utf-8")   # left from an earlier build
         head = commit(d, "two")
         got = self.pack(d)
-        self.assertEqual((got / "dist/src/source-commit.txt").read_text("utf-8"), head + "\n")
+        self.assertEqual((got / "dist/src/source-commit.txt").read_text("utf-8").split()[0], head)
         self.assertEqual(self.said_ts(got / "dist/src/source-commit.js"), head)
         # packed where nobody knows the commit (a copy in a container): no file, not the one that was left there
         shutil.rmtree(d / ".git")
@@ -117,7 +117,7 @@ class SourceCommit(unittest.TestCase):
         run([sys.executable, "-m", "pip", "wheel", "--quiet", "--no-deps", *here, "-w", str(out), str(d)], d)
         with zipfile.ZipFile(next(out.glob("*.whl"))) as z:
             z.extractall(out / "x")
-        self.assertEqual((out / "x/x402conf/source_commit.txt").read_text("utf-8"), head + "\n")
+        self.assertEqual((out / "x/x402conf/source_commit.txt").read_text("utf-8").split()[0], head)
         self.assertEqual(self.said(out / "x/x402conf"), head)
 
     def test_without_the_file_a_checkout_asks_git_and_an_installed_package_says_null(self) -> None:
@@ -139,7 +139,7 @@ class SourceCommit(unittest.TestCase):
         run(["git", "checkout", "-q", "--", "README.md"], d)
         self.assertEqual(T.write(d, commit="1" * 40), 1, "a commit that is not the checked-out one")
         self.assertEqual(T.write(d, commit=head), 0)
-        self.assertEqual({(d / rel).read_text("utf-8") for rel in T.FILES}, {head + "\n"})
+        self.assertEqual({(d / rel).read_text("utf-8").split()[0] for rel in T.FILES}, {head})
         self.assertEqual(T.write(self.copy()), 1, "no checkout, and not npm's step: refused")
 
     def test_the_two_files_are_ignored_by_git(self) -> None:
@@ -193,7 +193,7 @@ class SourceCommit(unittest.TestCase):
         second = commit(d, "two")
         module = d / "ts/dist/src/source-commit.js"
         self.assertNotEqual(first, second)
-        self.assertEqual((d / PY).read_text("utf-8"), first + "\n")
+        self.assertEqual((d / PY).read_text("utf-8").split()[0], first)
         self.assertEqual((self.said(d / "src/x402conf"), self.said_ts(module)), (second, second))
         (d / "left-by-pip.txt").write_text("untracked\n", encoding="utf-8")
         self.assertEqual((self.said(d / "src/x402conf"), self.said_ts(module)), (second, second))

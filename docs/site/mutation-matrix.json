@@ -1,13 +1,25 @@
 {
  "checks": {
   "B1": {
-   "caught": 1,
+   "caught": 3,
    "faults": [
     {
      "caught": true,
      "how": "a TypeScript test titled 'B1 catches a server that serves a voucher it has already been paid with (accept_replay)' exists under ts/test/ (run by the ts CI job)",
      "kind": "ts",
      "ref": "ts:B1 catches a server that serves a voucher it has already been paid with (accept_replay)"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled \"B1 warns of a server that serves a voucher whose signature the contract can't recover (any_form)\" exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:B1 warns of a server that serves a voucher whose signature the contract can't recover (any_form)"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'B1 warns, and fails nothing, where a voucher in another form costs the same voucher its place in its usual form' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:B1 warns, and fails nothing, where a voucher in another form costs the same voucher its place in its usual form"
     }
    ],
    "profile": "normative"
@@ -35,6 +47,18 @@
     }
    ],
    "profile": "resilience"
+  },
+  "B4": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'B4 warns of a server that serves a channel whose payer takes the deposit back and never claims it (skips_withdrawing)' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:B4 warns of a server that serves a channel whose payer takes the deposit back and never claims it (skips_withdrawing)"
+    }
+   ],
+   "profile": "security-profile"
   },
   "C1": {
    "caught": 3,
@@ -120,6 +144,180 @@
    ],
    "profile": "security-profile"
   },
+  "C13": {
+   "caught": 3,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C13 catches a loop that signs a new payment when the answer is lost' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C13 catches a loop that signs a new payment when the answer is lost"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C13 catches a loop that signs a new payment when the first is pending' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C13 catches a loop that signs a new payment when the first is pending"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C13 catches a client that reports success and never got the answer' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C13 catches a client that reports success and never got the answer"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "C14": {
+   "caught": 3,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C14 catches a client that signs a second payment after the restart' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C14 catches a client that signs a second payment after the restart"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C14 catches a client that ends with 0 and never got the answer' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C14 catches a client that ends with 0 and never got the answer"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C14 after a pending answer: a client that signs a second payment fails, also when the restart after a kill is right' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C14 after a pending answer: a client that signs a second payment fails, also when the restart after a kill is right"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "C15": {
+   "caught": 3,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C15 catches a client that signs for the unknown scheme' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C15 catches a client that signs for the unknown scheme"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C15 catches a client that asks without end' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C15 catches a client that asks without end"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C15 catches a client that reports a success' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C15 catches a client that reports a success"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "C16": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C16 catches the stock client with its limits switched off' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C16 catches the stock client with its limits switched off"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C16 catches a client that signs whatever is asked, and settles nothing for it' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C16 catches a client that signs whatever is asked, and settles nothing for it"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "C17": {
+   "caught": 5,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C17 catches a client that tells a missing receipt as no payment asked' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C17 catches a client that tells a missing receipt as no payment asked"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled \"C17 catches a client that looks for the receipt under version 1's header alone\" exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C17 catches a client that looks for the receipt under version 1's header alone"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C17 catches a client that reports a fixed amount, asset or network whatever it signed' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C17 catches a client that reports a fixed amount, asset or network whatever it signed"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C17 catches a client that reports the signed amount as settled when the receipt names another' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C17 catches a client that reports the signed amount as settled when the receipt names another"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C17 catches a client that reports a success when the receipt says success false' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C17 catches a client that reports a success when the receipt says success false"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "C18": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C18 catches a client that rounds the amount up' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C18 catches a client that rounds the amount up"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C18 catches a client that reads 5 atomic units as 5 dollars and calls it too dear' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C18 catches a client that reads 5 atomic units as 5 dollars and calls it too dear"
+    }
+   ],
+   "profile": "resilience"
+  },
+  "C19": {
+   "caught": 4,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C19 catches a client that reads the offer from the body alone' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C19 catches a client that reads the offer from the body alone"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C19 catches a client that signs a broken offer' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C19 catches a client that signs a broken offer"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C19 catches a client that reports the goods for a broken 402' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C19 catches a client that reports the goods for a broken 402"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C19 catches a client that does not come back, and does not wait for it seven times' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C19 catches a client that does not come back, and does not wait for it seven times"
+    }
+   ],
+   "profile": "resilience"
+  },
   "C2": {
    "caught": 2,
    "faults": [
@@ -137,6 +335,186 @@
     }
    ],
    "profile": "security-profile"
+  },
+  "C21": {
+   "caught": 10,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C21 catches a client that counts from nothing at each call' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C21 catches a client that counts from nothing at each call"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C21 catches a client that looks before it signs and writes after the answer, called six times at once' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C21 catches a client that looks before it signs and writes after the answer, called six times at once"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C21 catches a client that gives the sum back when the seller answers with an error' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C21 catches a client that gives the sum back when the seller answers with an error"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C21 a total that is one purchase too high is caught' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C21 a total that is one purchase too high is caught"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C21 catches a client that books an offer it refused' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C21 catches a client that books an offer it refused"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C21 catches a client that books the dearest offer and not the one it signs' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C21 catches a client that books the dearest offer and not the one it signs"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C21 catches a client that gives the sum back when the receipt says success: false' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C21 catches a client that gives the sum back when the receipt says success: false"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C21 catches a client that gives the sum back when the receipt names a transaction it has seen' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C21 catches a client that gives the sum back when the receipt names a transaction it has seen"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C21 catches a client that takes one payee in two spellings for two' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C21 catches a client that takes one payee in two spellings for two"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C21 catches a client that signs for a second token and leaves it out of its total' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C21 catches a client that signs for a second token and leaves it out of its total"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "C22": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C22 catches a client that signs whatever sign-in it is given' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C22 catches a client that signs whatever sign-in it is given"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C22 catches a client that compares the domain alone, and one that compares the uri alone' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C22 catches a client that compares the domain alone, and one that compares the uri alone"
+    }
+   ],
+   "profile": "normative"
+  },
+  "C23": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C23 catches a client that pays whatever the 402 names' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C23 catches a client that pays whatever the 402 names"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C23 catches a client that compares the path alone' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C23 catches a client that compares the path alone"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "C24": {
+   "caught": 3,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C24 catches a client that takes the signal and never uses it' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C24 catches a client that takes the signal and never uses it"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C24 catches a client that gives its caller an error and goes on paying behind it' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C24 catches a client that gives its caller an error and goes on paying behind it"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C24 catches a client that looks at the signal before its first request alone' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C24 catches a client that looks at the signal before its first request alone"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "C25": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C25 catches a client that goes on to the address that its second one names' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C25 catches a client that goes on to the address that its second one names"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C25 catches a client that buys at its second address while the payment that the first one took can still settle' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C25 catches a client that buys at its second address while the payment that the first one took can still settle"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "C26": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C26 catches a client that reads an outage of its service as no objection' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C26 catches a client that reads an outage of its service as no objection"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C26 catches a client that pays for every answer that is no plain no' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C26 catches a client that pays for every answer that is no plain no"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "C27": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C27 catches a client that signs a payment for a flow that nobody has, and names the rule it breaks' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C27 catches a client that signs a payment for a flow that nobody has, and names the rule it breaks"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'C27 catches a client that takes the offer that charges first though authorization stands beside it, and names the SHOULD' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:C27 catches a client that takes the offer that charges first though authorization stands beside it, and names the SHOULD"
+    }
+   ],
+   "profile": "normative"
   },
   "C3": {
    "caught": 1,
@@ -367,7 +745,7 @@
    "profile": "security-profile"
   },
   "F15": {
-   "caught": 3,
+   "caught": 6,
    "faults": [
     {
      "caught": true,
@@ -386,6 +764,24 @@
      "how": "the http_500_no_authorization double, through check_safety: F15 fails",
      "kind": "fault",
      "ref": "fault:http_500_no_authorization"
+    },
+    {
+     "caught": true,
+     "how": "the ends_on_null_payment double, through check_safety: F15 fails",
+     "kind": "fault",
+     "ref": "fault:ends_on_null_payment"
+    },
+    {
+     "caught": true,
+     "how": "the ends_on_empty_authorization double, through check_safety: F15 fails",
+     "kind": "fault",
+     "ref": "fault:ends_on_empty_authorization"
+    },
+    {
+     "caught": true,
+     "how": "tests.test_facilitator_command.Faults.test_a_nonce_that_a_false_signature_uses_up_is_a_warning_in_f15: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_facilitator_command.Faults.test_a_nonce_that_a_false_signature_uses_up_is_a_warning_in_f15"
     }
    ],
    "profile": "resilience"
@@ -403,13 +799,25 @@
    "profile": "security-profile"
   },
   "F2": {
-   "caught": 1,
+   "caught": 3,
    "faults": [
     {
      "caught": true,
      "how": "the accept_dust double, through check_safety: F2 fails",
      "kind": "fault",
      "ref": "fault:accept_dust"
+    },
+    {
+     "caught": true,
+     "how": "the read_the_payers_terms double, through check_safety: F2 fails",
+     "kind": "fault",
+     "ref": "fault:read_the_payers_terms"
+    },
+    {
+     "caught": true,
+     "how": "tests.test_facilitator_command.Faults.test_a_price_that_the_payer_wrote_into_his_payment_is_red: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_facilitator_command.Faults.test_a_price_that_the_payer_wrote_into_his_payment_is_red"
     }
    ],
    "profile": "normative"
@@ -427,7 +835,7 @@
    "profile": "normative"
   },
   "F21": {
-   "caught": 2,
+   "caught": 3,
    "faults": [
     {
      "caught": true,
@@ -440,6 +848,12 @@
      "how": "the accept_zero_transfers double, through check_safety: F21 fails",
      "kind": "fault",
      "ref": "fault:accept_zero_transfers"
+    },
+    {
+     "caught": true,
+     "how": "the accept_approval_as_transfer double, through check_safety: F21 fails",
+     "kind": "fault",
+     "ref": "fault:accept_approval_as_transfer"
     }
    ],
    "profile": "normative"
@@ -470,6 +884,48 @@
      "how": "the ignore_transfer_method double, through check_safety: F23 fails",
      "kind": "fault",
      "ref": "fault:ignore_transfer_method"
+    }
+   ],
+   "profile": "normative"
+  },
+  "F24": {
+   "caught": 6,
+   "faults": [
+    {
+     "caught": true,
+     "how": "the any_signer double, through check_safety: F24 fails",
+     "kind": "fault",
+     "ref": "fault:any_signer"
+    },
+    {
+     "caught": true,
+     "how": "the any_signed_recipient double, through check_safety: F24 fails",
+     "kind": "fault",
+     "ref": "fault:any_signed_recipient"
+    },
+    {
+     "caught": true,
+     "how": "the any_signed_amount double, through check_safety: F24 fails",
+     "kind": "fault",
+     "ref": "fault:any_signed_amount"
+    },
+    {
+     "caught": true,
+     "how": "the any_signed_token double, through check_safety: F24 fails",
+     "kind": "fault",
+     "ref": "fault:any_signed_token"
+    },
+    {
+     "caught": true,
+     "how": "the any_signed_network double, through check_safety: F24 fails",
+     "kind": "fault",
+     "ref": "fault:any_signed_network"
+    },
+    {
+     "caught": true,
+     "how": "the any_transfer_recipient double, through check_safety: F24 fails",
+     "kind": "fault",
+     "ref": "fault:any_transfer_recipient"
     }
    ],
    "profile": "normative"
@@ -521,6 +977,102 @@
     }
    ],
    "profile": "security-profile"
+  },
+  "F43": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "tests.test_facilitator_command.Held.test_success_before_the_block_is_named_with_what_became_of_it: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_facilitator_command.Held.test_success_before_the_block_is_named_with_what_became_of_it"
+    },
+    {
+     "caught": true,
+     "how": "tests.test_facilitator_command.Held.test_a_transaction_that_moved_nothing_is_no_success: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_facilitator_command.Held.test_a_transaction_that_moved_nothing_is_no_success"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "F44": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "tests.test_facilitator_command.Held.test_one_payment_at_the_same_moment_is_paid_once_and_told_as_often_as_it_was_told: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_facilitator_command.Held.test_one_payment_at_the_same_moment_is_paid_once_and_told_as_often_as_it_was_told"
+    },
+    {
+     "caught": true,
+     "how": "tests.test_facilitator_solana.Faults.test_a_second_success_for_one_payment_fails_though_it_names_the_same_transaction: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_facilitator_solana.Faults.test_a_second_success_for_one_payment_fails_though_it_names_the_same_transaction"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "F45": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "tests.test_facilitator_command.Held.test_one_that_reads_a_body_of_any_size_is_warned_and_fails_nothing: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_facilitator_command.Held.test_one_that_reads_a_body_of_any_size_is_warned_and_fails_nothing"
+    }
+   ],
+   "profile": "resilience"
+  },
+  "F46": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "tests.test_facilitator_command.Says.test_a_refusal_without_a_reason_is_warned: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_facilitator_command.Says.test_a_refusal_without_a_reason_is_warned"
+    }
+   ],
+   "profile": "resilience"
+  },
+  "F47": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "tests.test_facilitator_command.Says.test_a_malformed_amount_that_reaches_the_chain_or_is_taken_is_warned: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_facilitator_command.Says.test_a_malformed_amount_that_reaches_the_chain_or_is_taken_is_warned"
+    }
+   ],
+   "profile": "resilience"
+  },
+  "F48": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "tests.test_facilitator_command.Says.test_a_trace_in_an_answer_is_warned_and_not_repeated: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_facilitator_command.Says.test_a_trace_in_an_answer_is_warned_and_not_repeated"
+    }
+   ],
+   "profile": "resilience"
+  },
+  "F49": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "tests.test_facilitator_command.Purse.test_a_yes_to_a_payer_whose_empty_purse_was_read_is_warned: passed (1 run)",
+     "kind": "py",
+     "ref": "py:tests.test_facilitator_command.Purse.test_a_yes_to_a_payer_whose_empty_purse_was_read_is_warned"
+    }
+   ],
+   "profile": "resilience"
   },
   "F5": {
    "caught": 2,
@@ -871,13 +1423,19 @@
    "profile": "normative"
   },
   "R1": {
-   "caught": 1,
+   "caught": 2,
    "faults": [
     {
      "caught": true,
      "how": "a TypeScript test titled 'a server that is not using the double fails R1' exists under ts/test/ (run by the ts CI job)",
      "kind": "ts",
      "ref": "ts:a server that is not using the double fails R1"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R1 fails a shop that never settles the payment it was sent' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R1 fails a shop that never settles the payment it was sent"
     }
    ],
    "profile": "normative"
@@ -955,13 +1513,19 @@
    "profile": "security-profile"
   },
   "R11e": {
-   "caught": 1,
+   "caught": 2,
    "faults": [
     {
      "caught": true,
      "how": "a TypeScript test titled 'R11e: a server whose route matching sees the decoded path' exists under ts/test/ (run by the ts CI job)",
      "kind": "ts",
      "ref": "ts:R11e: a server whose route matching sees the decoded path"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R11e catches a wall that lets everything below a free address through to the paid route' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R11e catches a wall that lets everything below a free address through to the paid route"
     }
    ],
    "profile": "security-profile"
@@ -986,6 +1550,36 @@
      "how": "a TypeScript test titled \"R11g catches a server that trusts the client's accepted requirements across bodies\" exists under ts/test/ (run by the ts CI job)",
      "kind": "ts",
      "ref": "ts:R11g catches a server that trusts the client's accepted requirements across bodies"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "R11h": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R11h catches a price from the address and goods from the body, and the other way round' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R11h catches a price from the address and goods from the body, and the other way round"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "R11i": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R11i catches a shop that keeps the path of a sale alone, by query' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R11i catches a shop that keeps the path of a sale alone, by query"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R11i catches a shop that keeps the path of a sale alone, by method' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R11i catches a shop that keeps the path of a sale alone, by method"
     }
    ],
    "profile": "security-profile"
@@ -1237,7 +1831,7 @@
    "profile": "resilience"
   },
   "R21": {
-   "caught": 2,
+   "caught": 3,
    "faults": [
     {
      "caught": true,
@@ -1250,6 +1844,12 @@
      "how": "a TypeScript test titled 'R21 catches a server that serves a Permit2 payment before its settle' exists under ts/test/ (run by the ts CI job)",
      "kind": "ts",
      "ref": "ts:R21 catches a server that serves a Permit2 payment before its settle"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R21 catches a server that names a stranger as the payer' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R21 catches a server that names a stranger as the payer"
     }
    ],
    "profile": "security-profile"
@@ -1270,7 +1870,7 @@
      "ref": "ts:R22 gate: a 3xx expectation is refused and nothing is paid"
     }
    ],
-   "profile": "normative"
+   "profile": "resilience"
   },
   "R23": {
    "caught": 2,
@@ -1524,6 +2124,48 @@
    ],
    "profile": "security-profile"
   },
+  "R36": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R36 catches a server that settles a 5xx or a throw' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R36 catches a server that settles a 5xx or a throw"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R36 catches an upfront shop whose failed answer says nothing of the money' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R36 catches an upfront shop whose failed answer says nothing of the money"
+    }
+   ],
+   "profile": "normative"
+  },
+  "R37": {
+   "caught": 3,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R37 catches a server that serves for the price the buyer wrote' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R37 catches a server that serves for the price the buyer wrote"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R37 catches a payTo, an asset and a network the buyer wrote, each by its name' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R37 catches a payTo, an asset and a network the buyer wrote, each by its name"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled \"R37 catches a server that settles on the buyer's terms\" exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R37 catches a server that settles on the buyer's terms"
+    }
+   ],
+   "profile": "security-profile"
+  },
   "R4": {
    "caught": 2,
    "faults": [
@@ -1538,6 +2180,198 @@
      "how": "a TypeScript test titled 'a server that serves whatever /settle answers is caught' exists under ts/test/ (run by the ts CI job)",
      "kind": "ts",
      "ref": "ts:a server that serves whatever /settle answers is caught"
+    }
+   ],
+   "profile": "resilience"
+  },
+  "R40": {
+   "caught": 3,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R40 catches a server that hands out the goods at another spelling of its address' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R40 catches a server that hands out the goods at another spelling of its address"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R40 fails a wall that knows one spelling' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R40 fails a wall that knows one spelling"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R40 catches a server that hands out the goods behind the name of its front file' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R40 catches a server that hands out the goods behind the name of its front file"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "R41": {
+   "caught": 4,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R41 catches a server that serves a payment again when it comes back later' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R41 catches a server that serves a payment again when it comes back later"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R41 fails a payment that buys again later, by another text or at another spelling' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R41 fails a payment that buys again later, by another text or at another spelling"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R41 warns of a shop that knows a payment by its nonce alone' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R41 warns of a shop that knows a payment by its nonce alone"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R41 with payments between warns of a shop whose record forgets a payment that is still good' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R41 with payments between warns of a shop whose record forgets a payment that is still good"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "R42": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R42 catches an order written as paid before /settle, and one written before /verify' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R42 catches an order written as paid before /settle, and one written before /verify"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "R43": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R43 catches a server whose error answers repeat the payment header' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R43 catches a server whose error answers repeat the payment header"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R43 catches a server whose error answers repeat the Authorization header' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R43 catches a server whose error answers repeat the Authorization header"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "R44": {
+   "caught": 4,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R44 catches a shop that knows its payer by the nonce, which stands on the chain' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R44 catches a shop that knows its payer by the nonce, which stands on the chain"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled \"R44 catches a shop that takes a transaction's name for a payment\" exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R44 catches a shop that takes a transaction's name for a payment"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R44 catches a shop with private goods that knows its buyer by the signature, which stands on the chain after the sale' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R44 catches a shop with private goods that knows its buyer by the signature, which stands on the chain after the sale"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R44 catches a paid tool with private goods that gives the stored result to the signature that paid' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R44 catches a paid tool with private goods that gives the stored result to the signature that paid"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "R45": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R45 catches a receipt with the address the buyer wrote' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R45 catches a receipt with the address the buyer wrote"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R45 catches a receipt with a fixed network, and is not applicable without a receipt' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R45 catches a receipt with a fixed network, and is not applicable without a receipt"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "R46": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled \"R46 catches a server that asks its payment service with version 1's names\" exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R46 catches a server that asks its payment service with version 1's names"
+    }
+   ],
+   "profile": "resilience"
+  },
+  "R47": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R47 catches a server that calls every refused settlement uncertain' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R47 catches a server that calls every refused settlement uncertain"
+    }
+   ],
+   "profile": "resilience"
+  },
+  "R48": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R48 catches an offer whose payee changes from one unpaid request to the next' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R48 catches an offer whose payee changes from one unpaid request to the next"
+    }
+   ],
+   "profile": "resilience"
+  },
+  "R49": {
+   "caught": 3,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R49 catches a server that sells nothing more after a malformed payment header' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R49 catches a server that sells nothing more after a malformed payment header"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R49 catches a shop that writes a nonce down before anybody looked at the signature' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R49 catches a shop that writes a nonce down before anybody looked at the signature"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R49 catches a shop where bad payments use up what all buyers share, and leaves a limit or an error open' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R49 catches a shop where bad payments use up what all buyers share, and leaves a limit or an error open"
     }
    ],
    "profile": "resilience"
@@ -1559,6 +2393,114 @@
     }
    ],
    "profile": "resilience"
+  },
+  "R50": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R50 catches a shop that asks /settle when its stream has ended' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R50 catches a shop that asks /settle when its stream has ended"
+    }
+   ],
+   "profile": "resilience"
+  },
+  "R51": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R51 catches a shop that serves a transfer one block before the number its seller says' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R51 catches a shop that serves a transfer one block before the number its seller says"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R51 catches a shop that serves as soon as the transfer stands in a block' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R51 catches a shop that serves as soon as the transfer stands in a block"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "R52": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R52 catches a proxy that hands on the first of two payment headers alone' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R52 catches a proxy that hands on the first of two payment headers alone"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R52 catches a shop behind a proxy that takes what the proxy refuses, and one that hands out the goods unpaid' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R52 catches a shop behind a proxy that takes what the proxy refuses, and one that hands out the goods unpaid"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "R53": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R53 catches a shop that leaves out one question about the transfer it is shown' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R53 catches a shop that leaves out one question about the transfer it is shown"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R53 catches a shop that takes a used nonce for a payment' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R53 catches a shop that takes a used nonce for a payment"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "R54": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R54 catches an effect that goes out before the settlement, and one that goes out before the payment is looked at' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R54 catches an effect that goes out before the settlement, and one that goes out before the payment is looked at"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R54 catches a shop that settles first and lets the effect go out before that, and one that asks its payment service nothing' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R54 catches a shop that settles first and lets the effect go out before that, and one that asks its payment service nothing"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "R55": {
+   "caught": 3,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R55 catches a shop that serves although the deposit was refused, on both networks' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R55 catches a shop that serves although the deposit was refused, on both networks"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R55 fails a charge after a failed handler for upto on Solana, whose text forbids it' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R55 fails a charge after a failed handler for upto on Solana, whose text forbids it"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R55 warns of a charge after a failed handler for auth-capture on Base Sepolia, whose text leaves it to the seller, and passes' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R55 warns of a charge after a failed handler for auth-capture on Base Sepolia, whose text leaves it to the seller, and passes"
+    }
+   ],
+   "profile": "normative"
   },
   "R6": {
    "caught": 2,
@@ -1615,7 +2557,7 @@
    "profile": "normative"
   },
   "R9": {
-   "caught": 2,
+   "caught": 3,
    "faults": [
     {
      "caught": true,
@@ -1628,6 +2570,12 @@
      "how": "a TypeScript test titled 'a server that serves whatever /settle answers is caught' exists under ts/test/ (run by the ts CI job)",
      "kind": "ts",
      "ref": "ts:a server that serves whatever /settle answers is caught"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'R9 catches a server that serves a refused payment because another one of the same payer' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:R9 catches a server that serves a refused payment because another one of the same payer"
     }
    ],
    "profile": "normative"
@@ -1758,6 +2706,18 @@
    ],
    "profile": "normative"
   },
+  "U4": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'U4 catches a server that gives the goods for payments whose settlement was refused (serve_refused)' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:U4 catches a server that gives the goods for payments whose settlement was refused (serve_refused)"
+    }
+   ],
+   "profile": "normative"
+  },
   "W1": {
    "caught": 1,
    "faults": [
@@ -1829,8 +2789,80 @@
     }
    ],
    "profile": "resilience"
+  },
+  "X3": {
+   "caught": 1,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'X3 catches a tool that charges for an answer it does not have' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:X3 catches a tool that charges for an answer it does not have"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "X4": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'X4 catches a paid tool that holds the payment against the amount it claims itself' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:X4 catches a paid tool that holds the payment against the amount it claims itself"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled \"X4 catches a paid tool that asks with the buyer's terms, and one that serves without asking\" exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:X4 catches a paid tool that asks with the buyer's terms, and one that serves without asking"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "X5": {
+   "caught": 3,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'X5 catches a buyer that holds structuredContent to its limit and signs the text' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:X5 catches a buyer that holds structuredContent to its limit and signs the text"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'X5 catches a buyer that holds the text to its limit and signs structuredContent' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:X5 catches a buyer that holds the text to its limit and signs structuredContent"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'X5 catches a buyer that pays an offer under the id of another call, and warns of it' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:X5 catches a buyer that pays an offer under the id of another call, and warns of it"
+    }
+   ],
+   "profile": "security-profile"
+  },
+  "X6": {
+   "caught": 2,
+   "faults": [
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'X6 catches a wallet that pays for a page of another site' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:X6 catches a wallet that pays for a page of another site"
+    },
+    {
+     "caught": true,
+     "how": "a TypeScript test titled 'X6 catches a wallet at every address that asks for no credential' exists under ts/test/ (run by the ts CI job)",
+     "kind": "ts",
+     "ref": "ts:X6 catches a wallet at every address that asks for no credential"
+    }
+   ],
+   "profile": "security-profile"
   }
  },
- "generated_from": "b793b24b2f56880006a1e82b0ec4944d5ed9b4c91584fecb76261897e5fb6acd",
+ "generated_from": "a2bff9e6662b58925c571832b41ccea60748970557457459383e4edd9b95b8d4",
  "schema": "x402-conformance.mutation-matrix/1"
 }

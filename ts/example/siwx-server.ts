@@ -1,3 +1,4 @@
+// It shows ONE point. A shop that sells takes examples/payment-record, which keeps the answer that was paid for.
 // A resource server for W1 to W3, the sign-in-with-x server rules, on @x402/express with the exact scheme on Base
 // Sepolia. One paid GET route, /report ($0.01), declaring sign-in-with-x, so a wallet that has paid can come back with
 // only a SIGN-IN-WITH-X header.
@@ -12,8 +13,10 @@ import express from "express";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
+import { payToFor } from "./pay-to.js";
 import { createSIWxRequestHook, createSIWxResourceServerExtension, declareSIWxExtension, InMemorySIWxStorage,
   parseSIWxHeader, validateSIWxMessage, verifySIWxSignature } from "@x402/extensions/sign-in-with-x";
+import { keepOpen } from "./open-payments.js";
 
 export const BASE_SEPOLIA = "eip155:84532";
 export const SIWX_FAULTS = ["origin_from_host", "no_nonce_store", "no_time_window"] as const;
@@ -59,10 +62,10 @@ export async function startSiwxRulesServer(facilitatorUrl: string, fault: SiwxFa
       } catch { return; }
     };
   }
-  const rs = new x402ResourceServer(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 }))
+  const rs = new x402ResourceServer(keepOpen(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 })))
     .register(net, new ExactEvmScheme()).registerExtension(ext);
   const routes = { "GET /report": { accepts: [{ scheme: "exact", price: "$0.01", network: net,
-    payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C" }], description: "SIWX rules example",
+    payTo: payToFor(BASE_SEPOLIA) }], description: "SIWX rules example",
   mimeType: "application/json", extensions: declareSIWxExtension({ statement: "Sign in to read the report you bought" }) } };
   const state: SiwxServer = { base: origin, served: 0, close: async () => {} };
   app.use(paymentMiddleware(routes as any, rs));

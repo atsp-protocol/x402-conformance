@@ -1,14 +1,16 @@
-// A resource server for U1-U3, the upto scheme, on @x402/core's x402HTTPResourceServer with the stock upto scheme
+// It shows ONE point. A shop that sells takes examples/payment-record, which keeps the answer that was paid for.
+// A resource server for U1-U4, the upto scheme, on @x402/core's x402HTTPResourceServer with the stock upto scheme
 // servers (@x402/evm UptoEvmScheme for Permit2 on Base Sepolia, @x402/svm UptoSvmScheme for the payment channel on
 // Solana devnet). One metered paid GET route, /metered, with a maximum of 10000 atomic units at 10 units per unit of
 // work; ?units=N says how much work the request does. The control meters the work, caps the charge at the authorised
 // maximum, settles it through setSettlementOverrides' amount after the handler runs, and returns the SDK's
-// PAYMENT-RESPONSE. UPTO_FAULT shows what U1-U3 catch:
+// PAYMENT-RESPONSE. UPTO_FAULT shows what U1-U4 catch:
 //   no_cap        charges the metered amount even when it is above the maximum the client signed (U1). @x402/core refuses
 //                 such an amount since 2.29.0, so this build raises the maximum it hands the SDK
 //   report_max    settles the metered amount but reports the authorised maximum in PAYMENT-RESPONSE (U2)
 //   upfront_flow  writes its own 402 whose upto offer declares extra.paymentFlow "upfront" (U3); the SDK refuses to
 //                 build that offer, so this build edits the PAYMENT-REQUIRED header the SDK wrote
+//   serve_refused serves what the handler made although /settle refused the payment (U4)
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { HTTPFacilitatorClient, x402HTTPResourceServer, x402ResourceServer } from "@x402/core/server";
@@ -17,10 +19,12 @@ import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePayment
   encodePaymentResponseHeader } from "@x402/core/http";
 import { UptoEvmScheme } from "@x402/evm/upto/server";
 import { UptoSvmScheme } from "@x402/svm/upto/server";
+import { keepOpen } from "./open-payments.js";
+import { payToFor } from "./pay-to.js";
 
 export const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 export const BASE_SEPOLIA = "eip155:84532";
-export const UPTO_FAULTS = ["no_cap", "report_max", "upfront_flow"] as const;
+export const UPTO_FAULTS = ["no_cap", "report_max", "upfront_flow", "serve_refused"] as const;
 export type UptoFault = "" | (typeof UPTO_FAULTS)[number];
 export const UPTO_MAX = 10000n;
 export const UNIT_PRICE = 10n;
@@ -29,7 +33,7 @@ export interface UptoServer { base: string; close(): Promise<void>; handled: num
 
 export async function startUptoServer(facilitatorUrl: string, fault: UptoFault = "", network = DEVNET,
     port = 0): Promise<UptoServer> {
-  const rs = new x402ResourceServer(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 }));
+  const rs = new x402ResourceServer(keepOpen(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 })));
   const evm = network === BASE_SEPOLIA;
   if (evm) rs.register(BASE_SEPOLIA, new UptoEvmScheme());
   else rs.register(network as `${string}:${string}`, new UptoSvmScheme());
@@ -37,9 +41,9 @@ export async function startUptoServer(facilitatorUrl: string, fault: UptoFault =
     tokenProgram: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" }),
   };
   const accepts = evm
-    ? { scheme: "upto", network: BASE_SEPOLIA, payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+    ? { scheme: "upto", network: BASE_SEPOLIA, payTo: payToFor(BASE_SEPOLIA),
       price: { asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", amount: String(UPTO_MAX), extra } }
-    : { scheme: "upto", network, payTo: "11111111111111111111111111111112",
+    : { scheme: "upto", network, payTo: payToFor(network),
       price: { asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", amount: String(UPTO_MAX), extra } };
   const app = new x402HTTPResourceServer(rs, { "GET /metered": { accepts, description: "upto example" } } as any);
   await app.initialize();
@@ -82,6 +86,7 @@ export async function startUptoServer(facilitatorUrl: string, fault: UptoFault =
       const allowed = fault === "no_cap" ? { ...r.paymentRequirements, amount: String(charge) } : r.paymentRequirements;
       const s: any = await app.processSettlement(r.paymentPayload, allowed, r.declaredExtensions, undefined,
         { amount: String(charge) }, r.beforeHandlerSettlement);
+      if (!s?.success && fault === "serve_refused") return send(200, {}, { content: "metered content", units: String(units) });
       if (!s?.success) return send(402, {}, { error: String(s?.errorReason ?? "settlement failed") });
       const headers: Record<string, string> = { ...(s.headers ?? {}) };
       if (fault === "report_max") {

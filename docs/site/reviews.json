@@ -1,6 +1,6 @@
 {
  "reviewed": 0,
- "checks": 113,
+ "checks": 161,
  "by_check": {
   "S0": {
    "reviews": 0,
@@ -258,6 +258,10 @@
    "reviews": 0,
    "verdicts": {}
   },
+  "R36": {
+   "reviews": 0,
+   "verdicts": {}
+  },
   "R16": {
    "reviews": 0,
    "verdicts": {}
@@ -350,11 +354,111 @@
    "reviews": 0,
    "verdicts": {}
   },
+  "C13": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "C14": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "C15": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "C16": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "C17": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "C18": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "C19": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "C21": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "C22": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "C24": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "C23": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "C25": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "C26": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "C27": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R11h": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R11i": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R42": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R51": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R52": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R54": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "X4": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "X5": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "X6": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "X3": {
+   "reviews": 0,
+   "verdicts": {}
+  },
   "C7": {
    "reviews": 0,
    "verdicts": {}
   },
   "R23": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R50": {
    "reviews": 0,
    "verdicts": {}
   },
@@ -386,6 +490,14 @@
    "reviews": 0,
    "verdicts": {}
   },
+  "U4": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R55": {
+   "reviews": 0,
+   "verdicts": {}
+  },
   "B1": {
    "reviews": 0,
    "verdicts": {}
@@ -395,6 +507,10 @@
    "verdicts": {}
   },
   "B3": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "B4": {
    "reviews": 0,
    "verdicts": {}
   },
@@ -422,6 +538,38 @@
    "reviews": 0,
    "verdicts": {}
   },
+  "F24": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "F43": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "F44": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "F45": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "F46": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "F47": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "F48": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "F49": {
+   "reviews": 0,
+   "verdicts": {}
+  },
   "R27": {
    "reviews": 0,
    "verdicts": {}
@@ -431,6 +579,50 @@
    "verdicts": {}
   },
   "R35": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R37": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R40": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R41": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R44": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R45": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R53": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R43": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R46": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R47": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R48": {
+   "reviews": 0,
+   "verdicts": {}
+  },
+  "R49": {
    "reviews": 0,
    "verdicts": {}
   },

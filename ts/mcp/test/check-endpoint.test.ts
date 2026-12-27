@@ -40,7 +40,7 @@ test("GET /check answers the report the MCP check tool gives, from one unpaid GE
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call",
       params: { name: "x402_check_payment_required", arguments: { url } } }) })).json();
   const text: string = rpc.result.content[0].text;
-  const mcp = JSON.parse(text.slice(text.indexOf('{\n "schema"')));
+  const mcp = JSON.parse(text.slice(text.indexOf('{\n "')));
   assert.equal(http.via, "http");
   assert.equal(mcp.via, "mcp");
   // XC-346. The two reports come from two requests, and P12's detail holds how long its own request took: that

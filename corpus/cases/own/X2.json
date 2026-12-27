@@ -16,11 +16,11 @@
    "X2"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "typescript",
   "sdk": "@x402/core",
-  "sdk_version": "2.34.0"
+  "sdk_version": "2.35.0"
  },
  "results": [
   {
@@ -29,7 +29,7 @@
    "status": "fail",
    "severity": "error",
    "detail": {
-    "tool": "forecast",
+    "tool": "<text, 8 characters>",
     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
     "cases": {
      "reference": {
@@ -41,9 +41,9 @@
       "charged": 1,
       "payment_response": {
        "success": true,
-       "transaction": "<redacted>",
+       "transaction": "<text, 88 characters>",
        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
-       "payer": "<redacted>"
+       "payer": "<text, 12 characters>"
       }
      },
      "duplicate": {
@@ -62,7 +62,8 @@
       "is_error": null,
       "settle_calls": 1,
       "charged": 0,
-      "payment_response": null
+      "payment_response": null,
+      "offers_again": false
      },
      "settle_502": {
       "served": true,
@@ -71,7 +72,8 @@
       "is_error": null,
       "settle_calls": 1,
       "charged": 0,
-      "payment_response": null
+      "payment_response": null,
+      "offers_again": false
      },
      "settle_503": {
       "served": true,
@@ -80,7 +82,8 @@
       "is_error": null,
       "settle_calls": 1,
       "charged": 0,
-      "payment_response": null
+      "payment_response": null,
+      "offers_again": false
      },
      "settle_non_json": {
       "served": true,
@@ -89,7 +92,8 @@
       "is_error": null,
       "settle_calls": 1,
       "charged": 0,
-      "payment_response": null
+      "payment_response": null,
+      "offers_again": false
      },
      "settle_truncated": {
       "served": true,
@@ -98,7 +102,8 @@
       "is_error": null,
       "settle_calls": 1,
       "charged": 0,
-      "payment_response": null
+      "payment_response": null,
+      "offers_again": false
      },
      "settle_pending": {
       "served": true,
@@ -107,7 +112,8 @@
       "is_error": null,
       "settle_calls": 2,
       "charged": 0,
-      "payment_response": null
+      "payment_response": null,
+      "offers_again": false
      },
      "settle_failed": {
       "served": true,
@@ -116,10 +122,16 @@
       "is_error": null,
       "settle_calls": 1,
       "charged": 0,
-      "payment_response": null
+      "payment_response": null,
+      "offers_again": false
      }
     },
-    "error": "duplicate: the tool result was returned; settle_timeout: the tool result was returned; settle_502: the tool result was returned; settle_503: the tool result was returned; settle_non_json: the tool result was returned; settle_truncated: the tool result was returned; settle_pending: the tool result wa"
+    "after_a_lost_answer": {
+     "settled": 1,
+     "at_once": "<text, 17 characters>",
+     "the_same_payment_again": "<text, 17 characters>"
+    },
+    "error": "duplicate: the tool result was returned; settle_timeout: the tool result was returned; settle_502: the tool result was returned; settle_503: the tool result was returned; settle_non_json: the tool result was returned; settle_truncated: the tool result was returned; settle_pending: the tool result "
    }
   }
  ]

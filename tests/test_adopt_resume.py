@@ -48,7 +48,9 @@ class Workflow(unittest.TestCase):
         for s in self.second["steps"]:
             questions = [s["done_when"], s.get("skip_if", {}), *s["receipt"], *(e["look"] for e in s["recover"])]
             out += [(s["id"], q["command"]) for q in questions if "command" in q]
-        return out
+        kinds = self.second["kinds"]
+        out += [("name-the-kind", look["command"]) for k in kinds["known"] for look in k["looks"]]
+        return [*out, ("name-the-kind", kinds["unclear"]["look"]["command"])]
 
     def test_every_step_carries_the_four_members_and_a_step_without_one_fails_the_schema(self) -> None:
         self.assertEqual(Validator(self.schema).validate(self.second), [])
@@ -71,20 +73,23 @@ class Workflow(unittest.TestCase):
             self.assertTrue(any(tuple(argv[:len(r)]) == r for r in READS), f"{step}: {argv}")
             self.assertFalse(WRITING & set(argv), f"{step}: {argv}")
         silent = {s["id"]: s for s in self.second["steps"] if "command" not in s["done_when"]}
-        self.assertEqual(set(silent), {"inspect-project", "run-the-demo", "check-your-paid-route", "probe-your-server",
+        self.assertEqual(set(silent), {"name-the-kind", "check-your-post-route", "check-your-paid-tool", "check-your-buyer",
+                                       "check-your-payment-service", "inspect-project", "run-the-demo",
+                                       "check-your-paid-route", "probe-your-server",
                                        "read-the-default-branch", "listed"})
         for step in silent.values():
             self.assertTrue(step["done_when"]["nothing"].strip())
             self.assertEqual(step["repeat"], "safe", step["id"])
         # a report is there after a failed run too, so its file is never taken for a passed step
-        for step in ("check-your-paid-route", "probe-your-server"):
+        for step in ("check-your-paid-route", "probe-your-server", "check-your-post-route", "check-your-paid-tool",
+                     "check-your-buyer", "check-your-payment-service"):
             self.assertIn("after a failed run too", silent[step]["done_when"]["nothing"])
         # and asked for real, after a run: nothing in the project, on origin or on the forge is another afterwards
         with tempfile.TemporaryDirectory() as tmp:
             where = Path(tmp) / "node-server"
             walk = R.reference(self.second, "node-server", where)
             before = state_of(where)
-            for step in walk.ci_steps():
+            for step in (s for s in walk.ci_steps() if not walk.for_another_kind(s)):
                 for q in (step["done_when"], step.get("skip_if", {}), *step["receipt"], *(e["look"] for e in step["recover"])):
                     if "command" in q and step["id"] != "watch-the-ci-run":   # it comes after the user's merge
                         walk.run([walk.fill(a) for a in q["command"]])
@@ -118,16 +123,41 @@ class Workflow(unittest.TestCase):
         self.assertEqual(receipt["inspect-project"], {"DEFAULT_BRANCH", "OWNER_REPO", "REPO_URL"})
 
     def test_the_consent_the_users_acts_and_the_stop_rules_equal_those_of_the_first_version(self) -> None:
-        for member in ("autonomy", "consent", "user_actions", "stop_rules", "suite", "paths", "templates"):
+        for member in ("autonomy", "consent", "user_actions", "stop_rules", "suite", "paths"):
             self.assertEqual(self.second[member], self.first[member], member)
-        self.assertEqual([s["id"] for s in self.second["steps"]], [s["id"] for s in self.first["steps"]])
-        for a, b in zip(self.first["steps"], self.second["steps"], strict=True):
+        for name, template in self.first["templates"].items():
+            # but for --all, which came after the first was given out (XC-464): its copy stays as it was (XC-470)
+            now = self.second["templates"][name]
+            self.assertEqual({**now, "content": AS.first_text(name, now["content"])}, template, name)
+        self.assertEqual(set(AS.SINCE_THE_FIRST), {"github-actions.yml", "github-actions-listing.yml", "pull-request.md"})
+        # every step of the first is there, in its order; what the second has more is the kinds' (XC-470), with no consent
+        known = {s["id"] for s in self.first["steps"]}
+        more = [s for s in self.second["steps"] if s["id"] not in known]
+        self.assertEqual({s["id"] for s in more}, {"name-the-kind", "check-your-post-route", "check-your-paid-tool",
+                                                   "check-your-buyer", "check-your-payment-service"})
+        for s in more:
+            self.assertEqual((s["path"], s["requires_consent"], s["consent"], s["writes"]), ("ci", False, [], []), s["id"])
+        shared = [s for s in self.second["steps"] if s["id"] in known]
+        for a, b in zip(self.first["steps"], shared, strict=True):
+            self.assertEqual(a["id"], b["id"])
+            if a["id"] == "register-ci":   # a buyer has no paid route: the commit's message names none
+                self.assertEqual(json.loads(json.dumps(a["commands"]).replace("run x402 conformance on the paid route",
+                                                                              "run x402 conformance")), b["commands"])
+                b = {**b, "commands": a["commands"]}
+            if a["id"] == "probe-your-server":   # what --all does is said after the first's own note
+                self.assertEqual((b["notes"][:1], len(a["notes"])), (a["notes"], 1))
+                b = {**b, "notes": a["notes"]}
             changed = {k for k in a if a[k] != b[k]}
             self.assertLessEqual(changed, {"verify", "skip_if"}, a["id"])
             self.assertEqual(set(b) - set(a), set(FOUR), a["id"])
-        # three rules differ: each would find the work of the first start in its way
+        # three rules differ: each would find the work of the first start in its way; and one no longer says that a project
+        # without a GET route has nothing to adopt (XC-470)
         rules = {n for n, p in self.first["placeholders"].items() if p["resolve"] != self.second["placeholders"][n]["resolve"]}
-        self.assertEqual(rules, {"BRANCH", "LISTING_BRANCH", "PR_BODY_FILE"})
+        self.assertEqual(rules, {"BRANCH", "LISTING_BRANCH", "PR_BODY_FILE", "LOCAL_PAID_URL"})
+        # a server that reads another variable: said before anything of the project is started
+        for kind in ("seller-get", "seller-post"):
+            needs = next(k["needs"] for k in self.second["kinds"]["known"] if k["id"] == kind)
+            self.assertIn("--facilitator-env NAME", needs[0])
         runs = [" ".join(c) for s in self.second["steps"]
                 for c in (*s["commands"], *(c for e in s["recover"] for c in e["first"]))]
         for never in ("pr merge", "--auto", "issue create"):
@@ -158,11 +188,12 @@ class Workflow(unittest.TestCase):
 
     def test_the_index_names_both_versions_and_the_one_a_new_reader_takes(self) -> None:
         said = load("agent/index.json")["machine_readable"]
-        self.assertEqual(said["adoption_workflow"], "agent/adopt.json", "a reader built before finds what it knows")
+        site = "https://atsp-protocol.github.io/x402-conformance/"
+        self.assertEqual(said["adoption_workflow"], site + "agent/adopt.json", "a reader built before finds what it knows")
         both = said["adoption_workflows"]
-        self.assertEqual({load(path)["schema"]: path for path in both["versions"].values()}, both["versions"])
+        self.assertEqual({load(url.removeprefix(site))["schema"]: url for url in both["versions"].values()}, both["versions"])
         self.assertEqual(both["a_new_reader_takes"], self.second["schema"])
-        self.assertEqual(said["schemas"]["adoption/2"], "agent/schemas/adopt-2.schema.json")
+        self.assertEqual(said["schemas"]["adoption/2"], site + "agent/schemas/adopt-2.schema.json")
         for page in ("AGENTS.md", "docs/site/llms.txt"):
             self.assertIn("agent/adopt-2.json", (ROOT / page).read_text(encoding="utf-8"), page)
 
@@ -198,8 +229,8 @@ class Runner(unittest.TestCase):
         subprocess.run([str(where / "bin/git"), *argv], cwd=where / "project", check=True, capture_output=True)
 
     def test_stopped_before_inside_or_after_any_step_and_started_again_it_reaches_the_same_end_state_with_one_branch_and_one_pull_request(self) -> None:  # noqa: E501
-        for name in R.fixtures():
-            want = R.expected(name)["end_state"]
+        for name in R.fixtures(R.SECOND_FORMAT):
+            want = R.expected_state(name, R.SECOND_FORMAT)
             places = R.interrupted_everywhere(self.workflow, name)
             for n, (at, got, problems) in enumerate(places):
                 self.assertEqual((got, problems), (want, []), f"{name}: cut off in {at} after {n} acts")
@@ -208,7 +239,8 @@ class Runner(unittest.TestCase):
             if want["pull_requests"]:
                 self.assertEqual((len(want["branches"]), len(want["pull_requests"])), (1, 1))
                 # every step up to the user's own act, and the one that changes something at each of its commands and files
-                walked = [s["id"] for s in self.workflow["steps"]]
+                kind = R.reference(self.workflow, name, self.tmp / f"whole-{name}")
+                walked = [s["id"] for s in self.workflow["steps"] if not kind.for_another_kind(s)]
                 self.assertEqual(list(cut), walked[:walked.index("wait-for-the-users-merge") + 1])
                 step = next(s for s in self.workflow["steps"] if s["id"] == "register-ci")
                 self.assertGreater(cut["register-ci"], len(step["commands"]) + len(step["writes"]))

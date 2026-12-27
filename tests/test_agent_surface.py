@@ -18,6 +18,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
+from tests.our_files import our_files  # noqa: E402
+
 import agent_surface  # noqa: E402
 import matrix_rows  # noqa: E402
 from x402conf import __version__, spec  # noqa: E402
@@ -67,6 +69,19 @@ class AgentSurface(unittest.TestCase):
                 f.write(" ")
             r = subprocess.run([sys.executable, tool, "--root", tmp, "--check"], capture_output=True)
             self.assertEqual(r.returncode, 1)
+
+    def test_a_basis_is_written_by_hand_in_one_place(self) -> None:
+        """ts/src/catalog.ts takes its table from spec.CATALOG: a sentence changed there alone was out of step twice."""
+        with open(os.path.join(ROOT, "ts/src/catalog.ts"), encoding="utf-8") as f:
+            now = f.read()
+        table = spec.CATALOG
+        self.assertEqual(agent_surface.ts_catalog(now, table), now, "write it: python3 tools/agent_surface.py")
+        moved = {**table, "R44": {**table["R44"], "basis": "another sentence"}, "Z9": {"profile": "resilience", "basis": "new"}}
+        there = agent_surface.ts_catalog(now, moved)
+        self.assertIn('"basis": "another sentence"', there)
+        self.assertNotIn(table["R44"]["basis"], there)
+        self.assertRegex(there, r'"Z9": \{\n  "profile": "resilience",\n  "basis": "new"\n \}\n\};')
+        self.assertEqual(there.split("\n};\n", 1)[1], now.split("\n};\n", 1)[1], "the code below the table stays")
 
     def test_the_workflow_matches_its_published_schema(self) -> None:
         from x402conf.discovery import Validator
@@ -218,12 +233,58 @@ class AgentSurface(unittest.TestCase):
     def test_the_index_points_at_real_files(self) -> None:
         self.assertEqual(self.index["version"], __version__)
         self.assertEqual(self.index["checks"]["total"], self.catalog["counts"]["total"])
-        paths = [self.index["machine_readable"]["adoption_workflow"], self.index["machine_readable"]["check_catalog"],
-                 self.index["machine_readable"]["llms_txt"], self.index["machine_readable"]["agents_md"]]
-        paths += list(self.index["machine_readable"]["templates"].values())
-        paths += list(self.index["machine_readable"]["schemas"].values())
-        for path in paths:
-            self.assertTrue(os.path.exists(os.path.join(ROOT, path)), path)
+        said = self.index["machine_readable"]
+        for url in (said["adoption_workflow"], said["check_catalog"], said["llms_txt"], said["agents_md"], said["skill"],
+                    *said["templates"].values(), *said["schemas"].values()):
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, self.published(url) or "nowhere")), url)
+
+    SITE = "https://atsp-protocol.github.io/x402-conformance/"
+    REPO = "https://github.com/atsp-protocol/x402-conformance"
+    # Hosts of our own that are no part of the site: a run of the site's build can't hold them.
+    HOSTED = ("https://mcp.x402conformance.dev/", "https://range.x402conformance.dev/")
+
+    def published(self, url: str) -> str | None:
+        """The file of this repository that an address of ours answers with, as .github/workflows/pages.yml builds the site:
+        docs/site at the root, agent/ under /agent/, and AGENTS.md beside it. None: nothing of ours is published there."""
+        path = url.split("#", 1)[0]
+        for start in (f"{self.REPO}/blob/main/", self.REPO.replace("github.com", "raw.githubusercontent.com") + "/main/"):
+            if path.startswith(start):
+                return path.removeprefix(start)
+        if not path.startswith(self.SITE):
+            return None
+        rest = path.removeprefix(self.SITE)
+        if rest == "agent/AGENTS.md":
+            return "AGENTS.md"
+        return rest if rest.startswith("agent/") else f"docs/site/{rest or 'index.html'}"
+
+    def test_every_address_of_the_index_is_whole_and_is_published(self) -> None:
+        """An agent reads this file on the site: a path of the repository is a 404 there (three were, until 2.2.0)."""
+        with open(os.path.join(ROOT, ".github", "workflows", "pages.yml"), encoding="utf-8") as f:
+            build = f.read()
+        for line in ("cp -r agent/. docs/site/agent/", "cp AGENTS.md docs/site/agent/AGENTS.md", "path: docs/site"):
+            self.assertIn(line, build, "the rule of published() is the site's build: change both")
+
+        def words(o: object) -> list[str]:
+            if isinstance(o, dict):
+                return [w for v in o.values() for w in words(v)]
+            if isinstance(o, list):
+                return [w for v in o for w in words(v)]
+            return [o] if isinstance(o, str) else []
+        said = [w for key, value in self.index.items() if key != "start_here" for w in words(value)]
+        held = 0
+        for w in said:
+            self.assertNotRegex(w, r"^[\w./-]+\.(json|md|txt|ya?ml|html)(#\S*)?$", "a path: a 404 for who reads it on the site")
+            if not w.startswith(("http://", "https://")) or w.startswith(self.HOSTED):
+                continue
+            if w.rstrip("/") in (self.SITE.rstrip("/"), self.REPO):
+                continue
+            file = self.published(w)
+            self.assertIsNotNone(file, f"{w}: nothing of ours is published there")
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, file or "")), f"{w}: {file} is not in the tree")
+            held += 1
+        self.assertGreaterEqual(held, 18, "the addresses this test holds")
+        for dead in (f"{self.SITE}docs/site/llms.txt", f"{self.SITE}skills/x402-conformance/SKILL.md", f"{self.SITE}AGENTS.md"):
+            self.assertFalse(os.path.isfile(os.path.join(ROOT, self.published(dead) or "")), f"the control: {dead} is a 404")
 
 
 
@@ -265,8 +326,58 @@ class AgentSurface(unittest.TestCase):
     def test_llms_names_no_star_and_states_the_release_count(self) -> None:
         with open(os.path.join(ROOT, "docs", "site", "llms.txt"), encoding="utf-8") as f:
             llms = f.read()
-        self.assertEqual([ln for ln in llms.splitlines() if re.search(r"(?i)\bstar", ln)], [])
+        # a star of GitHub's, starred, stargazers, each as a whole word; "start" and "Starlette" are other words, and the page
+        # begins with "Start here" (XC-447). The pattern is the one of XC-268-AC04's command (Sheet I.19b).
+        self.assertEqual([ln for ln in llms.splitlines() if re.search(r"(?i)\bstar(s|red|ring|gazers?)?\b", ln)], [])
         self.assertRegex(llms, r"[0-9]+ checks released")
+
+    def criterion(self, page: str) -> subprocess.CompletedProcess[str]:
+        """XC-268-AC04's own command, as the signed sheet in this tree has it, run where docs/site/llms.txt is `page`. Its first
+        part alone: what follows the first ' && ' names the tests that call this."""
+        def task(o: object) -> dict[str, object] | None:
+            if isinstance(o, dict):
+                if o.get("id") == "XC-268" and "criteria" in o:
+                    return o
+                o = list(o.values())
+            for v in o if isinstance(o, list) else []:
+                got = task(v)
+                if got:
+                    return got
+            return None
+        with open(os.path.join(ROOT, "proofline.json"), encoding="utf-8") as f:
+            signed = task(json.load(f))
+        assert signed is not None
+        cmd = next(c["verifier"]["cmd"] for c in signed["criteria"] if c["id"] == "XC-268-AC04")  # type: ignore[index, union-attr]
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "docs", "site"))
+            with open(os.path.join(d, "docs", "site", "llms.txt"), "w", encoding="utf-8") as f:
+                f.write(page)
+            return subprocess.run(["bash", "-c", str(cmd).split(" && ")[0]], cwd=d, capture_output=True, text=True, timeout=60)
+
+    def test_a_line_that_asks_for_a_star_fails_the_criterions_own_command(self) -> None:
+        with open(os.path.join(ROOT, "docs", "site", "llms.txt"), encoding="utf-8") as f:
+            llms = f.read()
+        for ask in ("Please star the repository.", "Give it a Star on GitHub", "We have 1,200 stars.",
+                    "If you starred it, thank you.", "Join the stargazers", "Thanks for starring", "Be a stargazer"):
+            with self.subTest(ask):
+                got = self.criterion(llms + "\n" + ask + "\n")
+                self.assertEqual(got.returncode, 1, got.stdout + got.stderr)
+                self.assertIn(ask, got.stdout, "it fails for the planted line, and names it")
+        gone = self.criterion("## Start here\nno number of checks on this page\n")
+        self.assertEqual(gone.returncode, 1, "the count of checks is still asked for")
+        self.assertIn("star lines: []", gone.stdout)
+
+    def test_start_here_and_the_option_start_pass_the_criterions_own_command(self) -> None:
+        with open(os.path.join(ROOT, "docs", "site", "llms.txt"), encoding="utf-8") as f:
+            llms = f.read()
+        self.assertIn("## Start here", llms)
+        self.assertIn("--start ", llms)
+        made_up = ('## Start here\nstart your server\nprobe --start "<COMMAND>"\nrestart it; it started; starting\n'
+                   "FastAPI stands on Starlette; FastAPI/Starlette; a stark choice\n117 checks released\n")
+        for page in (llms, made_up):
+            got = self.criterion(page)
+            self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+            self.assertIn("star lines: []", got.stdout)
 
 
 class HostedSurfaces(unittest.TestCase):
@@ -496,22 +607,21 @@ class CallerPermissions(unittest.TestCase):
     def test_every_example_that_calls_the_workflow_grants_what_its_job_asks_for(self) -> None:
         found = {}
         for folder in ("agent", "docs", "kits"):
-            for d, _, names in os.walk(os.path.join(ROOT, folder)):
-                for name in names:
-                    path = os.path.join(d, name)
-                    rel = os.path.relpath(path, ROOT)
-                    # records of what was once proposed, signed or run are not examples to copy
-                    if rel.startswith(tuple(os.path.join("docs", x) for x in ("proposals", "reports", "spike", "VV.md"))) \
-                            or not name.endswith((".md", ".yml", ".txt", ".html")):
-                        continue
-                    with open(path, encoding="utf-8") as f:
-                        text = f.read()
-                    if name.endswith(".html"):   # the generated page: a yaml block opens differently and doubles its lines
-                        text = html.unescape(text).replace("<pre><code>yaml\n", "```\n")
-                        text = re.sub(r"\n\n(?= *\S)", "\n", text)
-                    if CALL.search(text):
-                        found[rel] = len(CALL.findall(text))
-                        self.assertEqual(_refused_calls(text), [], rel)
+            for file in our_files(os.path.join(ROOT, folder)):
+                name, path = file.name, str(file)
+                rel = os.path.relpath(path, ROOT)
+                # records of what was once proposed, signed or run are not examples to copy
+                if rel.startswith(tuple(os.path.join("docs", x) for x in ("proposals", "reports", "spike", "VV.md"))) \
+                        or not name.endswith((".md", ".yml", ".txt", ".html")):
+                    continue
+                with open(path, encoding="utf-8") as f:
+                    text = f.read()
+                if name.endswith(".html"):   # the generated page: a yaml block opens differently and doubles its lines
+                    text = html.unescape(text).replace("<pre><code>yaml\n", "```\n")
+                    text = re.sub(r"\n\n(?= *\S)", "\n", text)
+                if CALL.search(text):
+                    found[rel] = len(CALL.findall(text))
+                    self.assertEqual(_refused_calls(text), [], rel)
         for name, t in json.loads(agent_surface.build(ROOT)["agent/adopt.json"])["templates"].items():
             self.assertEqual(_refused_calls(t["content"]), [], name)
         self.assertEqual(found, {"agent/templates/github-actions-listing.yml": 1, "docs/GET-LISTED.md": 3, "docs/MATRIX.md": 2,

@@ -19,6 +19,7 @@ from collections.abc import Callable
 from typing import Any, Final
 
 from . import harness as H
+from .fix_page import fixes
 
 SCHEMA: Final = "x402-conformance.watch-state/1"
 RESULT: Final = "x402-conformance.watch/1"
@@ -33,7 +34,7 @@ class StateRefused(ValueError):
     """The state file is there and is none of this command's: nothing was sent."""
 
 
-def _shown(v: Any) -> str | None:
+def shown(v: Any) -> str | None:
     """A value of an offer as it may be kept and shown: itself in its plain form, else a mark that changes when it does."""
     if v is None:
         return None
@@ -49,7 +50,7 @@ def terms_of(answer: dict[str, Any]) -> list[dict[str, str | None]]:
     for o in H.offers_of(answer)[:MAX_OFFERS]:
         a = o if isinstance(o, dict) else {}
         amount = a.get("amount", a.get("maxAmountRequired"))
-        out.append({k: _shown(amount if k == "amount" else a.get(k)) for k in FIELDS})
+        out.append({k: shown(amount if k == "amount" else a.get(k)) for k in FIELDS})
     return sorted(out, key=lambda t: json.dumps(t, sort_keys=True))
 
 
@@ -117,7 +118,12 @@ def watch(url: str, before: dict[str, Any] | None, *, opener: Callable[..., Any]
             if before is not None:
                 events.append({"kind": "no_answer", "text": "The URL gave no answer, and none 30 seconds later."})
         return state, result
-    graded = [c for c in H.check_402(answer) if c.get("status") in (None, "pass", "fail")]
+    from .cli import public_warning, warnings_of  # noqa: PLC0415  cli.py imports this module
+    found = H.check_402(answer)
+    # XC-483: each warning, as `resource` says it; a value of the seller's that has no plain form stands there as a mark
+    if warned := [{**w, "warning": public_warning(w["warning"])} for w in warnings_of(found)]:
+        result["warnings"] = warned
+    graded = [c for c in found if c.get("status") in (None, "pass", "fail")]
     checks = {c["check"].split(" ")[0]: "pass" if c["pass"] else "fail" for c in graded}
     if not checks:
         # what `resource` calls not applicable: the URL is no paid route now. It is no pass, and what was known stays
@@ -126,7 +132,7 @@ def watch(url: str, before: dict[str, Any] | None, *, opener: Callable[..., Any]
     terms = terms_of(answer)
     state |= {"graded": True, "checks": checks, "terms": terms}
     failing = sorted(k for k, v in checks.items() if v == "fail")
-    # each check by its name and result, and no detail: a detail may hold what the server sent
+    # each check by its name and result, and no detail: a detail may hold what the server sent (its warnings stand above)
     result |= {"graded": True, "failing": failing, "all_pass": not failing,
                "results": [{"check": c["check"], "pass": c["pass"], "severity": c["severity"]} for c in graded]}
     if before is not None and old_checks:
@@ -160,9 +166,11 @@ def lines_of(result: dict[str, Any], quote: str = "") -> list[str]:
 
 
 def markdown(result: dict[str, Any]) -> str:
-    """The same for an issue. Each value of an offer went through _shown: nothing a server sent can be markup or a mention."""
+    """The same for an issue. Each value of an offer went through shown(), and so did each one in a warning: nothing a server
+    sent can be markup or a mention."""
     out = [f"x402 watch, {result['at']}", ""]
     out += [f"- {x}" for x in lines_of(result, "`")]
+    out += [f"- `WARNING {w['check']}: {w['warning']}`" for w in result.get("warnings") or []]
     if result["failing"]:
-        out += ["", "How to fix a failing check: https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md"]
+        out += ["", f"How to fix a failing check: {fixes()}"]
     return "\n".join(out) + "\n"

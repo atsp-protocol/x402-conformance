@@ -63,7 +63,7 @@ class Latest(unittest.TestCase):
         got = C.build_registry(now, {}, {})
         self.assertEqual({e["id"]: e["status"] for e in got}, {"R1": "active", "R2": "deprecated"})
         ids = {e["id"]: e["status"] for e in json.loads((ROOT / "docs/check-ids.json").read_text(encoding="utf-8"))["ids"]}
-        self.assertEqual([k for k, v in ids.items() if v == "deprecated"], ["R28"])
+        self.assertEqual([k for k, v in ids.items() if v == "deprecated"], ["R15", "R28"])
 
     def test_the_changelog_says_that_f15_and_f16_were_narrowed_in_1_8_0(self) -> None:
         text = " ".join((ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split())

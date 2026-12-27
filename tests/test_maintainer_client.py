@@ -26,6 +26,8 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+from tests.stand_in_docker import StandInDocker  # noqa: E402
+
 import auto_listing as AL  # noqa: E402
 import maintainer_run as M  # noqa: E402
 import matrix_rows as MR  # noqa: E402
@@ -366,10 +368,57 @@ class Containment(unittest.TestCase):
         self.assertEqual(len(docker.calls), 2, docker.calls)
         build, run = docker.calls
         self.assertEqual(build[:4], ["docker", "build", "-q", "-t"])
-        self.assertEqual(run, M.client_docker_cmd(build[4]))
+        self.assertEqual(run, M.client_docker_cmd(build[4], build[4]))
         self.assertIn(f"RUN npm install --omit=dev --no-audit --no-fund {NAME}@{VERSION}",
                       (t.private() / "ctx" / "Dockerfile").read_text())
         self.assertEqual(t.passed(), "passed=true\n")
+
+    def builds(self, words: list[bytes]) -> tuple[int, str]:
+        """How often a run builds, and what it says, when docker ends its first builds with these words."""
+        t, left = self.tree(), list(words)
+        docker = Recorder(client_line({"C1": "pass", "C3": "pass", "C5": "not_applicable"}))
+
+        def run(cmd: Any, *a: Any, **k: Any) -> subprocess.CompletedProcess:
+            done = docker(cmd, *a, **k)
+            if list(cmd[:2]) == ["docker", "build"] and left:
+                k["stdout"].write(left.pop(0))
+                k["stdout"].flush()
+                return subprocess.CompletedProcess(cmd, 1)
+            return done
+        with mock.patch.object(M.subprocess, "run", run):
+            t.run(path=None)
+        return sum(c[:2] == ["docker", "build"] for c in docker.calls), t.passed()
+
+    def test_a_build_is_begun_again_only_when_another_run_took_an_image_from_under_it(self) -> None:
+        lost, other = b'unable to find image "sha256:' + b"3c" * 32 + b'"\n', b"npm error code E404\n"
+        self.assertEqual(self.builds([lost]), (2, "passed=true\n"))
+        self.assertEqual(self.builds([lost, lost]), (3, "passed=true\n"))
+        self.assertEqual(self.builds([lost] * 3), (3, "passed=false\n"), "three times and no more")
+        self.assertEqual(self.builds([other]), (1, "passed=false\n"), "every other reason stands")
+        self.assertEqual(self.builds([lost, other]), (2, "passed=false\n"), "the words of the last build count")
+
+    def test_a_client_that_outlives_its_time_has_its_container_ended(self) -> None:
+        t = self.tree()
+        calls: list[list[str]] = []
+
+        def slow(cmd: Any, *a: Any, **k: Any) -> subprocess.CompletedProcess:
+            calls.append([str(x) for x in cmd])
+            if calls[-1][:2] == ["docker", "run"]:
+                raise subprocess.TimeoutExpired(cmd, k["timeout"])
+            return subprocess.CompletedProcess(cmd, 0)
+        with mock.patch.object(M.subprocess, "run", slow):
+            t.run(path=None)
+        self.assertEqual(t.passed(), "passed=false\n")
+        run = calls[1]
+        name = run[run.index("--name") + 1]
+        self.assertEqual(calls[2:], [["docker", "kill", name], ["docker", "rm", "-f", name]], "its own container and no other")
+
+    def test_a_client_run_that_is_told_to_stop_ends_its_container_first(self) -> None:
+        t = self.tree()
+        with tempfile.TemporaryDirectory() as d:
+            StandInDocker(d).told_to_stop(self, ["client", "--slug", SLUG, "--version", VERSION, "--out", "mrun", "--root",
+                                                 str(t.root), "--path", f"project/{SLUG}"], t.env())
+        self.assertEqual(t.passed(), "")
 
     def built(self, t: Tree) -> tuple[str, str]:
         calls: list[list[str]] = []
@@ -385,7 +434,7 @@ class Containment(unittest.TestCase):
         self.assertEqual([c[:2] for c in calls], [["docker", "build"], ["docker", "run"]], calls)
         tag = calls[0][4]
         self.tags.append(tag)
-        self.assertEqual(calls[1], M.client_docker_cmd(tag))
+        self.assertEqual(calls[1], M.client_docker_cmd(tag, tag))
         return tag, docker_out("run", "--rm", "--network", "none", "--entrypoint", "/bin/sh", tag, "-c", INSPECT)
 
     def test_a_hostile_release_changes_nothing_and_a_faulty_client_still_fails(self) -> None:

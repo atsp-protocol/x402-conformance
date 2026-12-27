@@ -219,6 +219,35 @@ class StaleCache(unittest.TestCase):
             self.assertFalse(venv_runs(bad))
             self.assertTrue(venv_runs(sys.executable))                         # a working interpreter is reused
 
+    @unittest.skipIf(os.name == "nt", "Windows copies it, as `python -m venv` does there")
+    def test_the_interpreter_of_a_kept_venv_is_linked_and_not_copied(self) -> None:
+        """A copy of uv's interpreter on macOS doesn't start: it looks for its library beside itself."""
+        from unittest import mock
+
+        from x402conf.parity import runner
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(runner, "_run"):
+            py = runner.kept_venv(os.path.join(d, "kept"), [], d)
+            self.assertTrue(any(os.path.islink(os.path.join(os.path.dirname(py), n)) and not os.path.realpath(
+                os.path.join(os.path.dirname(py), n)).startswith(os.path.realpath(d)) for n in os.listdir(os.path.dirname(py))))
+
+    def test_a_venv_whose_install_failed_is_made_again(self) -> None:
+        """Its interpreter starts and has none of the packages: without a network once, it stayed so for good."""
+        from unittest import mock
+
+        from x402conf.parity import runner
+
+        with tempfile.TemporaryDirectory() as d:
+            where = os.path.join(d, "kept")
+            with mock.patch.object(runner, "_run", side_effect=RuntimeError("no network")), self.assertRaises(RuntimeError):
+                runner.kept_venv(where, ["--requirement", "pins"], d)
+            self.assertTrue(runner.venv_runs(os.path.join(where, "bin", "python")))
+            with mock.patch.object(runner, "_run") as again:
+                py = runner.kept_venv(where, ["--requirement", "pins"], d)
+                self.assertEqual((again.call_count, again.call_args.args[0][0], again.call_args.args[0][-1]), (1, py, "pins"))
+                self.assertEqual(runner.kept_venv(where, ["--requirement", "pins"], d), py)
+                self.assertEqual(again.call_count, 1, "a whole one is kept")
+
     def test_prepare_rebuilds_a_cached_venv_whose_interpreter_cannot_start_and_reuses_one_that_starts(self) -> None:
         from unittest import mock
 
@@ -235,7 +264,8 @@ class StaleCache(unittest.TestCase):
                         f.write("#!/bin/sh\nexit 134\n")
                     os.chmod(py, 0o755)
                 else:
-                    os.symlink(sys.executable, py)                             # a cached venv that starts
+                    os.symlink(sys.executable, py)                             # a cached venv that starts, and is whole
+                    open(os.path.join(env_dir, ".installed"), "w").close()
                 built, ran = [], []
 
                 class Builder:
@@ -250,7 +280,7 @@ class StaleCache(unittest.TestCase):
                     cmd = runner.prepare("python", ROOT, cache, pins)
                 self.assertEqual(cmd[0], py)
                 if broken:
-                    self.assertEqual(built, [{"with_pip": True, "clear": True}, env_dir])
+                    self.assertEqual(built, [{"with_pip": True, "clear": True, "symlinks": os.name != "nt"}, env_dir])
                     self.assertEqual(len(ran), 1)
                     self.assertIn("x402==0.0.0", ran[0])
                 else:

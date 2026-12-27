@@ -1,0 +1,46 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "`/verify` and `/settle` refuse a body of 24 MiB before they have read it to its end",
+ "fix": "docs/FIXES.md#f45",
+ "failed_ids": [
+  "F45"
+ ],
+ "regression": {
+  "control": "py:tests.test_facilitator_command.Held.test_the_sound_one_says_one_success_and_two_refusals",
+  "faulty": "py:tests.test_facilitator_command.Held.test_one_that_reads_a_body_of_any_size_is_warned_and_fails_nothing",
+  "expect_failed": [
+   "F45"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F45",
+   "check": "`/verify` and `/settle` refuse a body of 24 MiB before they have read it to its end",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "cases": {
+     "<member 1, 7 characters>": {
+      "bytes": 25165824,
+      "taken_whole": true,
+      "http": 200
+     },
+     "<member 2, 7 characters>": {
+      "bytes": 25165824,
+      "taken_whole": true,
+      "http": 200
+     }
+    },
+    "error": "a body of 24 MiB was read to its end: /verify, /settle"
+   }
+  }
+ ]
+}

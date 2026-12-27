@@ -14,12 +14,15 @@
 // let in, or nothing after it means anything. Every message is signed by the same wallet, so a refusal is about the
 // rule under test, not about who signed.
 import http from "node:http";
-import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http";
+import https from "node:https";
+import { isIP } from "node:net";
+import { decodePaymentRequiredHeader } from "@x402/core/http";
 import { BASE_SEPOLIA, type Double } from "./double.js";
 import type { Result } from "./probe.js";
 
-import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
-import { type OperatorPermission, signedExactPayload, whyNotPaid } from "./signer.js";
+import { answered, noWord, NO_WORD, saidNo } from "./no-word.js";
+import { fetchNoFollow, hostOf, isRedirect, redirectDetail } from "./nofollow.js";
+import { encodePaymentSignatureHeader, type OperatorPermission, signedExactPayload, whyNotPaid } from "./signer.js";
 export const W1 = "W1 sign-in-with-x domain and uri are checked against the server's configured origin, never the "
   + "Host or X-Forwarded-Host header";
 export const W2 = "W2 a sign-in-with-x nonce is single-use: the same signed message is refused the second time";
@@ -33,10 +36,11 @@ export const FOREIGN_HOST = "siwx-foreign.example";
 
 interface Answer { status: number; body: string }
 
-function request(url: string, headers: Record<string, string>, timeoutMs: number): Promise<Answer> {
+export function request(url: string, headers: Record<string, string>, timeoutMs: number): Promise<Answer> {
   return new Promise((ok) => {
     const u = new URL(url);
-    const rq = http.request({ host: u.hostname, port: u.port, path: u.pathname + u.search, method: "GET", headers,
+    // the Host header may name another site on purpose (W1): the TLS handshake names the server that is asked
+    const rq = (u.protocol === "https:" ? https.request : http.request)({ host: hostOf(u), servername: isIP(hostOf(u)) ? "" : u.hostname, port: u.port, path: u.pathname + u.search, method: "GET", headers,
       timeout: timeoutMs }, (rs) => {
       let body = "";
       rs.on("data", (c) => { body += c; });
@@ -89,13 +93,15 @@ export async function probeSiwx(url: string, double: Double, opts: SiwxOptions =
   const wallet = accounts.privateKeyToAccount(pk);   // throwaway, holds nothing; its key never leaves this function
   // Pay once, so this wallet has bought the route.
   double.mode = "reference";
-  const payment = encodePaymentSignatureHeader({ x402Version: 2, resource: first.pr.resource, accepted: first.accepted,
-    payload: signedExactPayload(first.accepted, { key: Uint8Array.from(Buffer.from(pk.slice(2), "hex")),
-      from: wallet.address }) } as any);
+  const payload = signedExactPayload(first.accepted, { key: Uint8Array.from(Buffer.from(pk.slice(2), "hex")), from: wallet.address }), noes = double.noes.length;
+  const payment = encodePaymentSignatureHeader({ x402Version: 2, resource: first.pr.resource, accepted: first.accepted, payload } as any);
   const paid = await request(url, { "PAYMENT-SIGNATURE": payment }, t);
   // A signed message from the server's own challenge, with fields overridden; signed as is, never checked locally.
+  // Without a fresh 402 the message carries an old nonce, and a server that refuses it is right: `stale` keeps what came in its place.
+  let stale: [string, number][] = [];
   const message = async (over: Record<string, unknown> = {}) => {
     const c = await challenge();
+    if (!c.info && noWord(c.status)) stale.push(["an unpaid request for a fresh nonce", c.status]);
     const info = { ...(c.info ?? first.info), ...over };
     const address = siwx.getEVMAddress(wallet);
     const signature = await siwx.signEVMMessage(siwx.createSIWxMessage(info, address), wallet);
@@ -104,12 +110,27 @@ export async function probeSiwx(url: string, double: Double, opts: SiwxOptions =
   const signIn = (header: string, extra: Record<string, string> = {}) =>
     request(url, { "SIGN-IN-WITH-X": header, ...extra }, t);
   const control = await signIn(await message());
+  const unheard: [string, number][] = [...(noWord(paid.status, { paidAddress: true, refusedByService: saidNo(double, payload, noes) }) ? [["the purchase", paid.status] as [string, number]] : []), ...stale,
+    ...(noWord(control.status, { paidAddress: true }) ? [["the control sign-in", control.status] as [string, number]] : [])];
+  if ((!served(paid) || !served(control)) && unheard.length) {
+    return all(false, "unsupported", { paid_status: paid.status, control_status: control.status, reason: `${unheard.map(([n, s]) => `${n}: ${answered(s)}`).join("; ")}. So nobody was let in, and nothing was refused either: W1 to W3 are not graded` });
+  }
   if (!served(paid) || !served(control)) {
     return all(false, "fail", { paid_status: paid.status, control_status: control.status, error: "the control failed: "
       + "a wallet that paid for the route and signs a fresh, valid message is not let in, so W1 to W3 prove nothing" });
   }
   const base = { paid_status: paid.status, control_status: control.status };
   const out: Result[] = [];
+  /** A check whose sign-ins were not all answered with a word: the wallet was let in a moment ago, so an error, a limit or a 404 there refuses nothing. */
+  const open = (check: string, tries: [string, number][], detail: Record<string, unknown>): boolean => {
+    const mute = [...stale, ...tries.filter(([, s]) => noWord(s, { paidAddress: true }))];
+    stale = [];
+    if (mute.length && !tries.some(([, s]) => s >= 200 && s < 300)) {
+      out.push({ check, pass: false, status: "unsupported", detail: { ...base, ...detail, reason: `${mute.map(([n, s]) => `${n}: ${answered(s)}`).join("; ")}. ${NO_WORD}` } });
+      return true;
+    }
+    return false;
+  };
 
   // W1: a message signed for another site, presented with Host or X-Forwarded-Host naming that site.
   const path = new URL(url).pathname;
@@ -118,7 +139,7 @@ export async function probeSiwx(url: string, double: Double, opts: SiwxOptions =
   const viaForwarded = await signIn(await message(foreign), { "x-forwarded-host": FOREIGN_HOST,
     "x-forwarded-proto": "http" });
   const w1 = !served(viaHost) && !served(viaForwarded);
-  out.push({ check: W1, pass: w1, status: w1 ? "pass" : "fail", detail: { ...base, foreign_host: FOREIGN_HOST,
+  if (!open(W1, [["with Host", viaHost.status], ["with X-Forwarded-Host", viaForwarded.status]], { foreign_host: FOREIGN_HOST, host_header: viaHost.status, x_forwarded_host: viaForwarded.status })) out.push({ check: W1, pass: w1, status: w1 ? "pass" : "fail", detail: { ...base, foreign_host: FOREIGN_HOST,
     host_header: viaHost.status, x_forwarded_host: viaForwarded.status,
     ...(w1 ? {} : { error: "a message signed for another site was accepted because a request header named that site" }) } });
 
@@ -127,7 +148,8 @@ export async function probeSiwx(url: string, double: Double, opts: SiwxOptions =
   const firstUse = await signIn(once);
   const secondUse = await signIn(once);
   const w2ok = served(firstUse) && !served(secondUse);
-  out.push({ check: W2, pass: w2ok, status: w2ok ? "pass" : "fail", detail: { ...base, first_use: firstUse.status,
+  // a first use without a word used nothing up that we know of, so the second one is no second use, whatever it got
+  if (!open(W2, noWord(firstUse.status, { paidAddress: true }) ? [["the first use", firstUse.status]] : [["the second use", secondUse.status]], { first_use: firstUse.status, second_use: secondUse.status })) out.push({ check: W2, pass: w2ok, status: w2ok ? "pass" : "fail", detail: { ...base, first_use: firstUse.status,
     second_use: secondUse.status, ...(w2ok ? {} : { error: served(firstUse)
       ? "the same signed message, nonce and all, was accepted a second time"
       : "a fresh, valid message was not accepted on first use" }) } });
@@ -143,7 +165,7 @@ export async function probeSiwx(url: string, double: Double, opts: SiwxOptions =
   for (const [name, over] of Object.entries(cases)) w3[name] = (await signIn(await message(over))).status;
   const accepted3 = Object.entries(w3).filter(([, s]) => s >= 200 && s < 300).map(([k]) => k);
   const w3ok = accepted3.length === 0;
-  out.push({ check: W3, pass: w3ok, status: w3ok ? "pass" : "fail", detail: { ...base, cases: w3,
+  if (!open(W3, Object.entries(w3), { cases: w3 })) out.push({ check: W3, pass: w3ok, status: w3ok ? "pass" : "fail", detail: { ...base, cases: w3,
     ...(w3ok ? {} : { error: `accepted outside the time window: ${accepted3.join(", ")}` }) } });
   return out;
 }

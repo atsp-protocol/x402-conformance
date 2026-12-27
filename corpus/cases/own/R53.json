@@ -1,0 +1,82 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A server that looks at the chain itself takes a transaction for a payment only when it is a transfer of at least the price, in its token, to its address, made after the offer and used once; and a used nonce alone is none: `probeChainProof` gives the server a stand-in for its node and hands in one transfer for each",
+ "fix": "docs/FIXES.md#r53",
+ "failed_ids": [
+  "R53"
+ ],
+ "regression": {
+  "control": "ts:R53 control: a shop that reads the transfer whole, and uses it once, passes both ways in",
+  "faulty": "ts:R53 catches a shop that leaves out one question about the transfer it is shown",
+  "expect_failed": [
+   "R53"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R53",
+   "check": "A server that looks at the chain itself takes a transaction for a payment only when it is a transfer of at least the price, in its token, to its address, made after the offer and used once; and a used nonce alone is none: `probeChainProof` gives the server a stand-in for its node and hands in one transfer for each",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "cases": [
+     {
+      "settle_unanswered": "<text, 46 characters>",
+      "status": 200,
+      "node_asked": true
+     },
+     {
+      "settle_unanswered": "<text, 44 characters>",
+      "status": 409,
+      "node_asked": true
+     },
+     {
+      "settle_unanswered": "<text, 53 characters>",
+      "status": 409,
+      "node_asked": true
+     },
+     {
+      "handed_in": "<text, 28 characters>",
+      "status": 200
+     },
+     {
+      "handed_in": "<text, 14 characters>",
+      "status": 200
+     },
+     {
+      "handed_in": "<text, 13 characters>",
+      "status": 402
+     },
+     {
+      "handed_in": "<text, 17 characters>",
+      "status": 402
+     },
+     {
+      "handed_in": "<text, 40 characters>",
+      "status": 402
+     },
+     {
+      "handed_in": "<text, 18 characters>",
+      "status": 200
+     },
+     {
+      "handed_in": "<text, 43 characters>",
+      "status": 409
+     }
+    ],
+    "error": "goods went out for what is no payment of this order: one unit less than the price; one unit alone. Read the transaction's own Transfer log: your token's address, your address, at least the price, after the order was made, and no order that it has bought before"
+   }
+  }
+ ]
+}

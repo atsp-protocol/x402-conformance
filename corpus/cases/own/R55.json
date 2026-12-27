@@ -1,0 +1,98 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "On a route that holds money in escrow (`upto` on Solana, `auth-capture` on Base Sepolia) nothing is served before the deposit is taken (a failure on both), and a request whose handler answered 5xx or threw is not charged (a failure on `upto`, a warning beside the verdict on `auth-capture`)",
+ "fix": "docs/FIXES.md#r55",
+ "failed_ids": [
+  "R55"
+ ],
+ "regression": {
+  "control": "ts:R55 control: an escrow shop takes the deposit, charges for what it served, and charges nothing when its handler fails",
+  "faulty": "ts:R55 catches a shop that serves although the deposit was refused, on both networks",
+  "expect_failed": [
+   "R55"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R55",
+   "check": "On a route that holds money in escrow (`upto` on Solana, `auth-capture` on Base Sepolia) nothing is served before the deposit is taken (a failure on both), and a request whose handler answered 5xx or threw is not charged (a failure on `upto`, a warning beside the verdict on `auth-capture`)",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "cases": {
+     "sold": {
+      "scheme": "upto",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "status": 200,
+      "settles": [
+       {
+        "type": "deposit",
+        "amount": "<text, 4 characters>"
+       },
+       {
+        "type": "claim",
+        "amount": "<text, 4 characters>"
+       }
+      ]
+     },
+     "refused": {
+      "scheme": "upto",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "status": 200,
+      "settles": [
+       {
+        "type": "deposit",
+        "amount": "<text, 4 characters>"
+       },
+       {
+        "type": "claim",
+        "amount": "<text, 4 characters>"
+       }
+      ]
+     },
+     "error": {
+      "scheme": "upto",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "status": 500,
+      "settles": [
+       {
+        "type": "deposit",
+        "amount": "<text, 4 characters>"
+       },
+       {
+        "type": "claim",
+        "amount": "<text, 1 characters>"
+       }
+      ]
+     },
+     "throws": {
+      "scheme": "upto",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "status": 500,
+      "settles": [
+       {
+        "type": "deposit",
+        "amount": "<text, 4 characters>"
+       },
+       {
+        "type": "claim",
+        "amount": "<text, 1 characters>"
+       }
+      ]
+     }
+    },
+    "error": "refused: the deposit was refused, and the content was served"
+   }
+  }
+ ]
+}

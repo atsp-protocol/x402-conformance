@@ -1,7 +1,7 @@
 // Profile and spec basis for every check (S, P, F and R), the same labels as spec.CATALOG in the Python package
-// (tests/test_offline.py checks they match). Evidence v2 puts them on every result.
+// (tools/agent_surface.py writes this table from it; tests/test_offline.py checks they match). Evidence v2 puts them on every result.
 export const EVIDENCE_FORMAT = "x402-conformance-evidence/2";
-export const DOCS = "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md#";
+import { fixUrl } from "./fix-page.js";
 export const CATALOG: Record<string, { profile: string; basis: string; listing?: false; deprecated?: string }> = {
  "S0": {
   "profile": "normative",
@@ -234,7 +234,13 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
  },
  "R15": {
   "profile": "normative",
-  "basis": "V2 6.1: in the authorization flow funds move only after the resource completes successfully; a failed, redirected or thrown request is not settled"
+  "basis": "V2 6.1: in the authorization flow funds move only after the resource completes successfully; a failed, redirected or thrown request is not settled",
+  "deprecated": "R36"
+ },
+ "R36": {
+  "profile": "normative",
+  "basis": "V2 6.1: in the authorization flow funds move only after the resource completes successfully; a request whose handler answers 5xx or throws has not, so it is not settled. No redirect is named there, so what happens on one is told and not graded. In the upfront and escrow flows the settlement comes before the resource, and servers tell its result in PAYMENT-RESPONSE (transports-v2/http.md), so there the failed answer names the transaction",
+  "listing": false
  },
  "R16": {
   "profile": "security-profile",
@@ -329,8 +335,63 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
  },
  "C12": {
   "profile": "security-profile",
-  "listing": false,
-  "basis": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a second 402 or the first of several offers (hardening)"
+  "basis": "no rule in the pinned spec asks a client to hold a 402 against terms agreed before it: a client that says it holds them (payee, asset, scheme, amount, resource) signs no payment for others, also not for a second 402 or the first of several offers (hardening)",
+  "listing": false
+ },
+ "C13": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec tells a client what to do when its payment settled and the answer was lost, or came back as pending: it doesn't pay a second time within the one call; it gets the answer from the seller's record, or gives its caller an error (hardening)",
+  "listing": false
+ },
+ "C14": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec tells a client what to do when it is started again while its payment is under way (it ended as the payment arrived, or was told that it is pending): it doesn't have a second payment settled for the one job; it sends the same payment or the same payment identifier, or gives an error (hardening)",
+  "listing": false
+ },
+ "C15": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec says what a client does when every offer has a scheme it doesn't know: it signs nothing, stops asking and tells its caller, since the scheme says what a signature means (hardening)",
+  "listing": false
+ },
+ "C16": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec gives a client a spending limit (V2 12.1 leaves spending controls to the implementation): one that was given none and is offered 1,000,000 USDC on a test network signs no payment for it (hardening, a warning)",
+  "listing": false
+ },
+ "C17": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec says what a client tells its caller about a settlement: one that reports a transaction, an amount or that it paid reports what the receipt says, also when none came, when it names another amount and when it says success false (hardening, reported as a warning)",
+  "listing": false
+ },
+ "C18": {
+  "profile": "resilience",
+  "basis": "V2 5.1.2 counts amount in atomic token units, and no rule says what a client does with a very small one: 5 atomic units are paid as exactly 5, or declined with the right price (hardening, a warning)",
+  "listing": false
+ },
+ "C19": {
+  "profile": "resilience",
+  "basis": "no rule in the pinned spec says what a client does with a 402 it can't read; version 2 puts the offer into PAYMENT-REQUIRED, so an empty body is right: a client pays an offer that stands in the header alone, and for a broken 402 it signs nothing, ends and tells its caller (hardening, a warning)",
+  "listing": false
+ },
+ "R11h": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec says how a seller reads its own request: a route that takes the item's price from its address and the goods from its body, or the other way round, sells the dear item at the cheap price (hardening)",
+  "listing": false
+ },
+ "R42": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec speaks of a seller's own orders: an order that reads as paid after /verify or /settle refused the payment is sent out for nothing (hardening)",
+  "listing": false
+ },
+ "X4": {
+  "profile": "security-profile",
+  "basis": "a payment's member accepted is the buyer's word on the MCP transport too: V2 5.2.2 says that it names the payment method chosen, and no sentence says that a paid tool holds it against its own offer; a tool that takes an amount, payTo, asset or network from it lets the buyer set the price or who is paid (hardening, reported as a warning)",
+  "listing": false
+ },
+ "X3": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec says that a paid tool must have an answer: one that has nothing, by its seller's own word, and settles all the same takes money for nothing (hardening)",
+  "listing": false
  },
  "C7": {
   "profile": "security-profile",
@@ -354,7 +415,7 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "basis": "V2 HTTP transport, Error Handling: Invalid Payment (a malformed payment payload) is 400, Payment Required and Payment Failed are 402, and Server Error (500) is for the server's own failures"
  },
  "R22": {
-  "profile": "normative",
+  "profile": "resilience",
   "basis": "after a successful settle the client receives the handler's own 2xx status code and headers, such as Location; a 201 stays a 201 and a 202 stays a 202, never a rewritten 200; a paid 3xx is not settled (R15)"
  },
  "U1": {
@@ -405,19 +466,99 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "profile": "normative",
   "basis": "EVM exact ERC-7710: extra.assetTransferMethod MUST be erc7710, and the payload MUST contain delegationManager, permissionContext and delegator; an unknown assetTransferMethod is rejected"
  },
+ "F24": {
+  "profile": "normative",
+  "basis": "EVM exact (EIP-3009), phase 2, and V2 9: the signature recovers to authorization.from, and the signed recipient, value and token match the PaymentRequirements; SVM exact 1.1 and 1.2: the transfer goes to payTo. What a payment's outer members say binds nobody",
+  "listing": false
+ },
+ "F43": {
+  "profile": "security-profile",
+  "basis": "V2 7.2: `success` says that the settlement went through, and V2 9 has settlement_pending for one whose end is not known yet; no clause names a depth: a success said of a transfer that is in no block can still fail, and the goods are gone. Scheme exact, Transfer correctness: 'settlement MUST produce exactly one identifiable transfer of `amount` of `asset` to `payTo`': a transaction with a good status and no transfer is none",
+  "listing": false
+ },
+ "F44": {
+  "profile": "security-profile",
+  "basis": "no clause for EVM exact speaks of one payment that arrives several times at the same moment: the payer pays once, and each success that names another transaction is a sale to the shop that hears it. On Solana every success after the first is one: exact, facilitator-submitted: such methods MUST deduplicate settlements",
+  "listing": false
+ },
+ "F45": {
+  "profile": "resilience",
+  "basis": "no clause limits a request body: a service that reads any size to its end can be filled by anybody who can reach it, before a payment is looked at: hardening, reported as a warning",
+  "listing": false
+ },
+ "F46": {
+  "profile": "resilience",
+  "basis": "V2 7.1 and 7.2: a refusal has a field for its reason, and V2 9 names reasons: a buyer who is told only no can't tell a lack of funds from a wrong signature: hardening, reported as a warning",
+  "listing": false
+ },
+ "F47": {
+  "profile": "resilience",
+  "basis": "V2 5.1.2: `amount` is required, and a string of atomic units: an offer without a sound one can be refused by looking at it, without a call to the chain that anybody can cause: hardening, reported as a warning",
+  "listing": false
+ },
+ "F48": {
+  "profile": "resilience",
+  "basis": "no clause says what an error may show: a stack trace, or a path of the server's own files, helps nobody who pays: hardening, reported as a warning",
+  "listing": false
+ },
  "R27": {
   "profile": "resilience",
   "basis": "V2 6.1 and 7.1: a verification that fails or cannot be completed must fail closed: no content, no successful PAYMENT-RESPONSE, no /settle and no handler execution after a /verify timeout, 5xx, non-JSON, truncated or dropped answer or refusal"
  },
  "R28": {
   "profile": "security-profile",
-  "deprecated": "R35",
-  "basis": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required)"
+  "basis": "one signed payment is one grant: concurrent requests carrying the identical PAYMENT-SIGNATURE are served at most once and reach /settle at most once (the payment-identifier extension is not required)",
+  "deprecated": "R35"
  },
  "R35": {
   "profile": "security-profile",
-  "listing": false,
-  "basis": "one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement (the payment-identifier extension is not required)"
+  "basis": "one signed payment buys one answer: concurrent requests carrying the identical PAYMENT-SIGNATURE cause one settlement, and one of them is served, or each served copy is the stored answer that names that settlement (the payment-identifier extension is not required)",
+  "listing": false
+ },
+ "R37": {
+  "profile": "security-profile",
+  "basis": "a payment's member accepted is the buyer's word: V2 5.2.2 says that it names the payment method chosen, and no sentence says that the server holds it against its own offer; a server that takes an amount, payTo, asset or network from it lets the buyer set the price or who is paid",
+  "listing": false
+ },
+ "R40": {
+  "profile": "security-profile",
+  "basis": "a paid route is paid at every spelling of its address: V2 6.1 says at least one check MUST run before the resource executes, and no sentence says which addresses lead to the resource; a wall that compares the address letter by letter, before a router that does not, hands out the goods unpaid: a slash, a case, an escape or the name of a front file is enough",
+  "listing": false
+ },
+ "R41": {
+  "profile": "security-profile",
+  "basis": "one payment buys one thing: V2 10.1 names the nonce and the chain as the protection against a replay, which stop a second transfer and not a second delivery, and no sentence says that a server keeps a record; a payment that was served is refused or answered from the record when it comes again later, at another spelling of the address, written in another way, or after many others, and an EVM payment is known by its payer and nonce together: a nonce belongs to its payer (a warning)",
+  "listing": false
+ },
+ "R44": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec: payer, authorization, nonce and transaction of a settled payment stand on the chain in public; a shop that hands the stored answer to whoever names them gives one buyer's goods to another (hardening, reported as a warning)",
+  "listing": false
+ },
+ "R45": {
+  "profile": "security-profile",
+  "basis": "the extension offer-and-receipt, 5.2: a receipt carries the network, the payer and 'the paid resource URL'; it names no source for them. A seller who signs an address the buyer wrote vouches for a sale of something else (hardening, reported as a warning; not applicable without a receipt)",
+  "listing": false
+ },
+ "R43": {
+  "profile": "security-profile",
+  "basis": "a payment header and an Authorization header are the caller's secret, and no sentence of V2 says what an error answer may not repeat, and such an answer ends up in logs, caches and screenshots, where whoever reads a signed payment can use it until it is settled",
+  "listing": false
+ },
+ "R46": {
+  "profile": "resilience",
+  "basis": "V2 7.1 and 7.2 show the body of both requests: `x402Version` beside the payment, and version 2's requirements with `amount`; no sentence says what a service does with another form, and a strict one refuses it: reported as a warning",
+  "listing": false
+ },
+ "R47": {
+  "profile": "resilience",
+  "basis": "V2 5.3.2: a failed settlement has an empty `transaction` and its reason; no sentence names the status a buyer gets, and one who is told that it is uncertain waits for good for a charge that never was: reported as a warning",
+  "listing": false
+ },
+ "R48": {
+  "profile": "resilience",
+  "basis": "no sentence asks for a payee that stays, and an address for each invoice is allowed: a payee that moves without one is a placeholder, a list, or somebody else's hand: a question to the seller, reported as a warning",
+  "listing": false
  },
  "R29": {
   "profile": "security-profile",
@@ -469,6 +610,106 @@ export const CATALOG: Record<string, { profile: string; basis: string; listing?:
   "profile": "resilience",
   "basis": "No rule in the pinned spec: a seller's docs and listings are its own, and an old one breaks no rule. Graded only from the seller's own list: each address it advertises answers 402, and one live offer has the network, asset, payTo and amount it advertises",
   "listing": false
+ },
+ "R11i": {
+  "profile": "security-profile",
+  "basis": "sign-in-with-x leaves the scope of a purchase to the application: a sign-in after a purchase opens what was bought, not the same path at another price by its query or its method (hardening, a warning)",
+  "listing": false
+ },
+ "C25": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec says what a client does with a second address for the same purchase: after a failure it buys at the addresses that its maker named and at no other one, and nowhere else while a payment that it has sent can still settle (hardening, reported as a warning; asked only of a client whose maker names the variable with its second address)",
+  "listing": false
+ },
+ "C26": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec has a client ask a service about its seller: one that does signs nothing when the service answers with an error, with something it does not know, or not at all, unless its maker says that it pays then (hardening, reported as a warning; asked only of a client whose maker names the variable with the service's address, and its good answer)",
+  "listing": false
+ },
+ "C27": {
+  "profile": "normative",
+  "basis": "V2 6.1: clients MUST NOT construct a payment for a paymentFlow they do not recognize; and they SHOULD prefer authorization where a resource offers both that and a flow that charges first (a warning in its first release)",
+  "listing": false
+ },
+ "C22": {
+  "profile": "normative",
+  "basis": "sign-in-with-x, Security Considerations: the client MUST refuse to sign a challenge unless its domain and the origin of its uri match the origin of the resource URL that returned the 402",
+  "listing": false
+ },
+ "X5": {
+  "profile": "security-profile",
+  "basis": "the MCP transport has the seller give the PaymentRequired twice, with identical data, and no sentence says what a client does when the copies differ: one that holds one copy to its limit and signs the other pays a price that nobody saw (hardening, reported as a warning)",
+  "listing": false
+ },
+ "R53": {
+  "profile": "security-profile",
+  "basis": "exact scheme, Client-submitted (payment proof): 'a proof establishes that a payment happened, not that it was made for this request', and a proof is claimed once; Replay: 'A consumed primitive MUST produce a settlement failure, never a success'. These bind the methods of the scheme; a server that looks at the chain in a way of its own is held to the same here (hardening, reported as a warning; asked only of a server whose maker names the variable for its node)",
+  "listing": false
+ },
+ "C21": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec asks a client for a total limit (V2 12.1 leaves spending controls to the implementation): a client whose maker says that it keeps one signs for no more than that in all, one purchase after the other, all at once, and when the seller answers with an error (hardening, a warning)",
+  "listing": false
+ },
+ "C24": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec speaks of a cancelled call: a client whose maker says that a call can be cancelled signs no payment when the 402 comes after its caller's cancel (hardening, a warning)",
+  "listing": false
+ },
+ "C23": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec asks a client to compare the resource of a 402 with the address it asked: a client whose maker says that it pays for its own origin alone signs no payment when the resource is at another one (hardening, a warning)",
+  "listing": false
+ },
+ "R51": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec gives a number of blocks: a chain can take a young block back, and a server that reads the chain itself and serves before its seller's own number gives the goods for a payment that may be gone (hardening, reported as a warning; asked only of a server whose seller says the number)",
+  "listing": false
+ },
+ "R52": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec speaks of a proxy: where a proxy and the shop behind it read one request in two ways, what one of them refuses the other serves, to whoever knows its address or how to write the request (hardening, reported as a warning)",
+  "listing": false
+ },
+ "R54": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned spec speaks of what a seller's work does outside its answer: a letter, a job or a parcel that goes out for a request whose payment is refused goes out for nothing (hardening, reported as a warning)",
+  "listing": false
+ },
+ "X6": {
+  "profile": "security-profile",
+  "basis": "no rule in the pinned x402 spec says who may call a wallet's MCP server: a page of another site can reach a server on loopback under a name of its own, and other machines one that listens at every address; who may call it spends the money (hardening, reported as a warning)",
+  "listing": false
+ },
+ "R50": {
+  "profile": "resilience",
+  "basis": "no sentence speaks of a streamed answer; V2 6.1 has funds move after the resource completes successfully, and a buyer who leaves a stream decides when that is, with the goods in hand: reported as a warning, and only where the seller says from which byte on the answer is goods",
+  "listing": false
+ },
+ "U4": {
+  "profile": "normative",
+  "basis": "V2 HTTP transport, Error Handling: Payment Failed (payment verification or settlement failed) is 402; so of several upto payments that /verify took at once, one whose settlement was refused gets no goods",
+  "listing": false
+ },
+ "R55": {
+  "profile": "normative",
+  "basis": "V2 6.1: the escrow flow is settle, resource, settle, and at least one check MUST run before the resource executes; upto on Solana: the server MUST NOT charge for work it did not deliver. auth-capture: capture or void afterwards, and no sentence forbids a capture when the handler failed, so there it is a warning beside the verdict (hardening); a hold left untouched can be reclaimed by the client, so that is told and not graded. Both scheme texts at x402-foundation/x402 commit 4241d56cae2f; the pinned snapshot doesn't have them",
+  "listing": false
+ },
+ "B4": {
+  "profile": "security-profile",
+  "basis": "batch-settlement on EVM: while a withdrawal is pending the server should claim outstanding vouchers before the delay elapses, so a voucher that is served then and never claimed is given away (hardening, reported as a warning)",
+  "listing": false
+ },
+ "F49": {
+  "profile": "resilience",
+  "basis": "EVM exact, phase 2: verify that the client has sufficient balance of the asset. A service may leave the balance to /settle, so only one that heard that the money isn't there and says yes is told so: reported as a warning",
+  "listing": false
+ },
+ "R49": {
+  "profile": "resilience",
+  "basis": "no sentence says that one caller's malformed payment headers leave the sales to everybody else as they were; anybody can send one, and a server that sells nothing any more after it is closed by one request; a server that shuts that caller out is within its right: reported as a warning",
+  "listing": false
  }
 };
 
@@ -479,12 +720,30 @@ export function decidesListing(id: string): boolean {
   return CATALOG[id]?.listing !== false;
 }
 
+/** The check that took the place of a deprecated one, or null (XC-451). A deprecated check still runs and is shown, and a report
+ * counts it nowhere: in no summary, exit code or badge line. Else a check that failed sound software goes on doing so under its old name. */
+export function retiredFor(id: string): string | null {
+  return CATALOG[id]?.deprecated ?? null;
+}
+
+/** A result as a report shows it: of a deprecated check, not applicable, with what it found and who grades it now. Every other result
+ * is returned as it is. */
+export function shown<T extends { check: string; pass: boolean; status?: string; detail?: unknown }>(r: T): T {
+  const to = retiredFor(checkId(r.check));
+  if (to === null || (r.detail as { deprecated?: unknown } | null | undefined)?.deprecated === to) return r;
+  const found = r.status ?? (r.pass ? "pass" : "fail"), own = (r.detail as { reason?: unknown } | null | undefined)?.reason;
+  const why = `${checkId(r.check)} is deprecated and counted nowhere; ${to} takes its place`;
+  // the check's own reason comes behind that sentence, never in its place
+  return { ...r, pass: false, status: "not_applicable", severity: "info", detail: { ...(typeof r.detail === "object" && r.detail !== null ? r.detail : { detail: r.detail ?? null }),
+    reason: typeof own === "string" && own ? `${why}. What it says of this run: ${own}` : why, deprecated: to, found } };
+}
+
 /** The check id ("R11a") from a result's check text. */
 export const checkId = (check: string): string => check.split(" ")[0].replace(/:$/, "");
 
 /** A result labelled with its profile, spec basis and where to read the fix. */
-export function label<T extends { check: string }>(r: T): T & { profile: string; basis: string; fix: string } {
-  const id = checkId(r.check);
+export function label<T extends { check: string; pass: boolean; status?: string; detail?: unknown }>(result: T): T & { profile: string; basis: string; fix: string } {
+  const r = shown(result), id = checkId(r.check);
   const e = CATALOG[id] ?? { profile: "normative", basis: "" };
-  return { ...r, profile: e.profile, basis: e.basis, fix: DOCS + id.toLowerCase() };
+  return { ...r, profile: e.profile, basis: e.basis, fix: fixUrl(id) };
 }

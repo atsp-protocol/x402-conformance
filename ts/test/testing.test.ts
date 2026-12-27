@@ -1,5 +1,6 @@
 // The test-framework entry point: runConformance(), the expect.extend matchers, the report, the anonymised corpus case
 // and the CLI's resource command and --share. Every run is on loopback against the facilitator double.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, existsSync } from "node:fs";
@@ -51,7 +52,7 @@ describe("a faulty server is caught, and the message funnels to the fix and the 
     assert.equal(m.pass, false);
     for (const id of ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"]) assert.ok(report.summary.failed_ids.includes(id), id);
     const msg = m.message();
-    assert.match(msg, /docs\/FIXES\.md#r3/);
+    assert.match(msg, /(docs\/FIXES\.md|\/fixes\/[\d.]+\/)#r3/);
     assert.ok(msg.includes(LINKS.contribute) && msg.includes(LINKS.corpus));
     assert.throws(() => assertX402Conformance(report), /R5 \/settle 503/);
   });

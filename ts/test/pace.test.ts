@@ -1,7 +1,9 @@
 // Pacing for live targets: the interval, the loopback exemption, the request cap and the log.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createPacedFetch, RequestBudgetExceeded } from "../src/pace.js";
+import { freePort } from "./ports.js";
 
 function fake() {
   let t = 1_000;
@@ -26,6 +28,16 @@ test("pace: live requests are spaced by the minimum interval and each one is log
   assert.deepEqual(p.requests.map((r) => r.status), [402, 402, 402]);
 });
 
+test("pace: a slow connection and a fast one still arrive the whole interval apart", async () => {
+  const k = fake();
+  const arrived: number[] = [], opens = [400, 0];
+  const f = (async () => { k.advance(opens.shift()!); arrived.push(k.now()); return new Response(null, { status: 402 }); }) as typeof fetch;
+  const p = createPacedFetch({ minIntervalMs: 5000, fetch: f, now: k.now, sleep: k.sleep, log: () => {} });
+  await p("https://live.example/paid");
+  await p("https://live.example/paid");
+  assert.ok(arrived[1] - arrived[0] >= 5000, String(arrived));
+});
+
 test("paced fetch records status for every answer, and the error when there was no answer (XC-134)", async () => {
   const { createServer } = await import("node:http");
   const codes = [402, 400, 500, 200];
@@ -33,10 +45,7 @@ test("paced fetch records status for every answer, and the error when there was 
   const srv = createServer((q, r) => { r.writeHead(codes[i++ % codes.length]); r.end("{}"); });
   await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", () => ok()));
   const live = `http://127.0.0.1:${(srv.address() as any).port}`;
-  const gone = createServer();
-  await new Promise<void>((ok) => gone.listen(0, "127.0.0.1", () => ok()));
-  const dead = `http://127.0.0.1:${(gone.address() as any).port}`;
-  await new Promise<void>((ok) => gone.close(() => ok()));   // nothing listens there now: the connection is refused
+  const dead = `http://127.0.0.1:${await freePort()}`;   // nothing listens there, and no other program is handed this number
   try {
     const p = createPacedFetch({ minIntervalMs: 0, log: () => {} });
     for (let k = 0; k < codes.length; k++) await p(`${live}/paid`);

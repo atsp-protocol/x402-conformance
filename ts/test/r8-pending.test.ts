@@ -1,6 +1,7 @@
 // R8 and a pending settlement: a 202 that only acknowledges
 // settlement_pending (transaction + network, no resource) is not serving; a 200 on pending, or a 202 that also carries
 // the content, is. Each case is a real example server against the facilitator double, not a label.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { BASE_SEPOLIA, DEVNET, startDouble } from "../src/double.js";

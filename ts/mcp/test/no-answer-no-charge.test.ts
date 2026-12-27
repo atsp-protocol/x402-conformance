@@ -28,7 +28,7 @@ let settles: string[] = [], drop = 0;   // the amount of each settlement asked f
 const TX = "5".repeat(64);
 const facilitator = await listen(async (q, r) => {
   let text = "";
-  for await (const part of q) text += part;
+  try { for await (const part of q) text += part; } catch { return; }
   const json = (o: unknown) => { r.writeHead(200, { "content-type": "application/json" }); r.end(JSON.stringify(o)); };
   if (q.url === "/supported") return json(await (await clientFetch(`${double.url}/supported`)).json());
   if (q.url === "/verify") return json({ isValid: true, payer: "payer-of-the-test" });

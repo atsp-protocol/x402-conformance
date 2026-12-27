@@ -37,7 +37,15 @@ ROOT = Path(__file__).resolve().parent.parent
 PUBLIC_SITE = "https://atsp-protocol.github.io/x402-conformance"
 PUBLIC_REPO = "https://github.com/atsp-protocol/x402-conformance"
 REGISTRY_NAME = "io.github.atsp-protocol/x402-conformance"
-LINK = re.compile(r"https://[^\s)\]>\"'`]+")
+# https://<ADDRESS> in a command is a place to fill in, and no link
+LINK = re.compile(r"https://(?!<)[^\s)\]>\"'`]+")
+
+
+def names_a_folder(url: str) -> bool:
+    """Whether the URL is GitHub's page of a folder that this repository has, such as an example to copy."""
+    m = re.match(rf"^{re.escape(PUBLIC_REPO)}/tree/main/([^#?]+)", url)
+    at = (ROOT / m.group(1)).resolve() if m else ROOT
+    return at.is_dir() and ROOT in at.parents
 
 
 def repo_file_for(url: str) -> Path | None:
@@ -194,7 +202,7 @@ def walk(doubles: Doubles) -> dict[str, Any]:
     links = sorted(set(LINK.findall(llms)))
     hosts = json.loads(HOSTS_FILE.read_text(encoding="utf-8"))
     hosted = {f"{hosts['mcp_base']}/mcp", f"{hosts['range_base']}/range"}
-    dead = [u for u in links if u not in hosted and repo_file_for(u) is None]
+    dead = [u for u in links if u not in hosted and repo_file_for(u) is None and not names_a_folder(u)]
     step("llms.txt", not dead and bool(links), url=llms_url, links=len(links), dead_links=dead)
 
     # 2. The agent index, which llms.txt names.

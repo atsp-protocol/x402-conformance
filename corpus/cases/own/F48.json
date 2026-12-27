@@ -1,0 +1,74 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "No answer to a body that is no payment shows a stack trace or a path of the server's own files",
+ "fix": "docs/FIXES.md#f48",
+ "failed_ids": [
+  "F48"
+ ],
+ "regression": {
+  "control": "py:tests.test_facilitator_command.Says.test_the_sound_one_passes_all_three",
+  "faulty": "py:tests.test_facilitator_command.Says.test_a_trace_in_an_answer_is_warned_and_not_repeated",
+  "expect_failed": [
+   "F48"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F48",
+   "check": "No answer to a body that is no payment shows a stack trace or a path of the server's own files",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "cases": {
+     "<member 1, 16 characters>": {
+      "http": 400,
+      "shows": [
+       "<text, 13 characters>",
+       "<text, 32 characters>"
+      ]
+     },
+     "<member 2, 16 characters>": {
+      "http": 400,
+      "shows": [
+       "<text, 13 characters>",
+       "<text, 32 characters>"
+      ]
+     },
+     "<member 3, 21 characters>": {
+      "http": 400,
+      "shows": []
+     },
+     "<member 4, 21 characters>": {
+      "http": 400,
+      "shows": []
+     },
+     "<member 5, 18 characters>": {
+      "http": 200,
+      "shows": []
+     },
+     "<member 6, 18 characters>": {
+      "http": 200,
+      "shows": []
+     },
+     "<member 7, 22 characters>": {
+      "http": 200,
+      "shows": []
+     },
+     "<member 8, 22 characters>": {
+      "http": 200,
+      "shows": []
+     }
+    },
+    "error": "an answer shows the inside of the server: not_json /verify (a stack trace and a path of the server's own files), not_json /settle (a stack trace and a path of the server's own files)"
+   }
+  }
+ ]
+}

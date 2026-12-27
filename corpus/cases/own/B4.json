@@ -1,0 +1,66 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "While a channel's payer is taking the deposit back on EVM (`withdrawRequestedAt` is not 0 in what `/verify` says, and nothing else has changed), the next voucher is refused, or it is served and claimed: by itself, by the redemption run, or within ten seconds after it",
+ "fix": "docs/FIXES.md#b4",
+ "failed_ids": [
+  "B4"
+ ],
+ "regression": {
+  "control": "ts:B4 control: a server that serves while the payer takes the deposit back and claims the voucher in its redemption run passes",
+  "faulty": "ts:B4 warns of a server that serves a channel whose payer takes the deposit back and never claims it (skips_withdrawing)",
+  "expect_failed": [
+   "B4"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "B4",
+   "check": "While a channel's payer is taking the deposit back on EVM (`withdrawRequestedAt` is not 0 in what `/verify` says, and nothing else has changed), the next voucher is refused, or it is served and claimed: by itself, by the redemption run, or within ten seconds after it",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "requests": [
+     {
+      "channel": "<text, 10 characters>",
+      "voucher": "<text, 4 characters>",
+      "status": 200,
+      "served": true,
+      "charged": "<text, 3 characters>",
+      "commitment": "<text, 71 characters>"
+     },
+     {
+      "channel": "<text, 10 characters>",
+      "voucher": "<text, 4 characters>",
+      "status": 200,
+      "served": true,
+      "charged": "<text, 3 characters>",
+      "commitment": "<text, 71 characters>"
+     },
+     {
+      "channel": "<text, 10 characters>",
+      "voucher": "<text, 4 characters>",
+      "status": 200,
+      "served": true,
+      "charged": "<text, 3 characters>",
+      "commitment": "<text, 71 characters>"
+     }
+    ],
+    "verify_asked": true,
+    "answer": "served",
+    "report": [],
+    "error": "a voucher was served while the payer was taking the deposit back, and neither the redemption run nor the time after it brought a claim for it: when the delay is over the payer has the goods and the deposit"
+   }
+  }
+ ]
+}

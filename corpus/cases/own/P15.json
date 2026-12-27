@@ -35,17 +35,17 @@
       "asset": "<hex>",
       "offered": {
        "name": "USDC",
-       "version": "2"
+       "version": "<text, 1 characters>"
       },
       "token": {
-       "name": "USD Coin",
-       "version": "2"
+       "name": "<text, 8 characters>",
+       "version": "<text, 1 characters>"
       },
       "read_at_block": 73720518,
-      "read": "2026-12-22"
+      "read": "<text, 10 characters>"
      }
     ],
-    "error": "offer 0 states the EIP-712 domain \"USDC\" version \"2\"; the token contract <hex> on eip155:8453 signs under \"USD Coin\" version \"2\", so every payment for it is refused"
+    "error": "offer 0 states the EIP-712 domain <quoted> version <quoted>; the token contract <hex> on eip155:8453 signs under <quoted> version <quoted>, so every payment for it is refused"
    }
   }
  ]

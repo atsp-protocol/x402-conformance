@@ -24,11 +24,30 @@ inputs:
       any network, V1 or V2. Nothing is paid.
     required: false
     default: ""
+  advertised:
+    description: >-
+      The path of a file in your repository that lists the addresses and terms you advertise (docs/ADVERTISED.md). Each is asked for
+      once, unpaid, and has to answer 402 with those terms (P17). It runs alone: not together with resources. A row with POST, PUT
+      or PATCH is sent to a server on this machine only; any other such row is reported as not checked.
+    required: false
+    default: ""
   resource-url:
     description: >-
       Your paid route, for example http://127.0.0.1:4020/paid. The action points your server at a facilitator double
       and checks R0-R10 on Solana devnet or Base Sepolia: no content on a /settle timeout, broken answer,
       settlement_pending, failure or duplicate.
+    required: false
+    default: ""
+  resource-method:
+    description: >-
+      The method resource-url is paid on, when it isn't GET, for example POST for an MCP server that answers tools/call with 402.
+      Every request the probe sends to resource-url then uses it. Read only with resource-url.
+    required: false
+    default: ""
+  resource-body:
+    description: >-
+      The path of a JSON file in your repository that is sent as the body of each of those requests, for example the JSON-RPC call of
+      one paid tool. Needs resource-method. The file's content goes into no report.
     required: false
     default: ""
   binding-cheap-url:
@@ -42,11 +61,11 @@ inputs:
     required: false
     default: ""
   binding-method-url:
-    description: A paid URL priced differently for GET and POST (R11c).
+    description: A paid URL priced differently for GET and POST (R11c; and R11i, a warning, where both answers declare sign-in-with-x).
     required: false
     default: ""
   binding-query-urls:
-    description: Two paid URLs that differ only in their query string and are priced differently, comma-separated (R11d).
+    description: Two paid URLs that differ only in their query string and are priced differently, comma-separated (R11d; and R11i as above).
     required: false
     default: ""
   binding-param-url:
@@ -74,10 +93,23 @@ inputs:
     description: For a server start did not launch, a command that starts it again in the background and returns (R14).
     required: false
     default: ""
+  all:
+    description: >-
+      'true' runs every check that fits a seller's shop on resource-url: full, retry, browser and the --extended checks in one, and
+      crash where the probe can end the server and start it again (with start, or with crash-kill and crash-restart). It ends
+      that server on purpose. The step's log ends with what the run did not try. Off by default.
+    required: false
+    default: "false"
   full:
     description: >-
       'true' to also run the library-only route-and-double checks on resource-url after R0-R10: R12, R16, R17, R18,
-      R23, R27, R28, R30 and R35. Checks whose prerequisite is absent are reported unsupported. Loopback only.
+      R23, R27, R28, R30, R35 and R50. Checks whose prerequisite is absent are reported unsupported. Loopback only.
+    required: false
+    default: "false"
+  one-route:
+    description: >-
+      'true' is your word that this server sells one paid route alone: R11, which carries a payment from one route to another,
+      doesn't apply then. Without it, and without two routes to compare, the report reads complete false. Not beside the binding inputs.
     required: false
     default: "false"
   browser:
@@ -100,6 +132,55 @@ inputs:
       facilitator URL. Leave empty if the server is already running against the double's port.
     required: false
     default: ""
+  facilitator-env:
+    description: >-
+      The name of a variable your server reads its facilitator's address from, when it isn't X402_FACILITATOR_URL, for example
+      FACILITATOR_URL; several with spaces between them. Each is set to the double's address for the command in start. A name that a
+      loader reads, such as PATH or NODE_OPTIONS, is refused. Needs start or crash-restart.
+    required: false
+    default: ""
+  facilitator-is:
+    description: >-
+      The address of your payment service as it stands in your code, when a Node server reads it from nowhere else: that server is then
+      tested without a change, and its calls to that address go to the suite's stand-in. An aid and not a fence. Needs start.
+    required: false
+    default: ""
+  let-out:
+    description: >-
+      With facilitator-is: host:port of a database or a price feed on another machine that the server may dial; several with commas.
+    required: false
+    default: ""
+  offers:
+    description: >-
+      Networks of your own test chain that the stand-in names in /supported, for example eip155:31337, for a server that starts
+      with no other; several with spaces between them. Nothing is paid on them.
+    required: false
+    default: ""
+  pays-for-a-time:
+    description: >-
+      'true' is your word that one payment buys a time here (an hour, a day), so the same payment is served again on purpose: R2, R35 and
+      R41 don't apply then. Two settlements for one payment fail as before.
+    required: false
+    default: "false"
+  private-goods:
+    description: >-
+      'true' is your word that what the route sells is the buyer's own: nobody may have it who knows no more than the address and what the
+      chain shows. With all: 'true', R44 then tries the whole payment too, as the chain shows it, without the buyer's id;
+      without all the run stops and says so.
+    required: false
+    default: "false"
+  sign-in-opens-the-path:
+    description: >-
+      'true' is your word that a purchase opens the whole path here, whatever its query and its method: R11i, which the inputs
+      binding-query-urls and binding-method-url ask where the answers declare sign-in-with-x, doesn't apply then.
+    required: false
+    default: "false"
+  goods-from:
+    description: >-
+      Your word for an answer that is streamed: how many bytes of its body go out before the goods, for example 120 (0: all of it is goods).
+      R50 then takes the first byte of the goods and cuts the connection: that buyer has to be charged all the same (a warning).
+    required: false
+    default: ""
   network:
     description: >-
       Which offered network the probe pays on - auto, solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1 or eip155:84532.
@@ -111,7 +192,7 @@ inputs:
     default: "4402"
   offline:
     description: >-
-      Also run the F1-F23, F3a, F14a and S5 self-test of the suite against its reference and fault-injected doubles. It checks the suite,
+      Also run the F1-F24, F3a, F14a and S5 self-test of the suite against its reference and fault-injected doubles. It checks the suite,
       not your code. On by default in 1.x for compatibility; set "false" to skip it.
     required: false
     default: "true"
@@ -131,6 +212,19 @@ inputs:
       reads incomplete, never pass, earns no badge, and each such check is named in a warning.
     required: false
     default: "false"
+  fail-on-warning:
+    description: >-
+      Fail the job when nothing failed but a warning stands. Off by default: a warning fails no job, and it is named
+      above the summary's table.
+    required: false
+    default: "false"
+  known-faults:
+    description: >-
+      Where to read the list of this suite's own known faults: an https address or a file. Empty: the list as it was at this
+      release, and nothing is fetched. Each result names the list it used and puts an entry's sentence beside the line it
+      speaks of. It changes no verdict and never fails the job.
+    required: false
+    default: ""
   pr-comment:
     description: >-
       "true" posts the result as one sticky pull request comment, updated in place on every run, with a fix link for
@@ -196,14 +290,15 @@ outputs:
     value: ${{ inputs.results-dir }}
   badge:
     description: >-
-      <results-dir>/badge.json, a shields.io endpoint badge (label "x402 conformance", pass n/n, n failing, fail or unsupported). Publish
-      it anywhere public and use https://img.shields.io/endpoint?url=<its URL>.
+      <results-dir>/badge.json, a shields.io endpoint badge (label "x402 conformance", pass n/n, n failing, fail or unsupported; while a
+      warning stands it is no passing badge: it says how many warnings stand; a run that graded nothing says "nothing graded"). Publish it anywhere public and use
+      https://img.shields.io/endpoint?url=<its URL>.
     value: ${{ inputs.results-dir }}/badge.json
   pr-comment:
     description: <results-dir>/pr-comment.md, the markdown posted by pr-comment (written on every run).
     value: ${{ inputs.results-dir }}/pr-comment.md
   sarif:
-    description: SARIF 2.1.0 file of failed checks, for github/codeql-action/upload-sarif (GitHub code scanning).
+    description: SARIF 2.1.0 file of failed checks and warnings, for github/codeql-action/upload-sarif (GitHub code scanning).
     value: ${{ inputs.results-dir }}/x402-conformance.sarif
   junit:
     description: JUnit XML file with one test case per check, for test-report viewers.
@@ -226,7 +321,7 @@ runs:
       env:
         X402C_DIR: ${{ inputs.results-dir }}
         X402C_WANT_LIVE: ${{ inputs.facilitators != '' }}
-        X402C_WANT_402: ${{ inputs.resources != '' }}
+        X402C_WANT_402: ${{ inputs.resources != '' || inputs.advertised != '' }}
         X402C_WANT_PROBE: ${{ inputs.resource-url != '' || inputs.binding-cheap-url != '' || inputs.binding-method-url != '' || inputs.binding-query-urls != '' || inputs.binding-param-url != '' || inputs.binding-siwx-urls != '' }}
       # A step that fails before its own check ran would leave the last run's file under the same name. Only what this run is
       # asked for is cleared: a job may use the Action twice, and the first one's report stays.
@@ -258,22 +353,42 @@ runs:
         X402C_TARGETS: ${{ inputs.facilitators }}
         X402C_DIR: ${{ inputs.results-dir }}
         X402C_FACILITATOR_AUTH_HOST: ${{ inputs.facilitator-auth-host }}
+        X402C_KNOWN_FAULTS: ${{ inputs.known-faults }}
       run: |
         mkdir -p "$X402C_DIR"
         # shellcheck disable=SC2086
-        python3 -m x402conf live $X402C_TARGETS --evidence "$X402C_DIR/evidence" > "$X402C_DIR/live.json" \
+        python3 -m x402conf live $X402C_TARGETS --evidence "$X402C_DIR/evidence" ${X402C_KNOWN_FAULTS:+--known-faults="$X402C_KNOWN_FAULTS"} > "$X402C_DIR/live.json" \
           || [ -s "$X402C_DIR/live.json" ] || rm -f "$X402C_DIR/live.json"   # exit 2 with results: an address gave no answer
+    - name: What you advertise, held against what your server answers (one unpaid request per row of your list, P17)
+      if: inputs.advertised != ''
+      shell: bash
+      env:
+        PYTHONPATH: ${{ github.action_path }}/src
+        X402C_ADVERTISED: ${{ inputs.advertised }}
+        X402C_KNOWN_FAULTS: ${{ inputs.known-faults }}
+        X402C_TARGETS: ${{ inputs.resources }}
+        X402C_DIR: ${{ inputs.results-dir }}
+      run: |
+        mkdir -p "$X402C_DIR"
+        rm -f "$X402C_DIR/resource-402.json"   # a list that is refused must not leave the last run's results to be read
+        if [ -n "$X402C_TARGETS" ]; then
+          echo "::error title=x402 Conformance::advertised runs your list alone: leave out resources, or use the action a second time for them"
+          exit 1
+        fi
+        python3 -m x402conf resource --advertised="$X402C_ADVERTISED" ${X402C_KNOWN_FAULTS:+--known-faults="$X402C_KNOWN_FAULTS"} > "$X402C_DIR/resource-402.json" \
+          || [ -s "$X402C_DIR/resource-402.json" ] || rm -f "$X402C_DIR/resource-402.json"
     - name: Resource 402 checks P1-P7, P9, P11, P12, P13 and P15 (one unpaid GET per URL)
       if: inputs.resources != ''
       shell: bash
       env:
         PYTHONPATH: ${{ github.action_path }}/src
+        X402C_KNOWN_FAULTS: ${{ inputs.known-faults }}
         X402C_TARGETS: ${{ inputs.resources }}
         X402C_DIR: ${{ inputs.results-dir }}
       run: |
         mkdir -p "$X402C_DIR"
         # shellcheck disable=SC2086
-        python3 -m x402conf resource $X402C_TARGETS > "$X402C_DIR/resource-402.json" \
+        python3 -m x402conf resource $X402C_TARGETS > "$X402C_DIR/resource-402.json" ${X402C_KNOWN_FAULTS:+--known-faults="$X402C_KNOWN_FAULTS"} \
           || [ -s "$X402C_DIR/resource-402.json" ] || rm -f "$X402C_DIR/resource-402.json"   # as above
     - name: Pinned Node for the probe (not added to PATH)
       if: inputs.resource-url != '' || inputs.binding-cheap-url != '' || inputs.binding-method-url != '' || inputs.binding-query-urls != '' || inputs.binding-param-url != '' || inputs.binding-siwx-urls != ''
@@ -298,7 +413,10 @@ runs:
       if: inputs.resource-url != '' || inputs.binding-cheap-url != '' || inputs.binding-method-url != '' || inputs.binding-query-urls != '' || inputs.binding-param-url != '' || inputs.binding-siwx-urls != ''
       shell: bash
       env:
+        X402C_KNOWN_FAULTS: ${{ inputs.known-faults }}
         X402C_RESOURCE: ${{ inputs.resource-url }}
+        X402C_METHOD: ${{ inputs.resource-method }}
+        X402C_BODY: ${{ inputs.resource-body }}
         X402C_B_CHEAP: ${{ inputs.binding-cheap-url }}
         X402C_B_DEAR: ${{ inputs.binding-expensive-url }}
         X402C_B_METHOD: ${{ inputs.binding-method-url }}
@@ -307,8 +425,18 @@ runs:
         X402C_B_SIWX: ${{ inputs.binding-siwx-urls }}
         X402C_RETRY: ${{ inputs.retry }}
         X402C_FULL: ${{ inputs.full }}
+        X402C_ALL: ${{ inputs.all }}
+        X402C_ONE_ROUTE: ${{ inputs.one-route }}
         X402C_BROWSER: ${{ inputs.browser }}
         X402C_START: ${{ inputs.start }}
+        X402C_FACILITATOR_ENV: ${{ inputs.facilitator-env }}
+        X402C_FACILITATOR_IS: ${{ inputs.facilitator-is }}
+        X402C_LET_OUT: ${{ inputs.let-out }}
+        X402C_OFFERS: ${{ inputs.offers }}
+        X402C_PAYS_TIME: ${{ inputs.pays-for-a-time }}
+        X402C_PRIVATE: ${{ inputs.private-goods }}
+        X402C_SIGN_IN_PATH: ${{ inputs.sign-in-opens-the-path }}
+        X402C_GOODS_FROM: ${{ inputs.goods-from }}
         X402C_CRASH: ${{ inputs.crash }}
         X402C_CRASH_KILL: ${{ inputs.crash-kill }}
         X402C_CRASH_RESTART: ${{ inputs.crash-restart }}
@@ -326,7 +454,10 @@ runs:
         [ -f "$probe" ] \
           || { touch "$X402C_DIR/probe-build-failed"; echo "::error title=x402 Conformance::the prebuilt probe is missing"; exit 0; }
         args=(probe --port "$X402C_PORT" --network "$X402C_NETWORK" --out "$X402C_DIR/resource-server.json")
+        if [ -n "$X402C_KNOWN_FAULTS" ]; then args+=(--known-faults "$X402C_KNOWN_FAULTS"); fi
         if [ -n "$X402C_RESOURCE" ]; then args+=(--resource "$X402C_RESOURCE"); fi
+        if [ -n "$X402C_METHOD" ] && [ -n "$X402C_RESOURCE" ]; then args+=(--method "$X402C_METHOD"); fi
+        if [ -n "$X402C_BODY" ] && [ -n "$X402C_RESOURCE" ]; then args+=(--body "$X402C_BODY"); fi
         if [ -n "$X402C_B_CHEAP" ]; then args+=(--cheap "$X402C_B_CHEAP" --expensive "$X402C_B_DEAR"); fi
         if [ -n "$X402C_B_METHOD" ]; then args+=(--by-method "$X402C_B_METHOD"); fi
         if [ -n "$X402C_B_QUERY" ]; then args+=(--by-query "$X402C_B_QUERY"); fi
@@ -334,14 +465,27 @@ runs:
         if [ -n "$X402C_B_SIWX" ]; then args+=(--siwx-cheap "${X402C_B_SIWX%%,*}" --siwx-expensive "${X402C_B_SIWX#*,}"); fi
         if [ "$X402C_RETRY" = "true" ] && [ -n "$X402C_RESOURCE" ]; then args+=(--retry); fi
         if [ "$X402C_FULL" = "true" ] && [ -n "$X402C_RESOURCE" ]; then args+=(--full); fi
+        if [ "$X402C_ALL" = "true" ] && [ -n "$X402C_RESOURCE" ]; then args+=(--all); fi
+        if [ "$X402C_ONE_ROUTE" = "true" ] && [ -n "$X402C_RESOURCE" ]; then args+=(--one-route); fi
         if [ "$X402C_BROWSER" = "true" ] && [ -n "$X402C_RESOURCE" ]; then args+=(--browser); fi
         if [ -n "$X402C_START" ]; then args+=(--start "$X402C_START"); fi
+        # read, not a loop over the bare value: a name with a star in it must reach the probe, which refuses it, and not become a file's name
+        read -r -d "" -a names <<< "$X402C_FACILITATOR_ENV" || true
+        for name in ${names[@]+"${names[@]}"}; do args+=(--facilitator-env "$name"); done
+        if [ -n "$X402C_FACILITATOR_IS" ]; then args+=(--facilitator-is "$X402C_FACILITATOR_IS"); fi
+        if [ -n "$X402C_LET_OUT" ]; then args+=(--let-out "$X402C_LET_OUT"); fi
+        read -r -d "" -a offers <<< "$X402C_OFFERS" || true
+        for one in ${offers[@]+"${offers[@]}"}; do args+=(--offers "$one"); done
+        if [ "$X402C_PAYS_TIME" = "true" ] && [ -n "$X402C_RESOURCE" ]; then args+=(--pays-for-a-time); fi
+        if [ "$X402C_PRIVATE" = "true" ] && [ -n "$X402C_RESOURCE" ]; then args+=(--private-goods); fi
+        if [ "$X402C_SIGN_IN_PATH" = "true" ]; then args+=(--sign-in-opens-the-path); fi
+        if [ -n "$X402C_GOODS_FROM" ] && [ -n "$X402C_RESOURCE" ]; then args+=(--goods-from "$X402C_GOODS_FROM"); fi
         if [ "$X402C_CRASH" = "true" ]; then args+=(--crash); fi
         if [ -n "$X402C_CRASH_KILL" ]; then args+=(--crash-kill "$X402C_CRASH_KILL"); fi
         if [ -n "$X402C_CRASH_RESTART" ]; then args+=(--crash-restart "$X402C_CRASH_RESTART"); fi
         # The exit code is read from the results file by the summary step; a missing file is a failure there.
         "$node_dir/bin/node" "$probe" "${args[@]}" > /dev/null || true
-    - name: Offline self-test F1-F23, F3a, F14a and S5
+    - name: Offline self-test F1-F24, F3a, F14a and S5
       if: inputs.offline == 'true'
       shell: bash
       env:
@@ -369,8 +513,9 @@ runs:
         X402C_DIR: ${{ inputs.results-dir }}
         X402C_FAIL: ${{ inputs.fail-on-error }}
         X402C_FAIL_ON_UNSUPPORTED: ${{ inputs.fail-on-unsupported }}
+        X402C_FAIL_ON_WARNING: ${{ inputs.fail-on-warning }}
         X402C_WANT_LIVE: ${{ inputs.facilitators != '' }}
-        X402C_WANT_402: ${{ inputs.resources != '' }}
+        X402C_WANT_402: ${{ inputs.resources != '' || inputs.advertised != '' }}
         X402C_WANT_PROBE: ${{ inputs.resource-url != '' || inputs.binding-cheap-url != '' || inputs.binding-method-url != '' || inputs.binding-query-urls != '' || inputs.binding-param-url != '' || inputs.binding-siwx-urls != '' }}
         X402C_WANT_OFFLINE: ${{ inputs.offline == 'true' }}
         X402C_RESOURCE: ${{ inputs.resource-url }}
@@ -400,7 +545,7 @@ runs:
         PYTHONPATH: ${{ github.action_path }}/src
         X402C_DIR: ${{ inputs.results-dir }}
         X402C_WANT_LIVE: ${{ inputs.facilitators != '' }}
-        X402C_WANT_402: ${{ inputs.resources != '' }}
+        X402C_WANT_402: ${{ inputs.resources != '' || inputs.advertised != '' }}
         X402C_WANT_PROBE: ${{ inputs.resource-url != '' || inputs.binding-cheap-url != '' || inputs.binding-method-url != '' || inputs.binding-query-urls != '' || inputs.binding-param-url != '' || inputs.binding-siwx-urls != '' }}
       run: python3 -c 'import sys; from x402conf import signed_report; sys.exit(signed_report.action_sign())'
     - name: Sign the reports (GitHub artifact attestations, Sigstore)

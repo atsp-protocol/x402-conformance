@@ -1,8 +1,10 @@
 // R20, retry double-pay: the client times out before /settle answers and retries. Real @x402/express servers behind
 // the facilitator double on loopback, on Solana devnet and Base Sepolia. The control passes; each faulty build is
 // caught by the check it breaks.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { createHash } from "node:crypto";
 import express from "express";
@@ -14,7 +16,8 @@ import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { declarePaymentIdentifierExtension, extractPaymentIdentifier, PAYMENT_IDENTIFIER }
   from "@x402/extensions/payment-identifier";
 import { startDouble } from "../src/double.js";
-import { checkClientRetry, probeRetry } from "../src/retry.js";
+import { startHardenedServer } from "../example/hardened-server.js";
+import { checkClientRetry, freshPayload, probeRetry } from "../src/retry.js";
 import { BASE_SEPOLIA, DEVNET, startRetryServer, type RetryFault } from "../example/retry-server.js";
 import { retryingClient, type ClientFault } from "../example/retry-clients.js";
 import type { Result } from "../src/probe.js";
@@ -22,6 +25,7 @@ import { startStockExpress } from "../example/express-server.js";
 import piHttp from "node:http";
 import type { AddressInfo as PiAddress } from "node:net";
 import * as piCodec from "@x402/core/http";
+import { behind as relayed } from "../src/upstream.js";
 
 const NETS = [["Solana devnet", DEVNET], ["Base Sepolia", BASE_SEPOLIA]] as const;
 const find = (rs: Result[], id: string) => {
@@ -89,9 +93,9 @@ async function conflictServer(network: string, refusal: Refusal = { status: 409,
   }
 }
 
-async function client(fault: ClientFault, network: string) {
+async function client(fault: ClientFault, network: string, neverRetries?: boolean) {
   const h = await server("", network);
-  try { return await checkClientRetry(retryingClient(network, fault), h.s.url, h.double); } finally { await h.close(); }
+  try { return await checkClientRetry(retryingClient(network, fault), h.s.url, h.double, { neverRetries }); } finally { await h.close(); }
 }
 
 // XC-136: the stock @x402/express example (example/express-server.ts) does not declare payment-identifier, so R20a and
@@ -111,7 +115,7 @@ for (const [name, net] of NETS) {
       async () => {
         const u = await undeclared(net);
         const x = find(u.results, id);
-        assert.equal(x.status, "unsupported", JSON.stringify(x));
+        assert.equal(x.status, "not_applicable", JSON.stringify(x));   // XC-497: the 402 was read and declares none: it does not apply
         assert.equal(x.pass, false);
         assert.match(String((x.detail as any).reason), NOT_DECLARED);
         assert.equal((find(u.results, "R20").detail as any).declares_payment_identifier, false);
@@ -180,6 +184,26 @@ for (const [name, net] of NETS) {
       assert.equal(r.pass, true, JSON.stringify(r));
       assert.equal((r.detail as any).same_payment_identifier, true, JSON.stringify(r.detail));
       assert.equal((r.detail as any).successful_settles, 1, JSON.stringify(r.detail));
+    });
+  test(`R20b client: a client that never retries by design is not applicable when its maker says so, and is told how when not, ${name}`,
+    async () => {
+      // without the word it fails as before, and the result now says what to say
+      const silent = await client("never_retries", net);
+      assert.equal(silent.pass, false, JSON.stringify(silent));
+      assert.equal(silent.status, "fail");
+      assert.match(String((silent.detail as any).error), /If it never retries by design, say so with neverRetries: the check does not apply then/);
+      // with it: one payment, no second one: nothing to grade
+      const said = await client("never_retries", net, true);
+      assert.equal(said.status, "not_applicable", JSON.stringify(said));
+      assert.equal((said.detail as any).paid_attempts, 1);
+      assert.match(String((said.detail as any).reason), /never retries \(neverRetries\), and it sent one payment and no second one in the \d+ ms that the check waited/);
+      assert.match(String((said.detail as any).rests_on), /the maker's word \(neverRetries\)/);
+      assert.ok((said.detail as any).waited_ms >= 1000, "it waited at least as long as the client's own timeout");
+      assert.equal(said.pass, false, "not applicable is never counted as passed");
+      // the word excuses nothing: a client that DID retry, and with a fresh payment, is graded and fails
+      const lied = await client("resign_on_timeout", net, true);
+      assert.equal(lied.status, "fail", JSON.stringify(lied));
+      assert.equal((lied.detail as any).fresh_nonce, true);
     });
   test(`R20b client resign_on_timeout: a client that re-signs a fresh payment with no key is flagged, ${name}`,
     async () => {
@@ -258,7 +282,7 @@ async function piProxy(upstream: string, opts: { rewrite?: boolean; strict?: boo
     const headers: Record<string, string> = {};
     for (const [k, v] of Object.entries(rq.headers)) if (typeof v === "string" && !["host", "connection"].includes(k)) headers[k] = v;
     let r: Response;
-    try { r = await fetch(new URL(rq.url ?? "/", target), { method: rq.method, headers, redirect: "manual" }); } catch {
+    try { r = await fetch(relayed(rq.url, target), { method: rq.method, headers, redirect: "manual" }); } catch {
       res.writeHead(502); return res.end();
     }
     const out: Record<string, string> = {};
@@ -321,7 +345,7 @@ for (const [name, net] of NETS) {
       const rs = await probeRetry(p.url, double, { network: net });
       for (const id of ["R20a", "R20c"]) {
         const x = find(rs, id);
-        assert.equal(x.status, "unsupported", JSON.stringify(x));
+        assert.equal(x.status, "not_applicable", JSON.stringify(x));   // XC-497
         assert.match(String((x.detail as any).reason), NOT_DECLARED);
       }
       // Only R20b's and R20d's exchanges were sent (each a first attempt and its resend, so two payments sent twice):
@@ -344,3 +368,94 @@ for (const [name, net] of NETS) {
     } finally { await p.close(); await h.close(); }
   });
 }
+
+// A buyer is graded on what it sends. Many sound shops keep no stored answer: they refuse the second try and name the payment (409),
+// and a buyer that sent the same payment again has done its part.
+for (const [name, net] of NETS) {
+  const buyer = (again: "same" | "new", tries = 2) => async (url: string) => {
+    const q = JSON.parse(Buffer.from((await fetch(url)).headers.get("payment-required")!, "base64").toString());
+    const accepted = q.accepts.find((a: any) => a.network === net), first = freshPayload(accepted);
+    const send = (payload: unknown, ms: number) => fetch(url, { signal: AbortSignal.timeout(ms), headers: { "PAYMENT-SIGNATURE":
+      Buffer.from(JSON.stringify({ x402Version: 2, resource: q.resource, accepted, payload })).toString("base64") } });
+    let answer = await send(first, 400).catch(() => null);
+    for (let i = 1; i < tries && answer?.status !== 200; i++) answer = await send(again === "same" ? first : freshPayload(accepted), 9_000);
+    return answer!;
+  };
+  const watch = async (c: (url: string) => Promise<Response>) => {
+    const double = await startDouble(0), shop = await startHardenedServer(double.url, net);
+    try {
+      return await checkClientRetry(c, shop.url, double, { settleDelayMs: 1_200 });
+    } finally { await shop.close(); await double.close(); }
+  };
+  test(`R20b client: a buyer that sends the same payment again passes also where the shop refuses the second try, ${name}`, async () => {
+    const r = await watch(buyer("same"));
+    assert.deepEqual([r.pass, (r.detail as any).final_status, (r.detail as any).successful_settles], [true, 409, 1], JSON.stringify(r));
+    assert.match(String((r.detail as any).note), /the seller answered the second try with 409/);
+  });
+  test(`R20b client: a buyer that signs a new payment there still fails, ${name}`, async () => {
+    const r = await watch(buyer("new"));
+    assert.equal(r.pass, false, JSON.stringify(r));
+    assert.match(String((r.detail as any).error), /re-signed a fresh payment/);
+  });
+  test(`R20b client: nothing is graded where no payment settled, ${name}`, async () => {
+    const deaf = http.createServer((q, s) => {   // a route that never asks its facilitator to settle
+      if (q.headers["payment-signature"]) return void s.writeHead(402).end();
+      const accepts = [{ scheme: "exact", network: net, amount: "1000", asset: "a", payTo: "b", maxTimeoutSeconds: 60, extra: { name: "USDC", version: "2" } }];
+      s.writeHead(402, { "payment-required": Buffer.from(JSON.stringify({ x402Version: 2, resource: { url: "http://127.0.0.1/" }, accepts })).toString("base64") }).end();
+    });
+    await new Promise<void>((ok) => deaf.listen(0, "127.0.0.1", ok));
+    const double = await startDouble(0), sig = Buffer.from(JSON.stringify({ x402Version: 2, payload: { transaction: "x" } })).toString("base64");
+    try {
+      const twice = async (u: string) => { const h = { "PAYMENT-SIGNATURE": sig }; await fetch(u, { headers: h }); return fetch(u, { headers: h }); };
+      const r = await checkClientRetry(twice, `http://127.0.0.1:${(deaf.address() as AddressInfo).port}/`, double, { settleDelayMs: 200 });
+      assert.equal(r.status, "unsupported", JSON.stringify(r));
+      assert.match(String((r.detail as any).reason), /no payment settled/);
+    } finally { deaf.closeAllConnections(); deaf.close(); await double.close(); }
+  });
+}
+
+/** A shop by hand that keeps its record by the identifier and by the payment, and answers whoever comes back with `again`. */
+async function comesBack(again: (rs: http.ServerResponse, header: string, transaction: string) => unknown, network: string = BASE_SEPOLIA) {
+  const double = await startDouble(0), evm = network === BASE_SEPOLIA, service = new HTTPFacilitatorClient({ url: double.url }), known = new Map<string, Promise<any>>();
+  const terms: any = { scheme: "exact", network, amount: "10000", maxTimeoutSeconds: 60, payTo: evm ? "0x209693Bc6afc0C5328bA36FaF03C514EF312287C" : "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin",
+    asset: evm ? "0x036CbD53842c5426634e7929541eC2318f3dCF7e" : "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", extra: evm ? { name: "USDC", version: "2" } : { feePayer: "7qh9desy2heGLYjuajFizUcK47AKxBXWBVFu7GgLU6XS" } };
+  const required = { x402Version: 2, error: "pay", resource: { url: "http://127.0.0.1/" }, accepts: [terms], extensions: { [PAYMENT_IDENTIFIER]: declarePaymentIdentifierExtension(false) } };
+  const s = http.createServer(async (rq, rs) => {
+    const h = rq.headers["payment-signature"];
+    if (typeof h !== "string") return void rs.writeHead(402, { "PAYMENT-REQUIRED": piCodec.encodePaymentRequiredHeader(required as any) }).end();
+    const p: any = decodePaymentSignatureHeader(h), keys = [extractPaymentIdentifier(p, false), JSON.stringify(p.payload)].filter((k): k is string => !!k);
+    const old = keys.map((k) => known.get(k)).find(Boolean);
+    if (old) { const sale = await old; return void again(rs, encodePaymentResponseHeader(sale), sale.transaction); }
+    const sale = service.settle(p, terms);
+    for (const k of keys) known.set(k, sale);
+    const done = await sale;
+    rs.writeHead(200, { "PAYMENT-RESPONSE": encodePaymentResponseHeader(done) }).end("the goods");
+  });
+  await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+  try {
+    const rs = await probeRetry(`http://127.0.0.1:${(s.address() as AddressInfo).port}/`, double, { network, clientTimeoutMs: 200, settleDelayMs: 700 });
+    return ["R20a", "R20b", "R20c"].map((id) => find(rs, id));
+  } finally { s.closeAllConnections(); s.close(); await double.close(); }
+}
+test("R20a, R20b and R20c: an empty 2xx that names no settlement is no earlier result, and no refusal either", async () => {
+  for (const network of [BASE_SEPOLIA, DEVNET]) for (const status of [200, 204]) {
+    for (const r of await comesBack((rs) => rs.writeHead(status).end(), network)) {
+      assert.equal(r.status, "unsupported", JSON.stringify(r));
+      assert.match(String((r.detail as any).reason), new RegExp(`^the retry got ${status} with nothing in it`));
+    }
+  }
+});
+test("R20a, R20b and R20c: an error, a limit or a redirect at the retry is no word, and no failure", async () => {
+  for (const status of [500, 503, 408, 425, 429, 302]) for (const r of await comesBack((rs) => rs.writeHead(status).end("busy"))) {
+    assert.equal(r.status, "unsupported", `${status}: ${JSON.stringify(r)}`);
+    assert.match(String((r.detail as any).reason), new RegExp(`^the retry got ${status}, which is no word`));
+  }
+  for (const r of await comesBack((rs) => rs.socket?.destroy())) assert.match(String((r.detail as any).reason), /^the retry got no answer/, JSON.stringify(r));
+});
+test("R20a, R20b and R20c control: a 204 that names its settlement, a body alone, and an error that names it are the earlier result", async () => {
+  const right: [string, Parameters<typeof comesBack>[0]][] = [["a 204 with PAYMENT-RESPONSE", (rs, header) => rs.writeHead(204, { "PAYMENT-RESPONSE": header }).end()],
+    ["the goods", (rs) => rs.writeHead(200).end("the goods")], ["a 503 that names the settlement", (rs, _h, tx) => rs.writeHead(503).end(`settled as ${tx}`)]];
+  for (const [name, again] of right) for (const r of await comesBack(again)) assert.equal(r.status, "pass", `${name}: ${JSON.stringify(r)}`);
+  const lost = await comesBack((rs) => rs.writeHead(403).end("no"));   // a plain refusal still loses the result
+  assert.deepEqual(lost.map((r) => r.status), ["fail", "fail", "fail"], JSON.stringify(lost));
+});

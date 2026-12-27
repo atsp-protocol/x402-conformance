@@ -14,13 +14,14 @@ Start with [`agent/index.json`](agent/index.json). Everything there is for agent
 
 - [`agent/adopt.json`](agent/adopt.json): the adoption workflow, step by step: a pull request that adds the
   checks to CI, and a second one for a public listing, only if the user wants it.
-- [`agent/adopt-2.json`](agent/adopt-2.json): its second version, the one to take today. The same steps; each also says how to
-  see that it is done, whether it may be repeated, and how to go on after an interruption
+- [`agent/adopt-2.json`](agent/adopt-2.json): its second version, the one to take today. It names the project's kind first (a
+  seller asked with GET or with POST, a paid MCP tool, a buyer or a payment service) and has a step for each; every step also
+  says how to see that it is done, whether it may be repeated, and how to go on after an interruption
   ([schema](agent/schemas/adopt-2.schema.json)).
 - [`agent/catalog.json`](agent/catalog.json): every check, its profile, its spec basis, and where it runs.
 - [`agent/schemas/adopt.schema.json`](agent/schemas/adopt.schema.json): the workflow's JSON Schema.
 - [`agent/templates/`](agent/templates): the files the workflow writes into a user's project.
-- [`agent/conformance/`](agent/conformance/README.md): four fixture projects and a verifier: did an agent end where the
+- [`agent/conformance/`](agent/conformance/README.md): fixture projects of each kind and a verifier: did an agent end where the
   workflow ends.
 - [`docs/site/llms.txt`](docs/site/llms.txt): the docs index for LLMs.
 - [`skills/x402-conformance/SKILL.md`](skills/x402-conformance/SKILL.md): the suite as a skill. <!-- skill -->As a skill, for agents that read the open Agent Skills format (agentskills.io): `npx skills add atsp-protocol/x402-conformance`. That installer is another party's program, Vercel's `skills`, and it reports each install to its maker, without personal data by its own page; set `DISABLE_TELEMETRY=1` to turn that off, which turns off its security audits as well.<!-- /skill -->
@@ -63,9 +64,9 @@ Never:
 ```
 npx -y x402-conformance-svm demo
 npx -y x402-conformance-svm resource --url https://your.api/paid
-npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js"
+npx -y x402-conformance-svm probe --resource http://127.0.0.1:4020/paid --start "node server.js"   # server.js stands for your own server
 pipx run --spec x402-conformance x402conf demo
-pipx run --spec x402-conformance x402conf live https://x402.org/facilitator
+pipx run --spec x402-conformance x402conf live https://x402.org/facilitator --fail-on-error
 ```
 
 The MCP server exposes the same checks as tools: `npx -y x402-conformance-mcp` (registry name

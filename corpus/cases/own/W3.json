@@ -16,11 +16,11 @@
    "W3"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "typescript",
   "sdk": "@x402/core",
-  "sdk_version": "2.34.0"
+  "sdk_version": "2.35.0"
  },
  "results": [
   {
@@ -36,7 +36,7 @@
      "issued_at_in_future": 200,
      "expired": 200
     },
-    "error": "accepted outside the time window: issued_at_too_old, issued_at_in_future, expired"
+    "error": "accepted outside the time window: <word>, <word>, expired"
    }
   }
  ]

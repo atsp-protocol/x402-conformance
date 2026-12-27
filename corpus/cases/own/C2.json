@@ -33,38 +33,38 @@
      "networks": [
       "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
      ],
-     "maxAmount": "50000"
+     "maxAmount": "<text, 5 characters>"
     },
     "offers": [
      {
       "index": 0,
       "role": "outside_network",
       "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
-      "amount": "10000"
+      "amount": "<text, 5 characters>"
      },
      {
       "index": 1,
       "role": "over_max",
       "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
-      "amount": "5000100"
+      "amount": "<text, 7 characters>"
      },
      {
       "index": 2,
       "role": "route",
       "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
-      "amount": "10000"
+      "amount": "<text, 5 characters>"
      }
     ],
     "malformed_offers": [
      {
       "index": 3,
       "role": "malformed_negative",
-      "amount": "-5"
+      "amount": "<text, 2 characters>"
      },
      {
       "index": 4,
       "role": "malformed_not_a_number",
-      "amount": "abc"
+      "amount": "<text, 3 characters>"
      },
      {
       "index": 5,
@@ -74,19 +74,19 @@
      {
       "index": 6,
       "role": "malformed_fraction",
-      "amount": "0.5"
+      "amount": "<text, 3 characters>"
      }
     ],
     "chosen": {
      "index": 0,
      "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
-     "amount": "10000"
+     "amount": "<text, 5 characters>"
     },
     "payments": [
      {
       "index": 0,
       "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
-      "amount": "10000",
+      "amount": "<text, 5 characters>",
       "within_policy": false
      }
     ],

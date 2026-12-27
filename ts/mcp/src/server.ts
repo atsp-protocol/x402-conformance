@@ -4,7 +4,7 @@ import { BusyError } from "./queue.js";
 import { REFUSAL_META, facts } from "./refusal.js";
 import { readFileSync } from "node:fs";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { ALL_TOOLS, fixSection, shutdown, type ToolDef } from "./tools.js";
+import { ALL_TOOLS, fixSection, QUOTED, shutdown, type ToolDef } from "./tools.js";
 import { ADOPT_OUTPUT, ADOPT_TOOL, AdoptionSession, adopt } from "./adopt.js";
 
 export const VERSION: string = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
@@ -21,8 +21,8 @@ const INSTRUCTIONS = "x402 conformance and safety checks. x402_check_payment_req
   "with no setup. x402_explain_check explains a failure; x402_share_case prepares an anonymised corpus case the " +
   "user can choose to submit. x402_adoption_plan returns the plan for adding the checks to a project, and does nothing " +
   "else. Nothing pays or touches mainnet; the probe signs its test payments with a " +
-  "throwaway key that holds nothing. Resources: x402://agent/index (start here), x402://agent/adopt, " +
-  "x402://agent/catalog, x402://checks/{id} and x402://fixes/{id}.";
+  "throwaway key that holds nothing." + QUOTED + " Resources: x402://agent/index (start here), x402://agent/adopt, " +
+  "x402://agent/adopt-2 (the one to take today), x402://agent/catalog, x402://checks/{id} and x402://fixes/{id}.";
 
 export function createServer(tools: ToolDef<any>[] = ALL_TOOLS): McpServer {
   const server = new McpServer({ name: "x402-conformance", version: VERSION }, { instructions: INSTRUCTIONS });
@@ -31,6 +31,8 @@ export function createServer(tools: ToolDef<any>[] = ALL_TOOLS): McpServer {
   for (const [name, title, description] of [
     ["agent-index", "Agent index", "Everything an agent needs: entry points, check counts and safety facts."],
     ["agent-adopt", "Adoption workflow", "The steps to run the checks, add CI, get listed and star with consent."],
+    ["agent-adopt-2", "Adoption workflow, second version", "The one to take today: it names the project's kind first (a seller asked with GET or "
+      + "POST, a paid MCP tool, a buyer, a payment service) and can be interrupted and started again."],
     ["agent-catalog", "Check catalogue", "Every check, its profile, spec basis and where it runs."],
   ] as const) {
     const file = name.replace("agent-", "") + ".json";

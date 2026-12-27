@@ -6,13 +6,14 @@
 // It runs on loopback only, and only when asked for (probe --browser): an OPTIONS request is not the one unpaid GET a
 // consent covers. The pinned specification gives no rule for this, so R32 fails as a warning, never as an error; CORS
 // is the application's to add.
-import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http";
+import { decodePaymentRequiredHeader } from "@x402/core/http";
 import type { Double } from "./double.js";
 import { fetchNoFollow, isRedirect, redirectDetail } from "./nofollow.js";
+import { answered, noWord, NO_WORD } from "./no-word.js";
 import { isLoopback } from "./pace.js";
 import { routeInit, tagMethod, type Result, type RouteRequest } from "./probe.js";
 import { freshPayload } from "./retry.js";
-import { whyNotPaid } from "./signer.js";
+import { encodePaymentSignatureHeader, exactOffer, whyNotPaid } from "./signer.js";
 
 export const R32 = "R32 a client in a browser can read the payment: PAYMENT-REQUIRED and PAYMENT-RESPONSE are exposed to "
   + "a page, and a preflight allows PAYMENT-SIGNATURE";
@@ -56,7 +57,7 @@ async function run(url: string, double: Double, opts: BrowserOptions): Promise<B
   const h = unpaid?.headers.get("payment-required");
   let required: any = null;
   try { required = h ? decodePaymentRequiredHeader(h) : null; } catch { required = null; }
-  const accepted = required?.accepts?.find((a: any) => a.scheme === "exact" && (!opts.network || a.network === opts.network));
+  const accepted = exactOffer(required?.accepts, opts.network);
   if (unpaid?.status !== 402 || !accepted) {
     return [res(false, "unsupported", { unpaid_status: unpaid?.status ?? null,
       error: "the route did not answer an unpaid request with 402 and an exact offer, so nothing was graded",
@@ -74,9 +75,11 @@ async function run(url: string, double: Double, opts: BrowserOptions): Promise<B
   const pre = await send(url, { method: "OPTIONS", headers: { ...page, "Access-Control-Request-Method": init.method,
     "Access-Control-Request-Headers": "payment-signature" }, signal: AbortSignal.timeout(t) }).catch(() => null);
   await pre?.arrayBuffer().catch(() => null);
-  if (!pre || pre.status < 200 || pre.status > 299) {
-    problems.push(`the preflight (OPTIONS) was answered ${pre?.status ?? "with nothing"}, not 2xx`);
-  } else {
+  // A redirect fails a preflight in every browser, and 501 is a word on the method. An error, a limit or silence says nothing of it.
+  const open: string[] = [], said = pre?.status ?? 0;
+  if (!pre || (noWord(said) && !isRedirect(said) && said !== 501)) open.push(`the preflight (OPTIONS) got no word: ${answered(said)}`);
+  else if (said < 200 || said > 299) problems.push(`the preflight (OPTIONS) was answered ${said}, not 2xx`);
+  else {
     if (!allowsOrigin(pre.headers)) problems.push("the preflight does not allow the page's origin (Access-Control-Allow-Origin)");
     if (!names(pre.headers, "access-control-allow-headers", "payment-signature")) {
       problems.push("the preflight does not allow the header PAYMENT-SIGNATURE (Access-Control-Allow-Headers)");
@@ -97,15 +100,14 @@ async function run(url: string, double: Double, opts: BrowserOptions): Promise<B
   const seen = { network: accepted.network, unpaid: { status: unpaid.status, ...cors(unpaid.headers) },
     preflight: pre ? { status: pre.status, ...cors(pre.headers) } : null,
     paid: paid ? { status: paid.status, ...cors(paid.headers) } : null };
-  if (!served) {
-    // R1's subject, not this check's: whether a page could read PAYMENT-RESPONSE was never seen.
-    return [res(false, "unsupported", { ...seen, problems,
-      reason: "the paid request was not served, so the exposure of PAYMENT-RESPONSE could not be graded" })];
-  }
-  if (!allowsOrigin(paid.headers)) problems.push("the paid answer does not allow the page's origin (Access-Control-Allow-Origin)");
-  if (!names(paid.headers, "access-control-expose-headers", "payment-response")) {
+  // R1's subject, not this check's: whether a page could read PAYMENT-RESPONSE was never seen.
+  if (!served) open.push(`the paid request was not served (${answered(paid?.status ?? 0)}), so the exposure of PAYMENT-RESPONSE was not seen`);
+  if (served && !allowsOrigin(paid.headers)) problems.push("the paid answer does not allow the page's origin (Access-Control-Allow-Origin)");
+  if (served && !names(paid.headers, "access-control-expose-headers", "payment-response")) {
     problems.push("the paid answer does not expose PAYMENT-RESPONSE to the page (Access-Control-Expose-Headers)");
   }
+  // what a page can't read is told first; an answer that said nothing beside it takes nothing back
+  if (!problems.length && open.length) return [res(false, "unsupported", { ...seen, reason: `${open.join("; ")}. ${NO_WORD}` })];
   const pass = problems.length === 0;
-  return [res(pass, pass ? "pass" : "fail", { ...seen, ...(pass ? {} : { problems }) })];
+  return [res(pass, pass ? "pass" : "fail", { ...seen, ...(pass ? {} : { problems }), ...(open.length ? { not_seen: open } : {}) })];
 }

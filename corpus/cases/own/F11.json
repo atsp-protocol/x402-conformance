@@ -4,7 +4,7 @@
  "via": "corpus-build",
  "kind": "self-test",
  "target": "loopback",
- "expected": "`/verify` is read-only: verifying the same payment twice commits nothing, and it still settles exactly once",
+ "expected": "`/verify` is read-only: verifying the same payment twice commits nothing, nor does asking about it for another request first, and it still settles exactly once",
  "fix": "docs/FIXES.md#f11",
  "failed_ids": [
   "F11"
@@ -16,14 +16,14 @@
    "F11"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "python"
  },
  "results": [
   {
    "id": "F11",
-   "check": "`/verify` is read-only: verifying the same payment twice commits nothing, and it still settles exactly once",
+   "check": "`/verify` is read-only: verifying the same payment twice commits nothing, nor does asking about it for another request first, and it still settles exactly once",
    "status": "fail",
    "severity": "error",
    "detail": {
@@ -38,7 +38,7 @@
     "settle": {
      "success": false,
      "errorReason": "duplicate_settlement",
-     "transaction": "<redacted>",
+     "transaction": "",
      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
     }
    }

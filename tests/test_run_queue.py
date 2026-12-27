@@ -35,6 +35,14 @@ class RunQueue(unittest.TestCase):
             if row.get("testnet_endpoint") and (row.get("consent") or {}).get("hook") and not row.get("evidence"):
                 os.remove(os.path.join(rdir, n))
         self.queue = os.path.join(self.root, "queue-state")
+        # XC-446: the row is bound to its repository's number, and gh, a double here, says which number the name has now.
+        p = os.path.join(self.root, "matrix", "repository-numbers.json")
+        book = json.load(open(p))
+        book["example-pay"] = {"repository": "example/example-pay", "repository_number": 101, "owner_number": 202}
+        json.dump(book, open(p, "w"))
+        self.bin = os.path.join(self.root, "bin")
+        os.makedirs(self.bin)
+        self.on_github(101, 202)
         self.pin("v1.6.0")
         self.row({})
 
@@ -57,8 +65,16 @@ class RunQueue(unittest.TestCase):
         r.update(over)
         json.dump(r, open(os.path.join(self.root, "matrix", "rows", "example-pay.json"), "w"))
 
+    def on_github(self, number: int, owner: int) -> None:
+        gh = os.path.join(self.bin, "gh")
+        with open(gh, "w") as f:
+            answer = json.dumps({"id": number, "owner": {"id": owner}})
+            f.write(f"#!/bin/sh\n[ \"$1 $2\" = 'api repos/example/example-pay' ] || exit 1\necho '{answer}'\n")
+        os.chmod(gh, 0o755)
+
     def tool(self, *args: str) -> tuple[int, str]:
-        p = subprocess.run([sys.executable, TOOL, *args, "--root", self.root], capture_output=True, text=True)
+        p = subprocess.run([sys.executable, TOOL, *args, "--root", self.root], capture_output=True, text=True,
+                           env={**os.environ, "PATH": self.bin + os.pathsep + os.environ.get("PATH", "")})
         return p.returncode, p.stdout + p.stderr
 
     def comment(self, text: str, author: str = "example", issue: str = ISSUE, now: str = NOW) -> tuple[int, str]:
@@ -221,10 +237,11 @@ class RunQueue(unittest.TestCase):
         self.assertIn("External-verified \u00b7 x402-conformance v1.6.0 \u00b7 Optitransfer", svg)
         self.assertIn("9/9 checks \u00b7 2026-10-20", svg)
         md = open(os.path.join(self.root, "docs", "MATRIX.md")).read()
-        self.assertIn("| External-verified | testnet | 1.5.0 |", md)
+        self.assertIn("| External-verified | testnet | 1.5.0 (as the project gives it) |", md)
         # The row is counted against the repository's pin. XC-345: a check marked as deciding no listing is in no
         # count, so the number is the pinned checks, less the marked, less the eleven external ones: counted here from
         # the pin's ids and the catalogue's marks, not by the function that makes the row.
+        # A deprecated check (XC-451) is NOT marked so: it keeps its place in a row's counts, and no listed row moves.
         marked = {i for i, entry in spec.CATALOG.items() if entry.get("listing") is False}
         rest = len([i for i in T.pinned_checks() if i not in marked]) - 11
         self.assertIn(f"| 9/9 | 9 exercised / 2 NA / {rest} needs self-hosted | v1.6.0 |", md)

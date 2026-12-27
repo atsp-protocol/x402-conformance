@@ -1,6 +1,7 @@
 // R20d (XC-408): a payment whose first try died in the verification is sent again, and that second try is the first
 // charge. The stock @x402/express server and a server with a record of settled payments pass; two faulty builds of ours
 // are caught, each for its own reason. Everything runs on loopback behind the facilitator double.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";

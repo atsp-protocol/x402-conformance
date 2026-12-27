@@ -7,6 +7,7 @@ passing shard receipts merges into one receipt in the existing schema, and each 
 inconsistent or failed makes the merge exit 1. Equivalence: sharded and merged, a contract gives the same per-task
 states as one run. Workflow: ci.yml runs the shards as a matrix and the job named vv merges them.
 """
+import ast
 import contextlib
 import copy
 import io
@@ -252,6 +253,25 @@ class Equivalence(unittest.TestCase):
             self.assertEqual(self.states(report), self.states(single["report"]))
 
 
+def asked_for_by_a_skip(source: str) -> set[str]:
+    """The Python packages that a skip in this test file looks for: the names given to find_spec in a skip's condition, or in
+    a test that calls skipTest, also when they come from a list written there."""
+    out: set[str] = set()
+    for f in (n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.FunctionDef | ast.ClassDef)):
+        skips = [d for d in f.decorator_list if "skip" in ast.unparse(d)]
+        if isinstance(f, ast.FunctionDef) and any(isinstance(n, ast.Attribute) and n.attr == "skipTest" for n in ast.walk(f)):
+            skips.append(f)
+        for part in skips:
+            lists = {ast.unparse(c.target): c.iter for c in ast.walk(part) if isinstance(c, ast.comprehension | ast.For)}
+            for call in (n for n in ast.walk(part) if isinstance(n, ast.Call) and ast.unparse(n.func).endswith("find_spec")):
+                where = lists.get(ast.unparse(call.args[0]), call.args[0])
+                names = {n.value for n in ast.walk(where) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+                if not names:
+                    raise AssertionError(f"line {call.lineno}: this test can't read which package {ast.unparse(call)} asks for")
+                out |= names
+    return out
+
+
 class Workflow(unittest.TestCase):
     def setUp(self) -> None:
         import yaml  # the test job installs pyyaml
@@ -272,6 +292,19 @@ class Workflow(unittest.TestCase):
         self.assertLessEqual(self.jobs["vv-shard"]["timeout-minutes"], 20)
         for name, job in self.jobs.items():
             self.assertLessEqual(job.get("timeout-minutes", 0), 30, name)
+
+    def test_a_shard_has_every_package_that_a_skip_asks_for(self) -> None:
+        """A part of XC-02 allows no skip, and a test that misses its package skips: that part is red on the runner alone."""
+        installed = {m[1].lower().replace("-", "_") for step in self.jobs["vv-shard"]["steps"]
+                     for line in str(step.get("run", "")).splitlines() if line.startswith("pip install ")
+                     for m in re.finditer(r"([A-Za-z0-9_.-]+)==[0-9]", line)}
+        asked: dict[str, set[str]] = {}
+        for name in sorted(n for n in os.listdir(os.path.join(ROOT, "tests")) if re.fullmatch(r"test\w*\.py", n)):
+            with open(os.path.join(ROOT, "tests", name), encoding="utf-8") as f:
+                for package in asked_for_by_a_skip(f.read()):
+                    asked.setdefault(package, set()).add(name)
+        self.assertLessEqual({"eth_account", "solders"}, set(asked), "the skips are read")
+        self.assertEqual({k: v for k, v in asked.items() if k not in installed}, {}, "vv-shard doesn't install these, pinned")
 
     def test_the_job_named_vv_needs_the_shards_merges_them_and_uploads_the_receipt(self) -> None:
         vvjob = self.jobs["vv"]

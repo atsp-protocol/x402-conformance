@@ -1,5 +1,6 @@
 // R17, cache leakage: a server on @x402/core behind the facilitator double, with a shared cache on loopback in front
 // of it, on Solana devnet and Base Sepolia. The control marks paid responses private; each faulty build is caught.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startDouble } from "../src/double.js";

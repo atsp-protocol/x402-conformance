@@ -1,0 +1,78 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A proxy and the shop behind it, at an address the seller gives, answer alike: neither serves what the other refuses",
+ "fix": "docs/FIXES.md#r52",
+ "failed_ids": [
+  "R52"
+ ],
+ "regression": {
+  "control": "ts:R52 control: a proxy that hands everything on as it came passes, with a shop that refuses two payment headers and with one that takes them",
+  "faulty": "ts:R52 catches a proxy that hands on the first of two payment headers alone",
+  "expect_failed": [
+   "R52"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R52",
+   "check": "A proxy and the shop behind it, at an address the seller gives, answer alike: neither serves what the other refuses",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "asked": [
+     {
+      "request": "<text, 10 characters>",
+      "proxy": 402,
+      "shop": 402
+     },
+     {
+      "request": "<text, 17 characters>",
+      "proxy": 200,
+      "shop": 200
+     },
+     {
+      "request": "<text, 46 characters>",
+      "proxy": 200,
+      "shop": 400
+     },
+     {
+      "request": "<text, 46 characters>",
+      "proxy": 400,
+      "shop": 400
+     },
+     {
+      "request": "<text, 42 characters>",
+      "proxy": 402,
+      "shop": 400
+     },
+     {
+      "request": "<text, 45 characters>",
+      "proxy": 200,
+      "shop": 400
+     },
+     {
+      "request": "<text, 41 characters>",
+      "proxy": 200,
+      "shop": 400
+     }
+    ],
+    "another_status_for": [
+     "<text, 42 characters>"
+    ],
+    "note": "both refused, or both served, with another status: told, and no fault",
+    "error": "the proxy served what the shop behind it refuses: the payment header twice, valid_then_malformed, the payment header twice, two_different_valid, the payment header twice, identical_valid. Let the proxy hand every request on as it came, or refuse there what the shop refuses, and let nobody but the "
+   }
+  }
+ ]
+}

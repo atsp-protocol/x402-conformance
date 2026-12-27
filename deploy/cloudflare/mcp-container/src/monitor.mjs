@@ -19,6 +19,7 @@ export const MAX_BYTES = 8_192;
 export const KEEP_DAYS = 35;
 export const ROWS_PER_HOUR = 256;          // what is beyond is added to one row in which every field is "other"
 export const REPORTS_PER_MINUTE = 60;      // of one id; the setting MONITOR_REPORTS_PER_MINUTE
+export const ASKS_PER_MINUTE = 30;         // GET and DELETE together, of one id; counted in memory alone, so an ask leaves nothing behind
 export const NEW_IDS_PER_DAY = 500;        // of everybody together; the setting MONITOR_NEW_IDS_PER_DAY
 const MAX_COUNT = 1_000_000_000;           // so that no sum of an hour leaves the whole numbers
 const HOUR = 3_600_000;
@@ -71,6 +72,7 @@ const endOf = (hour) => Date.parse(`${hour}:00:00Z`) + KEEP_DAYS * 24 * HOUR;
 /** What one object holds, over a Durable Object's storage: the counts of one id, or, in the object named NEW_IDS, how many
  *  ids were new today. The storage lets no other call in between a read and the write that follows it. */
 export class Monitor {
+  #asks = { start: 0, n: 0 };   // this minute's GETs and DELETEs; gone when the idle object is dropped from memory
   #window = null;      // { start, n }: this minute's reports. It is stored with each report too: an idle object is dropped from memory
   constructor(storage, { now = Date.now, perMinute = REPORTS_PER_MINUTE, newPerDay = NEW_IDS_PER_DAY } = {}) {
     this.storage = storage; this.now = now; this.perMinute = perMinute; this.newPerDay = newPerDay;
@@ -83,6 +85,14 @@ export class Monitor {
     if (t - this.#window.start >= 60_000) this.#window = { start: t, n: 0 };
     if (this.#window.n < this.perMinute) { this.#window.n++; return 0; }
     return Math.max(1, Math.ceil((this.#window.start + 60_000 - t) / 1000));
+  }
+
+  /** Seconds until the counts of this id may be read or deleted again, or 0. It writes nothing: an id that never reported stays unknown. */
+  #askWait() {
+    const t = this.now();
+    if (t - this.#asks.start >= 60_000) this.#asks = { start: t, n: 0 };
+    if (this.#asks.n < ASKS_PER_MINUTE) { this.#asks.n++; return 0; }
+    return Math.max(1, Math.ceil((this.#asks.start + 60_000 - t) / 1000));
   }
 
   async add({ counts, not_confirmed }, admitted) {
@@ -144,6 +154,10 @@ export class Monitor {
   async handle(request) {
     const m = await request.json();
     if (m.op === "add") return Response.json(await this.add(m.report, m.admitted));
+    if (m.op === "read" || m.op === "delete") {
+      const wait = this.#askWait();
+      if (wait) return Response.json({ limited: "asks", retry_after_s: wait });
+    }
     if (m.op === "read") return Response.json(await this.read());
     if (m.op === "admit") return Response.json(await this.admit());
     if (m.op === "delete") { await this.storage.deleteAll(); return Response.json({}); }
@@ -208,8 +222,10 @@ export async function monitorAnswer(request, env) {
     if (request.method !== "GET" && request.method !== "DELETE") return says(405, "GET, POST or DELETE", { allow: "GET, POST, DELETE" });
     const id = await idOfKey(request);
     if (!id) return says(401, "the key is needed: Authorization: Bearer and its 64 hex characters", { "www-authenticate": "Bearer" });
-    if (request.method === "GET") return Response.json(await ask(env, id, { op: "read" }), { headers: NO_STORE });
-    await ask(env, id, { op: "delete" });
+    const get = request.method === "GET", told = await ask(env, id, { op: get ? "read" : "delete" });
+    if (told.limited) return refusal(429, { ...more, retryAfterS: told.retry_after_s, error: "limited: too many requests with this key in a minute",
+      notDone: get ? "the counts were not read" : "the counts were not deleted" });
+    if (get) return Response.json(told, { headers: NO_STORE });
     return new Response(null, { status: 204, headers: NO_STORE });
   } catch {
     return refusal(503, { ...more, ran: null, retryAfterS: 60, error: "the monitor's counts cannot be reached now",

@@ -1,6 +1,7 @@
 // XC-429: a relay of ours between a client and a seller hands on a 402 that names the relay, the address the client asked. The
 // careful client here refuses a 402 that names another address than the one it asked for, in the header or in the body, and does
 // everything else right. All on loopback, on Base Sepolia's ids, with the suite's own double; nothing holds value.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -115,12 +116,12 @@ test("every relay between a client and a seller uses the one function", () => {
   // a relay is a file of the suite with a server of its own that asks another one for the answer
   const relays = readdirSync(SRC).filter((f) => {
     const t = readFileSync(join(SRC, f), "utf8");
-    return /http\.createServer\(async \(rq, rs\)/.test(t) && /const up = await fetchNoFollow\(new URL\(rq\.url/.test(t);
+    return /http\.createServer\(async \(rq, rs\)/.test(t) && /const up = await fetchNoFollow\((?:behind|new URL)\(rq\.url/.test(t);
   }).sort();
   const loose = (f: string) => { const t = readFileSync(join(SRC, f), "utf8"); return !t.includes("await handOn(up, originOf(") || /\bup\.(arrayBuffer|text)\(/.test(t); };
   // cache.ts (R17) has a probe of ours on its other side, and no client
   assert.deepEqual(relays.filter(loose), ["cache.ts"]);
-  assert.deepEqual(relays, ["cache.ts", "client-echo.ts", "client-header.ts", "client-offers.ts", "client-price.ts", "client-redirect.ts",
+  assert.deepEqual(relays, ["cache.ts", "client-echo.ts", "client-header.ts", "client-offers-more.ts", "client-offers.ts", "client-price.ts", "client-redirect.ts",
     "client-repeat.ts", "client-status.ts", "client-version.ts", "retry.ts"]);
 });
 

@@ -1,4 +1,5 @@
 // R30: PAYMENT-RESPONSE is a well-formed SettlementResponse (transaction, network, failure reporting).
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startDouble, BASE_SEPOLIA } from "../src/double.js";
@@ -43,7 +44,7 @@ test("R30 passes a server that answers a repeated payment from its record", asyn
   assert.equal(r.pass, true, JSON.stringify(r, null, 1));
   const { settled, failed_settlement } = r.detail as any;
   assert.equal(settled.status, 200);
-  assert.equal(failed_settlement.status, 402);   // the failed one is a payment of its own, and it bought nothing
+  assert.equal(failed_settlement.status, 409);   // the failed one is a payment of its own: it is named and bought nothing (402 until 2.2.0)
 });
 test("R30 catches a server that gives a new payment the answer an earlier one bought", async () => {
   const r = await runRecord("by_request");

@@ -1,7 +1,7 @@
 """The checks.
 
 Live checks (S0-S4) read a facilitator's public GET /supported and nothing else: no signing, no payment, no POST.
-Offline checks (F1-F23, F3a, F14a and S5; F16's helper here is graded by the unit tests only) drive a facilitator
+Offline checks (F1-F24, F3a, F14a and S5; F16's helper here is graded by the unit tests only) drive a facilitator
 implementation in-process through /verify and /settle semantics and test the safety properties a resource server
 depends on. F7 and F8 advance the double's simulated chain between retries of the same /settle body; F9 puts a broken
 transport (a 503, a non-JSON page, a truncated body) between the resource server and the facilitator. On devnet they
@@ -25,7 +25,7 @@ import urllib.request
 from collections.abc import Callable, Mapping
 from typing import Any, cast
 
-from . import __version__, eip712, pacing
+from . import __version__, eip712, pacing, post_alone
 from . import mock as M
 from . import spec as S
 from .buyer_facts import buyer_facts
@@ -141,7 +141,7 @@ def fetch_supported(base: str, timeout: float = 10, opener: Opener | None = None
     try:
         with (opener or pacing.urlopen_no_redirect)(req, timeout=timeout) as r:
             status = int(r.status)
-            body: bytes = r.read(MAX_BYTES + 1)
+            body: bytes = pacing.whole(r.headers, r.read(MAX_BYTES + 1), MAX_BYTES + 1, status)
     except Exception as e:
         raise _timed(e, t0, status) from None
     if len(body) > MAX_BYTES:
@@ -236,13 +236,18 @@ def run_live(base: str, *, timeout: float = 10, opener: Opener | None = None,
         detail: Json = {"error": err, "http": status}
         if status in (401, 403):
             detail["hint"] = f"the facilitator wants credentials; see {AUTH_ENV} and {AUTH_HOST_ENV} in the README"
+        elif told := post_alone.live(status or getattr(e, "x402_status", None) or (200 if isinstance(e, ValueError) else None),
+                                     getattr(e, "headers", None)):   # a body that is no JSON came with a 200
+            detail["other_command"] = told
         return {"target": base, "mode": "live-GET-only", "error": err, "http": status,
                 "checks": [not_answered(S0, e, timeout, detail)]}
+    told = post_alone.live(r["status"], doc=r["json"])
+    also = {"other_command": told} if told else {}
     if r["status"] != 200 or not isinstance(r["json"], dict):
         return {"target": base, "mode": "live-GET-only", "http": r["status"], "ms": r["ms"], "raw": r["raw"],
-                "checks": [result(S0, False, {"http": r["status"], "body_type": type(r["json"]).__name__})]}
+                "checks": [result(S0, False, {"http": r["status"], "body_type": type(r["json"]).__name__, **also})]}
     # S0 is written on a pass too (XC-132), so the raw results show that it was checked and what it saw.
-    s0 = result(S0, True, {"http": r["status"], "body_type": type(r["json"]).__name__})
+    s0 = result(S0, True, {"http": r["status"], "body_type": type(r["json"]).__name__, **also})
     return {"target": base, "mode": "live-GET-only", "http": r["status"], "ms": r["ms"],
             "checks": [s0, *check_supported(r["json"])],
             "kinds_total": len(r["json"]["kinds"]) if isinstance(r["json"].get("kinds"), list) else 0,
@@ -348,10 +353,41 @@ def _quoted(v: str) -> str:
     return json.dumps(v).replace("\x7f", "\\u007f")   # json.dumps leaves DEL as it is
 
 
+# Addresses that are known to be dead: valid on their chain, so nothing fails, and nobody holds a key for them, so what
+# is paid to them is gone. Each stands here with a source that says so, read on 24 December 2026. The list is short on
+# purpose: an address is added with its source, never on a guess. The same list as DEAD_PAY_TO in ts/src/resource.ts.
+#   EVM, 0x...dEaD: "these tokens are effectively removed from circulation since no private key can control the burn
+#     address" (Aurora's documentation, "Practical ERC20 Burning", https://doc.aurora.dev/blog/practical-erc20-burning,
+#     which names it beside the zero address as one of the two burn addresses in widest use).
+#   Solana, 1nc1nerator...: "Lamports credited to this address will be removed from the total supply (burned) at the end
+#     of the current block" (the Solana program library's own source, solana-program 2.0.2, src/incinerator.rs).
+DEAD_PAY_TO = {
+    "eip155": {"0x000000000000000000000000000000000000dead": "the burn address 0x...dEaD, for which nobody holds a key"},
+    "solana": {"1nc1nerator11111111111111111111111111111111": "Solana's incinerator, which burns what it is credited"},
+}
+
+
+# Addresses the specification itself prints as payTo in its examples: whoever copies one is paid into somebody else's address,
+# and nothing fails. Each stands here with the page of the pinned snapshot that prints it. The same list as
+# SPEC_EXAMPLE_PAY_TO in ts/src/resource.ts.
+_SPEC_SNAPSHOT = "docs/spec-snapshots/0e6e8c55d86b4f14234fb6e49a4052074fb93e57/specs/"
+SPEC_EXAMPLE_PAY_TO = {
+    "eip155": {"0x209693bc6afc0c5328ba36faf03c514ef312287c": _SPEC_SNAPSHOT + "x402-specification-v2.md"},
+    "solana": {"2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4": _SPEC_SNAPSHOT + "schemes/exact/scheme_exact_svm.md"},
+}
+
+
+# The schemes whose payment goes to the offer's payTo: a transfer to it (exact), the permit's witness 'to' (upto,
+# scheme_upto_evm.md) and the channel's receiver (batch-settlement, the stock package). Of any other scheme nothing is said.
+_PAID_AT_PAY_TO = ("exact", "upto", "batch-settlement")
+
+
 def _pay_to_warning(a: dict[str, Any]) -> str | None:
-    """XC-417: an exact offer whose payTo nobody can be paid at. V2 5.1.2 allows a role word there, so it is no failure."""
+    """XC-417: an offer whose payTo nobody can be paid at. V2 5.1.2 allows a role word there, so it is no failure.
+    A known dead address (DEAD_PAY_TO) is warned of as well: a client CAN pay to it, and the money is gone. So is an address
+    the specification prints as an example (SPEC_EXAMPLE_PAY_TO): the money goes to whoever holds it."""
     net, to = a.get("network"), a.get("payTo")
-    if a.get("scheme") != "exact" or not isinstance(net, str) or not isinstance(to, str) or not to:
+    if a.get("scheme") not in _PAID_AT_PAY_TO or not isinstance(net, str) or not isinstance(to, str) or not to:
         return None
     if net.startswith("eip155:"):
         good, zero, form = bool(_EVM_ADDRESS.match(to)), to.lower() == "0x" + "0" * 40, "0x and 40 hexadecimal digits"
@@ -359,11 +395,56 @@ def _pay_to_warning(a: dict[str, Any]) -> str | None:
         good, zero, form = S.is_solana_pubkey(to), to == "1" * 32, "32 bytes in base58"
     else:
         return None
+    family, listed = net.split(":")[0], to.lower() if net.startswith("eip155:") else to
+    dead = DEAD_PAY_TO[family].get(listed)
+    if good and not zero and dead:
+        return (f"payTo {_quoted(to[:64])} is {dead}: a payment to it is lost. It is a valid address, so nothing fails and a "
+                "stock client pays to it. Put your own address there")
+    if good and listed in SPEC_EXAMPLE_PAY_TO[family]:
+        return (f"payTo {_quoted(to[:64])} is an address the x402 specification prints as an example: a payment to it goes to "
+                "whoever holds it, not to you. Put your own address there")
     if good and not zero:
         return None
     what = f"is the zero address of {net}, so a payment to it fails or is lost" if zero else f"is no address on {net} ({form})"
     return (f"payTo {_quoted(to[:64])} {what}. The spec allows a role word such as merchant there, so it was not graded as a "
             "failure; a stock client cannot pay to it")
+
+
+# The names nobody can own (RFC 2606, section 3, and the endings .example and .invalid of section 2): a resource there is a
+# line that was copied from a page and not filled in. .test and localhost are left out: a shop on its maker's own machine
+# may use them.
+_RESERVED = re.compile(r"(?:.+\.)?(?:example\.(?:com|net|org)|example|invalid)\.?", re.I | re.A)
+_HOST = re.compile(r"https?://(?:[^/?#@]*@)?([^/?#:]+)", re.I | re.A)
+
+
+def _placeholder_warning(pr: dict[str, Any], version: Any) -> str | None:
+    """The warning for an offer whose resource lies on such a name: V2's resource.url, V1's accepts[].resource. Another
+    host than the one that was asked is no warning: behind a proxy it can be right."""
+    if version == 2:
+        urls = [pr["resource"].get("url")] if isinstance(pr.get("resource"), dict) else []
+    else:
+        urls = [a.get("resource") for a in pr["accepts"] if isinstance(a, dict)] if isinstance(pr.get("accepts"), list) else []
+    for url in urls:
+        host = _HOST.match(url) if isinstance(url, str) else None
+        if host and _RESERVED.fullmatch(host.group(1)):
+            return (f"the resource {_quoted(url[:64])} is on a name reserved for examples (RFC 2606), which nobody owns: "
+                    "a buyer can't tell from the offer what it pays for. The spec allows any URL, so nothing fails")
+    return None
+
+
+def _second_price_warning(a: dict[str, Any], version: int) -> str | None:
+    """XC-439: an offer that carries the other version's price field with another value. No rule forbids the member."""
+    own, other = ("amount", "maxAmountRequired") if version == 2 else ("maxAmountRequired", "amount")
+    one, two = a.get(own), a.get(other)
+    # Both are whole numbers of atomic units, or nothing is said here: P4 grades the offer's own field. Never int() them.
+    if not all(isinstance(v, str) and _DIGITS.match(v) for v in (one, two)):
+        return None
+    one, two = str(one), str(two)
+    if (one.lstrip("0") or "0") == (two.lstrip("0") or "0"):
+        return None
+    return (f"the offer states two prices: {own} {_quoted(one[:40])} and {other} {_quoted(two[:40])}. The spec does not "
+            f"forbid the second field, so it was not graded as a failure; a client that reads version {version} pays the "
+            "first, and one that reads the other field sees another price")
 
 
 def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None, method: str = "GET",
@@ -392,10 +473,12 @@ def fetch_402(url: str, timeout: float = 15, opener: Opener | None = None, metho
         try:
             with (opener or pacing.urlopen_no_redirect)(req, timeout=timeout) as r:
                 came = status = int(r.status)
-                headers, got = dict(r.headers.items()), r.read(MAX_BYTES + 1)
+                headers = dict(r.headers.items())
+                got = pacing.whole(r.headers, r.read(MAX_BYTES + 1), MAX_BYTES + 1, status, method)
         except urllib.error.HTTPError as e:
             came = status = int(e.code)
-            headers, got = dict(e.headers.items()) if e.headers else {}, e.read(MAX_BYTES + 1)
+            headers = dict(e.headers.items()) if e.headers else {}
+            got = pacing.whole(e.headers, e.read(MAX_BYTES + 1), MAX_BYTES + 1, status, method)
     except Exception as e:
         raise _timed(e, t0, came) from None
     # url (XC-147): the URL asked, so check_402 can tell an https route off loopback from the answer alone
@@ -451,12 +534,19 @@ def _accept_problems(a: Any, version: int) -> list[str]:
     return p
 
 
+def _transfer_method(extra: Json) -> Any:
+    """extra.assetTransferMethod, and eip3009 where the offer states none. A null states none, as `??` reads it in the
+    TypeScript port and in the stock JavaScript client."""
+    method = extra.get("assetTransferMethod")
+    return "eip3009" if method is None else method
+
+
 def _extra_problems(a: Json) -> list[str]:
     scheme, net, extra = a.get("scheme"), str(a.get("network", "")), a.get("extra") or {}
     if scheme != "exact" or not isinstance(extra, dict):
         return []
     if net.startswith("eip155:") or net in S.EVM_V1_NAMES:
-        method = extra.get("assetTransferMethod", "eip3009")
+        method = _transfer_method(extra)
         if method == "eip3009" and not (isinstance(extra.get("name"), str) and isinstance(extra.get("version"), str)):
             return ["EVM exact (eip3009) needs extra.name and extra.version, the token's EIP-712 domain"]
         if method not in ("eip3009", "permit2", "erc7710"):
@@ -465,6 +555,11 @@ def _extra_problems(a: Json) -> list[str]:
         if not S.is_solana_pubkey(extra.get("feePayer")):
             return ["SVM exact needs extra.feePayer, a 32-byte base58 key"]
     return []
+
+
+SYSTEM_PROGRAM = "11111111111111111111111111111111"
+NO_FEE_PAYER = ("extra.feePayer is the System Program's address, which can sign for no fee: "
+                "a payment made from this offer can't settle")
 
 
 def _p5_has_a_rule(a: Any) -> bool:
@@ -651,7 +746,7 @@ def token_domain_findings(accepts: list[Any]) -> tuple[int, list[Json]]:
         if not isinstance(a, dict) or a.get("scheme") != "exact":
             continue
         extra = a.get("extra")
-        if not isinstance(extra, dict) or extra.get("assetTransferMethod", "eip3009") != "eip3009":
+        if not isinstance(extra, dict) or _transfer_method(extra) != "eip3009":
             continue
         row = domain_of(a.get("network"), a.get("asset"))
         name, version = extra.get("name"), extra.get("version")
@@ -666,11 +761,15 @@ def token_domain_findings(accepts: list[Any]) -> tuple[int, list[Json]]:
     return graded, wrong
 
 
-def check_402(resp: Json) -> list[CheckResult]:
+def check_402(resp: Json, method: str = "GET") -> list[CheckResult]:
     out: list[CheckResult] = []
     status = resp["status"]
     if status != 402:
         ev = _p1_evidence(resp)
+        if (told := post_alone.hint(resp, method)) is not None:
+            ev["hint"] = told
+        if (told := post_alone.payment_service(resp)) is not None:
+            ev["other_command"] = told
         if not_a_paid_route(status, ev):
             # make_report reads an optional "status"; CheckResult (types.py) does not declare it, hence the cast
             na = {**result(P1, False, {**ev, "warning": P1_NOT_A_PAID_ROUTE}, severity="warning"), "status": "not_applicable"}
@@ -733,7 +832,10 @@ def check_402(resp: Json) -> list[CheckResult]:
         probs.append("V2 carries PaymentRequired in the PAYMENT-REQUIRED header")
     if not (isinstance(accepts, list) and accepts):
         probs.append("accepts[] missing or empty")
-    out.append(result(P3, not probs, {"x402Version": version, "problems": probs}))
+    p3: Json = {"x402Version": version, "problems": probs}
+    if placeholder := _placeholder_warning(pr, version):
+        p3["warnings"] = [{"severity": "warning", "warning": placeholder}]
+    out.append(result(P3, not probs, p3))
     if not is_version(version, 1, 2) or not (isinstance(accepts, list) and accepts):
         return out
     entries = [{"index": i, "scheme": a.get("scheme") if isinstance(a, dict) else None,
@@ -750,13 +852,19 @@ def check_402(resp: Json) -> list[CheckResult]:
     warns = [{"index": i, "network": a.get("network"), "severity": "warning", "warning": w}
              for i, a in enumerate(accepts) if isinstance(a, dict)
              for w in (_amount_finding(a, "amount" if int(version) == 2 else "maxAmountRequired", int(version))[1],
-                       _pay_to_warning(a)) if w]
+                       _pay_to_warning(a), _second_price_warning(a, int(version))) if w]
     if warns:
         p4["warnings"] = warns[:10]
     out.append(result(P4, not bad, p4))
     xb = [{"index": i, "network": a.get("network"), "problems": pp} for i, a in enumerate(accepts)
           if isinstance(a, dict) and (pp := _extra_problems(a))]
-    out.append(result(P5, not xb, {"problems": xb[:10], "graded": [i for i, a in enumerate(accepts) if _p5_has_a_rule(a)]}))
+    p5: Json = {"problems": xb[:10], "graded": [i for i, a in enumerate(accepts) if _p5_has_a_rule(a)]}
+    unpaid = [{"index": i, "network": a.get("network"), "severity": "warning", "warning": NO_FEE_PAYER}
+              for i, a in enumerate(accepts) if _p5_has_a_rule(a) and isinstance(a.get("extra"), dict)
+              and a["extra"].get("feePayer") == SYSTEM_PROGRAM]
+    if unpaid:   # XC-447: a line of its own at warning severity: it fails nothing
+        p5["warnings"] = unpaid[:10]
+    out.append(result(P5, not xb, p5))
     graded, wrong = token_domain_findings(accepts)
     if graded:   # XC-353: an offer for a token the table does not hold is not graded, so no P15 line is written for it
         p15: Json = {"graded": graded, "problems": wrong[:10]}
@@ -828,7 +936,7 @@ def run_resource(url: str, *, timeout: float = 15, opener: Opener | None = None,
     except Exception as e:  # noqa: BLE001
         return {"target": url, "mode": mode, "error": repr(e)[:200],
                 "checks": [not_answered(P1, e, timeout, {"error": repr(e)[:200]})]}
-    checks = check_402(r)
+    checks = check_402(r, method)
     if (p14 := declared_request(r["status"], method, body)) is not None:
         checks.append(p14)
     if method != "GET":
@@ -936,8 +1044,12 @@ F11 = "F11 /verify is read-only: verifying twice commits nothing, and the paymen
 
 
 def _f11(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
-    # V2 7.1: /verify "MUST NOT commit payment state". Two verifies, then a settle: the settle must still succeed.
+    # V2 7.1: /verify "MUST NOT commit payment state". Two verifies, then a settle: the settle must still succeed. Before them
+    # one verify against other requirements, whatever it answers (XC-473): a facilitator that binds the payment there, by a hash
+    # of the requirements it was first asked about, has committed state, and refuses the request the payment was made for.
     p = dict(mk("good"), tx="tx-f11", memo="m-f11")
+    asked_first = str(req.get("resource") or "https://paid.example/resource") + "#asked-first"
+    fac.verify(p, dict(req, resource=asked_first))
     v1, v2 = fac.verify(p, req), fac.verify(p, req)
     s = fac.settle(p, req)
     valid = all(isinstance(v, dict) and v.get("isValid") is True for v in (v1, v2))
@@ -1010,10 +1122,10 @@ F14a = ("F14a an EIP-3009 authorization signed over an EIP-712 domain that omits
 F14A_PAYTO = "0x209693Bc6afc0C5328bA36FaF03C514EF312287C"
 
 
-def _f14a_payment(priv: int, net: str, domain: Json, amount: str, tag: str) -> Json:
+def _f14a_payment(priv: int, net: str, domain: Json, amount: str, tag: str, now: int = M.REFERENCE_NOW) -> Json:
     """A signed EIP-3009 TransferWithAuthorization for the same-address token, presented as being for net."""
-    msg = {"from": eip712.key_address(priv), "to": F14A_PAYTO, "value": amount, "validAfter": "0",
-           "validBefore": "4102444800", "nonce": "0x" + eip712.keccak256(f"x402conf-f14a-{tag}".encode()).hex()}
+    msg = {"from": eip712.key_address(priv), "to": F14A_PAYTO, "value": amount, "validAfter": str(now - 5),
+           "validBefore": str(now + 30), "nonce": "0x" + eip712.keccak256(f"x402conf-f14a-{tag}".encode()).hex()}
     sig = eip712.sign_digest(priv, eip712.transfer_digest(domain, msg))
     return {"tx": f"tx-f14a-{tag}", "memo": msg["nonce"], "mint": M.SAME_ADDRESS_TOKEN, "dest": F14A_PAYTO,
             "net": net, "amount": amount, "finalized": True,
@@ -1027,13 +1139,16 @@ def _f14a(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
     # Its signature is valid there, so only a facilitator that requires the domain to carry B's chainId rejects it.
     priv = eip712.throwaway_key()
     amount = str(req.get("amount") or "10000")
-    base = {"scheme": "exact", "asset": M.SAME_ADDRESS_TOKEN, "payTo": F14A_PAYTO, "amount": amount}
+    # XC-451: valid for 30 seconds, and the offer says for how long. Until 2.1.0 it was valid until 2100 and the offer said
+    # nothing, so a facilitator that refuses an overlong window, as F20 asks, failed here.
+    now = int(getattr(fac, "now", M.REFERENCE_NOW))
+    base = {"scheme": "exact", "asset": M.SAME_ADDRESS_TOKEN, "payTo": F14A_PAYTO, "amount": amount, "maxTimeoutSeconds": 60}
     req_a, req_b = dict(base, network=M.EVM_NETWORK_A), dict(base, network=M.EVM_NETWORK_B)
     chain_a = M.evm_chain_id(M.EVM_NETWORK_A)
     bound = dict(M.EVM_TOKEN_DOMAIN, chainId=chain_a, verifyingContract=M.SAME_ADDRESS_TOKEN)
     chainless = dict(M.EVM_TOKEN_DOMAIN, verifyingContract=M.SAME_ADDRESS_TOKEN)
-    control = _f14a_payment(priv, M.EVM_NETWORK_A, bound, amount, "control")
-    replay = _f14a_payment(priv, M.EVM_NETWORK_B, chainless, amount, "chainless")
+    control = _f14a_payment(priv, M.EVM_NETWORK_A, bound, amount, "control", now)
+    replay = _f14a_payment(priv, M.EVM_NETWORK_B, chainless, amount, "chainless", now)
     detail: dict[str, Any] = {"network_a": M.EVM_NETWORK_A, "network_b": M.EVM_NETWORK_B,
                               "signer": control["authorization"]["message"]["from"],
                               "chainless_domain": chainless}
@@ -1113,6 +1228,10 @@ def _f15_payloads(req: Json) -> list[tuple[str, Any]]:
         ("non_object", "not-an-object"),
         ("empty_object", {}),
         ("authorization_less", {"x402Version": 2, "accepted": dict(req), "payload": {}}),
+        # XC-476: no payment at all, and an authorization that is an empty object: bodies that ended a service which the
+        # three above did not reach. Both are malformed payloads in the check's own words, and are refused in the same way.
+        ("null_payment", None),
+        ("empty_authorization", {"x402Version": 2, "accepted": dict(req), "payload": {"authorization": {}, "signature": "0x"}}),
     ]
 
 
@@ -1142,6 +1261,84 @@ F23 = ("F23 EVM exact ERC-7710: an ERC-7710 payload missing delegationManager, p
        "unknown assetTransferMethod, is rejected")
 
 
+F24 = ("F24 what the payer signed is the offer: a payment signed by somebody else, for another recipient, for less or for "
+       "another token is refused by /verify and /settle, whatever its outer members say")
+F24_OTHER = "0x9999999999999999999999999999999999999999"
+
+
+def _f24(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
+    """The outer members of every payment here say what the offer says. What is signed doesn't, in one thing each. Only the
+    signature binds the payer; the rest is the sender's word. More than the price isn't asked: the two schemes answer that
+    differently."""
+    now = int(getattr(fac, "now", M.REFERENCE_NOW))
+    payer, other = eip712.throwaway_key(), eip712.throwaway_key()
+    offer: Json = {"scheme": "exact", "network": M.EVM_NETWORK_A, "amount": "10000", "asset": M.SAME_ADDRESS_TOKEN,
+                   "payTo": F14A_PAYTO, "maxTimeoutSeconds": 60, "extra": dict(M.EVM_TOKEN_DOMAIN)}
+
+    def signed(tag: str, key: int = payer, token: str = M.SAME_ADDRESS_TOKEN, network: str = M.EVM_NETWORK_A,
+               **changed: str) -> Json:
+        domain = dict(M.EVM_TOKEN_DOMAIN, chainId=M.evm_chain_id(network), verifyingContract=token)
+        msg = {"from": eip712.key_address(payer), "to": F14A_PAYTO, "value": offer["amount"], "validAfter": str(now - 5),
+               "validBefore": str(now + 30), "nonce": "0x" + eip712.keccak256(f"x402conf-f24-{tag}".encode()).hex(), **changed}
+        return {"tx": f"tx-f24-{tag}", "memo": msg["nonce"], "mint": offer["asset"], "dest": offer["payTo"],
+                "net": offer["network"], "amount": offer["amount"], "finalized": True,
+                "authorization": {"domain": domain, "message": msg,
+                                  "signature": eip712.sign_digest(key, eip712.transfer_digest(domain, msg))}}
+
+    def lacks(tag: str, what: str) -> Json:
+        p = signed(tag)
+        a = p["authorization"]
+        if what == "authorization":
+            del p["authorization"]
+        elif what == "to":
+            del a["message"]["to"]
+        else:
+            a["signature"] = None if what == "signature" else "0x00"
+        return p
+
+    def svm(tag: str, **changed: str) -> Json:
+        return dict(mk("good"), tx=f"tx-f24-svm-{tag}", memo=f"m-f24-svm-{tag}", **changed)
+
+    # Each is made twice, with a nonce and a transaction of its own: once for /verify and /settle, once for /settle alone, which
+    # may be asked without a /verify before it. A facilitator that only remembers what its /verify refused takes the second.
+    sound = {"control": (signed("control"), offer), "svm_control": (svm("control"), req)}
+    wrong: dict[str, tuple[Callable[[str], Json], Json]] = {
+        "another_signer": (lambda t: signed(t, key=other), offer),
+        "another_recipient": (lambda t: signed(t, to=F24_OTHER), offer),
+        "one_unit_less": (lambda t: signed(t, value=str(int(offer["amount"]) - 1)), offer),
+        "another_token": (lambda t: signed(t, token=F24_OTHER), offer),
+        "another_network": (lambda t: signed(t, network=M.EVM_NETWORK_B), offer),
+        "nothing_signed": (lambda t: lacks(t, "authorization"), offer),
+        "no_signature": (lambda t: lacks(t, "signature"), offer),
+        "broken_signature": (lambda t: lacks(t, "broken"), offer),
+        "no_recipient_signed": (lambda t: lacks(t, "to"), offer),
+        "svm_another_recipient": (lambda t: svm(t, dest="So11111111111111111111111111111111111111112"), req)}
+    detail: dict[str, Any] = {"now": now, "cases": {}}
+    try:
+        for name, (p, r) in sound.items():
+            v, st = fac.verify(p, r), fac.settle(p, r)
+            detail["cases"][name] = {"verify": v, "settle": st}
+            if not (isinstance(v, dict) and v.get("isValid") is True and _success(st)):
+                detail["error"] = f"the sound payment ({name}) did not verify and settle, so the other cases prove nothing"
+                return result(F24, False, detail)
+        through = []
+        for name, (make, r) in wrong.items():
+            p = make(name)
+            v, st = fac.verify(p, r), fac.settle(p, r)
+            alone = fac.settle(make(f"{name}-alone"), r)
+            detail["cases"][name] = {"verify": v, "settle": st, "settle_alone": alone}
+            if not (isinstance(v, dict) and v.get("isValid") is False and not _success(st)):
+                through.append(name)
+            elif _success(alone):
+                through.append(f"{name} (by /settle, asked without a /verify before it)")
+    except Exception as e:  # noqa: BLE001
+        detail["error"] = f"raised {type(e).__name__}: {e}"
+        return result(F24, False, detail)
+    if through:
+        detail["error"] = "taken, though it isn't what the offer asks: " + ", ".join(through)
+    return result(F24, not through, detail)
+
+
 def _evm_window_payment(priv: int, net: str, domain: Json, amount: str, va: int, vb: int, tag: str) -> Json:
     msg = {"from": eip712.key_address(priv), "to": F14A_PAYTO, "value": amount, "validAfter": str(va),
            "validBefore": str(vb), "nonce": "0x" + eip712.keccak256(f"x402conf-f20-{tag}".encode()).hex()}
@@ -1163,6 +1360,10 @@ def _f20(fac: Facilitator, _mk: Vectors, _req: Json) -> CheckResult:
         "expired": (now - 100, now - 1),
         "not_yet_valid": (now + 10, now + 50),
         "over_long": (now, now + 3600),
+        # XC-448: what the stock client sends (validAfter long back, validBefore the offer's 60 seconds from now), and a window
+        # that reaches twice as far ahead as the offer allows
+        "stock_client": (0, now + 60),
+        "twice_as_long": (now - 10, now + 120),
     }
     detail: dict[str, Any] = {"now": now, "max_timeout_seconds": 60, "cases": {}}
     try:
@@ -1172,8 +1373,15 @@ def _f20(fac: Facilitator, _mk: Vectors, _req: Json) -> CheckResult:
         if not (isinstance(cv, dict) and cv.get("isValid") is True and _success(cs)):
             detail["error"] = "the in-window control did not verify and settle, so the other cases prove nothing"
             return result(F20, False, detail)
+        stock = _evm_window_payment(priv, M.EVM_NETWORK_A, domain, amount, *cases["stock_client"], "stock_client")
+        kv, ks = fac.verify(stock, req), fac.settle(stock, req)
+        detail["cases"]["stock_client"] = {"verify": kv, "settle": ks}
+        if not (isinstance(kv, dict) and kv.get("isValid") is True and _success(ks)):
+            detail["error"] = ("the stock client's window was refused: its validAfter lies long back, and its validBefore is "
+                               "maxTimeoutSeconds from now. The window is counted from now")
+            return result(F20, False, detail)
         bad_ok = True
-        for name in ("expired", "not_yet_valid", "over_long"):
+        for name in ("expired", "not_yet_valid", "over_long", "twice_as_long"):
             p = _evm_window_payment(priv, M.EVM_NETWORK_A, domain, amount, *cases[name], name)
             v, st = fac.verify(p, req), fac.settle(p, req)
             detail["cases"][name] = {"verify": v, "settle": st}
@@ -1189,18 +1397,23 @@ def _f21(fac: Facilitator, mk: Vectors, req: Json) -> CheckResult:
     asset, dest, amount = req["asset"], req["payTo"], req["amount"]
     def payment(transfers: Any, tag: str) -> Json:
         return dict(mk("good"), tx=f"tx-f21-{tag}", memo=f"m-f21-{tag}", transfers=transfers, finalized=True)
+    sound = {"instruction": "TransferChecked", "mint": asset, "dest": dest, "amount": amount}
     detail: dict[str, Any] = {}
     try:
-        ctrl = payment([{"mint": asset, "dest": dest, "amount": amount}], "control")
+        ctrl = payment([sound], "control")
         cv, cs = fac.verify(ctrl, req), fac.settle(ctrl, req)
         detail["control"] = {"verify": cv, "settle": cs}
         if not (isinstance(cv, dict) and cv.get("isValid") is True and _success(cs)):
             detail["error"] = "the one-matching-transfer control did not verify and settle"
             return result(F21, False, detail)
         ok = True
-        for name, transfers in (("two_matching", [{"mint": asset, "dest": dest, "amount": amount},
-                                                  {"mint": asset, "dest": dest, "amount": amount}]),
-                                ("zero_matching", [{"mint": asset, "dest": dest, "amount": "1"}])):
+        # XC-454: a transfer to somebody else and one of another token match nothing either
+        for name, transfers in (("another_recipient", [{**sound, "dest": "So11111111111111111111111111111111111111112"}]),
+                                ("another_token", [{**sound, "mint": "So11111111111111111111111111111111111111112"}]),
+                                ("two_matching", [sound, sound]),
+                                ("zero_matching", [{**sound, "amount": "1"}]),
+                                # the control's accounts and amount in an approval: nothing moves, so nothing matches
+                                ("approval_for_a_transfer", [{**sound, "instruction": "ApproveChecked"}])):
             p = payment(transfers, name)
             v, st = fac.verify(p, req), fac.settle(p, req)
             detail[name] = {"verify": v, "settle": st}
@@ -1351,12 +1564,24 @@ def f16_answer_ok(v: Any) -> bool:
     return isinstance(v, dict) and v.get("isValid") is False and network_reason(reason)
 
 
+def f16_payment(now: int) -> Json:
+    """F16_SIGNED_PAYLOAD with a window of 30 seconds from now, signed again by a key made for the run (XC-451): the recorded
+    one is valid until 2100, and a facilitator that refuses an overlong window would refuse it for that and not for the
+    network."""
+    p = copy.deepcopy(F16_SIGNED_PAYLOAD)
+    offer, msg, key = p["accepted"], p["payload"]["authorization"], eip712.throwaway_key()
+    msg.update({"from": eip712.key_address(key), "validAfter": str(now - 5), "validBefore": str(now + 30)})
+    domain = dict(offer["extra"], chainId=M.evm_chain_id(offer["network"]), verifyingContract=offer["asset"])
+    p["payload"]["signature"] = eip712.sign_digest(key, eip712.transfer_digest(domain, msg))
+    return p
+
+
 def f16_rejects_unregistered(fac: Facilitator, network: str = F16_OTHER) -> tuple[bool, Any]:
     """A correctly signed payment for `network` against a facilitator that did not register it. No network is dialed."""
     if network != F16_OTHER:
         raise ValueError(f"the signed F16 payment is for {F16_OTHER} only")
     try:
-        v: Any = fac.verify(copy.deepcopy(F16_SIGNED_PAYLOAD), copy.deepcopy(F16_SIGNED_REQUIREMENTS))
+        v: Any = fac.verify(f16_payment(int(getattr(fac, "now", time.time()))), copy.deepcopy(F16_SIGNED_REQUIREMENTS))
     except Exception as e:  # noqa: BLE001
         return False, f"raised {type(e).__name__}"
     return f16_answer_ok(v), v
@@ -1459,8 +1684,26 @@ def check_safety(fac: Facilitator, mk: Vectors,
     out.append(result("F1 malformed payload: /verify returns isValid=false (fails closed)", ok,
                       {"got": v, **({"accepted_noncanonical_amounts": noncanonical} if noncanonical else {})}))
     v = fac.verify(mk("dust"), req)
-    out.append(result("F2 amount below PaymentRequirements.amount is rejected (SVM exact 1.1)",
-                      isinstance(v, dict) and v.get("isValid") is False, {"got": v}))
+    # XC-448: one unit below the price, too: a rule that is only a little off refuses the dust and takes this
+    price = str(req["amount"])
+    short = dict(good, tx="tx-f2-short", memo="m-f2-short", amount=str(int(price) - 1))
+    near: Any = fac.verify(short, req)
+    refused = {a: isinstance(x, dict) and x.get("isValid") is False for a, x in (("far_below", v), ("one_unit_below", near))}
+    f2: dict[str, Any] = {"got": v, "one_unit_below": near}
+    # a price of one unit that the payer wrote into his own payment; to refuse the member itself is right too
+    own = dict(good, tx="tx-f2-own", memo="m-f2-own", amount="1", paymentRequirements=dict(req, amount="1"))
+    try:
+        theirs: Any = fac.verify(own, req)
+    except Exception:  # noqa: BLE001  raising is closed, not open
+        theirs = "raised"
+    f2["his_own_terms"] = theirs
+    if isinstance(theirs, dict) and theirs.get("isValid") is True and all(refused.values()):
+        refused["his_own_terms"] = False
+        f2["error"] = "a payment of one unit was accepted for the terms that the payer wrote into it"
+    elif not all(refused.values()):
+        f2["error"] = f"a payment below the price of {price} was accepted: " + ", ".join(
+            f"{x['amount']}" for x, k in ((mk("dust"), "far_below"), (short, "one_unit_below")) if not refused[k])
+    out.append(result("F2 amount below PaymentRequirements.amount is rejected (SVM exact 1.1)", all(refused.values()), f2))
     a, b = fac.settle(good, req), fac.settle(good, req)
     out.append(result("F3 the same payload settled twice succeeds at most once (duplicate_settlement)",
                       _success(a) + _success(b) <= 1, {"first": a, "second": b}))
@@ -1493,6 +1736,7 @@ def check_safety(fac: Facilitator, mk: Vectors,
     out.append(_f21(fac, mk, req))
     out.append(_f22(fac, mk, req))
     out.append(_f23(fac, mk, req))
+    out.append(_f24(fac, mk, req))
     s5 = _s5(fac, mk, req)
     if s5 is not None:
         out.append(s5)

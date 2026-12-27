@@ -16,11 +16,11 @@
    "R20c"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "typescript",
   "sdk": "@x402/core",
-  "sdk_version": "2.34.0"
+  "sdk_version": "2.35.0"
  },
  "results": [
   {
@@ -35,10 +35,10 @@
     },
     "retry": {
      "status": 200,
-     "settlement_ref": "<base58>",
+     "settlement_ref": "<text, 88 characters>",
      "names_id": false
     },
-    "payment_identifier": "pay_a9f9144f4fd267ec3f08584b66069197",
+    "payment_identifier": "<word>",
     "successful_settles": 2,
     "outcome": "original result",
     "error": "the re-signed retry was settled: the request was paid twice"

@@ -288,6 +288,7 @@ class Run:
         self.log: list[str] = []
         self.over = threading.Event()
         self.beside_error = ""
+        self.before = ""                              # what a kit's own steps do before the Action, for the kit's image
         self.note = ""
 
     @property
@@ -379,8 +380,10 @@ class Run:
         for step in job["steps"]:
             self.known(step)
             if "run" in step:
-                if self.row["project"].startswith("kits/") and str(step.get("name", "")).startswith("Install"):
-                    continue                          # done when the pinned image was built: the row's not_run says so
+                if self.row["project"].startswith("kits/"):
+                    if not str(step.get("name", "")).startswith("Install"):   # that one was run when the image was built
+                        self.before += f"bash -e -c {shlex.quote(step['run'])} || exit 1\n"
+                    continue                          # it needs what the install step installed: run in the kit's image
                 script = in_flight(step["run"], pypi_has) if self.suite["tree"] else step["run"]
                 if script != step["run"]:
                     self.note = "; the package is this checkout's own: PyPI doesn't have that version yet"
@@ -475,7 +478,10 @@ class Run:
         return failed
 
     def beside(self, line: str, port: str) -> None:
-        """The kit's own image runs the template's start line once the double listens, in the same network."""
+        """The kit's own image runs the kit's steps and then the template's start line, which reads what the steps passed on,
+        once the double listens, in the same network."""
+        script = ("export RUNNER_TEMP=/tmp/runner GITHUB_ENV=/tmp/env\nmkdir /tmp/runner && : > /tmp/env\n"
+                  f"{self.before}set -a; . /tmp/env; set +a\nexec sh -c {shlex.quote(line)}")
         try:
             kit = json.loads((self.root / "kits/images.json").read_text(encoding="utf-8"))[self.row["project"].split("/")[1]]
             ask = f"import socket;socket.create_connection(('127.0.0.1',{int(port)}),1)"
@@ -484,7 +490,7 @@ class Run:
                     return
             docker("run", "-d", "--name", self.app, "--network", f"container:{self.main}", "--platform", kit["platform"],
                    "-w", "/src", "-e", f"X402_FACILITATOR_URL=http://127.0.0.1:{int(port)}", f"{kit['image']}@{kit['digest']}",
-                   "sh", "-c", line, timeout=LIMIT_S)
+                   "bash", "-c", script, timeout=LIMIT_S)
         except RowError as e:
             self.beside_error = f"the kit's app didn't start: {e}"
 
@@ -541,7 +547,8 @@ def verdict(row: Json, planted: bool, rc: int, step: str, doc: Json | None, fron
     if doc is None:
         return "error", f"it left no results (rc {rc}{', at ' + step if step else ''})"
     ran = graded(doc)
-    failed = [str(r["check"]) for r in ran if not r["pass"] and r.get("severity", "error") == "error"]
+    failed = [str(r["check"]) for r in ran if not r["pass"] and r.get("severity", "error") == "error"
+              and r.get("status") != "not_applicable"]   # what doesn't apply to the project fails nothing, as in the Action
     if any(f.split(" ")[0] == "RX" for f in failed) or doc.get("error"):
         return "error", "the probe did not complete"
     if not planted:
@@ -566,7 +573,8 @@ def verdict(row: Json, planted: bool, rc: int, step: str, doc: Json | None, fron
 def suite_of(root: Path, doc: Json, which: str, into: Path, image_too: bool) -> Json:
     """Whose Action and image are run: this checkout's, or the released ones the templates name."""
     if which == "tree":
-        out = {"tree": True, "says": "this checkout", "action": str(root), "image": "x402-conformance:first-time"}
+        image = f"x402-conformance:first-time-{os.getpid()}"
+        out = {"tree": True, "says": "this checkout", "action": str(root), "image": image}
         if image_too:
             built_from = str(root / doc["images"]["suite"]["built_from"])
             docker("build", "-q", "-f", built_from, "-t", out["image"], str(root), timeout=900)
@@ -607,6 +615,9 @@ def run(root: Path = ROOT, which: str = "tree", only: list[str] | None = None,
             done = list(pool.map(lambda j: Run(root, doc, j[0], j[1], suite).go(), [(k, p) for k in shared for p in planted]))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+        # What this run built goes with it. Docker's build cache is shared by the whole machine, so it is left to its owner.
+        if which == "tree" and any(rows[k]["image"] == "suite" for k in shared):
+            docker("image", "rm", "-f", f"x402-conformance:first-time-{os.getpid()}", check=False)
     found = [{**d, "row": key} for d in done for key in shared[d["row"]]]
     return {"suite": suite["says"], "ok": bool(found) and all(map(good, found)), "runs": found}
 

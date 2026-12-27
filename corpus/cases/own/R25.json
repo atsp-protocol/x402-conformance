@@ -40,7 +40,7 @@
      "payment_response": false,
      "body": false
     },
-    "body": "{\"error\":\"internal error\"}",
+    "body": "<text, 26 characters>",
     "error": "after a successful settlement the server answered 500 with no PAYMENT-RESPONSE and no transaction: the buyer paid, is not served, and holds nothing to claim with"
    }
   }

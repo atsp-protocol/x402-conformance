@@ -44,7 +44,7 @@
      "listed resource '<url>' is not HTTPS on this host or a subdomain of it",
      "listed resource '<url>' is not HTTPS on this host or a subdomain of it",
      "the paid URL <url> is not listed in resources",
-     "declared terms {\"asset\": \"0x036CbD53842c5426634e7929541eC2318f3dCF7e\", \"network\": \"eip155:84532\", \"payTo\": \"<hex>\", \"scheme\": \"exact\"} match no live offer"
+     "declared terms {<quoted>: <quoted>, <quoted>: <quoted>, <quoted>: <quoted>, <quoted>: <quoted>} match no live offer"
     ],
     "note": "no price was compared: the manifest states one in a form that is not compared (price); accepts[].amount as a string of atomic units is"
    }

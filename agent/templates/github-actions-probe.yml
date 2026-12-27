@@ -23,8 +23,8 @@ jobs:
         run: <INSTALL_COMMAND>
       - uses: atsp-protocol/x402-conformance@<MAJOR_TAG>
         with:
-          # The pay-to addresses are unspendable on purpose: the probe pays only the suite's own double, on loopback, so
-          # nothing is ever paid. Put your own testnet address there if you prefer.
+          # The probe pays only the suite's own double, on loopback, so no money moves. Have your server name a testnet
+          # address you hold as its pay-to: the suite warns of one that nobody can be paid at.
           start: <START_COMMAND>
           resource-url: http://127.0.0.1:<PORT><ROUTE>
           offline: "false"

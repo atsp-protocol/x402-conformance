@@ -38,94 +38,94 @@
     ],
     "cases": [
      {
-      "header": "not_base64",
+      "header": "<text, 10 characters>",
       "sent_in": "PAYMENT-SIGNATURE",
       "status": 500,
       "structured_error": false,
       "facilitator_calls": 0,
       "pass": false,
-      "body": "Internal Server Error"
+      "body": "<text, 21 characters>"
      },
      {
-      "header": "base64_not_json",
+      "header": "<text, 15 characters>",
       "sent_in": "PAYMENT-SIGNATURE",
       "status": 500,
       "structured_error": false,
       "facilitator_calls": 0,
       "pass": false,
-      "body": "Internal Server Error"
+      "body": "<text, 21 characters>"
      },
      {
-      "header": "json_array",
+      "header": "<text, 10 characters>",
       "sent_in": "PAYMENT-SIGNATURE",
       "status": 500,
       "structured_error": false,
       "facilitator_calls": 0,
       "pass": false,
-      "body": "Internal Server Error"
+      "body": "<text, 21 characters>"
      },
      {
-      "header": "json_string",
+      "header": "<text, 11 characters>",
       "sent_in": "PAYMENT-SIGNATURE",
       "status": 500,
       "structured_error": false,
       "facilitator_calls": 0,
       "pass": false,
-      "body": "Internal Server Error"
+      "body": "<text, 21 characters>"
      },
      {
-      "header": "json_number",
+      "header": "<text, 11 characters>",
       "sent_in": "PAYMENT-SIGNATURE",
       "status": 500,
       "structured_error": false,
       "facilitator_calls": 0,
       "pass": false,
-      "body": "Internal Server Error"
+      "body": "<text, 21 characters>"
      },
      {
-      "header": "json_null",
+      "header": "<text, 9 characters>",
       "sent_in": "PAYMENT-SIGNATURE",
       "status": 500,
       "structured_error": false,
       "facilitator_calls": 0,
       "pass": false,
-      "body": "Internal Server Error"
+      "body": "<text, 21 characters>"
      },
      {
-      "header": "json_true",
+      "header": "<text, 9 characters>",
       "sent_in": "PAYMENT-SIGNATURE",
       "status": 500,
       "structured_error": false,
       "facilitator_calls": 0,
       "pass": false,
-      "body": "Internal Server Error"
+      "body": "<text, 21 characters>"
      },
      {
-      "header": "json_false",
+      "header": "<text, 10 characters>",
       "sent_in": "PAYMENT-SIGNATURE",
       "status": 500,
       "structured_error": false,
       "facilitator_calls": 0,
       "pass": false,
-      "body": "Internal Server Error"
+      "body": "<text, 21 characters>"
      },
      {
-      "header": "json_empty_object",
+      "header": "<text, 17 characters>",
       "sent_in": "PAYMENT-SIGNATURE",
       "status": 500,
       "structured_error": false,
       "facilitator_calls": 0,
       "pass": false,
-      "body": "Internal Server Error"
+      "body": "<text, 21 characters>"
      },
      {
-      "header": "json_null_members",
+      "header": "<text, 17 characters>",
       "sent_in": "PAYMENT-SIGNATURE",
       "status": 500,
       "structured_error": false,
       "facilitator_calls": 0,
       "pass": false,
-      "body": "Internal Server Error"
+      "body": "<text, 21 characters>"
      }
     ],
     "unpaid_requests": 2,

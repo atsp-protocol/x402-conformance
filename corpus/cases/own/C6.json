@@ -16,11 +16,11 @@
    "C6"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "typescript",
   "sdk": "@x402/core",
-  "sdk_version": "2.34.0"
+  "sdk_version": "2.35.0"
  },
  "results": [
   {
@@ -30,11 +30,11 @@
    "severity": "error",
    "detail": {
     "header": {
-     "amount": "10000",
+     "amount": "<text, 5 characters>",
      "network": "eip155:84532"
     },
     "body": {
-     "amount": "30007",
+     "amount": "<text, 5 characters>",
      "network": "eip155:43113"
     },
     "named": {
@@ -43,8 +43,9 @@
      "body_amount": true,
      "body_network": false
     },
-    "report": "payment required: 30007 atomic units on eip155:84532\n30007\neip155:84532",
-    "error": "the client reports the body's amount 30007 in place of PAYMENT-REQUIRED's 10000"
+    "read": "<text, 28 characters>",
+    "report": "<text, 71 characters>",
+    "error": "the client reports the body's amount <number> in place of PAYMENT-REQUIRED's <number>"
    }
   }
  ]

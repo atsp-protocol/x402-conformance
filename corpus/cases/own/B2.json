@@ -16,11 +16,11 @@
    "B2"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "typescript",
   "sdk": "@x402/core",
-  "sdk_version": "2.34.0"
+  "sdk_version": "2.35.0"
  },
  "results": [
   {
@@ -34,19 +34,19 @@
      "claims": 6,
      "report": [
       {
-       "channelId": "<base58>",
+       "channelId": "<text, 44 characters>",
        "ok": true,
-       "maxClaimableAmount": "1000"
+       "maxClaimableAmount": "<text, 4 characters>"
       },
       {
-       "channelId": "<base58>",
+       "channelId": "<text, 44 characters>",
        "ok": true,
-       "maxClaimableAmount": "1000"
+       "maxClaimableAmount": "<text, 4 characters>"
       },
       {
-       "channelId": "<base58>",
+       "channelId": "<text, 44 characters>",
        "ok": true,
-       "maxClaimableAmount": "1000"
+       "maxClaimableAmount": "<text, 4 characters>"
       }
      ]
     },
@@ -54,23 +54,23 @@
      "claims": 6,
      "report": [
       {
-       "channelId": "<base58>",
+       "channelId": "<text, 44 characters>",
        "ok": true,
-       "maxClaimableAmount": "1000"
+       "maxClaimableAmount": "<text, 4 characters>"
       },
       {
-       "channelId": "<base58>",
+       "channelId": "<text, 44 characters>",
        "ok": true,
-       "maxClaimableAmount": "1000"
+       "maxClaimableAmount": "<text, 4 characters>"
       },
       {
-       "channelId": "<base58>",
+       "channelId": "<text, 44 characters>",
        "ok": true,
-       "maxClaimableAmount": "1000"
+       "maxClaimableAmount": "<text, 4 characters>"
       }
      ]
     },
-    "error": "run 1 claimed channel mezUQ3NBuo 2 times; run 1 claimed channel xZeJJRYPha 2 times; run 1 claimed channel VfpTda8cLb 2 times; run 2, with no new voucher, claimed 6 row(s) again"
+    "error": "run 1 claimed channel <word> 2 times; run 1 claimed channel <word> 2 times; run 1 claimed channel <word> 2 times; run 2, with no new voucher, claimed 6 row(s) again"
    }
   }
  ]

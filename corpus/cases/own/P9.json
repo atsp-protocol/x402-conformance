@@ -16,7 +16,7 @@
    "P9"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "python"
  },
@@ -28,7 +28,7 @@
    "severity": "error",
    "detail": {
     "problems": [
-     "at /input/queryParams/limit: \"3\" is not of type integer"
+     "at /input/queryParams/limit: <quoted> is not of type integer"
     ],
     "input_type": "http",
     "fix": "make the example in info match the schema, or the schema match what the endpoint accepts; a facilitator validates info against schema before cataloging"

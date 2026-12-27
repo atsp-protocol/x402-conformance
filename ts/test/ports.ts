@@ -13,6 +13,8 @@
 // withPorts() still runs a CLI test again on fresh ports when the CLI says a port was taken.
 import net from "node:net";
 
+process.env.STARTED_BY ??= String(process.pid);   // start-example.ts ends when this test is gone
+
 /** Windows of PORT_WINDOW ports from PORT_BASE up: 20000 to 29999. Linux numbers its own sockets from 32768, macOS
  * and Windows from 49152, and none of these is a port fetch refuses (such as 5060, 6000 or 10080). A window's first
  * port is its claim and is never handed out; the other PORT_WINDOW - 1 are. */

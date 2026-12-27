@@ -1,9 +1,12 @@
 // The paid response keeps the handler's 2xx status and headers. A local server behind the facilitator double, on
 // Solana devnet and Base Sepolia. The control returns 201 with Location and 202 with Content-Location; the rewrite
 // build is caught, and a non-2xx expectation is refused because a paid 3xx is never settled (R15).
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { badMoment, type Moment } from "./bad-moment.js";
 import { startDouble } from "../src/double.js";
+import { normalise, warningsOf } from "../src/report.js";
 import { probeStatus, type StatusRoutes } from "../src/status.js";
 import { BASE_SEPOLIA, DEVNET, startStatusServer, type StatusFault } from "../example/status-server.js";
 
@@ -51,3 +54,30 @@ for (const [name, net] of NETS) {
     assert.match(d.error, /not 2xx/);
   });
 }
+
+test("R22 is a good practice and no rule of x402, and who fails it fails the run as before: an error and no warning", async () => {
+  const { r } = await run("rewrite_200", BASE_SEPOLIA), shown = normalise(r);
+  assert.deepEqual([shown.status, shown.severity, shown.profile], ["fail", "error", "resilience"]);
+  assert.deepEqual(warningsOf([shown]), [], "it is counted as a failure and not told as a warning");
+});
+
+async function beside(fault: StatusFault, moment: Moment) {
+  const double = await startDouble(0), s = await startStatusServer(double.url, fault, BASE_SEPOLIA), f = await badMoment(s.base, moment);
+  try { const [r] = await probeStatus(routesFor(f.base), double, { network: BASE_SEPOLIA }); assert.ok(f.hits() > 0); return { r, d: r.detail as any }; } finally { await f.close(); await s.close(); await double.close(); }
+}
+test("R22 fails no sound server for an error, a limit or silence: it is not graded, and the reason names the route, the step and the status", async () => {
+  for (const [status, says] of [[503, "HTTP 503"], [429, "HTTP 429"], [0, "no answer came"]] as const) {
+    const unpaid = await beside("", { status, hit: (q) => q.path === "/created" && !q.paid }), paid = await beside("", { status, hit: (q) => q.path === "/accepted" && q.paid });
+    const lost = await beside("", { status, way: "behind", hit: (q) => q.path === "/created" && q.paid });
+    assert.deepEqual([unpaid.r.status, paid.r.status, lost.r.status], ["unsupported", "unsupported", "unsupported"], JSON.stringify([unpaid.r, paid.r, lost.r]));
+    assert.ok(unpaid.d.reason.includes(`created: the unpaid look at it got no word: ${says}`), unpaid.d.reason);
+    assert.ok(paid.d.reason.includes(`accepted: the paid request got no word: ${says}.`), paid.d.reason);
+    assert.ok(lost.d.reason.includes(`created: the paid request got no word: ${says}, after its payment had settled`), lost.d.reason);
+  }
+});
+test("R22 catches the rewritten status also when the other route answers with an error", async () => {
+  const { r, d } = await beside("rewrite_200", { status: 503, hit: (q) => q.path === "/accepted" && q.paid });
+  assert.equal(r.status, "fail", JSON.stringify(r));
+  assert.match(d.error, /^created: answered 200, the handler status is 201$/);
+  assert.match(d.not_graded[0], /^accepted: the paid request got no word: HTTP 503/);
+});

@@ -1,0 +1,52 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A buyer who pays, reads a streamed answer until the first byte of the goods has come and cuts the connection is charged all the same, or was charged before that byte: `probeLeavesEarly` reads one answer to its end, which has to be served and settled, and leaves a second",
+ "fix": "docs/FIXES.md#r50",
+ "failed_ids": [
+  "R50"
+ ],
+ "regression": {
+  "control": "ts:R50 control: a shop that settles before the goods, and one that settles when the buyer has gone, pass",
+  "faulty": "ts:R50 catches a shop that asks /settle when its stream has ended",
+  "expect_failed": [
+   "R50"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R50",
+   "check": "A buyer who pays, reads a streamed answer until the first byte of the goods has come and cuts the connection is charged all the same, or was charged before that byte: `probeLeavesEarly` reads one answer to its end, which has to be served and settled, and leaves a second",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "goods_from": 39,
+    "reads_to_the_end": {
+     "status": 200,
+     "bytes": 149,
+     "ended": "whole",
+     "settle_asked": true
+    },
+    "leaves_with_the_goods": {
+     "status": 200,
+     "bytes": 61,
+     "ended": "left",
+     "settle_asked": false,
+     "settled_before_the_goods": false
+    },
+    "error": "a buyer took goods from the stream, cut the connection and was never charged: /settle was not asked. Ask /settle before the first byte of the goods goes out; or ask it also when the connection closes, for what had gone out by then",
+    "basis": "no sentence speaks of a streamed answer; V2 6.1 has funds move after the resource completes successfully, and a buyer who leaves decides when that is: a warning"
+   }
+  }
+ ]
+}

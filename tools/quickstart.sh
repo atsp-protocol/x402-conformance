@@ -16,6 +16,9 @@ esac
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 t0=$(date +%s)
+# The address the quickstart is paid at: yours when you set it. Otherwise one for tests, whose key anybody can have (it is
+# sha256("x402-conformance: an address for tests")): this run settles on a double, so nothing is ever paid to it.
+export PAY_TO_EVM="${PAY_TO_EVM:-0x789Df09f16803E86c01b6DF944eDB852504a1510}" PAY_TO_SOLANA="${PAY_TO_SOLANA:-2tTRG2oR3k7qkSNHqb7WjJAuFrKuL74ZAnodD6wtoz5N}"
 say() { echo "quickstart $fw: $*"; }
 if [ ! -f ts/dist/src/cli.js ]; then
   say "building the probe (ts/dist is missing)"
@@ -69,7 +72,7 @@ say "installed in $installed s; probing http://127.0.0.1:$port/$route, facilitat
 out=$dir/quickstart-result.json
 log=$dir/quickstart-probe.log
 rc=0
-node ts/dist/src/cli.js probe --resource "http://127.0.0.1:$port/$route" --port "$double" --start "export PORT=$port; $start" --out "$out" >"$log" 2>&1 || rc=$?
+node ts/dist/src/cli.js probe --resource "http://127.0.0.1:$port/$route" --port "$double" --start "export PORT=$port X402_OPEN_PAYMENTS=$root/$dir/open-payments.jsonl; $start" --out "$out" >"$log" 2>&1 || rc=$?
 elapsed=$(( $(date +%s) - t0 ))
 [ "$rc" = 0 ] || { say "the probe exited $rc; its last lines:"; tail -n 8 "$log"; }
 # The result must exist, every check must have passed, and the run must have fit the budget.

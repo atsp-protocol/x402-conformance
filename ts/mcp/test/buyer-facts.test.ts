@@ -36,7 +36,7 @@ async function seller(): Promise<{ site: string; seen: string[] }> {
 const NOT = "not_tested";
 const block = (reported_by: string, payTo = PAYEE) => ({ reported_by,
   offers: [{ scheme: "exact", network: "eip155:84532", asset: USDC, amount: "1000", payTo }],
-  repeated_payment: { state: NOT, by_check: { R2: NOT, R20b: NOT, R35: NOT } }, failed_call: { state: NOT, by_check: { R15: NOT, R33: NOT } } });
+  repeated_payment: { state: NOT, by_check: { R2: NOT, R20b: NOT, R35: NOT } }, failed_call: { state: NOT, by_check: { R36: NOT, R33: NOT, R15: NOT } } });
 
 /** The hosted server in a process of its own, with the guard installed, so its requests go out as they do in the hosted
  * service. The seller has a name; that it resolves to a public address, which is this machine, is all the test makes up. */

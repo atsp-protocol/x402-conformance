@@ -5,6 +5,7 @@ import http from "node:http";
 import net from "node:net";
 import { execFile } from "node:child_process";
 import { checkPaymentRequired } from "../src/resource.js";
+import { freePort } from "./ports.js";
 
 const CLI = new URL("../src/cli.js", import.meta.url).pathname;
 const OFFER = { scheme: "exact", network: "eip155:84532", amount: "10000", asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
@@ -42,8 +43,7 @@ test("an address that gives no answer is not graded and the result says how long
   assert.equal(quiet.detail.not_graded, "no answer in 2 s");
   assert.ok(Number(quiet.detail.waited_s) >= 1.9 && Number(quiet.detail.waited_s) < 10, String(quiet.detail.waited_s));
   assert.deepEqual([quiet.report.results.length, quiet.report.summary.failed, quiet.report.summary.unsupported], [1, 0, true]);
-  const once = net.createServer(), free = await listen(once);
-  await new Promise((ok) => once.close(ok));   // nobody listens there any more
+  const free = `http://127.0.0.1:${await freePort()}`;   // nobody listens there, and no other program is handed this number
   assert.equal((await ask(`${free}/paid`)).detail.not_graded, "the connection was refused");
   assert.equal((await ask("http://127.0.0.1:9/paid")).detail.not_graded, "Node opens no connection to this port, so nothing was sent");
   assert.equal((await ask("http://no-such-name.invalid/paid")).detail.not_graded, "the name does not resolve");

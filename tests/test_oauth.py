@@ -22,6 +22,8 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from tests.ports import free_port
+
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "ts" / "mcp" / "dist" / "src"
 ALLOWED = "http://127.0.0.1:53682/callback"
@@ -45,13 +47,6 @@ if (oauthOn === "on") http.setOAuth(oauth.oauthConfigFromEnv({
 const srv = createServer(http.handler);
 srv.listen(Number(issuerPort), "127.0.0.1", () => console.log("ready " + issuer));
 """
-
-
-def free_port() -> int:
-    import socket
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 class IdP(BaseHTTPRequestHandler):

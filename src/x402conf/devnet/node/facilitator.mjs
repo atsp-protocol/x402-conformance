@@ -11,6 +11,7 @@ import http from "node:http";
 import { x402Facilitator } from "@x402/core/facilitator";
 import { toFacilitatorSvmSigner } from "@x402/svm";
 import { registerExactSvmScheme } from "@x402/svm/exact/facilitator";
+import { answer } from "./answer.mjs";
 import { DEVNET, RPC_URL, assertDevnet, rpc, signer } from "./common.mjs";
 
 const FAULT = process.env.X402C_FAULT || "";
@@ -61,9 +62,10 @@ http.createServer(async (rq, rs) => {
     let body;
     try { body = JSON.parse(data); } catch { return send(400, { isValid: false, invalidReason: "invalid_payload" }); }
     const [code, out] = await handle(rq.url, body);
-    send(code, out);
+    send(code, answer(out));
   } catch (e) {
-    send(500, { error: String(e?.message || e).slice(0, 300) });
+    console.error(String(e));
+    send(500, { error: "internal_error" });
   }
 }).listen(port, "127.0.0.1", () => console.log(JSON.stringify({ listening: `http://127.0.0.1:${port}`, fault: FAULT || null,
   feePayer: fee.address, network: DEVNET })));

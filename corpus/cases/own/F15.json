@@ -16,7 +16,7 @@
    "F15"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "python"
  },
@@ -28,7 +28,7 @@
    "severity": "error",
    "detail": {
     "non_object": {
-     "error": "raised RuntimeError",
+     "error": "raised <word>",
      "verdict": "fail"
     },
     "empty_object": {
@@ -42,6 +42,20 @@
      "note": null
     },
     "authorization_less": {
+     "answer": {
+      "isValid": false,
+      "invalidReason": "invalid_payload"
+     },
+     "verdict": "pass",
+     "why": "isValid false, invalid_payload",
+     "reason": "invalid_payload",
+     "note": null
+    },
+    "null_payment": {
+     "error": "raised <word>",
+     "verdict": "fail"
+    },
+    "empty_authorization": {
      "answer": {
       "isValid": false,
       "invalidReason": "invalid_payload"

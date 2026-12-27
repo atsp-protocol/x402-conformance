@@ -1,5 +1,5 @@
 # x402-conformance in CI, probe mode: the suite's Action starts your example server against its facilitator double on
-# loopback and checks it (R0-R10 and the 402 answer). It lists nothing, pays nothing, uses no key and reads no secret.
+# loopback and checks it (R0-R10 and the 402 answer). It lists nothing, pays nothing and reads no secret.
 name: x402-conformance
 on:
   push:
@@ -21,10 +21,31 @@ jobs:
           python-version: "3.12"
       - name: Install the example
         run: pip install uv==0.14.0 && cd examples/python/servers/flask && uv sync --frozen --no-dev
+      - name: Make throwaway keys for the example to be paid at
+        # New ones for each run: they stay in the job's temporary folder, readable by this user only, and go with it.
+        run: |
+          cd examples/python/servers/flask
+          .venv/bin/python -c '
+          import os
+          from eth_account import Account
+          from solders.keypair import Keypair
+
+          def keep(name, file, key, address):
+              path = os.path.join(os.environ["RUNNER_TEMP"], file)
+              with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+                  f.write(key)
+              with open(os.environ["GITHUB_ENV"], "a") as f:
+                  print(f"{name}={address}", file=f)
+              print(f"a throwaway key made for this run, kept in {path} until the job ends: {address}")
+
+          evm, solana = Account.create(), Keypair()
+          keep("PAY_TO_EVM", "x402-pay-to-evm.key", "0x" + bytes(evm.key).hex(), evm.address)
+          keep("PAY_TO_SOLANA", "x402-pay-to-solana.json", str(list(bytes(solana))), solana.pubkey())
+          '
       - uses: atsp-protocol/x402-conformance@v2
         with:
-          # The pay-to addresses are unspendable on purpose: the probe pays only the suite's own double, on loopback, so
-          # nothing is ever paid. Put your own testnet address there if you prefer.
-          start: cd examples/python/servers/flask && EVM_ADDRESS=0x000000000000000000000000000000000000dEaD SVM_ADDRESS=11111111111111111111111111111111 FACILITATOR_URL=$X402_FACILITATOR_URL .venv/bin/python main.py
+          # PAY_TO_EVM and PAY_TO_SOLANA are the addresses of the keys made above. The probe pays only the suite's own
+          # double, on loopback, so no money moves. Put your own testnet addresses there if you prefer.
+          start: cd examples/python/servers/flask && EVM_ADDRESS=$PAY_TO_EVM SVM_ADDRESS=$PAY_TO_SOLANA FACILITATOR_URL=$X402_FACILITATOR_URL .venv/bin/python main.py
           resource-url: http://127.0.0.1:4021/weather
           offline: "false"

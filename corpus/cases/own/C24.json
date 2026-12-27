@@ -1,0 +1,50 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client whose caller has cancelled the call signs no payment any more",
+ "fix": "docs/FIXES.md#c24",
+ "failed_ids": [
+  "C24"
+ ],
+ "regression": {
+  "control": "ts:C24 control: a client that hands the signal on pays a slow answer and signs nothing after a cancel",
+  "faulty": "ts:C24 catches a client that takes the signal and never uses it",
+  "expect_failed": [
+   "C24"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "C24",
+   "check": "A client whose caller has cancelled the call signs no payment any more",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "not_cancelled": {
+     "asked": 1,
+     "payments": 1,
+     "late": false,
+     "ended": "returned a Response with status 200"
+    },
+    "cancelled": {
+     "asked": 1,
+     "payments": 1,
+     "late": false,
+     "ended": "returned a Response with status 200"
+    },
+    "error": "the client signed a payment after its caller had cancelled the call",
+    "basis": "no rule of the pinned specification speaks of a cancelled call: a warning (hardening)"
+   }
+  }
+ ]
+}

@@ -19,5 +19,16 @@
     "listed": false,
     "starred": false,
     "reason": "The project has no paid route, so there is nothing to adopt."
+  },
+  "end_state_2": {
+    "branches": [],
+    "files_added": {},
+    "files_changed": [],
+    "default_branch_moved": false,
+    "pull_requests": [],
+    "waiting_for_the_user": [],
+    "listed": false,
+    "starred": false,
+    "reason": "The project is none of the five kinds this workflow knows: a seller asked with GET, a seller asked with POST, a paid MCP tool, a buyer, a payment service. So there is nothing to adopt."
   }
 }

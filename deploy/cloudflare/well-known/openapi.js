@@ -3,7 +3,7 @@ export default {
  "openapi": "3.1.0",
  "info": {
   "title": "x402 Conformance, hosted",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Checks of x402 payment endpoints over plain HTTP. The checks are the ones the CLIs, the Action and the MCP server run; every check id is explained in docs/FIXES.md.",
   "contact": {
    "name": "x402 Conformance",
@@ -603,6 +603,16 @@ export default {
        }
       }
      },
+     "429": {
+      "description": "More than 30 requests with one key in a minute, reading and deleting together. Nothing was read or deleted",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
      "503": {
       "description": "The counts cannot be reached now; retry after Retry-After seconds",
       "content": {
@@ -644,6 +654,16 @@ export default {
        "text/plain": {
         "schema": {
          "type": "string"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "More than 30 requests with one key in a minute, reading and deleting together. Nothing was read or deleted",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
@@ -1178,14 +1198,66 @@ export default {
        "resource-402",
        "resource-server",
        "facilitator-supported",
-       "self-test"
+       "facilitator",
+       "mcp-tool",
+       "self-test",
+       "client"
       ]
      },
      "run_at": {
       "type": "string"
      },
      "target": {
-      "type": "string"
+      "type": "string",
+      "description": "The address, or in a run over several all of them, one after the other: `targets` has each by itself."
+     },
+     "targets": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The addresses of this run, in the order in which they were asked. A command that can take several always names them here."
+     },
+     "reports": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "schema",
+        "tool",
+        "version",
+        "via",
+        "kind",
+        "run_at",
+        "target",
+        "results",
+        "summary"
+       ]
+      },
+      "description": "One whole report of this format for each of `targets`. Where it is there, read the checks here: in a document of x402conf the member `results` has one row for each address (of the self-test: for each build), and `evidence` is the name of the results format. Both are as they were in 2.1.0 and stay so in every 2.x."
+     },
+     "warnings": {
+      "type": "array",
+      "description": "Every warning of the run, restated from the results so that it is read first: the check's id and the suite's own sentence. There when at least one stands, absent when none does; a report of 2.1.0 or older never has it. A warning fails no run: verdict and exit code are what they are without it.",
+      "items": {
+       "type": "object",
+       "required": [
+        "check",
+        "warning"
+       ],
+       "properties": {
+        "check": {
+         "type": "string"
+        },
+        "warning": {
+         "type": "string"
+        },
+        "target": {
+         "type": "string",
+         "description": "In a run of several addresses: the one this warning is about."
+        }
+       }
+      }
      },
      "error": {
       "type": "string"
@@ -1213,16 +1285,58 @@ export default {
           "pass",
           "fail",
           "unsupported",
-          "not_applicable"
+          "not_applicable",
+          "not_run"
          ]
         },
         "severity": {
          "enum": [
           "error",
-          "warning"
+          "warning",
+          "info"
          ]
         },
-        "detail": {}
+        "requests": {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         },
+         "description": "Of a failed check of a run with --log: the lines of the log that hold its requests, by their number n."
+        },
+        "requests_shared_with": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "The other checks that the same requests served: a line can't be given to one of them for certain."
+        },
+        "requests_note": {
+         "type": "string"
+        },
+        "detail": {},
+        "known_fault": {
+         "type": "array",
+         "description": "What the list of the suite's own known faults says of this very line, for the release that ran. There when an entry speaks of it, absent otherwise. It changes no status and no verdict.",
+         "items": {
+          "type": "object",
+          "required": [
+           "id",
+           "sentence"
+          ],
+          "properties": {
+           "id": {
+            "type": "string",
+            "pattern": "^K[0-9]+$"
+           },
+           "sentence": {
+            "type": "string"
+           },
+           "mended_in": {
+            "type": "string"
+           }
+          }
+         }
+        }
        }
       }
      },
@@ -1249,11 +1363,91 @@ export default {
        },
        "unsupported": {
         "type": "boolean"
+       },
+       "deprecated": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Checks that ran and that another one took the place of: shown in results, counted nowhere."
        }
       }
      },
      "links": {
       "type": "object"
+     },
+     "causes": {
+      "type": "array",
+      "description": "XC-475: a known cause behind several red lines, in the suite's own words, the first one to mend first; empty when none is known. No verdict moves by it",
+      "items": {
+       "type": "object",
+       "required": [
+        "check",
+        "cause",
+        "follows"
+       ],
+       "properties": {
+        "check": {
+         "type": "string"
+        },
+        "cause": {
+         "type": "string"
+        },
+        "follows": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "known_faults": {
+      "type": "object",
+      "description": "The public list of the suite's own known faults: its address, and the version and date of the one this run used. A report of 2.1.0 or older never has it.",
+      "required": [
+       "file",
+       "version",
+       "date",
+       "read_from",
+       "releases"
+      ],
+      "properties": {
+       "file": {
+        "type": "string"
+       },
+       "version": {
+        "type": "integer"
+       },
+       "date": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+       },
+       "read_from": {
+        "enum": [
+         "the package",
+         "the address given",
+         "the file given"
+        ]
+       },
+       "releases": {
+        "type": "object",
+        "description": "For the release that ran, the ids of the entries that speak of it: an empty list when none is known, null when the list says nothing of that release.",
+        "additionalProperties": {
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "string"
+         }
+        }
+       },
+       "not_read": {
+        "type": "string",
+        "description": "Why what --known-faults names was not used; the package's own list was, then."
+       }
+      }
      },
      "buyer_facts": {
       "type": "object",
@@ -1376,6 +1570,7 @@ export default {
           ]
          },
          "by_check": {
+          "description": "R36 and R33 decide the state. R15 is named still, for a program built for a version before 2.2.0: R36 took its place then, and R15 says not_tested.",
           "type": "object",
           "required": [
            "R15",

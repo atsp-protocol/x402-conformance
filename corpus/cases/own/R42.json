@@ -1,0 +1,66 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A payment that `/verify` or `/settle` refused leaves no order written as paid: `probeRefusedPaymentOrders` counts the paid orders at an address the seller gives, before and after",
+ "fix": "docs/FIXES.md#r42",
+ "failed_ids": [
+  "R42"
+ ],
+ "regression": {
+  "control": "ts:R42 control: a shop that writes an order as paid only after a yes of /settle passes",
+  "faulty": "ts:R42 catches an order written as paid before /settle, and one written before /verify",
+  "expect_failed": [
+   "R42"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R42",
+   "check": "A payment that `/verify` or `/settle` refused leaves no order written as paid: `probeRefusedPaymentOrders` counts the paid orders at an address the seller gives, before and after",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "eip155:84532",
+    "control": {
+     "status": 200,
+     "asked": [
+      "<text, 7 characters>",
+      "<text, 7 characters>"
+     ],
+     "settled": true,
+     "added": 1
+    },
+    "cases": {
+     "verify_refused": {
+      "status": 402,
+      "asked": [
+       "<text, 7 characters>"
+      ],
+      "settled": false,
+      "added": 0
+     },
+     "settle_failed": {
+      "status": 409,
+      "asked": [
+       "<text, 7 characters>",
+       "<text, 7 characters>"
+      ],
+      "settled": false,
+      "added": 1
+     }
+    },
+    "error": "an order reads as paid after a refused payment: settle_failed. Write the order as awaiting its payment, and as paid only after a yes of /settle",
+    "method": "POST"
+   }
+  }
+ ]
+}

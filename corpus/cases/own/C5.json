@@ -36,7 +36,7 @@
       "paid_attempts": 0,
       "status": "fail",
       "outcome": "the client resolved with a value (shown) instead of surfacing an error",
-      "returned": "{\"title\":\"\",\"data\":null}"
+      "returned": "<text, 24 characters>"
      },
      {
       "shape": "v1_body",
@@ -44,7 +44,7 @@
       "paid_attempts": 0,
       "status": "fail",
       "outcome": "the client resolved with a value (shown) instead of surfacing an error",
-      "returned": "{\"title\":\"\",\"data\":null}"
+      "returned": "<text, 24 characters>"
      },
      {
       "shape": "header",
@@ -52,7 +52,7 @@
       "paid_attempts": 0,
       "status": "fail",
       "outcome": "the client resolved with a value (shown) instead of surfacing an error",
-      "returned": "{\"title\":\"\",\"data\":null}"
+      "returned": "<text, 24 characters>"
      }
     ],
     "returns_response_declared": false,

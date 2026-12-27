@@ -1,6 +1,7 @@
 // C10 (XC-350): a client sends back the extensions it was offered. The stock @x402/express retry server, which declares
 // the payment-identifier extension, behind the facilitator double on loopback, on Base Sepolia. The stock @x402/fetch
 // client is the control; two clients built from it drop the extension, or overwrite a member of its info.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startDouble } from "../src/double.js";

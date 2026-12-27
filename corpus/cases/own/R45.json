@@ -1,0 +1,49 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A signed receipt in `PAYMENT-RESPONSE` names this sale's network, payer, transaction and the path that was paid, and never an address the payment named: `probeAfterSale`",
+ "fix": "docs/FIXES.md#r45",
+ "failed_ids": [
+  "R45"
+ ],
+ "regression": {
+  "control": "ts:R45 control: a receipt with this sale's facts passes, in both forms and on both networks",
+  "faulty": "ts:R45 catches a receipt with the address the buyer wrote",
+  "expect_failed": [
+   "R45"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R45",
+   "check": "A signed receipt in `PAYMENT-RESPONSE` names this sale's network, payer, transaction and the path that was paid, and never an address the payment named: `probeAfterSale`",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "receipt": {
+     "network": "eip155:84532",
+     "resourceUrl": "<text, 29 characters>",
+     "transaction_named": true
+    },
+    "with_a_foreign_resource": {
+     "status": 200,
+     "receipt": {
+      "resourceUrl": "<text, 50 characters>"
+     }
+    },
+    "signature": "<text, 11 characters>",
+    "error": "the signed receipt does not say what was sold: resourceUrl is the address the buyer wrote into the payment. Build it from the settlement and from your own address for the route"
+   }
+  }
+ ]
+}

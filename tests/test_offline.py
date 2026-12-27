@@ -14,6 +14,7 @@ from x402conf import cli, external
 from x402conf import harness as H
 from x402conf import mock as M
 from x402conf import spec as S
+from x402conf.fix_page import fix_url
 from x402conf.types import Json
 
 # XC-174: three tests read the output of one plain `x402conf demo --dir` run (provenance, the badge, the job summary).
@@ -70,6 +71,9 @@ class Offline(unittest.TestCase):
 
     def test_f1_open_on_malformed_caught(self):
         self.assertIn("F1", fails(H.check_safety(M.Faulty(open_on_malformed=True), M.vectors())))
+
+    def test_f2_the_payers_own_terms_caught(self):
+        self.assertEqual(fails(H.check_safety(M.Faulty(read_the_payers_terms=True), M.vectors())), {"F2"})
 
     def test_f2_accept_dust_caught(self):
         self.assertIn("F2", fails(H.check_safety(M.Faulty(accept_dust=True), M.vectors())))
@@ -478,25 +482,26 @@ class Offline(unittest.TestCase):
         ts = "".join(p.read_text("utf-8") for p in (pathlib.Path(__file__).parent.parent / "ts" / "test").glob("*.ts"))
         emitted = {r["check"].split()[0] for r in safety("reference")}
         emitted |= {"S0", "S1", "S2", "S3", "S4", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P9", "P10"}
-        emitted |= {f"R{i}" for i in range(11)} | {"R11", "R11a", "R11b", "R11c", "R11d", "R11e", "R11f", "R14"}
+        emitted |= {f"R{i}" for i in range(11)} | {"R11", "R11a", "R11b", "R11c", "R11d", "R11e", "R11f", "R11i", "R14"}
         emitted |= {"R20", "R20a", "R20b", "R20c", "R20d"}
         emitted |= {"C3"}
         emitted |= {"C2"}
         emitted |= {"C1"}
         emitted |= {"R23"}
-        emitted |= {"R15", "R33"}
+        emitted |= {"R15", "R33", "R36", "R37"}
         emitted |= {"R16"}
         emitted |= {"R16a"}
         emitted |= {"R12", "R13"}
         emitted |= {"R24"}
         emitted |= {"R22"}
         emitted |= {"R17", "R18", "R19"}
-        emitted |= {"U1", "U2", "U3", "B1", "B2", "B3"}
+        emitted |= {"U1", "U2", "U3", "U4", "R55", "B1", "B2", "B3", "B4"}
         emitted |= {"W1", "W2", "W3"}
         emitted |= {"D1", "G1"}
         emitted |= {"R21"}
         emitted |= {"X1", "X2"}
-        emitted |= {"R27", "R28", "R29", "R30", "R31", "R35", "R11g"}
+        emitted |= {"R27", "R28", "R29", "R30", "R31", "R35", "R40", "R41", "R43", "R44", "R45", "R46", "R47", "R48", "R11g"}
+        emitted |= {"R49", "R50", "R51", "R52", "R53", "R54", "X6"}
         self.assertEqual(emitted - set(S.CATALOG), set(), "checks with no catalog entry")
         for cid, e in S.CATALOG.items():
             with self.subTest(check=cid):
@@ -633,7 +638,7 @@ class Report(unittest.TestCase):
         self.assertIn("F3", got)
         for r in run["results"]:
             self.assertEqual(rules[r["ruleIndex"]], r["ruleId"])
-            self.assertIn("docs/FIXES.md#" + r["ruleId"].lower(), r["message"]["text"])
+            self.assertIn(fix_url(r["ruleId"]), r["message"]["text"])
             self.assertTrue(r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"].endswith(".json"))
             self.assertIn("x402ConformanceCheck/v1", r["partialFingerprints"])
 
@@ -666,7 +671,7 @@ class Report(unittest.TestCase):
         # deprecated one
         want = {k: {"profile": v["profile"], "basis": v["basis"], **({"listing": False} if v.get("listing") is False else {}),
                     **({"deprecated": v["deprecated"]} if "deprecated" in v else {})} for k, v in S.CATALOG.items()}
-        self.assertEqual({k: v["deprecated"] for k, v in want.items() if "deprecated" in v}, {"R28": "R35"})
+        self.assertEqual({k: v["deprecated"] for k, v in want.items() if "deprecated" in v}, {"R15": "R36", "R28": "R35"})
         self.assertEqual(json.loads(body), want)
         self.assertIn("export function decidesListing(id: string): boolean", src)
         self.assertIn(f'EVIDENCE_FORMAT = "{S.EVIDENCE_FORMAT}"', src)
@@ -713,7 +718,7 @@ class Report(unittest.TestCase):
             cli.action_summary({"X402C_DIR": d, "X402C_WANT_402": "true", "X402C_FAIL": "false"})
         body = open(os.path.join(d, "pr-comment.md")).read()
         self.assertTrue(body.startswith(cli.COMMENT_MARKER))
-        self.assertIn("FIXES.md#p1", body)
+        self.assertIn(fix_url("P1"), body)
         self.assertEqual(json.load(open(os.path.join(d, "badge.json")))["color"], "red")
 
     def test_pr_comment_posts_once_then_updates_in_place(self):
@@ -734,14 +739,16 @@ class Report(unittest.TestCase):
                 self.wfile.write(raw)
 
             def do_GET(self):
-                calls.append("GET")
                 assert self.headers["Authorization"] == "Bearer t0ken"
+                if self.path == "/user":   # a job's own token may not ask who it is
+                    return self._json(403, {})
+                calls.append("GET")
                 self._json(200, comments)
 
             def do_POST(self):
                 calls.append("POST")
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                comments.append({"id": 7, "body": body["body"]})
+                comments.append({"id": 7, "body": body["body"], "user": {"login": "github-actions[bot]", "type": "Bot"}})
                 self._json(201, comments[-1])
 
             def do_PATCH(self):
@@ -823,6 +830,8 @@ class Provenance(unittest.TestCase):
         self.assertTrue(docs)
         for f in docs:
             p = json.load(open(os.path.join(d, f))).get("provenance")
+            self.assertEqual("run" in p, f == "offline.json", "its results are builds, so what produced it stands here")
+            p = {k: v for k, v in p.items() if k != "run"}
             self.assertEqual(p, {"suite": "x402-conformance", "version": __version__, "publisher": "Optitransfer",
                                  "repo": "https://github.com/atsp-protocol/x402-conformance"}, f)
 
@@ -838,6 +847,48 @@ class Provenance(unittest.TestCase):
         self.assertEqual(pointer, cli.CI_LINE, "XC-375: the way from this run to the project's own CI stands last")
         self.assertTrue(last.startswith(f"Tested with x402-conformance v{__version__}"), last)
         self.assertIn("https://github.com/atsp-protocol/x402-conformance", last)
+
+
+class F10(unittest.TestCase):
+    """XC-473: F10 and F11 say one thing. The two services below do the hash of F10's text and nothing else of it is lent by our
+    reference: the first records it where the text says today, the second where the text said until 2.2.0."""
+
+    class ByTheText(M.Faulty):
+        def __init__(self) -> None:
+            super().__init__(cross_request_replay=True)   # the double that binds a payment to no requirements at all
+            self.hashes: dict[str, str] = {}
+
+        def other(self, p, req) -> bool:
+            return self.hashes.get(p.get("tx"), M.requirements_hash(req)) != M.requirements_hash(req)
+
+        def verify(self, p, req):
+            if isinstance(p, dict) and isinstance(req, dict) and self.other(p, req):
+                return {"isValid": False, "invalidReason": "invalid_payment_requirements"}
+            return super().verify(p, req)
+
+        def settle(self, p, req):
+            if self.verify(p, req)["isValid"]:
+                self.hashes.setdefault(p["tx"], M.requirements_hash(req))
+            return super().settle(p, req)
+
+    class AtVerify(ByTheText):
+        def verify(self, p, req):
+            v = super().verify(p, req)
+            if v["isValid"] and isinstance(p, dict) and p.get("tx"):
+                self.hashes.setdefault(p["tx"], M.requirements_hash(req))
+            return v
+
+    def test_the_fix_text_of_f10_passes_f11(self):
+        with open(os.path.join(os.path.dirname(__file__), "..", "docs", "FIXES.md"), encoding="utf-8") as f:
+            text = f.read().split("\n## F10\n")[1].split("\n## ")[0]
+        self.assertIn("for every transaction at its first `/settle`, and refuse the same transaction against any different "
+                      "hash, in `/verify` and in `/settle`", text)
+        plain = fails(H.check_safety(M.Faulty(cross_request_replay=True), M.vectors()))
+        self.assertIn("F10", plain, "without the text's words the double fails F10")
+        by_the_text = fails(H.check_safety(self.ByTheText(), M.vectors()))
+        self.assertEqual(by_the_text & {"F10", "F11"}, set())
+        at_verify = fails(H.check_safety(self.AtVerify(), M.vectors()))
+        self.assertIn("F11", at_verify, "a service that records the hash at /verify")
 
 
 class F15(unittest.TestCase):
@@ -912,7 +963,7 @@ class F21(unittest.TestCase):
     def test_reference_rejects_zero_and_duplicate_matching_transfers(self):
         r = self._r(M.Reference())
         self.assertTrue(r["pass"], r)
-        for name in ("two_matching", "zero_matching"):
+        for name in ("two_matching", "zero_matching", "approval_for_a_transfer"):
             self.assertIs(r["detail"][name]["verify"].get("isValid"), False, name)
             self.assertFalse(r["detail"][name]["settle"].get("success"), name)
 
@@ -921,6 +972,12 @@ class F21(unittest.TestCase):
 
     def test_zero_matching_transfers_caught(self):
         self.assertEqual(fails(H.check_safety(M.FAULTS["accept_zero_transfers"](), M.vectors())), {"F21"})
+
+    def test_an_approval_taken_for_a_transfer_is_caught(self):
+        said = H.check_safety(M.FAULTS["accept_approval_as_transfer"](), M.vectors())
+        self.assertEqual(fails(said), {"F21"})
+        cases = next(x for x in said if x["check"].startswith("F21 "))["detail"]
+        self.assertEqual({k for k, x in cases.items() if x["verify"]["isValid"]}, {"control", "approval_for_a_transfer"})
 
 
 class F22(unittest.TestCase):
@@ -1061,7 +1118,7 @@ class P1Evidence(unittest.TestCase):
                     import base64
                     pr = {"x402Version": 2, "resource": {"url": "http://127.0.0.1/paid"}, "accepts": [
                         {"scheme": "exact", "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-                         "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "amount": "1000",
+                         "payTo": "0x789Df09f16803E86c01b6DF944eDB852504a1510", "amount": "1000",
                          "maxTimeoutSeconds": 60, "extra": {"name": "USDC", "version": "2"}}]}
                     body = b"{}"
                     self.send_response(402)
@@ -1206,12 +1263,8 @@ class PacingRecordsStatus(unittest.TestCase):
         self.assertEqual({r["status"] for r in reqs[2:]}, {400})
 
     def test_a_request_with_no_answer_records_the_error(self):
-        import socket
-        s = socket.socket()
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-        s.close()  # nothing listens on this port now: the connection is refused
-        rc, doc = self.run_cli(f"http://127.0.0.1:{port}/paid")
+        # no program is handed port 1 by chance; a port that is bound and not listening is silent on macOS, not refused
+        rc, doc = self.run_cli("http://127.0.0.1:1/paid")
         reqs = doc["pacing"]["requests"]
         self.assertEqual(len(reqs), 1)
         self.assertNotIn("status", reqs[0])
@@ -1224,8 +1277,8 @@ class PacingRecordsStatus(unittest.TestCase):
         import socket
         s = socket.socket()
         s.bind(("127.0.0.1", 0))
+        self.addCleanup(s.close)   # as above
         dead = s.getsockname()[1]
-        s.close()
         rc, doc = self.run_cli(f"{base}/pr409", f"http://127.0.0.1:{dead}/paid", f"{base}/broken500")
         for r in doc["pacing"]["requests"]:
             self.assertTrue(isinstance(r.get("status"), int) or isinstance(r.get("error"), str), r)
@@ -1237,7 +1290,7 @@ def _p1_routes(test):
     import threading
     pr = {"x402Version": 2, "resource": {"url": "http://127.0.0.1/paid"}, "accepts": [
         {"scheme": "exact", "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-         "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "amount": "1000", "maxTimeoutSeconds": 60,
+         "payTo": "0x789Df09f16803E86c01b6DF944eDB852504a1510", "amount": "1000", "maxTimeoutSeconds": 60,
          "extra": {"name": "USDC", "version": "2"}}]}
     v1 = {"x402Version": 1, "accepts": [dict(pr["accepts"][0], network="base-sepolia", maxAmountRequired="1000")]}
     routes = {"/gone409": (409, P1_NA_BODY, {}), "/missing404": (404, json.dumps({"error": "not found"}), {}),
@@ -1288,7 +1341,9 @@ class P1NotAPaidRoute(unittest.TestCase):
         base = _p1_routes(self)
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
             code = cli.main(["resource", base + "/gone409", "--fail-on-error"])
-        self.assertEqual(code, 0)
+        # XC-461: P1 is not applicable there and nothing else ran: no failure, and nothing was graded, which ends with 2
+        # (it was 0 until 2.2.0); the report is written all the same
+        self.assertEqual(code, 2)
         self.assertEqual(json.loads(out.getvalue())["results"][0]["checks"][0]["status"], "not_applicable")
 
 
@@ -1392,7 +1447,7 @@ def _p4(accepts: list) -> dict:
 def _entry(network: str, asset: str, amount: str, scheme: str = "exact") -> dict:
     # an address of the network's own kind: an XRPL one on EVM would get P4's warning of XC-417 as well
     evm = network.startswith("eip155:")
-    pay_to = "0x209693Bc6afc0C5328bA36FaF03C514EF312287C" if evm else "rN7n3473SaZBCG4dFL83w7a1RXtXtbk2D9"
+    pay_to = "0x789Df09f16803E86c01b6DF944eDB852504a1510" if evm else "rN7n3473SaZBCG4dFL83w7a1RXtXtbk2D9"
     return {"scheme": scheme, "network": network, "asset": asset, "payTo": pay_to, "amount": amount, "maxTimeoutSeconds": 600}
 
 
@@ -1433,7 +1488,7 @@ class P4ZeroAmount(unittest.TestCase):
     the same way."""
 
     EVM = {"scheme": "exact", "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-           "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "maxTimeoutSeconds": 60,
+           "payTo": "0x789Df09f16803E86c01b6DF944eDB852504a1510", "maxTimeoutSeconds": 60,
            "extra": {"name": "USDC", "version": "2", "freeTrial": True}}
     SVM = {"scheme": "exact", "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "maxTimeoutSeconds": 60,
            "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", "payTo": "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin",
@@ -1548,7 +1603,7 @@ def _post_only_route(test):
     seen = []
     pr = {"x402Version": 2, "resource": {"url": "http://127.0.0.1/rpc"}, "accepts": [
         {"scheme": "exact", "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-         "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "amount": "1000",
+         "payTo": "0x789Df09f16803E86c01b6DF944eDB852504a1510", "amount": "1000",
          "maxTimeoutSeconds": 60, "extra": {"name": "USDC", "version": "2"}}]}
 
     class Fake(http.server.BaseHTTPRequestHandler):
@@ -1753,7 +1808,7 @@ def _bazaar_routes(test: unittest.TestCase, routes: dict[str, tuple[Any, Any]]) 
     def pr(inp: Any) -> str:
         doc: dict[str, Any] = {"x402Version": 2, "resource": {"url": "http://127.0.0.1/paid"}, "accepts": [
             {"scheme": "exact", "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-             "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "amount": "1000", "maxTimeoutSeconds": 60,
+             "payTo": "0x789Df09f16803E86c01b6DF944eDB852504a1510", "amount": "1000", "maxTimeoutSeconds": 60,
              "extra": {"name": "USDC", "version": "2"}}]}
         if inp is not None:
             doc["extensions"] = {"bazaar": {"info": {"input": inp}, "schema": {"type": "object"}}}
@@ -1841,7 +1896,7 @@ class BazaarGetHeadAgree(unittest.TestCase):
 
 # a valid EVM exact entry, so every P check but P1's hardening line is quiet
 _HSTS_EVM = {**_entry("eip155:84532", "0x036CbD53842c5426634e7929541eC2318f3dCF7e", "1000"),
-             "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "extra": {"name": "USDC", "version": "2"}}
+             "payTo": "0x789Df09f16803E86c01b6DF944eDB852504a1510", "extra": {"name": "USDC", "version": "2"}}
 
 
 def _p1_of_402(url: str | None, headers: dict) -> dict:
@@ -1908,7 +1963,7 @@ class HstsWarning(unittest.TestCase):
 
 _KEEP_ASSET = "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
 _KEEP_EVM = {"scheme": "exact", "network": "eip155:84532", "asset": _KEEP_ASSET,
-             "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C", "amount": "1000", "maxTimeoutSeconds": 60,
+             "payTo": "0x789Df09f16803E86c01b6DF944eDB852504a1510", "amount": "1000", "maxTimeoutSeconds": 60,
              "extra": {"name": "USDC", "version": "2"}}
 
 

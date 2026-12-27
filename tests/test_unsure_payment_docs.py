@@ -38,7 +38,8 @@ class Advice(unittest.TestCase):
         text = fix("R18")
         for words in ("on EVM by the payer and the authorization's nonce",
                       "on Solana by the transaction's signature where the facilitator has named it",
-                      "by the memo", "Found: serve once", "not by your own clock", "release it and say so"):
+                      "the memo is no name for a payment", "Found: serve once", "not by your own clock",
+                      "release it and say so"):
             self.assertIn(words, text)
 
     def test_when_a_refusal_is_final(self) -> None:
@@ -48,6 +49,36 @@ class Advice(unittest.TestCase):
                       "`settlement_pending`, `unexpected_settle_error` and any reason you don't know say nothing "
                       "about the money"):
             self.assertIn(words, text)
+
+    def test_the_pages_name_the_reasons_that_free_a_payment_as_the_files_do(self) -> None:
+        lists = {}
+        for path in ("ts/example/hardened-server.ts", "examples/payment-record/express/payment-record.mjs",
+                     "examples/payment-record/fastapi/payment_record.py"):
+            with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+                found = re.search(r"NOBODY_CHARGED\b[^\n]*?=(.*?)(?:\n\n|;\n|\n[^\s)])", f.read(), re.S)
+            assert found, path
+            lists[path] = set(re.findall(r"insufficient_funds|invalid_exact_evm_insufficient_\w+", found.group(1)))
+        words = lists["ts/example/hardened-server.ts"]
+        self.assertEqual(len(words), 3)
+        self.assertEqual(set(map(frozenset, lists.values())), {frozenset(words)}, lists)
+        for rid in ("R9", "R18"):
+            with open(os.path.join(ROOT, "docs", "FIXES.md"), encoding="utf-8") as f:
+                section = re.search(rf"^## {rid}\n((?:(?!^## ).*\n?)+)", f.read(), re.M)
+            assert section
+            for word in words:
+                self.assertIn(f"`{word}`", section.group(1), rid)
+        self.assertIn("No other reason frees a payment.", " ".join(open_text("docs/FIXES.md").split()))
+
+    def test_the_change_note_says_what_the_look_up_returns_now(self) -> None:
+        note = " ".join(re.search(r"(?ms)^- XC-487: (.*?)(?=^- |^## )", open_text("CHANGELOG.md"))[1].split())  # type: ignore[index]
+        for words in ("IF YOU COPIED `ts/example/find-transfer.ts`", '`"never"`', "or null for everything else",
+                      "TREAT `\"never\"` AS NOT PAID", "your own clock decides nothing"):
+            self.assertIn(words, note)
+
+
+def open_text(path: str) -> str:
+    with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+        return f.read()
 
 
 if __name__ == "__main__":

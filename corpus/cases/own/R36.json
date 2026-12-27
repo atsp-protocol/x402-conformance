@@ -1,0 +1,63 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A paid request whose handler answers 5xx or throws makes no `/settle` call and sends no `PAYMENT-RESPONSE`: the client is not charged",
+ "fix": "docs/FIXES.md#r36",
+ "failed_ids": [
+  "R36"
+ ],
+ "regression": {
+  "control": "ts:R36 control: the stock server passes, and one that settles a redirect passes",
+  "faulty": "ts:R36 catches a server that settles a 5xx or a throw",
+  "expect_failed": [
+   "R36"
+  ]
+ },
+ "tool_version": "2.1.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "R36",
+   "check": "A paid request whose handler answers 5xx or throws makes no `/settle` call and sends no `PAYMENT-RESPONSE`: the client is not charged",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "cases": {
+     "error": {
+      "graded": true,
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "status": 500,
+      "settle_calls": 1,
+      "charged": 1,
+      "payment_response": true
+     },
+     "throws": {
+      "graded": true,
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "status": 500,
+      "settle_calls": 1,
+      "charged": 1,
+      "payment_response": true
+     }
+    },
+    "redirect": {
+     "graded": true,
+     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+     "status": 302,
+     "settle_calls": 1,
+     "charged": 1,
+     "payment_response": true,
+     "note": "told, not graded: the specification says that funds move after the resource completes successfully, and names no redirect"
+    },
+    "error": "error: the server called /settle for a request it did not serve (answered 500); throws: the server called /settle for a request it did not serve (answered 500)"
+   }
+  }
+ ]
+}

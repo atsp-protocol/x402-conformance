@@ -5,7 +5,7 @@
  "kind": "resource-402",
  "target": "redacted",
  "stack": {
-  "framework": "hono at <url>",
+  "framework": "<text, 38 characters>",
   "sdk": "@x402/hono",
   "sdk_version": "2.28.0",
   "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
@@ -17,14 +17,14 @@
  "results": [
   {
    "id": "P1",
-   "check": "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)",
+   "check": "P1 V2 HTTP transport: payment required is signalled with HTTP 402",
    "status": "pass",
    "severity": "error",
    "detail": null
   },
   {
    "id": "P4",
-   "check": "P4 every accepts[] entry has the required fields with valid types (V2 5.1.2; V1 5.1)",
+   "check": "P4 V2 5.1.2: required accepts fields; amount in atomic token units",
    "status": "fail",
    "severity": "error",
    "detail": {
@@ -43,7 +43,7 @@
   },
   {
    "id": "P5",
-   "check": "P5 scheme-specific extra fields are present (EVM exact: name and version; SVM exact: feePayer)",
+   "check": "P5 EVM exact: extra.name and extra.version; SVM exact: extra.feePayer",
    "status": "fail",
    "severity": "error",
    "detail": {
@@ -51,9 +51,9 @@
      {
       "index": 1,
       "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
-      "payTo": "<redacted>",
-      "note": "seen at <url> from <ip> paying <hex> on <host> with 4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
-      "deep": {
+      "payTo": "<text, 44 characters>",
+      "note": "seen at <url> from <number>:<number> paying <word> on <word> with <word>",
+      "<member 5, 4 characters>": {
        "a": {
         "b": {
          "c": {
@@ -66,7 +66,7 @@
         }
        }
       },
-      "list": [
+      "<member 6, 4 characters>": [
        1,
        2,
        3,
@@ -84,7 +84,7 @@
   },
   {
    "id": "R0",
-   "check": "R0 unpaid request: 402 with a PAYMENT-REQUIRED header offering a network the probe grades",
+   "check": "R0 V2 HTTP transport: an unpaid request gets 402 with PAYMENT-REQUIRED",
    "status": "unsupported",
    "severity": "error",
    "detail": {

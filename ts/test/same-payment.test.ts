@@ -1,4 +1,5 @@
 // R28: one identical signed payment sent concurrently buys at most one grant and reaches /settle once.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startDouble, BASE_SEPOLIA } from "../src/double.js";

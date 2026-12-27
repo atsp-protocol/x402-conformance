@@ -1,0 +1,65 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "One payment sent to `/settle` three times at the same moment is a success once: more than one transaction named as a success fails, and on Solana more than one success; on EVM more than one success with one transaction is a warning",
+ "fix": "docs/FIXES.md#f44",
+ "failed_ids": [
+  "F44"
+ ],
+ "regression": {
+  "control": "py:tests.test_facilitator_command.Held.test_the_sound_one_says_one_success_and_two_refusals",
+  "faulty": "py:tests.test_facilitator_command.Held.test_one_payment_at_the_same_moment_is_paid_once_and_told_as_often_as_it_was_told",
+  "expect_failed": [
+   "F44"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F44",
+   "check": "One payment sent to `/settle` three times at the same moment is a success once: more than one transaction named as a success fails, and on Solana more than one success; on EVM more than one success with one transaction is a warning",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "sent": 3,
+    "held_seconds": 1.5,
+    "answers": [
+     {
+      "http": 200,
+      "success": true,
+      "errorReason": null,
+      "transaction": "<text, 66 characters>",
+      "before_a_block": false,
+      "went_through": true
+     },
+     {
+      "http": 200,
+      "success": true,
+      "errorReason": null,
+      "transaction": "<text, 66 characters>",
+      "before_a_block": false,
+      "went_through": false
+     },
+     {
+      "http": 200,
+      "success": true,
+      "errorReason": null,
+      "transaction": "<text, 66 characters>",
+      "before_a_block": false,
+      "went_through": false
+     }
+    ],
+    "unanswered": 0,
+    "successes": 3,
+    "transactions_named": 3,
+    "error": "one payment, sent 3 times at the same moment, was a success 3 times, with 3 transactions named: the payer paid once, and a shop delivers for each"
+   }
+  }
+ ]
+}

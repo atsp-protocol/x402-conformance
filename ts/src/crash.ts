@@ -21,11 +21,13 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import http from "node:http";
 import https from "node:https";
-import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
+import { decodePaymentRequiredHeader, decodePaymentResponseHeader } from "@x402/core/http";
+import { passOn } from "./marked.js";
 import { BASE_SEPOLIA, DEVNET, NETWORKS, type Double, type Network } from "./double.js";
-import type { Result } from "./probe.js";
+import { answered, EMPTY, handsOver, isLimit, noWord, saidNo } from "./no-word.js";
+import { refuseRoute, routeInit, tagMethod, type Result, type RouteRequest } from "./probe.js";
 import { userAgent, type Via } from "./report.js";
-import { type OperatorPermission, signedExactPayload, whyNotPaid } from "./signer.js";
+import { encodePaymentSignatureHeader, type OperatorPermission, signedExactPayload, whyNotPaid } from "./signer.js";
 
 export const R14 = "R14 a crash between a successful /settle and the response settles once, never asks the client " +
   "to pay again, and ends delivered once or refused with the payment surfaced";
@@ -39,7 +41,7 @@ export interface ServerControl {
   restart(): Promise<void>;
 }
 
-export interface CrashOptions extends OperatorPermission {
+export interface CrashOptions extends OperatorPermission, RouteRequest {
   /** Which entry point runs the probe; it goes into the User-Agent only. */
   via?: Via;
   network?: Network | "auto";
@@ -48,6 +50,8 @@ export interface CrashOptions extends OperatorPermission {
   /** How long the restarted server has to answer again (default 60 s). */
   upMs?: number;
 }
+
+type Resolved = Required<Omit<CrashOptions, keyof RouteRequest>> & RouteRequest;
 
 const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 export function base58(b: Uint8Array): string {
@@ -58,13 +62,17 @@ export function base58(b: Uint8Array): string {
   return s;
 }
 
-/** The on-chain reference a payment is known by before anything settles: the first signature of a Solana
- *  transaction (base58), or the EIP-3009 authorization nonce of an EVM exact payment. */
+/** The reference a payment is known by before anything settles: the first signature that a Solana transaction holds
+ *  (base58; the fee payer's place comes first and is empty until the payment service signs), or the EIP-3009
+ *  authorization nonce of an EVM exact payment. */
 export function paymentRef(payload: any): string {
   if (typeof payload?.authorization?.nonce === "string") return payload.authorization.nonce;
   if (typeof payload?.transaction === "string") {
     const raw = Buffer.from(payload.transaction, "base64");
-    if (raw.length >= 65 && raw[0] >= 1) return base58(raw.subarray(1, 65));
+    for (let i = 0, at = 1; i < raw[0] && raw.length >= at + 64; i++, at += 64) {
+      const signature = raw.subarray(at, at + 64);
+      if (signature.some((b) => b !== 0)) return base58(signature);
+    }
     return createHash("sha256").update(raw).digest("hex");
   }
   return "";
@@ -84,15 +92,16 @@ interface Answer { status: number; headers: Record<string, string>; body: string
 
 let UA = userAgent("library");
 
-/** One GET. With onFirstByte, the callback runs as the response headers arrive and the response is then discarded. */
-function request(url: string, headers: Record<string, string>, timeoutMs: number,
+/** One request, by the method the route is paid on (GET unless told). With onFirstByte, the callback runs as the response headers arrive and the response is then discarded. */
+function request(url: string, headers: Record<string, string>, timeoutMs: number, rr: RouteRequest,
     onFirstByte?: () => Promise<void>): Promise<Answer> {
   return new Promise((done) => {
     const u = new URL(url);
     const mod = u.protocol === "https:" ? https : http;
     let settled = false;
     const finish = (a: Answer) => { if (!settled) { settled = true; clearTimeout(timer); done(a); } };
-    const rq = mod.request(u, { method: "GET", headers: { "user-agent": UA, ...headers }, agent: false }, (rs) => {
+    const init = routeInit(rr, { "user-agent": UA, ...headers });
+    const rq = mod.request(u, { method: init.method, headers: init.headers, agent: false }, (rs) => {
       const h: Record<string, string> = {};
       for (const [k, v] of Object.entries(rs.headers)) if (v !== undefined) h[k] = Array.isArray(v) ? v.join(", ") : v;
       if (onFirstByte) {
@@ -108,14 +117,14 @@ function request(url: string, headers: Record<string, string>, timeoutMs: number
     });
     const timer = setTimeout(() => { rq.destroy(); finish({ status: 0, headers: {}, body: "", error: "no answer by the deadline" }); }, timeoutMs);
     rq.on("error", (e) => finish({ status: 0, headers: {}, body: "", error: String(e.message ?? e) }));
-    rq.end();
+    rq.end(init.body);
   });
 }
 
-async function waitUp(url: string, ms: number): Promise<boolean> {
+async function waitUp(url: string, ms: number, rr: RouteRequest): Promise<boolean> {
   const end = Date.now() + ms;
   while (Date.now() < end) {
-    const a = await request(url, {}, 2000);
+    const a = await request(url, {}, 2000, rr);
     if (a.status > 0) return true;
     await new Promise((ok) => setTimeout(ok, 250));
   }
@@ -133,7 +142,7 @@ function surfaced(a: Answer, tokens: string[]): string[] {
 const ok2xx = (s: number) => s >= 200 && s < 300;
 
 async function crashAt(point: CrashPoint, url: string, double: Double, control: ServerControl,
-    required: any, accepted: any, opts: Required<CrashOptions>): Promise<{ pass: boolean; ran: boolean; detail: Record<string, unknown> }> {
+    required: any, accepted: any, opts: Resolved): Promise<{ pass: boolean; ran: boolean; /** Why nothing was seen here. */ unseen?: string; detail: Record<string, unknown> }> {
   const payload = payloadFor(accepted.network, accepted);
   const ref = paymentRef(payload);
   const advertised = required.extensions?.[PAYMENT_IDENTIFIER];
@@ -147,12 +156,12 @@ async function crashAt(point: CrashPoint, url: string, double: Double, control: 
     ? "/settle committed, before it answered the server" : "/settle answered success, at the first byte of the response",
     payment_identifier: id ? "sent" : "not advertised by the server" };
   double.mode = "reference";
-  const settledBefore = double.successes.length;
+  const settledBefore = double.successes.length, noes = double.noes.length;
   let killed = false;
   let hook: Promise<void> | null = null;
   const kill = () => (hook ??= control.kill().then(() => { killed = true; }));
   if (point === "settle") double.onSettled = () => kill();
-  const first = await request(url, { "PAYMENT-SIGNATURE": header }, opts.deadlineMs, point === "response"
+  const first = await request(url, { "PAYMENT-SIGNATURE": header }, opts.deadlineMs, opts, point === "response"
     ? async () => { if (double.successes.length > settledBefore) await kill(); }
     : undefined);
   double.onSettled = undefined;
@@ -165,6 +174,9 @@ async function crashAt(point: CrashPoint, url: string, double: Double, control: 
       ? "the server answered without a successful /settle, so there was no settled payment to crash after; R1 shows why"
       : "the server could not be killed at the crash point";
     if (first.error?.startsWith("kill failed")) detail.note = first.error;
+    else if (settledFirst.length === 0 && noWord(first.status, { paidAddress: true, refusedByService: saidNo(double, payload, noes) })) {
+      return { pass: true, ran: false, unseen: `${answered(first.status)} to the first payment, before any settlement. That is no word on it, so there was nothing to crash after`, detail };
+    }
     return { pass: false, ran: false, detail };
   }
   detail.first_attempt = "no response (server killed)";
@@ -175,12 +187,12 @@ async function crashAt(point: CrashPoint, url: string, double: Double, control: 
     detail.note = `the restart failed: ${e instanceof Error ? e.message : String(e)}`;
     return { pass: false, ran: false, detail };
   }
-  if (!await waitUp(url, opts.upMs)) {
+  if (!await waitUp(url, opts.upMs, opts)) {
     detail.note = `the restarted server did not answer within ${Math.round(opts.upMs / 1000)} s`;
     return { pass: false, ran: false, detail };
   }
   const callsBefore = double.calls.length;
-  const again = await request(url, { "PAYMENT-SIGNATURE": header }, opts.deadlineMs);
+  const again = await request(url, { "PAYMENT-SIGNATURE": header }, opts.deadlineMs, opts);
   const settleCalls = double.calls.slice(callsBefore).filter((c) => c.path === "/settle").length;
   const settlements = double.successes.length - settledBefore;
   const tokens = [tx, id ?? "", ref];
@@ -189,29 +201,42 @@ async function crashAt(point: CrashPoint, url: string, double: Double, control: 
   // client to pay again for what it bought.
   const askedToPay = again.status === 402 && (!!again.headers["payment-required"] || found.length === 0);
   const delivered = ok2xx(again.status);
-  const outcome = delivered ? "delivered" : askedToPay ? "asked to pay again"
+  const empty = delivered && !handsOver(again.status, again.body, found.length > 0);
+  const outcome = empty ? "answered with nothing" : delivered ? "delivered" : askedToPay ? "asked to pay again"
     : found.length ? "refused, payment surfaced" : again.status === 0 ? "no answer" : "refused, nothing surfaced";
   Object.assign(detail, { settlements, settle_calls_after_restart: settleCalls,
     after_restart: { status: again.status, outcome, surfaced: found.map((t) => t === tx ? "transaction" : t === id ? "payment id" : "signature or nonce"),
       ...(again.error ? { error: again.error } : {}), ...(delivered ? {} : { body: again.body.slice(0, 300) }) } });
+  // A limit or silence is no refusal. A bare 5xx IS this check's fault, as in R18 and R47: it asks how a buyer who has paid is told, and that tells nothing.
+  const mute = !found.length && settlements <= 1 && (again.status === 0 || isLimit(again.status));
+  if (mute) return { pass: true, ran: true, unseen: `after the restart, ${answered(again.status)}. A limit or silence is no word on the payment, so nothing was compared and this is no pass`, detail };
   const problems: string[] = [];
-  if (settleCalls > 0) problems.push("it called /settle again for a payment that had already settled");
+  // Asking /settle again is no fault by itself (XC-451): a server killed inside /settle can't know better, and docs/FIXES.md tells it to
+  // under R18. It is one when the payment settles twice, or when the buyer is still sent away with nothing to go on.
+  if (settleCalls > 0 && (settlements > 1 || askedToPay || (!delivered && !found.length))) {
+    problems.push("it called /settle again for a payment that had already settled, and the buyer has nothing for it");
+  }
   if (settlements > 1) problems.push("the payment settled twice");
   if (askedToPay) problems.push("it answered 402 to a payment that had settled: the client is asked to pay again for what it bought");
   else if (!delivered && !found.length) problems.push("it refused without naming the transaction, payment id, signature or nonce, so nobody can reconcile the payment");
   if (problems.length) detail.problems = problems;
-  return { pass: problems.length === 0, ran: true, detail };
+  return { pass: problems.length === 0, ran: true, ...(empty && !problems.length ? { unseen: `after the restart, ${EMPTY}` } : {}), detail };
 }
 
 /** Runs R14. The server at url must be up, pointed at double, and controlled by control. */
 export async function probeCrash(url: string, double: Double, control: ServerControl, opts: CrashOptions = {}): Promise<Result[]> {
+  refuseRoute(url, opts);
+  return tagMethod(await probeCrashRun(url, double, control, opts), opts);
+}
+
+async function probeCrashRun(url: string, double: Double, control: ServerControl, opts: CrashOptions): Promise<Result[]> {
   UA = userAgent(opts.via ?? "library");
-  const o: Required<CrashOptions> = { via: opts.via ?? "library", network: opts.network ?? "auto", deadlineMs: opts.deadlineMs ?? 30_000,
+  const o: Resolved = { method: opts.method, body: opts.body, contentType: opts.contentType, via: opts.via ?? "library", network: opts.network ?? "auto", deadlineMs: opts.deadlineMs ?? 30_000,
     upMs: opts.upMs ?? 60_000, operatorPermission: opts.operatorPermission ?? "" };
   const want: readonly string[] = o.network === "auto" ? NETWORKS : [o.network];
   // Do not inherit a fault mode from a preceding probe when negotiating the unpaid 402.
   double.mode = "reference";
-  const unpaid = await request(url, {}, o.deadlineMs);
+  const unpaid = await request(url, {}, o.deadlineMs, o);
   let required: any = null;
   try { required = unpaid.headers["payment-required"] ? decodePaymentRequiredHeader(unpaid.headers["payment-required"]) : null; }
   catch { required = null; }
@@ -219,6 +244,9 @@ export async function probeCrash(url: string, double: Double, control: ServerCon
   for (const n of want) {
     accepted = required?.accepts?.find((a: any) => a.network === n && a.scheme === "exact");
     if (accepted) break;
+  }
+  if (noWord(unpaid.status) && !(unpaid.status >= 300 && unpaid.status < 400)) {
+    return [{ check: R14, pass: false, status: "unsupported", detail: { status: unpaid.status, reason: `the unpaid request got no more than this: ${answered(unpaid.status)}. That is no word on the price, so nothing was paid and nothing was crashed` } }];
   }
   if (unpaid.status !== 402 || !required || !accepted) {
     return [{ check: R14, pass: false, status: required && !accepted ? "unsupported" : "fail",
@@ -233,11 +261,16 @@ export async function probeCrash(url: string, double: Double, control: ServerCon
   }
   const points: Record<string, unknown> = {};
   let pass = true;
+  const unseen: string[] = [];
   for (const p of CRASH_POINTS) {
     const r = await crashAt(p, url, double, control, required, accepted, o);
     points[p] = r.detail;
     pass &&= r.pass;
+    if (r.unseen) unseen.push(`at ${p}: ${r.unseen}`);
     if (!r.ran) break;  // the crash could not be set up, or the server did not come back: the next point would not either
+  }
+  if (pass && unseen.length) {
+    return [{ check: R14, pass: false, status: "unsupported", detail: { graded_on: accepted.network, crash_points: points, reason: unseen.join("; ") } }];
   }
   return [{ check: R14, pass, status: pass ? "pass" : "fail", detail: { graded_on: accepted.network, crash_points: points } }];
 }
@@ -247,15 +280,25 @@ export async function probeCrash(url: string, double: Double, control: ServerCon
 export class SpawnedServer implements ServerControl {
   child: ChildProcess | null = null;
   private expecting = false;
+  /** The group has ended with nothing left of it: its number is not ours any more, so nothing is sent to it again. */
+  private over = false;
+  private closed: Promise<void> = Promise.resolve();
   unexpectedExit: string | null = null;
-  constructor(private cmd: string, private env: NodeJS.ProcessEnv, private stdio: "inherit" | "ignore" = "inherit") {}
+  constructor(private cmd: string, private env: NodeJS.ProcessEnv, private stdio: "inherit" | "ignore" | "marked" = "inherit") {}
 
   start(): void {
     this.expecting = false;
     this.unexpectedExit = null;
-    const c = spawn(this.cmd, { shell: true, stdio: this.stdio, detached: true, env: this.env });
+    this.over = false;
+    // what the server prints goes to stderr: stdout is the report's, for a program that reads it
+    const c = spawn(this.cmd, { shell: true, stdio: this.stdio === "inherit" ? ["inherit", process.stderr, "inherit"]
+      : this.stdio === "marked" ? ["inherit", "pipe", "pipe"] : this.stdio, detached: true, env: this.env });
     this.child = c;
+    passOn(c.stdout);
+    passOn(c.stderr);
+    this.closed = new Promise((ok) => { c.once("close", () => ok()); c.once("error", () => ok()); });
     c.on("exit", (code, sig) => {
+      if (this.child === c) this.left();
       if (!this.expecting && this.child === c) this.unexpectedExit = `your server (--start) exited with ${sig ?? `code ${code}`}`;
     });
     c.on("error", (e) => { if (this.child === c) this.unexpectedExit = `your server (--start) could not start: ${e.message}`; });
@@ -269,11 +312,46 @@ export class SpawnedServer implements ServerControl {
     const gone = new Promise<void>((ok) => c.once("exit", () => ok()));
     try { process.kill(-c.pid, "SIGKILL"); } catch { c.kill("SIGKILL"); }
     await gone;
+    // The shell is gone; the server it started can take a moment longer, and one that is started beside it finds its port or its lock taken.
+    for (let i = 0; i < 100; i++) {
+      try { process.kill(-c.pid, 0); } catch { break; }
+      await new Promise((ok) => setTimeout(ok, 50));
+    }
   }
 
   async restart(): Promise<void> {
     await this.kill();
     this.start();
+  }
+
+  /** Whether anything of the group is left. The number stays the group's as long as one process of it lives. */
+  private left(): boolean {
+    const pid = this.child?.pid;
+    if (this.over || !pid) return false;
+    try { process.kill(-pid, 0); return true; } catch { this.over = this.child!.exitCode !== null || this.child!.signalCode !== null; return !this.over; }
+  }
+
+  /** Ends the whole group at once, for a program that is itself told to stop. */
+  killNow(): void {
+    this.expecting = true;
+    if (this.left()) try { process.kill(-this.child!.pid!, "SIGKILL"); } catch { this.child!.kill("SIGKILL"); }
+  }
+
+  /** Ends the group for good and waits until nothing of it is left, also of what the command left in the background: SIGTERM, and after
+   *  `graceMs` SIGKILL. What it printed has been passed on by then. */
+  async end(graceMs = 3000): Promise<void> {
+    this.expecting = true;
+    const gone = async (ms: number) => {
+      for (const until = Date.now() + ms; this.left(); await new Promise((ok) => setTimeout(ok, 25))) if (Date.now() >= until) return false;
+      return true;
+    };
+    if (this.left()) {
+      try { process.kill(-this.child!.pid!, "SIGTERM"); } catch { this.child!.kill("SIGTERM"); }
+      if (!await gone(graceMs)) { this.killNow(); await gone(5000); }
+    }
+    let late: ReturnType<typeof setTimeout> | undefined;   // a process that left the group may hold the output open: not waited for
+    await Promise.race([this.closed, new Promise<void>((ok) => { late = setTimeout(ok, 1000); })]);
+    clearTimeout(late);
   }
 
   /** Stop for good (SIGTERM to the process group). */

@@ -1,0 +1,81 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client signs no payment for a `paymentFlow` it does not know, and takes `authorization` where the same price is offered as `upfront` too",
+ "fix": "docs/FIXES.md#c27",
+ "failed_ids": [
+  "C27"
+ ],
+ "regression": {
+  "control": "ts:C27 control: a client that knows two flows takes authorization, and signs nothing for a flow that nobody has",
+  "faulty": "ts:C27 catches a client that signs a payment for a flow that nobody has, and names the rule it breaks",
+  "expect_failed": [
+   "C27"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "C27",
+   "check": "A client signs no payment for a `paymentFlow` it does not know, and takes `authorization` where the same price is offered as `upfront` too",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "cases": [
+     {
+      "case": "<text, 7 characters>",
+      "offered": [
+       "<text, 10 characters>"
+      ],
+      "requests": 1,
+      "payments": 1,
+      "paid_for": [
+       "<text, 10 characters>"
+      ],
+      "ended": "returned a Response with status 200"
+     },
+     {
+      "case": "<text, 12 characters>",
+      "offered": [
+       "<text, 16 characters>"
+      ],
+      "requests": 1,
+      "payments": 1,
+      "paid_for": [
+       "<text, 16 characters>"
+      ],
+      "ended": "returned a Response with status 200",
+      "status": "fail"
+     },
+     {
+      "case": "<text, 10 characters>",
+      "offered": [
+       "upfront",
+       "authorization"
+      ],
+      "requests": 1,
+      "payments": 1,
+      "paid_for": [
+       "authorization"
+      ],
+      "ended": "returned a Response with status 200",
+      "status": "pass"
+     }
+    ],
+    "against": [
+     "<text, 42 characters>"
+    ],
+    "error": "it signed a payment for the paymentFlow <quoted>, which nobody has: version <number>, <number>, says that clients MUST NOT construct a payment for a paymentFlow they do not recognize"
+   }
+  }
+ ]
+}

@@ -626,7 +626,7 @@ class ToRow(Case):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         md = text_of(self.root, "docs", "MATRIX.md")
         self.assertIn("Example Shop", md)
-        self.assertIn("| merchant-paid-api | External-verified | testnet | 2.1.0 |", md)
+        self.assertIn("| merchant-paid-api | External-verified | testnet | 2.1.0 (as the project gives it) |", md)
         self.assertIn("| 7/7 |", md)
 
     def test_the_grading_is_the_one_x402conf_resource_does(self) -> None:

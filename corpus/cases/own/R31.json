@@ -16,11 +16,11 @@
    "R31"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "typescript",
   "sdk": "@x402/core",
-  "sdk_version": "2.34.0"
+  "sdk_version": "2.35.0"
  },
  "results": [
   {
@@ -33,7 +33,7 @@
     "cases": {
      "valid_then_malformed": {
       "status": 200,
-      "body": "{\"content\":\"paid\",\"serial\":1}",
+      "body": "<text, 29 characters>",
       "error": null,
       "settle_calls": 1,
       "verify_calls": 1,
@@ -42,7 +42,7 @@
      },
      "malformed_then_valid": {
       "status": 400,
-      "body": "{\"error\":\"invalid_payment_signature\"}",
+      "body": "<text, 37 characters>",
       "error": null,
       "settle_calls": 0,
       "verify_calls": 0,
@@ -62,8 +62,8 @@
       "status": 402,
       "body": "{}",
       "error": null,
-      "settle_calls": 1,
-      "verify_calls": 1,
+      "settle_calls": 0,
+      "verify_calls": 0,
       "structured_error": true,
       "success_header": false
      },
@@ -71,13 +71,13 @@
       "status": 402,
       "body": "{}",
       "error": null,
-      "settle_calls": 1,
-      "verify_calls": 1,
+      "settle_calls": 0,
+      "verify_calls": 0,
       "structured_error": true,
       "success_header": false
      }
     },
-    "error": "valid_then_malformed: got HTTP 200, not 400 or 402; valid_then_malformed: no structured error; valid_then_malformed: called /settle 1 time(s); valid_then_malformed: served content; valid_then_malformed: reported a successful PAYMENT-RESPONSE; two_different_valid: called /settle 1 time(s); identical_"
+    "error": "valid_then_malformed: got HTTP 200, not 400 or 402; valid_then_malformed: no structured error; valid_then_malformed: called /settle 1 time(s); valid_then_malformed: served content; valid_then_malformed: reported a successful PAYMENT-RESPONSE"
    }
   }
  ]

@@ -3,6 +3,7 @@
 // the facilitator double on loopback, on Solana devnet and Base Sepolia, and to V1 and dual-version routes built in the
 // example. The controls pass; each faulty build is caught, and the three added for XC-90 pass the original five-value
 // R24, so only the added values or the V1 header catch them.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startDouble } from "../src/double.js";

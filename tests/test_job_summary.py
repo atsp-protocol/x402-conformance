@@ -68,7 +68,7 @@ class FixLinks(unittest.TestCase):
         text = self.summary.read_text(encoding="utf-8")
         self.assertIn("passed", text.lower())
         self.assertNotIn("Not listed from this run", text)
-        self.assertNotIn("FIXES.md#", text)
+        self.assertNotRegex(text, r"(FIXES\.md|/fixes/[\d.]+/)#")
 
     def test_url_mode_failing_run_summary_names_the_failed_check(self) -> None:
         e = {"RUNNER_TEMP": str(self.root), "GITHUB_STEP_SUMMARY": str(self.summary),
@@ -98,7 +98,7 @@ class AnchorsResolve(unittest.TestCase):
         summary = d / "summary.md"
         M.write_job_summary({"GITHUB_STEP_SUMMARY": str(summary)}, {cid: {"status": "fail"} for cid in ids})
         text = summary.read_text(encoding="utf-8")
-        links = re.findall(r"docs/FIXES\.md#([a-z0-9]+)", text)
+        links = re.findall(r"(?:docs/FIXES\.md|/fixes/[\d.]+/)#([a-z0-9]+)", text)
         self.assertTrue(links)
         heads = {m.group(1).lower() for m in re.finditer(r"^##\s+([A-Za-z0-9]+)\s*$",
                                                          (ROOT / "docs" / "FIXES.md").read_text(encoding="utf-8"),

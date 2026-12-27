@@ -33,7 +33,7 @@
      {
       "cause": "raw JSON",
       "length": 1093,
-      "starts_with": "{",
+      "starts_with": "<text, 1 characters>",
       "forwarded": false
      }
     ],

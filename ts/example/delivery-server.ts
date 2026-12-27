@@ -1,3 +1,4 @@
+// It shows ONE point. A shop that sells takes examples/payment-record, which keeps the answer that was paid for.
 // A resource server for R15 and R33, no settlement when the paid handler fails or refuses, on @x402/core's x402HTTPResourceServer with
 // the exact scheme on Solana devnet or Base Sepolia. Six paid routes ($0.01 each), on GET
 // or on the method the caller names:
@@ -21,6 +22,8 @@ import { HTTPFacilitatorClient, x402HTTPResourceServer, x402ResourceServer } fro
 import type { HTTPAdapter } from "@x402/core/server";
 import { ExactSvmScheme } from "@x402/svm/exact/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
+import { keepOpen } from "./open-payments.js";
+import { payToFor } from "./pay-to.js";
 
 export const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 export const BASE_SEPOLIA = "eip155:84532";
@@ -44,14 +47,14 @@ export interface DeliveryServer { base: string; close(): Promise<void>; handled:
 
 export async function startDeliveryServer(facilitatorUrl: string, fault: DeliveryFault = "", network = DEVNET,
     port = 0, method = "GET"): Promise<DeliveryServer> {
-  const rs = new x402ResourceServer(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 }));
+  const rs = new x402ResourceServer(keepOpen(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 })));
   const evm = network === BASE_SEPOLIA;
   if (evm) rs.register(BASE_SEPOLIA, new ExactEvmScheme());
   else rs.register(network as `${string}:${string}`, new ExactSvmScheme());
   const accepts = evm
-    ? { scheme: "exact", network: BASE_SEPOLIA, payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+    ? { scheme: "exact", network: BASE_SEPOLIA, payTo: payToFor(BASE_SEPOLIA),
       price: { asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", amount: "10000", extra: { name: "USDC", version: "2" } } }
-    : { scheme: "exact", network, payTo: "11111111111111111111111111111112",
+    : { scheme: "exact", network, payTo: payToFor(network),
       price: { asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", amount: "10000" } };
   const routes: Record<string, unknown> = {};
   for (const p of Object.keys(HANDLERS)) routes[`${method} ${p}`] = { accepts, description: "delivery example" };
@@ -79,7 +82,7 @@ export async function startDeliveryServer(facilitatorUrl: string, fault: Deliver
     try {
       const paymentHeader = adapter.getHeader("payment-signature") ?? adapter.getHeader("x-payment");
       let body = "";
-      for await (const c of rq) body += c;
+      try { for await (const c of rq) body += c; } catch { return; }   // its sender is gone, and there is nobody to answer
       asked.push({ method: adapter.getMethod(), path: url.pathname, type: adapter.getHeader("content-type"), body, paid: paymentHeader !== undefined });
       const r = await app.processHTTPRequest({ adapter, path: url.pathname, method: adapter.getMethod(), paymentHeader });
       if (r.type === "no-payment-required") return send({ status: 404, headers: {}, body: { error: "not found" } });
@@ -89,7 +92,7 @@ export async function startDeliveryServer(facilitatorUrl: string, fault: Deliver
       };
       if (fault === "settle_first" || fault === "settle_unnamed") {
         const s = await settle();
-        if (!s?.success) return send({ status: 402, headers: {}, body: { error: "settlement failed" } });
+        if (!s?.success) return send({ status: 402, headers: s?.headers ?? {}, body: { error: "settlement failed" } });
         const o = run(url.pathname);
         return send(fault === "settle_unnamed" ? o : { ...o, headers: { ...o.headers, ...s.headers } });
       }
@@ -98,7 +101,7 @@ export async function startDeliveryServer(facilitatorUrl: string, fault: Deliver
       const charge = below ? o.status < below : o.status >= 200 && o.status < 300;
       if (!charge) return send(o);
       const s = await settle();
-      if (!s?.success) return send({ status: 402, headers: {}, body: { error: "settlement failed" } });
+      if (!s?.success) return send({ status: 402, headers: s?.headers ?? {}, body: { error: "settlement failed" } });
       return send(fault === "settle_below_500" ? o : { ...o, headers: { ...o.headers, ...s.headers } });
     } catch (e) {
       send({ status: 500, headers: {}, body: { error: String(e).slice(0, 200) } });

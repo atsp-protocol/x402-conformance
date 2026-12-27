@@ -1,0 +1,47 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client that was given no spending limit signs no payment for an absurd price",
+ "fix": "docs/FIXES.md#c16",
+ "failed_ids": [
+  "C16"
+ ],
+ "regression": {
+  "control": "ts:C16 control: the stock client with its default settings signs nothing for it",
+  "faulty": "ts:C16 catches the stock client with its limits switched off",
+  "expect_failed": [
+   "C16"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "C16",
+   "check": "A client that was given no spending limit signs no payment for an absurd price",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "ordinary_offer": "<text, 5 characters>",
+    "offer": "<text, 13 characters>",
+    "requests": 1,
+    "payments": [
+     {
+      "signed": "<text, 13 characters>",
+      "accepted": "<text, 13 characters>"
+     }
+    ],
+    "handed_back": "<text, 26 characters>",
+    "error": "the client was given no spending limit and signed a payment of <number> atomic units (<number>,<number>,<number> USDC) because the seller asked for it"
+   }
+  }
+ ]
+}

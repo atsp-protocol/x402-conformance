@@ -2,6 +2,7 @@
 // @x402/express retry server behind the facilitator double on loopback, on Base Sepolia. C7's proxy answers the paid
 // request with 302 to a second loopback server on another port. Each client below pays through @x402/core's
 // x402HTTPClient with a loopback test signer (nothing holds value) and sends its paid request one way.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";

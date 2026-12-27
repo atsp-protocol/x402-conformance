@@ -1,0 +1,363 @@
+{
+ "schema": "x402-conformance.testbed-lessons/1",
+ "about": "Which project holds each lesson of docs/lessons.json, or why it can't be a case; which entries of docs/known-faults.json have no project, and which have one and can't show a difference between two releases of the suite, since the fault was not in a check. tests/test_testbed.py holds this file against both.",
+ "lessons": [
+  {
+   "lesson": "L1",
+   "projects": [
+    "serves-on-duplicate"
+   ]
+  },
+  {
+   "lesson": "L2",
+   "projects": [
+    "looks-at-the-chain",
+    "one-transfer-for-two"
+   ]
+  },
+  {
+   "lesson": "L3",
+   "projects": [
+    "old-fix-text-r3",
+    "old-fix-text-r9",
+    "old-fix-text-r12",
+    "old-fix-text-r20d",
+    "old-fix-text-r27",
+    "old-fix-text-x2"
+   ]
+  },
+  {
+   "lesson": "L4",
+   "projects": [
+    "forgets-at-a-restart"
+   ]
+  },
+  {
+   "lesson": "L5",
+   "projects": [
+    "names-it-on-duplicate"
+   ]
+  },
+  {
+   "lesson": "L6",
+   "projects": [
+    "buyer-sends-the-same-again"
+   ]
+  },
+  {
+   "lesson": "L7",
+   "projects": [
+    "race-of-copies"
+   ]
+  },
+  {
+   "lesson": "L8",
+   "projects": [
+    "shop-by-hand-post"
+   ]
+  },
+  {
+   "lesson": "L9",
+   "no_case": "The form of a report is held against the schema of the last release: no project of anybody's has a part in it."
+  },
+  {
+   "lesson": "L10",
+   "no_case": "Numbers on a page of ours moved. A run of a project shows nothing of them."
+  },
+  {
+   "lesson": "L11",
+   "no_case": "The pattern of a criterion of ours was too wide. No project is graded by it."
+  },
+  {
+   "lesson": "L12",
+   "no_case": "A test file of ours started its runs while it was loaded. No project can show that."
+  },
+  {
+   "lesson": "L13",
+   "no_case": "The example is held in its own test: two requests with one payment identifier, each with a payment of its own. Here forgets-the-identifier has the same fault in another shop."
+  },
+  {
+   "lesson": "L14",
+   "projects": [
+    "offers-anew-after-a-lost-answer"
+   ]
+  },
+  {
+   "lesson": "L15",
+   "no_case": "A buyer who hangs up while /verify is asked: the stories of the money have no such buyer yet. ts/test/example-lost-answer.test.ts plays him against the examples."
+  },
+  {
+   "lesson": "L16",
+   "no_case": "The stored answer went to whoever named the payment. R44 asks a shop that, and no project here has the fault yet: ts/test/example-lost-answer.test.ts holds the examples."
+  },
+  {
+   "lesson": "L17",
+   "no_case": "The fault was in an example of ours, which ended on a header it couldn't read. ts/test/example-strangers.test.ts holds it; the same fault in a payment service is payment-service-ends-on-an-empty-payment."
+  },
+  {
+   "lesson": "L18",
+   "projects": [
+    "never-settles"
+   ]
+  },
+  {
+   "lesson": "L19",
+   "projects": [
+    "payment-service-ends-on-an-empty-payment"
+   ]
+  },
+  {
+   "lesson": "L20",
+   "projects": [
+    "main-network-alone",
+    "post-alone-says-404"
+   ]
+  },
+  {
+   "lesson": "L21",
+   "projects": [
+    "paid-at-the-zero-address"
+   ]
+  },
+  {
+   "lesson": "L22",
+   "no_case": "Two sentences of one page said two things. A page is read, not run: tests/test_fix_page_rules.py."
+  },
+  {
+   "lesson": "L23",
+   "no_case": "A command on a page started a file that no release holds. The page is held by tests/test_buyer_pages.py."
+  },
+  {
+   "lesson": "L24",
+   "projects": [
+    "offers-anew-after-a-lost-answer"
+   ]
+  },
+  {
+   "lesson": "L25",
+   "projects": [
+    "offers-anew-after-a-lost-answer"
+   ]
+  },
+  {
+   "lesson": "L26",
+   "no_case": "A buyer who was never charged got no offer. Every sound shop here is held to that by rule 5 of the stories; the examples by ts/test/money-stories.test.ts."
+  },
+  {
+   "lesson": "L27",
+   "projects": [
+    "paid-tool-on-an-open-stream"
+   ]
+  },
+  {
+   "lesson": "L28",
+   "projects": [
+    "answer-breaks-off"
+   ]
+  },
+  {
+   "lesson": "L29",
+   "projects": [
+    "writes-its-own-receipt"
+   ]
+  },
+  {
+   "lesson": "L30",
+   "projects": [
+    "paid-at-the-zero-address"
+   ]
+  },
+  {
+   "lesson": "L31",
+   "projects": [
+    "large-header"
+   ]
+  },
+  {
+   "lesson": "L32",
+   "projects": [
+    "main-network-alone"
+   ]
+  },
+  {
+   "lesson": "L33",
+   "projects": [
+    "buyer-sends-the-same-again"
+   ]
+  },
+  {
+   "lesson": "L34",
+   "no_case": "The Action's comment on a pull request: there is no project that a run could be made of."
+  },
+  {
+   "lesson": "L35",
+   "projects": [
+    "forgets-the-identifier"
+   ]
+  },
+  {
+   "lesson": "L36",
+   "projects": [
+    "race-of-copies"
+   ]
+  },
+  {
+   "lesson": "L37",
+   "projects": [
+    "holds-a-lock"
+   ]
+  },
+  {
+   "lesson": "L38",
+   "no_case": "The record of the payment-record example and its lock: held by its own tests, which start two of them. holds-a-lock is the probe's side of it."
+  },
+  {
+   "lesson": "L39",
+   "no_case": "An environment of `x402conf parity`, which no project has a part in."
+  },
+  {
+   "lesson": "L40",
+   "no_case": "New checks were handed over without a run by their command. The rule is this folder's own: every project is run by the one command of its kind."
+  },
+  {
+   "lesson": "L41",
+   "no_case": "It takes a shop behind TLS with a certificate of its own, and a run that listens on the wire: ts/test/https-senders.test.ts does both."
+  },
+  {
+   "lesson": "L42",
+   "projects": [
+    "long-error",
+    "at-an-ipv6-address"
+   ]
+  },
+  {
+   "lesson": "L43",
+   "no_case": "The pause between two requests is counted at the suite's own side: ts/test/pace.test.ts and tests/test_maintainer_facilitator.py."
+  },
+  {
+   "lesson": "L44",
+   "projects": [
+    "takes-two-headers"
+   ]
+  },
+  {
+   "lesson": "L45",
+   "no_case": "A sentence of the matrix page about hosted services: no project is run for it."
+  },
+  {
+   "lesson": "L46",
+   "projects": [
+    "takes-the-buyers-price",
+    "paid-tool-never-answers"
+   ]
+  },
+  {
+   "lesson": "L47",
+   "no_case": "Sixteen ways to say that nothing was bought: one table in ts/test/client-said.test.ts, and not sixteen projects."
+  },
+  {
+   "lesson": "L48",
+   "no_case": "A job of our CI had not installed two packages. No project can show that."
+  },
+  {
+   "lesson": "L49",
+   "no_case": "Two workflows copied an example without its package. No project can show that."
+  },
+  {
+   "lesson": "L50",
+   "no_case": "A shop that names the payment once and offers anew to the next request: ts/test/pending.test.ts holds each of its ways. buyer-comes-back-late has the warning itself."
+  },
+  {
+   "lesson": "L51",
+   "no_case": "The guard of our own examples handed on a word that undid its decision: ts/test/examples-open-payment.test.ts holds it, and the money stories of every example."
+  },
+  {
+   "lesson": "L52",
+   "no_case": "Two shops that start on one file in the same moment: ts/test/payment-file.test.ts holds the order of steps that lost a line."
+  },
+  {
+   "lesson": "L53",
+   "projects": [
+    "another-spelling",
+    "buyer-writes-one-nonce-two-ways"
+   ]
+  },
+  {
+   "lesson": "L54",
+   "projects": [
+    "old-fix-text-r3",
+    "old-fix-text-r9",
+    "old-fix-text-r12",
+    "old-fix-text-r20d",
+    "old-fix-text-r27"
+   ]
+  },
+  {
+   "lesson": "L55",
+   "no_case": "What a run writes into its own file is no answer of a project: ts/test/request-log.test.ts reads that file for the signature."
+  },
+  {
+   "lesson": "L56",
+   "projects": [
+    "batch-checks-the-voucher"
+   ]
+  },
+  {
+   "lesson": "L57",
+   "projects": [
+    "upfront",
+    "upfront-says-nothing-of-the-money"
+   ]
+  },
+  {
+   "lesson": "L58",
+   "no_case": "A run that ends with its caller has no result to compare: ts/test/cut-off.test.ts hangs up on each server, as a program of its own."
+  },
+  {
+   "lesson": "L59",
+   "no_case": "The fault is in how a maintainer run waits for a container: tests/test_maintainer_run.py plays docker's port in front of a slow server."
+  }
+ ],
+ "known_faults_without_a_project": {
+  "K13": "Advice on a page, mended for 2.1.0. What a shop built from it does is held by old-fix-text-r3 to r27.",
+  "K14": "Three workflow files that GitHub refused: no project, and no run of a check.",
+  "K16": "P10 warns of every manifest that is served by http, as all are on loopback, so a row can't tell this warning from that one. tests/test_named_prices.py holds the entry without an address.",
+  "K19": "One number in a fix text for a payment service. The rule it speaks of, F20, is not asked by the command that a service here is run with.",
+  "K45": "It takes a shop behind TLS with a certificate of its own, and somebody who listens on the wire: ts/test/https-senders.test.ts.",
+  "K48": "Three sentences on pages of ours: read, and not run.",
+  "K53": "The addresses our examples were paid at. Here test_nothing_in_it_is_anybodys_real_code_or_address holds the folder to its own.",
+  "K54": "What a shared case may hold: `--share` writes a file of its own that no row looks at.",
+  "K55": "The Action's comment on a pull request: there is no run of a project behind it.",
+  "K56": "An environment of `x402conf parity`, which no project has a part in.",
+  "K57": "The pause between two requests is counted at the suite's own side, off loopback: ts/test/pace.test.ts.",
+  "K59": "The fault was in six texts of the fix page: ts/test/fix-texts-run.test.ts builds a shop for each text that does its words and nothing more.",
+  "K60": "The file that a run writes for its maker is no answer of a project: ts/test/request-log.test.ts looks for the signature in it.",
+  "K61": "A payment service that keeps the first request it was asked about at /verify: tests/test_offline.py runs both services against F11.",
+  "K66": "A price that is no whole number: ts/test/nonsense-price.test.ts builds a shop for each of seven such prices.",
+  "K67": "Several payments of one payer that come together: ts/test/one-balance.test.ts has the shop with the fault.",
+  "K68": "It needs a Permit2 offer: ts/test/preempt.test.ts has the shop with the fault.",
+  "K70": "It takes a sound shop that falls silent at one counted request, another count for each check and release: ts/test/no-word-checks.test.ts puts a door in front of a sound shop and has it answer nothing, an error or a limit at just that request.",
+  "K71": "It takes a sound shop that falls silent at one counted request, another count for each check and release: ts/test/no-word-checks.test.ts puts a door in front of a sound shop and has it answer nothing, an error or a limit at just that request.",
+  "K72": "It takes a sound shop that falls silent at one counted request, another count for each check and release: ts/test/no-word-checks.test.ts puts a door in front of a sound shop and has it answer nothing, an error or a limit at just that request.",
+  "K73": "An empty 2xx to a payment that comes again, which a shop here would have to give at the one request that decides: ts/test/no-word-checks.test.ts and ts/test/retry.test.ts put it in front of a sound shop.",
+  "K79": "A door that answers the one payment for other terms, or the one odd spelling, with an error, a limit or silence, in front of a sound shop: ts/test/binding-no-word.test.ts.",
+  "K87": "What a check is called on its page and in the report, normative or resilience: no run differs by it. tests/test_traceability.py holds the word.",
+  "K91": "It takes a server that cuts the connection of a first payment before it asks for the settlement, or that gives no word to a spent Permit2 payment, each at the one request that decides: ts/test/no-word-released.test.ts puts a door in front of a sound shop that does it there.",
+  "K92": "F21 asks a payment service on Solana; the projects' payment service that is held by that command settles on EVM, and the build with this fault is in tests/test_offline.py",
+  "K93": "it takes a payment service that reads the payer's own terms; the build with this fault is run by tests/test_facilitator_command.py",
+  "K94": "It takes a caller that hangs up in the middle of its request, and then the program ends: there is no result of a run to compare. ts/test/cut-off.test.ts hangs up on each server, as a program of its own.",
+  "K95": "No project is asked by it: it is how the parity command makes its own Python environment. tests/test_parity.py looks at that environment.",
+  "K96": "It takes a program, or a web page, beside the run that speaks to the suite's own relay, and no project's result differs by it. ts/test/upstream.test.ts asks such a relay for another host."
+ },
+ "known_faults_that_no_row_differs_by": {
+  "K36": "The fault was in our advice. The shop that follows it is the same shop on every release, and the book shows it on each.",
+  "K37": "The fault was in six fix texts. The shops that follow them show what they do on every release alike.",
+  "K39": "The fault was in an example of ours; the shop here has it on every release.",
+  "K42": "The command for a buyer doesn't ask R20b by itself: ts/test/retry.test.ts holds the fault.",
+  "K49": "The fault was in five examples of ours; the shop here has it on every release.",
+  "K50": "The fault was in shops that we publish to copy; the shop here has it on every release.",
+  "K51": "The fault was in shops that we publish to copy; R31 failed such a shop on that release already.",
+  "K52": "The fault was in two examples of ours; the shop here has it on every release.",
+  "K58": "The fault was in an example of ours; the shop here forgets at a restart on every release."
+ }
+}

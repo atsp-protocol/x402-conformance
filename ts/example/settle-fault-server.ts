@@ -1,3 +1,4 @@
+// It shows ONE point. A shop that sells takes examples/payment-record, which keeps the answer that was paid for.
 // A resource server for R25, a failure after a successful settlement, on @x402/core's x402HTTPResourceServer with the
 // exact scheme on Solana devnet or Base Sepolia. One paid GET route, /paid ($0.01), and its fault hook: POST /fault on
 // the same loopback server makes the next step after a settlement fail (its record write, in a real server), once.
@@ -11,6 +12,8 @@ import { HTTPFacilitatorClient, x402HTTPResourceServer, x402ResourceServer } fro
 import type { HTTPAdapter } from "@x402/core/server";
 import { ExactSvmScheme } from "@x402/svm/exact/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
+import { keepOpen } from "./open-payments.js";
+import { payToFor } from "./pay-to.js";
 
 export const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 export const BASE_SEPOLIA = "eip155:84532";
@@ -21,14 +24,14 @@ export interface SettleFaultServer { base: string; url: string; hook: string; se
 
 export async function startSettleFaultServer(facilitatorUrl: string, fault: SettleFault = "", network = BASE_SEPOLIA,
     port = 0): Promise<SettleFaultServer> {
-  const rs = new x402ResourceServer(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 }));
+  const rs = new x402ResourceServer(keepOpen(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 })));
   const evm = network === BASE_SEPOLIA;
   if (evm) rs.register(BASE_SEPOLIA, new ExactEvmScheme());
   else rs.register(network as `${string}:${string}`, new ExactSvmScheme());
   const accepts = evm
-    ? { scheme: "exact", network: BASE_SEPOLIA, payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+    ? { scheme: "exact", network: BASE_SEPOLIA, payTo: payToFor(BASE_SEPOLIA),
       price: { asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", amount: "10000", extra: { name: "USDC", version: "2" } } }
-    : { scheme: "exact", network, payTo: "11111111111111111111111111111112",
+    : { scheme: "exact", network, payTo: payToFor(network),
       price: { asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", amount: "10000" } };
   const app = new x402HTTPResourceServer(rs, { "GET /paid": { accepts, description: "settle fault example" } } as any);
   await app.initialize();
@@ -55,7 +58,7 @@ export async function startSettleFaultServer(facilitatorUrl: string, fault: Sett
       if (r.type === "no-payment-required") return send(404, {}, { error: "not found" });
       if (r.type === "payment-error") return send(r.response.status, r.response.headers, r.response.body);
       const s: any = await app.processSettlement(r.paymentPayload, r.paymentRequirements, r.declaredExtensions);
-      if (!s?.success) return send(402, {}, { error: String(s?.errorReason ?? "settlement failed") });
+      if (!s?.success) return send(402, s?.headers ?? {}, { error: String(s?.errorReason ?? "settlement failed") });
       // The next step after the settlement: here it fails once when the hook armed it.
       const failed = out.armed;
       out.armed = false;

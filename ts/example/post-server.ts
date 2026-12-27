@@ -1,3 +1,4 @@
+// It shows ONE point. A shop that sells takes examples/payment-record, which keeps the answer that was paid for.
 // A resource server whose paid route accepts only POST with a JSON body, like a JSON-RPC endpoint (XC-145). It is the
 // example server's x402 set-up (@x402/core's x402HTTPResourceServer, exact on Solana devnet or Base Sepolia) on
 // "POST /paid". A POST without a JSON object body is refused with 400 before any payment handling, so a probe that
@@ -11,19 +12,21 @@ import type { HTTPAdapter } from "@x402/core/server";
 import { ExactSvmScheme } from "@x402/svm/exact/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { BASE_SEPOLIA, DEVNET } from "./server.js";
+import { keepOpen } from "./open-payments.js";
+import { payToFor } from "./pay-to.js";
 
 export interface SeenRequest { method: string; path: string; jsonBody: boolean; paid: boolean }
 
-export async function startPostServer(facilitatorUrl: string, network = DEVNET, getAnswer: 200 | 405 = 200):
+export async function startPostServer(facilitatorUrl: string, network = DEVNET, getAnswer: 200 | 405 = 200, port = 0):
     Promise<{ url: string; seen: SeenRequest[]; close(): Promise<void> }> {
-  const rs = new x402ResourceServer(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 }));
+  const rs = new x402ResourceServer(keepOpen(new HTTPFacilitatorClient({ url: facilitatorUrl, timeoutMs: 3000 })));
   const evm = network === BASE_SEPOLIA;
   if (evm) rs.register(BASE_SEPOLIA, new ExactEvmScheme());
   else rs.register(network as `${string}:${string}`, new ExactSvmScheme());
   const accepts = evm
-    ? { scheme: "exact", network: BASE_SEPOLIA, payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+    ? { scheme: "exact", network: BASE_SEPOLIA, payTo: payToFor(BASE_SEPOLIA),
       price: { asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", amount: "10000", extra: { name: "USDC", version: "2" } } }
-    : { scheme: "exact", network, payTo: "11111111111111111111111111111112",
+    : { scheme: "exact", network, payTo: payToFor(network),
       price: { asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", amount: "10000" } };
   const app = new x402HTTPResourceServer(rs, { "POST /paid": { accepts: accepts as any, description: "a POST-only paid route" } });
   await app.initialize();
@@ -31,7 +34,7 @@ export async function startPostServer(facilitatorUrl: string, network = DEVNET, 
   const server = http.createServer(async (rq, res) => {
     const url = new URL(rq.url ?? "/", `http://${rq.headers.host ?? "127.0.0.1"}`);
     const chunks: Buffer[] = [];
-    for await (const c of rq) chunks.push(c as Buffer);
+    try { for await (const c of rq) chunks.push(c as Buffer); } catch { return; }   // its sender is gone, and there is nobody to answer
     let parsed: unknown = undefined;
     try { parsed = chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : undefined; } catch { parsed = undefined; }
     const jsonBody = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
@@ -72,7 +75,7 @@ export async function startPostServer(facilitatorUrl: string, network = DEVNET, 
       send(500, {}, { error: String(e).slice(0, 200) });
     }
   });
-  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  await new Promise<void>((ok) => server.listen(port, "127.0.0.1", ok));
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/paid`, seen,
     close: () => new Promise((ok) => { server.closeAllConnections(); server.close(() => ok()); }),

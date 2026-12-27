@@ -29,7 +29,7 @@ after(async () => { setPaidTier(null); await double.close(); for (const s of ser
 let loseNext = 0;
 const facilitator = await listen(async (q, r) => {
   const parts = [];
-  for await (const c of q) parts.push(c);
+  try { for await (const c of q) parts.push(c); } catch { return; }
   const a = await fetch(double.url + q.url, { method: q.method, headers: { "content-type": "application/json" },
     body: q.method === "GET" ? undefined : Buffer.concat(parts) }).catch(() => null);
   if (!a || (q.url === "/settle" && loseNext > 0 && loseNext--)) return void q.socket.destroy();
@@ -196,10 +196,11 @@ test("a container that stops before the settlement charges nothing", async () =>
 });
 
 test("the paid tool passes X2 and the paid route passes R2 and R28", async () => {
-  await fresh({ facilitatorTimeoutMs: 1_000 }, double.url);
+  // longer than the second for which the double holds a lone payment (ts/src/hold.ts); the hosted tool gives it 15 s
+  await fresh({ facilitatorTimeoutMs: 2_000 }, double.url);
   const open = await listen(async (q, r) => {   // the front, as a caller reaches it
     const parts = [];
-    for await (const c of q) parts.push(c);
+    try { for await (const c of q) parts.push(c); } catch { return; }
     const a = await containerFetch(new Request(`https://front.invalid${q.url}`, { method: q.method, headers: q.headers,
       ...(parts.length ? { body: Buffer.concat(parts) } : {}) }), container, { answerTimeoutMs: 10_000 });
     const headers = Object.fromEntries(a.headers);

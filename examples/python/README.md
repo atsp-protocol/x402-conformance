@@ -2,7 +2,9 @@
 
 `fastapi_server.py` is a stock FastAPI resource server: the upstream x402 Python SDK's payment middleware with its
 defaults. It takes its facilitator from `X402_FACILITATOR_URL`, the network from `EXAMPLE_NETWORK` (Solana devnet by
-default, or `eip155:84532`) and its port from `PORT`. CI runs the pytest plugin against it.
+default, or `eip155:84532`) and its port from `PORT`. It is paid at the
+address in `PAY_TO_SOLANA` or, on Base Sepolia, `PAY_TO_EVM`; without one it makes a new address at each start, keeps its key in
+a file in the temporary folder and names both on stderr (`pay_to.py`). CI runs the pytest plugin against it.
 
 Mount the same middleware in your own app and hand it the facilitator the suite gives you:
 

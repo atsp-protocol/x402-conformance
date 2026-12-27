@@ -60,11 +60,11 @@
     "extra_required_signer": {
      "verify": {
       "isValid": false,
-      "invalidReason": "smart_wallet_unexpected_signer"
+      "invalidReason": "<text, 30 characters>"
      },
      "settle": {
       "success": false,
-      "errorReason": "smart_wallet_unexpected_signer",
+      "errorReason": "<text, 30 characters>",
       "transaction": "<redacted>",
       "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
      }

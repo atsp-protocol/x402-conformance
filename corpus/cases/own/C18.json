@@ -1,0 +1,47 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "An offer of 5 atomic units is paid for exactly that amount, or declined with the right price",
+ "fix": "docs/FIXES.md#c18",
+ "failed_ids": [
+  "C18"
+ ],
+ "regression": {
+  "control": "ts:C18 control: the stock client pays exactly 5 atomic units",
+  "faulty": "ts:C18 catches a client that rounds the amount up",
+  "expect_failed": [
+   "C18"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "C18",
+   "check": "An offer of 5 atomic units is paid for exactly that amount, or declined with the right price",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "ordinary_offer": "<text, 5 characters>",
+    "offer": "<text, 1 characters>",
+    "requests": 1,
+    "payments": [
+     {
+      "signed": "<text, 5 characters>",
+      "accepted": "<text, 5 characters>"
+     }
+    ],
+    "handed_back": "<text, 26 characters>",
+    "error": "the client sent a payment of <number> atomic units, and the seller asked for 5"
+   }
+  }
+ ]
+}

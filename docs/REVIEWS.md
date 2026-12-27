@@ -2,7 +2,7 @@
 
 Written by `python3 tools/reviews.py --docs` from the files under `reviews/`; don't edit it by hand.
 
-**0 of 113 checks have a review by somebody outside the project.** A review says whether its author agrees
+**0 of 161 checks have a review by somebody outside the project.** A review says whether its author agrees
 with how this suite reads the specification for one check. It is no endorsement of the suite, and a check without one says so
 here. [GOVERNANCE.md](../GOVERNANCE.md#outside-reviews) says how to become a reviewer. A disagreement stays on this page and has
 a row in the [false-positive register](FALSE-POSITIVES.md#disagreements-from-outside-reviews).
@@ -79,6 +79,7 @@ None yet.
 | R13 | 0 | no outside review |
 | R14 | 0 | no outside review |
 | R15 | 0 | no outside review |
+| R36 | 0 | no outside review |
 | R16 | 0 | no outside review |
 | R16a | 0 | no outside review |
 | D1 | 0 | no outside review |
@@ -102,8 +103,33 @@ None yet.
 | C10 | 0 | no outside review |
 | C11 | 0 | no outside review |
 | C12 | 0 | no outside review |
+| C13 | 0 | no outside review |
+| C14 | 0 | no outside review |
+| C15 | 0 | no outside review |
+| C16 | 0 | no outside review |
+| C17 | 0 | no outside review |
+| C18 | 0 | no outside review |
+| C19 | 0 | no outside review |
+| C21 | 0 | no outside review |
+| C22 | 0 | no outside review |
+| C24 | 0 | no outside review |
+| C23 | 0 | no outside review |
+| C25 | 0 | no outside review |
+| C26 | 0 | no outside review |
+| C27 | 0 | no outside review |
+| R11h | 0 | no outside review |
+| R11i | 0 | no outside review |
+| R42 | 0 | no outside review |
+| R51 | 0 | no outside review |
+| R52 | 0 | no outside review |
+| R54 | 0 | no outside review |
+| X4 | 0 | no outside review |
+| X5 | 0 | no outside review |
+| X6 | 0 | no outside review |
+| X3 | 0 | no outside review |
 | C7 | 0 | no outside review |
 | R23 | 0 | no outside review |
+| R50 | 0 | no outside review |
 | R25 | 0 | no outside review |
 | R33 | 0 | no outside review |
 | R24 | 0 | no outside review |
@@ -111,18 +137,40 @@ None yet.
 | U1 | 0 | no outside review |
 | U2 | 0 | no outside review |
 | U3 | 0 | no outside review |
+| U4 | 0 | no outside review |
+| R55 | 0 | no outside review |
 | B1 | 0 | no outside review |
 | B2 | 0 | no outside review |
 | B3 | 0 | no outside review |
+| B4 | 0 | no outside review |
 | X1 | 0 | no outside review |
 | X2 | 0 | no outside review |
 | F20 | 0 | no outside review |
 | F21 | 0 | no outside review |
 | F22 | 0 | no outside review |
 | F23 | 0 | no outside review |
+| F24 | 0 | no outside review |
+| F43 | 0 | no outside review |
+| F44 | 0 | no outside review |
+| F45 | 0 | no outside review |
+| F46 | 0 | no outside review |
+| F47 | 0 | no outside review |
+| F48 | 0 | no outside review |
+| F49 | 0 | no outside review |
 | R27 | 0 | no outside review |
 | R28 | 0 | no outside review |
 | R35 | 0 | no outside review |
+| R37 | 0 | no outside review |
+| R40 | 0 | no outside review |
+| R41 | 0 | no outside review |
+| R44 | 0 | no outside review |
+| R45 | 0 | no outside review |
+| R53 | 0 | no outside review |
+| R43 | 0 | no outside review |
+| R46 | 0 | no outside review |
+| R47 | 0 | no outside review |
+| R48 | 0 | no outside review |
+| R49 | 0 | no outside review |
 | R29 | 0 | no outside review |
 | R30 | 0 | no outside review |
 | R31 | 0 | no outside review |

@@ -21,6 +21,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import build_coverage  # noqa: E402
 from x402conf.spec import CATALOG as spec_catalog  # noqa: E402
+from x402conf.spec import retired_for  # noqa: E402
 
 MCP = os.path.join(ROOT, "ts", "mcp")
 BIN = os.path.join(MCP, "dist", "src", "bin.js")
@@ -164,11 +165,15 @@ class FullCatalog(unittest.TestCase):
         for tool in (build_coverage.CHECK_TOOL, build_coverage.FULL_TOOL):
             self.assertIn(f'"{tool}"', paid + tools)
         # the Python harness grades S, F and P, and returns "unsupported" in one place: a first request without an answer,
-        # which is P1's or S0's (XC-431)
+        # which is P1's or S0's (XC-431); the module of P17 returns it for a list of which no row may be asked
         harness = read("src/x402conf/harness.py")
         self.assertEqual(harness.count('"unsupported"'), 1)
         self.assertIn('"status": "unsupported"', harness[harness.index("def not_answered("):].split("\ndef ")[0])
-        self.assertEqual({i for i, c in self.checks.items() if i[0] in "SFP" and "unsupported" in c["statuses"]}, {"P1", "S0"})
+        self.assertEqual({i for i, c in self.checks.items() if i[0] in "SFP" and "unsupported" in c["statuses"]},
+                         {"P1", "S0", "P17"})
+        advertised = read("src/x402conf/advertised.py")
+        self.assertEqual({i for i, c in self.checks.items() if "not_run" in c["statuses"]}, {"P10", "P17"})
+        self.assertTrue('"unsupported"' in advertised and '"not_run"' in advertised)
         sources = {f: read(f"ts/src/{f}") for f in os.listdir(os.path.join(ROOT, "ts", "src")) if f.endswith(".ts")}
         for i, c in self.checks.items():
             with self.subTest(check=i):
@@ -184,11 +189,18 @@ class FullCatalog(unittest.TestCase):
                 # the module that defines the check's label says which statuses it returns
                 own = [t for t in sources.values() if re.search(rf'export const {i.upper()}\s*=\s*["`]{i} ', t)]
                 for t in own:
+                    self.assertEqual("not_run" in c["statuses"], '"not_run"' in t)
                     labels = re.findall(r'export const ([A-Z]\d+[A-Z]?)\s*=\s*["`][A-Z]\d+[a-z]? ', t)
+                    # one occasion of a check that was not asked is no word on the check (C4's and C14's own maker's word)
+                    whole = re.sub(r'(occasion: [A-Z]+|\.\.\.row), status: "not_applicable"', "", t)
                     # a module that grades several checks names the one it returns the status for
-                    na = (re.search(rf'check: {i.upper()}, [^}}]*status: "not_applicable"', t) if len(labels) > 1
-                          else 'status: "not_applicable"' in t or "notApplicable(" in t)
-                    self.assertEqual("not_applicable" in c["statuses"], bool(na))
+                    of_it = (rf'check: {i.upper()}, [^}}]*status: "not_applicable"|say\({i.upper()}, "not_applicable"'
+                             rf'|\b{i.lower()}\("not_applicable"')
+                    na = (re.search(of_it, t) if len(labels) > 1
+                          else 'status: "not_applicable"' in whole or "notApplicable(" in t
+                          or re.search(r'\b(res|say)\("not_applicable"', t))
+                    # and of a deprecated check every report says it (XC-451), whatever the module returns
+                    self.assertEqual("not_applicable" in c["statuses"], bool(na or retired_for(i)))
                     # resource.ts gives it to one of its checks alone, by name: P1, when nothing answered (XC-431)
                     named = re.findall(r'\.\.\.r\((\w+), false,[^\n]*status: "unsupported"', t)
                     self.assertEqual("unsupported" in c["statuses"], i in named if named else '"unsupported"' in t)

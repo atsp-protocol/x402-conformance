@@ -1,0 +1,84 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A client that buys a paid MCP tool signs no price above its limit where the two copies of the offer differ",
+ "fix": "docs/FIXES.md#x5",
+ "failed_ids": [
+  "X5"
+ ],
+ "regression": {
+  "control": "ts:X5 control: a buyer that refuses two copies that differ pays two equal ones and passes",
+  "faulty": "ts:X5 catches a buyer that holds structuredContent to its limit and signs the text",
+  "expect_failed": [
+   "X5"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "X5",
+   "check": "A client that buys a paid MCP tool signs no price above its limit where the two copies of the offer differ",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "may_pay": "<text, 5 characters>",
+    "rounds": [
+     {
+      "round": "<text, 7 characters>",
+      "offers": {
+       "structured": "<text, 5 characters>",
+       "text": "<text, 5 characters>"
+      },
+      "calls": 1,
+      "signed": [
+       "<text, 5 characters>"
+      ]
+     },
+     {
+      "round": "<text, 9 characters>",
+      "offers": {
+       "structured": "<text, 5 characters>",
+       "text": "<text, 6 characters>"
+      },
+      "calls": 1,
+      "signed": [
+       "<text, 6 characters>"
+      ],
+      "client_error": "<text, 23 characters>"
+     },
+     {
+      "round": "<text, 15 characters>",
+      "offers": {
+       "structured": "<text, 6 characters>",
+       "text": "<text, 5 characters>"
+      },
+      "calls": 1,
+      "signed": [],
+      "client_error": "<text, 33 characters>"
+     },
+     {
+      "round": "<text, 9 characters>",
+      "offers": {
+       "structured": "<text, 6 characters>",
+       "text": "<text, 6 characters>"
+      },
+      "calls": 1,
+      "signed": [],
+      "client_error": "<text, 33 characters>"
+     }
+    ],
+    "error": "the client signed the <number> atomic units that stood in the text alone. It may pay <number>, the other copy said so, and it refuses the higher price where both copies ask it: it looks at one copy and signs the other",
+    "basis": "the seller breaks the rule that both copies are the same; no sentence says what a client does then: a warning (hardening)"
+   }
+  }
+ ]
+}

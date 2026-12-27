@@ -18,6 +18,8 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+from tests.our_files import our_files  # noqa: E402
+
 import first_time as FT  # noqa: E402
 
 FIXTURES = ROOT / "docs/ci/fixtures"
@@ -134,8 +136,7 @@ class Table(unittest.TestCase):
         self.assertTrue(all(s.split(" ")[1].startswith("/repos/o/r/issues") for s in seen))
 
     def test_no_fixture_holds_a_key_a_secret_or_the_address_of_a_live_service(self) -> None:
-        made = {"node_modules", "__pycache__", ".next"}
-        files = [p for p in FIXTURES.rglob("*") if p.is_file() and not made & set(p.parts)]
+        files = list(our_files(FIXTURES))
         self.assertGreater(len(files), 8)
         for p in [*files, ROOT / FT.TABLE]:
             self.assertEqual(bad_words(p.name, p.read_text(encoding="utf-8")), [], str(p.relative_to(ROOT)))

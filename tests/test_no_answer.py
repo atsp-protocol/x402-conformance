@@ -63,9 +63,9 @@ class Silent:
 
 
 def nobody() -> str:
-    """An address on which nothing listens."""
-    with socket.create_server(("127.0.0.1", 0)) as s:
-        return f"http://127.0.0.1:{s.getsockname()[1]}"
+    """An address on which nothing listens. No program is handed port 1 by chance, and it refuses on every system: macOS
+    says nothing at all on a port that is bound and not listening."""
+    return "http://127.0.0.1:1"
 
 
 def run(*args: str) -> tuple[int, dict[str, Any], str]:

@@ -40,13 +40,14 @@ RELEASE, CATALOGUE = "2.0.0", "ea0db43eccccf8bd5d543f89dea5668e098c49b7e416dd2f4
 # these bundles don't change with it.
 MEMBERS = {"tool", "schema", "evidence", "versions", "provenance", "run_at", "mode", "via", "kind", "target", "results"}
 MEMBERS |= {"checks", "pacing", "summary", "links", "http", "ms"}
+LINKS = {"badge", "ci_file", "contribute", "corpus", "fixes", "repo", "using"}   # inside `links` too: a link of tomorrow
 COMMIT, AT = "0" * 40, "2026-12-23T00:00:00Z"
 EVM = {
     "scheme": "exact",
     "network": "eip155:84532",
     "amount": "10000",
     "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-    "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+    "payTo": "0x789Df09f16803E86c01b6DF944eDB852504a1510",
     "maxTimeoutSeconds": 60,
     "extra": {"name": "USDC", "version": "2"},
 }
@@ -127,15 +128,22 @@ def sums(folder: Path) -> None:
     (folder / "SHA256SUMS").write_text("".join(f"{sha((folder / n).read_bytes())}  {n}\n" for n in names), encoding="utf-8")
 
 
+def only_the_format(doc: dict[str, Any]) -> dict[str, Any]:
+    """The report without what a later release adds, at its top, in each address's own report and inside `links`."""
+    for part in (doc, *(r for r in doc.get("results", []) if isinstance(r, dict) and "checks" in r)):
+        for name in set(part) - MEMBERS:
+            del part[name]
+        for name in set(part.get("links") or {}) - LINKS:
+            del part["links"][name]
+    return doc
+
+
 def write(folder: Path, report: str, log: str) -> None:
     folder.mkdir(parents=True)
     log_raw = log.encode()
     (folder / "run.jsonl").write_bytes(log_raw)
     report = re.sub(r'"log_sha256": ?"[0-9a-f]{64}"', f'"log_sha256": "{sha(log_raw)}"', report)
-    doc = json.loads(report)
-    for part in (doc, *(r for r in doc.get("results", []) if isinstance(r, dict) and "checks" in r)):
-        for name in set(part) - MEMBERS:
-            del part[name]
+    doc = only_the_format(json.loads(report))
     (folder / "run.json").write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
     sums(folder)
 

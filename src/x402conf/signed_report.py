@@ -56,7 +56,7 @@ def to_sign(folder: str, asked: Mapping[str, str]) -> tuple[list[str], list[str]
         bad += [f"{name}: {p}" for p in block_problems(doc)]
         files.append(path)
     if not files and not bad:
-        bad.append("this run was asked for no report: set resource-url, resources or facilitators")
+        bad.append("this run was asked for no report: set resource-url, resources, advertised or facilitators")
     return ([] if bad else files), bad
 
 

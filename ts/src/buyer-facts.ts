@@ -18,7 +18,10 @@ export interface BuyerFacts {
   failed_call: StateOf;
 }
 export const REPEATED = ["R2", "R20b", "R35"] as const;
-export const FAILED_CALL = ["R15", "R33"] as const;
+export const FAILED_CALL = ["R36", "R33"] as const;
+// Named still, for a program built for an older version (XC-385): until 2.2.0 failed_call named R15, and R36 took its place (XC-451).
+// A deprecated check decides nothing: here it says not_tested whatever it found, and no state is made from it.
+const NAMED_STILL = ["R15"] as const;
 
 let hosted = false;
 /** The hosted service says so of itself, once, when it starts under its own public address (ts/mcp/src/http.ts). No option of a
@@ -53,7 +56,7 @@ function offerFact(offer: unknown, version: unknown): OfferFact {
 }
 
 /** One state for each named check, and one for them all. A check that stands twice passed only when it passed twice. */
-function stateOf(ids: readonly string[], results: { check: string; pass: boolean; status?: string }[]): StateOf {
+function stateOf(ids: readonly string[], results: { check: string; pass: boolean; status?: string }[], still: readonly string[] = []): StateOf {
   const by_check: Record<string, State> = {};
   for (const id of ids) {
     const said = results.filter((r) => r.check.split(" ")[0].replace(/:$/, "") === id)
@@ -61,7 +64,9 @@ function stateOf(ids: readonly string[], results: { check: string; pass: boolean
     by_check[id] = said.includes("failed") ? "failed" : said.length && said.every((s) => s === "passed") ? "passed" : "not_tested";
   }
   const all = Object.values(by_check);
-  return { state: all.includes("failed") ? "failed" : all.every((s) => s === "passed") ? "passed" : "not_tested", by_check };
+  const state: State = all.includes("failed") ? "failed" : all.every((s) => s === "passed") ? "passed" : "not_tested";
+  for (const id of still) by_check[id] = "not_tested";
+  return { state, by_check };
 }
 
 /** `required` is the decoded PaymentRequired of the 402 that was read, or nothing when none was. */
@@ -70,5 +75,5 @@ export function buyerFacts(results: { check: string; pass: boolean; status?: str
   return { reported_by: hosted ? "hosted" : "self_reported",
     offers: Array.isArray(pr.accepts) ? pr.accepts.map((a) => offerFact(a, pr.x402Version)) : "not_tested",
     ...(manifestSha256 && /^[0-9a-f]{64}$/.test(manifestSha256) ? { manifest_sha256: manifestSha256 } : {}),
-    repeated_payment: stateOf(REPEATED, results), failed_call: stateOf(FAILED_CALL, results) };
+    repeated_payment: stateOf(REPEATED, results), failed_call: stateOf(FAILED_CALL, results, NAMED_STILL) };
 }

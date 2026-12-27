@@ -7,7 +7,10 @@ import json
 import shutil
 import subprocess
 import sys
+import threading
+import time
 import unittest
+import unittest.mock
 from pathlib import Path
 from typing import Any
 
@@ -144,6 +147,33 @@ class Replay(unittest.TestCase):
             found = B.replay({mine: case, other: self.cases[other]}, "faulty")
             self.assertEqual(len(found), 1, found)
             self.assertTrue(found[0].startswith(f"{mine}: {mine[4:-5]} no longer fails on"), found)
+
+    def test_files_that_run_side_by_side_answer_for_themselves_alone(self) -> None:
+        """No file is run here: each answers late or early, one says no, and the replay names that one's cases."""
+        node = {n: c for n, c in self.cases.items() if c["regression"]["control"].startswith("ts:")}
+        titles = {n: c["regression"]["control"][3:] for n, c in node.items()}
+        red = B.ts_file(titles["own/C2.json"])
+        now, most, lock, asked = 0, 0, threading.Lock(), []
+
+        def answers(file: str, wanted: list[str]) -> tuple[set[str], list[Any], str]:
+            nonlocal now, most
+            with lock:
+                now, most = now + 1, max(most, now + 1)
+                asked.append(file)
+                late = len(asked) % 3
+            time.sleep(0.01 * late)
+            with lock:
+                now -= 1
+            return (set() if file == red else set(wanted)), [], f"the output of {file}"
+
+        with unittest.mock.patch.object(B, "run_ts", answers):
+            found = B.replay(node, "control")
+        mine = sorted(n for n, t in titles.items() if B.ts_file(t) == red)
+        self.assertEqual(sorted(x.split(":")[0] for x in found), mine)
+        self.assertTrue(all(x.endswith(f"the output of {red}") for x in found), found)
+        self.assertEqual(len(asked), len(set(asked)), "each file once")
+        self.assertEqual(set(asked), {B.ts_file(t) for t in titles.values()}, "and none left out")
+        self.assertEqual(most, B.SIDE_BY_SIDE)
 
     def test_the_passing_control_of_each_named_check_still_passes(self) -> None:
         self.assertEqual(B.replay(self.cases, "control"), [])

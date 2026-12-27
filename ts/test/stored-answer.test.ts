@@ -1,5 +1,6 @@
 // XC-398: R2 and R35 accept a resent payment that is answered from the record of its one settlement, and nothing that only looks
 // like it. The real checks, the suite's own facilitator double, a server of our own with one fault at a time.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startRecordServer, type RecordFault } from "../example/record-server.js";

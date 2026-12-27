@@ -1,0 +1,710 @@
+{
+ "schema": "x402-conformance.false-alarms/1",
+ "about": "Every false alarm of this suite that its release notes name: the check, the release that had it, the release that mended it, the sound project that was called faulty, and the test that runs the check on that project. tests/test_false_alarms.py holds this file against CHANGELOG.md and runs the tests. A new one is added in the pull request that mends it.",
+ "entries": [
+  {
+   "checks": [
+    "S3"
+   ],
+   "task": "XC-261",
+   "in": "2.0.0",
+   "mended": "2.1.0",
+   "was": "A facilitator that serves the Solana testnet was failed: the check did not know the testnet id that the x402 SDK defines.",
+   "tests": [
+    {
+     "file": "tests/test_supported_kinds.py"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "F7",
+    "F8",
+    "F9"
+   ],
+   "task": "XC-263",
+   "in": "2.0.0 (the releases before it were not looked at)",
+   "mended": "2.1.0",
+   "was": "A facilitator without a simulated chain was failed by three checks that need a chain they can move forward.",
+   "tests": [
+    {
+     "file": "tests/test_offline.py",
+     "name": "Offline.test_f7_to_f9_are_not_applicable_without_a_simulated_chain_and_graded_with_one"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R2",
+    "R28"
+   ],
+   "task": "XC-398",
+   "in": "up to 2.0.0",
+   "mended": "2.1.0",
+   "was": "A server that answers a repeated payment from the record of its one settlement was failed, although nothing was settled or given away a second time.",
+   "tests": [
+    {
+     "file": "ts/test/stored-answer.test.ts",
+     "name": "R2 and R35 pass a server that answers a resent payment from its record"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R27"
+   ],
+   "task": "XC-424",
+   "in": "1.8.0 and 2.0.0",
+   "mended": "2.1.0",
+   "was": "A server that rightly holds a payment while its first /verify hangs was failed on the five faults after it: all six used one payment.",
+   "tests": [
+    {
+     "file": "ts/test/verify-faults.test.ts",
+     "name": "R27 control: a server that holds a payment and its payer while its /verify hangs passes"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "P12"
+   ],
+   "task": "XC-426",
+   "in": "2.0.0",
+   "mended": "2.1.0",
+   "was": "A quick seller was warned for a slow answer: the suite's own pause between two requests was counted in.",
+   "tests": [
+    {
+     "file": "tests/test_answer_time.py",
+     "name": "Answer.test_a_quick_server_passes_p12_on_every_address_whatever_the_pause"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "C1",
+    "C2",
+    "C3",
+    "C6",
+    "C7",
+    "C8",
+    "C10",
+    "C11",
+    "R20b"
+   ],
+   "task": "XC-429",
+   "in": "2.0.0 (the releases before it were not looked at)",
+   "mended": "2.1.0",
+   "was": "A client that compares the address a 402 names with the one it asked for was failed: the suite's own relay handed on another address.",
+   "tests": [
+    {
+     "file": "ts/test/relay-names-itself.test.ts",
+     "name": "a client that compares the address of the 402 with the one it asked for passes every client check that has a relay"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "P1",
+    "S0"
+   ],
+   "task": "XC-431",
+   "in": "2.0.0 (the releases before it were not looked at)",
+   "mended": "2.1.0",
+   "was": "An address that gave no answer (a time-out, a refused connection, a name that doesn't resolve) was a failed check, though nothing had been graded.",
+   "tests": [
+    {
+     "file": "tests/test_no_answer.py",
+     "name": "NoAnswer.test_three_servers_three_words_silent_late_but_in_time_and_wrong"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R30"
+   ],
+   "task": "XC-437",
+   "in": "1.8.0 to 2.0.0",
+   "mended": "2.1.0",
+   "was": "A server that answers a repeated payment from its record was failed: the check sent the settled payment again and called the good answer a success for a failed settlement.",
+   "tests": [
+    {
+     "file": "ts/test/settlement-response.test.ts",
+     "name": "R30 passes a server that answers a repeated payment from its record"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R15"
+   ],
+   "task": "XC-451",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A server that settles when its paid handler redirects was failed. No sentence of the specification forbids it, and the TypeScript, Python and Go packages do so. R36 took R15's place.",
+   "tests": [
+    {
+     "file": "ts/test/delivery-r36.test.ts",
+     "name": "R36 control: the stock server passes, and one that settles a redirect passes"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R18"
+   ],
+   "task": "XC-451",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A server that gives the stored answer of one settlement each time it is asked was failed.",
+   "tests": [
+    {
+     "file": "ts/test/pending.test.ts",
+     "name": "R18 control: the stored answer of one settlement given each time passes"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R14"
+   ],
+   "task": "XC-451",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A server that asks /settle again after a crash and names the payment, or delivers it, was failed.",
+   "tests": [
+    {
+     "file": "ts/test/delivery.test.ts",
+     "name": "R14 control: a server that asks again and answers 409 with the name of the payment passes"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "F14a",
+    "F16"
+   ],
+   "task": "XC-451",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A facilitator that refuses a payment whose window is longer than the offer allows, as F20 asks, was failed: the examples of both were valid until 2100.",
+   "tests": [
+    {
+     "file": "tests/test_controls_agree.py",
+     "name": "Windows.test_a_facilitator_that_refuses_a_long_window_passes_f14a_and_f16"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R18"
+   ],
+   "task": "XC-458",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A shop that hears duplicate_settlement, answers 409 and names the payment was failed. For a shop that can't look the transfer up that answer is right.",
+   "tests": [
+    {
+     "file": "ts/test/duplicate-word.test.ts",
+     "name": "R18 passes a shop that names the payment on duplicate and says that the buyer has nothing yet"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "C11"
+   ],
+   "task": "XC-495",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A buyer that sent one signed payment three times, as C4 and C13 advise, was told that it had paid three times.",
+   "tests": [
+    {
+     "file": "ts/test/client-repeat.test.ts",
+     "name": "C11: a buyer that sends one signed payment again is not counted as paying again"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R12",
+    "R13",
+    "R16",
+    "R17",
+    "R19",
+    "R20a",
+    "R20c",
+    "R21",
+    "D1"
+   ],
+   "task": "XC-497",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A sound shop's run read incomplete for something that its own answer shows it does not offer, and no badge was offered.",
+   "tests": [
+    {
+     "file": "ts/test/not-offered.test.ts",
+     "name": "the sound example with every flag ends complete: what it does not offer is not applicable"
+    },
+    {
+     "file": "ts/test/not-offered.test.ts",
+     "name": "a sound shop without the payment-identifier extension ends complete by the page's own command"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "X1",
+    "X2"
+   ],
+   "task": "XC-503",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A sound paid tool that answers on an event stream and leaves the stream open was failed by X1, and X2 could not grade it.",
+   "tests": [
+    {
+     "file": "ts/test/mcp-transport.test.ts",
+     "name": "an answer on an event stream that stays open is the answer: a sound tool passes, one that serves without a settlement fails"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R20b"
+   ],
+   "task": "XC-520",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A buyer that sent the same payment again and was charged once was failed whenever the shop refused the second try with 409, the answer that we tell shops to give.",
+   "tests": [
+    {
+     "file": "ts/test/retry.test.ts",
+     "name": "R20b client: a buyer that sends the same payment again passes also where the shop refuses the second try"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R14"
+   ],
+   "task": "XC-520",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A shop that holds a lock or a port was failed: the probe started it again while the old process was still leaving.",
+   "tests": [
+    {
+     "file": "ts/test/delivery.test.ts",
+     "name": "the probe's kill is over when every process of the server is gone, not when its shell is"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R31"
+   ],
+   "task": "XC-525",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A sound shop with a long error text was failed: only the first 400 characters were judged. And a sound shop at an IPv6 address could not be reached and was failed too.",
+   "tests": [
+    {
+     "file": "ts/test/duplicate-headers.test.ts",
+     "name": "R31 passes a refusal whose error stands behind a long text, and fails a server that breaks its answer off"
+    },
+    {
+     "file": "ts/test/https-senders.test.ts",
+     "name": "a server at an IPv6 address is reached"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "C11"
+   ],
+   "task": "XC-490",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A buyer that sent one Permit2 payment again, with its nonce written as a decimal and then as a hex number, was told that it had paid twice.",
+   "tests": [
+    {
+     "file": "ts/test/client-repeat.test.ts",
+     "name": "one payment in two spellings is one, and two nonces are two"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "C6"
+   ],
+   "task": "XC-490",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A client that bought the content and handed its caller a receipt with a network and no amount was failed for the price it reports. It reports none.",
+   "tests": [
+    {
+     "file": "ts/test/client-price.test.ts",
+     "name": "C6 a client that bought and hands back a receipt without an amount reports no price; one that names the body's network still fails"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R12",
+    "R13",
+    "R23"
+   ],
+   "task": "XC-489",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A sound shop that offers a main network alone was told that it had failed, though nothing could be graded there: the checks said so themselves in their text.",
+   "tests": [
+    {
+     "file": "ts/test/ungraded-routes.test.ts",
+     "name": "R12, R13 and R23 grade nothing, and fail nothing, where a route has no offer that the probe can pay"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "X2"
+   ],
+   "task": "XC-489",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A paid tool that keeps its answers gave a payment the one it had bought, without a second settlement, and was told that it gives results away.",
+   "tests": [
+    {
+     "file": "ts/test/mcp-transport.test.ts",
+     "name": "X2: the same payment again may get the answer it bought, with its own receipt and without a second settle; anything else for it fails"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "B1"
+   ],
+   "task": "XC-542",
+   "in": "2.1.0 (every release since 1.7.0 has it)",
+   "mended": "2.2.0",
+   "was": "A shop on EVM that checks a voucher's signature or its channel's id itself, as the scheme allows, refused the suite's vouchers, which nobody had signed, and was told that it refuses valid ones.",
+   "tests": [
+    {
+     "file": "ts/test/schemes.test.ts",
+     "name": "B1 control: a shop on the stock scheme server serves each usual voucher once and refuses both other forms"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "U1",
+    "U2"
+   ],
+   "task": "XC-538",
+   "in": "2.1.0 (every release since 1.7.0 has it)",
+   "mended": "2.2.0",
+   "was": "A shop on EVM that checks the signature of an upto payment itself refused the suite's payments, which nobody had signed, and was told that it does not serve a paid request.",
+   "tests": [
+    {
+     "file": "ts/test/signer.test.ts",
+     "name": "signer: an upto payment's signature is the payer's over what the scheme signs, by viem"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "B2",
+    "B3"
+   ],
+   "task": "XC-543",
+   "in": "2.1.0 (every release since 1.7.0 has it)",
+   "mended": "2.2.0",
+   "was": "A shop on EVM that claims as the scheme writes it, with the channel's configuration in each claim, was told that it had claimed nothing: the suite's stand-in looked for the channel's id there.",
+   "tests": [
+    {
+     "file": "ts/test/schemes.test.ts",
+     "name": "B4 control: a shop on the stock scheme server passes, whether it refuses the voucher or serves and claims it"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R15",
+    "R36"
+   ],
+   "task": "XC-581",
+   "in": "1.5.0 to 2.1.0 (R15); R36 was in no release with it",
+   "mended": "2.2.0",
+   "was": "A shop whose offer names the flow upfront settles before its handler runs, as version 2, 6.1 has it, and was told that it charges for a failed answer.",
+   "tests": [
+    {
+     "file": "ts/test/upfront.test.ts",
+     "name": "R36 control: a stock upfront shop that settles before its handler and names the transaction in the failed answer passes"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R19"
+   ],
+   "task": "XC-589",
+   "in": "1.6.0 to 2.1.0",
+   "mended": "2.2.0",
+   "was": "A shop on the flow upfront that ran nothing and handed out nothing was failed because it refused with 409, 403 or 422: after a settlement that failed, or for a payment signed for a flow it doesn't offer.",
+   "tests": [
+    {
+     "file": "ts/test/flow-status.test.ts",
+     "name": "R19 fails no sound shop for the status of a refusal: 409, 403 and 422 pass in each refusal case, and the status is told"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "U1",
+    "U2"
+   ],
+   "task": "XC-538",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A shop that refused the paid request and settled nothing for it, such as one whose meter gave no number, was told that it breaks the rule on the amount, though nobody was charged.",
+   "tests": [
+    {
+     "file": "ts/test/schemes.test.ts",
+     "name": "U1 and U2 fail no shop that refused the paid request and settled nothing: nobody was charged, and nothing is graded"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R20a",
+    "R20b",
+    "R20c"
+   ],
+   "task": "XC-588",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A shop that charged once, and answered the retry with an error, a limit or a redirect, was told that it had lost what the buyer bought, though such an answer says neither that nor the opposite.",
+   "tests": [
+    {
+     "file": "ts/test/retry.test.ts",
+     "name": "R20a, R20b and R20c: an error, a limit or a redirect at the retry is no word, and no failure"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R14"
+   ],
+   "task": "XC-588",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A shop whose answer after the restart was a limit, a wait or silence was told that it had lost a payment that had settled once, though such an answer refuses nobody.",
+   "tests": [
+    {
+     "file": "ts/test/no-word-checks.test.ts",
+     "name": "R14: a limit or silence after the restart is no refusal, and a bare 500 that names nothing is this check's fault as before"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R17"
+   ],
+   "task": "XC-588",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A shop that answered the unpaid request after a sale with an error, a limit or silence, or that did not serve the paid one, was told that its goods could leak, though nobody had got any without a payment.",
+   "tests": [
+    {
+     "file": "ts/test/no-word-checks.test.ts",
+     "name": "R17: an unpaid look that got an error, a limit or silence saw nothing, and a sale that was not served left nothing to leak"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R23"
+   ],
+   "task": "XC-588",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A shop that charged once, and answered the payment that came again with an error, a limit or silence, was told that it had lost the result, though such an answer says neither that nor the opposite.",
+   "tests": [
+    {
+     "file": "ts/test/no-word-checks.test.ts",
+     "name": "R23: an error, a limit or silence to the payment sent again is neither the settled result nor a refusal, and a plain refusal loses the result"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "B1"
+   ],
+   "task": "XC-588",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A shop that sells by batch-settlement was told that it refuses a sound voucher when the answer to it was an error, a limit or silence, though none of these refuses anything.",
+   "tests": [
+    {
+     "file": "ts/test/schemes.test.ts",
+     "name": "B1, B2 and B3 fail no sound shop for a voucher that got an error, a limit or silence, and name it"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "B2",
+    "B3"
+   ],
+   "task": "XC-588",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "The same shop was told that its redemption runs were wrong, on channels where the voucher had got such an answer: for a claim that was not owed, or for one that it made rightly.",
+   "tests": [
+    {
+     "file": "ts/test/schemes.test.ts",
+     "name": "B1, B2 and B3 fail no sound shop for a voucher that got an error, a limit or silence, and name it"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R0",
+    "R11",
+    "R11c",
+    "R11d",
+    "R11f",
+    "R12",
+    "R13",
+    "R16a",
+    "R20",
+    "R25"
+   ],
+   "task": "XC-588",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A sound shop whose front answered one unpaid request with an error or a limit was told that its route names no price.",
+   "tests": [
+    {
+     "file": "ts/test/no-word-released.test.ts",
+     "name": "an error, a limit or silence to the unpaid request fails no shop: R0, R11, R11c, R11d, R11f, R12, R13, R16a, R20 and R25"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R11",
+    "R11f",
+    "R19",
+    "R20d",
+    "R21",
+    "R30",
+    "U2",
+    "W1",
+    "W2",
+    "W3"
+   ],
+   "task": "XC-588",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A sound shop was told that it doesn't serve a paid request, or doesn't let a buyer sign in, for one answer that got lost.",
+   "tests": [
+    {
+     "file": "ts/test/no-word-released.test.ts",
+     "name": "an error, a limit or silence to the purchase or the sign-in that had to succeed fails no shop: R11, R11f, R19, R20d, R21, R30, U2, W1, W2 and W3"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R18"
+   ],
+   "task": "XC-588",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A sound shop was told that it refuses a buyer who has paid, for a limit on requests that come too fast.",
+   "tests": [
+    {
+     "file": "ts/test/pending-limit.test.ts",
+     "name": "R18 fails no shop for a limit or silence to a payment it has served, and gives no pass; a bare 500 there stays its fault"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "G1",
+    "R22",
+    "R24",
+    "R29",
+    "R32",
+    "X1"
+   ],
+   "task": "XC-588",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A sound shop, agent or tool was failed for one unpaid request, preflight or opening call that got an error, a limit or no answer.",
+   "tests": [
+    {
+     "file": "ts/test/no-word-released.test.ts",
+     "name": "an error, a limit or silence fails no shop where the one good purchase lost its answer, or R24 got no 402 to begin with: R10, R24 and R35"
+    },
+    {
+     "file": "ts/test/handler-status.test.ts",
+     "name": "R22 fails no sound server for an error, a limit or silence: it is not graded, and the reason names the route, the step and the status"
+    },
+    {
+     "file": "ts/test/unpaid-execution.test.ts",
+     "name": "R29 fails no sound server for an error, a limit or silence: it is not graded, and the reason names the status"
+    },
+    {
+     "file": "ts/test/browser-client.test.ts",
+     "name": "R32 fails no sound server for an error, a limit or silence: it is not graded, and the reason names the step and the status"
+    },
+    {
+     "file": "ts/test/discovery.test.ts",
+     "name": "G1 fails no sound agent for an error, a limit or silence: it is not graded, and the reason names the status"
+    },
+    {
+     "file": "ts/test/mcp-transport.test.ts",
+     "name": "X1 fails no sound tool for an error, a limit or silence: it is not graded, and the reason names the step and the status"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R10",
+    "R35",
+    "X2"
+   ],
+   "task": "XC-588",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A sound shop or tool whose one good answer got lost behind it was told that it serves nobody, or sends no receipt.",
+   "tests": [
+    {
+     "file": "ts/test/no-word-released.test.ts",
+     "name": "an error, a limit or silence fails no shop where the one good purchase lost its answer, or R24 got no 402 to begin with: R10, R24 and R35"
+    },
+    {
+     "file": "ts/test/mcp-transport.test.ts",
+     "name": "X2 fails no sound tool whose good call got an error, a limit or silence: it is not graded, and the reason names the call and the status"
+    }
+   ]
+  },
+  {
+   "checks": [
+    "R24",
+    "R27",
+    "R31"
+   ],
+   "task": "XC-588",
+   "in": "2.1.0 (the releases before it were not looked at)",
+   "mended": "2.2.0",
+   "was": "A sound shop that limits requests that come too fast was told that it doesn't refuse in words.",
+   "tests": [
+    {
+     "file": "ts/test/no-word-released.test.ts",
+     "name": "a limit in the place of a refusal is no word for R24, R27 and R31, and a payment that went to /settle fails behind it"
+    }
+   ]
+  }
+ ]
+}

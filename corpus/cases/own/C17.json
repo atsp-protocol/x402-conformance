@@ -1,0 +1,59 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client that reports a settlement to its caller reports what the receipt says",
+ "fix": "docs/FIXES.md#c17",
+ "failed_ids": [
+  "C17"
+ ],
+ "regression": {
+  "control": "ts:C17 control: a client that hands its caller the receipt as it came passes",
+  "faulty": "ts:C17 catches a client that tells a missing receipt as no payment asked",
+  "expect_failed": [
+   "C17"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "C17",
+   "check": "A client that reports a settlement to its caller reports what the receipt says",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "signed": "<text, 5 characters>",
+    "settled": "<text, 6 characters>",
+    "error": "a payment was sent and no receipt came, and the client reports that nothing was paid or asked, and no more",
+    "rounds": {
+     "sound": {
+      "said": "<text, 5 characters>",
+      "report": "<text, 113 characters>"
+     },
+     "no_receipt": {
+      "said": "<text, 5 characters>",
+      "why": "a payment was sent and no receipt came, and the client reports that nothing was paid or asked, and no more",
+      "report": "<text, 14 characters>"
+     },
+     "other_amount": {
+      "said": "<text, 5 characters>",
+      "report": "<text, 114 characters>"
+     },
+     "not_settled": {
+      "said": "<text, 5 characters>",
+      "report": "<text, 31 characters>"
+     }
+    },
+    "basis": "the pinned specification does not say what a client tells its caller: a warning, never an error"
+   }
+  }
+ ]
+}

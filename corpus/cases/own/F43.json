@@ -1,0 +1,52 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "self-test",
+ "target": "loopback",
+ "expected": "`/settle` says success only of a transfer that is in a block; until then it says pending or nothing",
+ "fix": "docs/FIXES.md#f43",
+ "failed_ids": [
+  "F43"
+ ],
+ "regression": {
+  "control": "py:tests.test_facilitator_command.Faults.test_each_fault_is_red_on_its_own_check",
+  "faulty": "py:tests.test_facilitator_command.Held.test_success_before_the_block_is_named_with_what_became_of_it",
+  "expect_failed": [
+   "F43"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "python"
+ },
+ "results": [
+  {
+   "id": "F43",
+   "check": "`/settle` says success only of a transfer that is in a block; until then it says pending or nothing",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "sent": 1,
+    "held_seconds": 1.5,
+    "answers": [
+     {
+      "http": 200,
+      "success": true,
+      "errorReason": null,
+      "transaction": "<text, 66 characters>",
+      "before_a_block": true,
+      "went_through": true
+     }
+    ],
+    "unanswered": 0,
+    "nothing_moved": {
+     "http": 200,
+     "success": true,
+     "errorReason": null
+    },
+    "error": "success was said of a transfer that was in no block: it can still fail, or never get into one, and the goods are gone by then; success was said of a transaction that moved no money: its status is good, and there is no Transfer of the token to the seller in it"
+   }
+  }
+ ]
+}

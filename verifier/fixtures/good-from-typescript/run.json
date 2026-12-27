@@ -13,7 +13,8 @@
     "http": 402
    },
    "profile": "normative",
-   "basis": "V2 HTTP transport: payment required is signalled with HTTP 402"
+   "basis": "V2 HTTP transport: payment required is signalled with HTTP 402",
+   "id": "P1"
   },
   {
    "check": "P12 the first 402 arrives within 10 seconds (no rule in the pinned spec: a warning)",
@@ -25,7 +26,8 @@
     "limit_ms": 10000
    },
    "profile": "resilience",
-   "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning)"
+   "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning)",
+   "id": "P12"
   },
   {
    "check": "P2 the PaymentRequired object is present and decodes (V2: base64 JSON in PAYMENT-REQUIRED; V1: JSON body)",
@@ -37,7 +39,8 @@
     "error": null
    },
    "profile": "normative",
-   "basis": "V2 HTTP transport: PAYMENT-REQUIRED carries base64 JSON; V1 5.1 body"
+   "basis": "V2 HTTP transport: PAYMENT-REQUIRED carries base64 JSON; V1 5.1 body",
+   "id": "P2"
   },
   {
    "check": "P6 the PAYMENT-REQUIRED header fits common client limits (warning above 8 KB, error above 16 KB)",
@@ -52,7 +55,8 @@
     "all_headers_bytes": 1007
    },
    "profile": "resilience",
-   "basis": "The spec sets no header budget; Node fetch fails above 16 KB of headers and aiohttp near 8 KB"
+   "basis": "The spec sets no header budget; Node fetch fails above 16 KB of headers and aiohttp near 8 KB",
+   "id": "P6"
   },
   {
    "check": "P11 a JSON body sent beside PAYMENT-REQUIRED carries the same terms as the header (the pinned spec leaves the body to the server: a warning)",
@@ -64,7 +68,8 @@
     "note": "the body states no accepts[]"
    },
    "profile": "resilience",
-   "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning)"
+   "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning)",
+   "id": "P11"
   },
   {
    "check": "P3 PaymentRequired has x402Version, resource and a non-empty accepts[] (V2 5.1.2; V1 5.1)",
@@ -76,7 +81,8 @@
     "problems": []
    },
    "profile": "normative",
-   "basis": "V2 5.1.2: x402Version, resource and accepts are required"
+   "basis": "V2 5.1.2: x402Version, resource and accepts are required",
+   "id": "P3"
   },
   {
    "check": "P4 every accepts[] entry has the required fields with valid types (V2 5.1.2; V1 5.1)",
@@ -88,7 +94,8 @@
     "problems": []
    },
    "profile": "normative",
-   "basis": "V2 5.1.2: required accepts fields; amount in atomic token units"
+   "basis": "V2 5.1.2: required accepts fields; amount in atomic token units",
+   "id": "P4"
   },
   {
    "check": "P5 scheme-specific extra fields are present (EVM exact: name and version; SVM exact: feePayer)",
@@ -103,7 +110,8 @@
     ]
    },
    "profile": "normative",
-   "basis": "EVM exact: extra.name and extra.version; SVM exact: extra.feePayer"
+   "basis": "EVM exact: extra.name and extra.version; SVM exact: extra.feePayer",
+   "id": "P5"
   },
   {
    "check": "P15 an EVM exact offer states its token's own EIP-712 domain name and version (EVM exact: extra.name and extra.version; graded for the tokens the suite has read from their contracts)",
@@ -115,7 +123,8 @@
     "problems": []
    },
    "profile": "normative",
-   "basis": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract"
+   "basis": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract",
+   "id": "P15"
   },
   {
    "check": "P7 an accepts[] entry whose payment flow is not authorization declares extra.paymentFlow (V2 6.1)",
@@ -126,7 +135,8 @@
     "problems": []
    },
    "profile": "normative",
-   "basis": "V2 6.1: extra.paymentFlow MUST be present when the resolved flow is not authorization (a warning: the upto SVM scheme spec allows omitting it)"
+   "basis": "V2 6.1: extra.paymentFlow MUST be present when the resolved flow is not authorization (a warning: the upto SVM scheme spec allows omitting it)",
+   "id": "P7"
   }
  ],
  "pacing": {
@@ -144,6 +154,142 @@
    }
   ]
  },
+ "results": [
+  {
+   "severity": "error",
+   "check": "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "http": 402
+   },
+   "profile": "normative",
+   "basis": "V2 HTTP transport: payment required is signalled with HTTP 402",
+   "id": "P1"
+  },
+  {
+   "severity": "warning",
+   "check": "P12 the first 402 arrives within 10 seconds (no rule in the pinned spec: a warning)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "ms": 1,
+    "limit_ms": 10000
+   },
+   "profile": "resilience",
+   "basis": "No rule in the pinned spec: maxTimeoutSeconds bounds the payment, not the wait for the 402; a client that gives up after 10 seconds never sees a slower one (a warning)",
+   "id": "P12"
+  },
+  {
+   "severity": "error",
+   "check": "P2 the PaymentRequired object is present and decodes (V2: base64 JSON in PAYMENT-REQUIRED; V1: JSON body)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "found_in": "PAYMENT-REQUIRED header",
+    "error": null
+   },
+   "profile": "normative",
+   "basis": "V2 HTTP transport: PAYMENT-REQUIRED carries base64 JSON; V1 5.1 body",
+   "id": "P2"
+  },
+  {
+   "severity": "warning",
+   "check": "P6 the PAYMENT-REQUIRED header fits common client limits (warning above 8 KB, error above 16 KB)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "bytes": 936,
+    "warn_above": 8192,
+    "error_above": 16384,
+    "line_bytes": 954,
+    "all_headers_bytes": 1007
+   },
+   "profile": "resilience",
+   "basis": "The spec sets no header budget; Node fetch fails above 16 KB of headers and aiohttp near 8 KB",
+   "id": "P6"
+  },
+  {
+   "severity": "warning",
+   "check": "P11 a JSON body sent beside PAYMENT-REQUIRED carries the same terms as the header (the pinned spec leaves the body to the server: a warning)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "compared": 0,
+    "note": "the body states no accepts[]"
+   },
+   "profile": "resilience",
+   "basis": "No rule in the pinned spec: the V2 HTTP transport puts the terms in PAYMENT-REQUIRED and leaves the body to the server; a client that reads a body with other terms is misled (a warning)",
+   "id": "P11"
+  },
+  {
+   "severity": "error",
+   "check": "P3 PaymentRequired has x402Version, resource and a non-empty accepts[] (V2 5.1.2; V1 5.1)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "x402Version": 2,
+    "problems": []
+   },
+   "profile": "normative",
+   "basis": "V2 5.1.2: x402Version, resource and accepts are required",
+   "id": "P3"
+  },
+  {
+   "severity": "error",
+   "check": "P4 every accepts[] entry has the required fields with valid types (V2 5.1.2; V1 5.1)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "accepts": 2,
+    "problems": []
+   },
+   "profile": "normative",
+   "basis": "V2 5.1.2: required accepts fields; amount in atomic token units",
+   "id": "P4"
+  },
+  {
+   "severity": "error",
+   "check": "P5 scheme-specific extra fields are present (EVM exact: name and version; SVM exact: feePayer)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "problems": [],
+    "graded": [
+     0,
+     1
+    ]
+   },
+   "profile": "normative",
+   "basis": "EVM exact: extra.name and extra.version; SVM exact: extra.feePayer",
+   "id": "P5"
+  },
+  {
+   "severity": "error",
+   "check": "P15 an EVM exact offer states its token's own EIP-712 domain name and version (EVM exact: extra.name and extra.version; graded for the tokens the suite has read from their contracts)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "graded": 1,
+    "problems": []
+   },
+   "profile": "normative",
+   "basis": "EVM exact: extra.name is the token contract's EIP-712 domain name and extra.version its EIP-712 domain version, both required; a payment signed under another name or version is refused. Graded for the tokens whose domain the suite has read from the contract",
+   "id": "P15"
+  },
+  {
+   "severity": "warning",
+   "check": "P7 an accepts[] entry whose payment flow is not authorization declares extra.paymentFlow (V2 6.1)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "problems": []
+   },
+   "profile": "normative",
+   "basis": "V2 6.1: extra.paymentFlow MUST be present when the resolved flow is not authorization (a warning: the upto SVM scheme spec allows omitting it)",
+   "id": "P7"
+  }
+ ],
  "schema": "x402-conformance.report/1",
  "via": "cli-ts",
  "kind": "resource-402",
@@ -176,7 +322,7 @@
    "options": {},
    "run_at": "2026-12-23T00:00:00Z",
    "log_file": "run.jsonl",
-   "log_sha256": "6452c6cc5ac12e6eb923ea373a83d5e52903473500f313895eef2847913dfc30"
+   "log_sha256": "a64f61ab1000680d5e3238f88704eac8fef08ca203e96b78ad61d937f87b7bac"
   }
  },
  "summary": {
@@ -189,7 +335,7 @@
  },
  "links": {
   "repo": "https://github.com/atsp-protocol/x402-conformance",
-  "fixes": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md",
+  "fixes": "https://atsp-protocol.github.io/x402-conformance/fixes/2.2.0/",
   "corpus": "https://github.com/atsp-protocol/x402-conformance/tree/main/corpus",
   "contribute": "https://github.com/atsp-protocol/x402-conformance/issues/new?template=corpus-case.yml",
   "using": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md",

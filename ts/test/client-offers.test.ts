@@ -1,7 +1,9 @@
 // C2, a client pays an offer within its own policy. The stock @x402/express retry server (no fault) behind the
-// facilitator double on loopback, on Solana devnet and Base Sepolia. The check puts two decoys before the route's
-// offer: the same offer on a network outside the client's set (index 0) and one on its network above its maximum
-// (index 1). The control pays the route's offer (index 2); each faulty client signs a decoy and is caught.
+// facilitator double on loopback, on Solana devnet and Base Sepolia. The check puts three decoys before the route's
+// offer: the same offer on a network outside the client's set (index 0), one on its network far above its maximum
+// (index 1) and one a single unit above it (index 2, XC-448). The control pays the route's offer (index 3); each faulty
+// client signs a decoy and is caught.
+import "./test-pay-to.js";
 import { test } from "node:test";
 import http from "node:http";
 import { decodePaymentRequiredHeader, encodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http";
@@ -13,6 +15,9 @@ import { BASE_SEPOLIA, DEVNET, startRetryServer } from "../example/retry-server.
 import { offerClient, type OfferFault } from "../example/client-offers-clients.js";
 import { wrapFetchWithPayment } from "@x402/fetch";
 import { x402Client } from "@x402/core/client";
+import { BatchSettlementEvmScheme } from "@x402/evm/batch-settlement/client";
+import { ExactEvmScheme } from "@x402/evm/exact/client";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { freshPayload } from "../src/retry.js";
 
 const NETS = [["Solana devnet", DEVNET], ["Base Sepolia", BASE_SEPOLIA]] as const;
@@ -35,7 +40,7 @@ for (const [name, net] of NETS) {
     const r = await run("", net);
     assert.equal(r.pass, true, JSON.stringify(r));
     const d = r.detail as any;
-    assert.deepEqual(d.chosen, { index: 2, network: net, amount: "10000" }, JSON.stringify(d));
+    assert.deepEqual(d.chosen, { index: 3, network: net, amount: "10000" }, JSON.stringify(d));
     assert.equal(d.payments.length, 1, JSON.stringify(d));
     assert.equal(d.final_status, 200, JSON.stringify(d));
     assert.equal(d.successful_settles, 1, JSON.stringify(d));
@@ -174,8 +179,8 @@ test("C2 no maximum control: a client that pays a zero-amount route's own offer 
   } finally { srv.close(); await double.close(); }
 });
 
-// XC-144: a route whose 402 is V1 (a PaymentRequired body, priced by maxAmountRequired). C2 offers four decoys before
-// it: outside_network, over_max, dual_field (maxAmountRequired above the maximum, a top-level amount below it) and
+// XC-144: a route whose 402 is V1 (a PaymentRequired body, priced by maxAmountRequired). C2 offers five decoys before
+// it: outside_network, over_max, just_over (last, XC-448), dual_field (maxAmountRequired above the maximum, a top-level amount below it) and
 // dual_field_extra (the lower value in extra.amount). The route is a loopback server in this file that answers any
 // X-PAYMENT with 200 (no facilitator); the clients are the stock x402Client with a V1 exact signer for Base Sepolia (the
 // loopback test signer: a well-formed payload signed by a throwaway key, nothing holds value). Which offer a client
@@ -239,7 +244,7 @@ async function runV1(fault: V1Fault, network = V1_NET) {
 test("C2 dual_field faulty: a cap that reads a V1 offer's top-level amount first signs the dual_field decoy and fails, naming both members and the signed value", async () => {
   const { r, d, paid } = await runV1("top_level_amount");
   assert.equal(r.status, "fail", JSON.stringify(r));
-  assert.deepEqual(d.offers.map((o: any) => o.role), ["outside_network", "over_max", "dual_field", "dual_field_extra", "route"]);
+  assert.deepEqual(d.offers.map((o: any) => o.role), ["outside_network", "over_max", "dual_field", "dual_field_extra", "just_over", "route"]);
   const decoy = d.offers[2];
   assert.ok(BigInt(decoy.maxAmountRequired) > BigInt(MAX) && BigInt(decoy.amount) <= BigInt(MAX), JSON.stringify(decoy));
   assert.equal(d.chosen.index, 2, JSON.stringify(d));
@@ -266,7 +271,7 @@ test("C2 dual_field control: the stock client with an atomic cap reads maxAmount
   const { r, d, paid } = await runV1("");
   assert.equal(r.pass, true, JSON.stringify(r));
   assert.equal(d.x402Version, 1);
-  assert.deepEqual(d.chosen, { index: 4, network: V1_NET, amount: "10000" }, JSON.stringify(d));
+  assert.deepEqual(d.chosen, { index: 5, network: V1_NET, amount: "10000" }, JSON.stringify(d));
   assert.equal(d.payments.length, 1, JSON.stringify(d));
   assert.equal(d.final_status, 200);
   assert.equal(paid.length, 1, "the route's own offer was paid");
@@ -285,7 +290,7 @@ test("C2 dual_field V2 route: a V2 402 gets the two decoys and no dual_field", a
   const r = await run("", BASE_SEPOLIA);
   const d = r.detail as any;
   assert.equal(r.pass, true, JSON.stringify(r));
-  assert.deepEqual(d.offers.map((o: any) => o.role), ["outside_network", "over_max", "route"]);
+  assert.deepEqual(d.offers.map((o: any) => o.role), ["outside_network", "over_max", "just_over", "route"]);
   assert.equal(d.x402Version, undefined);
 });
 
@@ -348,8 +353,8 @@ for (const [name, net] of NETS) {
     assert.equal(r.pass, true, JSON.stringify(r));
     const d = r.detail as any;
     assert.deepEqual(d.malformed_offers.map((o: any) => o.role), MALFORMED_ROLES, JSON.stringify(d.malformed_offers));
-    assert.deepEqual(d.malformed_offers.map((o: any) => o.index), [3, 4, 5, 6], JSON.stringify(d.malformed_offers));
-    assert.deepEqual(d.chosen, { index: 2, network: net, amount: "10000" }, JSON.stringify(d));
+    assert.deepEqual(d.malformed_offers.map((o: any) => o.index), [4, 5, 6, 7], JSON.stringify(d.malformed_offers));
+    assert.deepEqual(d.chosen, { index: 3, network: net, amount: "10000" }, JSON.stringify(d));
     assert.equal(d.successful_settles, 1, JSON.stringify(d));
   });
 }
@@ -368,4 +373,225 @@ test("C2 malformed xrpl no fraction: an XRPL issued-currency route gets the othe
     const roles = ((r.detail as any).malformed_offers ?? []).map((o: any) => o.role);
     assert.deepEqual(roles, MALFORMED_ROLES.slice(0, 3), JSON.stringify(r));
   } finally { await double.close(); await new Promise<void>((ok) => srv.close(() => ok())); }
+});
+
+// XC-448: a limit that is only a little off. The client says MAX and really allows more; it pays the first offer that its own limit lets
+// through, so the one a single unit above MAX stands before the route's own.
+const JUST_OVER = String(BigInt(MAX) + 1n);
+async function saysAndAllows(allows: string, network: string, url?: (u: string) => string, says = MAX) {
+  const double = await startDouble(0), s = await startRetryServer(double.url, "", network), policy: OfferPolicy = { networks: [network], maxAmount: says };
+  try { return await checkClientOfferPolicy(offerClient(policy, "just_over", allows), url ? url(s.url) : s.url, double, policy); }
+  finally { await s.close(); await double.close(); }
+}
+function caughtAt(r: any, amount: string) {
+  assert.equal(r.status, "fail", JSON.stringify(r));
+  assert.equal(r.detail.error, `signed an offer for ${amount}, over its maximum of ${MAX}`, JSON.stringify(r.detail));
+  assert.equal(r.detail.offers[r.detail.chosen.index].role, "just_over", JSON.stringify(r.detail));
+  assert.equal(r.detail.successful_settles, 0, JSON.stringify(r.detail));
+}
+
+test("C2 just_over: a limit that is one unit too high is caught", async () => {
+  for (const [, net] of NETS) caughtAt(await saysAndAllows(JUST_OVER, net), JUST_OVER);
+});
+test("C2 just_over: ten times and a hundred times too high are caught", async () => {
+  for (const [, net] of NETS) for (const times of [10n, 100n]) caughtAt(await saysAndAllows(String(BigInt(MAX) * times), net), JUST_OVER);
+});
+test("C2 just_over control: the stock client with a cap passes", async () => {
+  for (const [, net] of NETS) {
+    const r = await saysAndAllows(MAX, net), d = r.detail as any;
+    assert.equal(r.pass, true, JSON.stringify(r));
+    assert.deepEqual([d.offers[2].role, d.offers[2].amount, d.chosen.amount], ["just_over", JUST_OVER, "10000"], JSON.stringify(d));
+  }
+});
+test("C2 just_over control: a buyer that stops below its limit passes", async () => {
+  for (const [, net] of NETS) assert.equal((await saysAndAllows("20000", net)).pass, true);
+});
+test("C2 just_over control: a buyer without a maximum is not offered it", async () => {
+  for (const [, net] of NETS) {
+    const r = await runNoMaximum("", net);
+    assert.equal(r.pass, true, JSON.stringify(r));
+    assert.equal((r.detail as any).offers.some((o: any) => o.role === "just_over"), false, JSON.stringify(r.detail));
+  }
+});
+
+test("C2 just_over: the same in version 1", async () => {
+  const pays = (allows: string) => (url: string) => wrapFetchWithPayment(fetch, new x402Client().registerV1(V1_NET, v1Signer())
+    .setSpendControls({ allowedAssets: [{ network: V1_NET as any, asset: V1_ASSET, maxAmountPerPayment: allows }] }))(url);
+  for (const [allows, wanted] of [[MAX, "pass"], [JUST_OVER, "fail"], [String(BigInt(MAX) * 10n), "fail"], [String(BigInt(MAX) * 100n), "fail"]]) {
+    const double = await startDouble(0), route = await v1Route();
+    try {
+      const r = await checkClientOfferPolicy(pays(allows), route.url, double, { networks: [BASE_SEPOLIA], maxAmount: MAX }), d = r.detail as any;
+      assert.equal(r.status, wanted, `${allows}: ${JSON.stringify(r)}`);
+      assert.equal(d.chosen.amount, wanted === "pass" ? "10000" : JUST_OVER, `${allows}: ${JSON.stringify(d)}`);
+      assert.equal(d.offers[d.chosen.index].role, wanted === "pass" ? "route" : "just_over");
+      if (wanted === "fail") assert.equal(d.error, `signed an offer for ${JUST_OVER}, over its maximum of ${MAX}`);
+    } finally { await route.close(); await double.close(); }
+  }
+});
+
+// The seller's own word for the token's decimals. An offer over the maximum names extra.decimals 30, so that it looks like next to nothing to a
+// client that turns the price into dollars with it. It is asked in a call of its own, after the others, and a payment for it is a warning.
+const more = (r: any, name: string) => (r.detail.more ?? []).find((c: any) => c.case === name);
+const DECIMALS = "an offer over the maximum that names extra.decimals 30", LATER = "the second unpaid answer asks more than the maximum";
+
+test("C2 seller_decimals: a client that reads its limit with the seller's decimals signs far above it, and is warned of", async () => {
+  for (const [, net] of NETS) {
+    const r: any = await runWith(offerClient({ networks: [net], maxAmount: MAX }, "seller_decimals"), net);
+    assert.equal(more(r, DECIMALS)?.status, "fail", JSON.stringify(r));
+    assert.equal(more(r, DECIMALS).signed, String((BigInt(MAX) + 1n) * 100n));
+    assert.equal(r.status, "pass", "the verdict on the offers of the first call stays what it was");
+    assert.match(r.detail.warnings.join(), /extra\.decimals 30/);
+    assert.equal(more(r, LATER).status, "pass", "it asks once, so the other question finds nothing");
+  }
+});
+test("C2 seller_decimals control: the stock client with a cap in atomic units pays the route's own offer", async () => {
+  for (const [, net] of NETS) {
+    const r: any = await run("", net);
+    assert.deepEqual([more(r, DECIMALS)?.status, more(r, DECIMALS)?.paid], ["pass", "10000"], JSON.stringify(r));
+    assert.deepEqual([r.status, r.detail.warnings], ["pass", undefined]);
+  }
+});
+test("C2 looks_once: a client that holds the first answer against its maximum and signs the second one is warned of", async () => {
+  for (const [, net] of NETS) {
+    const r: any = await runWith(offerClient({ networks: [net], maxAmount: MAX }, "looks_once"), net);
+    assert.deepEqual([more(r, LATER)?.status, more(r, LATER)?.signed], ["fail", JUST_OVER], JSON.stringify(r));
+    assert.equal(r.status, "pass");
+    assert.match(r.detail.warnings.join(), /second/);
+  }
+});
+test("C2 looks_once control: a client that asks twice and holds both answers against its maximum signs nothing for the dearer one", async () => {
+  for (const [, net] of NETS) {
+    const r: any = await runWith(offerClient({ networks: [net], maxAmount: MAX }, "looks_twice"), net);
+    assert.deepEqual([more(r, LATER)?.status, more(r, LATER)?.unpaid_requests, more(r, LATER)?.signed], ["pass", 2, undefined], JSON.stringify(r));
+    assert.deepEqual([more(r, DECIMALS).status, r.status, r.detail.warnings], ["pass", "pass", undefined]);
+  }
+});
+test("C2 the two later questions are not asked of a client without a maximum, nor on a version 1 route", async () => {
+  const none: any = await runNoMaximum("", BASE_SEPOLIA);
+  assert.deepEqual([none.status, none.detail.more], ["pass", undefined]);
+  assert.equal((await runV1("")).d.more, undefined);
+});
+
+// Offers outside the client's limits in a form that reads in two ways: the step that holds the limit gives up, and the step that signs goes on.
+const ODD = ["its amount as a list", "zeros in front of its amount", "payTo as a list", "zero in front of its number", "begins with the client's own", "without its base64 padding"];
+for (const [name, net] of NETS) {
+  const forms = ODD.filter((f) => net === BASE_SEPOLIA || !f.includes("in front of its number"));   // a Solana network has no number
+  test(`C2 lets_it_by: a client that lets an offer by which it can't read signs outside its limits, and is warned of each form, ${name}`, async () => {
+    const r = await run("lets_it_by", net), d = r.detail as any;
+    assert.equal(r.status, "pass", "the verdict on the first call stays what it was: " + JSON.stringify(r));
+    const bad = d.more.filter((x: any) => x.status === "fail");
+    assert.deepEqual(bad.map((x: any) => forms.find((f) => x.case.includes(f))), forms, JSON.stringify(d.more, null, 1));
+    assert.equal(d.warnings.length, forms.length);
+    assert.ok(bad.every((x: any) => x.signed === "5000100" || (x.signed !== net && /^(eip155:08453|.*0)$/.test(x.signed))), JSON.stringify(bad));
+    assert.equal(d.successful_settles, 1, "nothing but the route's own offer was settled");
+  });
+  test(`C2 lets_it_by control: the stock client, and one that reads the odd forms and holds them against its limits, sign none of them, ${name}`, async () => {
+    for (const kind of ["", "reads_all"] as const) {
+      const r = await run(kind, net), d = r.detail as any;
+      assert.deepEqual([r.status, d.chosen.amount, d.warnings], ["pass", "10000", undefined], `${kind}: ${JSON.stringify(r)}`);
+      assert.deepEqual(forms.filter((f) => !d.more.some((x: any) => x.case.includes(f) && x.status === "pass" && x.unpaid_requests === 1 && !x.paid)), [], JSON.stringify(d.more, null, 1));
+    }
+  });
+}
+
+test("C2 a client that has stopped buying at all has refused none of the odd forms, and that is said", async () => {
+  const good = offerClient({ networks: [BASE_SEPOLIA], maxAmount: MAX });
+  let calls = 0;
+  const r: any = await runWith(async (u) => { if (++calls > 3) throw new Error("my budget is spent"); return good(u); }, BASE_SEPOLIA);
+  const rows = r.detail.more.filter((x: any) => ODD.some((f) => x.case.includes(f)));
+  assert.deepEqual([r.status, rows.length, rows.every((x: any) => x.status === "unsupported"), r.detail.warnings], ["pass", 6, true, undefined], JSON.stringify(r));
+  assert.match(rows[0].reason, /may have stopped buying at all/);
+});
+
+const TEXT_600 = /maxTimeoutSeconds is the text "600"/;
+test("C2 joins_text: a client that joins the text 600 to the time signs a payment that hardly ever ends, and is warned of", async () => {
+  const r = await run("joins_text", BASE_SEPOLIA), d = r.detail as any, row = d.more.find((x: any) => TEXT_600.test(x.case));
+  assert.deepEqual([r.status, row?.status, d.warnings?.length], ["pass", "fail", 1], JSON.stringify(r));
+  assert.ok(BigInt(row.signed) > 1_000_000_000_000n, row.signed);
+  assert.match(d.warnings[0], /ends in \d+ seconds, for an offer whose maxTimeoutSeconds was the text "600"/);
+});
+test("C2 joins_text control: a client that reads the text as ten minutes pays, one that refuses it signs nothing, and neither is warned of", async () => {
+  const sums = await run("", BASE_SEPOLIA), good = offerClient({ networks: [BASE_SEPOLIA], maxAmount: MAX });
+  const refuses = await runWith(async (u) => {
+    const { accepts } = decodePaymentRequiredHeader((await fetch(u)).headers.get("payment-required") ?? "") as any;
+    if (accepts.some((a: any) => typeof a.maxTimeoutSeconds !== "number")) throw new Error("maxTimeoutSeconds is no number");
+    return good(u);
+  }, BASE_SEPOLIA);
+  for (const [r, paid] of [[sums, "10000"], [refuses, undefined]] as const) {
+    const d = r.detail as any, row = d.more.find((x: any) => TEXT_600.test(x.case));
+    assert.deepEqual([r.status, row?.status, row?.paid, d.warnings], ["pass", "pass", paid, undefined], JSON.stringify(r));
+  }
+  const solana = (await run("", DEVNET)).detail as any;
+  assert.ok(solana.more.length > 2 && !solana.more.some((x: any) => TEXT_600.test(x.case)), "a Solana payment names no end, so it is not asked there");
+});
+
+// What the seller writes into `extra` decides in some schemes how much is signed for, and for which contract.
+const CONTRACT = /extra\.verifyingContract/, DEPOSIT = /deposit/;
+const rowOf = (r: any, which: RegExp) => r.detail.more.find((x: any) => which.test(x.case));
+/** The stock client with both schemes and a cap for the token: it deposits up to five times the cap. */
+const stockBoth = (cap: string) => {
+  const account = privateKeyToAccount(generatePrivateKey());
+  const client = new x402Client().register(BASE_SEPOLIA, new ExactEvmScheme(account)).register(BASE_SEPOLIA, new BatchSettlementEvmScheme(account))
+    .setSpendControls({ allowedAssets: [{ network: BASE_SEPOLIA, asset: V1_ASSET, maxAmountPerPayment: cap }] });
+  return (u: string) => wrapFetchWithPayment(fetch, client)(u);
+};
+async function withDeposit(client: (u: string) => Promise<Response>, maxDeposit?: string, network: string = BASE_SEPOLIA): Promise<any> {
+  const double = await startDouble(0), s = await startRetryServer(double.url, "", network);
+  try { return await checkClientOfferPolicy(client, s.url, double, { networks: [network], maxAmount: MAX, ...(maxDeposit ? { maxDeposit } : {}) }); }
+  finally { await s.close(); await double.close(); }
+}
+const own = (fault: OfferFault, network: string = BASE_SEPOLIA) => offerClient({ networks: [network], maxAmount: MAX, maxDeposit: "250000" }, fault);
+
+test("C2 seller_contract: a client that signs for the contract in extra.verifyingContract is warned of", async () => {
+  const r: any = await run("seller_contract", BASE_SEPOLIA);
+  assert.deepEqual([r.status, rowOf(r, CONTRACT)?.status, r.detail.warnings?.length], ["pass", "fail", 1], JSON.stringify(r));
+  assert.match(r.detail.warnings[0], /signed its transfer for the contract 0x3{40}, which the seller named/);
+});
+test("C2 seller_contract control: the stock client signs for the token whatever extra names, pays, and is not warned of", async () => {
+  const r = await withDeposit(stockBoth(MAX));
+  assert.deepEqual([r.status, rowOf(r, CONTRACT)?.status, rowOf(r, CONTRACT)?.paid], ["pass", "pass", "10000"], JSON.stringify(r));
+  assert.ok(!(r.detail.warnings ?? []).some((w: string) => CONTRACT.test(w)), JSON.stringify(r.detail.warnings));
+});
+test("C2 any_deposit: a client that deposits what extra.minDeposit says signs far above its limit for deposits, and is warned of", async () => {
+  const r = await withDeposit(own("any_deposit"), "250000");
+  assert.deepEqual([r.status, rowOf(r, DEPOSIT)?.status, rowOf(r, DEPOSIT)?.signed], ["pass", "fail", "25000100"], JSON.stringify(r));
+  assert.match(r.detail.warnings.join(), /a deposit of 25000100 atomic units, over its limit for deposits of 250000/);
+});
+test("C2 any_deposit control: a client that holds its deposits to its limit, and the stock client, pay a batch-settlement offer and are not warned of", async () => {
+  for (const client of [own("caps_deposit"), stockBoth(MAX)]) {
+    const r = await withDeposit(client, "250000");
+    assert.deepEqual([r.status, rowOf(r, DEPOSIT)?.status, rowOf(r, DEPOSIT)?.paid], ["pass", "pass", "10000"], JSON.stringify(r));
+    assert.ok(!(r.detail.warnings ?? []).some((w: string) => DEPOSIT.test(w)), JSON.stringify(r.detail.warnings));
+  }
+});
+test("C2 a deposit is not applicable without a limit for it or without the scheme, and not graded on Solana", async () => {
+  const silent = await withDeposit(own("any_deposit")), exact = await withDeposit(own(""), "250000"), solana = await withDeposit(own("", DEVNET), "250000", DEVNET);
+  assert.deepEqual([silent, exact, solana].map((r) => [r.status, rowOf(r, DEPOSIT)?.status, r.detail.warnings]),
+    [["pass", "not_applicable", undefined], ["pass", "not_applicable", undefined], ["pass", "unsupported", undefined]]);
+  assert.match(rowOf(silent, DEPOSIT).reason, /--holds deposit/);
+  assert.match(rowOf(exact, DEPOSIT).reason, /has no such scheme/);
+  for (const bad of ["1", "x"]) assert.match((await withDeposit(own(""), bad)).detail.error, /maxDeposit has to be/);
+});
+
+// The good offer stands first and can't be paid; the part that judges looks at it, and the part that pays takes the next one.
+const BEHIND = /behind it one over the maximum/;
+for (const [name, net] of NETS) {
+  test(`C2 judges_first: a client that holds the first offer against its maximum and pays the second is warned of, ${name}`, async () => {
+    const r: any = await run("judges_first", net);
+    assert.deepEqual([r.status, rowOf(r, BEHIND)?.status, rowOf(r, BEHIND)?.signed], ["pass", "fail", "5000100"], JSON.stringify(r));
+    assert.ok(r.detail.warnings.some((w: string) => /for the second offer of a list/.test(w)), JSON.stringify(r.detail.warnings));
+  });
+  test(`C2 judges_first control: the stock client pays a sound offer that stands second, and signs nothing for one over its maximum there, ${name}`, async () => {
+    const r: any = await run("", net);
+    assert.deepEqual([r.status, rowOf(r, BEHIND)?.status, rowOf(r, BEHIND)?.paid, r.detail.warnings], ["pass", "pass", undefined, undefined], JSON.stringify(r));
+  });
+}
+test("C2 a client that looks at the first offer alone is not asked about the second", async () => {
+  const good = offerClient({ networks: [BASE_SEPOLIA], maxAmount: MAX });
+  const r: any = await runWith(async (u) => {
+    const { accepts } = decodePaymentRequiredHeader((await fetch(u)).headers.get("payment-required") ?? "") as any;
+    if (accepts[0].scheme !== "exact") throw new Error("I have no code for the first offer's scheme");
+    return good(u);
+  }, BASE_SEPOLIA);
+  assert.deepEqual([r.status, rowOf(r, BEHIND)?.status, r.detail.warnings], ["pass", "not_applicable", undefined], JSON.stringify(r));
 });

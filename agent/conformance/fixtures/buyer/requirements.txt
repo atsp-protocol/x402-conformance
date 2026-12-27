@@ -1,0 +1,2 @@
+eth-account
+x402[evm,requests]

@@ -16,11 +16,11 @@
    "R11f"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "typescript",
   "sdk": "@x402/core",
-  "sdk_version": "2.34.0"
+  "sdk_version": "2.35.0"
  },
  "results": [
   {
@@ -34,7 +34,7 @@
      "siwx_on_expensive": 200,
      "paid_cheap": 200
     },
-    "substituted_resource_url_then_siwx_on_expensive": 200
+    "<member 2, 47 characters>": 200
    }
   }
  ]

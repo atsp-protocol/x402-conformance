@@ -1,11 +1,12 @@
 {
  "evidence": "x402-conformance-evidence/2",
+ "kind": "resource-402",
  "links": {
   "badge": "[![Tested with x402-conformance](https://img.shields.io/badge/tested%20with-x402--conformance-2ea44f)](https://github.com/atsp-protocol/x402-conformance)",
   "ci_file": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md#from-a-run-to-your-own-ci",
   "contribute": "https://github.com/atsp-protocol/x402-conformance/issues/new?template=corpus-case.yml",
   "corpus": "https://github.com/atsp-protocol/x402-conformance/tree/main/corpus",
-  "fixes": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/FIXES.md",
+  "fixes": "https://atsp-protocol.github.io/x402-conformance/fixes/2.2.0/",
   "repo": "https://github.com/atsp-protocol/x402-conformance",
   "using": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md"
  },
@@ -40,6 +41,7 @@
      "detail": {
       "body_excerpt": "{\"error\": \"not found\"}",
       "content_type": "application/json",
+      "hint": "This route answered 404 to a GET: the path may be wrong, or the route takes POST alone. If it does, ask it that way: resource --method POST --body FILE, with the JSON it reads in the file; probe takes the same two options. This run sent no POST.",
       "http": 404,
       "payment_required_header": false,
       "warning": "not a paid route at this time",
@@ -69,12 +71,66 @@
     "target": "http://127.0.0.1:4020/gone"
    },
    "http": 404,
+   "kind": "resource-402",
+   "links": {
+    "badge": "[![Tested with x402-conformance](https://img.shields.io/badge/tested%20with-x402--conformance-2ea44f)](https://github.com/atsp-protocol/x402-conformance)",
+    "ci_file": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md#from-a-run-to-your-own-ci",
+    "contribute": "https://github.com/atsp-protocol/x402-conformance/issues/new?template=corpus-case.yml",
+    "corpus": "https://github.com/atsp-protocol/x402-conformance/tree/main/corpus",
+    "fixes": "https://atsp-protocol.github.io/x402-conformance/fixes/2.2.0/",
+    "repo": "https://github.com/atsp-protocol/x402-conformance",
+    "using": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md"
+   },
    "mode": "resource-GET-only",
    "ms": 1,
-   "target": "http://127.0.0.1:4020/gone"
+   "results": [
+    {
+     "basis": "V2 HTTP transport: payment required is signalled with HTTP 402",
+     "check": "P1 an unpaid GET answers HTTP 402 (V2 HTTP transport)",
+     "detail": {
+      "body_excerpt": "{\"error\": \"not found\"}",
+      "content_type": "application/json",
+      "hint": "This route answered 404 to a GET: the path may be wrong, or the route takes POST alone. If it does, ask it that way: resource --method POST --body FILE, with the JSON it reads in the file; probe takes the same two options. This run sent no POST.",
+      "http": 404,
+      "payment_required_header": false,
+      "warning": "not a paid route at this time",
+      "x402_body": false
+     },
+     "id": "P1",
+     "pass": false,
+     "profile": "normative",
+     "severity": "warning",
+     "status": "not_applicable"
+    }
+   ],
+   "run_at": "2026-12-23T00:00:00Z",
+   "schema": "x402-conformance.report/1",
+   "summary": {
+    "checks": 1,
+    "failed": 0,
+    "failed_ids": [],
+    "not_applicable": [
+     "P1"
+    ],
+    "unsupported": false
+   },
+   "target": "http://127.0.0.1:4020/gone",
+   "tool": "x402-conformance",
+   "via": "cli-py"
   }
  ],
  "run_at": "2026-12-23T00:00:00Z",
+ "schema": "x402-conformance.report/1",
+ "summary": {
+  "checks": 1,
+  "failed": 0,
+  "failed_ids": [],
+  "not_applicable": [
+   "P1"
+  ],
+  "unsupported": false
+ },
+ "target": "http://127.0.0.1:4020/gone",
  "tool": "x402-conformance 2.0.0",
  "versions": {
   "python": "0",

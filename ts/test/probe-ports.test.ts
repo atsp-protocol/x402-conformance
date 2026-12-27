@@ -5,6 +5,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { localPort, startDouble, startDoubleBeside, type Double } from "../src/double.js";
+import { freePort } from "./ports.js";
 
 const CLI = new URL("../src/cli.js", import.meta.url).pathname;
 function cli(...args: string[]): Promise<{ code: number | null; err: string; out: string }> {
@@ -23,11 +24,6 @@ async function server(status: number): Promise<{ url: string; port: number; hits
   const port = (s.address() as AddressInfo).port;
   return { url: `http://127.0.0.1:${port}/paid`, port, hits: () => hits,
     close: () => new Promise((ok) => { s.closeAllConnections(); s.close(() => ok()); }) };
-}
-async function freePort(): Promise<number> {
-  const s = await server(200);
-  await s.close();
-  return s.port;
 }
 
 test("with port 0 the double never takes the port of the resource", async () => {

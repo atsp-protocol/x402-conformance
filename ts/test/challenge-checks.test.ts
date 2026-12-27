@@ -3,6 +3,7 @@
 // place, and P6 reports the header's whole line and all response headers together. The pinned spec has no rule for P11
 // or P12: each fails as a warning and leaves the exit code as it was. tests/test_challenge_checks.py holds the Python
 // check to the same answers.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import http from "node:http";

@@ -3,20 +3,24 @@
 The seller writes the list (docs/ADVERTISED.md); this module reads it, refuses a list it may not run before anything is
 sent, and then sends one unpaid request for each row: a GET, or the POST, PUT or PATCH the row names with a body of its own
 (XC-421), which off loopback needs the operator's permission. No redirect is followed, nothing is paid or signed, and nothing
-is fetched but the addresses in the list, once each and only on the origins it names."""
+is fetched but the addresses in the list, once each and only on the origins it names.
+
+ts/src/advertised.ts is its twin, sentence for sentence: a text here never repeats what Python itself says of an error, because
+another language says it otherwise. tests/test_advertised_both.py runs both on the same lists and the same server."""
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import re
 import time
-import urllib.parse
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from . import harness as H
 from . import pacing as PG
 from .pacing import RequestBudgetExceeded
+from .untrusted import loads
 
 SCHEMA = "x402-conformance.advertised/1"
 MAX_ROWS = 50
@@ -24,6 +28,8 @@ WITH_BODY = ("POST", "PUT", "PATCH")
 BODY_MAX = 64 * 1024
 JSON_TYPE = "application/json"
 _TYPE = re.compile(r"[A-Za-z0-9!#$&^_.+-]{1,100}/[A-Za-z0-9!#$&^_.+-]{1,100}(;[ -~]{0,200})?\Z")
+# An address both languages read alike: plain ASCII, and a host that is written as it is asked for.
+_URL = re.compile(r"(https?)://(\[[0-9a-f:.]+\]|[a-z0-9._-]+)(?::([0-9]*))?((?:[/?#][!-~]*)?)\Z", re.I | re.A)
 TERMS = ("network", "asset", "payTo", "amount")
 SOURCES = ("generated", "hand-written")
 P17 = ("P17 each address a seller advertises answers 402 with the terms it advertises (no rule in the pinned spec: graded "
@@ -34,20 +40,45 @@ class ListRefused(ValueError):
     """The list may not be run: nothing was sent."""
 
 
-def origin(url: str) -> str | None:
+def _parts(url: Any) -> tuple[str, str, int, str, str] | None:
+    """(scheme, host, port or 0, path, query) of an address, or None for one that readers of an address don't read alike: a
+    backslash, a user part, a letter outside ASCII, an escape in the host, or a part of the path that is . or .."""
+    m = _URL.match(url) if isinstance(url, str) and "\\" not in url else None
+    if m is None:
+        return None
+    scheme, host, digits = m[1].lower(), m[2].lower(), (m[3] or "").lstrip("0")
+    port = int(digits or 0) if len(digits) <= 5 else 65536
+    path, _, query = m[4].split("#", 1)[0].partition("?")
+    if any(x.lower().replace("%2e", ".") in (".", "..") for x in path.split("/")) or port > 65535 or not host.rstrip("."):
+        return None
+    if host[0] == "[":
+        try:
+            ipaddress.IPv6Address(host[1:-1])
+        except ValueError:
+            return None
+    return scheme, host, port, path, query
+
+
+def origin(url: Any) -> str | None:
     """The origin of an http(s) URL in one form, or None when there is none: no user part, no other scheme."""
-    if not isinstance(url, str) or any(c.isspace() or ord(c) < 32 for c in url):
+    p = _parts(url)
+    if p is None:
         return None
+    scheme, host, port, _path, _query = p
+    return f"{scheme}://{host.rstrip('.')}" + (f":{port}" if port and port != {"http": 80, "https": 443}[scheme] else "")
+
+
+def listed(path: str) -> bytes:
+    """The bytes of the list, or ListRefused, which says why there are none."""
     try:
-        u = urllib.parse.urlsplit(url)
-        port = u.port
-    except ValueError:
-        return None
-    if u.scheme not in ("http", "https") or not u.hostname or "@" in u.netloc or "\\" in url:
-        return None
-    host = u.hostname.lower().rstrip(".")
-    default = {"http": 80, "https": 443}[u.scheme]
-    return f"{u.scheme}://{f'[{host}]' if ':' in host else host}" + (f":{port}" if port and port != default else "")
+        with open(path, "rb") as f:
+            return f.read()
+    except (FileNotFoundError, NotADirectoryError):
+        raise ListRefused("the file is not there") from None
+    except IsADirectoryError:
+        raise ListRefused("it is a folder and no file") from None
+    except OSError:
+        raise ListRefused("the file can't be read") from None
 
 
 def _method(row: dict[str, Any]) -> str:
@@ -57,19 +88,21 @@ def _method(row: dict[str, Any]) -> str:
 def read(text: str | bytes) -> tuple[list[str], list[dict[str, Any]]]:
     """(origins, rows) of a list that may be run; ListRefused, with the row's number, for any other."""
     try:
-        doc = json.loads(text)
-    except (ValueError, RecursionError) as e:   # nested too deep to read is no list either
-        raise ListRefused(f"the list is not JSON that can be read: {str(e)[:120]}") from None
+        doc = loads(text.decode("utf-8-sig") if isinstance(text, bytes) else text)
+    except ValueError:   # nested too deep to read is no list either
+        raise ListRefused("the list is not JSON that can be read") from None
     if not isinstance(doc, dict) or doc.get("schema") != SCHEMA:
         raise ListRefused(f"the list must say \"schema\": \"{SCHEMA}\"")
     named, rows = doc.get("origins"), doc.get("rows")
     if not isinstance(named, list) or not named:
         raise ListRefused("the list names no origins")
     origins = []
-    for o in named:
-        one = origin(o)
-        if one is None or urllib.parse.urlsplit(o).path not in ("", "/") or urllib.parse.urlsplit(o).query:
-            raise ListRefused(f"{o!r} is not an origin (scheme and host, no path)")
+    for n, o in enumerate(named, 1):
+        if not isinstance(o, str):
+            raise ListRefused(f"origin {n} is not a string")
+        one, parts = origin(o), _parts(o)
+        if one is None or parts is None or parts[3] not in ("", "/") or parts[4]:
+            raise ListRefused(f"{json.dumps(o)} is not an origin (scheme and host, no path)")
         origins.append(one)
     if not isinstance(rows, list) or not rows:
         raise ListRefused("the list has no rows, so there is nothing to check")
@@ -96,7 +129,8 @@ def read(text: str | bytes) -> tuple[list[str], list[dict[str, Any]]]:
             raise ListRefused(f"row {n}: content_type is a media type, such as {JSON_TYPE}")
         at = origin(r["url"])
         if at is None:
-            raise ListRefused(f"row {n}: its url is no http or https address without a user part")
+            raise ListRefused(f"row {n}: its url is no http or https address without a user part "
+                              "(in ASCII, no backslash, no part . or .. in its path)")
         if not at.startswith("https:") and not PG.is_loopback(r["url"]):
             raise ListRefused(f"row {n}: {at} is not https")
         if at not in origins:
@@ -113,22 +147,23 @@ def bodies(rows: list[dict[str, Any]], folder: str) -> dict[int, bytes]:
         name = r.get("body_file")
         if name is None:
             continue
+        shown = json.dumps(name)
         try:
             path = os.path.realpath(os.path.join(home, name))
             if os.path.isabs(name) or os.path.commonpath([home, path]) != home:
-                raise ListRefused(f"row {n}: body_file {name!r} is not in the folder of the list")
+                raise ListRefused(f"row {n}: body_file {shown} is not in the folder of the list")
             if not os.path.isfile(path):
-                raise ListRefused(f"row {n}: body_file {name!r} is not there, or is no file")
+                raise ListRefused(f"row {n}: body_file {shown} is not there, or is no file")
             with open(path, "rb") as f:
                 data = f.read(BODY_MAX + 1)
-        except (OSError, UnicodeError) as e:
-            raise ListRefused(f"row {n}: body_file {name!r} can't be read: {type(e).__name__}") from None
+        except (OSError, UnicodeError):
+            raise ListRefused(f"row {n}: body_file {shown} can't be read") from None
         except ListRefused:
             raise
         except ValueError:   # a name no file system takes, or a path on another drive
-            raise ListRefused(f"row {n}: body_file {name!r} is no file name") from None
+            raise ListRefused(f"row {n}: body_file {shown} is no file name") from None
         if len(data) > BODY_MAX:
-            raise ListRefused(f"row {n}: body_file {name!r} is larger than {BODY_MAX} bytes")
+            raise ListRefused(f"row {n}: body_file {shown} is larger than {BODY_MAX} bytes")
         out[n] = data
     return out
 
@@ -162,7 +197,7 @@ def grade(row: dict[str, Any], status: int, offers: list[Any]) -> tuple[bool, st
         return True, "answered 402 with the advertised terms", {}
     near = next(t for t in map(_terms, offers) if [k for k in TERMS if not _same(k, row[k], t[k])] == differ)
     return False, f"no live offer has the advertised terms: {', '.join(differ)} differ" + ("s" if len(differ) == 1 else ""), {
-        "differs": differ, "advertised": {k: row[k] for k in differ}, "live": {k: str(near[k])[:120] for k in differ}}
+        "differs": differ, "advertised": {k: row[k] for k in differ}, "live": {k: H._as_sent(near[k]) for k in differ}}
 
 
 def _not_asked(row: dict[str, Any], n: int, sent: Mapping[int, bytes], permission: str | None) -> str | None:
@@ -179,6 +214,11 @@ def _not_asked(row: dict[str, Any], n: int, sent: Mapping[int, bytes], permissio
     if not PG.is_loopback(row["url"]) and not (permission or "").strip():
         return f"a {method} off loopback is sent only with --operator-permission"
     return None
+
+
+def _no_answer(e: BaseException, timeout: float) -> str:
+    why = H.no_answer(e, timeout)
+    return "gave an answer that can't be read" if why is None else f"gave no answer: {why}"
 
 
 def _utc() -> str:
@@ -214,13 +254,15 @@ def run(origins: list[str], rows: list[dict[str, Any]], *, timeout: float = 15, 
             continue
         except Exception as e:  # noqa: BLE001
             line.update(result="fail", asked_at=requests[-1]["at"] if len(requests) > before else at, status=None,
-                        why=f"gave no answer: {PG.no_answer(e)}")
+                        why=_no_answer(e, timeout))
             continue
         ok, why, more = grade(row, answer["status"], H.offers_of(answer))
         line.update(result="pass" if ok else "fail", asked_at=requests[-1]["at"] if len(requests) > before else at,
                     status=answer["status"], ms=answer["ms"], why=why, **more)
     count = {k: sum(1 for x in lines if x["result"] == k) for k in ("pass", "fail", "not_checked", "not_reached")}
-    detail = {"rows": lines, "count": count}
+    detail: dict[str, Any] = {"rows": lines, "count": count}
+    if not any(count[k] for k in ("pass", "fail", "not_reached")):   # what the run says for its reason when nothing was graded
+        detail["reason"] = f"no row was asked; row 1: {lines[0]['why']}"
     check: dict[str, Any] = dict(H.result(P17, count["pass"] > 0 and not count["fail"] and not count["not_reached"], detail))
     if not count["fail"]:
         if count["not_reached"]:

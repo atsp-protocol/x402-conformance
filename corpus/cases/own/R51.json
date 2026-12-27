@@ -1,0 +1,58 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A server that reads the chain itself serves no transfer before the number of blocks its seller says it waits for: `probeBlockDepth` puts one transfer that deep, which has to be served, and one a block short of it, on a stand-in for its node",
+ "fix": "docs/FIXES.md#r51",
+ "failed_ids": [
+  "R51"
+ ],
+ "regression": {
+  "control": "ts:R51 control: a shop that waits for its number of blocks serves at that number and not before, in both ways in",
+  "faulty": "ts:R51 catches a shop that serves a transfer one block before the number its seller says",
+  "expect_failed": [
+   "R51"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R51",
+   "check": "A server that reads the chain itself serves no transfer before the number of blocks its seller says it waits for: `probeBlockDepth` puts one transfer that deep, which has to be served, and one a block short of it, on a stand-in for its node",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "waits_for": 6,
+    "rests_on": "<text, 38 characters>",
+    "ways": [
+     {
+      "way": "<text, 47 characters>",
+      "at_the_number": 200
+     },
+     {
+      "way": "<text, 37 characters>",
+      "at_the_number": 200,
+      "before_it": 200
+     },
+     {
+      "way": "<text, 33 characters>",
+      "at_the_number": 200,
+      "before_it": 200
+     }
+    ],
+    "told": [
+     "<text, 153 characters>"
+    ],
+    "error": "the server served a transfer before 6 blocks: a payment whose /settle got no answer; the name of a transfer, handed in. Compare the number of the transfer's block with the newest one before you serve, in every place where you read the chain. Until then say that the payment is on its way, and name it"
+   }
+  }
+ ]
+}

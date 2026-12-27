@@ -2,6 +2,8 @@
 // The x402-conformance client run contract (docs/MATRIX.md, 'Client run contract'): the URL to fetch
 // is the last argument, the throwaway key is X402_CLIENT_KEY and its network X402_CLIENT_NETWORK, and the answer is
 // one JSON line on stdout. The SDK is used as examples/typescript/clients/fetch uses it.
+// This is a test: it buys from the suite's own seller with a key that holds nothing. Don't copy it to pay:
+// examples/buyer in the x402-conformance repository is made for that.
 import { x402Client, wrapFetchWithPayment, x402HTTPClient } from "@x402/fetch";
 import { ExactEvmScheme } from "@x402/evm/exact/client";
 import { ExactSvmScheme } from "@x402/svm/exact/client";

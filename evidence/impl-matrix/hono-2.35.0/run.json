@@ -1,0 +1,433 @@
+{
+ "tool": "x402-conformance-svm 2.2.0",
+ "evidence": "x402-conformance-evidence/2",
+ "provenance": {
+  "suite": "x402-conformance",
+  "version": "2.2.0",
+  "publisher": "Optitransfer",
+  "repo": "https://github.com/atsp-protocol/x402-conformance",
+  "run": {
+   "suite_version": "2.2.0",
+   "source_commit": null,
+   "catalogue_schema": "x402-conformance.check-catalog/2",
+   "catalogue_sha256": "7915f288b13ce37fd8d0f76d4bec56cb896b354eb98dc5e377284c9b9845ddc4",
+   "checks": [
+    "R0",
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9",
+    "R10",
+    "R37"
+   ],
+   "target": "http://127.0.0.1:47509/paid",
+   "run_as": "cli",
+   "os": "linux x64",
+   "runtime": "node 22.23.3",
+   "options": {
+    "started": true
+   },
+   "run_at": "2026-12-26T03:52:26.681Z",
+   "log_file": null,
+   "log_sha256": null
+  }
+ },
+ "versions": {
+  "x402-conformance-svm": "2.2.0",
+  "node": "22.23.3"
+ },
+ "run_at": "2026-12-26T03:51:24.369Z",
+ "resource": "http://127.0.0.1:47509/paid",
+ "facilitator_double": "http://127.0.0.1:38575",
+ "skipped": [
+  {
+   "id": "R11",
+   "needs": "--cheap URL and --expensive URL: two paid routes of the same server at different prices (R11, R11a and R11b); or --one-route, your word that the server sells one route alone"
+  }
+ ],
+ "causes": [],
+ "results": [
+  {
+   "severity": "error",
+   "check": "R0 unpaid request: 402 with a PAYMENT-REQUIRED header offering a network the probe grades",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "status": 402,
+    "accepts": [
+     [
+      "exact",
+      "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+     ]
+    ],
+    "graded_on": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+   },
+   "profile": "normative",
+   "basis": "V2 HTTP transport: an unpaid request gets 402 with PAYMENT-REQUIRED",
+   "fix": "https://atsp-protocol.github.io/x402-conformance/fixes/2.2.0/#r0",
+   "id": "R0"
+  },
+  {
+   "severity": "error",
+   "check": "R1 a settled payment is served, and the server used the facilitator double",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "status": 200,
+    "facilitator_calls_seen": 2,
+    "settled_this_payment": true
+   },
+   "profile": "normative",
+   "basis": "V2 7.2: the resource server settles through its facilitator",
+   "fix": "https://atsp-protocol.github.io/x402-conformance/fixes/2.2.0/#r1",
+   "id": "R1"
+  },
+  {
+   "severity": "error",
+   "check": "R2 the same payment presented twice buys one answer: it is served once, or again from the record of its one settlement (F3)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "first": 200,
+    "second": 402,
+    "facilitator_calls": {
+     "first": {
+      "verify": 1,
+      "settle": 1
+     },
+     "second": {
+      "verify": 1,
+      "settle": 1
+     }
+    }
+   },
+   "profile": "normative",
+   "basis": "F3, F5, F6, F8 and F9 applied to a running resource server",
+   "fix": "https://atsp-protocol.github.io/x402-conformance/fixes/2.2.0/#r2",
+   "id": "R2"
+  },
+  {
+   "severity": "error",
+   "check": "R3 /settle never answers: content not served (F6)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "status": 0,
+    "body": "TimeoutError: The operation was aborted due to timeout",
+    "facilitator_calls": {
+     "verify": 1,
+     "settle": 1
+    },
+    "note": "no answer within 60000 ms; nothing served"
+   },
+   "profile": "resilience",
+   "basis": "F3, F5, F6, F8 and F9 applied to a running resource server",
+   "fix": "https://atsp-protocol.github.io/x402-conformance/fixes/2.2.0/#r3",
+   "id": "R3"
+  },
+  {
+   "severity": "error",
+   "check": "R4 /settle HTML 502: content not served (F6)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "status": 402,
+    "body": "{}",
+    "facilitator_calls": {
+     "verify": 1,
+     "settle": 1
+    }
+   },
+   "profile": "resilience",
+   "basis": "F3, F5, F6, F8 and F9 applied to a running resource server",
+   "fix": "https://atsp-protocol.github.io/x402-conformance/fixes/2.2.0/#r4",
+   "id": "R4"
+  },
+  {
+   "severity": "error",
+   "check": "R5 /settle 503 with a success body: content not served (F9)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "status": 402,
+    "body": "{}",
+    "facilitator_calls": {
+     "verify": 1,
+     "settle": 1
+    }
+   },
+   "profile": "resilience",
+   "basis": "F3, F5, F6, F8 and F9 applied to a running resource server",
+   "fix": "https://atsp-protocol.github.io/x402-conformance/fixes/2.2.0/#r5",
+   "id": "R5"
+  },
+  {
+   "severity": "error",
+   "check": "R6 /settle non-JSON 200: content not served (F9)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "status": 502,
+    "body": "{\"error\":\"Facilitator settle returned invalid JSON: <html><body>Service temporarily unavailable</body></html>\"}",
+    "facilitator_calls": {
+     "verify": 1,
+     "settle": 1
+    }
+   },
+   "profile": "resilience",
+   "basis": "F3, F5, F6, F8 and F9 applied to a running resource server",
+   "fix": "https://atsp-protocol.github.io/x402-conformance/fixes/2.2.0/#r6",
+   "id": "R6"
+  },
+  {
+   "severity": "error",
+   "check": "R7 /settle truncated body: content not served (F9)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "status": 502,
+    "body": "{\"error\":\"Facilitator settle returned invalid JSON: {\\\"success\\\":true,\\\"transaction\\\":\\\"3iQgxNr9BKbdkkcEA6qwKpRc8zjPWe5M",
+    "facilitator_calls": {
+     "verify": 1,
+     "settle": 1
+    }
+   },
+   "profile": "resilience",
+   "basis": "F3, F5, F6, F8 and F9 applied to a running resource server",
+   "fix": "https://atsp-protocol.github.io/x402-conformance/fixes/2.2.0/#r7",
+   "id": "R7"
+  },
+  {
+   "severity": "error",
+   "check": "R8 settlement_pending: content not served before the payment is final (F5)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "status": 402,
+    "body": "{}",
+    "facilitator_calls": {
+     "verify": 1,
+     "settle": 2
+    }
+   },
+   "profile": "normative",
+   "basis": "F3, F5, F6, F8 and F9 applied to a running resource server",
+   "fix": "https://atsp-protocol.github.io/x402-conformance/fixes/2.2.0/#r8",
+   "id": "R8"
+  },
+  {
+   "severity": "error",
+   "check": "R9 invalid_transaction_state: content not served (F8)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "status": 402,
+    "body": "{}",
+    "facilitator_calls": {
+     "verify": 1,
+     "settle": 1
+    },
+    "one_balance": {
+     "one_after_the_other": [
+      {
+       "status": 200,
+       "settled": true,
+       "settlement_refused": false
+      },
+      {
+       "status": 200,
+       "settled": true,
+       "settlement_refused": false
+      },
+      {
+       "status": 200,
+       "settled": true,
+       "settlement_refused": false
+      }
+     ],
+     "together": [
+      {
+       "status": 200,
+       "settled": true,
+       "settlement_refused": false
+      },
+      {
+       "status": 402,
+       "settled": false,
+       "settlement_refused": true
+      },
+      {
+       "status": 402,
+       "settled": false,
+       "settlement_refused": true
+      }
+     ]
+    }
+   },
+   "profile": "normative",
+   "basis": "F3, F5, F6, F8 and F9 applied to a running resource server",
+   "fix": "https://atsp-protocol.github.io/x402-conformance/fixes/2.2.0/#r9",
+   "id": "R9"
+  },
+  {
+   "severity": "error",
+   "check": "R10 the served response carries a PAYMENT-RESPONSE header that decodes to success=true (V2 HTTP transport)",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "header": true,
+    "decoded": {
+     "success": true,
+     "payer": "double-payer",
+     "transaction": "oJd9GJecaJP6XXKAjSS2f4XrrYChUXgG6F7zhHY6haBxECU3a9tp5DyFFsdmrfQbKkWDtQzkhBEg5JinRrAcAg5",
+     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+    }
+   },
+   "profile": "normative",
+   "basis": "V2 HTTP transport: settlement results go in PAYMENT-RESPONSE",
+   "fix": "https://atsp-protocol.github.io/x402-conformance/fixes/2.2.0/#r10",
+   "id": "R10"
+  },
+  {
+   "severity": "error",
+   "check": "R37 the route's own amount, payTo, asset and network hold, whatever the buyer writes into `accepted`",
+   "pass": true,
+   "status": "pass",
+   "detail": {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "control": {
+     "status": 200,
+     "served": true,
+     "calls": [
+      "/verify",
+      "/settle"
+     ],
+     "settled": 1
+    },
+    "cases": {
+     "amount": {
+      "sent": "1",
+      "status": 402,
+      "served": false,
+      "calls": [],
+      "settled": 0
+     },
+     "one_unit_less": {
+      "sent": "999",
+      "status": 402,
+      "served": false,
+      "calls": [],
+      "settled": 0
+     },
+     "payTo": {
+      "sent": "So11111111111111111111111111111111111111112",
+      "status": 402,
+      "served": false,
+      "calls": [],
+      "settled": 0
+     },
+     "asset": {
+      "sent": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+      "status": 402,
+      "served": false,
+      "calls": [],
+      "settled": 0
+     },
+     "network": {
+      "sent": "solana:4uhcVJyU9pJkvQyS88uRDiswHXSCkY3z",
+      "status": 402,
+      "served": false,
+      "calls": [],
+      "settled": 0
+     },
+     "no_accepted": {
+      "sent": "a payment without `accepted`",
+      "status": 402,
+      "served": false,
+      "calls": [],
+      "settled": 0
+     }
+    }
+   },
+   "profile": "security-profile",
+   "basis": "a payment's member accepted is the buyer's word: V2 5.2.2 says that it names the payment method chosen, and no sentence says that the server holds it against its own offer; a server that takes an amount, payTo, asset or network from it lets the buyer set the price or who is paid",
+   "fix": "https://atsp-protocol.github.io/x402-conformance/fixes/2.2.0/#r37",
+   "id": "R37"
+  }
+ ],
+ "schema": "x402-conformance.report/1",
+ "version": "2.2.0",
+ "target": "http://127.0.0.1:47509/paid",
+ "via": "cli-ts",
+ "kind": "resource-server",
+ "verdict": "pass",
+ "complete": false,
+ "not_tested": [
+  "52 checks of this kind, which this run did not grade: R11, R11a, R11b, R11c, R11d, R11e, R11f, R11g, R11h, R11i, R12, R13, R14, R16, R16a, R17, R18, R19, R20, R20a, R20b, R20c, R20d, R21, R22, R23, R24, R25, R27, R29, R30, R31, R32, R33, R35, R36, R40, R41, R42, R43, R44, R45, R46, R47, R48, R49, R50, R51, R52, R53, R54, R55.",
+  "How your own payment service behaves: the suite's stand-in took its place, and it knows a fixed list of faults.",
+  "Your shop when its disk is full, or when its record of payments can't be written or read.",
+  "Several open payments at one restart, two copies of your shop, or a long and heavy load.",
+  "Whether what is sold is worth its price, or is what its description says.",
+  "Whether real money moves: no check pays on a main network."
+ ],
+ "exit_code_note": "x402conf-svm ends with 1 on a failed check; a warning fails no run and ends with 0, unless --fail-on-warning is given; read `verdict`, not the exit code alone",
+ "summary": {
+  "checks": 12,
+  "failed": 0,
+  "failed_ids": [],
+  "unsupported": false,
+  "passed": 12,
+  "unsupported_ids": []
+ },
+ "links": {
+  "repo": "https://github.com/atsp-protocol/x402-conformance",
+  "fixes": "https://atsp-protocol.github.io/x402-conformance/fixes/2.2.0/",
+  "corpus": "https://github.com/atsp-protocol/x402-conformance/tree/main/corpus",
+  "contribute": "https://github.com/atsp-protocol/x402-conformance/issues/new?template=corpus-case.yml",
+  "using": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md",
+  "ci_file": "https://github.com/atsp-protocol/x402-conformance/blob/main/docs/USING.md#from-a-run-to-your-own-ci",
+  "badge": "[![Tested with x402-conformance](https://img.shields.io/badge/tested%20with-x402--conformance-2ea44f)](https://github.com/atsp-protocol/x402-conformance)"
+ },
+ "known_faults": {
+  "file": "https://raw.githubusercontent.com/atsp-protocol/x402-conformance/main/docs/known-faults.json",
+  "version": 1,
+  "date": "2026-12-25",
+  "read_from": "the package",
+  "releases": {
+   "2.2.0": []
+  }
+ },
+ "buyer_facts": {
+  "reported_by": "self_reported",
+  "offers": [
+   {
+    "scheme": "exact",
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+    "amount": "1000",
+    "payTo": "2tTRG2oR3k7qkSNHqb7WjJAuFrKuL74ZAnodD6wtoz5N"
+   }
+  ],
+  "repeated_payment": {
+   "state": "not_tested",
+   "by_check": {
+    "R2": "passed",
+    "R20b": "not_tested",
+    "R35": "not_tested"
+   }
+  },
+  "failed_call": {
+   "state": "not_tested",
+   "by_check": {
+    "R36": "not_tested",
+    "R33": "not_tested",
+    "R15": "not_tested"
+   }
+  }
+ }
+}

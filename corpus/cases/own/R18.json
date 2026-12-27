@@ -16,11 +16,11 @@
    "R18"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "typescript",
   "sdk": "@x402/core",
-  "sdk_version": "2.34.0"
+  "sdk_version": "2.35.0"
  },
  "results": [
   {
@@ -41,13 +41,13 @@
       "status": 200,
       "served": true,
       "surfaced": true,
-      "ref": "<base58>"
+      "ref": "<text, 88 characters>"
      },
      "again": {
       "status": 200,
       "served": true,
       "surfaced": true,
-      "ref": "<base58>"
+      "ref": "<text, 88 characters>"
      },
      "successful_settles": 1,
      "settle_calls": 3
@@ -96,6 +96,20 @@
      "successful_settles": 1,
      "served": 0,
      "outcome": "settled, never served"
+    },
+    "refused_when_it_comes_again": {
+     "<member 1, 47 characters>": {
+      "status": 402,
+      "served": false,
+      "surfaced": true,
+      "ref": null
+     },
+     "duplicate_settlement": {
+      "status": 402,
+      "served": false,
+      "surfaced": true,
+      "ref": null
+     }
     },
     "error": "the content was served while the settlement was pending; the content was served while the settlement was still pending; settled, never served: the double completed the settlement whose answer was lost, but neither that request nor its retries were served"
    }

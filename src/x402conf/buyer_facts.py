@@ -15,7 +15,10 @@ from . import spec as S
 from .untrusted import is_version
 
 REPEATED: Final = ("R2", "R20b", "R35")
-FAILED_CALL: Final = ("R15", "R33")
+FAILED_CALL: Final = ("R36", "R33")
+# Named still, for a program built for an older version (XC-385): until 2.2.0 failed_call named R15, and R36 took its place
+# (XC-451). A deprecated check decides nothing: here it says not_tested whatever it found, and no state is made from it.
+_NAMED_STILL: Final = ("R15",)
 NOT_TESTED: Final = "not_tested"
 _SCHEME = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 _EVM = re.compile(r"0x[0-9a-fA-F]{40}")
@@ -50,14 +53,15 @@ def _offer(offer: Any, version: Any) -> dict[str, str | None]:
             "payTo": _address(o.get("payTo"), kind)}
 
 
-def _state(ids: Iterable[str], results: list[dict[str, Any]]) -> dict[str, Any]:
+def _state(ids: Iterable[str], results: list[dict[str, Any]], still: Iterable[str] = ()) -> dict[str, Any]:
     by_check: dict[str, str] = {}
     for cid in ids:
         said = [NOT_TESTED if r.get("status") in ("unsupported", "not_applicable", "not_run")
                 else "passed" if r["pass"] else "failed" for r in results if str(r["check"]).split(" ")[0].rstrip(":") == cid]
         by_check[cid] = "failed" if "failed" in said else "passed" if said and set(said) == {"passed"} else NOT_TESTED
     every = set(by_check.values())
-    return {"state": "failed" if "failed" in every else "passed" if every == {"passed"} else NOT_TESTED, "by_check": by_check}
+    return {"state": "failed" if "failed" in every else "passed" if every == {"passed"} else NOT_TESTED,
+            "by_check": {**by_check, **{cid: NOT_TESTED for cid in still}}}
 
 
 def buyer_facts(results: list[dict[str, Any]], required: Any = None, manifest_sha256: str | None = None) -> dict[str, Any]:
@@ -67,4 +71,4 @@ def buyer_facts(results: list[dict[str, Any]], required: Any = None, manifest_sh
     return {"reported_by": "self_reported",
             "offers": [_offer(a, pr.get("x402Version")) for a in accepts] if isinstance(accepts, list) else NOT_TESTED,
             **({"manifest_sha256": manifest_sha256} if manifest_sha256 else {}),
-            "repeated_payment": _state(REPEATED, results), "failed_call": _state(FAILED_CALL, results)}
+            "repeated_payment": _state(REPEATED, results), "failed_call": _state(FAILED_CALL, results, _NAMED_STILL)}

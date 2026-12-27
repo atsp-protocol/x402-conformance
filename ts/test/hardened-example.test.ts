@@ -1,6 +1,9 @@
 // XC-340: one example passes every check of probe and probe --full; the stock example fails exactly those its text names.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { probeAbort, probeCacheLeak, probeHead, probeIdenticalPayment, probeParallel, probePending, probeSettlementResponse,
   probeVerifyFaults, probe, startDouble } from "../src/index.js";
@@ -24,9 +27,11 @@ async function grade(start: (facilitator: string) => Promise<{ url: string; clos
 
 test("the hardened example passes R0 to R10 and every check of full on both networks", async () => {
   for (const network of [DEVNET, BASE_SEPOLIA]) {
-    const { status, results } = await grade((f) => startHardenedServer(f, network), network);
-    assert.deepEqual(status, Object.fromEntries([...PROBE, ...FULL].map((id) => [id, "pass"])),
-      `${network}: ${JSON.stringify(results.filter((r) => !r.pass), null, 1)}`);
+    for (const store of [undefined, join(mkdtempSync(join(tmpdir(), "x402c-hardened-")), "payments.jsonl")]) {   // in memory, and with its file
+      const { status, results } = await grade((f) => startHardenedServer(f, network, 0, undefined, store), network);
+      assert.deepEqual(status, Object.fromEntries([...PROBE, ...FULL].map((id) => [id, "pass"])),
+        `${network}, ${store ?? "in memory"}: ${JSON.stringify(results.filter((r) => !r.pass), null, 1)}`);
+    }
   }
 });
 

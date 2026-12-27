@@ -1,6 +1,7 @@
 // XC-294: the TypeScript CLI's first run. With nothing failed, an unsupported check exits 0 and is named in a warning;
 // --fail-on-unsupported restores exit 3. Every flag of the 1.7.0 surface still works, and every subcommand accepts
 // --json, --list-checks and --timeout.
+import "./test-pay-to.js";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";

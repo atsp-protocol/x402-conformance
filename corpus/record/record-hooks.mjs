@@ -18,6 +18,8 @@ export async function load(url, context, next) {
   const real = url.slice(0, -"?recorded".length);
   const code = await readFile(new URL(real), "utf8");
   const names = [...code.matchAll(/^export (?:async )?function\*? (\w+)/gm)].map((m) => m[1]);
+  // index.js hands on what others make: a test that imports a check from there is recorded too
+  for (const [, list] of code.matchAll(/^export \{([^}]*)\} from /gm)) names.push(...list.split(",").map((n) => n.trim().split(" as ").at(-1)).filter((n) => /^\w+$/.test(n)));
   return { format: "module", shortCircuit: true, source: `import * as m from ${JSON.stringify(real)};\nexport * from ${JSON.stringify(real)};\n` +
     names.map((n) => `export const ${n} = globalThis.__x402cRecord(m.${n});`).join("\n") };
 }

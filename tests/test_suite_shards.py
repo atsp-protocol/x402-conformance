@@ -4,6 +4,7 @@ tests/ (tools/suite_shards.py); here that split, and the workflow that runs it, 
 from __future__ import annotations
 
 import importlib.util
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -56,6 +57,27 @@ def shard_problems(job: dict[str, Any]) -> list[str]:
 
 
 class SuiteShards(unittest.TestCase):
+    def test_the_node_suite_runs_every_part_on_every_node(self) -> None:
+        def problems(job: dict[str, Any]) -> list[str]:
+            matrix, n = job["strategy"]["matrix"], len(job["strategy"]["matrix"]["part"])
+            out = [f"the matrix has '{k}'" for k in ("exclude", "include") if k in matrix]
+            if matrix["part"] != list(range(1, n + 1)) or matrix["node"] != ["20", "22", "24"]:
+                out.append(f"parts {matrix['part']} on Node {matrix['node']}")
+            want = f"cd ts && node test-run.mjs --part ${{{{ matrix.part }}}}/{n}"
+            if [s["run"] for s in job["steps"] if "test-run.mjs" in s.get("run", "") and "if" not in s] != [want]:
+                out.append("the step doesn't run its own part of every test file")
+            browser = [s for s in job["steps"] if "vitest run" in s.get("run", "")]
+            if [s.get("if") for s in browser] != ["matrix.part == 1"]:
+                out.append("the browser's tests don't run once on each Node")
+            if any("continue-on-error" in x for x in [job, *job["steps"]]):
+                out.append("a failure can go unseen")
+            return out
+        job = jobs()["ts"]
+        self.assertEqual(problems(job), [])
+        for part in ([1, 2, 3], [0, 1, 2, 3], [1, 2, 3, 3]):
+            planted = {**job, "strategy": {"matrix": {**job["strategy"]["matrix"], "part": part}}}
+            self.assertNotEqual(problems(planted), [], part)
+
     def test_every_test_module_runs_in_exactly_one_shard(self) -> None:
         found = {p.stem for p in (ROOT / "tests").rglob("test_*.py")}   # not the tool's own list
         for n in (1, 4, 7):
@@ -82,6 +104,16 @@ class SuiteShards(unittest.TestCase):
         self.assertEqual(shard_problems(late), ["the shard does not build ts and ts/mcp before it runs its tests"])
         unpinned = {**job, "steps": [s for s in job["steps"] if "setup-node" not in str(s.get("uses", ""))]}
         self.assertEqual(shard_problems(unpinned), ["the shard builds on a Node that is not pinned"])
+
+    def test_a_shard_has_the_packages_that_its_modules_ask_for(self) -> None:
+        """Every module runs in a shard, so it installs what vv-shard does, by the same pins, but for the linters."""
+        def pins(name: str) -> set[str]:
+            lines = [s["run"] for s in jobs()[name]["steps"] if s.get("run", "").startswith("pip install ")]
+            self.assertEqual(len(lines), 1, name)
+            return set(shlex.split(lines[0])[2:])
+        rest = {p for p in pins("vv-shard") if p.split("==")[0] not in ("ruff", "mypy", "pytest")}
+        self.assertEqual(pins("test-shard"), rest)
+        self.assertTrue(all("==" in p for p in rest), rest)
 
     def test_a_module_left_out_of_every_shard_fails(self) -> None:
         split = [shards.shard(i, 4) for i in range(4)]

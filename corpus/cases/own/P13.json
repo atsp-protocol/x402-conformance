@@ -16,7 +16,7 @@
    "P13"
   ]
  },
- "tool_version": "2.0.0",
+ "tool_version": "2.2.0",
  "stack": {
   "language": "python"
  },
@@ -28,8 +28,8 @@
    "severity": "warning",
    "detail": {
     "problems": [
-     "info.input.bodyFields: bodyFields is not a field of the pinned extension, which names body and bodyType",
-     "schema.properties.input.properties.bodyFields: bodyFields is not a field of the pinned extension, which names body and bodyType"
+     "<word>: bodyFields is not a field of the pinned extension, which names body and bodyType",
+     "<word>: bodyFields is not a field of the pinned extension, which names body and bodyType"
     ]
    }
   }

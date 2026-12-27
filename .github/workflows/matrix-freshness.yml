@@ -61,7 +61,7 @@ jobs:
           done < "$RUNNER_TEMP/notices.jsonl"
       - name: Open a pull request for review
         run: |
-          git add matrix/rows matrix/attestations docs/MATRIX.md docs/compat-matrix.json docs/site/badge docs/site/matrix
+          git add matrix/rows matrix/attestations docs/MATRIX.md docs/LAUNCH.md docs/compat-matrix.json docs/site/badge docs/site/matrix
           if git diff --cached --quiet; then echo "every listed row is unchanged"; exit 0; fi
           branch="matrix-freshness/$(date -u +%F)"
           # Commits carry the maintainer identity the repository's hygiene check requires.

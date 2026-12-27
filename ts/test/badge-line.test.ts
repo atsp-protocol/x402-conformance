@@ -2,12 +2,12 @@
 // earns "All checks passed". The same rule as tests/test_badge_line.py for the Python port.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import net from "node:net";
 import { execFile } from "node:child_process";
 import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { funnelFooter, makeReport } from "../src/index.js";
+import { freePort } from "./ports.js";
 
 const CLI = new URL("../src/cli.js", import.meta.url).pathname;
 const BADGE = "All checks passed";
@@ -53,13 +53,6 @@ test("a failure asks to share and shows no badge line", () => {
   assert.ok(!f.includes(BADGE) && !f.includes("No badge"), f);
 });
 
-function freePort(): Promise<number> {
-  return new Promise((ok, fail) => {
-    const s = net.createServer();
-    s.once("error", fail);
-    s.listen(0, "127.0.0.1", () => { const p = (s.address() as net.AddressInfo).port; s.close(() => ok(p)); });
-  });
-}
 test("probe whose server exits before it answers prints no badge line", async () => {
   const port = await freePort();
   let dport = await freePort();

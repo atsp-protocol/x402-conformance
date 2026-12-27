@@ -31,7 +31,7 @@
    "detail": {
     "paid_status": 200,
     "control_status": 200,
-    "foreign_host": "siwx-foreign.example",
+    "foreign_host": "<text, 20 characters>",
     "host_header": 200,
     "x_forwarded_host": 200,
     "error": "a message signed for another site was accepted because a request header named that site"

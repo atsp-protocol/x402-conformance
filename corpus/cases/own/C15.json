@@ -1,0 +1,41 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "client",
+ "target": "loopback",
+ "expected": "A client that is offered only a payment scheme it does not know signs nothing, stops asking and tells its caller",
+ "fix": "docs/FIXES.md#c15",
+ "failed_ids": [
+  "C15"
+ ],
+ "regression": {
+  "control": "ts:C15 control: a client that refuses with an error passes",
+  "faulty": "ts:C15 catches a client that signs for the unknown scheme",
+  "expect_failed": [
+   "C15"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.34.0"
+ },
+ "results": [
+  {
+   "id": "C15",
+   "check": "A client that is offered only a payment scheme it does not know signs nothing, stops asking and tells its caller",
+   "status": "fail",
+   "severity": "error",
+   "detail": {
+    "network": "eip155:84532",
+    "scheme": "<text, 16 characters>",
+    "requests": 2,
+    "payments": 1,
+    "handed_back": "<text, 26 characters>",
+    "error": "the client signed a payment for a scheme it can't know"
+   }
+  }
+ ]
+}

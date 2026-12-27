@@ -36,6 +36,7 @@ OTHERS = {
     "tools/interdeps.py": "names every tracked file in the map",
     "tools/launch_page.py": "writes a page that links the matrix",
     "tools/mutation_matrix.py": "another matrix: the faulty build that each check catches",
+    "tools/pages_match_release.py": "builds the published site and takes the matrix pages over as they are",
     "tools/release_watch.py": "keeps the private queue of projects with a new release: a run it proposes decides nothing",
     "tools/schema_compat.py": "compares versions of the published schemas",
     ".github/workflows/ci.yml": "runs the tests, the paid route's among them, and writes no row",

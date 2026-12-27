@@ -1,0 +1,66 @@
+{
+ "schema": "x402-conformance.case/1",
+ "source": "own faulty build",
+ "via": "corpus-build",
+ "kind": "resource-server",
+ "target": "loopback",
+ "expected": "A payment that `/verify` or `/settle` refused moves no number of the seller's own that counts the effects of paid work, and a sound payment moves it by one: `probeRefusedEffects` reads it at an address the seller gives, before and after",
+ "fix": "docs/FIXES.md#r54",
+ "failed_ids": [
+  "R54"
+ ],
+ "regression": {
+  "control": "ts:R54 control: a shop whose letters go out only after the payment service said yes passes, and a paid request moves the number by one",
+  "faulty": "ts:R54 catches an effect that goes out before the settlement, and one that goes out before the payment is looked at",
+  "expect_failed": [
+   "R54"
+  ]
+ },
+ "tool_version": "2.2.0",
+ "stack": {
+  "language": "typescript",
+  "sdk": "@x402/core",
+  "sdk_version": "2.35.0"
+ },
+ "results": [
+  {
+   "id": "R54",
+   "check": "A payment that `/verify` or `/settle` refused moves no number of the seller's own that counts the effects of paid work, and a sound payment moves it by one: `probeRefusedEffects` reads it at an address the seller gives, before and after",
+   "status": "fail",
+   "severity": "warning",
+   "detail": {
+    "network": "eip155:84532",
+    "control": {
+     "status": 200,
+     "asked": [
+      "<text, 7 characters>",
+      "<text, 7 characters>"
+     ],
+     "sold": true,
+     "moved": 1
+    },
+    "cases": {
+     "verify_refused": {
+      "status": 402,
+      "asked": [
+       "<text, 7 characters>"
+      ],
+      "sold": false,
+      "moved": 0
+     },
+     "settle_failed": {
+      "status": 409,
+      "asked": [
+       "<text, 7 characters>",
+       "<text, 7 characters>"
+      ],
+      "sold": false,
+      "moved": 1
+     }
+    },
+    "error": "the number moved after a refused payment: settle_failed. Let an effect go out only after a yes of /settle. If yours is taken back later, say so with --effects-taken-back",
+    "method": "POST"
+   }
+  }
+ ]
+}

@@ -1,0 +1,59 @@
+# x402-conformance in CI, probe mode: the suite's Action starts your example server against its facilitator double on
+# loopback and checks it (R0-R10 and the 402 answer). It lists nothing, pays nothing and reads no secret.
+name: x402-conformance
+on:
+  push:
+    branches: [<DEFAULT_BRANCH>]
+  release:
+    types: [published]
+  schedule:
+    - cron: "41 4 * * 2"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  x402:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: <SETUP_ACTION>
+        with:
+          <SETUP_KEY>: "<SETUP_VERSION>"
+      - name: Install the example
+        run: <INSTALL_COMMAND>
+      - name: Make throwaway keys for the example to be paid at
+        # New ones for each run: they stay in the job's temporary folder, readable by this user only, and go with it.
+        run: |
+          cd <EXAMPLE>
+          node --input-type=commonjs -e '
+            const { generateKeyPairSync } = require("node:crypto");
+            const { appendFileSync, writeFileSync } = require("node:fs");
+            const { createRequire } = require("node:module");
+            const { join } = require("node:path");
+            // viem is what @x402/evm itself is installed with; the example does not name it
+            const viem = createRequire(require.resolve("@x402/evm"))("viem/accounts");
+            const base58 = (bytes) => {
+              let n = BigInt("0x" + bytes.toString("hex")), out = "";
+              for (; n > 0n; n /= 58n) out = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"[Number(n % 58n)] + out;
+              for (const b of bytes) { if (b !== 0) break; out = "1" + out; }
+              return out;
+            };
+            const keep = (name, file, key, address) => {
+              const path = join(process.env.RUNNER_TEMP, file);
+              writeFileSync(path, key, { mode: 0o600, flag: "wx" });
+              appendFileSync(process.env.GITHUB_ENV, `${name}=${address}\n`);
+              console.log(`a throwaway key made for this run, kept in ${path} until the job ends: ${address}`);
+            };
+            const evm = viem.generatePrivateKey();
+            keep("PAY_TO_EVM", "x402-pay-to-evm.key", evm, viem.privateKeyToAddress(evm));
+            const { d, x } = generateKeyPairSync("ed25519").privateKey.export({ format: "jwk" });
+            const seed = Buffer.from(d, "base64url"), owner = Buffer.from(x, "base64url");
+            keep("PAY_TO_SOLANA", "x402-pay-to-solana.json", JSON.stringify([...seed, ...owner]), base58(owner));
+          '
+      - uses: atsp-protocol/x402-conformance@<MAJOR_TAG>
+        with:
+          # PAY_TO_EVM and PAY_TO_SOLANA are the addresses of the keys made above. The probe pays only the suite's own
+          # double, on loopback, so no money moves. Put your own testnet addresses there if you prefer.
+          start: <START_COMMAND>
+          resource-url: http://127.0.0.1:<PORT><ROUTE>
+          offline: "false"

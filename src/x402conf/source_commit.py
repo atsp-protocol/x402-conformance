@@ -47,6 +47,7 @@ def source_commit(here: Path = HERE) -> str | None:
         return None if changes(root) else head
     try:
         text = (here / "source_commit.txt").read_text(encoding="utf-8").strip()
+        text = text.split()[0] if text else ""   # a second word says whether it is a release (fix_page.py)
     except (OSError, UnicodeDecodeError):
         return None
     return text if SHA.fullmatch(text) else None
