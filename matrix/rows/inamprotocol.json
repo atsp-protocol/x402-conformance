@@ -23,5 +23,12 @@
   "unpaid_live": true
  },
  "program_start": "2026-12-15",
- "program_end": "2027-06-15"
+ "program_end": "2027-06-15",
+ "release": {
+  "checked_at": "2026-12-28",
+  "latest": "v0.47.0",
+  "default_branch_commit": "e9d8c824ce35305bda55e30254bf74cddb6f2ed7",
+  "behind_since": null,
+  "readme_badge": true
+ }
 }

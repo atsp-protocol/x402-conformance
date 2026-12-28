@@ -37,5 +37,12 @@
  "tier": null,
  "attestation": null,
  "program_start": null,
- "program_end": null
+ "program_end": null,
+ "release": {
+  "checked_at": "2026-12-28",
+  "latest": "v2.2.1",
+  "default_branch_commit": "ec13575429a71c8f7967b331feeddb66da277fc8",
+  "behind_since": "2026-12-28",
+  "readme_badge": false
+ }
 }
