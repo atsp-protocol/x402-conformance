@@ -34,6 +34,38 @@
    }
   },
   {
+   "row": "allotr",
+   "environment": "testnet",
+   "stack": "allotr",
+   "version": "27f2c1b",
+   "network": "eip155:84532",
+   "checks_run": 4,
+   "checks_passed": 4,
+   "failed_count": 0,
+   "tool": "x402-conformance 2.2.1",
+   "run_at": "2026-12-28T16:28:51Z",
+   "run": "evidence/impl-matrix/allotr/run.json",
+   "sums": "evidence/impl-matrix/allotr/SHA256SUMS",
+   "sha256": {
+    "README.md": "912a18c2261a5790bc6fb9f7dea20362d7838e4ef7f56c52b30daf1c1cac5e2c",
+    "run.json": "fcb7634c8a9b5bcdd03e956cafaae3baae0a58d97f4267419e5cb6824a3565b5"
+   },
+   "summary": null,
+   "consent": "https://github.com/atsp-protocol/x402-conformance/issues/549",
+   "nothing_to_grade": [
+    "S3",
+    "S4"
+   ],
+   "checks": {
+    "S0": "pass",
+    "S1": "pass",
+    "S2": "pass",
+    "S3": "not_applicable",
+    "S4": "not_applicable",
+    "F15": "pass"
+   }
+  },
+  {
    "row": "express-2.27.0",
    "environment": "devnet",
    "stack": "express",
