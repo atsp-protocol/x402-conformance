@@ -79,6 +79,7 @@ anything into this field, an address included, so any other text is counted as `
 - `invalid_exact_evm_payload_authorization_value_mismatch`
 - `invalid_exact_evm_payload_signature`
 - `invalid_exact_evm_payload_recipient_mismatch`
+- `invalid_exact_evm_facilitator_insufficient_balance`
 - `invalid_network`
 - `invalid_payload`
 - `invalid_payment_requirements`
@@ -112,6 +113,8 @@ anything into this field, an address included, so any other text is counted as `
 - `invalid_exact_svm_verification_failed`
 - `duplicate_settlement`
 - `transaction_failed`
+
+`invalid_exact_evm_facilitator_insufficient_balance` is counted by its name from the next release on, and as `other` before.
 
 ## Several processes: the hosted receiver
 
