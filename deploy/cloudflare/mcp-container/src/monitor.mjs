@@ -31,8 +31,8 @@ const OUTCOMES = ["settled", "refused", "unknown", "other"];
 export const REASONS = [
   "insufficient_funds", "invalid_exact_evm_payload_authorization_valid_after", "invalid_exact_evm_payload_authorization_valid_before",
   "invalid_exact_evm_payload_authorization_value_mismatch", "invalid_exact_evm_payload_signature",
-  "invalid_exact_evm_payload_recipient_mismatch", "invalid_network", "invalid_payload", "invalid_payment_requirements",
-  "invalid_scheme", "unsupported_scheme", "invalid_x402_version", "invalid_transaction_state", "unexpected_verify_error",
+  "invalid_exact_evm_payload_recipient_mismatch", "invalid_exact_evm_facilitator_insufficient_balance", "invalid_network",
+  "invalid_payload", "invalid_payment_requirements", "invalid_scheme", "unsupported_scheme", "invalid_x402_version", "invalid_transaction_state", "unexpected_verify_error",
   "unexpected_settle_error", "settlement_pending",
   "invalid_exact_evm_signature", "invalid_exact_evm_insufficient_balance", "invalid_exact_evm_network_mismatch",
   "invalid_exact_evm_nonce_already_used", "invalid_exact_evm_transaction_failed", "invalid_exact_evm_transaction_simulation_failed",

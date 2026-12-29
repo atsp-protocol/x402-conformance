@@ -34,6 +34,10 @@ many binding lines got which word. The release's section on this page links that
 `python3 tools/spec_read.py --releases --from 2.3.0 --max-age 14` asks for all of it, and the tests run it. A rule that upstream states without
 MUST, SHALL, REQUIRED or SHOULD isn't caught.
 
+When a release's package can send the monitor a reason that the last release didn't know, the hosted receiver is deployed first, before the
+package is published: a receiver that doesn't know a reason refuses the whole report that holds it, and those counts are not taken.
+`python3 -m unittest tests.test_monitor_reasons` holds the two lists against each other and against section 9 of the specification.
+
 The npm MCP package is published with `npm run release` in `ts/mcp`, after `x402-conformance-svm`. In this repository it
 depends on the core package by path (`file:..`), which no registry can serve, so the release command publishes a packed
 copy that names the released range and then installs it from the registry in an empty folder. `npm publish` in that
