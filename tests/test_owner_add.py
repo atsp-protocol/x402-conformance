@@ -22,6 +22,8 @@ from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+from tests import scratch  # noqa: E402
+
 import owner_add as O  # noqa: E402
 
 PIN = "a" * 40
@@ -46,7 +48,7 @@ def tree() -> pathlib.Path:
     (d / "matrix/queue").mkdir(parents=True, exist_ok=True)
     (d / "matrix/queue/suite.json").write_text(json.dumps({"tag": "v1.7.0", "commit": PIN, "version": "1.7.0"}))
     (d / "matrix/rows").mkdir(parents=True, exist_ok=True)
-    subprocess.run(["git", "init", "-q", str(d)], check=True)
+    scratch.init(d)
     subprocess.run(["git", "-C", str(d), "add", "-A"], check=True)
     subprocess.run(["git", "-C", str(d), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base"], check=True)
     return d
@@ -145,7 +147,7 @@ class Machine(unittest.TestCase):
     def test_refuses_a_checklist_tracked_by_git(self):
         # a git work tree elsewhere that tracks the checklist (the same refusal, by git, not only by path)
         other = pathlib.Path(tempfile.mkdtemp())
-        subprocess.run(["git", "init", "-q", str(other)], check=True)
+        scratch.init(other)
         cl = checklist(other / "checklist.json")
         subprocess.run(["git", "-C", str(other), "add", "checklist.json"], check=True)
         rc, out, err, calls = call(self.root, self.priv, ["--checklist", str(cl)])

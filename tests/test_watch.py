@@ -22,6 +22,8 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+from tests import scratch
+
 from x402conf import cli
 from x402conf import harness as H
 from x402conf import pacing as PG
@@ -327,8 +329,8 @@ class Template(Case):
         self.gh = self.tmp / "gh.json"
         self.gh.write_text(json.dumps({"issues": [], "labels": []}))
         self.remote, self.work = self.tmp / "remote.git", self.tmp / "work"
-        self.git("init", "-q", "--bare", str(self.remote))
-        self.git("init", "-q", str(self.work))
+        scratch.init(self.remote, "--bare")
+        scratch.init(self.work)
         self.git("-C", str(self.work), "remote", "add", "origin", str(self.remote))
         self.env = {
             "PATH": f"{bin_}:{os.environ['PATH']}",

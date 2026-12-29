@@ -18,6 +18,7 @@ from pathlib import Path
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "tools"), os.path.join(ROOT, "tests")]
 import discover_rows as D  # noqa: E402
+import scratch  # noqa: E402  (not from tests: the double of gh runs this file as a program)
 
 CALLER = ".github/workflows/x402-conformance.yml"
 
@@ -482,7 +483,7 @@ class World(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-qm", "without the example row")
         self.git("branch", "-M", "main")
-        subprocess.run(["git", "clone", "-q", "--bare", self.root, self.origin], check=True)
+        scratch.clone(self.root, self.origin, "--bare")
         self.git("remote", "add", "origin", self.origin)
         self.env = _install(os.path.join(self.top, "bin"), {
             "origin": self.origin, "now": DAY1, "search": [{"items": []}], "repositories": {}, "runs": {}, "artifacts": {},

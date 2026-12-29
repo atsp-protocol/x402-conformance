@@ -9,6 +9,7 @@ import tempfile
 import unittest
 
 import yaml
+from tests import scratch
 from tests.step_env import step_env
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -24,7 +25,7 @@ def run_step(script: str, version: str, tagged: bool) -> tuple[int, str, str]:
     with tempfile.TemporaryDirectory() as d:
         origin, clone = os.path.join(d, "origin"), os.path.join(d, "clone")
         git = ["git", "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "init.defaultBranch=main"]
-        subprocess.run([*git, "init", "-q", origin], check=True)
+        scratch.init(origin, "-b", "main")
         with open(os.path.join(origin, "pyproject.toml"), "w", encoding="utf-8") as f:
             f.write(f'[project]\nname = "x"\nversion = "{version}"\n')
         subprocess.run([*git, "-C", origin, "add", "."], check=True)
@@ -32,7 +33,7 @@ def run_step(script: str, version: str, tagged: bool) -> tuple[int, str, str]:
         if tagged:
             subprocess.run([*git, "-C", origin, "tag", f"v{version}"], check=True)
         subprocess.run([*git, "-C", origin, "tag", "v0.0.1"], check=True)   # another version's tag is no release of this one
-        subprocess.run([*git, "clone", "-q", origin, clone], check=True)
+        scratch.clone(origin, clone)
         out, summary = os.path.join(d, "out"), os.path.join(d, "summary")
         env = step_env(d, GITHUB_OUTPUT=out, GITHUB_STEP_SUMMARY=summary)
         r = subprocess.run(["bash", "-eo", "pipefail", "-c", script], cwd=clone, env=env, capture_output=True, text=True)
@@ -103,8 +104,7 @@ class Site(unittest.TestCase):
                 """The step in a checkout of the tree `name` as the Action makes it: ONE commit, that one branch, no tag."""
                 clone, out, summary = (os.path.join(d, n) for n in ("clone", "out", "summary"))
                 subprocess.run(["rm", "-rf", clone, out, summary], check=True)
-                subprocess.run([*git, "clone", "-q", "--depth", "1", "--single-branch", "--no-tags", "--branch", name,
-                                f"file://{origin}", clone], check=True, capture_output=True)
+                scratch.clone(f"file://{origin}", clone, "--depth", "1", "--single-branch", "--no-tags", "--branch", name)
                 env = step_env(d, GITHUB_OUTPUT=out, GITHUB_STEP_SUMMARY=summary)
                 script = ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]]
                 r = subprocess.run(script, cwd=clone, env=env, capture_output=True, text=True)
@@ -118,7 +118,7 @@ class Site(unittest.TestCase):
                 return r.returncode, got[0].strip(), got[1], clone
 
             # main: the release 9.9.8 with its tag, then a row that was merged AFTER the tag
-            subprocess.run([*git, "init", "-q", origin], check=True)
+            scratch.init(origin, "-b", "main")
             tag = commit("9.9.8", "the-release")
             at("tag", "v9.9.8")
             row = commit("9.9.8", "a-row-merged-after-the-tag")

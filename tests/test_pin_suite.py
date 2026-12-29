@@ -10,6 +10,8 @@ import sys
 import tempfile
 import unittest
 
+from tests import scratch
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOL = os.path.join(ROOT, "tools", "pin_suite.py")
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
@@ -34,7 +36,7 @@ class Pin(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.root, True)
-        git(self.root, "init", "-q", "-b", "main")
+        scratch.init(self.root, "-b", "main")
         self.put("src/x402conf/__init__.py", "")
         self.put("src/x402conf/spec.py", SPEC)
         self.put("pyproject.toml", '[project]\nname = "x402-conformance"\nversion = "1.7.0"\n')

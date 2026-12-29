@@ -16,6 +16,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+from tests import scratch  # noqa: E402
+
 import adoption_numbers as A  # noqa: E402
 
 TODAY = datetime.date(2026, 12, 23)
@@ -140,7 +142,7 @@ class Numbers(unittest.TestCase):
             subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@example.invalid", *argv], cwd=root, check=True,
                            capture_output=True)
 
-        git("init", "-q")
+        scratch.init(root)
         git("add", "-A")
         git("commit", "-q", "-m", "three lines")
         self.assertEqual(A.check(root), [])
@@ -151,7 +153,7 @@ class Numbers(unittest.TestCase):
         # a checkout that knows one commit alone can't see it, and says so in place of 'only grew'
         shallow = root.parent / f"{root.name}-shallow"
         self.addCleanup(shutil.rmtree, shallow, True)
-        subprocess.run(["git", "clone", "-q", "--depth", "1", root.as_uri(), str(shallow)], check=True, capture_output=True)
+        scratch.clone(root.as_uri(), shallow, "--depth", "1")
         self.assertEqual(len(A.check(shallow)), 1)
         self.assertIn("has not the whole history", A.check(shallow)[0])
 

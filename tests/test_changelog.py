@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests import scratch
+
 ROOT = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("changelog", ROOT / "tools" / "changelog.py")
 changelog = importlib.util.module_from_spec(_spec)  # type: ignore[arg-type]
@@ -88,7 +90,7 @@ class Gate(unittest.TestCase):
             subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.test", *a],
                            check=True, capture_output=True)
 
-        git("init", "-q", "-b", "main")
+        scratch.init(root, "-b", "main")
         (root / "src").mkdir()
         (root / "src" / "x.py").write_text("1\n", encoding="utf-8")
         (root / "changes" / "old.md").write_text("XC-1: old\n", encoding="utf-8")

@@ -14,6 +14,8 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+from tests import scratch
+
 ROOT = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("check_admission", ROOT / "tools" / "check_admission.py")
 gate = importlib.util.module_from_spec(_spec)  # type: ignore[arg-type]
@@ -98,7 +100,7 @@ class Admission(unittest.TestCase):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, True)
         repo = os.path.join(tmp, "repo")
-        subprocess.run(["git", "clone", "-q", "--local", "--no-hardlinks", str(ROOT), repo], check=True)
+        scratch.clone(ROOT, repo, "--local", "--no-hardlinks")
         subprocess.run(["git", "-C", repo, "fetch", "-q", "--tags", str(ROOT)], check=True)
         if alone:
             subprocess.run(["git", "-C", repo, "tag", "v999.0.0"], check=True)
@@ -153,7 +155,7 @@ class Admission(unittest.TestCase):
         # without release tags nothing can be said, and nothing is guessed
         bare = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, bare, True)
-        subprocess.run(["git", "clone", "-q", "--no-local", "--no-tags", str(ROOT), os.path.join(bare, "r")], check=True)
+        scratch.clone(ROOT, os.path.join(bare, "r"), "--no-local", "--no-tags")
         rc, said = self.run_gate(os.path.join(bare, "r"))
         self.assertNotEqual(rc, 0)
         self.assertIn("no release tags", said)

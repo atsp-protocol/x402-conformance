@@ -15,6 +15,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests import scratch
+
 from x402conf import __version__
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -107,7 +109,7 @@ class Links(unittest.TestCase):
         self.addCleanup(shutil.rmtree, site)
         git = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false",
                "-c", "tag.gpgsign=false"]
-        subprocess.run([*git, "init", "-q"], check=True)
+        scratch.init(root)
         (root / "docs").mkdir()
         fault = {"id": "K1", "releases": ["2.1.0"], "where": ["R3"], "beside": ["fail"], "sentence": "R3 <was> wrong.",
                  "wrong": "x", "mended_in": "2.2.0"}

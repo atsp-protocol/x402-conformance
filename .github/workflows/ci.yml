@@ -52,15 +52,15 @@ jobs:
       - run: PYTHONPATH=src python tools/suite_shards.py --run ${{ matrix.shard }}/12
   test:
     # The one check for the Python suite: it passes only when every shard and every check below passed on every version.
-    needs: [test-shard, test-checks]
+    needs: [test-shard, test-checks, ten-times]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every shard and every check passed
         env:
-          RESULTS: ${{ needs.test-shard.result }} ${{ needs.test-checks.result }}
-        run: echo "$RESULTS"; [ "$RESULTS" = "success success" ]
+          RESULTS: ${{ needs.test-shard.result }} ${{ needs.test-checks.result }} ${{ needs.ten-times.result }}
+        run: echo "$RESULTS"; [ "$RESULTS" = "success success success" ]
   test-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -126,6 +126,18 @@ jobs:
           python3 tools/matrix_rows.py --labels "$RUNNER_TEMP/labels.json"
       - run: PYTHONPATH=src python -m x402conf offline > /dev/null
       - run: cd evidence/2026-10-20 && sha256sum -c SHA256SUMS
+  ten-times:
+    # XC-602: git's own tidying in the background once made this module red by chance. Ten runs in a row, on one Python.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml==6.0.2
+      - name: The module that was red by chance is green ten times
+        run: for n in 1 2 3 4 5 6 7 8 9 10; do PYTHONPATH=src python3 -m unittest tests.test_discover_rows || exit 1; done
   pin-rehearsal:
     # XC-374: the pin that follows a release, made in a scratch copy with this tree as the release: a change that would turn
     # a test or a criterion red after the tag is red on its own pull request.

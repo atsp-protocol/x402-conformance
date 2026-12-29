@@ -320,7 +320,8 @@ class Costs(Case):
 
 class Workflow(unittest.TestCase):
     # the limits of ci.yml before this task, in minutes: none may be higher now
-    LIMITS = {"lint": 10, "test-shard": 15, "test": 5, "test-checks": 15, "pin-rehearsal": 25, "ci-template": 10,
+    LIMITS = {"lint": 10, "test-shard": 15, "test": 5, "test-checks": 15, "ten-times": 20, "pin-rehearsal": 25,
+              "ci-template": 10,
               "docs-aligned": 5, "parity": 15, "interdeps-gate": 5, "changelog-gate": 5, "lean": 30, "ts": 10, "mcp": 15,
               "pytest-plugin": 20, "docker": 25, "docs-examples": 15, "first-run": 10, "quickstarts": 15, "action": 15,
               "demo-url-loopback": 10, "vv-shard": 20, "vv": 10}

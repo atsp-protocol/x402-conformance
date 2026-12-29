@@ -19,6 +19,8 @@ from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+from tests import scratch  # noqa: E402
+
 import vv  # noqa: E402
 
 OWNER = ("mgillr", "36207807+mgillr@users.noreply.github.com")
@@ -46,7 +48,7 @@ class HygieneAuthors(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.repo = self.tmp.name
-        git(self.repo, "init", "-q", "-b", "main")
+        scratch.init(self.repo, "-b", "main")
         self.base = commit(self.repo, "base.txt")
         git(self.repo, "checkout", "-q", "-b", "row")
         self.head = commit(self.repo, "row.txt")
@@ -104,7 +106,7 @@ class HygieneOneCommit(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.repo = self.tmp.name
-        git(self.repo, "init", "-q", "-b", "main")
+        scratch.init(self.repo, "-b", "main")
         commit(self.repo, "base.txt")
 
     def tearDown(self) -> None:

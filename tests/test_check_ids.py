@@ -7,6 +7,8 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+from tests import scratch  # noqa: E402
+
 from check_ids import lowered, meaning_problems, write_registry  # noqa: E402
 
 SINCE = {"F1": {"profile": "normative", "basis": "pays once"}}
@@ -100,7 +102,7 @@ class PendingRelease(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.repo = os.path.join(self.tmp, "repo")
-        subprocess.run(["git", "clone", "-q", "--local", "--no-hardlinks", ROOT, self.repo], check=True)
+        scratch.clone(ROOT, self.repo, "--local", "--no-hardlinks")
         subprocess.run(["git", "-C", self.repo, "fetch", "-q", "--tags", ROOT], check=True)
 
     def run_ids(self, *args: str) -> int:
@@ -175,7 +177,7 @@ class PendingRelease(unittest.TestCase):
 
     def test_a_clone_without_tags_is_refused_not_guessed(self) -> None:
         bare = os.path.join(self.tmp, "notags")
-        self.sp.run(["git", "clone", "-q", "--no-local", "--no-tags", ROOT, bare], check=True)
+        scratch.clone(ROOT, bare, "--no-local", "--no-tags")
         self.assertEqual(self.sp.run(["git", "-C", bare, "tag", "-l"], capture_output=True, text=True).stdout.strip(), "")
         r = self.sp.run([sys.executable, os.path.join(ROOT, "tools", "check_ids.py"), "--root", bare, "--check"],
                         capture_output=True, text=True)
