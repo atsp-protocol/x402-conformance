@@ -18,6 +18,8 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+from tests import scratch  # noqa: E402
+
 import keep_rows as K  # noqa: E402
 from owner_add import row_sha256  # noqa: E402
 
@@ -59,8 +61,7 @@ class FakeGh:
 class Keep(unittest.TestCase):
     def git(self, where: Path, *a: str) -> str:
         env = {"PATH": os.environ["PATH"], "HOME": str(self.d), "GIT_CONFIG_NOSYSTEM": "1"}
-        return subprocess.run(["git", "-C", str(where), "-c", "gc.auto=0", "-c", "maintenance.auto=false",
-                               "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a],
+        return subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a],
                               check=True, capture_output=True, text=True, env=env).stdout.strip()
 
     def write_tables(self) -> None:
@@ -98,8 +99,8 @@ class Keep(unittest.TestCase):
         for name in list(self.kept)[:2]:
             (self.main / "matrix/rows" / name).write_bytes(self.kept.pop(name))
         self.names = list(self.kept)
-        self.git(self.d, "init", "-q", "--bare", "-b", "main", str(self.origin))
-        self.git(self.main, "init", "-q", "-b", "main")
+        scratch.init(self.origin, "--bare", "-b", "main")
+        scratch.init(self.main, "-b", "main")
         self.git(self.main, "remote", "add", "origin", str(self.origin))
         self.commit("start")
 
@@ -149,7 +150,7 @@ class Keep(unittest.TestCase):
         # one commit, on top of both
         self.assertEqual(self.git(self.origin, "rev-list", "--parents", "-n", "1", head).split(), [head, was, now])
         out = self.d / "out"
-        self.git(self.d, "clone", "-q", "-b", "matrix-row/issue-5", str(self.origin), str(out))
+        scratch.clone(self.origin, out, "-b", "matrix-row/issue-5")
         self.assertEqual((out / "matrix/rows" / self.names[0]).read_bytes(), self.kept[self.names[0]])
         self.assertEqual((out / "matrix/rows" / self.names[1]).read_bytes(), self.kept[self.names[1]])
         self.assertIn("A sentence that landed on main.", (out / "README.md").read_text(encoding="utf-8"))

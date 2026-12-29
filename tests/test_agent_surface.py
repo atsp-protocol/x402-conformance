@@ -18,6 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
+from tests import scratch  # noqa: E402
 from tests.our_files import our_files  # noqa: E402
 
 import agent_surface  # noqa: E402
@@ -568,12 +569,13 @@ class CiOnlyPath(unittest.TestCase):
                 os.makedirs(os.path.dirname(full), exist_ok=True)
                 with open(full, "w", encoding="utf-8") as f:
                     f.write(self.templates[template])
-            git(".", "init", "-q", "--bare", "-b", "main", "server")
-            git(".", "clone", "-q", "server", "github")
+            server = os.path.join(tmp, "server")
+            scratch.init(server, "--bare", "-b", "main")
+            scratch.clone(server, os.path.join(tmp, "github"))
             git("github", "switch", "-q", "-c", "main")
             git("github", "commit", "-q", "--allow-empty", "-m", "a project")
             git("github", "push", "-q", "origin", "main")
-            git(".", "clone", "-q", "server", "agent")
+            scratch.clone(server, os.path.join(tmp, "agent"))
             put("github", "github-actions.yml")
             git("github", "add", "-A")
             git("github", "commit", "-q", "-m", "the first pull request, merged")

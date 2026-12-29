@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+from tests import scratch
 from tests.ports import free_port
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -104,7 +105,7 @@ def make_root(git: bool = False) -> tuple[str, str]:
     commit = "a" * 40
     if git:
         g = ["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
-        subprocess.run(["git", "init", "-q", root], check=True)
+        scratch.init(root)
         subprocess.run([*g, "add", "-A"], check=True)
         subprocess.run([*g, "commit", "-q", "-m", "base"], check=True)
         commit = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True,
@@ -1079,7 +1080,7 @@ class CheckIds(unittest.TestCase):
         self.addCleanup(shutil.rmtree, root, True)
         shutil.copytree(os.path.join(ROOT, "src", "x402conf"), os.path.join(root, "src", "x402conf"))
         g = ["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
-        subprocess.run(["git", "init", "-q", root], check=True)
+        scratch.init(root)
         subprocess.run([*g, "add", "-A"], check=True)
         subprocess.run([*g, "commit", "-q", "-m", "base"], check=True)
         commit = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True,

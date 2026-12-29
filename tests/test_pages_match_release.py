@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+from tests import scratch
 from tests.step_env import step_env
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -58,7 +59,7 @@ class Repo:
                     self.write(f, re.sub(rf"\s*[(,]?\s*{M.WORDS}\)?", "", self.read(f)))
         self.write("docs/corrections.json", '{"schema": "x402-conformance.corrections/1", "entries": []}\n')
         (self.origin / "docs/known-faults.json").unlink(missing_ok=True)
-        self.git("init", "-q")
+        scratch.init(self.origin, "-b", "main")
         self.commit("the release")
         self.git("tag", f"v{version()}")
 
@@ -91,8 +92,7 @@ class Repo:
         clone, out = self.at / "clone", self.at / "out"
         shutil.rmtree(clone, ignore_errors=True)
         out.unlink(missing_ok=True)
-        subprocess.run([*GIT, "clone", "-q", "--depth", "1", "--single-branch", "--no-tags", "--branch", branch,
-                        f"file://{self.origin}", str(clone)], check=True, capture_output=True)
+        scratch.clone(f"file://{self.origin}", clone, "--depth", "1", "--single-branch", "--no-tags", "--branch", branch)
         env = step_env(self.at, GITHUB_OUTPUT=str(out), GITHUB_STEP_SUMMARY=str(self.at / "summary"),
                        SUPPORT_CONTACT="help@example.invalid")
         for step in steps[first:last]:

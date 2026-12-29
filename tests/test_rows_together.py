@@ -16,6 +16,8 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 for part in ("tests", "tools"):
     sys.path.insert(0, str(ROOT / part))
+from tests import scratch  # noqa: E402
+
 import auto_listing as AL  # noqa: E402
 import test_keep_rows as TK  # noqa: E402
 
@@ -85,7 +87,7 @@ for name in [n for n in dir(TK.Keep) if n.startswith("test_")]:
 class Kept(Repo):
     def current(self) -> int:
         out = self.d / "out"
-        self.git(self.d, "clone", "-q", "-b", BR, str(self.origin), str(out))
+        scratch.clone(self.origin, out, "-b", BR)
         return subprocess.run([sys.executable, "tools/matrix_rows.py", "--check"], cwd=out, capture_output=True).returncode
 
     def test_a_conflict_in_the_pages_or_the_adoption_page_is_solved_like_one_in_the_tables(self) -> None:

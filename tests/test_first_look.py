@@ -24,6 +24,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from tests import scratch
 from tests.our_files import our_files
 from tests.ports import free_port
 from tests.test_offline import demo_run, plain_demo_into
@@ -456,12 +457,12 @@ class Shallow(unittest.TestCase):
 
             def git(*a: str) -> None:
                 subprocess.run(["git", *ident, *a], check=True, capture_output=True)
-            git("init", "-q", str(full))
+            scratch.init(full)
             git("-C", str(full), "add", "-A")
             git("-C", str(full), "commit", "-q", "-m", "the release")
             git("-C", str(full), "tag", f"v{cli.__version__}")
             git("-C", str(full), "commit", "-q", "--allow-empty", "-m", "after it")
-            git("clone", "-q", "--depth", "1", "--no-tags", f"file://{full}", str(flat))
+            scratch.clone(f"file://{full}", flat, "--depth", "1", "--no-tags")
             doc = {"evidence": E.block([], "http://127.0.0.1:1/paid", "cli-py")}
             tag = [n for n in E.verify(doc, root=full)[1] if n.startswith("catalogue_sha256")]
             self.assertEqual(tag, [], "the tag was read")

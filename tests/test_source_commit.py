@@ -16,6 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from tests import scratch  # noqa: E402
 from tools import source_commit as T  # noqa: E402
 
 PY, TS = T.FILES
@@ -70,7 +71,7 @@ class SourceCommit(unittest.TestCase):
 
     def clone(self, ts: bool = False) -> tuple[Path, str]:
         d = self.copy(ts)
-        run(["git", "init", "-q"], d)
+        scratch.init(d)
         (d / ".git" / "info" / "exclude").write_text("ts/node_modules\n", encoding="utf-8")
         return d, commit(d, "one")
 
@@ -171,7 +172,7 @@ class SourceCommit(unittest.TestCase):
         """Somebody's repository that carries both our packages, tracked, as a careless project commits them."""
         mine = self.folder() / "shop"
         shutil.copytree(self.copy() / "src/x402conf", mine / "src/x402conf")   # the same relative place as ours, on purpose
-        run(["git", "init", "-q"], mine)
+        scratch.init(mine)
         return mine, commit(mine, "a shop")
 
     def test_inside_a_users_own_repository_the_commit_is_null_and_never_theirs(self) -> None:

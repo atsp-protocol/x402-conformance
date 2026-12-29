@@ -14,6 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
+from tests import scratch  # noqa: E402
+
 import pin_suite  # noqa: E402
 
 PIN = pin_suite.PIN
@@ -36,7 +38,7 @@ class Rehearsal(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve() / "repo"
         self.root.mkdir()
-        self.git("init", "-q", "-b", "main")
+        scratch.init(self.root, "-b", "main")
         call = "jobs:\n  a:\n    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1.0.0\n"
         self.put({
             "pyproject.toml": '[project]\nversion = "1.0.0"\n', "src/x402conf/__init__.py": "",

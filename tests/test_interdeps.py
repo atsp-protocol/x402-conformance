@@ -14,6 +14,8 @@ import sys
 import tempfile
 import unittest
 
+from tests import scratch
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOL = os.path.join(ROOT, "tools", "interdeps.py")
 ROW = re.compile(r"^\| XC-M?\d+ \|[^|]*\| (XC-M?\d+-AC\d+[a-z]?): ")      # a docs/VV.md row, and its criterion
@@ -373,7 +375,7 @@ class Interdeps(unittest.TestCase):
         assert m
         current = m.group(1)
         g = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-C", self.copy]
-        subprocess.run([*g, "init", "-q"], check=True)
+        scratch.init(self.copy)
         subprocess.run([*g, "add", "-A"], check=True)
         subprocess.run([*g, "commit", "-q", "-m", "release"], check=True)
         subprocess.run([*g, "tag", "vtest"], check=True)
@@ -434,7 +436,7 @@ class Interdeps(unittest.TestCase):
             subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a],
                            cwd=self.copy, check=True, capture_output=True)
 
-        git("init", "-q", "-b", "main")
+        scratch.init(self.copy, "-b", "main")
         git("add", "-A")
         git("commit", "-q", "-m", "base")
         append(self.copy, "README.md", "\nmore\n")

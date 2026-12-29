@@ -15,6 +15,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+from tests import scratch  # noqa: E402
+
 import check_ids as C  # noqa: E402
 
 
@@ -35,7 +37,7 @@ class Latest(unittest.TestCase):
             (root / "docs").mkdir()
             (root / "pyproject.toml").write_text('version = "1.9.0"\n', encoding="utf-8")
             (root / "CHANGELOG.md").write_text("# Changelog\n", encoding="utf-8")
-            git("init", "-q")
+            scratch.init(d)
             git("add", ".")
             git("commit", "-q", "-m", "x")
             for tag in ("v1.6.0", "v1.9.0", "v1.10.0"):        # 1.10.0 is newer than 1.9.0

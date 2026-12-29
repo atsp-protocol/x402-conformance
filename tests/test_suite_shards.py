@@ -138,12 +138,14 @@ class SuiteShards(unittest.TestCase):
         all_jobs = jobs()
         gate = all_jobs["test"]
         self.assertNotIn("strategy", gate, "one check, not one per version")
-        self.assertEqual(set(gate["needs"]), {"test-shard", "test-checks"})
+        self.assertEqual(set(gate["needs"]), {"test-shard", "test-checks", "ten-times"})
         self.assertEqual(gate["if"], "${{ always() }}", "a skipped check would count as passed")
         step, = gate["steps"]
-        self.assertEqual(step["env"], {"RESULTS": "${{ needs.test-shard.result }} ${{ needs.test-checks.result }}"})
-        for results, code in (("success success", 0), ("failure success", 1), ("success failure", 1),
-                              ("cancelled success", 1), ("success skipped", 1), ("", 1)):
+        self.assertEqual(step["env"], {"RESULTS": "${{ needs.test-shard.result }} ${{ needs.test-checks.result }} "
+                                                   "${{ needs.ten-times.result }}"})
+        for results, code in (("success success success", 0), ("failure success success", 1), ("success failure success", 1),
+                              ("success success failure", 1), ("cancelled success success", 1), ("success skipped success", 1),
+                              ("success success skipped", 1), ("success success", 1), ("", 1)):
             with self.subTest(results):
                 r = subprocess.run(["bash", "-e", "-c", step["run"]], env={"RESULTS": results, "PATH": "/usr/bin:/bin"},
                                    capture_output=True, timeout=30)

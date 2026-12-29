@@ -14,6 +14,8 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+from tests import scratch  # noqa: E402
+
 import matrix_rows as M  # noqa: E402
 
 TOOL = os.path.join(ROOT, "tools", "matrix_rows.py")
@@ -187,7 +189,7 @@ class CountBadges(unittest.TestCase):
                 f.write(f"{published()[1]}\n")
             git("add", "-A")
             git("commit", "-q", "-m", name)
-        git("init", "-q", "-b", "main")
+        scratch.init(root, "-b", "main")
         commit("main")
         before = published()
         heads = ["| project | release tested | date of the run |\n|---|---|---|\n",
