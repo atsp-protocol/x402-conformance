@@ -42,5 +42,12 @@
   "kind": "facilitator",
   "facilitator": "https://boternity.com/facilitator",
   "testnet_id": "eip155:84532"
+ },
+ "release": {
+  "checked_at": "2026-12-29",
+  "latest": "v2.2.1",
+  "default_branch_commit": "ab8b040aca3828dbd5aca38ee11ecee8f6f74f20",
+  "behind_since": null,
+  "readme_badge": true
  }
 }

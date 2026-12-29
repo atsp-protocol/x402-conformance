@@ -35,5 +35,12 @@
  "tier": "external-verified",
  "attestation": "matrix/attestations/paydlux.json",
  "program_start": null,
- "program_end": null
+ "program_end": null,
+ "release": {
+  "checked_at": "2026-12-29",
+  "latest": "v0.1.39",
+  "default_branch_commit": "182a09bf781540ef9089398dbda1f95d03735eec",
+  "behind_since": null,
+  "readme_badge": false
+ }
 }

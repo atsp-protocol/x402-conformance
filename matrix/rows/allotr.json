@@ -40,5 +40,12 @@
   "kind": "facilitator",
   "facilitator": "https://facilitator-testnet.allotr.xyz",
   "testnet_id": "eip155:84532"
+ },
+ "release": {
+  "checked_at": "2026-12-29",
+  "latest": null,
+  "default_branch_commit": "feb6a3ab102ea86434cb1ff340c2f4e6ce31706d",
+  "behind_since": null,
+  "readme_badge": true
  }
 }
