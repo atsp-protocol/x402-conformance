@@ -66,6 +66,34 @@
    }
   },
   {
+   "row": "boternity-facilitator",
+   "environment": "testnet",
+   "stack": "boternity-facilitator",
+   "version": "beta-2026-12-26",
+   "network": "eip155:84532",
+   "checks_run": 6,
+   "checks_passed": 6,
+   "failed_count": 0,
+   "tool": "x402-conformance 2.2.1",
+   "run_at": "2026-12-29T06:01:40Z",
+   "run": "evidence/impl-matrix/boternity-facilitator/run.json",
+   "sums": "evidence/impl-matrix/boternity-facilitator/SHA256SUMS",
+   "sha256": {
+    "README.md": "23b7e4cd14b32cfbb596ec19c35526aa9d134d4ed96dc020ff3c8d511b11e369",
+    "run.json": "924c0cc69216c686cc3d46a67c2d831e48bc03391d2c934c5968a614a00a4189"
+   },
+   "summary": null,
+   "consent": "https://github.com/atsp-protocol/x402-conformance/issues/551",
+   "checks": {
+    "S0": "pass",
+    "S1": "pass",
+    "S2": "pass",
+    "S3": "pass",
+    "S4": "pass",
+    "F15": "pass"
+   }
+  },
+  {
    "row": "express-2.27.0",
    "environment": "devnet",
    "stack": "express",

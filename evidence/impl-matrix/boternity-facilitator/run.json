@@ -1,0 +1,217 @@
+{
+ "mode": "facilitator-unpaid",
+ "not_run": {
+  "F16": "an unsigned body cannot show that a refusal came from the network check: F16 needs the self-hosted run with a signed payload"
+ },
+ "requests": [
+  {
+   "at_s": 0.0,
+   "method": "GET",
+   "path": "/supported",
+   "status": 200
+  },
+  {
+   "at_s": 5.536,
+   "method": "POST",
+   "path": "/verify",
+   "status": 400
+  },
+  {
+   "at_s": 11.083,
+   "method": "POST",
+   "path": "/verify",
+   "status": 400
+  },
+  {
+   "at_s": 16.669,
+   "method": "POST",
+   "path": "/verify",
+   "status": 400
+  },
+  {
+   "at_s": 22.204,
+   "method": "POST",
+   "path": "/settle",
+   "status": 400
+  },
+  {
+   "at_s": 27.74,
+   "method": "POST",
+   "path": "/settle",
+   "status": 400
+  },
+  {
+   "at_s": 33.297,
+   "method": "POST",
+   "path": "/settle",
+   "status": 400
+  }
+ ],
+ "results": [
+  {
+   "checks": [
+    {
+     "basis": "V2 7.3: GET /supported answers with a SupportedResponse",
+     "check": "S0 GET /supported answers HTTP 200 with a JSON object",
+     "detail": {
+      "http": 200
+     },
+     "pass": true,
+     "profile": "normative",
+     "severity": "error"
+    },
+    {
+     "basis": "V2 7.3.1 SupportedResponse: kinds, extensions, signers; V1 7.3: kinds",
+     "check": "S1 SupportedResponse shape: kinds[], extensions[], signers{} (V2 7.3.1; V1 7.3: kinds[])",
+     "detail": {
+      "extensions": "list",
+      "graded_as": "v2",
+      "kinds": "list",
+      "signers": "dict"
+     },
+     "pass": true,
+     "profile": "normative",
+     "severity": "error"
+    },
+    {
+     "basis": "V2 11.1: networks are CAIP-2",
+     "check": "S2 every V2 kind names its network in CAIP-2 (V2 11.1)",
+     "detail": {
+      "non_caip2": [],
+      "v1_kinds": 4,
+      "v2_kinds": 4
+     },
+     "pass": true,
+     "profile": "normative",
+     "severity": "error"
+    },
+    {
+     "basis": "V2 11.1 and SVM exact: Solana networks use the published CAIP-2 IDs",
+     "check": "S3 Solana V2 kinds use the published CAIP-2 IDs, not V1 names",
+     "detail": {
+      "solana_v2_kinds": [
+       [
+        "exact",
+        "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
+       ],
+       [
+        "exact",
+        "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+       ]
+      ],
+      "unrecognised_solana_ids": [],
+      "v1_names_in_v2": []
+     },
+     "pass": true,
+     "profile": "normative",
+     "severity": "error"
+    },
+    {
+     "basis": "SVM exact: extra.feePayer is the sponsor's public key",
+     "check": "S4 Solana exact kinds advertise a valid extra.feePayer, listed as a signer (SVM exact; V2 7.3.1)",
+     "detail": {
+      "problems": [],
+      "solana_exact_kinds": 2
+     },
+     "pass": true,
+     "profile": "normative",
+     "severity": "warning"
+    },
+    {
+     "basis": "V2 9: a non-object, empty-object or authorization-less payload is refused in a structured way (HTTP 400 or 422, or isValid false with a reason, recorded, not required to be one code), never an HTTP 5xx and never an uncaught exception",
+     "check": "F15 a non-object, empty-object or authorization-less payload is refused in a structured way at /verify and /settle (HTTP 400 or 422, or isValid / success false with a reason, which is recorded), never an HTTP 5xx (V2 9)",
+     "detail": {
+      "settle:authorization_less": {
+       "answer": {
+        "errorReason": "invalid_payload",
+        "success": false
+       },
+       "graded": true,
+       "http": 400,
+       "note": null,
+       "reason": null,
+       "verdict": "pass",
+       "why": "HTTP 400"
+      },
+      "settle:empty_object": {
+       "answer": {
+        "errorReason": "invalid_payload",
+        "success": false
+       },
+       "graded": true,
+       "http": 400,
+       "note": null,
+       "reason": null,
+       "verdict": "pass",
+       "why": "HTTP 400"
+      },
+      "settle:non_object": {
+       "answer": {
+        "errorReason": "invalid_payload",
+        "success": false
+       },
+       "graded": true,
+       "http": 400,
+       "note": null,
+       "reason": null,
+       "verdict": "pass",
+       "why": "HTTP 400"
+      },
+      "verify:authorization_less": {
+       "answer": {
+        "invalidReason": "invalid_payload",
+        "isValid": false
+       },
+       "graded": true,
+       "http": 400,
+       "note": null,
+       "reason": null,
+       "verdict": "pass",
+       "why": "HTTP 400"
+      },
+      "verify:empty_object": {
+       "answer": {
+        "invalidReason": "invalid_payload",
+        "isValid": false
+       },
+       "graded": true,
+       "http": 400,
+       "note": null,
+       "reason": null,
+       "verdict": "pass",
+       "why": "HTTP 400"
+      },
+      "verify:non_object": {
+       "answer": {
+        "invalidReason": "invalid_payload",
+        "isValid": false
+       },
+       "graded": true,
+       "http": 400,
+       "note": null,
+       "reason": null,
+       "verdict": "pass",
+       "why": "HTTP 400"
+      }
+     },
+     "pass": true,
+     "profile": "resilience",
+     "severity": "error"
+    }
+   ],
+   "http": 200,
+   "target": "https://boternity.com/facilitator"
+  }
+ ],
+ "run_at": "2026-12-29T06:01:40Z",
+ "run_by": "maintainer",
+ "slug": "boternity-facilitator",
+ "target": "https://boternity.com/facilitator",
+ "testnet_id": "eip155:84532",
+ "tier": "maintainer-facilitator",
+ "tool": "x402-conformance 2.2.1",
+ "version": "beta-2026-12-26",
+ "versions": {
+  "x402-conformance": "2.2.1"
+ }
+}
